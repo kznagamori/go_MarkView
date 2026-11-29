@@ -81,7 +81,7 @@ export const S = {
   tipSort: "Sort",
   tipEditBlock: "Edit", // コードブロックと図の編集のボタン（UI-053。4.75.0）
 
-  // 拡大画面（UI-104, DSP-173）。キーの表記は expand.js のキーの表から足す（IMP-253）
+  // 拡大画面（UI-104, DSP-173）。キーの表記は expandbar.js のキーの表から足す（IMP-253）
   expandTitle: "Expanded view", // #expand-view の aria-label
   expandFit: "Fit",
   expandActual: "1:1",
