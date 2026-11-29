@@ -11,7 +11,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/localurl"
 )
 
-// 本ファイルは、生 HTML の画像と寄せの指定を検証する（UT-209 のケース 37〜39、UT-210 のケース 12〜17。
+// 本ファイルは、生 HTML の画像と寄せの指定を検証する（UT-209 のケース 37〜39、UT-210 のケース 12〜18。
 // 4.105.0。BUG-033 / BUG-041）。
 
 // renderBase は baseDir を渡して変換し、出力の HTML を返す。
@@ -122,7 +122,7 @@ func TestRender_Sanitize_Align(t *testing.T) {
 }
 
 // TestRender_RawHTMLImage は、生 HTML の img の src を画像の記法と同じ規則で 1 回だけ書き換えることを検証する
-// （UT-210 のケース 12〜17。根拠: FR-022, AR-042, MD-071, MD-072 / IMP-118, IMP-116, IMP-160。BUG-033）。
+// （UT-210 のケース 12〜18。根拠: FR-022, AR-042, MD-071, MD-072 / IMP-118, IMP-116, IMP-160。BUG-033）。
 //
 // **ケース 15 と 16 は対で意味を持つ。** 「/__local/ で始まる src は書き換えない」と見分ける実装は、16 を
 // 通っても 15 で書き手の値を素通しし、「すべての src を書き換える」実装は 15 を通っても 16 で画像の記法の
@@ -252,4 +252,39 @@ func TestRender_RawHTMLImage(t *testing.T) {
 			}
 		}
 	})
+
+	// ケース 18: 中身を文字として読む要素（textarea / xmp）の中の画像の記法（4.108.0）。画像にはならず、
+	// 書き換えた URL ごと本文の文字として出る（v1.0.0 から同じ）。二重の書き換えを避ける手立てを、その
+	// 文字に残さない。**2 回の変換を比べる**のは、変換ごとに変わる値を手立ての形に頼らずに捕まえるため。
+	for _, tag := range []string{"textarea", "xmp"} {
+		t.Run("18 文字として読む要素の中 "+tag, func(t *testing.T) {
+			source := "para <" + tag + ">![](a.png)</" + tag + "> end"
+			html := renderBase(t, source, baseDir)
+			els := scanElements(t, html)
+			if imgs := byTag(els, "img"); len(imgs) != 0 {
+				t.Fatalf("img が %d 個, want 0（%s の中身は文字として読む）\n出力: %s", len(imgs), tag, html)
+			}
+			ps := byTag(els, "p")
+			if len(ps) != 1 {
+				t.Fatalf("p が %d 個, want 1\n出力: %s", len(ps), html)
+			}
+
+			const head, tail = `para <img src="`, `" alt=""> end`
+			text := ps[0].Text
+			if !strings.HasPrefix(text, head) || !strings.HasSuffix(text, tail) {
+				t.Fatalf("本文の文字 = %q, want %q…%q\n出力: %s", text, head, tail, html)
+			}
+			url := strings.TrimSuffix(strings.TrimPrefix(text, head), tail)
+			if !strings.HasPrefix(url, localurl.Prefix) {
+				t.Fatalf("文字の src = %q, %q で始まらない\n出力: %s", url, localurl.Prefix, html)
+			}
+			if got := localPathOf(t, url); got != "/docs/a.png" {
+				t.Errorf("文字の src が指すパス = %q, want %q（ほかの文字を含まない）\n出力: %s", got, "/docs/a.png", html)
+			}
+
+			if again := renderBase(t, source, baseDir); again != html {
+				t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が本文に出る）\n1 回目: %s\n2 回目: %s", html, again)
+			}
+		})
+	}
 }
