@@ -40,9 +40,16 @@ func (a *App) onStartup(ctx context.Context) {
 // 既に破棄されており、WindowGetSize は DPI を 0 として除算し panic する
 // （2026-08-31 に実機で確認）。
 //
+// **取り込んでから closing を立てる**（4.105.0。BUG-032）。以後の captureWindowState は何もしない。
+//
 // false を返して閉じる操作をそのまま通す。確認を挟まない（FR-110）。
 func (a *App) onBeforeClose(_ context.Context) bool {
 	a.captureWindowState()
+
+	a.mu.Lock()
+	a.closing = true
+	a.mu.Unlock()
+
 	return false
 }
 
@@ -146,16 +153,21 @@ func (a *App) persistConfig() {
 
 // captureWindowState はウィンドウの大きさを設定へ取り込む（IMP-194, UI-110）。
 //
-// これはフロントエンドから通知されない（ConfigDTO に含まれない。IMP-303）
-// ため、保存の直前に Wails のランタイムから読み出す。
+// これはフロントエンドから通知されない（ConfigDTO に含まれない。IMP-303）ため、Wails のランタイム
+// から読み出す。呼ぶのは OnBeforeClose と、保存の予約と、**ウィンドウの大きさが変わったとき**
+// （NoteWindowSize。4.104.0）である。保存の直前だけでは、大きさを変えてから最大化して閉じると、
+// 変えた大きさを一度も読まないまま終わる（v1.2.0-rc.2 まで。BUG-032）。
 //
-// **最大化中のサイズは取り込まない。** 最大化中は画面いっぱいの値が返るため、
-// 保存すると次回のウィンドウが画面いっぱいの大きさで開く。幅と高さは最大化
-// する前の値を保つ。
+// **最大化中と最小化中のサイズは取り込まない。** 最大化中は画面いっぱいの値が返るため、保存すると
+// 次回のウィンドウが画面いっぱいの大きさで開く。最小化中は最小化した窓の大きさが返り、利用者が
+// 選んだ大きさではない（4.105.0）。幅と高さはその前の値を保つ。
 //
-// 最大化しているかどうかも読むが、これは**保存しないと決めるための判定**で
-// あって、保存する値ではない。最大化状態そのものを保存しないため、次回は常に
-// 通常状態で開く（UI-111, UI-115）。
+// 最大化・最小化しているかどうかも読むが、これは**保存しないと決めるための判定**であって、保存する
+// 値ではない。最大化状態そのものを保存しないため、次回は常に通常状態で開く（UI-111, UI-115）。
+//
+// **終了の処理を始めた後（closing）は読まない**（4.105.0）。**Wails の呼び出しは錠の外で行い**
+// （IMP-192）、状態の変更は mu の内側で行う（IMP-190。NoteWindowSize は UpdateConfig と同時に
+// 走りうる）。ioMu は取らない。
 //
 // ウィンドウ位置と最大化状態は保存しない。構造体にフィールドが存在しない
 // （IMP-150, UI-111）。
@@ -164,12 +176,15 @@ func (a *App) captureWindowState() {
 	// 保存そのものは続ける（FR-111, IMP-022）。
 	defer recoverQuiet()
 
-	ctx := a.context()
-	if ctx == nil {
+	a.mu.Lock()
+	ctx, closing := a.ctx, a.closing
+	a.mu.Unlock()
+
+	if ctx == nil || closing {
 		return
 	}
 
-	if runtime.WindowIsMaximised(ctx) {
+	if runtime.WindowIsMaximised(ctx) || runtime.WindowIsMinimised(ctx) {
 		return
 	}
 

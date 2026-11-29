@@ -227,9 +227,9 @@ func (a *App) SetScrollTop(top int) {
 
 // UpdateConfig は設定を更新する（IMP-310, UI-110, UI-114）。
 //
-// ウィンドウの大きさは ConfigDTO に含まれない。保存の直前に Wails のランタイム
-// から読み出す（IMP-194）。ここで書き換えないため、保存済みの値がフロントエンド
-// 経由で失われることはない。
+// ウィンドウの大きさは ConfigDTO に含まれない。保存の直前と、大きさが変わったとき
+// （NoteWindowSize）に Wails のランタイムから読み出す（IMP-194）。ここで書き換えないため、
+// 保存済みの値がフロントエンド経由で失われることはない。
 //
 // 表示倍率と最大化状態は保存しないため、そもそも受け取る先がない
 // （UI-111, UI-115, IMP-150）。
@@ -259,6 +259,22 @@ func (a *App) UpdateConfig(patch ConfigDTO) {
 	a.cfg.Normalize()
 
 	a.scheduleSave()
+}
+
+// NoteWindowSize はいまのウィンドウの大きさを App.cfg に控える（IMP-310, IMP-194, UI-110, UI-111,
+// UI-114。4.104.0。BUG-032）。
+//
+// フロントエンドがウィンドウの resize を受けて間引いて呼ぶ（連続するリサイズの最後に必ず 1 回。
+// IMP-246）。**値は受け取らない**——大きさは Go 側が Wails のランタイムから読む（IMP-300 の 2。
+// フロントエンドの innerWidth は WebView の大きさで、ウィンドウの外枠を含まない）。
+//
+// **ディスクへは書かず、保存も予約しない**（UI-114 の例外。書くのは保存の予約と OnShutdown）。
+// 最大化・最小化している間と、OnBeforeClose の後は何もしない（captureWindowState の中で判定する）。
+// 最大化を解いたときも resize が届くため、そのときの通常の大きさも控えられる。
+func (a *App) NoteWindowSize() {
+	defer recoverQuiet()
+
+	a.captureWindowState()
 }
 
 // GetAbout はアプリケーション情報を返す（IMP-310, FR-100, FR-101）。

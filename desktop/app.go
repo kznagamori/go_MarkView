@@ -132,6 +132,12 @@ type App struct {
 	// ため、フロントエンドだけでは止められない。**書き込みの判断には使わない**（IMP-109 が正）。
 	editBoxOpen bool
 
+	// closing は、OnBeforeClose を過ぎたか（IMP-194。4.105.0。BUG-032）。
+	//
+	// 立った後の captureWindowState は何もしない——フロントエンドから遅れて届いた NoteWindowSize と
+	// 保存の予約が、破棄されつつあるウィンドウのランタイムを呼ばない。
+	closing bool
+
 	// pendingSource は確認画面を出したときの経路（IMP-192, IMP-314）。
 	//
 	// OpenConfirmed で開き直すとき、ツリールートと履歴を二重に動かさない
