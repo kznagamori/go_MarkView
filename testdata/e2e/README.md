@@ -134,6 +134,21 @@ WebView が使い回すため消えないことがあります（NFR-042）。
 
 ![大きさの無い SVG](./images/nosize.svg)
 
+### 生 HTML の画像
+
+README でよく使う、生 HTML の `<img>` で書いた画像です。**相対パスは、画像記法と同じく
+この文書のディレクトリから解決され、3 つとも画像として出る**はずです（E2E-236。BUG-033）。
+壊れた画像の枠（破線の枠と代替テキスト）になったら不具合です。
+3 つ目は `<p align="center">` の中にあり、GitHub と同じく**本文の中央に寄る**はずです（BUG-041）。
+
+<img src="docs/img/sample.png" alt="生 HTML の画像（相対パス）">
+
+<img src="./docs/img/medium.png" alt="生 HTML の画像（./ 付き）">
+
+<p align="center">
+  <img src="./docs/img/badge.png" alt="生 HTML の画像（p の中）">
+</p>
+
 ## リンク
 
 ### 画像へのリンク

@@ -257,7 +257,7 @@ type OpenResultDTO struct {
 
 ダイアログを開けなかった場合を失敗として扱わないのは、表示中の文書を状態画面で置き換える理由がないためである（FR-110）。利用者から見れば「ファイルが選ばれなかった」ことに変わりはない。
 
-`ReadDir` と `CopyToClipboard` と `ReadClipboard` は `error` を返したままとする。前者はツリーの一部が読めないだけであり、後の 2 つは失敗の種類が 1 つしかない。いずれも `Kind` を伴う分岐を必要としない（IMP-315）。**`ReadDir` の失敗は、フロントエンドがその文言（Go の `error` のメッセージ）をステータスに出し、展開しない。** 展開しようとしたディレクトリが既に無い（`filetree.ErrMissing`）ときの文言は `File not found: <path>`（`not-found` と同じ。FR-036, FR-110。4.76.0）とする。
+`ReadDir` と `CopyToClipboard` と `ReadClipboard` は `error` を返したままとする。前者はツリーの一部が読めないだけであり、後の 2 つは失敗の種類が 1 つしかない。いずれも `Kind` を伴う分岐を必要としない（IMP-315）。**`ReadDir` の失敗は、フロントエンドがその文言（Go の `error` のメッセージ）をステータスに出し、展開しない。** 展開しようとしたディレクトリが既に無い（`filetree.ErrMissing`）ときの文言は `File not found: <path>`（`not-found` と同じ。FR-036, FR-110。4.76.0）とする。**ツリーに出していないパス（`filetree.ErrNotInTree`）は失敗にせず、空の一覧と `nil` を返す**（何もしない。IMP-135, IMP-196。4.105.0。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）——`error` で返すと、Go の内部の文言がそのままステータスに出る。
 
 ### IMP-309: EditorListDTO / EditorDTO / EditorResultDTO **MUST**
 
@@ -321,7 +321,7 @@ type EditorResultDTO struct {
 | `CopyTreeRelativePath(path string)` | 絶対パス（ツリールートそのものは受け付けない） | `TreeActionDTO`（ツリールートからの相対パスをコピーする。`Copy relative path`。4.101.0） | FR-036, AR-062 |
 | `GetTreeRoot()` | — | `string`（フロントエンドは呼ばない。ツリールートは `InitialStateDTO.TreeRoot`・`tree:root-changed`・`TreeActionDTO` で受け取る） | FR-030 |
 | `SetScrollTop(top int)` | 現在のスクロール位置 | — | FR-051 |
-| `NoteWindowSize()` | — | —（最大化していなければ、いまのウィンドウの大きさを `App.cfg` に控える。ディスクへは書かない。IMP-194。4.104.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)） | UI-110, UI-111 |
+| `NoteWindowSize()` | — | —（最大化も最小化もしていなければ、いまのウィンドウの大きさを `App.cfg` に控える。ディスクへは書かず、保存も予約しない（UI-114 の例外）。`OnBeforeClose` の後は何もしない。IMP-194。4.104.0。最小化と `OnBeforeClose` の後は 4.105.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)） | UI-110, UI-111, UI-114 |
 | `UpdateConfig(patch ConfigDTO)` | 変更後の設定（テーマは light / dark のときだけ受け取る。IMP-303） | — | UI-110, UI-114 |
 | `CopyToClipboard(text string)` | コピー対象 | `error` | FR-061, FR-063, AR-062 |
 | `ReadClipboard()` | — | `(string, error)` | FR-063, AR-062 |
@@ -352,7 +352,7 @@ type EditorResultDTO struct {
 - **`OpenInEditor` が開くファイルは、ウィンドウを開いた時点で控えた `editorTarget`（IMP-190）である**（4.75.0）。v1.1.0 は押した時点の `App.target` を開いていた。**ウィンドウを開いている間にドロップで文書が切り替わると、ウィンドウに出ている名前と違うファイルが開く**（UI-090 は、エディタ選択ウィンドウの表示中もドロップを受け付ける）。「表示中の文書」（`current`）を使わないことは変わらない（状態画面の間 `current` は前の文書のまま残る。FR-090, NFR-035）。控えが空のときは `Error.Kind` を `editor-failed` として返す。**ボタンが淡色である以上（UI-021）通常は起こらないが、防御的に扱う。** 起動の成否に関わらず、終わったら控えを捨てる。
 
 - **`GetAbout` は WebView のバージョンを取得して渡す**（[UI-100](03-ui.md), [IMP-181](11-impl-backend.md)）。空文字を固定で渡さない。取得手段と OS ごとの実装は IMP-181 が定める。**空文字は取得に失敗したときだけ**であり、そのとき `Environment` は当該区画を省く。
-- **`Reload` は画面の対象（`target`。IMP-190）を読み直す。** 状態画面の間はその対象をもう一度開く（`confirm-large` なら確認画面、`render-error` なら変換をやり直す）。**表示中の文書（`current`）を開き直さない**——状態画面を見ながら `F5` を押すと、画面に無い前の文書が表示される（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)。v1.0.0 は `current` を開き直していた）。`target` が空なら何もしない（IMP-308）。
+- **`Reload` は画面の対象（`target`。IMP-190）を読み直す。** 状態画面の間はその対象をもう一度開く（`confirm-large` なら確認画面、`render-error` なら変換をやり直す）。**表示中の文書（`current`）を開き直さない**——状態画面を見ながら `F5` を押すと、画面に無い前の文書が表示される（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)。v1.0.0 は `current` を開き直していた）。`target` が空なら何もしない（IMP-308）。**`target` は `ioMu` を取ってから読み、同じ `ioMu` の中で `openLocked`（IMP-192）を呼ぶ**——錠の外で読むと、読み直すまでの間に別の文書を開く処理が済み、画面に無くなった古い対象を読み直す（IMP-190。`OpenConfirmed` の確認待ちも同じ。IMP-314。4.105.0 で実物に合わせて書いた）。
 - **`ReadDir` はキャッシュを持たない。** 呼ばれるたびにディスクを読む。**いつ呼び直すかを決めるのはフロントエンドである**（FR-035 の 5 契機。[IMP-240](12-impl-frontend.md)）。
 
 - **失敗は戻り値の DTO で伝える**（IMP-308, IMP-305）。Go の `error` を返すのは `ReadDir` と `CopyToClipboard` と `ReadClipboard` だけとする。
@@ -361,8 +361,8 @@ type EditorResultDTO struct {
 - **`SetEditBoxOpen` は、ドロップを拒むためにだけある**（FR-140。4.75.0）。値は `App.editBoxOpen`（IMP-190）に写し、ドロップの受け口（IMP-313）だけが読む。**フロントエンドは前の呼び出しの応答を待ってから次を送る**（到着順が入れ替わりうるため。`UpdateConfig` と同じ事情。IMP-264。4.76.0）。書き込みの判断には使わない（Go 側の判断は IMP-109）。**フロントエンドから渡すのは真偽値だけであり、パスも目印も渡さない。**
 - **`CanSetTreeRootUp` は、ツリールートが根（ファイルシステムの根・ドライブの根）でないかを返す**（UI-032）。フロントエンドはパスから根かどうかを判断しない（IMP-300 の 2）。
 - **`HistoryBack` / `HistoryForward` は、`ioMu` の中で IMP-191 の「戻る・進むの手順」を行う**（4.75.0）。開けなかったら、その項目を履歴から取り除き、`Error` を返す（BUG-023）。
-- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）は `edit-failed` とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。`CloseEditor` と `SetEditBoxOpen` と `NoteWindowSize`（4.104.0）も通知しない。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
-- **文書を開くメソッド（`OpenFileDialog` / `OpenFromTree` / `OpenConfirmed` / `FollowLink` / `HistoryBack` / `HistoryForward` / `Reload`）で回復したパニックは、Go 側の状態も状態画面へ移す。** IMP-192 の「状態画面を出した」と同じ反映を行う——`showing` を偽にし、監視を外し、`edit.Left()` を呼び、確認待ちを消す。`ioMu` を取って行う。**表示履歴とツリールートは回復では動かさない**（パニックは想定外の失敗であり、どこまで進んだかを推し量らない。回復の時点までに動いたものはそのままにする）。**回復の後に `history:changed` を送る**（履歴の写しを Go 側にそろえる。IMP-323。4.76.0）。**画面の対象（`target`）は、そのメソッドが開こうとしていたパスが分かっていればそれ（ツリーの選択・確認待ちのパス・履歴のエントリ・再読み込みの対象・ダイアログで選ばれたパス）、分からなければ空とする**（`FollowLink` と、戻る・進むで項目を得る前）。空のときは `ErrorDTO.DisplayPath` も空になり、ウィンドウタイトルはアプリケーション名だけになる。**フロントエンドは `render-error` の状態画面を出す**（IMP-250）ため、Go 側を「前の文書を表示中」のまま残すと、監視のイベントや `F5` で状態画面が前の文書の表示に置き換わる（BUG-012 と同じ形の食い違い）。**前の文書を `target` に残さない**——`F5` と「エディタで開く」が画面に無い文書を指す（IMP-190）。**回復が錠を取れるように、`ioMu` と `mu` は途中でパニックが起きても `defer` で解く形で取る。**
+- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）は `edit-failed` とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。**検査で `ErrNotInTree` になったときは失敗にせず、空の一覧と `nil` を返す**（パニックの回復ではないが、通知しないものとして並べておく。IMP-196, IMP-308。4.105.0。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。**DTO に失敗の欄を持たないバインドメソッド（戻り値なし・真偽値・文字列・設定など）は、パニックを回復しても通知しない**（4.105.0 で一般化した。それまでは `CloseEditor` / `SetEditBoxOpen` / `NoteWindowSize` だけを挙げていた）——`SetScrollTop` / `UpdateConfig` / `NoteWindowSize` / `SetEditBoxOpen` / `CloseEditor` / `Quit` は何もしなかったものとし、`CanSetTreeRootUp` は偽、`GetTreeRoot` は空文字、`GetAbout` と `GetInitialState` はゼロ値を返す。**`GetInitialState` のゼロ値（`Document` が null、`StateKind` が空）を受け取ったフロントエンドは、操作案内（`welcome`）を出す**（IMP-211, IMP-250）。`CopyToClipboard` / `ReadClipboard` は Go の `error` として返す（`clipboard` / `paste`。IMP-308）。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
+- **文書を開くメソッド（`OpenFileDialog` / `OpenFromTree` / `OpenConfirmed` / `FollowLink` / `HistoryBack` / `HistoryForward` / `Reload`）で回復したパニックは、Go 側の状態も状態画面へ移す。** IMP-192 の「状態画面を出した」と同じ反映を行う——`showing` を偽にし、監視を外し、`edit.Left()` を呼び、確認待ちを消す。`ioMu` を取って行う。**表示履歴とツリールートは回復では動かさない**（パニックは想定外の失敗であり、どこまで進んだかを推し量らない。回復の時点までに動いたものはそのままにする）。**回復の後に `history:changed` を送る**（履歴の写しを Go 側にそろえる。IMP-323。4.76.0）。**画面の対象（`target`）は、そのメソッドが開こうとしていたパスが分かっていればそれ（ツリーの検査（IMP-135）を通ったパス・確認待ちのパス・履歴のエントリ・再読み込みの対象・ダイアログで選ばれたパス）、分からなければ空とする**（`FollowLink` と、戻る・進むで項目を得る前と、`OpenFromTree` で検査を通る前）。**フロントエンドから受け取ったツリーのパスを、検査の前に `target` にしない**——その後の `F5` と「エディタで開く」が、検査していないパスを使う（IMP-300 の 3、NFR-035 の 2。4.105.0 で実物に合わせた。それまでは「ツリーの選択」と書いていた）。空のときは `ErrorDTO.DisplayPath` も空になり、ウィンドウタイトルはアプリケーション名だけになる。**フロントエンドは `render-error` の状態画面を出す**（IMP-250）ため、Go 側を「前の文書を表示中」のまま残すと、監視のイベントや `F5` で状態画面が前の文書の表示に置き換わる（BUG-012 と同じ形の食い違い）。**前の文書を `target` に残さない**——`F5` と「エディタで開く」が画面に無い文書を指す（IMP-190）。**回復が錠を取れるように、`ioMu` と `mu` は途中でパニックが起きても `defer` で解く形で取る。**
 - **`SetEditMode` と `GetCellSource` と `GetCodeSource` は、回復したパニックを通知しない。** `edit-failed` の文言は「Failed to save: <path>」であり、保存していない操作には合わない。`SetEditMode` はその時点の `edit.On()` を返し（ボタンの表示が Go 側と揃う）、`GetCellSource` と `GetCodeSource` は `Stale` を真で返す（編集欄が開かないだけで済む）。
 - `Quit` は `Ctrl+Q`（UI-090）の受け口である。`Alt+F4` と閉じるボタンは OS とウィンドウマネージャが処理するためこの経路を通らない。**終了処理そのものは Wails に任せ、ここで設定を保存しない。** `OnBeforeClose` / `OnShutdown`（IMP-194）を通ることで、閉じるボタンで終了した場合とまったく同じ後始末になる。
 - `UpdateConfig` を**立て続けに 2 つ呼ばない**。バインドメソッドの呼び出しは Wails がメッセージごとに処理するため、到着順が入れ替わりうる。フロントエンドは `saveConfig`（IMP-210）を経由し、前の応答を待ってから次を送る。
@@ -580,7 +580,7 @@ FR-014 を実装する。
 - 再描画後、Mermaid・KaTeX・PlantUML の描画も再実行する。資産の再読み込みは行わない（AR-021）。
 - **監視のイベントで読み直した内容が表示中のものと同じなら、送らない**（FR-014, IMP-192）。書き込みの直後に Go 側が送った `document:changed` の後から、同じ内容のイベントが届くためである。**ただし削除の後（`document:removed` を送った後）は、同じ内容でも送る**（削除の後に同じ内容で戻る場合。送らないと、淡色にしたボタンとステータスの表示が戻らない。IMP-192。4.76.0）。
 - **`SameDocument` は常に真である。** `document:changed` を送るのは、画面が表示している文書（`showing` が真）を同じファイルとして読み直したときだけであり（IMP-192 の「イベントの照合」、IMP-195 の 4 と 8）、状態画面の間のイベントは読み直さずに捨てるためである（IMP-302）。フロントエンドは DSP-352 の「同じ文書の再描画」の列に従って状態を引き継ぐ（IMP-220）。
-- **ペイロードの `EditMode` が偽になっていれば、フロントエンドは編集モードの表示を解く**（読み直した結果、不正なバイト列を含んでいた場合。IMP-192 の表）。**ただし編集欄が開いていれば、閉じるまで解かない**（FR-140。IMP-264）。
+- **ペイロードの `EditMode` が偽になっていれば、フロントエンドは編集モードの表示を解く**（読み直した結果、不正なバイト列を含んでいた場合。IMP-109 の `Loaded` の表。4.105.0 で参照を直した。それまでは「IMP-192 の表」と書いていた）。**ただし編集欄が開いていれば、閉じるまで解かない**（FR-140。IMP-264）。
 - **編集欄（セル・コードブロック）が開いている間に届いた `document:changed` は、画面へ当てずに控える**（FR-140 の表の「保留する」。4.75.0。IMP-264）。控えるのは最新の 1 つだけとし、編集欄を閉じた時点で当てる。どの警告を出すか（`edit-held` / `encoding-editing`。自分の書き込みの直後（`edit`）なら出さない）は IMP-264 の順に従う（4.76.0）。
 - **編集モードを始めたときの描き直し**（`trigger` が `reload`、`TextRefs` が真。IMP-195）も、同じ文書の再描画として扱う（DSP-352）。
 
@@ -601,13 +601,13 @@ type HistoryDTO struct {
 }
 ```
 
-- **送る場所**: 履歴を変える処理（`Push`・`Step`・`Drop`。IMP-191。4.77.0 で `Remove` から直した）を呼んだ後。文書を開く共通処理（IMP-192。積む経路での成功と状態画面）と、戻る・進む（IMP-191 の手順）である。**値は送る直前に `mu` の内側で読み、送出は錠を解いた後で行う**（IMP-192 の Wails の呼び出しと同じ）。
+- **送る場所**: 履歴を変える処理（`Push`・`Step`・`Drop`。IMP-191。4.77.0 で `Remove` から直した）を呼んだ後。文書を開く共通処理（IMP-192。積む経路での成功と状態画面）と、戻る・進む（IMP-191 の手順）である。**加えて、文書を開くメソッドでパニックを回復した後にも送る**（履歴を変えていなくても、写しを Go 側にそろえる。IMP-310。4.105.0 で書き足した）。**値は送る直前に `mu` の内側で読み、送出は錠を解いた後で行う**（IMP-192 の Wails の呼び出しと同じ）。
 - **ドロップのように、イベントで文書が届く経路も同じ受け口になる**（`document:opened` と別に `history:changed` が届く）。経路ごとに DTO へ載せる形（実現性検討の H2）にしない——確認画面・ドロップ・失敗のように `DocumentDTO` を伴わない場面で載せ漏れが起きうる。
 - **到着順は決まっていない。** フロントエンドは、それまでに受け取った `Seq` より小さいものを捨てる（`EditModeDTO` と同じ考え方。IMP-316）。
 - **起動時の値は `InitialStateDTO.History`（IMP-303）で渡す**（イベントの購読より前に起きた積む処理を取りこぼさない）。
 - **フロントエンドの受け口は `toolbar.js` の `applyHistory(dto)` の 1 つとする**（4.75.0）。`main.js` が `history:changed` を購読してこれを呼び、起動時（IMP-211）も同じ関数を通す。`dto.seq` が `state.history.seq` より小さければ写さず、写したら `#btn-back` / `#btn-forward` の `disabled` を決める（IMP-202, IMP-210）。
 - **フロントエンドで履歴を数え直さない**（FR-051）。履歴の正は Go 側にあり、2 か所で数えるとずれる（IMP-300 の 4）。
-- 履歴を変えないもの（再読み込み・監視・確認画面の `Open anyway`・ツリールートの変更）では送らない。
+- 履歴を変えないもの（再読み込み・監視・確認画面の `Open anyway`・ツリールートの変更）では送らない（パニックを回復したときを除く。上の「送る場所」）。
 
 ## 13.5 呼び出しの流れ（例）
 

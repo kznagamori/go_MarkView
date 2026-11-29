@@ -2,14 +2,14 @@
 
 > 索引: [README](README.md) | 実装仕様: [10](10-impl-overview.md) / **11** / [12](12-impl-frontend.md) / [13](13-impl-interface.md)
 
-本文書は `internal/` 配下の各パッケージと `app.go` の実装仕様を定める。型定義・シグネチャは実装の指針であり、同等の結果が得られる範囲での変更を妨げない（IMP-002）。
+本文書は `internal/` 配下の各パッケージと、Wails との境界の `desktop` パッケージ（`App`。IMP-011）の実装仕様を定める。型定義・シグネチャは実装の指針であり、同等の結果が得られる範囲での変更を妨げない（IMP-002）。
 
 > [!NOTE]
-> 本文書の節はパッケージの依存順（葉から先）に並べており、ID の番号順とは一致しない。`mdfile`（IMP-105）を先頭に置いているのは、**依存を持たない葉パッケージ**であり `document` / `filetree` / `session` / `assetsrv` が参照するためである（IMP-012）。
+> 本文書の節の並びは ID の番号順とは一致しない。`mdfile`（IMP-105）を先頭に置いているのは、**依存を持たない葉パッケージ**であり `document` / `filetree` / `session` / `assetsrv` が参照するためである（IMP-012）。**それ以降は依存の順ではない**——`document`（11.2）は `renderer`（11.3）に依存するが先に置いている。葉の `localurl` と `applog` は節を持たず、10 章（IMP-012, IMP-023）と `assetsrv`（IMP-160）・`renderer`（IMP-118）の中で定める（4.105.0 で書き方を直した。それまでは「依存順（葉から先）」と書いていた）。
 
 ## 11.1 mdfile パッケージ（IMP-105）
 
-責務: **開けるファイル（[1.7](01-overview.md)）の拡張子と種類の判定**。**依存を一切持たない葉パッケージ**であり、`document` / `filetree` / `session` / `assetsrv` / `desktop` のいずれからも直接参照してよい（IMP-012）。**パッケージ名は v1.2.0 でも変えない**——Markdown 以外も扱うようになった（FR-025〜FR-027）が、変えると import がすべて変わる。
+責務: **開けるファイル（[1.7](01-overview.md)）の拡張子と種類の判定**と、**ファイルとして扱えるかの判定**（`NotFile`。4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。**依存を一切持たない（標準ライブラリしか使わない）葉パッケージ**であり、`document` / `filetree` / `session` / `assetsrv` / `desktop` のいずれからも直接参照してよい（IMP-012）。**パッケージ名は v1.2.0 でも変えない**——Markdown 以外も扱うようになった（FR-025〜FR-027）が、変えると import がすべて変わる。
 
 ### IMP-105: 拡張子と種類の判定 **MUST**
 
@@ -58,6 +58,10 @@ func IsOpenable(path string) bool // 開けるファイル（文字のファイ�
 
 // ImageContentType は、画像の拡張子なら配信する Content-Type を返す（IMP-161）。
 func ImageContentType(path string) (string, bool)
+
+// NotFile は、文書として読み書き・配信してはならないもの（ディレクトリ・名前付きパイプ・デバイス・
+// ソケット）かを返す（BUG-034。4.105.0）。fi は os.Stat の結果。Mode().IsRegular() では判定しない（下記）。
+func NotFile(fi fs.FileInfo) bool
 ```
 
 この 1 箇所を、次のすべてが参照する。**定義を分散させない。**
@@ -72,7 +76,9 @@ func ImageContentType(path string) (string, bool)
 | ローカル画像の配信（AR-041, IMP-161） | `ImageContentType` |
 | フィルターの文言の拡張子（FR-037, IMP-303） | 3 つの拡張子の一覧と `ImageTypes` |
 | 外部エディタの対象（FR-090, IMP-196） | `IsText` |
+| ファイルとして扱えるか: 文書の読み込み（IMP-102）・書き込み（IMP-107）・ローカル画像の配信（IMP-161）・エディタに渡す文書の検査（`opener.OpenWith` の手順 4。IMP-171）・ツリーの種類の判定（`filetree.Classify` の `special`。IMP-135） | `NotFile`（4.105.0） |
 
+- **`NotFile` は `Mode().IsRegular()` で判定しない。** ディレクトリ（`IsDir`）と `ModeNamedPipe` / `ModeDevice` / `ModeCharDevice` / `ModeSocket` のどれかを持つものだけを真とする。**Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になる**ため、`IsRegular` で判定すると v1.1.0 で扱えたファイルを拒む。4.87.0 で読み込み（IMP-102）だけをこの形に直し、**書き込み（IMP-107）と配信（IMP-161）は `IsRegular` のまま残っていた**——OneDrive の上の文書を開けて編集モードも始められるのに、書き込むと `edit-failed` になり、ローカル画像が 404 になる（[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。実機では未確認）。**判定を使う所ごとに書かず、ここに 1 つだけ置く**（`document`・`assetsrv`・`opener`（エディタに渡す文書。IMP-171 の手順 4）・`filetree`（`Classify` の `special`。IMP-135）から使う。4.105.0 で範囲を広げた。`io/fs` は標準ライブラリであり、葉の条件（IMP-012）は崩れない）。**エディタの実行ファイルの検査（IMP-171 の手順 2, IMP-172）は `IsRegular` のままとし、対象にしない**——起動するプログラムは通常のファイルに限る（NFR-035）。
 - **`IsText` と `IsOpenable` の違いは画像だけである。** 画像はエディタで開かない（FR-027, FR-090）。`IsText` はエディタで開けるかの判断にだけ使う。
 - **名前全体が拡張子の文字と一致するもの（`.md` / `.puml` / `.png` など）は `KindNone` とする**（v1.1.0 の `IsMarkdown` と同じ規則を 3 種類に当てはめる。4.77.0 で明記した。UT-105 のケース 4）。拡張子しか持たない名前を、その種類のファイルとして扱わない。
 - **`.iuml` は含めない**（FR-025）。取り込み用の断片は単体で図にならない。開けないファイルとして扱い、リンク先なら OS の既定のアプリケーションへ渡す（FR-050）。
@@ -174,7 +180,7 @@ flowchart TD
     B -->|Yes| C["os.Stat"]
     C -->|存在しない| E2["ErrNotFound"]
     C -->|権限なし| E3["ErrPermission"]
-    C -->|ディレクトリ・パイプ・デバイス・ソケット| E1
+    C -->|"ディレクトリ・パイプ・デバイス・ソケット (mdfile.NotFile)"| E1
     C --> D{"サイズ判定 (IMP-101)"}
     D -->|"> MaxSize"| E4["ErrTooLarge"]
     D -->|"> ConfirmThreshold かつ !Confirmed"| E5["ErrNeedsConfirm"]
@@ -199,13 +205,13 @@ flowchart TD
 
 - **画像ファイルは中身を読まない。** 大きさの規則（FR-016）は `os.Stat` の大きさで当てはめる（FR-027）。**`Digest` を版から作るのは、監視の読み直しで「同じ内容なら送らない」（IMP-192）を画像にも当てはめるためである**——零値のままにすると常に「同じ」になり、外部で画像を書き換えても再描画が送られない（FR-014, FR-027）。`LineCount` は 0、`Editable()` は偽とする。**版（`localurl.Version`。IMP-118）は `os.Stat` の更新時刻と大きさから作る**——外部で書き換えられたら URL が変わり、WebView が取り直す（FR-027, BUG-026）。
 - 画像の寸法（`1920 × 1080 px`）は Go 側で求めない。フロントエンドが読み込んだ後の `naturalWidth` / `naturalHeight` を使う（IMP-128, DSP-150）。ファイルの大きさは `Size` を `DocumentDTO.FileSize` に載せる（IMP-302）。
-- **ディレクトリ・名前付きパイプ・デバイス・ソケットは、種類を問わず `ErrNotSupported` とする**（`x.md` / `x.png` という名前のディレクトリ。`os.Stat` の後で判定し、存在しなければ `ErrNotFound` のまま。4.77.0 までは画像だけ `ErrNotFound` とし、図のファイルは決めていなかった。v1.1.0 の Markdown と同じ扱いにそろえた。4.78.0。利用者の判断。UT-106 のケース 5・6）。**名前付きパイプ（FIFO）を読むと書き手が現れるまで戻らず、デバイスは中身を読んでしまう**（Linux。UT-106 のケース 7）。**`Mode().IsRegular()` では判定しない**——Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、v1.1.0 で開けた文書が開けなくなる（P24 の独立したレビューの指摘。利用者の判断。4.87.0。それまでは「通常のファイルでなければ（ディレクトリなど）」と書いていたが、実装はディレクトリだけを拒んでいた）。
+- **ディレクトリ・名前付きパイプ・デバイス・ソケットは、種類を問わず `ErrNotSupported` とする**（`x.md` / `x.png` という名前のディレクトリ。`os.Stat` の後で判定し、存在しなければ `ErrNotFound` のまま。4.77.0 までは画像だけ `ErrNotFound` とし、図のファイルは決めていなかった。v1.1.0 の Markdown と同じ扱いにそろえた。4.78.0。利用者の判断。UT-106 のケース 5・6）。**名前付きパイプ（FIFO）を読むと書き手が現れるまで戻らず、デバイスは中身を読んでしまう**（Linux。UT-106 のケース 7）。**`Mode().IsRegular()` では判定しない**——Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、v1.1.0 で開けた文書が開けなくなる（P24 の独立したレビューの指摘。利用者の判断。4.87.0。それまでは「通常のファイルでなければ（ディレクトリなど）」と書いていたが、実装はディレクトリだけを拒んでいた）。**判定は `mdfile.NotFile`（IMP-105）で行い、書き込み（IMP-107）と配信（IMP-161）も同じ関数を使う**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。
 - **`TextRefs` は `renderer.Options` へそのまま渡し、`Document.TextRefs` に写す**（IMP-120）。Markdown 以外では目印を付けないため常に偽とする（FR-146 の対象外）。
 
 - **`Digest` は `os.ReadFile` で得た生バイト列（正規化の前）の SHA-256 とする**（FR-143, FR-144）。内容の写しは保持しない。
 - **`RefKey` は `crypto/rand` の 8 バイトを 16 進 16 文字にしたものとし、`Load` のたびに作り直して `renderer.Render` へ渡す**（IMP-120）。同じファイルを読み直しても値は変わる。**鍵が変わること自体が「その描画の後に再描画が起きた」ことの印になる**（FR-143 の「指示を作った描画に対してだけ有効」）。
 - **例外は `LoadOptions.RefKey` が空でなく、`Digest` が `LoadOptions.ExpectDigest` と一致するときで、その値をそのまま使う。** 編集モードの書き込みの直後の読み直し（IMP-195 の 8）だけが、表示中の文書の鍵と、書き込んだ内容の要約を渡す。**編集モードを始めたときの描き直し（IMP-195。4.75.0）は鍵を渡さない**（新しい鍵になる。FR-143 の「自分の書き込み以外を契機とする再描画の後の指示は拒む」に従う）。編集モードでない間に作られた指示は、もともと Go 側が拒む（IMP-109 の 1）。**自分の書き込みでは、それより前の描画で作った指示を有効なまま保つ**（FR-143）——作り直すと、続けてクリックした 2 つ目が拒まれる。
-  - **要約が一致しなければ、新しい鍵を作る。** 書き込み（IMP-195 の 7）と読み直し（8）の間に外部の書き込みが入ると、読み直した内容は自分の書き込みではない。鍵を引き継ぐと、古い描画で作った指示が `Check`（IMP-109）を通り、`Loaded` が把握している内容を外部の内容で作り直すため要約の照合も通る。**外部で項目が挿入されていれば、別のチェックボックスを書き換える**（FR-143 の「自分の書き込み以外による再描画の後の指示は拒む」）。
+  - **要約が一致しなければ、新しい鍵を作る。** 書き込み（IMP-195 の 6）と読み直し（8）の間に外部の書き込みが入ると、読み直した内容は自分の書き込みではない。鍵を引き継ぐと、古い描画で作った指示が `Check`（IMP-109）を通り、`Loaded` が把握している内容を外部の内容で作り直すため要約の照合も通る。**外部で項目が挿入されていれば、別のチェックボックスを書き換える**（FR-143 の「自分の書き込み以外による再描画の後の指示は拒む」）。
   - 要約と鍵は `os.ReadFile` の直後、変換の前に決める（上の図）。
 - **`Confirmed` が真でも、`MaxSize` を超えれば `ErrTooLarge` とする。** 同意が効くのは `ConfirmThreshold` だけである（FR-016）。
 - `ErrTooLarge` と `ErrNeedsConfirm` は、サイズ情報を添えて返す。呼び出し側が状態画面（UI-052）に表示できるよう、`*SizeError` 型でラップする。**画像ファイルも同じである**（FR-027, UI-052）。
@@ -347,7 +353,7 @@ func CellSource(r *renderer.Renderer, raw []byte, ref Ref) (string, error)
   - その表の行数と、各行のセルの数が変わらない
   - 書き換えたセル以外のセルについて、`Content` の区間が指すバイト列が変わらない（**区間の位置そのものは、書き換えたセルより後ろでずれる。** 比べるのは位置ではなく中身である）
   - 書き換えたセルの `Content` の区間が指すバイト列が、整えた文字列（4 で足した空白を除く）と一致する
-- **確かめで拒んだときは `ErrRejected` とする**（4.75.0。v1.1.0 は `ErrNotEditable` を返し、`Failed to save: <path>` で知らせていた）。拒んだのは書き込めなかったからではなく、表の形が変わるためである（IMP-315 の `edit-rejected`）。**`ErrNotEditable` は、不正なバイト列（上の 1）と、求めた位置の中身が食い違ったとき（下のチェックボックス）だけに使う。**
+- **確かめで拒んだときは `ErrRejected` とする**（4.75.0。v1.1.0 は `ErrNotEditable` を返し、`Failed to save: <path>` で知らせていた）。拒んだのは書き込めなかったからではなく、表の形が変わるためである（IMP-315 の `edit-rejected`）。**`ErrNotEditable` は、不正なバイト列（上の 1）と、求めた位置の中身が食い違ったとき（上のチェックボックス）だけに使う。**
 - 表の番号・行・列が文書の範囲を超える場合は `ErrRefNotFound` とする。panic しない。
 - **ソース上に存在しないセル**（IMP-121 で `nil`）は `ErrRefNotFound` とする（FR-142）。
 
@@ -369,14 +375,14 @@ func Replace(path string, data []byte) error
 | # | 処理 | 失敗したとき |
 | --- | --- | --- |
 | 1 | `filepath.EvalSymlinks(path)` で実体のパスを得る。以降はすべて実体に対して行う | `ErrNotFound` |
-| 2 | `os.Stat` で権限ビットを控える | `ErrNotFound` |
+| 2 | `os.Stat` で権限ビットを控える。**`mdfile.NotFile`（IMP-105）が真なら（ディレクトリ・名前付きパイプなど）書き込まない** | `ErrNotFound` |
 | 3 | **`os.OpenFile(実体, os.O_WRONLY, 0)` で開けるかを確かめ、すぐ閉じる**（切り詰めない） | `ErrPermission` |
 | 4 | `os.CreateTemp(filepath.Dir(実体), "." + ベース名 + ".markview-*.tmp")` | `ErrPermission`（ディレクトリに書けない） |
 | 5 | 一時ファイルへ `data` を書き、`Sync` して閉じる | 一時ファイルを消して返す |
 | 6 | Windows 以外では、一時ファイルの権限ビットを 2 で控えた値にする（`Chmod`） | 一時ファイルを消して返す |
 | 7 | `os.Rename(一時ファイル, 実体)` | 一時ファイルを消して返す |
 
-- **表の番兵は、その段階の既定である。** どの段階でも、失敗の原因が「存在しない」（`fs.ErrNotExist`）なら `ErrNotFound`、「権限が無い」（`fs.ErrPermission`）なら `ErrPermission` とし、それ以外は表の番兵で包む（4.67.0）。**1 で上位のディレクトリを辿れない場合も `ErrPermission` になる**——`ErrNotFound` にすると、利用者への通知（FR-143）が実態と違う。IMP-102 の `classifyError` と同じ分け方である。実体が通常のファイルでなければ `ErrNotFound` とする。
+- **表の番兵は、その段階の既定である。** どの段階でも、失敗の原因が「存在しない」（`fs.ErrNotExist`）なら `ErrNotFound`、「権限が無い」（`fs.ErrPermission`）なら `ErrPermission` とし、それ以外は表の番兵で包む（4.67.0）。**1 で上位のディレクトリを辿れない場合も `ErrPermission` になる**——`ErrNotFound` にすると、利用者への通知（FR-143）が実態と違う。読み込み（IMP-102）の `os.Stat` と `os.ReadFile` の失敗と同じ分け方である（実物では `document.go` の `classifyError`）。**2 で `mdfile.NotFile` が真なら `ErrNotFound` とする。`Mode().IsRegular()` で判定しない**——OneDrive のクラウドのファイルなど `ModeIrregular` のファイルは、開けて編集モードも始められる（IMP-102）のに、書き込みだけが失敗する（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。それまでは「通常のファイルでなければ `ErrNotFound`」と書き、実装も `IsRegular` で判定していた）。
 - **3 を省かない。** ディレクトリに書き込めればリネームは成功するため、**読み取り専用のファイルを置き換えてしまう**（FR-143 の「元のファイルが書き込み可能でなければ置き換えない」）。Windows でも、読み取り専用属性とアクセス制御の両方をこの 1 回で確かめられる。
 - **一時ファイルの名前を `.` で始める。** ファイルツリーは `.` で始まる名前を出さない（FR-031）。書き込みの途中でツリーを読み直しても現れない。
 - **一時ファイルを実体と同じディレクトリに置く。** 別のボリュームへのリネームは置き換えにならない（コピーと削除になり、途中の状態が残りうる）。`%TEMP%` に置かない（NFR-033 の例外の範囲。FR-143）。
@@ -614,14 +620,14 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 
 **PlantUML ファイルの図**（FR-025, MD-086）
 
-- `renderer.SplitPlantUML`（IMP-126）で図に分け、`plantuml:<n>` の図の `Span` を書き換える範囲とする。**`@start…` と `@end…` の行も編集欄に出し、書き換えられる**（図の名前を直せるように。FR-145）。前置きは無い。
+- `renderer.SplitPlantUML`（IMP-126）で図に分け、`plantuml:<n>` の図の `Span` を書き換える範囲とする。**`@start…` と `@end…` の行も編集欄に出し、書き換えられる**（図の名前を直せるように。FR-145）。前置きは無い。**`plantuml:` 以外の目印（`code:` / `mermaid:`）と、番号が図の数以上の目印は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 11）。
 - 入力の改行は、ファイルの最初の改行コード（無ければ LF）にそろえる。
 - **図の範囲が `@end…` の行の改行の手前で終わるとき（`Closed` が真）は、入力の末尾の改行をすべて除いて書く**（4.77.0。利用者の判断）。図の外に空行を足さず、下の確かめで拒まない。`@end…` の無い図（範囲がファイルの終わりまで）は、入力をそのまま書く。
 - **確かめ**: 書き込んだ内容を `SplitPlantUML` で分け直し、**図の数が変わらない**こと（`@enduml` を消して 2 つの図がつながる、などを拒む）、書き換えた図の原文が書いた内容（上で末尾の改行を除いたもの）と一致すること（**比べるときは両方の末尾の改行を除く**——`@end…` を足す・消す書き込みでは、書いた後の図の範囲が改行の手前で終わるかが変わり、最後に `Enter` を押したかどうかで拒まれる。4.78.0。UT-119 のケース 26・27）、他の図の原文が変わらないことを確かめる。違えば `ErrRejected`。
 
 **Mermaid ファイル**（FR-026, MD-087）
 
-- 書き換える範囲はファイル全体（先頭の BOM を除く）であり、位置を求めない。編集欄には先頭の空行も含めて出す（MD-087 の 2。描画のときだけ除く）。
+- 書き換える範囲はファイル全体（先頭の BOM を除く）であり、位置を求めない。編集欄には先頭の空行も含めて出す（MD-087 の 2。描画のときだけ除く）。**受け付ける目印は `mermaid:0` だけであり、それ以外（`mermaid:1` / `plantuml:` / `code:`）は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 21）。
 - 入力の改行は、ファイルの最初の改行コード（無ければ LF）にそろえる。
 - **確かめ**: 入力が空白だけなら `ErrRejected`（図が無くなる。MD-087 の 3）。**Mermaid の構文は解かない**（AR-031）。構文の誤りは描画のときに処理系が示す（FR-023）。
 
@@ -658,7 +664,7 @@ func PlanFormat(r *renderer.Renderer, raw []byte, ref Ref, op FormatOp) (p Patch
 | 種類 | MarkView の形（一部だけ外す・替えるもできる） | 手書きのもの（全体を外すことだけできる） |
 | --- | --- | --- |
 | 取り消し線 | `<del>…</del>` | `~~…~~` / `~…~`（goldmark の `Strikethrough`）、`<s>…</s>`、`<strike>…</strike>` |
-| 文字色 | `<span style="color: <一覧の値>">…</span>`（`style` が `color` だけで、値が `renderer.TextColors` にあるもの。サニタイズが通す揺れ（大文字と小文字・コロンの後の空白の有無）を含む。手で書いたものも同じに扱う。FR-147） | 無い（一覧に無い色・他の `style` はサニタイズで落ちる。色として読まない） |
+| 文字色 | `<span style="color: <一覧の値>">…</span>`（`style` が `color` の宣言 1 つだけで、値が `renderer.TextColors` の **Light の値**であるもの。サニタイズが通す揺れ（大文字と小文字・コロンの後の空白の有無・末尾の `;`。`!important` は含めない）を含む。手で書いたものも同じに扱う。判定は IMP-116・IMP-123 と同じ `ColorOfStyle`。FR-147。4.105.0 で IMP-123 にそろえた） | 無い（一覧に無い色・他の `style` はサニタイズで落ちる。色として読まない） |
 
 - **生 HTML のタグの対は、同じブロックの中で開きと閉じがそろっているものだけを読む**（goldmark は生 HTML のタグを入れ子にせず、兄弟の `RawHTML` として並べる。実測）。対の見つけ方は IMP-123 の `Inlines`。
 
@@ -757,8 +763,9 @@ func (r *Renderer) Visible(source []byte, target TextTarget) (*TextBlock, error)
 ```
 
 - `Renderer` は状態を持たず、複数のゴルーチンから同時に `Render` / `Locate` を呼べる（IMP-024）。
+- **`Result.Headings` は、見出しが無いときも空スライスとし、nil にしない**（4.105.0 で固定した。UT-203 のケース 5。IMP-127 の「`Headings` は空配列」、IMP-302 の「見出しがないとき空配列を返す」と同じ）。nil のまま JSON にすると `null` になり、フロントエンドの走査が落ちる（IMP-302）。
 - **`Options.RefKey` を空にできるのはテストのためである。** ゴールデンテスト（IMP-041）は固定の鍵を渡して目印も含めて比べ、目印を見ないテストは空文字を渡す。**アプリケーションは必ず鍵を渡す**（IMP-102）。鍵を渡さないと、並べ替え（FR-130）とリンクのコピー（FR-063）も働かない。
-- **`Render` を呼ぶのは `internal/document`（IMP-102）と、描画スモークテストの `scripts/smoke`（BR-054）である。** 引数を足すときは両方を直す（4.75.0 で `Options` にまとめた）。**描画スモークは、見える文字の照合（BR-054）のために `VisibleTexts`（IMP-123）も呼び、`TextRefs` を真にして描く。****描画スモークテストも、アプリと同じく実行のたびに作った鍵を渡す**——目印の照合（BR-054）を検査するためである。
+- **`Render` を呼ぶのは `internal/document`（IMP-102）と、描画スモークテストの `scripts/smoke`（BR-054）である。** 引数を足すときは両方を直す（4.75.0 で `Options` にまとめた）。**描画スモークは、見える文字の照合（BR-054）のために `VisibleTexts`（IMP-123）も呼び、`TextRefs` を真にして描く。** **描画スモークテストも、アプリと同じく実行のたびに作った鍵を渡す**——目印の照合（BR-054）を検査するためである。
 - `Render` 内でパニックが発生した場合は `recover` し、エラーとして返す（IMP-022）。
 
 ### IMP-111: goldmark の構成 **MUST**
@@ -795,7 +802,7 @@ goldmark.New(
         // parser.WithAutoHeadingID() は使用しない（理由は後述）。
         parser.WithASTTransformers(
             util.Prioritized(headingTransformer{}, 100), // 見出し ID と一覧（IMP-117）
-            util.Prioritized(imageTransformer{}, 95),    // 画像 URL の書き換え（IMP-118）
+            util.Prioritized(imageTransformer{}, 95),    // 画像 URL の書き換え（IMP-118。BUG-033 の直しでサニタイズの後の走査へ移すなら外す）
             util.Prioritized(rawHTMLTransformer{}, 90),  // 生 HTML の有無。サニタイズの後処理を省いてよいかの判断（IMP-116）
             util.Prioritized(codeAttrTransformer{}, 85), // 言語指定の後ろの属性を読ませない（IMP-114。4.86.0）
         ),
@@ -816,7 +823,7 @@ goldmark.New(
 - **見出し ID は goldmark の `WithAutoHeadingID` を使わない。** GitHub 互換のスラッグ規則（MD-021）と生成結果が異なるため、独自の AST 変換で付与する（IMP-117）。上のコードブロックが `parser.WithASTTransformers` を渡しているのはこのためであり、`WithAutoHeadingID` を併用してはならない（後から付与される ID に上書きされる）。
 - **脚注の id には `extension.WithFootnoteIDPrefix("user-content-")` で接頭辞を付ける**（MD-050, AR-053）。goldmark はこの値を `id` 属性とリンクの `href`（`#user-content-fn:1`）の両方に付ける。フロントエンドは接頭辞付きのフラグメントもそのまま探せる（IMP-223）。
 - **脚注の戻りリンクは `extension.NewFootnote(extension.WithFootnoteBacklinkHTML("&#x21a9;"))` で指定する。** goldmark の既定は `&#x21a9;&#xfe0e;` で、異体字セレクタにより白黒の記号として描かれる。GitHub はセレクタを付けないため見た目が変わる（MD-050, MD-002）。
-- TOML の Front Matter（`+++`）は `meta.Meta` が扱わないため、`Render` の前段で文字列として除去する。
+- TOML の Front Matter（`+++`）は `meta.Meta` が扱わないため、`Render` の前段で文字列として除去する。**1 行目が `---` で閉じの無い YAML は、前段で先頭に空行を 1 つ足し、Front Matter と認識させない**（本文として描く。`meta.Meta` は 1 行目だけを見る。これが無いと文書全体が消える。MD-073, UT-211 のケース 5）。Front Matter とみなすのは、開きの区切りが 1 行目にあり、閉じの区切りがあるときだけである。前処理と、それによる位置のずれは `Render` と `Locate` と `Visible` が同じ関数を使う（IMP-121, IMP-123。4.105.0 で本項にも書いた。それまでは IMP-121 にだけあった）。
 - **目印の変換（`refTransformer`）は、すべての AST 変換の後に走らせる**（優先度 1000。4.75.0。IMP-120, [BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）。goldmark は AST 変換を優先度の**小さい**順に走らせ、脚注の変換（999）は定義を文書の末尾へ移し、参照されていない定義を除き、参照の順に並べ替える。**v1.1.0 は目印を 80 で付けており、移す前の木で番号を振っていた。**
 - **フェンス付きのコードブロックの開きと閉じの囲いの行の位置を、構文木に残す**（IMP-121。4.75.0）。goldmark の `FencedCodeBlock` は囲いの行の区間を持たない（中身の行と言語指定だけ）。記録する手段は問わない（例: 標準のフェンスの構文解析器を包み、`Open` と `Close` で読んだ行の区間をノードに持たせる）が、**`Render` と `Locate` で同じ構成を使う**。**開きの囲いの位置にも goldmark の `Pos()` を使わない**（4.86.0。独立したレビューの指摘。UT-222 のケース 19）——`Pos()` は行の区間の頭に字下げの桁数を足した値であり、行頭にタブの残り（`Segment.Padding`。`>` の直後のタブなど）があると、その桁数だけ後ろへずれる（引用の記号 `>` の直後のタブで 2 桁）。開きの囲いを読んだ時点で、goldmark が言語指定の位置に使う式（区間の頭 − `Padding` + 行の中の位置）で記録する。ずれると囲いの文字を取り違え、閉じも記録できず、`data-locked` まで誤る。
 - **リンクの構文解析器だけを包んだ、既定の構文解析器を使う**（`goldmark.WithParser(newParser())`。4.86.0。IMP-123）。goldmark はリンクと画像の開きの位置（`[` / `![` の頭）を `Pos()` に置くが、閉じの括弧 `]` と構文の終わり（`)` や参照の `]` の後ろ）を残さない。リンクを作った時点の読み位置を、変換ごとの文脈に記録する。**標準のリンクの構文解析器は置き換えて包む（並べて登録しない）**——`]` で失敗したときに開きの括弧の記録を取り除く副作用があり、並べると同じ `]` を 2 度読んで外側のリンクを壊す（フェンスの構文解析器は `Open` に副作用が無いため並べて登録できる）。配置は `internal/renderer/linkend.go`。
@@ -862,7 +869,7 @@ func (t *alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc p
 
 - 種別は `markdown-alert-<種別小文字>` のクラスで示す（`note` / `tip` / `important` / `warning` / `caution`）。
 - ラベル（`Note` 等）は Go 側が出力する。英語表記に固定する（MD-040）。
-- **アイコンは Go 側で出力しない。** サニタイズ（MD-072）は `svg` 要素を除去対象としており、Go 側が出力したインライン SVG は必ず落ちる。アイコンはフロントエンドが後処理で付与する（IMP-220 の 3'、DSP-260）。
+- **アイコンは Go 側で出力しない。** サニタイズ（MD-072）は `svg` 要素を除去対象としており、Go 側が出力したインライン SVG は必ず落ちる。アイコンはフロントエンドが後処理で付与する（IMP-220 の手順 4 の IMP-225、DSP-260）。
 - サニタイズの許可クラスに `markdown-alert` の接頭辞を含める（IMP-116）。
 
 > [!IMPORTANT]
@@ -913,7 +920,7 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
 出力する構造:
 
 ```html
-<div class="code-block" data-lang="go">
+<div class="code-block" data-lang="go" data-ref="0123456789abcdef:code:0">
   <pre class="chroma"><code>…ハイライト済み…</code></pre>
 </div>
 
@@ -925,7 +932,7 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
 </div>
 ```
 
-- **Mermaid ブロックにのみ `data-source` 属性を付け、原文を重複して持たせる。** Mermaid は描画後に `<pre>` が SVG へ置き換わり、DOM から原文が失われる。これがないと、描画後にコピーボタン（FR-060）がソースを取得できず、テーマ切り替え時の再描画（IMP-231）もできない。
+- **図のブロック（Mermaid と、PlantUML の IMP-119）にだけ `data-source` 属性を付け、原文を重複して持たせる**（4.105.0 で「Mermaid ブロックにのみ」から直した。上の例の `code:` の目印も同じ版で足した。4.75.0 からフェンス付きのコードブロックにも付く）。Mermaid は描画後に `<pre>` が SVG へ置き換わり、DOM から原文が失われる。これがないと、描画後にコピーボタン（FR-060）がソースを取得できず、テーマ切り替え時の再描画（IMP-231）もできない。
 - `data-source` の値は HTML 属性としてエスケープする（改行は `&#10;`）。Base64 等の追加のエンコードは行わない。デバッグ時に目視できる形を保つため。ただし最後段のサニタイズ（IMP-116）が数値文字参照を実体へ戻すため、**最終的な出力では改行がそのまま現れる**。要求は「値として改行が保たれること」であり、表記の形ではない。
 - **Mermaid ブロックには目印 `data-ref="<鍵>:mermaid:<n>"` を付ける**（IMP-120, NFR-030）。n は Mermaid ブロックを**描画される順**（脚注の中のものは、脚注が末尾へ移った後の位置。BUG-027）に数えた番号（0 起点。描画に失敗するものも数える。FR-120 の「同じ対象」と同じ数え方）。**フロントエンドは鍵の合うブロックだけを描画し、鍵の合うブロックの `data-source` だけを使う**（IMP-230, IMP-221）。生 HTML で `class="code-block"` と `data-mermaid` と `data-source` を書けば同じ形を作れる（サニタイズは形しか見られない。IMP-116）。**目印で見分けないと、Go 側を経ていない図が描かれ、見えている内容と違う原文がコピーされる**（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。鍵が空なら付けない（IMP-110）。
 - 通常のコードブロックには `data-source` を付けない。原文は `pre code` の `textContent` から取得できる（IMP-221）。**コピーされるのは見えている文字列そのもの**であり、偽装の余地が無い。
@@ -948,9 +955,12 @@ func Policy() *bluemonday.Policy
 ポリシーの要点:
 
 - 許可要素は MD-072 の一覧をハードコードする。設定で緩められるようにしない。**4.74.0 で `strike` が加わった**（MD-072。手書きの取り消し線として読む。IMP-124）。
-- `img` には `src` / `alt` / `title` / `width` / `height` を許可する。`src` は `http`, `https`, および内部アセットサーバのパス（`/__local/`）のみ許可する。
+- `img` には `src` / `alt` / `title` / `width` / `height` を許可する（`width` / `height` は数字だけ）。`a` には `href` / `title` を許可する。
+- **URL の属性（`img` の `src` と `a` の `href`）は同じ規則で通す**: `http` / `https` / `mailto` の URL、相対パス（`#` アンカーと、内部アセットサーバのパス `/__local/` を含む）、`data:` の画像（下の `data:` の項。**`img` と `a` の両方で通す**）。`javascript:` / `vbscript:` などは除去する（MD-072）。**4.105.0 で実物に合わせた**——それまでは `img` の `src` を「`http`・`https`・`/__local/` のみ」、`a` の `href` に `data:` を含めない形で書いていた（方針 A）。`mailto` の `img` は表示されないだけで害は無い。
+- **生 HTML の `img` の `src` も、画像の記法と同じ規則（IMP-118）で `/__local/<パス>?v=<版>` へ書き換える**（4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。UT-210 のケース 12〜16）。相対パスと絶対パスを書き換え、`http` / `https` / `data:` はそのまま。**書き手が書いた `/__local/x.png` も絶対パスとして 1 回だけ書き換える**（`/__local/%2F__local%2Fx.png`。画像の記法の `![](/__local/x.png)` と同じ。「`/__local/` で始まれば飛ばす」とすると、書き手の値を Go が出した内部の URL として素通しする。UT-210 のケース 15）。**書き換えないと、WebView のページの URL を基準に解かれ、壊れた画像になる**（v1.0.0 から。`![](img/x.png)` は表示されるのに `<img src="img/x.png">` は表示されなかった）。
+  - **どの画像も 1 回だけ書き換える。** 書き換えはサニタイズの後の走査（下の `id` と `input` と同じ 1 回の走査）で生 HTML の `img` に当てる。**この走査では、Go が書き換えた画像の記法の URL と、書き手が生 HTML に書いた URL を、形で見分けられない**——画像の記法の URL をもう一度書き換えると二重になる（UT-210 のケース 16。生 HTML と画像の記法を並べても同じ `?v=` になる）。**二重に書き換えない手立ては実装で選ぶ**（例: 画像の記法の書き換え（IMP-118 の `imageTransformer`）も同じ走査へ移し、すべての `img` を 1 か所で書き換える）。**ただし、画像の記法でいま表示できる画像を表示できなくしてはならない**——画像の記法の書き換えを単純にサニタイズの後へ移すと、下の制限の 2 つ（ドライブ文字で始まる絶対パス・空白を含むパス）が画像の記法でもサニタイズで先に落ちる。
+  - **制限**: 生 HTML の `img` で、**ドライブ文字で始まる絶対パス**（`C:/img/a.png`。`c:` のスキームと読まれ、許可したスキームに無い）と、**空白を含むパス**（bluemonday は空白を含む URL を通さない）は、**サニタイズが先に `src` を落とすため書き換えられず、表示しない**（4.105.0。BUG-033 の範囲の外として受け入れた。利用者の判断）。画像の記法（`![](C:/img/a.png)`・`![](<a b.png>)`）なら書き換えの後にサニタイズを通るため表示される。
 - `abbr` には `title` を許可する。これがないと許可要素として意味を持たない。
-- `a` には `href` / `title` を許可する。`href` は `http`, `https`, `mailto`, 相対パス、`#` アンカーのみ許可する。`javascript:` 等は除去する。
 - `class` 属性は `a` / `p` / `div` / `span` / `pre` / `code` / `ol` / `li` / `sup` に許可する。**値は、次の語を空白で区切って並べたものだけを通す**（語の完全一致。接頭辞で許可しない）。**「など」で濁さず、自前で出力するものをすべて列挙する。** 任意のクラス名を通さない。
   - `code-block` / `mermaid-source` / `plantuml-source`（IMP-115, IMP-119）
   - `markdown-alert` / `markdown-alert-title` / `markdown-alert-note` / `markdown-alert-tip` / `markdown-alert-important` / `markdown-alert-warning` / `markdown-alert-caution`（IMP-112）
@@ -959,16 +969,17 @@ func Policy() *bluemonday.Policy
   - `image-file`（画像ファイルの表示。IMP-128。4.75.0）
   - chroma のクラス（`chroma` とトークンクラス。下記）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）と、`id`（見出しアンカーと脚注）を許可する。**PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
-- 表の桁揃えのため `th` / `td` の `align`（`left` / `center` / `right`）を許可する。goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
+- **`align` は値を `^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` に許可する**（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直す——それまでは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。**
 - **`style` 属性は、`span` の `color` だけを、値が文字色の一覧（`TextColors`。FR-147）の Light の値であるときに限って通す**（MD-072。4.75.0）。値の大文字と小文字、コロンの後の空白の有無の違いは許す（bluemonday は `color:#D1242F` を `color: #D1242F` に整える。実現性検討の付録 A.3）。一覧に無い値・`color` 以外の指定・`span` 以外の要素の `style` は落とす。
   - **`color` 以外の指定を含む `style` は、`color` の指定も含めて落とす**（4.77.0。利用者の判断。MD-072）。**bluemonday は宣言ごとに絞り、許可した宣言だけを残す**（v1.0.27 の `sanitizeStyles`）ため、そのままでは `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの（IMP-123 と IMP-124 の「MarkView の形」）と食い違う——画面は赤いのに、`Default` を選んでも色が外れない。**生 HTML がある文書では、サニタイズの前に 1 回走査し、`style` が「一覧の色の `color` の宣言 1 つだけ」でない `span` の `style` を取り除く。** 末尾の `;` は許し、`!important` は含めない。**判定は IMP-123 と同じ関数で行う。**
   - **サニタイズの後の走査（下の `id` と `input` と同じ 1 回の走査）で、残った `style` を外し、`class` に `md-color-<名前>` を足す**（`md-color-red` など。既に `class` があれば語を足す）。色は CSS が与える——Light は一覧の Light の値、Dark は一覧の Dark の値で描く（FR-147, DSP-010, DSP-121）。**インラインの `style` のままでは、Dark で別の色に描けない**（CSS より `style` が勝つ）。
   - **`md-color-*` を `class` の許可リストに入れない。** 生 HTML で直接書いた `class="md-color-red"` は落ちる。色が付くのは許可した `style` を書いた `span` だけになり、**画面で色が付くものと、Go が色として読むもの（IMP-124）が一致する。** 入れると、書き手が色だけ付いて Go が色と読まない `span` を作れ、`Default` を選んでも色が外れない。
   - **生 HTML が無い文書では、この後処理も要らない**（`style` は生 HTML からしか来ない）。下の「走査を省いてよい」はそのまま成り立つ。
 - タスクリスト（MD-022）のため `input` の `type="checkbox"` / `checked` / `disabled` を許可する。MD-072 の許可要素に `input` はないが、これがないとタスクリストが描画されない。**bluemonday では属性を許可した要素が許可要素になる**ため、要素の一覧には足さない。**`disabled` は編集モードでも出力し続ける。** 外すのはフロントエンドであり、目印（IMP-120）の鍵が合う要素に限る（IMP-261）。
-- **生 HTML の `id` 属性は、サニタイズの後に `user-content-` を前に付けた値へ書き換える**（MD-072, AR-053）。既に `user-content-` で始まる値には付けない。**書き換えは下の `input` の後処理と同じ 1 回の走査で行い**、`id` 属性を持つ**開始タグと自己終了タグ（`StartTagToken` / `SelfClosingTagToken`）**だけを組み立て直す（トークンの種類、つまり末尾の `/>` の有無は保つ）。それ以外のトークンは `Raw()` のバイト列をそのまま書く。**bluemonday は `<div id="x"/>` を自己終了タグのまま出力し、ブラウザはこれを開始タグとして扱う**（bluemonday v1.0.27 の `sanitize.go`）。開始タグだけを見ると、接頭辞の無い `id` が本文に残る。**見出しと脚注の id は、出力の時点で接頭辞が付いている**（IMP-117, IMP-111）ため、この走査では変わらない。
-  - **文書に生 HTML が 1 つも無い（構文木に `HTMLBlock` / `RawHTML` が無い）なら、この走査を省いてよい**（NFR-011）。生 HTML が無ければ、出力の `id` と `input` はすべて自分で出したものである。
+- **生 HTML の `id` 属性は、サニタイズの後に `user-content-` を前に付けた値へ書き換える**（MD-072, AR-053）。既に `user-content-` で始まる値には付けない。**書き換えは下の `input` の後処理と同じ 1 回の走査で行い**、`id` 属性を持つ**開始タグと自己終了タグ（`StartTagToken` / `SelfClosingTagToken`）**だけを組み立て直す（トークンの種類、つまり末尾の `/>` の有無は保つ）。それ以外のトークンは `Raw()` のバイト列をそのまま書く。**bluemonday は `<div id="x"/>` を自己終了タグのまま出力し、ブラウザはこれを開始タグとして扱う**（bluemonday v1.0.27 の `sanitize.go`）。開始タグだけを見ると、接頭辞の無い `id` が本文に残る。**見出しと脚注の id は、出力の時点で接頭辞が付いている**（IMP-117, IMP-111）ため、この走査では変わらない。**同じ走査で、`src` を持つ `img` の開始タグと自己終了タグも組み立て直す**（上の画像の書き換え。BUG-033。4.105.0）。
+  - **文書に生 HTML が 1 つも無い（構文木に `HTMLBlock` / `RawHTML` が無い）なら、この走査を省いてよい**（NFR-011）。生 HTML が無ければ、出力の `id` と `input` はすべて自分で出したものである。**ただし画像の記法の書き換えをこの走査へ移す実装では、画像を含む文書でも省かない**（省いてよい条件は、画像をどこで書き換えるかに合わせる。4.105.0）。
 - **`type="checkbox"` を持たない `input` を残さない。** bluemonday は、許可した属性が 1 つでも残れば要素を残す。**`<input disabled>` や `<input data-ref="…">` と書くと、`type` が落ちて文字の入力欄として本文に出る**（`type` の既定は `text`。bluemonday v1.0.27 で確認）。**属性指定だけでは例外を閉じ込められない。** サニタイズの後に `golang.org/x/net/html` のトークナイザで `input` の開始タグと自己終了タグ（`<input disabled/>`）を調べ、`type="checkbox"` を持たないものを取り除く。**それ以外のトークンは `Raw()` のバイト列をそのまま書き、出力を変えない**（ゴールデンテストに差分を出さない）。
   - **生 HTML がある場合は、数を数えて走査を省いてはならない。** bluemonday は `object` / `noscript` / `style` / `title` などの**中身ごと捨てる**（bluemonday v1.0.27 の `policy.go` の `addDefaultSkipElementContent`）。`<object>` の中に Markdown の見出しを置くと Go が出した `id` が 1 つ消え、同じ数だけ生 HTML の `id="statusbar"` を足せば数が一致する。**`id` の数も `<input` の数も、書き手が合わせられる**（AR-053 の [BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md) の再発、`<input disabled>` が入力欄として残る）。
   - **組み立て直すタグの属性値は、HTML の属性値としてエスケープし直す。**
@@ -976,7 +987,7 @@ func Policy() *bluemonday.Policy
 - **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:code|mermaid|plantuml):[0-9]+$`、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
 - 脚注の `role`（`doc-*`）を許可する。
 - **chroma のトークンクラス（`k` `s2` `nf` など）は接頭辞を持たない。** 値を書き写すと chroma の更新で取りこぼし、コードが無色になる。`chroma.StandardTypes` から許可リストを組み立て、一覧の維持を不要にする。
-- **`data:` の判定に bluemonday の `AllowDataURIImages` を使わない。** あれは `image/svg+xml` を許可する（MD-072 参照）。許可する種別を自前で `gif` / `jpeg` / `png` / `webp` に限る。
+- **`data:` の判定に bluemonday の `AllowDataURIImages` を使わない。** あれは `image/svg+xml` を許可する（MD-072 参照）。許可する種別を自前で `gif` / `jpeg` / `png` / `webp` に限る。**この判定は `img` の `src` と `a` の `href` の両方に当てる**（4.105.0 で実物に合わせた）。
 - サニタイズ後に、想定したクラスや属性が失われていないことをユニットテストで確認する（IMP-040）。
 
 - **図のファイル・画像ファイルの変換（IMP-126〜IMP-128）の出力も、このサニタイズを最後に通す**（4.75.0）。Go が組み立てた HTML でも迂回経路を作らない（AR-031）。
@@ -1019,12 +1030,17 @@ func (s *slugger) Slug(text string) string
 FR-022 / FR-027 / AR-040 / AR-042 を実装する。
 
 ```go
-// rewriteImageURL は Markdown 内の画像 src を、WebView から取得できる形へ変換する。
+// rewriteImageURL は画像の src（画像記法と生 HTML の img）を、WebView から取得できる形へ変換する。
 //   http:// https://        → そのまま（MD-071）
 //   data:image/…            → そのまま
 //   絶対パス・相対パス       → /__local/<エスケープ済み絶対パス>?v=<版>（AR-040。版は下記）
 func rewriteImageURL(src, baseDir string) string
 ```
+
+- **対象は画像の記法（`![](…)`。構文木の `ast.Image`）と生 HTML の `img`（`<img src="…">`。`<p align="center">` などの中も）の両方で、同じ規則（この関数）で書き換える**（4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。UT-210 のケース 12〜16）。生 HTML の `img` は、サニタイズの後の走査（IMP-116。`id` の接頭辞・`input`・`style` の後処理と同じ 1 回の走査）で書き換える。
+  - **どの画像も 1 回だけ書き換える。** 書き手が生 HTML に書いた `/__local/x.png` は、画像の記法の `![](/__local/x.png)` と同じく絶対パスとして書き換える（`/__local/%2F__local%2Fx.png`。UT-210 のケース 15）。**Go が書き換えた画像の記法の URL（`/__local/…?v=`）を、もう一度書き換えない**（UT-210 のケース 16）。サニタイズの後の走査では両者を形で見分けられないため、**二重に書き換えない手立ては実装で選ぶ**（例: 画像の記法の書き換えも `imageTransformer` から同じ走査へ移し、1 か所で行う。IMP-116）。
+  - **生 HTML の `img` のうち、ドライブ文字で始まる絶対パス（`C:/img/a.png`）と空白を含むパスは、サニタイズが先に `src` を落とすため書き換えられず、表示しない**（制限。IMP-116。4.105.0。利用者の判断）。画像の記法では表示される。
+  - v1.0.0 から 4.104.0 までは画像の記法だけを書き換えており、**生 HTML の相対パスの画像は、WebView のページの URL を基準に解かれて壊れた画像になっていた**（`v1.2.0-rc.2` の W1 で確かめた）。GitHub は生 HTML の画像も文書の場所から解く（MD-002, FR-022）。
 
 - 相対パスは `baseDir` を基準に `filepath.Join` して絶対化する。先頭が `/` のパスは、OS を問わず絶対パスとして扱う（Markdown の URL は POSIX 形式で書かれるが、Windows の `filepath.IsAbs` はドライブレターを要求するため）。
 - URL の組み立ては `internal/localurl` の `Encode` を使う（IMP-012）。**接頭辞とエスケープ規則を `renderer` 側に書かない。**解く側（IMP-161）と規則が食い違えば、ローカル画像がすべて 404 になる。
@@ -1033,7 +1049,7 @@ func rewriteImageURL(src, baseDir string) string
 - **ローカルの画像の URL には、ファイルの版をクエリで付ける**（`?v=<版>`。4.75.0。FR-022, FR-027。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）。版は `localurl.Version`（更新時刻と大きさ。IMP-160）で作り、`os.Stat` に失敗したら付けない（404 になるだけである）。
   - **WebView2 も WebKitGTK も、ページの中で一度読んだ画像を、`Cache-Control: no-store`（IMP-162）でも使い回す**（実測。BUG-026 は W1 / L1 の実機で確かめた）。MarkView はページを遷移しない（AR-060）ため、URL がパスだけで決まると、画像を書き換えて `F5` を押してもウィンドウを閉じるまで古い画像が出続ける。**版が変われば URL が変わり、取り直される。** 変わらなければ URL も同じなので、再描画のたびに取り直さない（ちらつかない）。
   - 配信側（IMP-161）はクエリを見ない（`localurl.Decode` は `EscapedPath` を受け取る）。版は取り直させるためだけのものであり、検査には使わない。
-  - 変換のたびに、ローカルの画像ごとに `os.Stat` を 1 回呼ぶ。`Locate` と `Visible` では呼ばない（URL を出さない）。
+  - 変換のたびに、ローカルの画像ごとに `os.Stat` を 1 回呼ぶ（生 HTML の `img` も同じ）。`Locate` と `Visible` では呼ばず、書き換えもしない（URL を出さない）。
 
 ### IMP-119: PlantUML ブロックの取り出し **MUST**
 
@@ -1071,7 +1087,7 @@ func hasIncludeDirective(source string) bool
 | コメント | `'` で始まる行は検査の対象外とする |
 
 - 検査に引っかかったブロックは、`data-plantuml` を**付けず**、`data-puml-error="include"` を付けて出力する。フロントエンドはこれを見て理由を表示し（FR-110）、**描画を試みない**。
-- **引っかかったブロックは `NeedsPlantUML` を立てない。** 全部のブロックが拒まれた文書で 5 MiB の資産を読むのは無駄である（NFR-013）。
+- **引っかかったブロックは `NeedsPlantUML` を立てない。** 全部のブロックが拒まれた文書で PlantUML の資産（`plantuml.js` と `viz-global.js`。大きさは MD-085）を読むのは無駄である（NFR-013。4.105.0 で「5 MiB」の値を外した——版ごとに変わる）。
 
 > [!IMPORTANT]
 > **判定を Go 側に置くのは、描画処理系の振る舞いに依存しないためである**（MD-084, AR-031）。資産は BR-043 で自動更新されるため、上流がリモート取得を有効化してもこちらは気づかない。
@@ -1151,7 +1167,7 @@ type FenceLocation struct {
     Lines  []Span // 中身の各行の区間（前置きの後ろから、改行の手前まで）
     Info   string // 言語指定（確かめに使う）
     Prefix string // ブロックの前置き（IMP-122）
-    Locked bool   // 前置きが行ごとに違う・タブの途中から始まる（FR-145。IMP-122）
+    Locked bool   // 前置きが行ごとに違う・タブの途中から始まる・前置きを決められない（FR-145。IMP-122 の「前置き」の 3 つ）
 }
 
 type Locations struct {
@@ -1258,7 +1274,7 @@ func (r *Renderer) VisibleTexts(source []byte) (map[string]string, error)
 - **閉じの記号の残りの文字は、使われた記号の後ろに置く**（4.86.0。UT-220 のケース 28）。goldmark は閉じの記号の並び（`*a**` の `**`）の前を強調に使い、残りを文字のノードにするが、その区間を並びの頭に置いたままにする（開きの残りは正しい）。そのままでは残りの文字の `Source` が強調の閉じの記号と重なり、そこへの差し込みが記号を壊す。
 - **前処理（Front Matter の扱い）は `Render` と `Locate` と同じ関数を使い、`Source` はずれを戻したソース上の位置とする**（IMP-121。4.78.0 で明記した。UT-220 のケース 24）。違えると、TOML や閉じの無い YAML の文書で `text:` の番号か位置がずれ、修飾が働かない。
 - **描画スモーク（BR-054）が、全ブロックについて画面側の数え方（IMP-266）と `VisibleTexts` が一致することを確かめる**（Chromium だけ。WebKitGTK との差は手動テスト）。実現性検討の試作では、`testdata/showcase.md` ほか 3 文書の 348 ブロックのうち 347 で一致し、残る 1 つは `<script>` を含む段落だった（設計どおりの食い違い）。
-- `TextColors` は `renderer` に置く。サニタイズ（IMP-116）と書き込み（IMP-124）の両方が使い、`document` → `renderer` の向きでしか参照できない（IMP-012）。**フロントエンドの色の一覧（IMP-265）と CSS のトークン（DSP-010）にも同じ値を書く**——名前と値は FR-147 の表が正である。
+- `TextColors` は `renderer` に置く。サニタイズ（IMP-116）と書き込み（IMP-124）の両方が使い、`document` → `renderer` の向きでしか参照できない（IMP-012）。**フロントエンドの色の一覧（IMP-265 の `COLORS`）には同じ名前を同じ順で書き、値は CSS のトークン（DSP-010）にだけ書く**——名前と値は FR-147 の表が正である。**フロントエンドには値を書かない**（IMP-265。ファイルへ書く値は Go 側、画面の色は CSS が決める。4.105.0 で IMP-265 にそろえた。それまでは「フロントエンドにも同じ値を書く」と書いていた）。
 - 変換と同じく、パニックは `recover` してエラーとして返す（IMP-022）。
 
 ### IMP-126: PlantUML ファイルの変換 **MUST**
@@ -1458,7 +1474,7 @@ const (
 )
 
 var (
-    ErrNotInTree = errors.New("path is not shown in the tree") // 何もしない（通知しない）
+    ErrNotInTree = errors.New("path is not shown in the tree") // 何もしない（通知しない。ReadDir も空の一覧と nil を返す。IMP-196）
     ErrMissing   = errors.New("path no longer exists")          // not-found を出す（FR-036）
 )
 
@@ -1489,7 +1505,7 @@ func Classify(path string) (isDir bool, kind mdfile.Kind, err error)
 
 **`Classify` の規則**（ツリーの表示とツリーの操作で同じ判定を使う。4.74.0 の利用者の判断）
 
-- ディレクトリかファイルかは、**`os.Stat`（シンボリックリンクを解決した実体）**で決める。**名前付きパイプ・デバイス・ソケットは種類なしとする**（IMP-102 の読み込みの判定と同じ。**`Mode().IsRegular()` では判定しない**——Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、v1.1.0 でツリーに出ていたファイルが消える。4.88.0 で 4.87.0 の利用者の判断にそろえた。それまでは「通常のファイルでもディレクトリでもないもの（デバイスなど）」と書いていた）。**ファイルマネージャで開く経路は、ここでディレクトリと分かったものだけを OS へ渡す**（NFR-035。ファイルを渡すと、実行ファイルなら実行される）。
+- ディレクトリかファイルかは、**`os.Stat`（シンボリックリンクを解決した実体）**で決める。**名前付きパイプ・デバイス・ソケットは種類なしとする**（IMP-102 の読み込みの判定と同じ。**ディレクトリでないものに `mdfile.NotFile`（IMP-105）を当てて決め、この関数に別の判定を書かない**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。v1.2.0-rc.2 までの実装は `filetree` の中に同じ判定を別に持っていた）。**`Mode().IsRegular()` では判定しない**——Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、v1.1.0 でツリーに出ていたファイルが消える。4.88.0 で 4.87.0 の利用者の判断にそろえた。それまでは「通常のファイルでもディレクトリでもないもの（デバイスなど）」と書いていた）。**ファイルマネージャで開く経路は、ここでディレクトリと分かったものだけを OS へ渡す**（NFR-035。ファイルを渡すと、実行ファイルなら実行される）。
 - ファイルの種類は、ツリー上の名前の拡張子（`mdfile.KindOf`）とする。**ただしシンボリックリンクなら、実体（`filepath.EvalSymlinks`）の拡張子の種類が同じであるときに限る**（違えば種類なし）。名前と実体の種類が食い違うリンクを、開ける種類として扱わない。
 - **ツリールートの外を指すシンボリックリンクも、ツリーに出ているものなら受け付ける**（2 と 3 はツリー上のパスで見る。4.74.0 の利用者の判断）。実体のパスで見ると、v1.1.0 まで開けていたリンクが開けなくなる。
 
@@ -1537,7 +1553,7 @@ func (w *Watcher) Events() <-chan Event
 func (w *Watcher) Close() error
 ```
 
-- **送信で止まらない。** 通知を受ける側（IMP-192 の読み直し、IMP-195 の削除）は `ioMu` を待つため、取り出しが秒単位で遅れうる。送信で止まると、監視のゴルーチンが fsnotify のイベントを読まなくなる。**fsnotify v1.10.1 の Windows 実装は、イベントの送信が詰まっている間、`Add` / `Remove` の要求も処理しない**（同じゴルーチンで処理する）。その間に文書を開く処理が `ioMu` を持ったまま `Watch` を呼ぶと止まり、`mu` を取るバインドメソッドがすべて止まる（FR-111）。**v1.0.0 はバッファの無いチャネルで送っていた**（読み込みと変換が `ioMu` の外にあり、窓が狭かった）。
+- **送信で止まらない。** 通知を受ける側（IMP-192 の読み直し、IMP-195 の削除）は `ioMu` を待つため、取り出しが秒単位で遅れうる。送信で止まると、監視のゴルーチンが fsnotify のイベントを読まなくなる。**fsnotify v1.10.1 の Windows 実装は、イベントの送信が詰まっている間、`Add` / `Remove` の要求も処理しない**（同じゴルーチンで処理する）。その間に文書を開く処理が `ioMu` を持ったまま `Watch` を呼ぶと止まり、`ioMu` を取るバインドメソッド（文書を開く・再読み込み・戻る・進む・編集モードの切り替えと書き込み）がすべて止まる（FR-111。4.105.0 で直した。それまでは「`mu` を取るバインドメソッド」と書いていたが、`Watch` は `mu` の外で呼ぶ。この項の最後の箇条）。**v1.0.0 はバッファの無いチャネルで送っていた**（読み込みと変換が `ioMu` の外にあり、窓が狭かった）。
 - 置き換えてよいのは、監視対象が常に 1 つで（NFR-020）、受け手が必要とするのは「いまファイルがあるか」の最新の状態だけだからである。`Modified` の後の `Removed` も、その逆も、後の値だけで正しく扱える。
 - `Watch` / `Unwatch` は `App.mu` の外で呼ぶ（IMP-192）。
 
@@ -1721,8 +1737,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 2. `filepath.Clean` と `filepath.Abs` で正規化する。
 3. `filepath.EvalSymlinks` でシンボリックリンクを解決する。
 4. **解決後のパス**の拡張子が画像のものかを `mdfile.ImageContentType`（IMP-105）で検査する。
-5. `os.Stat` で通常ファイルであることを確認する。ディレクトリ・デバイスファイル等は拒否する。
+5. `os.Stat` の結果を **`mdfile.NotFile`（IMP-105）で検査し、ディレクトリ・名前付きパイプ・デバイス・ソケットを拒否する。** 判定は文書を開くとき（IMP-102）・ツリー（IMP-135 の `Classify`）・書き込み（IMP-107）・エディタに渡す文書の検査（IMP-171 の 4）と同じ 1 つの関数とする。
 
+- **5 を `Mode().IsRegular()` で判定しない**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。Go 1.23 から、Windows の再解析ポイント（シンボリックリンクと重複除去以外。OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、**ツリーに出て画像ファイルとしても開ける画像が、本文と画像ファイルの表示では 404（壊れた画像）になる**（4.87.0 / 4.88.0 の利用者の判断と同じ理由）。v1.2.0-rc.2 までの実装は `IsRegular` で判定していた（実機では未確認）。**新たに配信するのは、画像の拡張子を持つ再解析ポイントのファイルだけである**——拡張子の検査（4）は解決後のパスで行い、画像以外は今までどおり配信しない。
 - **拡張子と Content-Type の表は `mdfile.ImageTypes` に置く**（4.75.0。v1.1.0 は本パッケージの `allowedImageExt` が持っていた）。画像ファイルの表示（FR-027）で、配信する拡張子と開ける拡張子が同じ一覧になったためである（IMP-105）。**配信する範囲は広がらない**——拡張子は FR-022 の 9 つのまま、SVG も `<img>` からだけ参照するので中のスクリプトは動かない（AR-041）。
 
 ### IMP-162: 応答ヘッダ **MUST**
@@ -1806,8 +1823,10 @@ func OpenWith(editor, path string) error
 | 1 | `editor` が絶対パスである | `ErrNotAbsolute` | NFR-035 の 5 |
 | 2 | `editor` が存在する | `ErrNotFound` | UI-116 |
 | 3 | `editor` が MarkView 自身でない | `ErrSelf` | NFR-035 の 6 |
-| 4 | `path` が絶対パスで、存在する | `ErrNotFound` | — |
+| 4 | `path` が絶対パスで、存在し、**`mdfile.NotFile`（IMP-105）が偽である**（ディレクトリ・名前付きパイプ・デバイス・ソケットでない。4.105.0） | `ErrNotFound` | — |
 | 5 | `exec.Command(editor, path).Start()` が成功する | 起動時のエラー | — |
+
+- **4 を `Mode().IsRegular()` で判定しない**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。Go 1.23 から Windows の再解析ポイント（OneDrive のクラウドのファイルなど）は `ModeIrregular` になり、**MarkView で開けている文書をエディタで開けなくなる**（文書を開くとき（IMP-102）と同じ判定にそろえる。v1.2.0-rc.2 までの実装は `IsRegular` で判定していた）。`opener` → `mdfile` は葉への依存であり、IMP-012 が許す。**2（エディタの実行ファイル）は `IsRegular` のままとする**——起動するプログラムの検査であり、通常のファイルでないものを実行ファイルとして扱わない（NFR-035）。
 
 `path` は **エディタ選択ウィンドウを開いた時点で `App` が控えた対象**（`editorTarget`。IMP-190。ツールバーからなら画面の対象 `target`、ファイルツリーからなら IMP-135 で確かめたファイル。4.75.0）であり、**`OpenInEditor` の呼び出しでフロントエンドから受け取らない**（NFR-035 の 2 と 3）。**相対パスは、実在していても拒む。**
 
@@ -2008,7 +2027,7 @@ func webviewVersion() string   // WebKitGTK の版を取る
 
 `App`（`desktop/app.go`）は Wails にバインドされる唯一の型であり、**`main.go` と `desktop` パッケージ（IMP-011）が Wails に依存する。** **判断を伴うロジックは `internal/session` / `internal/document` に置き、`desktop` からは呼ぶだけにする**（IMP-012）。
 
-**`App` の公開メソッドはすべてフロントエンドから呼べる**（Wails の `Bind`）。**公開メソッドは IMP-310 の一覧に限る。** ライフサイクルの関数（`onStartup` / `onBeforeClose` / `onShutdown`）は非公開のまま `desktop.LifecycleOf` で取り出し、`main.go` が起動オプションへ渡す。Wails は起動オプションに渡された関数だけを関数名で照合してバインドから外すため、**公開メソッドにすると、`main.go` で包んで渡しただけで JavaScript から呼べるメソッドになる**（IMP-300。4.60.0 で `wails generate module` により確かめた）。この分離により、履歴・起動解決・パス算出・同じファイルの判定を Wails なしでテストできる（UT-803〜UT-805, UT-809）。
+**`App` の公開メソッドはすべてフロントエンドから呼べる**（Wails の `Bind`）。**公開メソッドは IMP-310 の一覧に限る。** ライフサイクルの関数（`onStartup` / `onBeforeClose` / `onShutdown`）は非公開のまま `desktop.LifecycleOf` で取り出し、`main.go` が起動オプションへ渡す。Wails は起動オプションに渡された関数だけを関数名で照合してバインドから外すため、**公開メソッドにすると、`main.go` で包んで渡しただけで JavaScript から呼べるメソッドになる**（IMP-300。4.60.0 で `wails generate module` により確かめた）。この分離により、履歴・起動解決・パス算出・同じファイルの判定・ウィンドウの大きさを画面に収める計算を Wails なしでテストできる（UT-803〜UT-805, UT-809, UT-820）。
 
 | 責務 | 置き場所 |
 | --- | --- |
@@ -2020,6 +2039,7 @@ func webviewVersion() string   // WebKitGTK の版を取る
 | 監視のイベントの受け取り（IMP-192）、ドロップ（IMP-313）、パニックの回復（IMP-022） | `desktop/watch.go` / `drop.go` / `recover.go` |
 | 表示履歴の操作（IMP-191） | `internal/session` |
 | 起動時の対象解決（IMP-193） | `internal/session` |
+| **起動時のウィンドウの大きさを画面に収める計算**（`FitWindow`。IMP-193。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)） | `internal/session`（画面の大きさの取得と `WindowSetSize` は `desktop/lifecycle.go` の `onStartup`） |
 | 表示用パスの算出、パスの比較、**同じファイルの判定**（IMP-025, IMP-191） | `internal/session` |
 | 書き換え位置の対応・書き込み・取り消し履歴・**編集モードの状態と判断**（IMP-106〜IMP-109） | `internal/document` |
 | 編集モードのバインドメソッド・錠・ファイルの読み書きの呼び出し・イベント送出（IMP-195） | `desktop/editmode.go` |
@@ -2079,6 +2099,10 @@ type App struct {
     // ドロップを拒むためにだけ使う（FR-140, IMP-313）。書き込みの判断には使わない（IMP-109 が正）
     editBoxOpen bool
 
+    // closing は、OnBeforeClose を過ぎたか（IMP-194。4.105.0）。立った後の captureWindowState は何もしない
+    // （遅れて届いた NoteWindowSize と保存の予約が、破棄されつつあるウィンドウのランタイムを呼ばない）
+    closing bool
+
     // ioMu は表示中ファイルの読み直しと書き込みを 1 つずつ順に行うための錠（FR-143）。
     // 取る順序は常に ioMu → mu とする。
     ioMu sync.Mutex
@@ -2091,7 +2115,7 @@ type App struct {
 
 - すべての状態変更は `mu` で保護する（IMP-024）。**`edit` だけは例外で、`ioMu` で保護する**（`edit` を触る経路はすべて `ioMu` を取るため。`Plan` の構文解析の間 `mu` を持ち続けない）。
 - **`ioMu` は、文書を開く処理（IMP-192）、編集モードの切り替えと書き込み（IMP-195）、削除の受け取り（IMP-195）の全体を包む。** 読み込みと変換は `mu` の外で行う（IMP-192）が、`ioMu` の内側で行う。**`mu` だけでは、読み直しの途中に書き込みが割り込み、自分の書き込みを外部の変更と取り違える**（FR-143, FR-144）。**錠を取る順序を逆にしない**（デッドロックを避ける）。
-- **`sync.Mutex` は再入できない。** `ioMu` を持ったまま文書を開く処理を呼ぶ経路（IMP-195 の 4 と 8、**編集モードを始めたときの描き直し（IMP-195）、戻る・進む（IMP-191 の手順）**。4.75.0）は、錠を取らない `openLocked`（IMP-192）を呼ぶ。`open` を呼ぶと止まる。
+- **`sync.Mutex` は再入できない。** `ioMu` を持ったまま文書を開く処理を呼ぶ経路（IMP-195 の 4 と 8、**編集モードを始めたときの描き直し（IMP-195）、戻る・進む（IMP-191 の手順）**。4.75.0。**再読み込み（`Reload`）と確認画面の `Open anyway`（`OpenConfirmed`）と監視のイベントの読み直しも**——画面の対象・確認待ち・表示中の文書を `ioMu` の内側で読んでから開くため。IMP-192 の「イベントの照合」、IMP-310, IMP-314。4.105.0 で実物に合わせて書き足した）は、錠を取らない `openLocked`（IMP-192）を呼ぶ。`open` を呼ぶと止まる。
 - **ファイルパスの履歴やツリールートをディスクへ書き出す経路を持たない**（NFR-042）。`config.Config` にそれらのフィールドが存在しないことで構造的に保証する（IMP-150）。
 
 > [!IMPORTANT]
@@ -2215,11 +2239,14 @@ type openRequest struct {
     expectDigest [sha256.Size]byte // refKey と対で LoadOptions.ExpectDigest に渡す（IMP-102）
 }
 
-// open は ioMu を取って openLocked を呼ぶ。バインドメソッドと監視のイベントはこちらを呼ぶ
-// （ioMu を自分で取るもの——戻る・進むと編集モードの処理——を除く）。
+// open は ioMu を取って openLocked を呼ぶ。バインドメソッドとドロップはこちらを呼ぶ
+// （ioMu を自分で取るもの——戻る・進む、再読み込み、確認画面の Open anyway、編集モードの処理——と、
+// 監視のイベントを除く。4.105.0 で実物に合わせた）。
 func (a *App) open(req openRequest) (*DocumentDTO, error)
 
-// openLocked は ioMu を持った呼び出し元から呼ぶ（IMP-195 の 4 と 8 と編集モードの開始、IMP-191 の戻る・進む）。錠を取らない。
+// openLocked は ioMu を持った呼び出し元から呼ぶ。錠を取らない。呼び出し元は IMP-195 の 4 と 8 と編集モードの開始、
+// IMP-191 の戻る・進む、Reload（target を ioMu の内側で読む。IMP-310）、OpenConfirmed（確認待ちを ioMu の内側で
+// 読む。IMP-314）、監視のイベント（下の「イベントの照合」を ioMu の内側で行う）。
 func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 ```
 
@@ -2354,7 +2381,7 @@ func ResolveStartup(args []string, cwd, exeDir string) (Startup, error)
    > これを解消するにはコンソールサブシステムでビルドすることになるが、その場合は
    > エクスプローラからのダブルクリック起動（UC-01。本アプリの主たる使い方）で
    > 黒いコンソール窓が開いてしまう。**主たる使い方を優先し、この見え方を許容する。**
-2. 引数にパスがある場合、ファイルなら「親ディレクトリ + そのファイル」、ディレクトリなら「そのディレクトリ + 直下の README」。
+2. 引数にパスがある場合、ファイルなら「親ディレクトリ + そのファイル」、ディレクトリなら「そのディレクトリ + 直下の README」、**存在しない・読めない（`os.Stat` が失敗した）なら「カレントディレクトリ + なし」とし、エラーを返す**（`Requested` は残す。FR-012。4.105.0 で実物に合わせて書いた）。
 3. 引数がない場合、以下の順で README（拡張子を除いた名前が `README` の Markdown。大文字小文字を区別しない）を探す（FR-013）。**探すのは Markdown のままである**（`mdfile.IsMarkdown`。図や画像のファイルを探さない。4.75.0）。
    1. `os.Getwd()`
    2. `os.Executable()` を `filepath.EvalSymlinks` で解決したディレクトリ
@@ -2368,6 +2395,25 @@ func FindReadme(dir string) (string, bool)
 ```
 
 **設定は `main.go` が Wails の起動前に読む**（`config.Load`）。ウィンドウの初期サイズ（UI-110）が `wails.Run` のオプションとして必要であり、`App` の生成より先に確定していなければならないためである。**`WindowStartState` は指定しない。** 最大化状態は復元しないため、常に既定の `options.Normal` で開く（UI-111, UI-115）。`Load` はエラーを返さない。設定がない・壊れている場合も既定値で起動する（UI-113, IMP-151）。
+
+**起動したウィンドウを画面に収める**（UI-011。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。`wails.Run` に渡す大きさ（初回の既定の 1280 × 860 か、保存した大きさ）は、画面より大きいことがある。**Wails v2.15.0 には作業領域（タスクバーなどを除いた領域）を得る API が無いため、画面の大きさ（論理ピクセル）に対して収める。** `onStartup`（`desktop/lifecycle.go`）で、`WindowCenter` の前に次を行う。
+
+1. `runtime.ScreenGetAll` で画面の一覧を得て、プライマリの画面（`IsPrimary`）、無ければ現在の画面（`IsCurrent`）の論理ピクセルの大きさ（`Screen.Size`。`PhysicalSize` ではない）を使う。取得に失敗した・どちらの画面も無い・大きさが 0 以下のときは、何もせずに 3 へ進む。
+2. `session.FitWindow(幅, 高さ, 画面の幅, 画面の高さ)` で、幅と高さをそれぞれ画面の 90 % 以下に縮める。変わったときだけ `runtime.WindowSetSize` で大きさを変える。
+3. `runtime.WindowCenter` で中央へ置く（UI-011, UI-111）。
+
+```go
+// FitWindow は、ウィンドウの幅と高さを、それぞれ画面の 90 % 以下に縮めて返す（UI-011。4.105.0）。
+// 90 % は切り捨てで求める。縮めた結果が最小（640 × 480。UI-011）を下回るなら最小とする。広げはしない。
+// 画面の幅か高さが 0 以下なら、受け取った大きさをそのまま返す。配置は internal/session。
+func FitWindow(w, h, screenW, screenH int) (int, int)
+```
+
+- **縮めるか・どこまで縮めるかの判断を `desktop` に置かない**（IMP-012）。`desktop` は画面の大きさを読み、結果を当てるだけにする。単体テストは UT-820 である。
+- **最小の 640 × 480 は `session` の非公開の定数として持つ。** `internal/` 同士の依存は 2 系統に限られ（IMP-012）、`session` から `config.MinWindowW` / `MinWindowH`（IMP-153）を参照できない。値を変えるときは両方を見る（IMP-171 の `SamePath` と同じ扱い）。
+- **初回の既定の大きさにも、保存した大きさにも当てる。** 保存した大きさは、大きな画面で使っていたときのものでありうる。
+- 縮めた大きさは、そのウィンドウの大きさとして扱う。保存するかどうかは、ほかの大きさと同じく、`NoteWindowSize`・保存の予約・閉じるときに読んだ値で決まる（IMP-194）。
+- **v1.0.0〜v1.2.0-rc.2 は収めていなかった**（UI-011 の「90 % に収まるサイズへ縮小する」が実装されていなかった。BUG-035）。
 
 **Windows では WebView2 のユーザデータ領域をテンポラリへ寄せる**（AR-004, NFR-033）。`options.App` に次を渡す。
 
@@ -2401,7 +2447,7 @@ Windows: &windows.Options{
 | 10 MB 超（`ErrNeedsConfirm`） | `"confirm-large"` | null（`Error` にパスとサイズ） |
 | 50 MB 超（`ErrTooLarge`） | `"too-large"` | null（同上） |
 | 変換に失敗した | `"render-error"` | null（`Error` に内容） |
-| 存在しない・読めないパス、**開けない種類のファイル**（FR-012。ツリールートはその親ディレクトリ）を指定された | `"welcome"` | null（加えてエラーをステータス表示。`not-found` / `permission` / `not-supported`） |
+| 存在しない・読めないパス、**開けない種類のファイル**（FR-012。ツリールートは、存在しない・読めないパスなら**カレントディレクトリ**（親ディレクトリも存在するとは限らない）、開けない種類のファイルならその親ディレクトリ。4.105.0 で実物（`session.ResolveStartup`）に合わせた。それまでは、どちらも親ディレクトリと書いていた）を指定された | `"welcome"` | null（加えてエラーをステータス表示。`not-found` / `permission` / `not-supported`） |
 
 `confirm-large` で起動した場合、`pendingConfirm`（IMP-190）にそのパスを設定し、`OpenConfirmed` を受け付けられる状態にする。
 
@@ -2427,28 +2473,45 @@ Windows: &windows.Options{
 >
 > | 契機 | 行うこと |
 > | --- | --- |
-> | `OnBeforeClose` | `captureWindowState` のみ。`false` を返して閉じる操作を通す |
+> | `OnStartup` | ウィンドウを画面に収めてから中央へ置く（IMP-193 の「起動したウィンドウを画面に収める」。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。大きさを変えたら、届いた `resize` から `NoteWindowSize` が控える |
+> | `OnBeforeClose` | `captureWindowState` を呼んでから `closing` を立てる（以後の `captureWindowState` は何もしない。4.105.0）。`false` を返して閉じる操作を通す |
 > | 保存の予約（UI-114 の 1 秒） | `captureWindowState` + `config.SaveChanges`。ウィンドウは生きている |
-> | ウィンドウの大きさが変わった（フロントエンドの `resize` から `NoteWindowSize`。IMP-246。4.104.0） | `captureWindowState` のみ。**ディスクへは書かない**（書くのは上の 2 つと `OnShutdown`）。最大化している間は何もしない（関数の中で判定する） |
+> | ウィンドウの大きさが変わった（フロントエンドの `resize` から `NoteWindowSize`。IMP-246。4.104.0） | `captureWindowState` のみ。**ディスクへは書かず、保存も予約しない**（UI-114 の例外。4.105.0。書くのは保存の予約と `OnShutdown`。4.104.0 は「上の 2 つと」と書いていたが、`OnBeforeClose` は書かない）。最大化・最小化している間と、`OnBeforeClose` の後は何もしない（`captureWindowState` の中で判定する） |
 > | `OnShutdown` | 保存の予約を止め、`ioMu` を上限つきで待ち、`watcher` を閉じ、`config.SaveChanges`。**Wails のランタイムを呼ばない** |
 >
 > `captureWindowState` 自体にも `recover` を置く。ウィンドウの状態を読む API は
 > ウィンドウの生存に依存しており、取りこぼしても保存は続けるべきである
-> （FR-111, IMP-022）。
+> （FR-111, IMP-022）。**`OnBeforeClose` の後は読まない**——フロントエンドから遅れて届いた
+> `NoteWindowSize` や保存の予約が、破棄されつつあるウィンドウのランタイムを呼ばないようにする（4.105.0）。
 
 ```go
 // OnBeforeClose と、保存の予約と、NoteWindowSize（ウィンドウの大きさが変わったとき）から呼ぶ
 func (a *App) captureWindowState() {
-    // 最大化中は画面いっぱいの値が返るため、サイズを取り込まない。
-    // 最大化していること自体は保存しない（UI-111, IMP-150）
-    if runtime.WindowIsMaximised(a.ctx) {
+    defer recoverQuiet() // ウィンドウの状態を読む API はウィンドウの生存に依存する（FR-111, IMP-022）
+
+    a.mu.Lock()
+    ctx, closing := a.ctx, a.closing
+    a.mu.Unlock()
+    // 終了の処理を始めた後（OnBeforeClose の後）は読まない（4.105.0）
+    if ctx == nil || closing {
         return
     }
-    a.cfg.WindowWidth, a.cfg.WindowHeight = runtime.WindowGetSize(a.ctx)
+    // 最大化中は画面いっぱいの値が、最小化中は最小化した窓の大きさが返るため、サイズを取り込まない。
+    // 最大化・最小化していること自体は保存しない（UI-111, IMP-150。最小化は 4.105.0）
+    if runtime.WindowIsMaximised(ctx) || runtime.WindowIsMinimised(ctx) {
+        return
+    }
+    w, h := runtime.WindowGetSize(ctx) // Wails の呼び出しは錠の外で行う（IMP-192）
+
+    // 状態の変更は mu の内側で行う（IMP-190。NoteWindowSize は UpdateConfig と同時に走りうる。4.105.0）
+    a.mu.Lock()
+    a.cfg.WindowWidth, a.cfg.WindowHeight = w, h
+    a.mu.Unlock()
 }
 ```
 
 - 最大化状態で終了した場合、**そのときの画面いっぱいのサイズを保存しない。** 保存すると、次回のウィンドウが画面いっぱいの大きさで開く。幅と高さは最大化する前の値を保つ。**最大化する前の値は、大きさが変わるたびに `NoteWindowSize` で控えておく**（4.104.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)。v1.0.0〜v1.2.0-rc.2 は閉じるときと保存の予約でしか読まず、大きさを変えてから最大化して閉じると、変える前の大きさが残った）。**最大化状態そのものは保存しないため、次回は通常状態で開く**（UI-111, UI-115）。
+- **最小化している間も大きさを取り込まない**（4.105.0）。最小化した窓の大きさは利用者が選んだ大きさではなく、最小（640 × 480）を下回れば次回の起動で既定値へ戻される（IMP-153）。最小化したまま閉じた場合も、最小化する前の値を保つ。
 - ウィンドウ位置と最大化状態は保存しない。構造体にフィールドが存在しない（IMP-150, UI-111）。
 - **ウィンドウの大きさも、他の項目と同じく変えたときだけ書く**（`SaveChanges`。4.97.0）。取り込んだ大きさが起動時（前回の保存）と同じなら、他のウィンドウが書いた大きさを残す。
 
@@ -2526,7 +2589,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | `CopyTreeRelativePath(path)` | `WantAny`。**ツリールートそのものは受け付けない**（ツリールートの名前の行には項目が無い。UI-032） | `session.DisplayPath(ツリールート, path)`（IMP-191）で求めたツリールートからの相対パスをクリップボードへ（同じ経路）。メニューの `Copy relative path`（4.101.0） | `TreeActionDTO` |
 
 - **`show`（IMP-134）は `App.cfg` の `TreeShowDiagrams` / `TreeShowImages` から作る。** ツリールートは `App.treeRoot`。どちらも `mu` の内側で読み、検査・読み込み・起動は `mu` の外で行う。
-- **検査の結果の扱い**: `ErrNotInTree` は何もしない（`OpenResultDTO` と `TreeActionDTO` は空、`ReadDir` は空の一覧とエラー、`ListEditorsForTree` は一覧を空で返し、フロントエンドはウィンドウを出さない）。**`ErrMissing` は `not-found`**（パスを添える。FR-036, FR-110）。**`ReadDir` は種別を返さない**（IMP-308）ため、どちらも Go の `error` として返し、`ErrMissing` の文言を `File not found: <path>` とする（フロントエンドはそのまま出す。4.76.0）。`ErrNotInTree` はツリーから操作する限り起きない。**`Check` がほかの失敗（権限が無い等）を返したら `permission`**（`Cannot access: <path>`。v1.1.0 の `OpenFromTree` と同じ文言。4.76.0）。
+- **検査の結果の扱い**: `ErrNotInTree` は何もしない（`OpenResultDTO` と `TreeActionDTO` は空、**`ReadDir` は空の一覧と `nil`**、`ListEditorsForTree` は一覧を空で返し、フロントエンドはウィンドウを出さない）。**`ErrMissing` は `not-found`**（パスを添える。FR-036, FR-110）。**`ReadDir` は種別を返さない**（IMP-308）ため、`ErrMissing` とほかの失敗は Go の `error` として返し、`ErrMissing` の文言を `File not found: <path>` とする（フロントエンドはそのまま出す。4.76.0）。**`ErrNotInTree` を `error` で返さない**（4.105.0。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）——フロントエンドは `ReadDir` の `error` の文言をそのままステータスに出す（IMP-308）ため、Go の内部の文言（`...: path is not shown in the tree`）が出る。v1.2.0-rc.2 までの実装は返しており、4.104.0 までの本項も「空の一覧とエラー」と書いていた。`ErrNotInTree` はツリーから操作する限りほぼ起きない（展開の途中でツリールートが変わったときなど、競合でだけ起きる）。**`Check` がほかの失敗（権限が無い等）を返したら `permission`**（`Cannot access: <path>`。v1.1.0 の `OpenFromTree` と同じ文言。4.76.0）。
 - **`OpenFromTree` も検査を通す**（4.75.0）。v1.1.0 は検査せず、`document.Load` が Markdown 以外を拒むことで足りていた。開けるファイルが 3 種類になり、**ツリーに出していない種類（フィルターで隠した画像など）をツリーの経路で開かない**ためである（FR-033）。
 - **`ReadDir` も検査を通す。** 展開は読むだけで何も起動しないが、ツリーに出していないディレクトリ（`.git` など）の中身をフロントエンドへ返さない（FR-036。利用者の判断。実現性検討の表の 69）。
 - **`OpenContainingFolder` は、ファイルの親ディレクトリを開く。** 親はツリールートそのものでもよい（FR-036）。ファイルを選んだ状態にはしない（IMP-173）。

@@ -86,105 +86,105 @@ flowchart LR
 | FR-010 | ファイル選択ダイアログからの表示 | IMP-105, IMP-192, IMP-310, IMP-315, IMP-290 | DSP-100, DSP-350 |
 | FR-011 | ドラッグ＆ドロップによる表示 | IMP-192, IMP-245, IMP-313, IMP-320, IMP-105 | DSP-190 |
 | FR-012 | コマンドライン引数による起動 | IMP-193, IMP-105, IMP-315, IMP-310 | — |
-| FR-013 | 引数なし起動時の動作 | IMP-193, IMP-211, IMP-310, IMP-250 | DSP-181, DSP-300 |
+| FR-013 | 引数なし起動時の動作 | IMP-193, IMP-211, IMP-310, IMP-250, IMP-105 | DSP-181, DSP-300 |
 | FR-014 | ファイル更新の自動検知と再描画 | IMP-140, IMP-141, IMP-142, IMP-321, IMP-320, IMP-195, IMP-192, IMP-220, IMP-302, IMP-109, IMP-128, IMP-264 | DSP-350, DSP-351, DSP-352 |
-| FR-015 | 手動での再読み込み | IMP-192, IMP-310, IMP-264 | DSP-350, DSP-352, DSP-300 |
+| FR-015 | 手動での再読み込み | IMP-192, IMP-310, IMP-264, IMP-240 | DSP-350, DSP-352, DSP-300, DSP-331 |
 | FR-016 | 大きなファイルの扱い | IMP-101, IMP-102, IMP-250, IMP-308, IMP-314, IMP-190, IMP-192, IMP-195, IMP-307, IMP-210, IMP-320, IMP-310 | DSP-181, DSP-300, DSP-182, DSP-301, DSP-302 |
 | FR-020 | Markdown の描画 | IMP-110, IMP-111, IMP-220, IMP-100 | DSP-121, DSP-300 |
 | FR-021 | 文字コードと改行コードの扱い | IMP-103, IMP-104, IMP-102 | — |
-| FR-022 | 画像の表示 | IMP-118, IMP-160, IMP-161, IMP-226, IMP-228, IMP-105, IMP-162 | DSP-123, DSP-124 |
+| FR-022 | 画像の表示 | IMP-118, IMP-160, IMP-161, IMP-226, IMP-228, IMP-105, IMP-162, IMP-116 | DSP-123, DSP-124 |
 | FR-023 | Mermaid 図の表示 | IMP-115, IMP-230, IMP-231, IMP-116, IMP-119, IMP-120, IMP-260, IMP-233 | DSP-270 |
 | FR-024 | PlantUML 図の表示 | IMP-119, IMP-230, IMP-233, IMP-115, IMP-116, IMP-120, IMP-260 | DSP-272 |
-| FR-025 | PlantUML ファイルの表示 | IMP-126, IMP-105, IMP-102, IMP-100, IMP-110, IMP-119, IMP-116, IMP-120, IMP-117, IMP-220, IMP-230, IMP-233, IMP-302, IMP-312 | DSP-273, DSP-272 |
-| FR-026 | Mermaid ファイルの表示 | IMP-127, IMP-105, IMP-102, IMP-100, IMP-110, IMP-115, IMP-116, IMP-120, IMP-220, IMP-230, IMP-231, IMP-302, IMP-312 | DSP-273, DSP-270 |
-| FR-027 | 画像ファイルの表示 | IMP-128, IMP-105, IMP-102, IMP-100, IMP-109, IMP-118, IMP-160, IMP-161, IMP-162, IMP-220, IMP-226, IMP-228, IMP-253, IMP-202, IMP-302, IMP-312, IMP-314 | DSP-129, DSP-123, DSP-124, DSP-150, DSP-173, DSP-010, DSP-302 |
-| FR-030 | ツリールートの決定 | IMP-190, IMP-192, IMP-320, IMP-196, IMP-317, IMP-270, IMP-310 | DSP-302 |
-| FR-031 | ツリーの表示内容 | IMP-105, IMP-132, IMP-133, IMP-130, IMP-134, IMP-135, IMP-304 | DSP-112, DSP-330, DSP-302 |
+| FR-025 | PlantUML ファイルの表示 | IMP-126, IMP-105, IMP-102, IMP-100, IMP-110, IMP-119, IMP-116, IMP-120, IMP-117, IMP-220, IMP-230, IMP-233, IMP-302, IMP-312, IMP-260, IMP-122 | DSP-273, DSP-272 |
+| FR-026 | Mermaid ファイルの表示 | IMP-127, IMP-105, IMP-102, IMP-100, IMP-110, IMP-115, IMP-116, IMP-120, IMP-220, IMP-230, IMP-231, IMP-302, IMP-312, IMP-260, IMP-122 | DSP-273, DSP-270 |
+| FR-027 | 画像ファイルの表示 | IMP-128, IMP-105, IMP-102, IMP-100, IMP-109, IMP-118, IMP-160, IMP-161, IMP-162, IMP-220, IMP-226, IMP-228, IMP-253, IMP-202, IMP-302, IMP-312, IMP-314, IMP-307 | DSP-129, DSP-123, DSP-124, DSP-150, DSP-173, DSP-010, DSP-302 |
+| FR-030 | ツリールートの決定 | IMP-190, IMP-192, IMP-320, IMP-196, IMP-317, IMP-270, IMP-310 | DSP-302, DSP-352 |
+| FR-031 | ツリーの表示内容 | IMP-105, IMP-132, IMP-133, IMP-130, IMP-134, IMP-135, IMP-304, IMP-271, IMP-107 | DSP-112, DSP-330, DSP-302 |
 | FR-032 | ツリーの遅延展開 | IMP-131, IMP-133, IMP-304, IMP-134, IMP-196, IMP-135, IMP-310 | DSP-112, DSP-331 |
 | FR-033 | ツリーからのファイル選択 | IMP-192, IMP-310, IMP-135, IMP-196 | DSP-330, DSP-350 |
 | FR-034 | ツリーの表示・非表示切り替え | IMP-240 | DSP-310, DSP-311 |
 | FR-035 | ツリーの手動更新 | IMP-131, IMP-240, IMP-310, IMP-270, IMP-271 | DSP-330, DSP-352, DSP-331 |
-| FR-036 | ファイルツリーの右クリックメニュー | IMP-196, IMP-135, IMP-173, IMP-170, IMP-171, IMP-270, IMP-249, IMP-252, IMP-190, IMP-309, IMP-310, IMP-315, IMP-317, IMP-331, IMP-191, IMP-025 | DSP-140, DSP-172, DSP-330, DSP-331 |
-| FR-037 | ファイルツリーのフィルター | IMP-134, IMP-131, IMP-132, IMP-133, IMP-135, IMP-150, IMP-151, IMP-196, IMP-271, IMP-210, IMP-240, IMP-303, IMP-105, IMP-310 | DSP-115, DSP-112, DSP-330, DSP-015, DSP-352 |
+| FR-036 | ファイルツリーの右クリックメニュー | IMP-196, IMP-135, IMP-173, IMP-170, IMP-171, IMP-270, IMP-249, IMP-252, IMP-190, IMP-309, IMP-310, IMP-315, IMP-317, IMP-331, IMP-191, IMP-025, IMP-192, IMP-105 | DSP-140, DSP-172, DSP-330, DSP-331, DSP-151 |
+| FR-037 | ファイルツリーのフィルター | IMP-134, IMP-131, IMP-132, IMP-133, IMP-135, IMP-150, IMP-151, IMP-196, IMP-271, IMP-210, IMP-240, IMP-303, IMP-105, IMP-310, IMP-211 | DSP-115, DSP-112, DSP-330, DSP-015, DSP-352 |
 | FR-040 | アウトラインの生成 | IMP-110, IMP-117, IMP-224, IMP-126 | DSP-113 |
 | FR-041 | アウトラインからの移動 | IMP-224, IMP-222 | DSP-350 |
 | FR-042 | スクロール連動 | IMP-222, IMP-224 | DSP-113, DSP-340 |
 | FR-043 | アウトラインの表示・非表示切り替え | IMP-240 | DSP-310, DSP-311 |
 | FR-050 | 文書内リンクの遷移 | IMP-192, IMP-223, IMP-312, IMP-305, IMP-330, IMP-260, IMP-315, IMP-290, IMP-105, IMP-170, IMP-310 | DSP-350, DSP-352 |
-| FR-051 | 表示履歴の前後移動 | IMP-191, IMP-311, IMP-323, IMP-202, IMP-203, IMP-244, IMP-210, IMP-264, IMP-192, IMP-310, IMP-308, IMP-303, IMP-320, IMP-245 | DSP-350, DSP-100, DSP-101 |
-| FR-052 | ツリールート外の文書を開いた場合 | IMP-302, IMP-025, IMP-196, IMP-317, IMP-134 | DSP-112, DSP-150, DSP-330, DSP-302 |
+| FR-051 | 表示履歴の前後移動 | IMP-191, IMP-311, IMP-323, IMP-202, IMP-203, IMP-244, IMP-210, IMP-264, IMP-192, IMP-310, IMP-308, IMP-303, IMP-320, IMP-245 | DSP-350, DSP-100, DSP-101, DSP-151 |
+| FR-052 | ツリールート外の文書を開いた場合 | IMP-302, IMP-025, IMP-196, IMP-317, IMP-134, IMP-271 | DSP-112, DSP-150, DSP-330, DSP-302 |
 | FR-053 | 画像の表示先 | IMP-312, IMP-305, IMP-315, IMP-290, IMP-223, IMP-128, IMP-310 | — |
 | FR-060 | コピーボタンの表示 | IMP-115, IMP-221, IMP-228 | DSP-251, DSP-124 |
 | FR-061 | コピー動作 | IMP-221, IMP-310, IMP-115, IMP-116, IMP-119, IMP-120, IMP-260, IMP-230, IMP-233 | DSP-252 |
 | FR-062 | 選択範囲のコピー | IMP-244 | — |
 | FR-063 | 右クリックメニュー | IMP-249, IMP-120, IMP-116, IMP-310, IMP-193, IMP-260, IMP-315, IMP-251, IMP-220, IMP-102, IMP-202, IMP-265, IMP-270 | DSP-140, DSP-015, DSP-352, DSP-141, DSP-350 |
-| FR-070 | テーマの切り替え | IMP-243, IMP-231, IMP-151, IMP-303 | DSP-011, DSP-370, DSP-041 |
-| FR-071 | 初回起動時のテーマ | IMP-151, IMP-175, IMP-303 | DSP-011 |
+| FR-070 | テーマの切り替え | IMP-243, IMP-231, IMP-233, IMP-151, IMP-303, IMP-210 | DSP-011, DSP-370, DSP-041 |
+| FR-071 | 初回起動時のテーマ | IMP-151, IMP-175, IMP-303, IMP-210, IMP-243 | DSP-011 |
 | FR-080 | 文書内検索 | IMP-241, IMP-321, IMP-229 | DSP-160, DSP-161, DSP-360, DSP-361, DSP-352 |
 | FR-081 | 表示倍率の変更 | IMP-242 | DSP-021, DSP-350 |
 | FR-090 | 外部エディタで開く | IMP-170, IMP-171, IMP-190, IMP-192, IMP-309, IMP-310, IMP-331, IMP-196, IMP-202, IMP-105, IMP-307 | DSP-100, DSP-151 |
-| FR-091 | エディタの選択 | IMP-172, IMP-252, IMP-309, IMP-310, IMP-331, IMP-190 | DSP-172 |
+| FR-091 | エディタの選択 | IMP-172, IMP-252, IMP-309, IMP-310, IMP-331, IMP-190 | DSP-172, DSP-352 |
 | FR-100 | アプリケーション情報ウィンドウ | IMP-181, IMP-251, IMP-306, IMP-310 | DSP-170, DSP-171 |
 | FR-101 | OSS ライセンス表示 | IMP-030, IMP-306, IMP-310 | DSP-171 |
-| FR-110 | エラー通知 | IMP-021, IMP-307, IMP-308, IMP-315, IMP-320, IMP-316, IMP-312, IMP-290, IMP-223, IMP-264 | DSP-151, DSP-181 |
+| FR-110 | エラー通知 | IMP-021, IMP-307, IMP-308, IMP-315, IMP-320, IMP-316, IMP-312, IMP-290, IMP-223, IMP-264, IMP-271 | DSP-151, DSP-181 |
 | FR-111 | 異常終了の回避 | IMP-022, IMP-250, IMP-226, IMP-140, IMP-024 | DSP-181, DSP-300 |
 | FR-120 | 図と画像の拡大表示の対象と操作の提供 | IMP-228, IMP-230, IMP-221, IMP-264 | DSP-124, DSP-015 |
 | FR-121 | 本文中での原寸表示 | IMP-228, IMP-220, IMP-302 | DSP-124, DSP-021, DSP-350, DSP-352 |
 | FR-122 | 拡大画面 | IMP-253, IMP-228, IMP-244, IMP-242, IMP-230, IMP-220, IMP-202, IMP-245, IMP-226, IMP-302, IMP-251, IMP-252 | DSP-173, DSP-015, DSP-050, DSP-352, DSP-350 |
 | FR-130 | 表の表示上の並べ替え | IMP-229, IMP-120, IMP-116, IMP-260, IMP-302, IMP-220, IMP-192, IMP-102 | DSP-125, DSP-352, DSP-361, DSP-350 |
-| FR-140 | 編集モード | IMP-195, IMP-260, IMP-192, IMP-302, IMP-316, IMP-202, IMP-109, IMP-244, IMP-190, IMP-250, IMP-310, IMP-220, IMP-320, IMP-100, IMP-150, IMP-191, IMP-264, IMP-313, IMP-223, IMP-245, IMP-203, IMP-315 | DSP-320, DSP-126, DSP-101, DSP-352, DSP-350, DSP-151 |
+| FR-140 | 編集モード | IMP-195, IMP-260, IMP-192, IMP-302, IMP-316, IMP-202, IMP-109, IMP-244, IMP-190, IMP-250, IMP-310, IMP-220, IMP-320, IMP-100, IMP-150, IMP-191, IMP-264, IMP-313, IMP-223, IMP-245, IMP-203, IMP-315, IMP-262, IMP-271, IMP-107 | DSP-320, DSP-126, DSP-101, DSP-352, DSP-350, DSP-151 |
 | FR-141 | タスクリストのチェックボックスの切り替え | IMP-261, IMP-106, IMP-120, IMP-121, IMP-195, IMP-116, IMP-332, IMP-109, IMP-310, IMP-316, IMP-102, IMP-260, IMP-110, IMP-264 | DSP-126, DSP-321 |
 | FR-142 | 表のセルの書き換え | IMP-262, IMP-106, IMP-120, IMP-121, IMP-195, IMP-316, IMP-109, IMP-310, IMP-223, IMP-244, IMP-249, IMP-220, IMP-102, IMP-260, IMP-110, IMP-116, IMP-264 | DSP-127, DSP-126, DSP-321, DSP-352, DSP-128 |
-| FR-143 | 書き込みの規則 | IMP-107, IMP-106, IMP-195, IMP-190, IMP-102, IMP-024, IMP-332, IMP-109, IMP-310, IMP-316, IMP-192, IMP-320, IMP-100, IMP-315, IMP-194, IMP-122, IMP-124, IMP-264 | DSP-321, DSP-350 |
+| FR-143 | 書き込みの規則 | IMP-107, IMP-106, IMP-195, IMP-190, IMP-102, IMP-024, IMP-332, IMP-109, IMP-310, IMP-316, IMP-192, IMP-320, IMP-100, IMP-315, IMP-194, IMP-122, IMP-124, IMP-264, IMP-105 | DSP-321, DSP-350 |
 | FR-144 | 元に戻す・やり直す | IMP-108, IMP-263, IMP-195, IMP-244, IMP-109, IMP-310, IMP-316, IMP-192, IMP-122 | DSP-321, DSP-352, DSP-350 |
-| FR-145 | コードブロックと図の書き換え | IMP-122, IMP-121, IMP-120, IMP-126, IMP-115, IMP-116, IMP-106, IMP-109, IMP-195, IMP-264, IMP-228, IMP-244, IMP-249, IMP-310, IMP-316, IMP-321, IMP-203, IMP-315 | DSP-128, DSP-124, DSP-126, DSP-320, DSP-321, DSP-352, DSP-151 |
-| FR-146 | 選んだ文字の取り消し線 | IMP-124, IMP-123, IMP-120, IMP-116, IMP-106, IMP-109, IMP-195, IMP-265, IMP-266, IMP-249, IMP-244, IMP-202, IMP-310, IMP-315, IMP-316, IMP-203 | DSP-103, DSP-140, DSP-141, DSP-151, DSP-321, DSP-352, DSP-350 |
-| FR-147 | 選んだ文字の文字色 | IMP-124, IMP-123, IMP-116, IMP-265, IMP-266, IMP-249, IMP-202, IMP-310, IMP-316, IMP-120, IMP-106, IMP-109, IMP-195, IMP-203, IMP-315 | DSP-010, DSP-121, DSP-141, DSP-103, DSP-321, DSP-370, DSP-352, DSP-151 |
+| FR-145 | コードブロックと図の書き換え | IMP-122, IMP-121, IMP-120, IMP-260, IMP-126, IMP-127, IMP-115, IMP-116, IMP-106, IMP-109, IMP-195, IMP-264, IMP-228, IMP-244, IMP-249, IMP-310, IMP-316, IMP-321, IMP-203, IMP-315, IMP-223, IMP-253, IMP-245 | DSP-128, DSP-124, DSP-126, DSP-320, DSP-321, DSP-352, DSP-151 |
+| FR-146 | 選んだ文字の取り消し線 | IMP-124, IMP-123, IMP-120, IMP-260, IMP-116, IMP-106, IMP-109, IMP-195, IMP-265, IMP-266, IMP-249, IMP-244, IMP-202, IMP-310, IMP-315, IMP-316, IMP-203, IMP-302 | DSP-103, DSP-140, DSP-141, DSP-151, DSP-321, DSP-352, DSP-350, DSP-126, DSP-121 |
+| FR-147 | 選んだ文字の文字色 | IMP-124, IMP-123, IMP-116, IMP-265, IMP-266, IMP-249, IMP-202, IMP-310, IMP-316, IMP-120, IMP-260, IMP-106, IMP-109, IMP-195, IMP-203, IMP-315, IMP-302 | DSP-010, DSP-121, DSP-141, DSP-103, DSP-321, DSP-370, DSP-352, DSP-151, DSP-126 |
 
 ### 90.3.2 画面・操作要求（UI）
 
 | 要求 | 概要 | 実装 | 表示 |
 | --- | --- | --- | --- |
 | UI-010 | 全体レイアウト | IMP-202 | DSP-030, DSP-310 |
-| UI-011 | ウィンドウの初期サイズ | IMP-193 | DSP-030, DSP-380 |
+| UI-011 | ウィンドウの初期サイズ | IMP-193, IMP-153 | DSP-030, DSP-380 |
 | UI-012 | 高 DPI 対応 | — | DSP-381 |
 | UI-013 | ウィンドウタイトル | IMP-302 | DSP-302 |
-| UI-020 | ツールバーのボタン配置 | IMP-202, IMP-203, IMP-260, IMP-265 | DSP-100, DSP-032, DSP-103, DSP-141 |
+| UI-020 | ツールバーのボタン配置 | IMP-202, IMP-203, IMP-260, IMP-265, IMP-295 | DSP-100, DSP-032, DSP-103, DSP-141 |
 | UI-021 | ボタンの状態表現 | IMP-295, IMP-260, IMP-202, IMP-265, IMP-307, IMP-323 | DSP-101, DSP-016, DSP-320, DSP-103 |
 | UI-022 | アイコンの仕様 | IMP-203 | DSP-014 |
 | UI-023 | ツールバーの高さと余白 | — | DSP-030, DSP-032 |
 | UI-024 | ツールチップの文言と UI テキストの言語 | IMP-247, IMP-290, IMP-315, IMP-271 | DSP-102, DSP-111, DSP-115 |
 | UI-025 | アプリケーションアイコン | IMP-032, IMP-160, IMP-251 | DSP-017, DSP-171 |
 | UI-026 | 狭いウィンドウでのペインの一時的な非表示 | IMP-246 | DSP-380 |
-| UI-030 | ファイルツリーペインの表示仕様 | IMP-240, IMP-202, IMP-203, IMP-304 | DSP-110, DSP-112, DSP-114, DSP-030, DSP-111, DSP-330, DSP-380, DSP-115 |
+| UI-030 | ファイルツリーペインの表示仕様 | IMP-240, IMP-202, IMP-203, IMP-304, IMP-153 | DSP-110, DSP-112, DSP-114, DSP-030, DSP-111, DSP-330, DSP-380, DSP-115 |
 | UI-031 | ファイルツリーのキーボード操作 | IMP-248, IMP-295, IMP-270 | DSP-330, DSP-016 |
-| UI-032 | ファイルツリーの右クリックメニュー | IMP-270, IMP-249, IMP-248, IMP-196, IMP-290, IMP-310 | DSP-140, DSP-330 |
-| UI-033 | ファイルツリーのフィルター | IMP-271, IMP-202, IMP-247, IMP-244, IMP-290, IMP-303, IMP-203 | DSP-115, DSP-111, DSP-102, DSP-015, DSP-352 |
-| UI-040 | アウトラインペインの表示仕様 | IMP-224, IMP-240 | DSP-110, DSP-113, DSP-030, DSP-111, DSP-114, DSP-340, DSP-380 |
+| UI-032 | ファイルツリーの右クリックメニュー | IMP-270, IMP-249, IMP-248, IMP-196, IMP-290, IMP-310, IMP-252 | DSP-140, DSP-330 |
+| UI-033 | ファイルツリーのフィルター | IMP-271, IMP-202, IMP-247, IMP-244, IMP-290, IMP-303, IMP-203, IMP-220, IMP-240 | DSP-115, DSP-111, DSP-102, DSP-015, DSP-352 |
+| UI-040 | アウトラインペインの表示仕様 | IMP-224, IMP-240, IMP-153 | DSP-110, DSP-113, DSP-030, DSP-111, DSP-114, DSP-340, DSP-380 |
 | UI-041 | ペインの並び順 | IMP-202 | DSP-310 |
 | UI-050 | 本文ペインの表示仕様 | IMP-220, IMP-228 | DSP-120, DSP-122, DSP-030, DSP-041, DSP-124, DSP-380 |
-| UI-051 | スクロール | IMP-220 | DSP-350, DSP-352 |
+| UI-051 | スクロール | IMP-220, IMP-295, IMP-271 | DSP-350, DSP-352 |
 | UI-052 | 本文ペインに表示する状態画面 | IMP-250, IMP-192, IMP-307, IMP-210, IMP-290 | DSP-180, DSP-181, DSP-182, DSP-300, DSP-015, DSP-301, DSP-302 |
 | UI-053 | 図と画像のボタン | IMP-228, IMP-247, IMP-203, IMP-290, IMP-295, IMP-264 | DSP-124, DSP-102 |
 | UI-054 | 表の並べ替えボタン | IMP-229, IMP-247, IMP-203, IMP-290, IMP-295 | DSP-125, DSP-102 |
-| UI-055 | 編集モード中の本文ペイン | IMP-260, IMP-262, IMP-202, IMP-290, IMP-261, IMP-264 | DSP-126, DSP-127, DSP-030, DSP-320, DSP-128 |
+| UI-055 | 編集モード中の本文ペイン | IMP-260, IMP-262, IMP-202, IMP-290, IMP-261, IMP-264 | DSP-126, DSP-127, DSP-030, DSP-320, DSP-128, DSP-321 |
 | UI-060 | ステータス領域 | IMP-302, IMP-104, IMP-192, IMP-307, IMP-250, IMP-210, IMP-228 | DSP-150, DSP-151, DSP-030, DSP-302, DSP-129 |
 | UI-070 | ドロップ領域の表示 | IMP-245, IMP-290 | DSP-190, DSP-015 |
 | UI-080 | 検索バーの表示仕様 | IMP-241 | DSP-160, DSP-015 |
 | UI-085 | 右クリックメニュー | IMP-249, IMP-290, IMP-295, IMP-244, IMP-202, IMP-262, IMP-265 | DSP-140, DSP-015, DSP-030, DSP-141 |
-| UI-090 | キーボードショートカット | IMP-244, IMP-310, IMP-263, IMP-249, IMP-253, IMP-264, IMP-271, IMP-265 | DSP-102 |
+| UI-090 | キーボードショートカット | IMP-244, IMP-310, IMP-263, IMP-249, IMP-253, IMP-264, IMP-271, IMP-265 | DSP-102, DSP-352 |
 | UI-100 | アプリケーション情報ウィンドウ | IMP-251, IMP-181 | DSP-170, DSP-171, DSP-015, DSP-182, DSP-030 |
 | UI-101 | OSS ライセンス表示欄 | IMP-251 | DSP-171 |
 | UI-102 | 情報ウィンドウ内リンクの扱い | IMP-170, IMP-251 | DSP-171 |
 | UI-103 | エディタ選択ウィンドウ | IMP-172, IMP-252, IMP-309, IMP-190, IMP-310 | DSP-172, DSP-182, DSP-030 |
 | UI-104 | 拡大画面 | IMP-253, IMP-247, IMP-203, IMP-290, IMP-202, IMP-242, IMP-244, IMP-295, IMP-223 | DSP-173, DSP-030, DSP-050 |
 | UI-105 | テーマ配色の基準 | IMP-243 | DSP-010, DSP-011, DSP-012, DSP-370, DSP-040, DSP-050, DSP-350 |
-| UI-110 | 設定として保存する項目 | IMP-150, IMP-303, IMP-310, IMP-151, IMP-194, IMP-246 | DSP-310 |
-| UI-111 | 設定として保存しない項目 | IMP-150, IMP-190, IMP-194, IMP-210, IMP-242, IMP-303, IMP-310 | — |
+| UI-110 | 設定として保存する項目 | IMP-150, IMP-303, IMP-310, IMP-151, IMP-193, IMP-194, IMP-246, IMP-210, IMP-211 | DSP-310 |
+| UI-111 | 設定として保存しない項目 | IMP-150, IMP-190, IMP-193, IMP-194, IMP-210, IMP-242, IMP-303, IMP-310 | — |
 | UI-112 | 設定の保存先 | IMP-152, IMP-193 | — |
 | UI-113 | 設定が存在しない・破損している場合 | IMP-151, IMP-153 | — |
-| UI-114 | 保存の契機 | IMP-194, IMP-240, IMP-310 | — |
-| UI-115 | 多重起動 | IMP-150, IMP-151, IMP-152, IMP-194, IMP-195 | — |
+| UI-114 | 保存の契機 | IMP-194, IMP-240, IMP-310, IMP-246 | — |
+| UI-115 | 多重起動 | IMP-150, IMP-151, IMP-152, IMP-190, IMP-194, IMP-195, IMP-271 | — |
 | UI-116 | エディタ指定の保存 | IMP-150, IMP-151, IMP-153, IMP-171 | — |
 
 ### 90.3.3 Markdown 描画要求（MD）
@@ -192,7 +192,7 @@ flowchart LR
 | 要求 | 概要 | 実装 | 表示 |
 | --- | --- | --- | --- |
 | MD-001 | 準拠する仕様 | IMP-111 | DSP-001, DSP-012 |
-| MD-002 | 判定基準 | IMP-041 | — |
+| MD-002 | 判定基準 | IMP-041 | DSP-001 |
 | MD-010 | フォント | — | DSP-020 |
 | MD-011 | 基本メトリクス | — | DSP-020, DSP-021 |
 | MD-020 | 見出し | IMP-117, IMP-227 | DSP-022, DSP-023, DSP-121 |
@@ -213,16 +213,16 @@ flowchart LR
 | MD-061 | 数式の遅延読み込み | IMP-230 | — |
 | MD-070 | リンク | IMP-223, IMP-312, IMP-120 | DSP-121 |
 | MD-071 | 画像 | IMP-118, IMP-228, IMP-312, IMP-128 | DSP-123 |
-| MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120 | DSP-121 |
+| MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118 | DSP-121 |
 | MD-073 | Front Matter | IMP-111 | — |
 | MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228 | DSP-270, DSP-124 |
 | MD-081 | Mermaid のセキュリティ設定 | IMP-231, IMP-223 | — |
 | MD-082 | Mermaid の遅延読み込み | IMP-230, IMP-120, IMP-260 | — |
 | MD-083 | PlantUML の描画対象 | IMP-119, IMP-233, IMP-228 | DSP-272, DSP-124 |
 | MD-084 | PlantUML のセキュリティ設定 | IMP-119, IMP-233, IMP-115, IMP-116, IMP-120, IMP-260, IMP-230 | — |
-| MD-085 | PlantUML の遅延読み込み | IMP-119, IMP-230, IMP-120, IMP-260 | — |
-| MD-086 | PlantUML ファイルの切り分け | IMP-126, IMP-117, IMP-119 | DSP-273 |
-| MD-087 | Mermaid ファイルの扱い | IMP-127 | DSP-273, DSP-270 |
+| MD-085 | PlantUML の遅延読み込み | IMP-119, IMP-230, IMP-120, IMP-260, IMP-302 | — |
+| MD-086 | PlantUML ファイルの切り分け | IMP-126, IMP-117, IMP-119, IMP-122 | DSP-273 |
+| MD-087 | Mermaid ファイルの扱い | IMP-127, IMP-122 | DSP-273, DSP-270 |
 
 ### 90.3.4 アーキテクチャ要求（AR）
 
@@ -237,8 +237,8 @@ flowchart LR
 | AR-020 | 資産の埋め込み | IMP-030, IMP-200 | — |
 | AR-021 | 遅延ロード | IMP-230, IMP-302 | DSP-390 |
 | AR-030 | 変換の流れ | IMP-102, IMP-110 | — |
-| AR-031 | 変換に関する制約 | IMP-111, IMP-114, IMP-116, IMP-121, IMP-106 | — |
-| AR-032 | 採用ライブラリ | IMP-111, IMP-233 | — |
+| AR-031 | 変換に関する制約 | IMP-111, IMP-114, IMP-116, IMP-121, IMP-106, IMP-118 | — |
+| AR-032 | 採用ライブラリ | IMP-111, IMP-233, IMP-116, IMP-123, IMP-175, IMP-181 | — |
 | AR-033 | chroma のサイズ最適化 | IMP-114 | DSP-013 |
 | AR-040 | 内部アセットサーバ | IMP-160, IMP-118 | — |
 | AR-041 | 配信の制約 | IMP-161, IMP-162, IMP-105, IMP-160 | — |
@@ -287,7 +287,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | NFR-010 | 起動時間 | IMP-193, IMP-211 | DSP-390, DSP-391 |
 | NFR-011 | 変換・描画性能 | IMP-110, IMP-220, IMP-233 | — |
-| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265 | DSP-050, DSP-311, DSP-321 |
+| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233 | DSP-050, DSP-311, DSP-321 |
 | NFR-013 | 遅延ロードの徹底 | IMP-119, IMP-230, IMP-120, IMP-260 | — |
 | NFR-020 | メモリ使用量 | IMP-024, IMP-131, IMP-140, IMP-108, IMP-122 | — |
 | NFR-021 | ファイルサイズ | IMP-030, IMP-114 | — |
@@ -305,7 +305,7 @@ flowchart LR
 | NFR-051 | ライセンス適合 | IMP-030 | — |
 | NFR-052 | 配布物の信頼性 | — | — |
 | NFR-060 | 対応 OS | IMP-031 | — |
-| NFR-061 | 表示の互換性 | IMP-226, IMP-249, IMP-253, IMP-266 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381 |
+| NFR-061 | 表示の互換性 | IMP-226, IMP-249, IMP-253, IMP-266, IMP-228 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381, DSP-173 |
 | NFR-062 | 表示言語の一貫性 | IMP-290 | DSP-102 |
 | NFR-070 | コード品質 | IMP-020, IMP-040, IMP-012 | — |
 | NFR-071 | 仕様との整合 | IMP-001 | DSP-001 |
@@ -338,9 +338,9 @@ flowchart LR
 | IMP-102 | 読み込み | FR-016, AR-030, FR-143, FR-063, FR-130, FR-141, FR-142, NFR-030, FR-025, FR-026, FR-027, FR-021 |
 | IMP-103 | 文字コードの正規化 | FR-021 |
 | IMP-104 | 行数の算出 | FR-021, UI-060 |
-| IMP-105 | 拡張子と種類の判定（`internal/mdfile`） | FR-010, FR-031, FR-011, FR-012, FR-022, FR-025, FR-026, FR-027, FR-050, AR-041, FR-090, FR-037 |
+| IMP-105 | 拡張子と種類の判定（`internal/mdfile`） | FR-010, FR-031, FR-011, FR-012, FR-022, FR-025, FR-026, FR-027, FR-050, AR-041, FR-090, FR-037, FR-013, FR-036, FR-143 |
 | IMP-106 | 書き換え位置の対応 | FR-141, FR-142, FR-143, AR-031, FR-145, FR-146, FR-147 |
-| IMP-107 | 置き換えによる書き込み | FR-143, NFR-031, NFR-033 |
+| IMP-107 | 置き換えによる書き込み | FR-143, NFR-031, NFR-033, FR-031, FR-140 |
 | IMP-108 | 取り消し履歴 | FR-144, NFR-020, NFR-042 |
 | IMP-109 | 編集モードの判断 | FR-140, FR-141, FR-142, FR-143, FR-144, NFR-030, FR-014, FR-027, FR-145, FR-146, FR-147 |
 | IMP-110 | renderer 型定義 | FR-020, FR-040, AR-030, AR-042, NFR-011, BR-054, FR-141, FR-142, AR-053, FR-025, FR-026 |
@@ -349,17 +349,17 @@ flowchart LR
 | IMP-113 | 数式の保護 | MD-060 |
 | IMP-114 | シンタックスハイライト | MD-030, MD-031, AR-031, AR-033, NFR-021 |
 | IMP-115 | コードブロックのラッパと Mermaid | FR-023, FR-060, MD-032, MD-080, FR-024, FR-061, MD-084, NFR-030, FR-026, FR-145 |
-| IMP-116 | サニタイズ | MD-026, MD-072, AR-031, NFR-030, FR-063, FR-130, FR-141, AR-053, FR-023, FR-024, FR-061, FR-142, MD-084, FR-025, FR-026, FR-145, FR-146, FR-147 |
+| IMP-116 | サニタイズ | MD-026, MD-072, AR-031, NFR-030, FR-063, FR-130, FR-141, AR-053, FR-023, FR-024, FR-061, FR-142, MD-084, FR-025, FR-026, FR-145, FR-146, FR-147, FR-022, AR-032 |
 | IMP-117 | 見出しアンカーの生成 | MD-020, MD-021, FR-040, AR-053, FR-025, MD-086 |
-| IMP-118 | 画像 URL の書き換え | FR-022, MD-071, AR-042, FR-027, AR-040 |
+| IMP-118 | 画像 URL の書き換え | FR-022, MD-071, AR-042, FR-027, AR-040, MD-072, AR-031 |
 | IMP-119 | PlantUML ブロックの取り出し | FR-024, MD-083, MD-084, MD-085, NFR-013, NFR-030, NFR-032, FR-023, FR-061, FR-025, MD-086 |
 | IMP-120 | 編集・並べ替え・リンクの目印 | FR-063, FR-130, FR-141, FR-142, MD-070, MD-072, NFR-030, FR-023, FR-024, FR-061, MD-082, MD-084, MD-085, NFR-013, FR-025, FR-026, FR-145, FR-146, FR-147 |
 | IMP-121 | 書き換え位置の特定 | FR-141, FR-142, AR-031, FR-145 |
-| IMP-122 | コードブロックと図の書き換え | FR-143, FR-144, FR-145, NFR-020, NFR-031 |
-| IMP-123 | 見える文字の対応付け | FR-146, FR-147, BR-054 |
+| IMP-122 | コードブロックと図の書き換え | FR-143, FR-144, FR-145, NFR-020, NFR-031, FR-025, FR-026, MD-086, MD-087 |
+| IMP-123 | 見える文字の対応付け | FR-146, FR-147, BR-054, AR-032 |
 | IMP-124 | 修飾の書き込み | FR-143, FR-146, FR-147, NFR-031 |
 | IMP-126 | PlantUML ファイルの変換 | FR-025, FR-040, FR-145, MD-086 |
-| IMP-127 | Mermaid ファイルの変換 | FR-026, MD-087 |
+| IMP-127 | Mermaid ファイルの変換 | FR-026, MD-087, FR-145 |
 | IMP-128 | 画像ファイルの変換 | FR-014, FR-027, FR-053, MD-071 |
 | IMP-130 | filetree 型定義 | FR-031 |
 | IMP-131 | 読み込み | FR-032, FR-035, NFR-020, FR-037 |
@@ -373,7 +373,7 @@ flowchart LR
 | IMP-150 | config 型定義 | UI-110, UI-111, UI-115, UI-116, NFR-042, FR-140, FR-037 |
 | IMP-151 | 読み書き | UI-113, FR-071, NFR-050, UI-116, FR-037, UI-110, UI-115, FR-070 |
 | IMP-152 | 保存先の解決 | UI-112, UI-115, NFR-033 |
-| IMP-153 | 値の範囲 | UI-113, UI-116, NFR-035 |
+| IMP-153 | 値の範囲 | UI-113, UI-116, NFR-035, UI-011, UI-030, UI-040 |
 | IMP-160 | アセットサーバのハンドラ | FR-022, UI-025, AR-040, NFR-032, FR-027, AR-041 |
 | IMP-161 | ローカル配信の検査順序 | AR-041, NFR-031, FR-022, FR-027 |
 | IMP-162 | 応答ヘッダ | AR-041, FR-022, FR-027 |
@@ -381,13 +381,13 @@ flowchart LR
 | IMP-171 | エディタの起動 | FR-090, UI-116, NFR-035, FR-036 |
 | IMP-172 | プリセットの検出 | FR-091, UI-103, NFR-035 |
 | IMP-173 | ディレクトリをファイルマネージャで開く | FR-036, NFR-035 |
-| IMP-175 | OS のテーマ設定の取得 | FR-071, NFR-035 |
+| IMP-175 | OS のテーマ設定の取得 | FR-071, NFR-035, AR-032 |
 | IMP-180 | バージョン情報 | BR-030, BR-080 |
-| IMP-181 | 同梱資産の情報 | FR-100, BR-042, BR-043, NFR-034, UI-100 |
-| IMP-190 | App が保持する状態 | FR-030, FR-090, UI-111, NFR-042, FR-143, FR-140, FR-016, FR-036, FR-091, NFR-035, UI-103 |
+| IMP-181 | 同梱資産の情報 | FR-100, BR-042, BR-043, NFR-034, UI-100, AR-032 |
+| IMP-190 | App が保持する状態 | FR-030, FR-090, UI-111, NFR-042, FR-143, FR-140, FR-016, FR-036, FR-091, NFR-035, UI-103, UI-115 |
 | IMP-191 | 表示履歴 | FR-051, FR-140, FR-036 |
-| IMP-192 | 文書を開く共通処理 | FR-010, FR-011, FR-015, FR-030, FR-033, FR-050, FR-090, FR-140, FR-014, FR-143, FR-144, AR-070, FR-016, FR-130, UI-052, UI-060, FR-051 |
-| IMP-193 | 起動シーケンス | FR-012, FR-013, UI-011, UI-112, AR-004, AR-080, NFR-010, NFR-031, NFR-033, FR-063, AR-060 |
+| IMP-192 | 文書を開く共通処理 | FR-010, FR-011, FR-015, FR-030, FR-033, FR-050, FR-090, FR-140, FR-014, FR-143, FR-144, AR-070, FR-016, FR-130, UI-052, UI-060, FR-051, FR-036 |
+| IMP-193 | 起動シーケンス | FR-012, FR-013, UI-011, UI-112, AR-004, AR-080, NFR-010, NFR-031, NFR-033, FR-063, AR-060, UI-110, UI-111 |
 | IMP-194 | 終了処理 | UI-111, UI-114, UI-115, FR-143, NFR-031, UI-110 |
 | IMP-195 | 編集モードの処理 | FR-014, FR-140, FR-141, FR-142, FR-143, FR-144, UI-115, AR-070, NFR-030, FR-016, FR-145, FR-146, FR-147 |
 | IMP-196 | ファイルツリーの操作 | FR-030, FR-032, FR-033, FR-036, FR-037, FR-052, FR-090, UI-032, NFR-030, NFR-035, AR-062 |
@@ -395,55 +395,55 @@ flowchart LR
 | IMP-201 | モジュール方式 | AR-050 |
 | IMP-202 | DOM の骨格 | UI-010, UI-020, UI-041, FR-140, UI-055, FR-122, UI-104, AR-053, BR-043, FR-063, UI-085, FR-027, FR-051, FR-090, FR-146, FR-147, UI-021, UI-030, UI-033 |
 | IMP-203 | アイコン | UI-020, UI-022, UI-053, UI-054, UI-104, FR-051, UI-030, FR-140, FR-145, FR-146, FR-147, UI-033 |
-| IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051 |
-| IMP-211 | 起動順序 | FR-013, AR-080, NFR-010 |
-| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027 |
+| IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110 |
+| IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110 |
+| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033 |
 | IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030 |
 | IMP-222 | スクロール連動 | FR-042, AR-051, NFR-012, AR-053, FR-041 |
-| IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140 |
+| IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140, FR-145 |
 | IMP-224 | アウトラインの構築 | FR-040, FR-041, MD-026, UI-040, AR-053, FR-042 |
 | IMP-225 | GitHub Alerts のアイコン付与 | MD-040, MD-072 |
 | IMP-226 | 画像の読み込み失敗 | FR-022, FR-111, NFR-061, FR-122, FR-027 |
 | IMP-227 | 見出しのアンカー | MD-020, MD-021, AR-053 |
-| IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060 |
+| IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061 |
 | IMP-229 | 表の表示上の並べ替え | FR-080, FR-130, UI-054, MD-024, NFR-012 |
-| IMP-230 | Mermaid・KaTeX・PlantUML の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026 |
+| IMP-230 | Mermaid・KaTeX・PlantUML の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026, NFR-012 |
 | IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026 |
 | IMP-232 | KaTeX の初期化 | MD-060, NFR-030 |
-| IMP-233 | PlantUML の初期化と描画 | FR-024, MD-083, MD-084, AR-032, NFR-011, AR-053, FR-023, FR-061, NFR-030, FR-025 |
-| IMP-240 | ペインの開閉とリサイズ | FR-034, FR-035, FR-043, UI-030, UI-040, UI-114, NFR-012, FR-037 |
+| IMP-233 | PlantUML の初期化と描画 | FR-024, MD-083, MD-084, AR-032, NFR-011, AR-053, FR-023, FR-061, NFR-030, FR-025, FR-070, NFR-012 |
+| IMP-240 | ペインの開閉とリサイズ | FR-034, FR-035, FR-043, UI-030, UI-040, UI-114, NFR-012, FR-037, UI-033, FR-015 |
 | IMP-241 | 検索 | FR-080, MD-026, UI-080 |
 | IMP-242 | 表示倍率 | FR-081, UI-111, FR-122, UI-104 |
-| IMP-243 | テーマ | FR-070, UI-105 |
+| IMP-243 | テーマ | FR-070, UI-105, FR-071 |
 | IMP-244 | ショートカット | FR-062, UI-090, FR-122, FR-144, FR-140, FR-142, UI-085, UI-104, FR-051, FR-145, FR-146, UI-033, AR-060 |
-| IMP-245 | ドラッグ＆ドロップ | FR-011, UI-070, FR-122, FR-140, FR-051 |
-| IMP-246 | ウィンドウ幅に応じた一時的な非表示 | UI-026, UI-110 |
+| IMP-245 | ドラッグ＆ドロップ | FR-011, UI-070, FR-122, FR-140, FR-051, FR-145 |
+| IMP-246 | ウィンドウ幅に応じた一時的な非表示 | UI-026, UI-110, UI-114 |
 | IMP-247 | ツールチップ | UI-024, UI-053, UI-054, UI-104, UI-033 |
 | IMP-248 | ツリーのキーボード操作 | UI-031, UI-032 |
 | IMP-249 | 右クリックメニュー | FR-063, UI-085, UI-090, AR-060, AR-062, NFR-061, FR-142, FR-036, FR-145, FR-146, FR-147, UI-032 |
 | IMP-250 | 状態画面 | FR-016, FR-111, UI-052, FR-140, UI-060, FR-013 |
 | IMP-251 | 情報ダイアログ | FR-100, UI-025, UI-100, UI-101, UI-102, AR-060, FR-063, FR-122 |
-| IMP-252 | エディタ選択ダイアログ | FR-091, UI-103, AR-060, FR-122, FR-036 |
-| IMP-253 | 拡大画面 | FR-122, UI-090, UI-104, NFR-012, NFR-061, FR-027 |
-| IMP-260 | 編集モードの切り替えと目印の照合 | FR-050, FR-130, FR-140, UI-020, UI-021, UI-055, FR-063, NFR-030, FR-023, FR-024, FR-061, FR-141, FR-142, MD-082, MD-084, MD-085, NFR-013 |
+| IMP-252 | エディタ選択ダイアログ | FR-091, UI-103, AR-060, FR-122, FR-036, UI-032 |
+| IMP-253 | 拡大画面 | FR-122, UI-090, UI-104, NFR-012, NFR-061, FR-027, FR-145 |
+| IMP-260 | 編集モードの切り替えと目印の照合 | FR-050, FR-130, FR-140, UI-020, UI-021, UI-055, FR-063, NFR-030, FR-023, FR-024, FR-061, FR-141, FR-142, MD-082, MD-084, MD-085, NFR-013, FR-025, FR-026, FR-145, FR-146, FR-147 |
 | IMP-261 | チェックボックスの切り替え | FR-141, MD-022, UI-055 |
-| IMP-262 | セルの編集欄 | FR-142, UI-055, MD-024, UI-085 |
+| IMP-262 | セルの編集欄 | FR-142, UI-055, MD-024, UI-085, FR-140 |
 | IMP-263 | 取り消し・やり直し | FR-144, UI-090 |
 | IMP-264 | 編集欄（共通の部品とコードブロック） | FR-014, FR-015, FR-051, FR-110, FR-120, FR-140, FR-141, FR-142, FR-145, UI-053, UI-055, UI-090, NFR-012, FR-143 |
 | IMP-265 | 選んだ文字の修飾 | FR-063, FR-146, FR-147, UI-021, UI-085, NFR-012, UI-020, UI-090 |
 | IMP-266 | 見える文字の数え方 | FR-146, FR-147, BR-054, NFR-061 |
 | IMP-270 | ファイルツリーの右クリックメニュー | FR-030, FR-035, FR-036, FR-063, UI-031, UI-032 |
-| IMP-271 | ファイルツリーのフィルター | FR-035, FR-037, UI-033, UI-090, UI-024 |
+| IMP-271 | ファイルツリーのフィルター | FR-035, FR-037, UI-033, UI-090, UI-024, FR-031, FR-052, FR-110, FR-140, UI-115, UI-051 |
 | IMP-290 | UI 文言の一元定義 | UI-024, AR-050, NFR-062, UI-053, UI-085, UI-104, UI-054, UI-055, FR-050, FR-053, FR-110, FR-010, UI-032, UI-033, UI-052, UI-070 |
-| IMP-295 | アクセシビリティ | UI-021, UI-031, UI-085, UI-054, UI-053, UI-104 |
+| IMP-295 | アクセシビリティ | UI-021, UI-031, UI-085, UI-054, UI-053, UI-104, UI-020, UI-051 |
 | IMP-300 | 設計原則 | AR-061 |
 | IMP-301 | 命名と型 | AR-061 |
-| IMP-302 | DocumentDTO | UI-013, UI-060, FR-052, AR-021, FR-140, FR-014, AR-053, FR-121, FR-122, FR-130, FR-025, FR-026, FR-027 |
+| IMP-302 | DocumentDTO | UI-013, UI-060, FR-052, AR-021, FR-140, FR-014, AR-053, FR-121, FR-122, FR-130, FR-025, FR-026, FR-027, MD-085, FR-146, FR-147 |
 | IMP-303 | InitialStateDTO | FR-071, UI-110, UI-111, FR-037, UI-033, FR-051, FR-070 |
 | IMP-304 | TreeNodeDTO | FR-032, FR-031, UI-030 |
 | IMP-305 | LinkResultDTO | FR-050, FR-053 |
 | IMP-306 | AboutDTO | FR-100, FR-101 |
-| IMP-307 | ErrorDTO | FR-110, FR-016, UI-052, UI-060, FR-090, UI-021 |
+| IMP-307 | ErrorDTO | FR-110, FR-016, UI-052, UI-060, FR-090, UI-021, FR-027 |
 | IMP-308 | OpenResultDTO | FR-016, FR-110, FR-051 |
 | IMP-309 | EditorListDTO / EditorDTO / EditorResultDTO | FR-090, FR-091, UI-103, NFR-035, FR-036 |
 | IMP-310 | バインドメソッド一覧 | FR-010, FR-015, FR-033, FR-035, FR-061, FR-090, FR-091, FR-100, UI-090, UI-110, AR-061, AR-062, FR-063, FR-140, FR-141, FR-142, FR-143, FR-144, FR-036, FR-145, FR-146, FR-147, UI-103, FR-051, FR-012, FR-013, FR-016, FR-030, FR-032, FR-037, FR-050, FR-053, FR-101, NFR-035, UI-032, UI-114, UI-111 |
@@ -466,7 +466,7 @@ flowchart LR
 
 | 表示 | 概要 | 由来する要求 |
 | --- | --- | --- |
-| DSP-001 | 値の正 | MD-001, NFR-061, NFR-071 |
+| DSP-001 | 値の正 | MD-001, NFR-061, NFR-071, MD-002 |
 | DSP-002 | 実装との対応 | — |
 | DSP-010 | 基本カラートークン | UI-105, FR-027, FR-147 |
 | DSP-011 | テーマの適用機構 | FR-070, FR-071, UI-105, NFR-061 |
@@ -498,25 +498,25 @@ flowchart LR
 | DSP-114 | リサイザ | UI-030, UI-040 |
 | DSP-115 | ペインの見出しのボタンとフィルターの枚 | FR-037, UI-030, UI-033, UI-024 |
 | DSP-120 | 本文ペインの領域 | UI-050 |
-| DSP-121 | 本文要素 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-070, FR-020, NFR-061, FR-147, MD-072, MD-020 |
+| DSP-121 | 本文要素 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-070, FR-020, NFR-061, FR-147, MD-072, MD-020, FR-146 |
 | DSP-122 | 表 | MD-024, UI-050 |
 | DSP-123 | 画像 | FR-022, MD-071, NFR-061, FR-027 |
 | DSP-124 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, UI-050, UI-053, MD-080, MD-083, FR-027, FR-145 |
 | DSP-125 | 表の並べ替えボタン | FR-130, UI-054, MD-024 |
-| DSP-126 | 編集モード中の本文ペイン | FR-140, FR-141, FR-142, UI-055, MD-022, FR-145 |
+| DSP-126 | 編集モード中の本文ペイン | FR-140, FR-141, FR-142, UI-055, MD-022, FR-145, FR-146, FR-147 |
 | DSP-127 | セルの編集欄 | FR-142, UI-055 |
 | DSP-128 | コードブロックと図の編集欄 | FR-142, FR-145, UI-055 |
 | DSP-129 | 画像ファイルの表示と市松模様 | FR-027, UI-060 |
 | DSP-140 | 右クリックメニューの外観 | FR-063, UI-085, FR-036, FR-146, UI-032 |
 | DSP-141 | サブメニューと文字色の一覧 | FR-063, FR-146, FR-147, UI-085, UI-020 |
 | DSP-150 | ステータス領域の外観 | UI-060, FR-052, FR-027 |
-| DSP-151 | 一時メッセージ | FR-090, FR-110, UI-060, FR-146, FR-140, FR-145, FR-147 |
+| DSP-151 | 一時メッセージ | FR-090, FR-110, UI-060, FR-146, FR-140, FR-145, FR-147, FR-036, FR-051 |
 | DSP-160 | 検索バーの外観 | UI-080, FR-080 |
 | DSP-161 | ヒットの強調 | FR-080 |
 | DSP-170 | 情報ダイアログの外観 | UI-100, FR-100 |
 | DSP-171 | 情報ダイアログの構成 | UI-025, UI-100, UI-101, UI-102, FR-100, FR-101, BR-030, BR-040 |
 | DSP-172 | エディタ選択ダイアログ | UI-103, FR-091, FR-036 |
-| DSP-173 | 拡大画面 | FR-122, UI-104, FR-027 |
+| DSP-173 | 拡大画面 | FR-122, UI-104, FR-027, NFR-061 |
 | DSP-180 | 状態画面の共通仕様 | UI-052 |
 | DSP-181 | 状態画面の種別ごとの表示 | FR-013, FR-016, FR-110, FR-111, UI-052 |
 | DSP-182 | 状態画面のボタン | FR-016, UI-052, UI-100, UI-103 |
@@ -536,13 +536,13 @@ flowchart LR
 | DSP-310 | ペイン表示の 4 通りの組み合わせ | UI-010, UI-041, UI-110, FR-034, FR-043 |
 | DSP-311 | トグルの即時性 | FR-034, FR-043, NFR-012 |
 | DSP-320 | 編集モードの状態と遷移 | FR-140, UI-021, UI-055, FR-145 |
-| DSP-321 | 編集の反映の見え方 | FR-141, FR-142, FR-143, FR-144, NFR-012, FR-145, FR-146, FR-147 |
+| DSP-321 | 編集の反映の見え方 | FR-141, FR-142, FR-143, FR-144, NFR-012, FR-145, FR-146, FR-147, UI-055 |
 | DSP-330 | ツリーノードの状態 | UI-030, UI-031, FR-033, FR-035, FR-052, FR-036, FR-037, UI-032, FR-031 |
-| DSP-331 | 自動展開 | FR-032, FR-035, FR-036 |
+| DSP-331 | 自動展開 | FR-032, FR-035, FR-036, FR-015 |
 | DSP-340 | アウトライン項目の状態 | FR-042, UI-040 |
 | DSP-350 | スクロール位置の契機ごとの挙動 | FR-014, FR-015, FR-041, FR-050, FR-051, UI-051, FR-033, FR-121, FR-010, FR-063, FR-081, FR-122, FR-130, FR-140, FR-143, FR-144, FR-146, UI-105 |
 | DSP-351 | 位置が復元できない場合 | FR-014 |
-| DSP-352 | 再描画と文書の切り替えで引き継ぐ状態 | FR-014, FR-015, FR-121, FR-122, FR-130, FR-140, FR-063, FR-142, FR-144, FR-145, FR-146, FR-035, FR-050, FR-080, UI-051, FR-147, FR-037, UI-033 |
+| DSP-352 | 再描画と文書の切り替えで引き継ぐ状態 | FR-014, FR-015, FR-121, FR-122, FR-130, FR-140, FR-063, FR-142, FR-144, FR-145, FR-146, FR-035, FR-050, FR-080, UI-051, FR-147, FR-037, UI-033, FR-030, FR-091, UI-090 |
 | DSP-360 | 検索の状態遷移 | FR-080 |
 | DSP-361 | 検索状態のリセット | FR-080, FR-130 |
 | DSP-370 | テーマ切り替え時に維持する状態 | FR-070, UI-105, FR-147 |
@@ -559,7 +559,7 @@ flowchart LR
 | --- | --- |
 | 要求の総数 | 203 |
 | 実装仕様に対応があるもの | 185 |
-| 表示仕様に対応があるもの | 124 |
+| 表示仕様に対応があるもの | 125 |
 | 実装・表示のいずれにも対応がないもの | 13 |
 | 実装・表示が未割当のもの（`TBD`。90.6.5） | 0 |
 | 実装仕様の総数（`IMP`） | 145 |
@@ -625,7 +625,7 @@ flowchart LR
 ### 90.6.5 未割当の要求（TBD）と、下位の文書の追随 **MUST**
 
 > [!IMPORTANT]
-> **4.100.0 で、`v1.2.0-rc.2` を使った利用者の指示により、FR-036 と UI-032 を改め（ツリーのパスのコピーを `Copy absolute path` / `Copy relative path` の 2 つにした）、NFR-073（利用者向け文書の画面キャプチャ）を足した。要求仕様だけを先に直し、下位の文書は層ごとに追随させる**（利用者の判断。4.73.0 → 4.75.0 → 4.77.0 → 4.79.0 と同じ進め方）。**実装仕様は 4.101.0 で、単体テストの仕様は 4.102.0 で、E2E の仕様は 4.103.0 で追随させた。表示仕様は変えていない**——DSP-140 はメニューの外観（項目・区切り・幅）を項目に依らずに定めており、項目が 1 つ増えても、いちばん長い項目（`Open containing folder`）より短い `Copy absolute path` でも、変えるところが無い。**対応表に `TBD` は置いていない**——FR-036 と UI-032 は既存の行の実装 ID がそのまま担当し、NFR-073 は実装を持たない（90.6.2。31.10 と 40.5 は `DESIGN`）。**次の表の場所が、改めた要求と食い違っていた。** 追随させたら、状態の列に版を書く。
+> **4.100.0 で、`v1.2.0-rc.2` を使った利用者の指示により、FR-036 と UI-032 を改め（ツリーのパスのコピーを `Copy absolute path` / `Copy relative path` の 2 つにした）、NFR-073（利用者向け文書の画面キャプチャ）を足した。要求仕様だけを先に直し、下位の文書は層ごとに追随させる**（利用者の判断。4.73.0 → 4.75.0 → 4.77.0 → 4.79.0 と同じ進め方）。**実装仕様は 4.101.0 で、単体テストの仕様は 4.102.0 で、E2E の仕様は 4.103.0 で追随させた。表示仕様は変えていない**——DSP-140 はメニューの外観（項目・区切り・幅）を項目に依らずに定めており、項目が 1 つ増えても、いちばん長い項目（`Set parent as tree root`）より短い `Copy absolute path` でも、変えるところが無い。**対応表に `TBD` は置いていない**——FR-036 と UI-032 は既存の行の実装 ID がそのまま担当し、NFR-073 は実装を持たない（90.6.2。31.10 と 40.5 は `DESIGN`）。**次の表の場所が、改めた要求と食い違っていた。** 追随させたら、状態の列に版を書く。
 >
 > | 追随が要るもの | 場所 | 直す内容 | 状態 |
 > | --- | --- | --- | --- |
@@ -648,6 +648,26 @@ flowchart LR
 > | 記録用 Excel の生成スクリプト | `docs/tests/gen_manual_test_xlsx.py` の「環境定義」と「表紙」のシート（41 章から生成せず、手で書いてある。E2E-200） | 優先度の意味を E2E-203（どの優先度でも NG のまま本リリースしない）に、W1 の位置づけを E2E-010（環境欄に W1 を含むケース）に合わせる。表紙の「記入する列」に、前の rc から引き継いだ行で書き換える K 列（E2E-201, E2E-204）を足す。**rc.3 の記録用 Excel を生成する前に直す** | 未 |
 > | `CLAUDE.md` | 不具合の表 | BUG-032 の行と、不具合の件数（上の表の `CLAUDE.md` の行と一緒に直す） | 未 |
 
+> [!IMPORTANT]
+> **4.105.0（すべての仕様書の横断レビュー。利用者の指示）で、仕様を直し、コードは直さずに残したもの**——**どれも rc.3 の実装で直す**（利用者の判断）。仕様には正しい振る舞いを書いた。**新しく起票した不具合は 9 件**（BUG-033〜BUG-041）で、どれも `v1.2.0-rc.2` までの配布物に入っている。
+>
+> | 残したもの | 直すコード | 直す内容（仕様） | 確かめ方 | 状態 |
+> | --- | --- | --- | --- | --- |
+> | [BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)（生 HTML の `<img src="相対パス">` が壊れた画像になる。v1.0.0 から。rc.2 の W1 で確かめた） | `internal/renderer`（サニタイズの後の走査と画像の URL の書き換え）。`sanitize_test.go` の「内部アセットサーバのパス」は UT-210 のケース 15 と食い違うので直す | IMP-116 / IMP-118（画像の記法と同じ規則で 1 回だけ書き換える。いま表示できる画像を表示できなくしない。ドライブ文字と空白を含むパスは制限）、FR-022、MD-071 / MD-072 | UT-210 のケース 12〜17、E2E-236 の手順 11・確認内容 14 | 未 |
+> | [BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)（OneDrive のクラウドのファイルで、書き込み・画像の配信・エディタで開くが失敗すると見られる。4.87.0 / 4.88.0 の判断の直し漏れ） | `internal/mdfile`（`NotFile` を足す）、`internal/document/write.go`、`internal/assetsrv`、`internal/opener/editor.go`（渡す文書の検査。実行ファイルの検査は `IsRegular` のまま）、`internal/filetree/check.go`（`special` を寄せる） | IMP-105 / IMP-102 / IMP-107 / IMP-161 / IMP-171 の手順 4 / IMP-135 | UT-105 のケース 15・16（判定）。**呼び出し側は単体テストで見られず、手動テストのケースも無い**——**rc.3 の前に、利用者が OneDrive のフォルダで文書と画像を開き、編集モードで書き込み、エディタで開く**（実機では未確認） | 未 |
+> | [BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)（UI-011 の「画面より大きければ 90 % に縮める」が v1.0.0 から実装されていない） | `internal/session`（`FitWindow`）、`desktop/lifecycle.go`（`OnStartup` で `ScreenGetAll` を見て縮め、中央に置く） | UI-011（作業領域を画面の大きさに改めた）、IMP-193 / IMP-194 | UT-820、E2E-312 の手順 7・8・確認内容 6・7 | 未 |
+> | [BUG-036](../bugs/2026-11-30-bug-036-format-group-focus.md)（修飾の群を隠すとフォーカスが `body` へ落ちる） | `frontend/js/editmode.js`（`render`） | IMP-260（UI-020 と IMP-202 は前からあった） | E2E-404 の手順 18・確認内容 18 | 未 |
+> | [BUG-037](../bugs/2026-11-30-bug-037-plantuml-drawing-look.md)（PlantUML を描いている間、原文がコードブロックの地と角丸を失う。4.96.0 の BUG-030 の修正から） | `frontend/js/puml.js`（描いている間だけ器に印）、`frontend/css/components.css`（印の無い器を持つときだけ図の地） | DSP-272、IMP-233 | E2E-271 の手順 14・確認内容 19 | 未 |
+> | [BUG-038](../bugs/2026-11-30-bug-038-expand-nosize-svg.md)（大きさを持たない SVG の拡大画面の `1:1` が W1 で 300 × 150） | `frontend/js/media.js`（`naturalSize`） | IMP-228 / IMP-253 / DSP-173（`is-fluid` と同じ判定） | E2E-393 の手順 8・確認内容 8 | 未 |
+> | [BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md)（フィルターの枚の中のフォーカスを、再描画と編集欄の開き直しが奪う） | `frontend/js/viewer.js`（`focusViewer`）、`frontend/js/blockedit.js`（`canTakeFocus`） | UI-051 / UI-055、IMP-220 の手順 11、IMP-262 / IMP-264、DSP-321 / DSP-352 | E2E-248 の手順 15・確認内容 15（編集欄の経路と `Alt+←` はコードを読んで確かめる） | 未 |
+> | [BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)（展開の途中でツリールートが変わると、Go の内部の文言が出る） | `desktop/tree.go`（`ReadDir` は `ErrNotInTree` のとき空の一覧と `nil`。下の枝とまとめない——nil の参照で落ちる） | IMP-196 / IMP-308 / 13 章の回復の決まり | **手動テストでは再現しにくい**（競合）。コードを読んで確かめる | 未 |
+> | [BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)（生 HTML の `align` が表のセル以外で効かない。v1.0.0 から） | `internal/renderer/sanitize.go`（`align` を値 `left` / `center` / `right` に限って `p`・`div`・`h1`〜`h6`・`img`・`table` にも許す）、`frontend/js/media.js`（`img` の `left` / `right` を器へ写す） | MD-072、IMP-116、IMP-228、DSP-121 / DSP-124 | UT-209 のケース 37〜39、E2E-236 の確認内容 14 | 未 |
+> | BUG-032 の直し方の追加（4.105.0） | `desktop/lifecycle.go`（`captureWindowState` は `mu` を取る。最小化している間と終了の処理を始めた後は控えない）、`desktop/app.go`（`closing`） | IMP-190 / IMP-194 / IMP-310、UI-110 / UI-111 / UI-114 | E2E-312 の確認内容 5 | 未 |
+> | `GetInitialState` がパニックを回復したときのゼロ値 | `frontend/js/main.js`（`boot` がゼロ値の設定を当てず、そのウィンドウでは設定を保存しない） | IMP-211、IMP-310 の回復の決まり | コードを読んで確かめる（起票はしない。利用者の判断） | 未 |
+> | テストコード | UT-105 のケース 15・16、UT-209 のケース 37〜39、UT-210 のケース 12〜17、UT-120 のケース 26（`editformat_test.go` の位置 3・22 を 4・23 へ）、UT-605 のケース 4・5、UT-704 のケース 13、UT-803 のケース 8（消えたパスを cwd と別のディレクトリに置く）、**UT-819**（描画スモークの 4 つの判定）、**UT-820**（`FitWindow`） | 31 章 | 書いたテストは一度失敗させて確かめる（UT-033） | 未 |
+> | コードのコメント | `.github/workflows/release.yml` の 125 行・161 行（BR-043 の手順の番号 4 → 5、6 → 7）、`scripts/vendorupdate/main.go` の 110〜111 行（一覧に無いものはリリースを中止する。4.63.0）、`frontend/js/strings.js` の 82 行（`expand.js` → `expandbar.js`） | 06 章 BR-043、12 章 IMP-290 | 読んで確かめる | 未 |
+> | `CLAUDE.md` | 不具合の表と件数（BUG-033〜BUG-041）、単体テストの件数（137）、仕様の版 | 上の 2 つの表の `CLAUDE.md` の行と一緒に直す | — | 未 |
+
 **4.73.0 で `v1.2.0` に向けた要求 12 件を先に追加した。** v1.1.0 と同じく、要求を確かめてから、実装・表示 → テストの順に書く（4.39.0〜4.44.0 の進め方）。**4.75.0 で実装仕様と表示仕様を書き、本文書の正引き表（90.3）から `TBD` を無くした。** **4.77.0 で単体テストの仕様を書き、単体テストの対応表（[31 章 31.10](31-test-cases.md)）から `TBD` を無くした。** **4.79.0 で E2E の仕様を書き、E2E の対応表（[40 章 40.5](40-e2e-auto.md)）から `TBD` を無くした。**
 
 | 要求 | 概要 | 必須度 | 90.3 | 31.10 | 40.5 |
@@ -668,7 +688,7 @@ flowchart LR
 要求を追加したときに `TBD` を置いたら、ここへ 1 行ずつ載せる（90.6.4 の `TBD` の検査）。**割り当てを済ませた列には、その版を書く**（4.79.0 で 3 つの列とも済んだ。`TBD` を含む行は、どの対応表にも無い）。**この一覧の `TBD` が残っている間は、その要求の実装に着手しない。** テストを先に書く運用（4.25.0, 4.36.0）を続けるためであり、`TBD` のまま実装すると `UI-051` や `FR-035` と同じ「担当の ID が無い条項」が検証の側に生まれる（90.6.4 の IMPORTANT）。
 
 > [!IMPORTANT]
-> **4.73.0 で改訂した既存の要求に、実装仕様と表示仕様は 4.75.0 で、単体テストの仕様は 4.77.0 で、E2E の仕様は 4.79.0 で追随させた**（IMP / DSP / UT / E2E。改訂履歴の 4.75.0・4.77.0・4.79.0 の行。4.76.0・4.78.0・4.80.0 で横断レビューした）。**仕様書の外（検証用データ・スクリプト・文書）は、v1.2.0 の実装の段階（P21〜P30）で追随させた**——4.79.0 から 4.94.0 まで、この IMPORTANT に「追随が要るもの」の表（9 行）を置いていたが、**4.95.0 で、すべて済んだ表を外した**。上位が正であり（[README](README.md)）、**下の「実機で確かめると決めたもの」の表（rc の成果物で見るもの）のほかに、v1.2.0 の分で rc の前に追随が要るものは残っていない**（BR-080）。外した 9 行と、追随させた場所は次のとおり。
+> **4.73.0 で改訂した既存の要求に、実装仕様と表示仕様は 4.75.0 で、単体テストの仕様は 4.77.0 で、E2E の仕様は 4.79.0 で追随させた**（IMP / DSP / UT / E2E。改訂履歴の 4.75.0・4.77.0・4.79.0 の行。4.76.0・4.78.0・4.80.0 で横断レビューした）。**仕様書の外（検証用データ・スクリプト・文書）は、v1.2.0 の実装の段階（P21〜P30）で追随させた**——4.79.0 から 4.94.0 まで、この IMPORTANT に「追随が要るもの」の表（9 行）を置いていたが、**4.95.0 で、すべて済んだ表を外した**。上位が正であり（[README](README.md)）、**4.73.0〜4.94.0 で改めた分については、下の「実機で確かめると決めたもの」の表（rc の成果物で見るもの）のほかに、rc の前に追随が要るものは残っていない**（BR-080）。**4.100.0 以降に改めた分で残っているものは、この節の上の表にある**（4.105.0 で範囲を書いた。それまでは「v1.2.0 の分で」としており、上の表の「未」と食い違って読めた）。外した 9 行と、追随させた場所は次のとおり。
 >
 > - **`testdata/e2e/`**（E2E-012, E2E-206）: 図と画像のファイル（`diagrams/` の 7 つ・`images/` の 3 つ）と、`README.md`・`docs/design.md`・`id-collision.md`・`markers.md`・`media.md`・`contextmenu.md` の直し（`386d079`・`320a794`・`056bc21`）
 > - **`scripts/gentestdata`**（E2E-012）: `generated/` の大きなファイル 4 つ、`generated/edit/` の v1.2.0 の検証用データと `expected/`、`readonly.md` の表とコードブロック、パッケージのコメントと `generated/README.md`（`be1f368`・`f227b7f`）
@@ -685,16 +705,16 @@ flowchart LR
 >
 > | 前提 | 確かめ方 | 規定 | 手動テスト |
 > | --- | --- | --- | --- |
-> | **BUG-023 / BUG-024 / BUG-027 が、修正の前に実際に起きる** | 各調査報告の 7 章の手順を、v1.1.0 の配布物で行う（**記録用 Excel に残さない開発時の確認**。E2E-327 の IMPORTANT と同じ扱い）。**結果: 3 件とも v1.1.0 の W1 で症状が出た**（2026-11-08。利用者） | IMP-191, IMP-192, IMP-120 | E2E-262 の手順 4〜8、E2E-322 の手順 8・9 と E2E-345 の手順 1・2・6（E2E-381 の手順 8・9 でも起きる）、E2E-383 の手順 9〜11、E2E-384 の手順 20（確定せずに `Esc`。BUG-027 の報告の 7.2） |
+> | **BUG-023 / BUG-024 / BUG-027 が、修正の前に実際に起きる** | 各調査報告の 7 章の手順を、v1.1.0 の配布物で行う（**記録用 Excel に残さない開発時の確認**。E2E-327 の IMPORTANT と同じ扱い）。**結果: 3 件とも v1.1.0 の W1 で症状が出た**（2026-11-08。利用者） | IMP-191, IMP-192, IMP-120 | E2E-262 の手順 4〜8、E2E-322 の手順 8・9 と E2E-345 の手順 1・2・6（E2E-381 の手順 8・9 でも起きる）、E2E-383 の手順 9〜11、E2E-384 の手順 20・21（rc では確定して、そのセルだけが書き換わり期待値と差分が無いことを見る。**修正の前の確認では、確定せずに `Esc` で閉じればファイルは書き換わらない**。BUG-027 の報告の 7.2） |
 > | マウスのサイドボタンが L1 で DOM に届き、W1 / L1 とも WebView が自分のページの履歴を戻らない | W1 / L1 で押す | IMP-244, AR-060 | E2E-266 の確認内容 6 |
 > | L1 で、ツールバー・右クリックメニュー・色の一覧から修飾しても、選択範囲が消えない。**`Tab` で修飾のボタンへ移ってから `Enter` で押しても、ボタンが淡色にならない**（4.76.0） | L1 で取り消し線と文字色を付ける（BUG-019 と同じ形）。`Tab` でボタンへ移る経路も試す | IMP-265, IMP-249 | E2E-404 の確認内容 4・17、E2E-405 の確認内容 11 |
 > | 見える文字の数え方が、WebKitGTK でも Go 側と一致する（描画スモークは Chromium だけ） | L1 で、数式・画像・脚注・絵文字を含む段落を修飾する | IMP-266, IMP-123 | E2E-404 の確認内容 16 |
-> | 編集モードを始めたときの目印付きの描き直しが、1 MB の文書でも NFR-011 に収まる（試作はヘッドレスで測り終わらなかった。実現性検討の付録 A.12） | W1 で 1 MB の生成文書を開いて編集モードを始める | IMP-120, IMP-195 | E2E-381 の確認内容 16 |
+> | 編集モードを始めたときの目印付きの描き直しが、1 MB の文書でも NFR-011 に収まる（目標は大規模文書（1 MB）の表示の 2.0 秒。**W1 で 3 秒を超えたら NG**。4.105.0 で E2E-381 の確認内容 16 に合わせて閾値を書いた。試作はヘッドレスで測り終わらなかった。実現性検討の付録 A.12） | W1 で 1 MB の生成文書を開いて編集モードを始め、取り消し線のボタンが使えるようになるまでの秒数を測る（備考に書く） | IMP-120, IMP-195 | E2E-381 の確認内容 16 |
 > | コードブロックの編集欄の `Tab` / `Shift+Tab` / `Ctrl+Enter` を WebView が横取りしない | W1 / L1 で押す | IMP-264 | E2E-401 の確認内容 4・5 |
 > | ファイルツリーのフィルターの枚が、ペインの外へはみ出しても状態画面の下に隠れない | W1 / L1 で確認画面を出したまま枚を開く | DSP-115, DSP-015 | E2E-248 の確認内容 12 |
 > | 固有の大きさを持たない SVG を画像ファイルとして開き、版の変わらない再描画（`F5`）をしても、壊れた画像の表示にならない（失敗の判定を `naturalWidth` から `decode()` へ改めた） | W1 / L1 で `width` / `height` の無い SVG を開いて `F5` を押す | IMP-226, IMP-228 | E2E-393 の確認内容 8 |
 > | ~~固有の大きさを持たない SVG で、WebView が `naturalWidth` を 0 と返す（ステータス領域に寸法を出さない判定の前提。4.80.0）~~ → **Chromium（W1）では成り立たなかった**（ヘッドレスの Edge 157 で 300 と測った。v1.2.0 の T28-1。4.91.0）。**大きさを持たない画像は、`naturalWidth` が 0 か、ボタンの器の中で幅 0 に縮んだもので見分ける**（IMP-228。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）。**その見分けが W1 / L1 とも働き、本文の幅いっぱいに描かれ、寸法が出ない** | W1 / L1 で `width` / `height` の無い SVG を開き、本文とステータス領域を見る。Markdown に埋め込んだものも見る | IMP-228, UI-060, DSP-124 | E2E-393 の確認内容 8、E2E-236 の確認内容 13 |
-> | 固有の大きさを持たない SVG の画像ファイルを拡大画面で開くと、中身が見える（`naturalWidth` が 0 なら本文で描いている大きさを使う。4.76.0） | W1 / L1 で `width` / `height` の無い SVG を開き、拡大画面のボタンを押す | IMP-228, DSP-173 | E2E-393 の確認内容 8 |
+> | 固有の大きさを持たない SVG の画像ファイルを拡大画面で開くと、中身が見え、`1:1` で本文と同じ大きさになる（**大きさを持たない画像の見分け（IMP-228 の `is-fluid`。`naturalWidth` が 0 か、ボタンの器の中で幅 0 に縮んだもの）と同じ判定で**、本文で描いている大きさを使う。4.76.0。**4.105.0 で判定を改めた**——それまでは「`naturalWidth` が 0 なら」としており、Chromium は 300 を返すため W1 では `1:1` が 300 × 150 になる。[BUG-038](../bugs/2026-11-30-bug-038-expand-nosize-svg.md)） | W1 / L1 で `width` / `height` の無い SVG を開き、拡大画面のボタンを押して `1:1` にする | IMP-228, IMP-253, DSP-173 | E2E-393 の確認内容 8 |
 > | **PlantUML の上限のすぐ下の大きな図（高さ約 8〜9 万 px。Linux の CI の Chrome では 79,212 px）が、L1（WebKitGTK）でも描け、拡大画面で見られる**（上限を 100,000 px にした。Chromium では 47 万 px まで表示でき、10 万 px の図の表示・拡大画面・原寸表示・スクロールは各 0.12 秒以内だった。WebKitGTK は未確認。4.96.0。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)） | W1 / L1 で `testdata/e2e/plantuml-limits.md` の 9 節を開き、拡大画面で拡大・縮小する | MD-083, IMP-233, NFR-061 | E2E-239 の確認内容 8〜10 |
 >
 > **以下は `v1.1.0` の記録である。**

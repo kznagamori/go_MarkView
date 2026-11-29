@@ -14,12 +14,13 @@
 | ツール | バージョン | 用途 |
 | --- | --- | --- |
 | Go | **1.26 以上**（開発は最新安定版） | 本体のビルド |
-| Wails CLI | v2 系の最新版 | プロジェクトのビルド・開発サーバ |
+| Wails CLI | v2 系の最新版（**CI とリリースは `go.mod` の `github.com/wailsapp/wails/v2` と同じ版に固定する**。下記） | プロジェクトのビルド・開発サーバ |
 | Git | 任意 | バージョン情報の埋め込み（BR-030） |
 
 - 開発ホストは Windows 11 とする。
 - Go の下限を 1.26 としているのは、**依存の `golang.org/x/net` の脆弱性を直した版（v0.60.0 以降）が `go 1.26.0` を要求する**ためである（4.82.0。利用者の判断。取り込んでいた x/net v0.56.0 には修正版の出た脆弱性があり、`govulncheck` が知らせた。v0.62.0 へ上げた）。**それまでの下限 1.25 は、Wails v2.13.0 以降が `go 1.25.0` を要求する**ことによる（v2.12.0 以前は 1.22.0）。「v2 系の最新版を使う」という上表の要求と、それより低い下限は両立しない。依存（Wails を含む）が下限を引き上げた場合は、本項と IMP-010 を同じ変更で追随させる。
 - **CI とリリースがビルドに使う Go の版は、`go.mod` の `toolchain` ディレクティブで固定する**（4.62.0。利用者の判断。現在 `go1.26.11`。IMP-010）。`go` の行（1.26.0）は下限であり、`setup-go` は `toolchain` が無ければ `go` の行の版をそのまま入れる。**`toolchain` が無かった v1.0.0 までは、修正版の出る前の Go 1.25.0 でビルドしていた**——`govulncheck` で、呼んでいる標準ライブラリの関数に届く脆弱性が 33 件見つかった（2026-09-18。どれも 1.25.13 までに修正済み）。**修正版が出たら `toolchain` を上げる**（BR-052 の脆弱性の検査が失敗で知らせる）。サポートの終わった系列（新しい版が 2 つ出た系列）へは下げない。
+- **CI とリリースが入れる Wails CLI の版は、`go.mod` の `github.com/wailsapp/wails/v2` と同じ版に固定する**（現在 v2.15.0。`go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0`。BR-050, BR-052。4.105.0 で実物に合わせた。それまでは上表の「v2 系の最新版」とだけ書いていた）。Wails を上げるときは、`go.mod` と CI の 2 つのワークフロー（`ci.yml`・`release.yml`）の版を同じ変更で上げる。
 - Node.js は**不要**とする。フロントエンドにビルド工程を持たないため（AR-050）。`wails.json` のフロントエンドビルドコマンドは空とする。
 
 ### BR-002: Linux ビルドの追加要件 **MUST**
@@ -356,11 +357,11 @@ flowchart TD
     SKIP --> B3
     K --> B2
     K --> B3
-    B1 --> A["自動 E2E テスト<br/>(e2e ジョブ: E2E-101 / 107 / 108 / 109。<br/>E2E-102〜106 は各ビルドジョブの中)"]
+    B1 --> A["自動 E2E テスト<br/>(e2e ジョブ: チェックサム生成、<br/>E2E-101 / 107 / 108 / 109。<br/>E2E-102〜106 は各ビルドジョブの中)"]
     B2 --> A
     B3 --> A
     A -->|失敗| X2["リリース中止"]
-    A -->|成功| R["release<br/>チェックサム生成<br/>GitHub Release 作成<br/>rc はプレリリース扱い"]
+    A -->|成功| R["release<br/>GitHub Release 作成<br/>rc はプレリリース扱い"]
 ```
 
 | ジョブ | ランナー | 役割 |
@@ -369,8 +370,10 @@ flowchart TD
 | `build-windows` | `windows-latest` | windows/amd64, windows/arm64 の zip |
 | `build-linux-amd64` | `ubuntu-24.04` | linux/amd64 の tar.gz |
 | `build-linux-arm64` | `ubuntu-24.04-arm` | linux/arm64 の tar.gz |
-| `e2e` | `ubuntu-latest` | 4 種の成果物をまたぐ自動 E2E（E2E-101 / 107 / 108）と描画スモークテスト（E2E-109） |
-| `release` | `ubuntu-latest` | 成果物の収集、`checksums.txt` 生成、Release の作成と添付 |
+| `e2e` | `ubuntu-latest` | **`checksums.txt` の生成**（E2E-108 が検査するため、ここで作る）、4 種の成果物をまたぐ自動 E2E（E2E-101 / 107 / 108）と描画スモークテスト（E2E-109） |
+| `release` | `ubuntu-latest` | 成果物と `checksums.txt`（`e2e` ジョブが作ったもの）の収集、Release の作成と添付 |
+
+**`checksums.txt` は `e2e` ジョブで作る**（4.105.0 で実物に合わせた。4.104.0 までは図と表が `release` ジョブで作るとしており、同じ表で `e2e` ジョブが行う E2E-108 の検査より後になっていた）。
 
 **ジョブは 6 つである。** 上の図で `自動 E2E テスト` と記した箱が `e2e` ジョブに当たる。**対象 OS の上でしか実行できない E2E-102〜106 は各ビルドジョブの中で行う**ため、`e2e` ジョブが担うのは 4 種そろって初めて確かめられるものだけである（下表の「実行を伴う E2E の置き場」）。
 
@@ -389,7 +392,8 @@ flowchart TD
 | 再帰の防止 | タグの付け替えは `GITHUB_TOKEN` で push する。**この push は新しいワークフローを起動しない**（GitHub の仕様）。コミットの `[skip ci]` は、人が同じ手順を追うときの保険として付ける |
 | ブランチへの push | **既定ブランチの先端がタグのコミットと一致するときだけ行う。** 先へ進んでいる場合に無理やり載せると、リリースと関係のない変更を巻き込むか、非早送りで弾かれる。一致しない場合は警告を出し、資産の更新はタグの側にだけ残す。**このときタグは本流から外れた枝に残る**ため、変更点の基準を到達可能性で選んではならない（BR-051）|
 | 実行を伴う E2E の置き場 | **各ビルドジョブの中。** E2E-102〜106 は対象 OS の上でしか実行できないため、ビルドした直後にその場で行う。`windows/arm64` だけは動かせる環境が無く、E2E-010 が「ビルドのみ」としているとおり省く |
-| 成果物をまたぐ E2E の置き場 | `e2e` ジョブ。4 種そろって初めて確かめられる E2E-101 / 107 / 108 と、描画スモークテスト（E2E-109）をここで行う |
+| 成果物をまたぐ E2E の置き場 | `e2e` ジョブ。4 種そろって初めて確かめられる E2E-101 / 107 / 108 と、描画スモークテスト（E2E-109）をここで行う。**`checksums.txt` もここで作り、`release` ジョブへ渡す**（E2E-108 の前に要る） |
+| Wails CLI の版 | **`go.mod` の `github.com/wailsapp/wails/v2` と同じ版に固定する**（BR-001。ビルドの 3 ジョブで同じ版を入れる。4.105.0 で実物に合わせた） |
 | 変更点の一覧（BR-051） | 基準のタグからの `git log` で作る。`--generate-notes` に頼らず、本文を全部こちらで組み立てる。基準の選び方は BR-051 に定める |
 
 ### BR-051: リリースノート **MUST**
@@ -435,11 +439,11 @@ Release の本文には少なくとも以下を含める。
 
 | 検査 | 内容 | 失敗時 |
 | --- | --- | --- |
-| ビルド | Windows / Linux の両方でビルドが通ること | 失敗 |
+| ビルド | Windows / Linux の両方でビルドが通ること（Wails CLI は `go.mod` と同じ版に固定する。BR-001） | 失敗 |
 | `go vet` | 静的解析 | 失敗 |
 | `gofmt` | 整形の差分がないこと | 失敗 |
-| ユニットテスト | `go test -race ./...`（30 / 31 章の単体テスト仕様に基づく）。**Linux と Windows の両方で実行する**——OS ごとに `t.Skip` するケースを、どちらかの OS のジョブで必ず通すため（UT-035。4.81.0 で書き足した） | 失敗 |
-| テストカバレッジ | `go test -cover ./...` の結果を記録 | 記録のみ（**合否にしない**。UT-060） |
+| ユニットテスト | 30 / 31 章の単体テスト仕様に基づく。**Linux と Windows の両方で実行する**——OS ごとに `t.Skip` するケースを、どちらかの OS のジョブで必ず通すため（UT-035。4.81.0 で書き足した）。**Linux は `go test -race ./...`（`-tags webkit2_41`）、Windows は `go test ./...` とし、Windows では `-race` を付けない**——競合検出は cgo（gcc）を要し、Windows のランナーの構成に依存する。競合の検出は Linux で行い、対象のコードは OS で変わらない（4.105.0 で実物に合わせた。4.104.0 までは両方とも `-race` と読める書き方だった） | 失敗 |
+| テストカバレッジ | `go test -cover ./internal/...`（Linux）の結果を記録（4.105.0 で実物に合わせた。それまでは `./...` と書いていた） | 記録のみ（**合否にしない**。UT-060） |
 | 生成物の鮮度（BR-041） | `licenses/THIRD_PARTY.md` と `frontend/css/chroma.css` を再生成し、差分がないこと | 失敗 |
 | バイナリサイズ（BR-060） | 計測して記録すること | 警告のみ（CI は失敗させない） |
 | 描画スモークテスト（BR-054） | **描画に関わるパス**に変更を含むとき実行（`frontend/vendor/`, `frontend/js/`（全体）, `frontend/css/tokens.css`, `frontend/css/markdown.css`, `internal/renderer/`, `internal/localurl/`, `internal/applog/`, `scripts/smoke/`, `testdata/smoke.md`, `testdata/e2e/plantuml-limits.md`, `testdata/e2e/docs/img/sample.png`, `testdata/e2e/images/nosize.svg`, `go.mod`, `go.sum`）。**スモークが呼ぶ本番のモジュールと変換と、検証用の文書が読む画像を、すべて契機に含める**——含めないと、検査の対象を直した PR でスモークが走らない。**`frontend/js/` は個別のファイルで挙げない。** スモークが動的に読む `viewer.js` / `lazy.js` / `tablesort.js` / `refs.js` は他のモジュールを import しており、**そのどれか 1 つが壊れても読み込みが失敗する。**（`visible.js` も動的に読む。これは他を import しない。IMP-266。4.77.0） CSS はスモークのページが読むもの（`scripts/smoke/harness.html`）、`internal/` は `renderer` とその依存（`go list -deps ./scripts/smoke` で確かめる）、`testdata/e2e/docs/img/sample.png` と `testdata/e2e/images/nosize.svg` は `testdata/smoke.md` の読める画像（消すと画像の検査が落ちる。SVG は 4.80.0 で足し、4.81.0 で契機に加えた）、`go.mod` / `go.sum` は goldmark・bluemonday の版（上げると目印と `id` の出力が変わりうる） | 失敗 |
@@ -512,7 +516,7 @@ go run ./scripts/smoke -browser "C:\Program Files\Google\Chrome\Application\chro
 検査は以下を満たすことを求める。
 
 - 7 種類の図が**すべて揃っている**こと（1 つでも文書から消えたら失敗）
-- **PlantUML の Graphviz 系の図が描けている**こと。`viz-global.js` の読み込みに失敗しても**Graphviz を要さない図だけは描けてしまう**ため、両方を見ないと見落とす
+- **PlantUML の Graphviz 系の図が描けている**こと。**Graphviz を要さない図（sequence）は Graphviz を使わずに描かれる**（MD-083）ため、sequence が描けても Graphviz が動いているとは言えない。両方を見ないと見落とす。**`viz-global.js` の読み込みに失敗したときは、PlantUML の描画を一切行わない**（IMP-233 の 4。どちらの図も描かれず、検査は落ちる）（4.105.0 で IMP-233 に合わせた。4.104.0 までは「`viz-global.js` の読み込みに失敗しても Graphviz を要さない図だけは描けてしまう」としていた）
 - 図ごとに SVG が 1 つ生成され、**幅と高さがゼロでない**こと。失敗しても大きさのない SVG が残ることがあるため
 - 数式の数が変換結果と一致し、そのすべてに `.katex` が生成されていること
 - 数式の出力に**色が付いていない**こと。KaTeX は解釈できないコマンドを `errorColor` で着色して描き切るため、要素の有無だけでは失敗を見落とす

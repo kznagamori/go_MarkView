@@ -67,10 +67,12 @@ go_MarkView/
 ├── wails.json
 ├── internal/
 │   ├── mdfile/                 IMP-105（依存を持たない葉パッケージ）
-│   │   ├── mdfile.go           開けるファイルの拡張子と種類の判定（Markdown・図・画像。IMP-105）
+│   │   ├── mdfile.go           パッケージの説明、Markdown の拡張子の一覧と IsMarkdown（IMP-105）
+│   │   ├── kind.go             種類の判定（KindOf ほか）、図の拡張子と画像の拡張子・Content-Type の表、ファイルとして扱えるかの判定（NotFile。BUG-034）（IMP-105）
 │   │   └── mdfile_test.go
 │   ├── localurl/               AR-040（依存を持たない葉パッケージ）
-│   │   ├── localurl.go         /__local/ URL の組み立てと解読、画像の版（IMP-118）
+│   │   ├── localurl.go         /__local/ URL の組み立てと解読（IMP-118, IMP-161）
+│   │   ├── version.go          画像の版（Version。IMP-118, IMP-160）
 │   │   └── localurl_test.go
 │   ├── applog/                 IMP-023（依存を持たない葉パッケージ）
 │   │   ├── applog.go           MARKVIEW_DEBUG の判定とログの初期化
@@ -90,19 +92,28 @@ go_MarkView/
 │   │   ├── editsession.go      編集モードの状態と判断（IMP-109）
 │   │   └── *_test.go
 │   ├── renderer/               IMP-110 系
-│   │   ├── renderer.go         goldmark パイプラインの構築と実行
-│   │   ├── alerts.go           GitHub Alerts 拡張
-│   │   ├── math.go             数式ノードの保護
-│   │   ├── mermaid.go          mermaid ブロックの取り出し
-│   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査
-│   │   ├── highlight.go        chroma 設定
-│   │   ├── anchor.go           見出しスラッグ生成
-│   │   ├── editref.go          編集・並べ替え・リンクの目印と、書き換え位置の特定（IMP-120, IMP-121）
+│   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter。IMP-111, IMP-121）
+│   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
+│   │   ├── math.go             数式ノードの保護（IMP-113）
+│   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
+│   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
+│   │   ├── highlight.go        chroma 設定とコードブロックのラッパ（IMP-114, IMP-115）
+│   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
+│   │   ├── imageurl.go         画像 URL の書き換え（IMP-118）
+│   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
+│   │   ├── fence.go            フェンスの囲いの行の記録と FenceLocation・前置きの組み立て（IMP-111, IMP-121, IMP-122）
+│   │   ├── locate.go           書き換え位置の特定（Locate。IMP-121）
+│   │   ├── linkend.go          リンクと画像の閉じの位置の記録（IMP-111, IMP-123）
 │   │   ├── visible.go          修飾するブロックの見える文字の対応付け、文字色の一覧（IMP-123）
+│   │   ├── visiblebuild.go     見える文字の走査（IMP-123）
+│   │   ├── visiblemarks.go     記法の記号の区間（IMP-123）
+│   │   ├── visibletags.go      生 HTML のタグの対（IMP-123）
+│   │   ├── decode.go           エスケープと文字参照の解き方（IMP-117, IMP-123）
+│   │   ├── colorstyle.go       文字色の style の判定 ColorOfStyle（IMP-116, IMP-123, IMP-124）
 │   │   ├── plantumlfile.go     PlantUML ファイルの切り分けと変換（IMP-126）
 │   │   ├── mermaidfile.go      Mermaid ファイルの変換（IMP-127）
 │   │   ├── imagefile.go        画像ファイルの変換（IMP-128）
-│   │   ├── sanitize.go         bluemonday ポリシー
+│   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
 │   │   └── *_test.go
 │   ├── filetree/               IMP-130 系
 │   │   ├── filetree.go         Node 型、Read / Filter、表示する種類（IMP-134）
@@ -113,6 +124,7 @@ go_MarkView/
 │   │   └── *_test.go
 │   ├── config/                 IMP-150 系
 │   │   ├── config.go           Config 型、Load / Save
+│   │   ├── merge.go            変えた項目だけを書く保存（Read / Merge / SaveChanges）とテーマの当て方（ThemeFromPatch）（IMP-151, IMP-303。4.97.0。BUG-031）
 │   │   ├── path.go             保存先の解決
 │   │   ├── path_windows.go     %TEMP%\MarkView（IMP-031, IMP-152）
 │   │   ├── path_other.go       $TMPDIR/MarkView-<uid>（IMP-031, IMP-152）
@@ -121,14 +133,15 @@ go_MarkView/
 │   │   ├── assetsrv.go         埋め込み資産とローカル画像の配信（画像の拡張子の表は mdfile。IMP-161）
 │   │   └── *_test.go
 │   ├── opener/                 IMP-170 系
-│   │   ├── opener.go           既定ブラウザ・既定アプリ・ファイルマネージャへの委譲（IMP-170, IMP-173）
+│   │   ├── opener.go           既定ブラウザ・既定アプリへの委譲（IMP-170）
+│   │   ├── opendir.go          ファイルマネージャでディレクトリを開く（OpenDir。IMP-173）
 │   │   ├── editor.go           選ばれたエディタの起動（IMP-171）
 │   │   ├── open_windows.go     rundll32.exe（IMP-031, IMP-170, IMP-173）
 │   │   ├── open_other.go       xdg-open（IMP-031, IMP-170, IMP-173）
 │   │   ├── presets_windows.go  既知パスの探索（IMP-031, IMP-172）
 │   │   ├── presets_other.go    $PATH の探索（IMP-031, IMP-172）
 │   │   └── *_test.go
-│   ├── ostheme/                IMP-175（`app.go` からのみ使う。IMP-012 の例外の葉ではない）
+│   ├── ostheme/                IMP-175（`desktop` からのみ使う。IMP-012 の例外の葉ではない）
 │   │   ├── ostheme.go          OS のテーマの取得と、値の解釈
 │   │   ├── ostheme_windows.go  レジストリ（IMP-031, IMP-175）
 │   │   ├── ostheme_other.go    gsettings（IMP-031, IMP-175）
@@ -167,6 +180,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
+- **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。
 - **Wails に依存するものはルートの `main.go`（`package main`）と `desktop/`（`package desktop`）に限る**（IMP-012）。`desktop` を `internal/` の下に置かない——`internal/` の各パッケージが Wails に依存しないという規則を、ディレクトリだけで読み取れるようにする。**ルートに残すのは `main.go` と `console_*.go` だけとする**（4.60.0。利用者の判断）。`go:embed` はパッケージのディレクトリより上を参照できないため、埋め込み（IMP-030）は `main.go` に置く。
   - **Go では 1 つのディレクトリが 1 つのパッケージである。** `App` のメソッドを持つファイルは `App` と同じディレクトリにしか置けない。責務で分けたファイルは `desktop/` の中に足す。
 - 1 ファイルの行数は目安として 400 行以内とし、超える場合は責務で分割する。
@@ -179,7 +193,8 @@ go_MarkView/
 
 ```mermaid
 flowchart TD
-    MAIN["main / app<br/>（Wails 依存）"] --> DOC["document"]
+    MAIN["main / desktop<br/>（Wails 依存）"] --> DOC["document"]
+    MAIN --> REND["renderer"]
     MAIN --> MDF["mdfile"]
     MAIN --> TREE["filetree"]
     MAIN --> WATCH["watcher"]
@@ -202,13 +217,14 @@ flowchart TD
     MAIN --> ALOG
 ```
 
-- `internal/` 同士の依存は、**`document` → `renderer`** と、**任意のパッケージ → `mdfile` / `localurl` / `applog`** の 2 系統のみとする。それ以外は作らない。共通で必要になった処理は、呼び出し側（`app.go`）で組み合わせる。
-- `mdfile`（IMP-105）を例外としているのは、開けるファイルの拡張子と種類の判定を `document`（IMP-102。種類ごとの読み込み）と `filetree`（IMP-132, IMP-135）と `session`（IMP-193）と `assetsrv`（IMP-161。画像の拡張子と Content-Type の表。4.75.0）が必要とするためである。**`mdfile` は他のどのパッケージにも依存しない葉**であり、これを参照しても重い依存はテストバイナリに入らない。逆に判定を `document` に置くと、`document` 以外の使い手が `renderer` 経由で goldmark と chroma を引き込むことになる。**`mdfile` に依存を追加してはならない。** 依存を持たないことがこの例外の唯一の根拠である。
+- `internal/` 同士の依存は、**`document` → `renderer`** と、**任意のパッケージ → `mdfile` / `localurl` / `applog`** の 2 系統のみとする。それ以外は作らない。共通で必要になった処理は、呼び出し側（`desktop`）で組み合わせる。
+- **`desktop` は `renderer` を直接使う**——変換器（`renderer.New`）を 1 つ作って保持し、`document.Load` と編集モードの判断（IMP-102, IMP-109, IMP-190）へ渡す。`internal/` 同士の依存ではないため上の 2 系統の外である（図の矢印は 4.105.0 で足した。それまでは描いていなかった）。
+- `mdfile`（IMP-105）を例外としているのは、開けるファイルの拡張子と種類の判定を `document`（IMP-102。種類ごとの読み込み）と `filetree`（IMP-132, IMP-135）と `session`（IMP-193）と `assetsrv`（IMP-161。画像の拡張子と Content-Type の表。4.75.0）が必要とするためである。**ファイルとして扱えるかの判定（`NotFile`。`document` の読み込みと書き込み、`assetsrv` の配信、`opener` のエディタに渡す文書の検査、`filetree` の種類の判定）も同じ理由でここに置く**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。**`mdfile` は他のどのパッケージにも依存しない葉**であり、これを参照しても重い依存はテストバイナリに入らない。逆に判定を `document` に置くと、`document` 以外の使い手が `renderer` 経由で goldmark と chroma を引き込むことになる。**`mdfile` に依存を追加してはならない。** 依存を持たないことがこの例外の唯一の根拠である。
 - `localurl`（AR-040）を例外としているのは、`/__local/` URL を**組み立てる側**（`renderer` の IMP-118）と**解く側**（`assetsrv` の IMP-161）が互いに依存できない一方（**`document` も画像ファイルの版 `Version` を使う**。IMP-102。4.75.0）、両者の規則は必ず一致していなければならないためである。食い違えばローカル画像がすべて 404 になる。逆変換の対を 1 か所に置くことで、片方だけが変わる事故を防ぐ。`mdfile` と同じく**依存を持たない葉**であり、**`localurl` に依存を追加してはならない**。
 - `applog`（IMP-023）を例外としているのは、「既定ではログを出さない」（NFR-041）が**判定を 1 か所に集めないと守れない**ためである。`MARKVIEW_DEBUG` の判定が散れば、そのうち 1 か所が漏れて配布物が出力を始める。実際に go-webview2 が標準ロガーへ直接書いていた件（IMP-023）を E2E-104 で検出しており、これは自前のコードでも同じように起こりうる。`mdfile` / `localurl` と同じく**標準ライブラリしか使わない葉**であり、**`applog` に依存を追加してはならない**。
 - `internal/` の各パッケージは Wails に依存しない。**Wails の API を呼んでよいのは `package main`（`main.go`）と `desktop` パッケージ（`desktop/` の `.go`。IMP-011）だけとする。** これにより、GUI なしのユニットテストが可能になる（NFR-070）。**「`main.go` と `app.go` の 2 つだけ」ではない。** `desktop/` は責務ごとに分割されており（`bind.go` / `editor.go` / `link.go` ほか）、ファイル名を数え上げる書き方では、追加されたファイルの扱いが読めなくなる。境界は**パッケージ**で引く。**`internal/` から `desktop` を import しない。**
 - **編集モードの書き換え処理と判断（IMP-106〜IMP-109、コードブロックと図の IMP-122、修飾の IMP-124）は `document` に置く。新しいパッケージ（`internal/editor` など）を作らない。** 位置を求めるには `renderer` の goldmark の構成が要り（IMP-121）、上の 2 系統のうち `renderer` を呼べるのは `document` だけである。**`internal/editor` という名前は特に使わない**——外部エディタの起動（IMP-171）と取り違えやすく、そちらを別パッケージに分けない理由（IMP-170）とも紛れる。
-- **判断を伴うロジックを `app.go` に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`app.go` と `editmode.go` と `tree.go` からは呼ぶだけにする。`app.go` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
+- **判断を伴うロジックを `desktop`（`app.go` ほか）に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`desktop` のファイル（`app.go` / `history.go` / `editmode.go` / `tree.go` ほか）からは呼ぶだけにする。`desktop` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
 
 ## 10.3 実装規約（IMP-020 系）
 
@@ -218,7 +234,7 @@ flowchart TD
 | --- | --- | --- |
 | パッケージ名 | 小文字 1 語。複数形にしない | `document`, `filetree` |
 | 公開型 | パッケージ名を語頭で繰り返さない | `filetree.Node`（`filetree.FileTreeNode` としない） |
-| コンストラクタ | `New` + 型名（型が 1 つなら `New`） | `renderer.New(opts)` |
+| コンストラクタ | `New` + 型名（型が 1 つなら `New`） | `renderer.New()` |
 | エラー変数 | `Err` + 内容 | `ErrTooLarge`, `ErrNotSupported` |
 | テスト | `Test` + 対象 + `_` + 条件 | `TestLoad_InvalidUTF8` |
 
@@ -274,7 +290,14 @@ var (
 
 FR-111（異常終了の回避）を実装レベルで保証するため、以下の 2 点で `recover` を行う。
 
-1. `desktop` の各バインドメソッドの入口（`bind.go` / `clipboard.go` / `editor.go` / `link.go` / `editmode.go` / `tree.go` / `history.go`。回復の関数は `recover.go`。IMP-011）。回復したパニックは失敗として返す。**種別は IMP-310 に従う**——文書を開くものは状態画面（UI-052）の `render-error`、エディタのメソッドは `editor-failed`、編集モードの書き込みは `edit-failed`、`SetEditMode` とソースの取得（`GetCellSource` / `GetCodeSource`）とツリーの操作（`OpenFromTree` と、エディタのメソッドでもある `ListEditorsForTree` を除く）と `CloseEditor` / `SetEditBoxOpen` は通知しない（IMP-310 が正。4.76.0）。**すべてを状態画面にしない。** ステータス領域に出る操作で本文が消えると、利用者は何が失敗したのか分からない。
+1. `desktop` の各バインドメソッドの入口（バインドメソッドを持つファイル。いまは `bind.go` / `clipboard.go` / `editor.go` / `editmode.go` / `tree.go` / `history.go`。回復の関数は `recover.go`。IMP-011）。**扱いは IMP-310 に従う**（IMP-310 が正。4.76.0。4.105.0 で IMP-310 にそろえた——それまで `ReadDir` を通知しないものに含めて読め、`NoteWindowSize` が無く、`link.go` を入口に挙げていた（`FollowLink` の入口は `bind.go`））。
+   - 文書を開くもの: 状態画面（UI-052）の `render-error`
+   - エディタのメソッド（`ListEditorsForTree` を含む）: `editor-failed`
+   - 編集モードの書き込みの 6 つ: `edit-failed`
+   - Go の `error` を返すもの: `ReadDir` は Go の `error` として返す（展開せずにステータスに出る。IMP-308。4.89.0。**`ErrNotInTree` のときは空の一覧と nil**。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。`CopyToClipboard` / `ReadClipboard` も Go の `error` として返す（`clipboard` / `paste`）
+   - **通知しないもの**: `SetEditMode` とソースの取得（`GetCellSource` / `GetCodeSource`）、ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）、**DTO に失敗の欄を持たないバインドメソッド（戻り値なし・真偽値・文字列・設定など）は、パニックを回復しても通知しない**（4.105.0 で一般化した。それまでは `CloseEditor` / `SetEditBoxOpen` だけを挙げていた）——`SetScrollTop` / `UpdateConfig` / `NoteWindowSize` / `SetEditBoxOpen` / `CloseEditor` / `Quit` は何もしなかったものとし、`CanSetTreeRootUp` は偽、`GetTreeRoot` は空文字、`GetAbout` と `GetInitialState` はゼロ値を返す。**`GetInitialState` は回復するとゼロ値を返し、フロントエンドは操作案内（`welcome`）を出す**（IMP-310）
+
+   **すべてを状態画面にしない。** ステータス領域に出る操作で本文が消えると、利用者は何が失敗したのか分からない。
 2. `renderer` の変換処理。goldmark 拡張や chroma の想定外の入力で発生したパニックを、変換エラーとして返す。
 
 `recover` した内容は、開発モード（IMP-023）でのみ標準エラー出力へスタックトレースを出力する。
@@ -308,7 +331,7 @@ func Recovered(where string, v any)
 - 関数名を `NewLogger` としない。パッケージ名と語が重複する（IMP-020）。
 - **`"1"` 以外はすべて無効とする。** `0` / `true` / 空文字 / 未設定のいずれでも出力しない。ここを緩めると、意図しない値で出力が復活する（UT-806）。
 - `Recovered` は `recover` した直後に呼ぶ。スタックは巻き戻ると取れないため、呼び出し側で `debug.Stack()` を持ち回らない。
-- 検査は機械的に行える。`grep -rn 'MARKVIEW_DEBUG' --include=*.go` が `internal/applog` の 1 ファイルだけを返すこと。
+- 検査は機械的に行える。`grep -rn '"MARKVIEW_DEBUG"' --include=*.go .`（**引用符ごと探す**）が `internal/applog` の 1 ファイルだけを返すこと。引用符を付けないと、語に触れているコメント（`main.go` / `internal/watcher`）まで返る（4.105.0 で実物に合わせた。それまでは引用符を付けない形を書いていた）。
 
 - **標準の `log` パッケージの出力先も捨てる。** 「ログを出さない」は自分が書かなければ満たせるものではなく、**依存ライブラリが標準ロガーへ直接書く**。`go-webview2` は環境の初期化に成功したことを `log.Printf` で報告しており（v1.0.22 の `pkg/edge/chromium.go`）、そのままだと配布物が起動のたびに標準エラーへ 1 行出す。ウィンドウを起動する経路の入口で `log.SetOutput(io.Discard)` を呼ぶ（`applog.Enabled()` が true のときは呼ばない）。MarkView 自身は `log/slog` を使うため、これで自前のログが消えることはない。**ここでも環境変数を直接読まず `applog.Enabled()` を使う**（判定を 1 か所に保つため）。
   - 2026-09-02 に E2E-104 のケース 5 で検出した。**要求としては最初から MUST だったが、誰も確かめていなかった。**
@@ -397,19 +420,19 @@ GUI に依存しない層にユニットテストを用意する（NFR-070）。
 
 | パッケージ | 主なテスト対象 | 対応要求 |
 | --- | --- | --- |
-| `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表 | FR-010, FR-025, FR-026, FR-027, FR-031 |
+| `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表、**ファイルとして扱えるかの判定（`NotFile`。`ModeIrregular` をファイルとみなす。BUG-034。4.105.0）** | FR-010, FR-025, FR-026, FR-027, FR-031, FR-143 |
 | `localurl` | `/__local/` URL の組み立てと解読（**逆変換の対**。UT-808）、画像の版（`Version`。IMP-118） | AR-040, FR-014 |
 | `document` | BOM・改行コード・不正 UTF-8 の処理、サイズ判定、読み込みエラーの分類、**書き換え位置と生バイト列の対応・`Patch`・置き換え・取り消し履歴・編集モードの状態と判断（`EditSession`。IMP-109）・鍵の引き継ぎの条件（IMP-102）**、**コードブロックと図の書き換え（`PlanCode`。IMP-122）・修飾（`PlanFormat`。IMP-124）・画像ファイルの読み込み（中身を読まない。IMP-102）**（4.76.0） | FR-021, FR-016, FR-110, FR-140〜FR-147, FR-027, NFR-030 |
-| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0） | MD-020〜MD-087, FR-025〜FR-027, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
+| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）** | MD-020〜MD-087, FR-022, FR-025〜FR-027, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
 | `filetree` | フィルタ規則、除外ディレクトリ、並び順、件数上限、**表示する種類（IMP-134）・ツリーの操作の検査（IMP-135）**（4.76.0） | FR-031, FR-032, FR-036, FR-037, NFR-030, NFR-035 |
 | `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0） | UI-112, UI-113, FR-037 |
 | `watcher` | デバウンス、削除とリネームの区別、監視対象の切り替え、**実体のディレクトリの監視（IMP-141）** | FR-014, AR-070 |
-| `assetsrv` | 拡張子の許可・拒否、パス正規化、ヘッダ | AR-041, NFR-031 |
+| `assetsrv` | 拡張子の許可・拒否、パス正規化、ヘッダ、配信してよいファイルか（`mdfile.NotFile`。BUG-034。4.105.0） | AR-041, NFR-031 |
 | `opener` | 引数の組み立てと起動前の検査（実際の起動は行わない） | FR-050, FR-036, FR-090 |
 | `ostheme` | レジストリ値と gsettings 出力の解釈（実際の問い合わせは行わない） | FR-071 |
 | `applog` | `MARKVIEW_DEBUG` の判定と出力先の切り替え（`"1"` 以外はすべて無効） | NFR-041 |
 | `buildinfo` | `vendor.json` の解析と環境情報の組み立て | BR-042, UI-100 |
-| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出、**同じファイルの判定（`SameFile`。UT-809）** | FR-051, FR-013, FR-052, FR-140 |
+| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出（**ツリーでコピーする相対パスを含む**。UT-805。4.105.0 で書き足した）、**同じファイルの判定（`SameFile`。UT-809）** | FR-051, FR-013, FR-052, FR-140, FR-036 |
 | `scripts/domids`・`scripts/smoke`・`scripts/vendorupdate`（**判定だけ**） | 同梱資産と画面の id の衝突、描画スモークの結果の判定（ページが返した事実から合否を決める関数）、同梱資産の更新でリリースを止める判定（ライセンスと告知の照合。UT-818。4.81.0 で書き足した） | BR-043, BR-054, AR-053 |
 
 ### IMP-041: ゴールデンテスト **SHOULD**
