@@ -651,8 +651,11 @@
 
 /* --- PlantUML（DSP-272） --- */
 
-/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。 */
-.code-block:has(> .plantuml-rendered) {
+/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。
+   **図の地と角丸は、描き終えた器（描いている印 data-pending の無いもの）を持つブロックにだけ当てる**（DSP-272,
+   IMP-233。BUG-037）。描いている間は、原文の後ろに隠した器があっても DSP-250 のコードブロックの見た目のまま。
+   **hidden の有無で選ばない**——描き終えた図を編集する間も器は hidden で隠れ、そのときは図の地のまま（Mermaid と同じ） */
+.code-block:has(> .plantuml-rendered:not([data-pending])) {
   background: var(--canvas-default);
   border-radius: 0;
 }

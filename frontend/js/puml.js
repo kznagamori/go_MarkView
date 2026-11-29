@@ -181,6 +181,11 @@ async function drawOnePlantUML(pre, gen) {
   holder.className = "plantuml-rendered";
   holder.id = id;
   holder.hidden = true;
+  // **描いている印**（DSP-272, IMP-233。BUG-037）。図の地と角丸は、印の無い器（描き終えた図）を持つブロックにだけ
+  // 当てる（components.css）。描いている間の原文はコードブロックの見た目のまま。**hidden の有無で選ばない**——描き
+  // 終えた図も、編集欄を開いている間は hidden で隠れる（DSP-128, IMP-264）。印を外すのは原文と入れ替える 1 か所だけ
+  // （描けずに器を外す・世代が変わる・描き直しが描きかけの器を外すときは、器ごと消える）
+  holder.dataset.pending = "";
   pre.after(holder);
 
   const waiting = waitForPlantUML(holder);
@@ -226,6 +231,8 @@ async function drawOnePlantUML(pre, gen) {
     // 原文と入れ替える。**編集欄を開いている間（IMP-264）は、図も原文と同じく隠したままにする**
     // （原文の hidden を引き継ぐ。取り消したら codeedit.js が見せる）。
     holder.hidden = pre.hidden;
+    // 描き終えた。印を外して図の地と角丸にする（BUG-037。外すのはここだけ）
+    delete holder.dataset.pending;
     pre.replaceWith(holder);
     const stale = block.querySelector(".plantuml-error");
     if (stale) stale.remove();
