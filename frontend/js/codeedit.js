@@ -332,8 +332,11 @@ function removePending(current) {
 // 検索を開いていれば、戻した中身を探し直す（IMP-241。4.76.0。中に残る古い <mark> は syncHits が解く）。
 function showOriginal(current) {
   for (const child of current.hiddenNodes) if (child.isConnected) child.hidden = false;
-  // 編集欄を開いた後に描き終えた図・描けずに戻した原文と理由の行（lazy.js / puml.js が hidden を引き継ぐ）も見せる
-  for (const child of current.block.querySelectorAll(":scope > .mermaid-rendered, :scope > .plantuml-rendered, :scope > .plantuml-source, :scope > .plantuml-error, :scope > .mermaid-error")) child.hidden = false;
+  // 編集欄を開いた後に描き終えた図・描けずに戻した原文と理由の行（lazy.js / puml.js が hidden を引き継ぐ）も見せる。
+  // **描いている印の付いた PlantUML の器は見せない**（IMP-264, IMP-233。4.109.0）——描き終えれば原文の hidden を
+  // 引き継いで入れ替わる。見せると描きかけの器が原文の下に出て、描けない図では処理系の英文が猶予の間出る
+  const shown = ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, :scope > .mermaid-error";
+  for (const child of current.block.querySelectorAll(shown)) child.hidden = false;
   current.hiddenNodes = [];
   syncHits(current.block);
 }
