@@ -142,6 +142,19 @@ func TestRender_IDPrefix_HeadingID(t *testing.T) {
 			}
 		}
 	})
+
+	// ケース 10 の 2 つ目: 記号だけの見出しもスラッグが空になり、id を持たない（MD-020 / MD-021 の
+	// 「スラッグが空の見出しは ID を持たない」。4.105.0 で表に書き足した）。Heading.ID は UT-203 も見る。
+	t.Run("ケース10_記号だけの見出しにidを出さない", func(t *testing.T) {
+		res, els := renderWithKey(t, "# ???\n", "")
+
+		h1 := byTag(els, "h1")
+		wantCount(t, "h1", h1, 1, res.HTML)
+		wantNoAttr(t, "記号だけの見出し", h1[0], "id", res.HTML)
+		if len(res.Headings) != 1 || res.Headings[0].ID != "" {
+			t.Errorf("Headings = %+v, want ID が空の 1 件", res.Headings)
+		}
+	})
 }
 
 // TestRender_IDPrefix_Footnotes は脚注の id と相互リンクに接頭辞が付くことを

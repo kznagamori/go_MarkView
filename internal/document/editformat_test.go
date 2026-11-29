@@ -79,7 +79,10 @@ func TestPlanFormat(t *testing.T) {
 		{"24 delの外側に色のspan", "<del>項目</del>", textRef(0), 0, 2, "項目", color("purple"), `<span style="color: #8250df"><del>項目</del></span>`, false},
 		{"25 色のspanの内側にdel", red + "赤い</span>", textRef(0), 0, 2, "赤い", strike(), red + "<del>赤い</del></span>", false},
 		{"26 角括弧の自動リンクは記号の外側", "<https://example.com> と文字", textRef(0), 0, 19, "https://example.com と文字", strike(), "<del><https://example.com></del> と文字", false},
-		{"26 終わりの角括弧の自動リンク", "文字と <https://example.com>", textRef(0), 3, 22, "文字と https://example.com", strike(), "文字と <del><https://example.com></del>", false},
+		// ケース 26 の 2 つ目は URL の全体（4〜23）を選ぶ。4.104.0 までは 3〜22（前の空白を含み、URL の最後の 1 文字を
+		// 欠く範囲）で、両端の空白を除いて部品の全体へ広げる処理（IMP-124 の 3）のせいで同じ結果になり、全体の選択を
+		// 見ていなかった（4.105.0）。
+		{"26 終わりの角括弧の自動リンク", "文字と <https://example.com>", textRef(0), 4, 23, "文字と https://example.com", strike(), "文字と <del><https://example.com></del>", false},
 		{"27 中身の全体の色を外す", red + "赤い文字</span>", textRef(0), 0, 4, "赤い文字", color("default"), "赤い文字", false},
 		// ケース 28: 改行で終わる区間の閉じは、次の行の前置きの後ろに置く（行の頭に置くと前置きを失う）。
 		{"28 引用の中の複数行", "> a\n> **b**\n", textRef(0), 0, 3, "a\nb", strike(), "> <del>a\n> </del><del>**b**</del>\n", false},

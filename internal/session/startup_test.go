@@ -275,9 +275,12 @@ func TestResolveStartup_WithArg(t *testing.T) {
 		}
 	})
 
+	// ケース 8: **消えたパスを cwd の直下に置かない**（4.105.0）。直下に置くと親ディレクトリも cwd に
+	// なり、「親をツリールートにする」実装（ファイルのケース 1 と同じ規則を当てる実装）と見分けられない。
+	// 親の other は存在するディレクトリにする（存在しない親なら、どちらの実装でも親を使えない）。
 	t.Run("存在しないパスはエラーを返すが起動は継続できる", func(t *testing.T) {
-		cwd := t.TempDir()
-		missing := filepath.Join(cwd, "nosuch.md")
+		cwd, other := t.TempDir(), t.TempDir()
+		missing := filepath.Join(other, "nosuch.md")
 
 		got, err := ResolveStartup([]string{missing}, cwd, t.TempDir())
 		if err == nil {
@@ -287,8 +290,9 @@ func TestResolveStartup_WithArg(t *testing.T) {
 			t.Errorf("errors.Is(err, fs.ErrNotExist) が false。err = %v", err)
 		}
 		// ウィンドウは必ず開くため、ツリールートは埋まっている必要がある（FR-012）。
+		// **親ディレクトリ other ではなく、カレント（cwd）である**（FR-012, IMP-193）。
 		if got.TreeRoot != cwd {
-			t.Errorf("TreeRoot = %q, want %q。エラー時もツリールートは決まる", got.TreeRoot, cwd)
+			t.Errorf("TreeRoot = %q, want %q（cwd）。エラー時もツリールートは決まり、親 %q にはしない", got.TreeRoot, cwd, other)
 		}
 		if got.Initial != "" {
 			t.Errorf("Initial = %q, want \"\"", got.Initial)

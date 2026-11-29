@@ -249,6 +249,8 @@ func TestCheck(t *testing.T) {
 		{"3 ツリールートの外", root, filepath.Join(other, "x.md"), defaultShow, WantOpenable, false},
 		{"4 Cleanの後で外", root, root + string(filepath.Separator) + ".." + string(filepath.Separator) + filepath.Join("other", "x.md"), defaultShow, WantOpenable, false},
 		{"5 ツリールートそのもの", root, root, defaultShow, WantDir, false},
+		// ケース 5 の WantAny: Copy relative path の呼び方（allowRoot が偽。IMP-196。4.102.0）。
+		{"5 ツリールートそのもの WantAny", root, root, defaultShow, WantAny, false},
 		{"6 隠したディレクトリの中", root, in(".hidden/f.md"), defaultShow, WantOpenable, false},
 		{"6 隠したディレクトリの中の存在しないファイル", root, in(".hidden/none.md"), defaultShow, WantOpenable, false},
 		{"7 既定で隠すディレクトリ", root, in("node_modules/g.md"), defaultShow, WantOpenable, false},
@@ -288,6 +290,8 @@ func TestCheck(t *testing.T) {
 		wantPath  string
 	}{
 		{"5 allowRootならツリールート", root, defaultShow, WantDir, true, root},
+		// ケース 5 の WantAny: Copy absolute path の呼び方（allowRoot が真。IMP-196。4.102.0）。
+		{"5 allowRootならツリールート WantAny", root, defaultShow, WantAny, true, root},
 		{"9 画像を出しているなら通る", in("b.png"), Show{Diagrams: true, Images: true}, WantOpenable, false, in("b.png")},
 		{"11 図はWantTextで通る", in("c.puml"), defaultShow, WantText, false, in("c.puml")},
 		{"15 Cleanしたパス", in("a.md"), defaultShow, WantOpenable, false, in("a.md")},

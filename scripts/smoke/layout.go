@@ -31,6 +31,7 @@ var smokeRefLayout = refLayout{
 	},
 	Links: []linkSpec{
 		{originGFM, "../docs/bugs/2026-09-06-bug-008-broken-image-alt-webkitgtk.md"},
+		{originGFM, "../docs/bugs/2026-11-30-bug-033-raw-html-img-relative.md"}, // 生 HTML の画像の説明（4.106.0）
 		{originGFM, "../docs/bugs/2026-09-14-bug-011-document-id-collision.md"},
 		{originGFM, "./e2e/docs/design.md#api"},
 		{originGFM, "https://example.com/p"},
@@ -66,7 +67,7 @@ var smokeRefLayout = refLayout{
 	Texts: smokeTextLayout,
 }
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（88 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（89 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -81,27 +82,28 @@ var smokeTextLayout = []string{
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 26〜29: 画像の h2・段落・IMPORTANT
 	originGFM, originGFM, originGFMNone, originGFM,
-	// 30〜37: 画像の説明と画像の段落 x 4
-	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 38〜41: 文書の id の h2・段落・IMPORTANT
+	// 30〜38: 画像の説明 5 つと画像の段落 4 つ（生 HTML の画像は段落で包まない HTML ブロックで、説明だけが段落。
+	// 4.106.0。BUG-033）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 39〜42: 文書の id の h2・段落・IMPORTANT
 	originGFM, originGFM, originGFMNone, originGFM,
-	// 42〜46: Status の h3 と段落、ラベルの h3 と段落、目印の照合の h2
+	// 43〜47: Status の h3 と段落、ラベルの h3 と段落、目印の照合の h2
 	originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 47〜49: 目印の照合の IMPORTANT（本文の段落 2 つ）
+	// 48〜50: 目印の照合の IMPORTANT（本文の段落 2 つ）
 	originGFMNone, originGFM, originGFM,
-	// 50〜55: GFM の表・タスク・リンクの節（h3・段落 2・タスクの li 2・リンクの段落）
+	// 51〜56: GFM の表・タスク・リンクの節（h3・段落 2・タスクの li 2・リンクの段落）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 56〜63: 偽の目印の節（h3・段落と、生 HTML の p x 6）
+	// 57〜64: 偽の目印の節（h3・段落と、生 HTML の p x 6）
 	originGFM, originGFM,
 	originNoKey, originNoKey, originNoKey, originNoKey, originNoKey, originNoKey,
-	// 64〜69: 偽装した図の節、コードブロックと修飾の目印の節
+	// 65〜70: 偽装した図の節、コードブロックと修飾の目印の節
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 70〜73: 広いリスト（li は gfm-none、中の p は gfm）
+	// 71〜74: 広いリスト（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM, originGFMNone, originGFM,
-	// 74〜76: 生 HTML で偽装した修飾の目印
+	// 75〜77: 生 HTML で偽装した修飾の目印
 	originWrongKey, originNoKey, originBadShape,
-	// 77〜85: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
+	// 78〜86: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 86・87: 脚注（li は gfm-none、中の p は gfm）
+	// 87・88: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }

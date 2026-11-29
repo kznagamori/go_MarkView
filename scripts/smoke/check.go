@@ -233,7 +233,7 @@ func checkBrokenImages(htmlImages int, got report) []string {
 			// **固有の大きさを持たない SVG は naturalWidth で判定しない**（0 になりうる。IMP-226。
 			// UT-811 のケース 10）。img のまま残っていれば読めている。
 			readable++
-		case img.Alt != okImageAlt:
+		case img.Alt != okImageAlt && img.Alt != rawHTMLImageAlt:
 			failures = append(failures,
 				fmt.Sprintf("img が残っている: alt=%q（失敗した画像は置き換える。IMP-226）", img.Alt))
 		case img.NaturalWidth <= 0:
@@ -253,6 +253,12 @@ func checkBrokenImages(htmlImages int, got report) []string {
 		if el.Text == noSizeImageAlt {
 			failures = append(failures,
 				"固有の大きさを持たない SVG が .img-broken に置き換えられた（naturalWidth で読み込みの失敗を判定していないか。IMP-226）")
+		}
+
+		// **生 HTML の img に相対パスで書いた画像も読める**（UT-811 のケース 12。4.106.0。BUG-033）。
+		if el.Text == rawHTMLImageAlt {
+			failures = append(failures,
+				"生 HTML の img が .img-broken に置き換えられた（相対パスの src を画像の記法と同じ規則で書き換えていないか。IMP-116, IMP-118, BUG-033）")
 		}
 	}
 

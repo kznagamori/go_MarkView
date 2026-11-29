@@ -95,15 +95,20 @@ var plantUMLKinds = []string{
 const (
 	okImageAlt      = "読める画像"
 	brokenImageAlt  = "この画像は読み込みに失敗します"
-	smokeImageCount = 4 // 読める 2 枚 + 失敗する 2 枚（v1.2.0 で大きさの無い SVG を足した）
+	smokeImageCount = 5 // 読める 3 枚 + 失敗する 2 枚（v1.2.0 で大きさの無い SVG を、rc.3 で生 HTML の画像を足した）
 
 	// noSizeImageAlt は固有の大きさを持たない SVG（e2e/images/nosize.svg）の代替テキスト（FR-027, IMP-226。
 	// 4.80.0。UT-811 のケース 10・11）。**読める画像であり、naturalWidth が 0 になりうる。**
 	noSizeImageAlt = "大きさの無い SVG"
+
+	// rawHTMLImageAlt は生 HTML の <img> に相対パスで書いた画像（e2e/docs/img/sample.png）の代替テキスト（FR-022,
+	// MD-072, IMP-116, IMP-118。4.106.0。UT-811 のケース 12・13。BUG-033）。**読める画像である。** src を書き換えないと
+	// ページの URL として解かれて 404 になり、.img-broken に置き換わる（v1.0.0〜v1.2.0-rc.2）。
+	rawHTMLImageAlt = "生 HTML で書いた読める画像"
 )
 
 // readableImageAlts は読める画像の代替テキスト。残る img はこれだけである（過検出の検査）。
-var readableImageAlts = []string{okImageAlt, noSizeImageAlt}
+var readableImageAlts = []string{okImageAlt, noSizeImageAlt, rawHTMLImageAlt}
 
 // plantuml-limits.md のブロック名（E2E-012, BUG-010）。**testdata と一致させる。**
 //

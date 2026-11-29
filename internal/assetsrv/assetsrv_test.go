@@ -134,7 +134,10 @@ func TestServeLocal(t *testing.T) {
 
 	t.Run("ディレクトリのパス", func(t *testing.T) {
 		// 画像の拡張子を持つディレクトリ。拡張子の検査は通るため、
-		// 通常ファイルかどうかの検査（IMP-161 の 5）が働くかを見る。
+		// ファイルとして扱えるかの検査（IMP-161 の 5。判定は mdfile.NotFile。4.105.0）が働くかを見る。
+		// **OneDrive のクラウドのファイル（ModeIrregular）を配信することは、単体テストでは見られない**
+		// （作れない。判定そのものは UT-105 のケース 15・16。BUG-034）。ここで捕まえるのは、判定を外して
+		// ディレクトリを配信する実装だけである。
 		p := filepath.Join(dir, "dir.png")
 		if err := os.Mkdir(p, 0o755); err != nil {
 			t.Fatal(err)
@@ -304,7 +307,7 @@ func TestServeAppIcon(t *testing.T) {
 }
 
 // TestServeEmbedded は埋め込み資産の配信を検証する
-// （UT-605。根拠: AR-020 / IMP-160）。
+// （UT-605 のケース 1〜5。根拠: AR-020, AR-040 / IMP-160, IMP-162）。
 func TestServeEmbedded(t *testing.T) {
 	h := newHandler(t)
 
@@ -313,9 +316,12 @@ func TestServeEmbedded(t *testing.T) {
 		target string
 		want   int
 	}{
+		// ケース 1: 301 で / へ書き換えない（http.FileServer を使わない。IMP-162）。
 		{"index.html", "/index.html", http.StatusOK},
+		// ケース 2
 		{"CSS", "/css/tokens.css", http.StatusOK},
 		{"JS", "/js/main.js", http.StatusOK},
+		// ケース 3
 		{"存在しない資産", "/nope.js", http.StatusNotFound},
 		{"存在しないディレクトリ", "/nope/x.css", http.StatusNotFound},
 	}
@@ -328,7 +334,7 @@ func TestServeEmbedded(t *testing.T) {
 		})
 	}
 
-	// Content-Type を mime.TypeByExtension に任せると、Windows では
+	// ケース 4: Content-Type を mime.TypeByExtension に任せると、Windows では
 	// レジストリ次第で .js が text/plain になる環境がある。CSS と JS の
 	// 種別を誤ると画面が壊れるため、明示した値を固定する。
 	t.Run("Content-Type", func(t *testing.T) {
@@ -345,6 +351,7 @@ func TestServeEmbedded(t *testing.T) {
 		}
 	})
 
+	// ケース 5
 	t.Run("ルートは index.html を返す", func(t *testing.T) {
 		res := get(t, h, "/")
 		if res.StatusCode != http.StatusOK {

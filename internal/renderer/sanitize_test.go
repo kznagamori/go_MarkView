@@ -194,9 +194,12 @@ func TestRender_Sanitize_Keeps(t *testing.T) {
 			contains: []string{`href="./other.md"`, `href="#sec"`, `href="https://example.com"`, `href="mailto:x@example.com"`},
 		},
 		{
-			name:     "内部アセットサーバのパス",
+			// 生 HTML の img の属性を落とさない。**src の値は見ない**——書き手が書いた /__local/ は、
+			// 絶対パスとしてもう一度書き換わる（UT-210 のケース 15。4.105.0。BUG-033）。4.104.0 までは
+			// src="/__local/a.png" がそのまま残ることを見ており、ケース 15 と食い違っていた。
+			name:     "生 HTML の img の属性",
 			in:       `<img src="/__local/a.png" alt="a" width="10" height="20">`,
-			contains: []string{`src="/__local/a.png"`, `alt="a"`, `width="10"`, `height="20"`},
+			contains: []string{`src="/__local/`, `alt="a"`, `width="10"`, `height="20"`},
 		},
 		{
 			name:     "data:image/png",

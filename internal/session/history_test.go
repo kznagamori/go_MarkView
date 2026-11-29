@@ -258,9 +258,10 @@ func TestHistory_Anchor(t *testing.T) {
 }
 
 // TestDisplayPath は表示用パスの算出を検証する
-// （UT-805。根拠: UI-060, FR-052 / IMP-025）。
+// （UT-805 のケース 1〜4・6・8・9。根拠: UI-060, FR-052, FR-036 / IMP-025, IMP-191）。
 //
-// 比較はスラッシュ区切りに揃える。区切り文字の違いを持ち込まないため（UT-035）。
+// 比較はスラッシュ区切りに揃える。区切り文字の違いを持ち込まないため（UT-035）。**区切り文字そのものは
+// ケース 7（TestDisplayPath_Separator）が OS ごとのリテラルで見る。**
 func TestDisplayPath(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -286,9 +287,17 @@ func TestDisplayPath(t *testing.T) {
 		// UT-805 ケース 6: 名前の頭が同じ兄弟（文字列の前方一致で相対パスにしない。4.78.0）
 		{"名前の頭が同じ兄弟", "/r", "/r2/a.md", "/r2/a.md", true},
 
+		// UT-805 ケース 8: ディレクトリと、末尾に区切り文字のある入力。末尾に区切り文字を付けない
+		// （FR-036 の Copy relative path。4.102.0）。
+		{"8 ディレクトリ", "/r", "/r/docs", "docs", false},
+		{"8 末尾に区切り文字のある入力", "/r", "/r/docs/", "docs", false},
+
+		// UT-805 ケース 9: ツリールートそのもの。**ツリーのパスのコピーには、この入力は来ない**
+		// （IMP-196 が allowRoot を偽にした検査で拒む。UT-308 のケース 5）。
+		{"9 ルートそのもの", "/r", "/r", ".", false},
+
 		// UT-090 に従って追加
 		{"冗長な区切り", "/r/", "/r/./docs/a.md", "docs/a.md", false},
-		{"ルートそのもの", "/r", "/r", ".", false},
 	}
 
 	for _, tt := range tests {
@@ -325,5 +334,27 @@ func TestDisplayPath_CaseInsensitiveRoot(t *testing.T) {
 
 	if !outside {
 		t.Error("Linux では別のディレクトリとして扱うはず")
+	}
+}
+
+// TestDisplayPath_Separator は、相対パスの区切り文字が OS のものであることを検証する
+// （UT-805 ケース 7。根拠: FR-036 / IMP-025, IMP-191。4.102.0）。
+//
+// **ケース 7 は、ツリーのパスのコピー（FR-036 の Copy relative path）のために足した。** それまでのテストは
+// 結果を / にそろえてから比べており、**区切り文字を / に変える実装も通った。** コピーしたパスは利用者が
+// そのまま貼り付けて使う。**期待値は OS ごとのリテラルで書く**（UT-031）——filepath.Join で作ると、
+// 区切り文字の誤りが両側で消える。Linux の側は CI で走る。
+func TestDisplayPath_Separator(t *testing.T) {
+	want := "docs/sub/a.md"
+	if runtime.GOOS == "windows" {
+		want = `docs\sub\a.md`
+	}
+
+	got, outside := DisplayPath("/r", "/r/docs/sub/a.md")
+	if got != want {
+		t.Errorf("DisplayPath = %q, want %q（OS の区切り文字のまま返す）", got, want)
+	}
+	if outside {
+		t.Error("ツリー外の判定 = true, want false")
 	}
 }

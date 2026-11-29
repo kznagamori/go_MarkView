@@ -25,6 +25,11 @@ func noSizeImg() imageInfo {
 	return imageInfo{Alt: noSizeImageAlt, Complete: true, NaturalWidth: 0}
 }
 
+// rawImg は生 HTML の <img> に相対パスで書いた読める画像 1 枚ぶんの結果を作る（UT-811 のケース 12・13。BUG-033）。
+func rawImg() imageInfo {
+	return imageInfo{Alt: rawHTMLImageAlt, Complete: true, NaturalWidth: 1600}
+}
+
 // brokenSpan は置き換え後の要素 1 つぶんの結果を作る。
 func brokenSpan(text string) brokenInfo {
 	return brokenInfo{TagName: "SPAN", ClassName: "img-broken", Text: text}
@@ -32,12 +37,12 @@ func brokenSpan(text string) brokenInfo {
 
 // fixedImages は BUG-008 を修正したあとに期待される状態を作る。
 //
-// 読める画像が 2 枚（1 枚は固有の大きさを持たない SVG）残り、失敗した 2 枚は span へ置き換わっている。
+// 読める画像が 3 枚（1 枚は固有の大きさを持たない SVG、1 枚は生 HTML の img）残り、失敗した 2 枚は span へ置き換わっている。
 // 片方は代替テキストを持ち、もう片方は空である（UT-811 のケース 1）。
 func fixedImages() imageReport {
 	return imageReport{
 		Imported: true,
-		Imgs:     []imageInfo{okImg(), noSizeImg()},
+		Imgs:     []imageInfo{okImg(), noSizeImg(), rawImg()},
 		Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
 	}
 }
@@ -57,7 +62,7 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "代替テキストが空の画像だけでも合格する（過検出の検査）",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{okImg(), noSizeImg()},
+				Imgs:     []imageInfo{okImg(), noSizeImg(), rawImg()},
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
 			},
 		},
@@ -67,7 +72,7 @@ func TestCheckBrokenImages(t *testing.T) {
 				Imported: true,
 				Legacy:   2,
 				Imgs: []imageInfo{
-					okImg(), noSizeImg(),
+					okImg(), noSizeImg(), rawImg(),
 					{Alt: brokenImageAlt, ClassName: "is-broken", Complete: true},
 					{Alt: "", ClassName: "is-broken", Complete: true},
 				},
@@ -78,7 +83,7 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "枠はできたが代替テキストを描いていないと落ちる",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{okImg(), noSizeImg()},
+				Imgs:     []imageInfo{okImg(), noSizeImg(), rawImg()},
 				Broken:   []brokenInfo{brokenSpan(""), brokenSpan("")},
 			},
 			want: []string{"が本文として読めない"},
@@ -87,17 +92,17 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "正常な画像まで置き換えると落ちる（過検出）",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{noSizeImg()},
+				Imgs:     []imageInfo{noSizeImg(), rawImg()},
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan(""), brokenSpan(okImageAlt)},
 			},
-			want: []string{".img-broken が 3 個", "読める画像が 1 枚"},
+			want: []string{".img-broken が 3 個", "読める画像が 2 枚"},
 		},
 		{
 			// UT-811 ケース 6: 固有の大きさを持つ読めるはずの画像（sample.png）の naturalWidth が 0
 			name: "読めるはずの画像が読めていないと落ちる",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{{Alt: okImageAlt, Complete: true, NaturalWidth: 0}, noSizeImg()},
+				Imgs:     []imageInfo{{Alt: okImageAlt, Complete: true, NaturalWidth: 0}, noSizeImg(), rawImg()},
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
 			},
 			want: []string{"読めるはずの画像が読めていない"},
@@ -106,7 +111,7 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "span 以外の要素にすると落ちる",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{okImg(), noSizeImg()},
+				Imgs:     []imageInfo{okImg(), noSizeImg(), rawImg()},
 				Broken: []brokenInfo{
 					{TagName: "DIV", ClassName: "img-broken", Text: brokenImageAlt},
 					brokenSpan(""),
@@ -119,7 +124,7 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "固有の大きさを持たない SVG の naturalWidth が 0 でも合格する",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{okImg(), {Alt: noSizeImageAlt, Complete: true, NaturalWidth: 0}},
+				Imgs:     []imageInfo{okImg(), {Alt: noSizeImageAlt, Complete: true, NaturalWidth: 0}, rawImg()},
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
 			},
 		},
@@ -128,10 +133,32 @@ func TestCheckBrokenImages(t *testing.T) {
 			name: "固有の大きさを持たない SVG を置き換えると落ちる",
 			images: imageReport{
 				Imported: true,
-				Imgs:     []imageInfo{okImg()},
+				Imgs:     []imageInfo{okImg(), rawImg()},
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan(""), brokenSpan(noSizeImageAlt)},
 			},
-			want: []string{"固有の大きさを持たない SVG が .img-broken に置き換えられた", "読める画像が 1 枚"},
+			want: []string{"固有の大きさを持たない SVG が .img-broken に置き換えられた", "読める画像が 2 枚"},
+		},
+		{
+			// UT-811 ケース 12: 生 HTML の img の相対パスを書き換えない実装（v1.0.0〜v1.2.0-rc.2。4.106.0。BUG-033）。
+			// src がページの URL として解かれて 404 になり、.img-broken に置き換わる。
+			name: "生 HTML の img の画像が置き換えられると落ちる",
+			images: imageReport{
+				Imported: true,
+				Imgs:     []imageInfo{okImg(), noSizeImg()},
+				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan(""), brokenSpan(rawHTMLImageAlt)},
+			},
+			want: []string{"生 HTML の img が .img-broken に置き換えられた", ".img-broken が 3 個", "読める画像が 2 枚"},
+		},
+		{
+			// UT-811 ケース 13: 生 HTML の img が img のまま残っても、読めていなければ落ちる（4.106.0。BUG-033）。
+			// **大きさを持つ画像であり、naturalWidth で判定する**（大きさを持たない SVG のケース 10 とは違う）。
+			name: "生 HTML の img の画像が読めていないと落ちる",
+			images: imageReport{
+				Imported: true,
+				Imgs:     []imageInfo{okImg(), noSizeImg(), {Alt: rawHTMLImageAlt, Complete: true, NaturalWidth: 0}},
+				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
+			},
+			want: []string{"読めるはずの画像が読めていない", rawHTMLImageAlt},
 		},
 		{
 			name:   "viewer.js を読めないときは、それだけを報告する",
