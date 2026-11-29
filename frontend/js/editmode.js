@@ -148,7 +148,15 @@ function render() {
   $("viewer-frame").classList.toggle("is-editing", on);
   $("editmode-badge").hidden = !on;
   // ツールバーの修飾の群は編集モードの間だけ出す（UI-020, IMP-265, IMP-202）。押せるかは選択で決まる
-  $("tb-format").hidden = !on;
+  const group = $("tb-format");
+  // **隠す前に、群の中のフォーカスを移す**（IMP-260, IMP-202。BUG-036）。hidden の要素に残ると body へ落ち、Tab の
+  // 起点と PageUp / PageDown が失われる（BUG-007 と同じ症状）。移し先は「編集モード」のボタン（disabled は上で決めた）、
+  // 押せなければ（状態画面・削除・編集できない文書の再描画で終えたとき）本文ペイン。終える経路はすべてここを通る
+  if (!on && group.contains(document.activeElement)) {
+    if (button.disabled) deps.focusViewer();
+    else button.focus({ preventScroll: true });
+  }
+  group.hidden = !on;
   updateFormatButtons();
   if (on) measureScrollbar();
 
