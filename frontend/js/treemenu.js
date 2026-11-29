@@ -37,6 +37,9 @@ export function initTreeMenu(given) {
 // treeMenuItems は右クリックした所（li.tree-item か #tree-root-name）の項目を返す（IMP-270 の表）。
 // 要素は { action, label, enabled, ready } か、区切りの null。ready があれば、メニューを出した後に呼び、真が
 // 返ったら使える状態にする（Set parent as tree root。**右クリックメニューの Paste の可否と同じ形**。IMP-249）。
+//
+// パスの項目は 2 つ（FR-036。4.100.0）。区切り線は 2 つのパスの項目の前に 1 本だけ置く（UI-032）。
+// **ツリールートの名前の行には Copy relative path を出さない**（ツリールートからの相対パスは空になる。UI-032）。
 export function treeMenuItems(place) {
   if (place.id === "tree-root-name") {
     return [
@@ -44,12 +47,14 @@ export function treeMenuItems(place) {
       // 根かどうかをフロントエンドでパスから判断しない。使えない状態で出し、Go に聞く（IMP-310）
       { ...item("treeParentRoot", S.menuSetParentRoot, false), ready: () => deps.api.canSetTreeRootUp() },
       null,
-      item("treeCopyPath", S.menuCopyPath),
+      item("treeCopyAbsolute", S.menuCopyAbsolutePath),
     ];
   }
 
+  const copies = [null, item("treeCopyAbsolute", S.menuCopyAbsolutePath), item("treeCopyRelative", S.menuCopyRelativePath)];
+
   if (place.dataset.dir === "true") {
-    return [item("treeFileManager", S.menuOpenInFileManager), item("treeSetRoot", S.menuSetTreeRoot), null, item("treeCopyPath", S.menuCopyPath)];
+    return [item("treeFileManager", S.menuOpenInFileManager), item("treeSetRoot", S.menuSetTreeRoot), ...copies];
   }
 
   return [
@@ -57,8 +62,7 @@ export function treeMenuItems(place) {
     // 画像ファイルはエディタで開かない（FR-036。種類は TreeNodeDTO.kind を写した data-kind）
     item("treeEditor", S.menuOpenInEditor, place.dataset.kind !== "image"),
     item("treeContaining", S.menuOpenContaining),
-    null,
-    item("treeCopyPath", S.menuCopyPath),
+    ...copies,
   ];
 }
 
@@ -88,14 +92,19 @@ export async function runTreeAction(action, place) {
       // パスを渡さない。ツリールートの親は Go 側が求める（FR-036）
       await apply(deps.api.setTreeRootUp());
       return;
-    case "treeCopyPath":
+    case "treeCopyAbsolute":
       await apply(deps.api.copyTreePath(path));
+      return;
+    case "treeCopyRelative":
+      // 相対パスはフロントエンドで求めない。項目のパスをそのまま渡し、Go 側が検査して相対化する（IMP-270）
+      await apply(deps.api.copyTreeRelativePath(path));
       return;
     default:
   }
 }
 
-// apply は TreeActionDTO（IMP-317）を反映する。失敗はステータス領域へ（Copy path の成功は知らせない。UI-060）。
+// apply は TreeActionDTO（IMP-317）を反映する。失敗はステータス領域へ（Copy absolute path と Copy relative path の
+// 成功は知らせない。UI-060）。
 // root が空でなければツリールートが変わった——読み直しとステータス領域のパスの差し替えは main.js が行う。
 async function apply(pending) {
   const dto = await pending;

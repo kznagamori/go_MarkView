@@ -170,9 +170,16 @@ export function openContainingFolder(path) {
   return App.OpenContainingFolder(path);
 }
 
-// copyTreePath はパスをクリップボードへ書く。成功は知らせない。
+// copyTreePath は絶対パスをクリップボードへ書く（Copy absolute path）。成功は知らせない。
 export function copyTreePath(path) {
   return App.CopyTreePath(path);
+}
+
+// copyTreeRelativePath はツリールートからの相対パスをクリップボードへ書く（Copy relative path。FR-036）。
+// 成功は知らせない。**相対パスはフロントエンドで求めない**——ステータス領域と同じ算出にするため、
+// Go 側（session.DisplayPath）に任せる（IMP-270, IMP-300 の 2）。
+export function copyTreeRelativePath(path) {
+  return App.CopyTreeRelativePath(path);
 }
 
 // --- 記録と設定 -------------------------------------------------------------

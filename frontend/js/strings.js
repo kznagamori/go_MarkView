@@ -65,7 +65,9 @@ export const S = {
   menuOpenInFileManager: "Open in file manager",
   menuSetTreeRoot: "Set as tree root",
   menuSetParentRoot: "Set parent as tree root",
-  menuCopyPath: "Copy path",
+  // パスの項目は絶対パスと相対パスの 2 つ（FR-036, UI-032。4.101.0）。どちらのパスかを項目名で分かるようにする
+  menuCopyAbsolutePath: "Copy absolute path",
+  menuCopyRelativePath: "Copy relative path",
 
   // 図のファイル（FR-025, FR-026。4.75.0）。図が 1 つも無いとき、noDiagrams を見てフロントエンドが出す
   noDiagrams: "No diagrams found.",
