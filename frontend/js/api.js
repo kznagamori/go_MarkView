@@ -196,6 +196,13 @@ export function updateConfig(patch) {
   return App.UpdateConfig(patch);
 }
 
+// noteWindowSize は Go 側に、いまのウィンドウの大きさを控えさせる（BUG-032。IMP-194, IMP-246, IMP-310）。
+// **値は渡さない**（大きさと、最大化・最小化しているかは Go 側が Wails のランタイムから読む。IMP-300 の 2）。
+// ディスクへは書かず、保存も予約しない（UI-114 の例外）。
+export function noteWindowSize() {
+  return App.NoteWindowSize();
+}
+
 // quit はアプリケーションを終了する（UI-090）。
 //
 // Ctrl+Q の受け口。Alt+F4 と閉じるボタンは OS 側で処理されるため、

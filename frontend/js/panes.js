@@ -9,6 +9,7 @@
 // ここを 1 つの変数にまとめると、ウィンドウを広げても戻らなくなり、
 // 設定にも誤った値が保存される。
 
+import { noteWindowSize } from "./api.js";
 import { state, saveConfig } from "./state.js";
 import { syncActive } from "./outline.js";
 import { S } from "./strings.js";
@@ -21,8 +22,13 @@ const CONTENT_MIN = 240;
 const PANE_MIN = 160;
 const PANE_MAX_RATIO = 0.4;
 
+// ウィンドウの大きさを Go 側に控えさせる間隔（IMP-246 の目安。BUG-032）。
+const NOTE_INTERVAL_MS = 200;
+
 let outlineSuppressed = false;
 let responsiveFrame = 0;
+let noteTimer = 0;
+let notePending = false;
 
 // initPanes はペインの見出しの文字を入れ、リサイザとウィンドウ幅の追随を配線する（IMP-211）。
 export function initPanes() {
@@ -36,6 +42,8 @@ export function initPanes() {
 
   // resize は連続して発火するため 1 フレームにまとめる（NFR-012）。
   window.addEventListener("resize", scheduleResponsive);
+  // 同じ resize で、Go 側にウィンドウの大きさを控えさせる（IMP-246, IMP-194。BUG-032）
+  window.addEventListener("resize", scheduleNoteWindowSize);
 
   // 起動直後の幅でも判定する。狭いウィンドウで開き直した場合に効く。
   if (applyResponsive()) refresh();
@@ -133,6 +141,29 @@ function scheduleResponsive() {
       refresh();
     });
   });
+}
+
+// scheduleNoteWindowSize は api.noteWindowSize() を間引いて呼ぶ（IMP-246。BUG-032）。
+//
+// 最初の resize ですぐ呼び、その後は NOTE_INTERVAL_MS に 1 回とし、**間に届いた resize があれば、間隔の終わりに
+// もう 1 回呼ぶ**——連続するリサイズの最後に必ず 1 回呼ぶ。大きさを変えてすぐ最大化しても、最大化の前の大きさを
+// 取りこぼさない（最大化した後の呼び出しは Go 側が控えない。IMP-194）。
+// **値は渡さない**（大きさは Go 側が Wails のランタイムから読む。innerWidth はウィンドウの外枠を含まない。IMP-300 の 2）。
+// requestAnimationFrame を使わない——最小化している間は呼ばれない（最小化を解いたときの resize で呼ぶ）。
+function scheduleNoteWindowSize() {
+  if (noteTimer) {
+    notePending = true;
+    return;
+  }
+
+  // 失敗しても何もしない（戻り値に失敗の欄が無い。13 章の回復の決まり）
+  noteWindowSize().catch(() => {});
+  noteTimer = setTimeout(() => {
+    noteTimer = 0;
+    if (!notePending) return;
+    notePending = false;
+    scheduleNoteWindowSize();
+  }, NOTE_INTERVAL_MS);
 }
 
 // refresh は状態を DOM へ書き出す。**表示に関わる変更は必ずここを通す。**
