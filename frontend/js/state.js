@@ -68,6 +68,16 @@ export function configPatch() {
 let sending = Promise.resolve();
 let queued = false;
 
+// このウィンドウでは設定を保存しないか（GetInitialState のゼロ値。IMP-211。4.105.0）。Go に写しの無い保存しない値は
+// state に足さない（IMP-210）ため、このモジュールの変数に持つ。
+let saveDisabled = false;
+
+// disableConfigSave は、このウィンドウでの設定の保存を止める（IMP-211）。GetInitialState がパニックを回復して
+// ゼロ値を返したとき、boot が 1 度だけ呼ぶ。**戻す手段は持たない**（そのウィンドウを閉じるまで保存しない）。
+export function disableConfigSave() {
+  saveDisabled = true;
+}
+
 // saveConfig は現在の状態を Go 側へ通知する（UI-114, IMP-310）。
 //
 // **api.updateConfig を直接呼ばず、必ずここを通す。**
@@ -80,6 +90,9 @@ let queued = false;
 // 送信待ちが既にあるときは新たに積まない。ConfigDTO は差分ではなく状態の
 // 全体であり、待っている 1 つが送信時点の最新を読めば足りる。
 export function saveConfig() {
+  // ゼロ値で起動したウィンドウでは UpdateConfig を送らず、解決した Promise を返す（IMP-211）。初期値で進めていても、
+  // 送れば保存してある設定が既定値で上書きされる（config.SaveChanges は起動時に読んだ値と違う項目を書く。IMP-151）
+  if (saveDisabled) return Promise.resolve();
   if (queued) return sending;
 
   queued = true;

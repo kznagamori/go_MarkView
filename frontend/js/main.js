@@ -7,7 +7,7 @@
 // ここは起動・Go からのイベントの購読・ショートカットとダイアログの配線だけにする。
 
 import * as api from "./api.js";
-import { state } from "./state.js";
+import { disableConfigSave, state } from "./state.js";
 import { S } from "./strings.js";
 import { initToolbar, applyHistory } from "./toolbar.js";
 import { initTooltip } from "./tooltip.js";
@@ -152,18 +152,28 @@ function isDialogOpen() {
 // boot は起動時の 1 回だけ実行する（IMP-211）。
 async function boot() {
   const init = await api.getInitialState();
+  // GetInitialState がパニックを回復してゼロ値を返したか（IMP-211。4.105.0）。往路の config.theme は必ず light / dark
+  // （解決済み。IMP-303）であり、空文字はゼロ値でしか届かない。**ゼロ値の設定を当てず**（アウトラインもツリーも
+  // 隠れ、フィルターの Diagrams も外れる）、state の初期値（UI-110 の既定値と同じ）で進め、**このウィンドウでは
+  // 設定を保存しない**（送れば保存してある設定を既定値で上書きする）。NoteWindowSize は呼んでよい（値を渡さず、
+  // ディスクへも書かない。大きさは Go 側が読む。IMP-194）
+  const zero = !init.config.theme;
+  if (zero) disableConfigSave();
 
   // テーマの適用を最優先で行い、既定色から切り替わるちらつきを防ぐ（UI-105）。
-  applyTheme(init.config.theme);
+  applyTheme(zero ? state.theme : init.config.theme);
 
   // 倍率は復元しない。常に 100 % から始まる（UI-111, UI-115, IMP-242）。
   // state.zoom の初期値が 100 であり、--zoom も未設定時は 100 として効く
   // （DSP-021）ため、起動時に適用する処理は要らない。
-  applyPanes(init.config);
+  // ゼロ値なら state の初期値をそのまま画面へ書き出す（applyPanes は渡した値を state へ写してから描く）
+  applyPanes(zero ? state : init.config);
   // ツリーのフィルター（FR-037。IMP-211。4.76.0）。**写さないと、最初の saveConfig が既定値を送って保存値を
   // 上書きする**（Go 側の ReadDir は保存値で絞っており、枚のチェックボックスとツリーの中身も食い違う）
-  state.treeShowDiagrams = init.config.treeShowDiagrams;
-  state.treeShowImages = init.config.treeShowImages;
+  if (!zero) {
+    state.treeShowDiagrams = init.config.treeShowDiagrams;
+    state.treeShowImages = init.config.treeShowImages;
+  }
 
   initToolbar({
     onBack: () => goBack(),
