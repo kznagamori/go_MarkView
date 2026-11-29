@@ -56,6 +56,12 @@ func (a *App) OpenFromTree(path string) (res OpenResultDTO) {
 // 失敗は Go の error として返し、**ErrMissing の文言は File not found: <path>**、ほかの失敗は
 // Cannot access: <path> とする（フロントエンドはそのままステータスに出し、展開しない。4.76.0）。
 // 表示する種類は App.cfg のツリーのフィルターから作る（IMP-134）。
+//
+// **ErrNotInTree（ツリーに出していないパス）は失敗にせず、空の一覧と nil を返す**（何もしない。
+// 4.105.0。BUG-040）——error で返すと、フロントエンドがその文言をそのままステータスに出し、Go の
+// 内部の文言（...: path is not shown in the tree）が見える。展開の途中でツリールートが変わったとき
+// などの競合でだけ起きる。**この枝を下の枝とまとめない**——newTreeCheckErrorDTO は ErrNotInTree に
+// nil を返す。
 func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
 	defer recoverBind(&err)
 
@@ -69,7 +75,7 @@ func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
 	checked, err := a.checkTree(path, filetree.WantDir, true)
 	switch {
 	case errors.Is(err, filetree.ErrNotInTree):
-		return []TreeNodeDTO{}, err
+		return []TreeNodeDTO{}, nil
 	case err != nil:
 		return []TreeNodeDTO{}, errors.New(newTreeCheckErrorDTO(path, err).Message)
 	}
