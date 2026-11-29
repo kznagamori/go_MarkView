@@ -179,13 +179,19 @@ export function clearMedia() {
 
 // naturalSize は対象の本来の大きさ（論理ピクセル。{ width, height }）を返す（IMP-228, IMP-253）。
 //
-// img は naturalWidth / naturalHeight。**0（固有の大きさを持たない SVG）なら本文で描いている大きさ**とする
-// （4.76.0。0 のままだと画像ファイルの拡大画面で中身の大きさが 0 になる。DSP-173）。svg は width / height 属性が
+// img は naturalWidth / naturalHeight。**固有の大きさを持たない画像（width / height の無い SVG）なら本文で描いている
+// 大きさ**とする（4.76.0。0 のままだと画像ファイルの拡大画面で中身の大きさが 0 になる。DSP-173）。**見分けは
+// classifyImage の is-fluid と同じ**（naturalWidth が 0 か、器の中で幅 0 に縮んだもの。器の印を見る）——naturalWidth
+// が 0 かだけで決めると、Chromium（W1）は 300 を返し、拡大画面の 1:1 と Fit の基準が 300 × 150 になる（BUG-038。
+// 4.105.0）。拡大画面は本文から外す前に測る（器の中にある。expand.js の moveIn）。is-fluid を決めずに残した画像
+// （閉じた <details> の中）は naturalWidth のまま。svg は width / height 属性が
 // px の数値ならその値、そうでなければ viewBox の幅と高さ（Mermaid は `width="100%"` と `max-width`、PlantUML は
 // 数値を出す）。**getBBox を使わない**——描画の内容の外接矩形であり、図の大きさではない。
 export function naturalSize(target) {
   if (target instanceof HTMLImageElement) {
-    if (target.naturalWidth > 0) return { width: target.naturalWidth, height: target.naturalHeight };
+    const outer = target.closest(".media-image");
+    const fluid = outer !== null && outer.classList.contains("is-fluid");
+    if (target.naturalWidth > 0 && !fluid) return { width: target.naturalWidth, height: target.naturalHeight };
     const rect = target.getBoundingClientRect();
     return { width: rect.width, height: rect.height };
   }
