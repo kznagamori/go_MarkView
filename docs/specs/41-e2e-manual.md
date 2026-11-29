@@ -39,9 +39,12 @@ python docs/tests/gen_manual_test_xlsx.py --version v1.0.0-rc.1
 
 - スクリプトは**グループの節**（`## 41.n Gn 名称` の見出しを持つ節）の箇条書きを読み取る。**節と項目の書式を変えると生成が壊れる**ため、既存のケースと同じ形（`### E2E-nnn: 概要` と `- **環境**:` 以下の項目）を守る。
 - **`手順` と `確認内容` は、どちらも番号付きリスト（`1.` `2.` …）で書く。** 記録用 Excel にも同じ番号で出る。**不具合を指摘するときに「確認内容 3 が NG」と番号で言えるようにするため**であり、文言を引き写す手間と写し間違いをなくす。1 つのケースの中に OK と NG が混在したとき、どれが NG だったかを短く正確に残せる。
+- **番号付きの項目は、`- **手順**:` / `- **確認内容**:` の行の下に、空白で字下げして書く**（`  1. …`）。**字下げしない `1.` の行は読み取られない**（4.104.0 で書き足した）。
 - **1 項目が長くなっても、途中で改行して 2 行に分けない。** 行の頭が `1.` で始まらない行は読み取られず、**その項目が途中で切れたまま Excel に入る。**
 - **ケースの中の引用（`> [!NOTE]` / `> [!IMPORTANT]` など）は、記録用 Excel に入らない**（生成スクリプトは `>` で始まる行を読まない）。**判定の条件（NG とする条件・「対象外」とする条件）は、必ず番号付きの確認内容に書く**——引用にだけ書くと、Excel を見て実施する人に届かない（4.80.0）。
 - **Excel には、太字（`**`）とコード（`` ` ``）の記号を落として入れる。ただしコードスパンの中は書かれたとおりに残す**（4.65.0）。利用者が入力する記法そのもの（E2E-384 の `` `**fresh**` ``）は、コードスパンで書けば Excel にも `**fresh**` と出る。**4.64.0 までの生成スクリプトは先に太字を落としており、`fresh` になっていた。** 太字の範囲がコードスパンを含んでいてもよい。
+- **ケースの見出し（`### E2E-nnn: 名称`）の名称は Excel に入らない**——「テストケース一覧」節との照合にだけ使う。Excel の「テスト概要」に入るのは `- **概要**:` の項目である（4.104.0 で書き分けた）。
+- **「表紙」と「環境定義」のシートは、41 章から生成せず、スクリプトに手で書いてある**（4.104.0 で書き足した）。**E2E-201〜E2E-204 を改めたら、同じ変更でスクリプトの文言も直す**——直し忘れると、実施者が読む Excel が本文書と違うことを言う（4.81.0 で E2E-203 を改めたとき、環境定義シートの優先度の意味を直し忘れた。4.104.0 の横断レビューで見つけ、スクリプトの修正は実装の段階で行う）。
 - スクリプトは、抽出したケースが**「テストケース一覧」節**の一覧と**一致することを自身で検査**し、食い違えばファイルを作らずにエラーで終了する。片方だけを直したまま気づかない状態にならないようにするためである。
 - **スクリプトは節番号を当てにしない。** グループの節は見出しの `Gn` で、一覧は見出しの文言「テストケース一覧」で探す。グループを増やすと後続の節番号がずれるためであり、**番号で探すと、ケースを 1 つ足しただけで生成が止まる。**
 
@@ -49,8 +52,8 @@ python docs/tests/gen_manual_test_xlsx.py --version v1.0.0-rc.1
 
 | 契機 | 実施範囲 |
 | --- | --- |
-| **プレリリースの初回検証**（`rc.1`） | **全ケース**を、各ケースの環境欄に挙げた環境で実施する（環境欄に W1 を含むものは W1 で、L1 を含むものは L1 で。L1 だけのケースもある。WA / LA は下の行） |
-| **2 回目以降のプレリリース**（`rc.2` 以降） | 前回 NG だったケースと、修正が影響するテストグループ。それ以外は前回の結果を引き継ぐ |
+| **その版で最初に手動テストを行う rc**（多くは `rc.1`。手動テストを行わずに作り直した rc があれば、その次の rc。v1.2.0 は rc.1 / rc.2 で行わなかったため rc.3。4.104.0） | **全ケース**を、各ケースの環境欄に挙げた環境で実施する（環境欄に W1 を含むものは W1 で、L1 を含むものは L1 で。L1 だけのケースもある。WA / LA は下の行） |
+| **それ以降の rc**（前の rc で手動テストを行ったもの） | 前回 NG だったケースと、修正が影響するテストグループ。それ以外は前回の結果を引き継ぐ |
 | arm64 環境が入手できたとき | 環境欄に WA / LA を含むケース |
 
 - 手動テストは**ビルドされた成果物を必要とする**ため、PR 単位の検証（BR-052）では実施しない（E2E-002, E2E-011）。PR で行うのは自動の検査だけである。
@@ -118,9 +121,10 @@ flowchart TD
     D --> D2["git fetch --tags --force<br/>タグが動いていれば作業ブランチへ取り込む"]
     D2 --> E["成果物をダウンロードし<br/>手動テストを実施（Excel に記録）"]
     E -->|NG あり| F2["修正して rc.2 を打つ"]
-    E -->|全て OK| G0["記録をコミットし<br/>rc タグとの差が記録だけか確かめる"]
+    E -->|全て OK| G0["記録を作業ブランチにコミットする"]
     G0 --> G1["作業ブランチを main へ<br/>PR でマージする"]
-    G1 --> G["マージしたコミットに本タグを打つ<br/>git tag v1.0.0"]
+    G1 --> G2["マージしたコミットと rc タグの差が<br/>記録だけか確かめる"]
+    G2 --> G["マージしたコミットに本タグを打つ<br/>git tag v1.0.0"]
     G --> H["CI: 本リリースを作成<br/>vendor は rc で確定した版のまま"]
     F1 --> C
     F2 --> C
@@ -131,7 +135,7 @@ flowchart TD
 | 1 | **打つ前に、3 つの対応表（90.3 / 31.10 / 40.5）に `TBD` が残っていないことを確かめる**（E2E-031, 90.6.5。4.81.0 で書き足した）。プレリリースタグ（`v<version>-rc.<n>`、BR-080）を**作業ブランチ（`develop/work`）の先端に**打って push する（**4.96.0 で利用者の手順に合わせた**。4.95.0 までは `main` の先端に打つとしていた）。**CI が資産を更新すると、そのコミットはどのブランチにも push されず、タグの側にだけ残る**——CI が資産の更新を push するのは `main` の先端がタグと一致するときだけである（BR-043, BR-050）。手順 2 で必ず取り込む |
 | 2 | CI の自動テスト（40 章）がすべて通ることを確認する。失敗した場合はここで止め、修正して次の rc を打つ。**通ったら `git fetch --tags --force` を実行し、CI がタグを新しいコミットへ付け替えたかを確かめる**（BR-043 の手順 7）。付け替えていれば、**そのコミットを作業ブランチへ fast-forward で取り込む**（取り込まないまま進むと、rc で検証していない資産で本リリースが作られる。`main` へは手順 6 の PR で入る） |
 | 3 | GitHub Releases のプレリリースから、検証する環境向けの成果物をダウンロードする。あわせて**リリースノートの「変更点」が BR-051 の基準どおりか**を見る（rc なら直前のタグから、本タグなら直前の本リリースから。**全履歴が並んでいたら基準の選択が壊れている**）|
-| 4 | `python docs/tests/gen_manual_test_xlsx.py --version <rc タグ>` で記録用 Excel を生成し、実施範囲（E2E-201）のケースを実施して結果を記入する |
+| 4 | **リポジトリを rc のタグ（CI が付け替えた後のもの。手順 2 で作業ブランチを早送りした先端と同じコミット）にしてから**、`python docs/tests/gen_manual_test_xlsx.py --version <rc タグ>` で記録用 Excel を生成し、検証用データ（`go run ./scripts/gentestdata` など。Go が要る）を用意して、実施範囲（E2E-201）のケースを実施し結果を記入する。**rc の後に作業ブランチで本文書や検証用データを変えたら、そのまま実施を続けない**——配布物と違う手順で確かめることになる。変えたら rc を作り直す（E2E-201。4.104.0。利用者の判断） |
 | 5 | NG があれば修正し、次の rc を打って 2 へ戻る。NG を残したまま先へ進まない |
 | 6 | 全ケースが OK（または理由のある「対象外」）になったら、記入済みの Excel を作業ブランチの `docs/tests/results/` にコミットし、**作業ブランチを `main` へ PR でマージする**（4.96.0）。**マージしたコミットで `git diff --name-only <rc タグ> HEAD` がその記録ファイル 1 つだけを返すことを確かめてから**、そのコミットに本タグを打つ。他のファイルが出たら本タグを打たず、rc を作り直す（BR-080） |
 | 7 | 本リリースの成果物が、検証した rc と同じ内容から作られていることを確認する（下記） |
@@ -158,6 +162,10 @@ flowchart TD
 | リポジトリの外 | 配布物の展開先・OS の一時ディレクトリ（`%TEMP%\MarkView` など）・GitHub の URL は、そのまま書く |
 | 生成するファイル | `go run ./scripts/gentestdata`（`-edit`）が作るものも `testdata/e2e/generated/…` の形で書く（E2E-012） |
 
+- **ファイルツリーの項目は、上の表の「パス」の行のとおり、全体のパスで書く**（括弧で補わない）。ツリーの項目は手順で指す対象であり、画面に出る名前（その末尾の部分）は全体のパスから分かる（4.104.0 で書き分けた）。
+- **OS で変わる画面の文字は、W1 と L1 を書き分ける**（4.104.0）。ステータス領域の相対パスとコピーした相対パスは OS の区切り文字で出る（`session.DisplayPath`。FR-036, UI-060）——W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`。片方だけを書くと、もう片方の環境で NG と読まれる。
+- **リポジトリの外のファイルの名前は、何のファイルかを括弧で補う**（例: 「`README.md - MarkView`（配布物の展開先の `README.md`）」。4.104.0）。
+- **画面に出る名前は、画面のとおりに書き、どのファイルかを括弧でリポジトリのルートからのパスで補う**（4.103.0。利用者の指示）。ウィンドウタイトル（`design.md - MarkView`）・エディタ選択ウィンドウの見出しの下のファイル名・ツリールートの名前の行・代替テキスト・メッセージに含まれる名前・ステータス領域の左の相対パス（ツリールートからの相対パスで出る）が当たる。例: 「タイトルが `design.md - MarkView`（`testdata/e2e/docs/design.md`）である」。**画面の文字を書き換えて全体のパスにしない**——確認するのは画面に出る文字である。**Markdown に書かれたリンク先とリンクの文字**（`./docs/design.md`・`docs/design.md を開く`）は、文書に書かれたとおりに書く（文書の中身であり、パスの略記ではない）
 - **パスを省くと、同じ名前のファイルを取り違える。** `README.md` は `testdata/e2e/` と `testdata/e2e/generated/` の両方にあり、`tasks-lf.md` は `testdata/e2e/generated/edit/` と `testdata/e2e/generated/edit/bytes/` の両方にある。記録用 Excel には前後のケースの文脈が出ないため、**1 つのセルのパスだけでファイルが決まる**ようにする。
 - **リポジトリにコミットされたファイルを書き換える手順を書かない。** 書き換える手順は、`scripts/gentestdata` が作る `testdata/e2e/generated/` の中のファイル（コミットされない）に対して行う。**コミットされたファイルの写しが要るときは、`go run ./scripts/gentestdata -edit` が `testdata/e2e/generated/edit/work/` に作る写しを使う**（E2E-012）。4.78.0 までの E2E-226 は、コミットされた `testdata/showcase.md` を書き換えていた（4.80.0 で、書き換え先を `testdata/e2e/generated/edit/` に限っていた 4.79.0 の書き方を改めた——E2E-322 は `testdata/e2e/generated/` の直下の生成物に書き足す）。
 
@@ -186,7 +194,7 @@ flowchart TD
 | G19 | 図と画像のファイル | E2E-391〜E2E-395 |
 | G20 | コードブロックと図の書き換え・修飾 | E2E-401〜E2E-405 |
 
-**G19 と G20 は v1.2.0 の機能である**（4.79.0）。G20 の ID は 4xx になる——G18 の 38x に空きが無いためであり、手動テストの帯を `E2E-2xx`〜`E2E-4xx` とした。**ツリーの右クリックメニューとフィルター（E2E-247 / E2E-248）と、戻る・進むのボタン（E2E-266）は、既存のグループの空きに置いた。** v1.2.0 で直す不具合（BUG-023〜BUG-027）は、調査報告が指す既存のケース（E2E-262 / E2E-322 / E2E-233 / E2E-236 / E2E-383 / E2E-384）に手順を足した。
+**G19 と G20 は v1.2.0 の機能である**（4.79.0）。G20 の ID は 4xx になる——G18 の 38x に空きが無いためであり、手動テストの帯を `E2E-2xx`〜`E2E-4xx` とした。**ツリーの右クリックメニューとフィルター（E2E-247 / E2E-248）と、戻る・進むのボタン（E2E-266）は、既存のグループの空きに置いた。** v1.2.0 で直した不具合も、調査報告が指す既存のケースに手順や確認内容を足した——BUG-023〜BUG-027 は E2E-262 / E2E-322 / E2E-233 / E2E-236 / E2E-383 / E2E-384、BUG-028 は E2E-241、BUG-029 は E2E-236 / E2E-393、BUG-030 は E2E-239 / E2E-240 / E2E-271、BUG-031 は E2E-282 / E2E-311 / E2E-315。BUG-032 は E2E-312 の確認内容 5 が見る（4.104.0 で書き足した）。
 
 ## 41.3 G1 起動と終了
 
@@ -201,7 +209,7 @@ flowchart TD
   2. ウィンドウが開くまで待つ
 - **確認内容**:
   1. ウィンドウが開き、**アーカイブに同梱された `README.md`** の内容が表示される
-  2. ウィンドウタイトルが `README.md - MarkView` である
+  2. ウィンドウタイトルが `README.md - MarkView`（配布物の展開先の `README.md`）である
   3. 起動から表示まで体感で待たされない（1 秒程度）
 
 ### E2E-212: シェルからの起動（カレントディレクトリ優先）
@@ -209,10 +217,10 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-013
 - **概要**: カレントディレクトリの README が、実行ファイルの隣の README より優先されることを確認する
-- **前提条件**: 配布アーカイブを展開したままにしている（実行ファイルの隣に、配布物の `README.md` がある。`testdata/e2e/README.md` とは内容が違う）
+- **前提条件**: 配布アーカイブを展開したままにしている（実行ファイルの隣に、配布物の `README.md` がある。`testdata/e2e/README.md` とは内容が違う）。**ファイルツリーペインを表示した状態で前回終了している**（表示していなければ、一度起動して `Ctrl+Shift+E` で表示してから終了する。表示の状態は保存される。UI-110）
 - **手順**:
   1. ターミナルで `testdata/e2e` へ `cd` する（この手順だけ、カレントディレクトリをリポジトリのルートから動かす。E2E-206）
-  2. 実行ファイルをフルパスで引数なし起動する
+  2. 実行ファイルをフルパスで引数なし起動する（L1 は端末が塞がらないよう後ろで起動する: `<展開先>/MarkView &`。E2E-206）
   3. 終わったら、ターミナルのカレントディレクトリをリポジトリのルートへ戻す
 - **確認内容**:
   1. **カレントディレクトリ側**の `testdata/e2e/README.md` が表示される（実行ファイルの隣の `README.md` ではない）
@@ -223,23 +231,23 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-012, FR-030, UI-013
 - **概要**: コマンドライン引数で指定した文書が表示されることを確認する
-- **前提条件**: ターミナルのカレントディレクトリをリポジトリのルートにしている（E2E-206）
+- **前提条件**: ターミナルのカレントディレクトリをリポジトリのルートにしている（E2E-206）。ファイルツリーペインを表示した状態で前回終了している（E2E-212 の前提条件）
 - **手順**:
   1. `MarkView testdata/e2e/docs/design.md` を実行する
 - **確認内容**:
   1. `testdata/e2e/docs/design.md` の内容が表示される
   2. ファイルツリーのルートが `testdata/e2e/docs` になっている
-  3. タイトルが `design.md - MarkView` である
+  3. タイトルが `design.md - MarkView`（`testdata/e2e/docs/design.md`）である
 
 ### E2E-214: 引数でディレクトリを指定して起動
 - **環境**: W1
 - **優先度**: 中
 - **関連要求**: FR-012, FR-013, UI-013, UI-052
 - **概要**: ディレクトリを指定した場合、そこをルートとして README が開くことと、README の無いディレクトリでは操作案内が出ることを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。ターミナルのカレントディレクトリをリポジトリのルートにしている（E2E-206）
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。ターミナルのカレントディレクトリをリポジトリのルートにしている（E2E-206）。ファイルツリーペインを表示した状態で前回終了している（E2E-212 の前提条件）
 - **手順**:
   1. `MarkView testdata/e2e` を実行する
-  2. MarkView を終了し、`MarkView testdata/e2e/generated/edit` を実行する（`README.md` が無い。E2E-012）
+  2. MarkView を終了し、`MarkView testdata/e2e/generated/edit` を実行する（`testdata/e2e/generated/edit/README.md` が無い。E2E-012）
 - **確認内容**:
   1. `testdata/e2e/README.md` が表示される
   2. ファイルツリーのルートが `testdata/e2e` になっている
@@ -250,7 +258,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: UI-090, UI-114
 - **概要**: 通常の手段で終了でき、次回起動に影響が残らないことを確認する
-- **前提条件**: `MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している
+- **前提条件**: **ファイルツリーペインを閉じた状態で終了してから**（`Ctrl+Shift+E` で閉じて終了する。表示の状態は保存される。UI-110）、`MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している（ペインが閉じていることを見る）
 - **手順**:
   1. テーマを切り替え、ファイルツリーペインを表示して幅を変えてから、ウィンドウの閉じるボタンで終了する
   2. 再度起動する
@@ -277,10 +285,10 @@ flowchart TD
   1. OS 標準のファイル選択ダイアログが開き、初期ディレクトリが `testdata/e2e`（いまのツリールート）である（FR-010）
   2. **フィルタが `Supported files` / `Markdown files` / `Diagrams` / `Images` / `All files` の 5 つで、既定が `Supported files` である**（FR-010。4.73.0）。**`Supported files` では `testdata/e2e/notes.txt` が出ない**
   3. 手順 2 で選択した文書が表示され、ファイルツリーのルートが `testdata` に変わる（FR-030）
-  4. **手順 3 の `Diagrams` で、`testdata/e2e/diagrams` の `.puml` / `.plantuml` / `.mmd` / `.mermaid` が出て、`part.iuml` は出ない**（FR-010 の表）
-  5. **手順 4 で、表示（`testdata/showcase.md`）もツリールート（`testdata`）も変わらず、ステータス領域に `Not a supported file:` で始まり `notes.txt` を含む英語のメッセージが出る**（FR-010, FR-110）
+  4. **手順 3 の `Diagrams` で、`testdata/e2e/diagrams` の `.puml` / `.plantuml` / `.mmd` / `.mermaid` が出て、`testdata/e2e/diagrams/part.iuml` は出ない**（FR-010 の表）
+  5. **手順 4 で、表示（`testdata/showcase.md`）もツリールート（`testdata`）も変わらず、ステータス領域に `Not a supported file:` で始まり `notes.txt`（`testdata/e2e/notes.txt`）を含む英語のメッセージが出る**（FR-010, FR-110）
   6. フィルタの名前が英語である（UI-024）
-  7. **手順 3 の `Supported files` で、`testdata/e2e/diagrams` の図のファイル（`part.iuml` を除く）と、`testdata/e2e/images` の 3 つ（`alpha.png` / `nosize.svg` / `broken.png`）が出る。`Images` でも `testdata/e2e/images` の 3 つが出る**（FR-010。`Supported files` は開けるファイルの 3 種類のすべて。4.80.0）
+  7. **手順 3 の `Supported files` で、`testdata/e2e/diagrams` の図のファイル（`testdata/e2e/diagrams/part.iuml` を除く）と、`testdata/e2e/images` の 3 つ（`testdata/e2e/images/alpha.png` / `testdata/e2e/images/nosize.svg` / `testdata/e2e/images/broken.png`）が出る。`Images` でも `testdata/e2e/images` の 3 つが出る**（FR-010。`Supported files` は開けるファイルの 3 種類のすべて。4.80.0）
 
 > [!NOTE]
 > **4.72.0 までのフィルタは `Markdown files` の 1 つだった。** v1.2.0 で開けるファイルが 3 種類になり（[1.7](01-overview.md)）、既定の `Supported files` は 3 種類のすべてを並べる。**ボタンの位置も変わった**——左端は戻るボタンであり、ファイルを開くボタンは左から 3 つ目（区切り線の後ろの最初のボタン）である（UI-020）。
@@ -333,11 +341,11 @@ flowchart TD
 - **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。MarkView が起動している。ファイルマネージャで `testdata` を開いている
 - **手順**:
   1. `testdata/e2e` ディレクトリをウィンドウへドロップする
-  2. `testdata/e2e/generated/edit` ディレクトリ（`README.md` が無い。E2E-012）をウィンドウへドロップする
+  2. `testdata/e2e/generated/edit` ディレクトリ（`testdata/e2e/generated/edit/README.md` が無い。E2E-012）をウィンドウへドロップする
 - **確認内容**:
   1. `testdata/e2e` がファイルツリーのルートになる
   2. 直下の `testdata/e2e/README.md` が表示される
-  3. 手順 2 で、`testdata/e2e/generated/edit` がファイルツリーのルートになり、本文は `testdata/e2e/README.md` のまま、ウィンドウタイトルも `README.md - MarkView` のままである。**ステータス領域にエラー（`Not a supported file`）が出ない**（FR-011。4.89.0。v1.1.0 までは `Not a Markdown file` が出ていた）
+  3. 手順 2 で、`testdata/e2e/generated/edit` がファイルツリーのルートになり、本文は `testdata/e2e/README.md` のまま、ウィンドウタイトルも `README.md - MarkView`（`testdata/e2e/README.md`）のままである。**ステータス領域にエラー（`Not a supported file`）が出ない**（FR-011。4.89.0。v1.1.0 までは `Not a Markdown file` が出ていた）
 
 ### E2E-225: 開けないファイルのドロップ
 - **環境**: W1
@@ -424,10 +432,10 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: MD-030, MD-031, MD-032
 - **概要**: コードブロックが言語ごとに色分けされることを確認する
-- **前提条件**: `testdata/showcase.md`（コードブロックの節に Go / JSON / Shell / diff がある）を開いている
+- **前提条件**: `docs/showcase.md` を開き、「コードブロック」の節を表示している（Go / Python / JSON / diff / sh のブロックがあり、sh のブロックの行は本文幅より長い。4.104.0 で `testdata/showcase.md` から改めた——あちらには JSON・sh と横に長い行が無い）
 - **手順**:
-  1. 各コードブロックを目視で確認する
-  2. 横に長いコードブロックを確認する
+  1. 「コードブロック」の節の各コードブロックを目視で確認する
+  2. 横に長いコードブロック（sh の `wails build …` の行）を確認する
 - **確認内容**:
   1. キーワード・文字列・コメントが色分けされている
   2. 配色が GitHub と同系統である
@@ -454,7 +462,7 @@ flowchart TD
 > [!IMPORTANT]
 > **確認内容 5 は v1.1.0 では NG になる**（v1.0.0 から、入れ子の引用でも Alert として描いていた。BUG-025）。GitHub の公式文書は「Alerts cannot be nested within other elements.」としている。
 >
-> **入れ子の例は `testdata/showcase.md` に足すと 4.79.0 で決めた**（BR-053。利用者の判断。実装の段階で足し、ゴールデン（UT-214）も更新する。90.6.5）。GitHub と並べて見比べられ、ゴールデンも入れ子の描き方を守る。
+> **入れ子の例は `testdata/showcase.md` に足した**（4.79.0 で決め、実装の段階で足し、ゴールデン（UT-214）も更新した。BR-053。利用者の判断。90.6.5）。GitHub と並べて見比べられ、ゴールデンも入れ子の描き方を守る。
 
 ### E2E-234: Mermaid 図
 - **環境**: W1 / L1
@@ -476,7 +484,7 @@ flowchart TD
   4. **手順 3 で、既定のブラウザが `https://example.com/mermaid-click` と `https://example.com/mermaid-label` を開こうとする**（切断しているため、接続できない旨はブラウザの側に出る。FR-050, MD-081）。**MarkView のウィンドウは遷移せず、本文を表示したまま**である（AR-060）
   5. **手順 4 で何も起こらない**（コールバックは実行しない。`securityLevel: strict`。MD-081）
   6. **手順 5 で何も起こらない**（遷移もせず、ブラウザも開かない）。拡大画面は開いたまま（UI-104）
-  7. **手順 6 で、ノードの影と枠のグラデーションの有無が GitHub と同じである**（MD-080, DSP-270）。**MarkView にだけ付いていたら NG**（[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)）。**GitHub にだけ付いていたら、それも NG として報告する**——GitHub が `neo` に切り替えたということであり、IMP-231 の `look` を追従させる
+  7. **手順 6 で、ノードの影と枠のグラデーションの有無が GitHub と同じである**（MD-080, DSP-270）。**ノードの大きさ・配置・線の形の違いは NG にしない**（同梱する Mermaid の版と GitHub の版が違えば形は変わる。見るのは影とグラデーションの有無だけ。4.104.0 で引用から書き写した）。**MarkView にだけ付いていたら NG**（[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)）。**GitHub にだけ付いていたら、それも NG として報告する**——GitHub が `neo` に切り替えたということであり、IMP-231 の `look` を追従させる
 
 > [!IMPORTANT]
 > **確認内容 4 の「ウィンドウが遷移しない」が要である**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。v1.0.0 では、`click` の URL のノードを押すと
@@ -492,9 +500,9 @@ flowchart TD
 - **概要**: 数式が描画され、通貨表記が誤認されないことを確認する
 - **前提条件**: `testdata/showcase.md` を開いている（数式の節にインライン数式・ブロック数式・通貨表記がある）。ネットワークを切断しておく
 - **手順**:
-  1. `$a+b$` と `$$...$$` の表示を確認する
+  1. 「数式」の節のインライン数式（`$E = mc^2$`）とブロック数式（`$$...$$`）の表示を確認する
   2. `$100 と $200` のような通貨表記の表示を確認する
-  3. `$x_1 + x_2$` の表示を確認する
+  3. `$x_1 + x_2 = y$` の表示を確認する
 - **確認内容**:
   1. オフラインでも数式が描画される
   2. 通貨表記が数式にならず、そのまま表示される
@@ -509,8 +517,8 @@ flowchart TD
 - **手順**:
   1. 相対パスのローカル画像を確認する
   2. 存在しない画像の箇所を確認する
-  3. **ネットワークに接続した状態で**リモート画像を確認する
-  4. **ネットワークを切断して** `F5` を押し、リモート画像の箇所を確認する
+  3. **ネットワークに接続した状態で**リモート画像（GitHub のアイコン）を確認する
+  4. 「リモート画像」の節の、取得できないリモート画像（`https://example.invalid/missing.png`。`.invalid` は名前が解決されないホスト）の箇所を確認する
   5. `Ctrl+O` で `testdata/e2e/README.md` をもう一度開き直し、手順 2 の箇所を再確認する
   6. `Ctrl+O` で `testdata/e2e/generated/edit/swap.md`（赤い画像 `testdata/e2e/generated/edit/swap.png` を埋め込んだ文書）を開く
   7. ターミナルで青い画像を `testdata/e2e/generated/edit/swap.png` に上書きし（W1 の PowerShell: `Copy-Item testdata/e2e/generated/edit/swap-blue.png testdata/e2e/generated/edit/swap.png -Force`、L1: `cp testdata/e2e/generated/edit/swap-blue.png testdata/e2e/generated/edit/swap.png`）、MarkView の表示を見てから `F5` を押す
@@ -525,7 +533,7 @@ flowchart TD
   5. **枠の中に `alt` の文字列が読める。** 枠だけが出て文字が出ない、あるいは壊れた画像のアイコン（□＋`?`）が出る場合は **NG**（BUG-008）
   6. **W1 と L1 で 4・5 の見え方が同じ**（NFR-061）
   7. リモート画像が表示される
-  8. 手順 4 でも同じ破線の枠と alt になる（ローカルとリモートで扱いが変わらない）
+  8. **手順 4 の取得できないリモート画像も、同じ破線の枠と alt になる**（ローカルとリモートで扱いが変わらない。IMP-226）。**ネットワークを切断して `F5` を押しても、一度表示したリモート画像は消えないことがある**——WebView がページの中で読んだ画像を使い回すためであり（NFR-042）、NG にしない（4.104.0。v1.2.0-rc.2 の W1 で確かめた。それまでの手順 4 はネットワークを切断して `F5` を押していた）
   9. **手順 5 でも枠が出る。** 2 回目以降に枠が消える場合、配線前に失敗した画像を取りこぼしている（IMP-226）
   10. **手順 7 で、上書きしただけでは赤いままであり（埋め込み画像のファイルは監視しない。FR-014）、`F5` の後は青になる**（FR-022, FR-015）。**`F5` の後も赤いままなら NG**（[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）
   11. 手順 8 の自動の再描画の後も青のままである（FR-014, FR-022）
@@ -559,7 +567,7 @@ flowchart TD
   2. BOM 付き UTF-8 のファイル（`testdata/e2e/generated/edit/bytes/tasks-crlf-bom.md`。BOM と CRLF）を、**編集モードにせずに**開く
   3. CRLF 改行のファイル（`testdata/e2e/generated/edit/bytes/table-crlf.md`）を、編集モードにせずに開く
 - **確認内容**:
-  1. 日本語が文字化けしない。豆腐（□）にならない。**手順 2 と 3 のファイルでも見る**（4.70.0。`testdata/e2e/generated/edit/bytes/` の 4 つは末尾に日本語の行を持つ。E2E-012。**BOM・CRLF と多バイト文字の組み合わせ**を見るため）
+  1. 日本語が文字化けしない。豆腐（□）にならない。**手順 2 と 3 のファイルでも見る**（4.70.0。`testdata/e2e/generated/edit/bytes/` の `tasks-crlf-bom.md` / `tasks-lf.md` / `tasks-cr.md` / `table-crlf.md` の 4 つは末尾に日本語の行を持つ。E2E-012。**BOM・CRLF と多バイト文字の組み合わせ**を見るため）
   2. BOM が本文の先頭に文字として現れない
   3. CRLF のファイルで余分な改行や `^M` が現れない
 
@@ -599,7 +607,7 @@ flowchart TD
   5. 文書を戻しても図が再び描画される
   6. **L1 でも同じ図が描ける**。**速さは問わない**（性能の基準環境は W1。7.1）が、**描けなければ不具合とする**。FR-024 と MD-083 は MUST であり、対象環境を限定していない（NFR-061）
   7. **図を描いた後もステータス領域が正しい**。ファイルのパス・文字コード・行数が出ており、**PlantUML のログ 1 行（`[ nnn ms] PlantUML version ...`）に置き換わっていない**（UI-060, DSP-150）
-  8. **手順 4 で、9 節の縦に長いシーケンス図（高さ約 8〜9 万 px。フォントで変わる）が図として出る**（上限 100,000 px のすぐ下。MD-083。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)。4.96.0）。`PlantUML could not render this diagram. It may be unsupported or larger than 100,000 px.` が出たら NG（上限が 4096 px のまま）
+  8. **手順 4 で、9 節の縦に長いシーケンス図（高さ約 8〜9 万 px。フォントで変わる）が図として出る**（上限 100,000 px のすぐ下。MD-083。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)。4.96.0）。9 節が図にならず `PlantUML could not render this diagram.` で始まる理由が出たら NG（文言の中の数値は実装の上限であり、`4,096 px` と出ていれば上限が戻っている）
   9. **手順 4 で図が出るまで、9 節の元のソースが出ていて、図の場所が空白にならない**（DSP-272。4.96.0。BUG-030）
   10. **手順 5 で拡大画面が開き、拡大・縮小・閉じるが効く**（FR-122）。**8〜10 は L1 でも見る**（巨大な SVG をどこまで描けるかは描画エンジンによる。速さは問わない。NFR-061）
 
@@ -608,14 +616,14 @@ flowchart TD
 > 早く見ると気づけない。
 >
 > 同梱資産が `#status` を決め打ちで書き換えていたために、**PlantUML を含む文書を開くと以降の通知がすべて
-> 出なくなっていた**（[調査報告](../bugs/2026-09-05-bug-006-status-id-collision.md)）。**rc.2 では検出できなかった。**
+> 出なくなっていた**（[調査報告](../bugs/2026-09-05-bug-006-status-id-collision.md)）。**`v1.0.0-rc.2` では検出できなかった。**
 
 ### E2E-240: PlantUML の制限
 - **環境**: W1
 - **優先度**: 中
 - **関連要求**: FR-024, FR-110, MD-083, MD-084, NFR-032, UI-060
 - **概要**: 描けないものが、理由とともに示されることを確認する
-- **前提条件**: `testdata/e2e/plantuml-limits.md` を開いている（1 節 正常な図、2 節 構文エラー、3 節 `!include`、4 節 `!includeurl`、5 節 標準ライブラリ、6 節 上限（100,000 px）超え、7 節 `salt`、8 節 `ditaa`、9 節 上限のすぐ下の図（描ける）。4.96.0）。**ネットワークを切断しておく**
+- **前提条件**: ファイルマネージャで `testdata/e2e` を開いている（手順 3 でドロップする）。`testdata/e2e/plantuml-limits.md` を開いている（1 節 正常な図、2 節 構文エラー、3 節 `!include`、4 節 `!includeurl`、5 節 標準ライブラリ、6 節 上限（100,000 px）超え、7 節 `salt`、8 節 `ditaa`、9 節 上限のすぐ下の図（描ける）。4.96.0）。**ネットワークを切断しておく**
 - **手順**:
   1. 各ブロックの表示を上から順に確認する
   2. 描けなかったブロックのコピーボタンを押して貼り付ける
@@ -623,7 +631,7 @@ flowchart TD
 - **確認内容**:
   1. 構文エラーのブロック（2 節）は **PlantUML のエラー図が図として出る**（行番号を含む。FR-024）
   2. `!include` と標準ライブラリのブロック（3〜5 節）は**図にならず**、理由と元のソースが英語で出る
-  3. **上限（100,000 px）超えのブロック（6 節）は図にならず、理由（`PlantUML could not render this diagram. It may be unsupported or larger than 100,000 px.`。上限を超えたことは区別して出さない。FR-024, DSP-272。4.81.0。文言は 4.96.0）と元のソースが出る。** 理由が出るまで 1〜2 秒かかり、その間は画面が止まることがある（処理系は配置を計算し終えてから大きさを確かめる。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）。 **`Syntax Error?` の図が出たら NG**——大きさの制限に達する前に、ソースが文法違反で弾かれている（BUG-010）
+  3. **上限（100,000 px）超えのブロック（6 節）は図にならず、理由（`PlantUML could not render this diagram. It may be unsupported or larger than 100,000 px.`。上限を超えたことは区別して出さない。FR-024, DSP-272。4.81.0。文言は 4.96.0）と元のソースが出る。** 理由が出るまで数秒かかり、その間は画面が止まることがある（処理系は配置を計算し終えてから大きさを確かめる。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）。 **`Syntax Error?` の図が出たら NG**——大きさの制限に達する前に、ソースが文法違反で弾かれている（BUG-010）
   4. **`salt`（7 節）と `ditaa`（8 節）は、エラー図が出るか、理由と元のソースが出るかのどちらかである**（判定は「SVG が得られたか」だけで行うため。DSP-272）。**どちらであっても空白にならない**
   5. **どのブロックも他の図の描画を妨げない**。同じ文書内の正常な図（1 節）と、**上限のすぐ下の図（9 節。高さ約 8〜9 万 px）**は描けている（4.96.0。BUG-030）
   6. コピーで**元の PlantUML ソース**が貼り付けられる
@@ -659,7 +667,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-031, FR-034, FR-037, UI-010, UI-020, UI-021, UI-030, UI-041, FR-025
 - **概要**: ファイルツリーの表示・非表示と、既定のフィルターで並ぶ内容と、種類ごとのアイコンを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動している。**ツリーのフィルターは既定（Markdown と図を表示し、画像を隠す）にしておく**——変えていたら、MarkView を終了して設定ファイル（E2E-313）を削除し、起動し直す
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動している。**ツリーのフィルターは既定（Markdown と図を表示し、画像を隠す）にしておく**——変えていたら、MarkView を終了して設定ファイル（E2E-313）を削除し、起動し直す。**起動したとき、ファイルツリーペインは閉じ、アウトラインペインは開いている**こと（違えば `Ctrl+Shift+E` / `Ctrl+Shift+O` で合わせて終了し、起動し直す。表示の状態は保存される。UI-110）
 - **手順**:
   1. ツールバーのファイルツリーボタンを押す
   2. ツリーの内容を確認し、`testdata/e2e/diagrams` と `testdata/e2e/docs` を展開する
@@ -668,12 +676,12 @@ flowchart TD
   5. もう一度ファイルツリーボタンを押して閉じる
 - **確認内容**:
   1. ペインが即座に開閉する（アニメーションで待たされない）
-  2. **ディレクトリと、Markdown と図のファイルが表示される。** `testdata/e2e/diagrams` の下に `multi.puml` / `no-diagram.puml` / `no-end.plantuml` / `flow.mmd` / `two.mmd` / `blank.mermaid` が出る（FR-031, FR-037 の既定）
+  2. **ディレクトリと、Markdown と図のファイルが表示される。** `testdata/e2e/diagrams` の下に、名前の順で `testdata/e2e/diagrams/blank.mermaid` / `testdata/e2e/diagrams/flow.mmd` / `testdata/e2e/diagrams/multi.puml` / `testdata/e2e/diagrams/no-diagram.puml` / `testdata/e2e/diagrams/no-end.plantuml` / `testdata/e2e/diagrams/two.mmd` が出る（FR-031, FR-037 の既定）
   3. **画像と開けないファイルが出ない。** `testdata/e2e/notes.txt` と `testdata/e2e/diagrams/part.iuml`（取り込み用の断片。FR-025）が無く、**画像だけのディレクトリはディレクトリごと出ない**——展開した `testdata/e2e/docs` の下に `testdata/e2e/docs/img` が無く、ルートの直下に `testdata/e2e/images` が無い（表示している種類を含まないディレクトリ。FR-031）
-  4. `node_modules` `vendor` `.hidden` が表示されない（`.git` も同じ規則で除外される。E2E-012）
+  4. `testdata/e2e/node_modules` `testdata/e2e/vendor` `testdata/e2e/.hidden` が表示されない（`.git` も同じ規則で除外される。E2E-012）
   5. ディレクトリが先、ファイルが後の順に並んでいる。ファイルは種類で分けずに名前の順に並ぶ（FR-031）
   6. **ファイルのアイコンが種類で分かれている。** Markdown と図で違い、PlantUML と Mermaid は同じ図のアイコンである（UI-030）
-  7. 手順 3 で、見出しの行に `FILES` と右端のフィルターボタン（漏斗）があり、その下にツリールートの名前 `e2e` が出て、マウスを乗せると `testdata/e2e` の絶対パスが出る（UI-030）
+  7. 手順 3 で、見出しの行に `FILES` と右端のフィルターボタン（漏斗）があり、その下にツリールートの名前 `e2e`（`testdata/e2e`）が出て、マウスを乗せると `testdata/e2e` の絶対パスが出る（UI-030）
   8. **手順 4 で、ツリーを横にスクロールしても、見出しの行（`FILES` とフィルターボタン）とツリールートの名前の行は動かない**（右端のボタンが画面の外へ流れない。UI-030。4.73.0）。ファイル名は省略されない
   9. **両方のペインを開いたとき、2 つの見出しの行に `FILES` と `OUTLINE` の文字が出て**（UI-030, UI-040, DSP-111。4.90.0。BUG-028）、**左から `Files` → `Outline` → 本文の順に並ぶ**（UI-010, UI-041）。**ツールバーでも、ファイルツリーのボタンがアウトラインのボタンの左にある**（UI-020。4.73.0 で入れ替えた）
   10. ボタンが ON のとき押下状態に見える（UI-021）
@@ -693,7 +701,7 @@ flowchart TD
 - **手順**:
   1. `testdata/e2e/docs/design.md` をクリックする
   2. ファイルツリーのルート表示を確認する
-  3. **`Tab` でツリーの項目へフォーカスを移す**（マウスに触れない。v1.2.0 では、見出しの行のフィルターボタンの次にツリーの項目が来る）
+  3. **`Shift+Tab` を 1 回押して、ツリーの項目へフォーカスを移す**（マウスに触れない。手順 1 の後はフォーカスが本文ペインにあり、その 1 つ前がツリーの項目である。`Tab` では本文の中のリンクとツールバーを先に通る。4.104.0。v1.2.0-rc.2 の W1 で確かめた）
   4. `↑` `↓` で移動し、`→` でディレクトリを展開し、`←` で折りたたむ
   5. **一度展開したディレクトリを `←` で畳み、その状態で `↓` を押す**
   6. ファイルの上で `Enter` を押して開く
@@ -748,13 +756,13 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: FR-035, FR-015
 - **概要**: ペインの再表示と再読み込みでツリーが最新になることを確認する
-- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated` で起動し（`testdata/e2e/generated/README.md` が表示される）、ファイルツリーを表示して、**サブディレクトリ `testdata/e2e/generated/edit` を展開しておく**（手順 6 で使う）
+- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated` で起動し（`testdata/e2e/generated/README.md` が表示される）、ファイルツリーを表示している
 - **手順**:
   1. ターミナルで `testdata/e2e/generated/added-1.md` を作る（W1 の PowerShell: `Set-Content testdata/e2e/generated/added-1.md "# added 1"`）
   2. ツリーペインを閉じて開き直す
   3. ターミナルで `testdata/e2e/generated/added-2.md` を作る（`Set-Content testdata/e2e/generated/added-2.md "# added 2"`）
   4. ツールバーの `Reload` を押す
-  5. ターミナルで、**展開している `testdata/e2e/generated/edit` の直下**に `testdata/e2e/generated/edit/added-3.md` を作る（`Set-Content testdata/e2e/generated/edit/added-3.md "# added 3"`）
+  5. ツリーで `testdata/e2e/generated/edit` を展開する（手順 2・4 の読み直しで畳まれている）。続けてターミナルで、**展開した `testdata/e2e/generated/edit` の直下**に `testdata/e2e/generated/edit/added-3.md` を作る（`Set-Content testdata/e2e/generated/edit/added-3.md "# added 3"`）
   6. `testdata/e2e/generated/edit` を折りたたんでから開き直す
   7. ターミナルで、作った 3 つのファイルを消す（`Remove-Item testdata/e2e/generated/added-1.md, testdata/e2e/generated/added-2.md, testdata/e2e/generated/edit/added-3.md`）
   8. ターミナルで `testdata/e2e/generated/added-4.md` を作り（`Set-Content testdata/e2e/generated/added-4.md "# added 4"`）、`Ctrl+Shift+E` を 2 回押してペインを閉じて開き直す。終わったら `testdata/e2e/generated/added-4.md` を消す（`Remove-Item testdata/e2e/generated/added-4.md`）
@@ -826,37 +834,37 @@ flowchart TD
 ### E2E-247: ファイルツリーの右クリックメニュー
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-036, UI-032, UI-031, UI-024, FR-030, FR-033, FR-035, FR-052, FR-063, FR-091, FR-110, FR-140, UI-103, NFR-035, NFR-061
-- **概要**: ファイル・ディレクトリ・ツリールートの名前の行のメニューの項目と動作、右クリックしただけでは何も選ばないこと、既に無いファイルと編集欄を開いている間の扱いを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。ツリーのフィルターは既定にしておく（E2E-241）。`MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、ファイルツリーを表示して、`testdata/e2e/docs` と `testdata/e2e/diagrams` を展開している。テキストエディタを開いている
+- **関連要求**: FR-036, UI-032, UI-031, UI-024, FR-030, FR-033, FR-035, FR-052, FR-063, FR-091, FR-110, FR-140, UI-103, NFR-035, NFR-061, AR-062
+- **概要**: ファイル・ディレクトリ・ツリールートの名前の行のメニューの項目と動作、**絶対パスと相対パスのコピー**（4.103.0）、右クリックしただけでは何も選ばないこと、既に無いファイルと編集欄を開いている間の扱いを確認する
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。ツリーのフィルターは既定にしておく（E2E-241）。`MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、ファイルツリーを表示して、`testdata/e2e/docs` と `testdata/e2e/diagrams` を展開している。**テキストエディタで新しい空の文書（保存しない）を開いている**——貼り付けた行の番号で確かめる
 - **手順**:
   1. ツリーの `testdata/e2e/docs/design.md` を右クリックし、メニューを見てから `Esc` を押す
   2. もう一度 `testdata/e2e/docs/design.md` を右クリックし、`Open` を選ぶ
-  3. `testdata/e2e/diagrams/multi.puml` を右クリックし、`Open in editor...` を選ぶ。開いたエディタ選択ウィンドウを見て、エディタを選んで（前に選んだエディタが初期選択になっていればそのまま）`Open` を押す
+  3. `testdata/e2e/diagrams/multi.puml` を右クリックし、`Open in editor...` を選ぶ。開いたエディタ選択ウィンドウを見て、エディタを選んで（前に選んだエディタが初期選択になっていればそのまま）`Open` を押す。開いた `testdata/e2e/diagrams/multi.puml` は、確かめたら保存せずに閉じる（貼り付け先の空の文書と取り違えない）
   4. ペインの見出しの行のフィルターボタンで枚を開き、`Images` を入れて閉じる。`testdata/e2e/images` を展開し、`testdata/e2e/images/alpha.png` を右クリックして、`Esc` で閉じる
-  5. `testdata/e2e/docs/design.md` を右クリックし、`Open containing folder` を選ぶ
-  6. `testdata/e2e/docs/design.md` を右クリックし、`Copy path` を選び、テキストエディタへ貼り付ける
-  7. ディレクトリ `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ。もう一度右クリックし、`Copy path` を選んでテキストエディタへ貼り付ける
-  8. MarkView のツールバーの戻るボタンで `testdata/e2e/README.md` へ戻る（手順 7 の後はテキストエディタにフォーカスがあるため、`Alt+←` は使わない）。`testdata/e2e/docs` を右クリックし、`Set as tree root` を選ぶ。ツリーとステータス領域を見る
-  9. ツリールートの名前の行（`docs`）を右クリックし、`Set parent as tree root` を選ぶ
-  10. `Tab` でツリーの項目へフォーカスを移し、`↑` / `↓` で `testdata/e2e/mermaid.md` に合わせて `Shift+F10` を押す。メニューの `Open` に合わせて `Enter` を押す。アプリケーションキーのあるキーボードでは、ツリーの別の項目でそれも押し、`Esc` で閉じる
+  5. `testdata/e2e/docs/design.md` を右クリックし、`Open containing folder` を選ぶ。確かめたら、開いたファイルマネージャのウィンドウを閉じる（手順 7 で開くウィンドウと区別する）
+  6. `testdata/e2e/docs/design.md` を右クリックし、`Copy absolute path` を選び、テキストエディタへ貼り付けて改行する。もう一度右クリックし、`Copy relative path` を選んで貼り付けて改行する
+  7. ディレクトリ `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ。もう一度右クリックし、`Copy absolute path` を選んでテキストエディタへ貼り付けて改行する。もう一度右クリックし、`Copy relative path` を選んで貼り付けて改行する
+  8. MarkView のツールバーの戻るボタンで `testdata/e2e/README.md` へ戻る（手順 7 の後はテキストエディタにフォーカスがあるため、`Alt+←` は使わない）。`testdata/e2e/docs` を右クリックし、`Set as tree root` を選ぶ。ツリーとステータス領域を見る。続けて、ツリーの `testdata/e2e/docs/design.md` を右クリックし、`Copy relative path` を選んでテキストエディタへ貼り付けて改行する
+  9. ツリールートの名前の行（`docs`。ツリールートの `testdata/e2e/docs`）を右クリックし、メニューを見てから `Copy absolute path` を選び、テキストエディタへ貼り付けて改行する。もう一度右クリックして `Open in file manager` を選ぶ。もう一度右クリックして `Set parent as tree root` を選ぶ
+  10. 本文をクリックしてから `Shift+Tab` を 1 回押してツリーの項目へフォーカスを移し（E2E-242 の手順 3）、`↑` / `↓` で `testdata/e2e/mermaid.md` に合わせて `Shift+F10` を押す。メニューの `Open` に合わせて `Enter` を押す。アプリケーションキーのあるキーボードでは、もう一度 `Shift+Tab` を 1 回押してツリーへ戻り（`Enter` で開くとフォーカスは本文へ移る）、ツリーの別の項目でアプリケーションキーを押し、`Esc` で閉じる
   11. ツリーで `testdata/e2e/generated` と `testdata/e2e/generated/edit` を展開し、ツリーがペインの高さに収まらなくなるまでウィンドウの高さを縮める。項目を右クリックしてメニューを開いたまま、ツリーをホイールでスクロールする。ウィンドウの高さを戻す
-  12. ペインの見出しの行（`FILES`）と、ツリーの項目の無い余白を、それぞれ右クリックする
+  12. ツリーの `testdata/e2e/generated` を畳んでから、ペインの見出しの行（`FILES`）と、ツリーの最後の項目より下の余白を、それぞれ右クリックする（展開したままでは、余白がペインの外に出る）
   13. 手順 11 で展開した `testdata/e2e/generated/edit` を展開したまま、ターミナルで `testdata/e2e/generated/edit/conflict.md` を削除する（W1 の PowerShell: `Remove-Item testdata/e2e/generated/edit/conflict.md`、L1: `rm testdata/e2e/generated/edit/conflict.md`）。ツリーに残っている `testdata/e2e/generated/edit/conflict.md` を右クリックし、`Open` を選ぶ
   14. ツリーから `testdata/e2e/generated/edit/table.md` を開いて編集モードにする。ツリーの `testdata/e2e/generated` を右クリックして `Set as tree root` を選び、ツリールートの名前の行を右クリックして `Set parent as tree root` を選ぶ。`apple` のセルをダブルクリックして編集欄を開いたまま、ツリーの `testdata/e2e/README.md` を右クリックして `Open` を選ぶ。編集欄を `Cancel` で閉じ、もう一度 `testdata/e2e/README.md` を右クリックして `Open` を選ぶ。フィルターの枚で `Images` を外す
   15. ツリールートの名前の行を右クリックして `Set parent as tree root` を選ぶ操作を、ファイルシステムの根（W1 はドライブの根、L1 は `/`）に着くまで繰り返し、根でもう一度右クリックする
   16. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e`）、ファイルツリーの `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ
 - **確認内容**:
-  1. 手順 1 で、`Open` / `Open in editor...` / `Open containing folder`、区切り線、`Copy path` のメニューが右クリックした位置に出る（UI-032）。項目名は英語で、先頭の語だけを大文字で始めている（UI-024, UI-032）
+  1. 手順 1 で、`Open` / `Open in editor...` / `Open containing folder`、区切り線、`Copy absolute path` / `Copy relative path` のメニューが右クリックした位置に出る（UI-032。区切り線は 2 つのパスの項目の上の 1 本だけ。4.103.0）。項目名は英語で、先頭の語だけを大文字で始めている（UI-024, UI-032）
   2. **手順 1 で、右クリックしただけでは `testdata/e2e/docs/design.md` が開かず、ツリーの強調も `testdata/e2e/README.md` から動かない。`Esc` でメニューが閉じ、フォーカスが開く前の位置へ戻る**（FR-036, UI-032）
   3. 手順 2 で `testdata/e2e/docs/design.md` が開き、ツリールートは変わらず、フォーカスが本文ペインへ移る（FR-033, UI-032）
-  4. **手順 3 で、エディタ選択ウィンドウの見出しの下に `multi.puml` が出て、`Open` で `testdata/e2e/diagrams/multi.puml` がエディタで開く**（FR-036, FR-091, UI-103）。**画面に出ている `testdata/e2e/docs/design.md` が開いたら NG。** MarkView の表示は `testdata/e2e/docs/design.md` のまま変わらない
+  4. **手順 3 で、エディタ選択ウィンドウの見出しの下に `multi.puml`（`testdata/e2e/diagrams/multi.puml`）が出て、`Open` で `testdata/e2e/diagrams/multi.puml` がエディタで開く**（FR-036, FR-091, UI-103）。**画面に出ている `testdata/e2e/docs/design.md` が開いたら NG。** MarkView の表示は `testdata/e2e/docs/design.md` のまま変わらない
   5. **手順 4 で、画像ファイルのメニューの `Open in editor...` が淡色で選べない**（FR-036, UI-032）
   6. **手順 5 で、OS のファイルマネージャが `testdata/e2e/docs` を開く。ファイルを選んだ状態にはならない**（FR-036, NFR-035）
-  7. **手順 6 で、`testdata/e2e/docs/design.md` の絶対パスが貼り付けられる**（FR-036）
-  8. 手順 7 で、ディレクトリのメニューが `Open in file manager` / `Set as tree root`、区切り線、`Copy path` であり、ファイルマネージャが `testdata/e2e/docs` を開き、`docs` の絶対パスが貼り付けられる（FR-036, UI-032）
-  9. **手順 8 で、ツリールートが `testdata/e2e/docs` になり、ツリーが読み直される。表示中の `testdata/e2e/README.md` と履歴は変わらず（戻るボタンは淡色、進むボタンは押せるまま）、ツリールートの外になったため強調された行が無くなり、ステータス領域の左が絶対パスと `(outside tree)` になる**（FR-030, FR-035, FR-036, FR-052）
-  10. 手順 9 で、ツリールートが `testdata/e2e` に戻り、`testdata/e2e/README.md` の強調とステータス領域の相対パスが戻る。ツリールートの名前の行のメニューは `Open in file manager` / `Set parent as tree root`、区切り線、`Copy path` である（FR-036, UI-032）
+  7. **手順 6 で、テキストエディタの 1 行目に `testdata/e2e/docs/design.md` の絶対パス、2 行目にツリールート（`testdata/e2e`）からの相対パスが貼り付けられる。相対パスは W1 では `docs\design.md`、L1 では `docs/design.md` である**（FR-036, AR-062。区切り文字は OS のもの。4.103.0）。**表示中の文書（`testdata/e2e/docs/design.md`）からの相対パス（`design.md`）になっていたら NG**——起点はツリールートである
+  8. 手順 7 で、ディレクトリのメニューが `Open in file manager` / `Set as tree root`、区切り線、`Copy absolute path` / `Copy relative path` であり、ファイルマネージャが `testdata/e2e/docs` を開き、テキストエディタの 3 行目に `testdata/e2e/docs` の絶対パス、4 行目に `docs` が貼り付けられる（**末尾に区切り文字が付かない**。FR-036, UI-032。4.103.0）
+  9. **手順 8 で、ツリールートが `testdata/e2e/docs` になり、ツリーが読み直される。表示中の `testdata/e2e/README.md` と履歴は変わらず（戻るボタンは淡色、進むボタンは押せるまま）、ツリールートの外になったため強調された行が無くなり、ステータス領域の左が絶対パスと `(outside tree)` になる**（FR-030, FR-035, FR-036, FR-052）。**続けてコピーした相対パス（テキストエディタの 5 行目）は `design.md` である**（新しいツリールート `testdata/e2e/docs` からの相対パス。表示中の `testdata/e2e/README.md` からの相対パス（W1 では `docs\design.md`、L1 では `docs/design.md`）になっていたら NG。FR-036。4.103.0）
+  10. 手順 9 で、ツリールートが `testdata/e2e` に戻り、`testdata/e2e/README.md` の強調とステータス領域の相対パスが戻る。ツリールートの名前の行のメニューは `Open in file manager` / `Set parent as tree root`、区切り線、`Copy absolute path` であり、**`Copy relative path` は無い**（FR-036, UI-032。4.103.0）。**`Copy absolute path` でテキストエディタの 6 行目に `testdata/e2e/docs` の絶対パスが貼り付けられ**（ツリールートそのもののコピー）、`Open in file manager` でファイルマネージャが `testdata/e2e/docs` を開く（FR-036, NFR-035。4.104.0）
   11. **手順 10 で、フォーカスのある項目の下にメニューが出て、`Enter` で `testdata/e2e/mermaid.md` が開く**（UI-031, UI-032 の SHOULD）。アプリケーションキーが無ければ、その部分は「対象外」とし、備考に残す
   12. 手順 11 でメニューが閉じる（UI-032）
   13. **手順 12 では、MarkView のメニューも WebView の標準のメニューも出ない**（FR-063, UI-032）
@@ -899,7 +907,7 @@ flowchart TD
   5. 手順 5 で、`testdata/e2e/diagrams` がツリーから消える（図しか含まないディレクトリ。FR-031）
   6. **手順 6 で、外をクリックしても枚は閉じず**、開いたまま文書を開ける（UI-033）
   7. 手順 7 で枚が閉じ、フォーカスがフィルターボタンへ戻る。ツールチップが `Filter / フィルター (Markdown, Images)` になる（UI-024）。**ボタンの見た目は既定のときと変わらない**（UI-033）。`testdata/e2e/images/alpha.png` は画像ファイルとして開き、ツリーで強調される。**`testdata/e2e/images` の 3 つのファイルは、Markdown とも図とも違う画像のアイコンで出る**（UI-030）
-  8. **手順 8 で、`testdata/e2e/images` がツリーから消え、強調された行が無くなる。ステータス領域の左は相対パス（`images/alpha.png`）のままで、`(outside tree)` は付かない**（FR-031, FR-052）
+  8. **手順 8 で、`testdata/e2e/images` がツリーから消え、強調された行が無くなる。ステータス領域の左は相対パス（W1 では `images\alpha.png`、L1 では `images/alpha.png`。`testdata/e2e/images/alpha.png` のツリールート `testdata/e2e` からの相対パス）のままで、`(outside tree)` は付かない**（FR-031, FR-052）
   9. **手順 9 の 1 回目の `Esc` で検索バーだけが閉じ、2 回目で枚が閉じる**（フォーカスのある方から閉じる。UI-090）
   10. **手順 10 の 1 回目の `Esc` で枚だけが閉じ、2 回目で検索バーが閉じる**（どちらにもフォーカスが無ければ枚が先。UI-090）
   11. 手順 11 で、情報ウィンドウを開いても、エディタ選択ウィンドウを開いても、ペインを隠しても枚が閉じる（UI-033）
@@ -948,7 +956,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-042, UI-051
 - **概要**: 本文がキーボードでスクロールでき、アウトラインが追従することを確認する
-- **前提条件**: `MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、ファイルツリーとアウトラインを表示している。**開いた直後の状態にする。本文をクリックしない**
+- **前提条件**: `MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、ファイルツリーとアウトラインを表示している——**表示した状態で前回終了しておき、起動の後にツールバーのボタンを押さない**（表示の状態は保存される。UI-110。押すとフォーカスがボタンへ移り、手順 1 の `PageDown` が効かない。4.104.0）。**開いた直後の状態にする。本文をクリックしない**
 - **手順**:
   1. **マウスに一度も触れずに** `PageDown` を押す
   2. `PageUp` / `End` / `Home` / `↓` / `↑` を順に押す
@@ -1020,13 +1028,13 @@ flowchart TD
   1. `Alt+←` で `testdata/e2e/README.md` に戻る
   2. **戻った位置が、リンクをクリックしたときのスクロール位置である**（先頭に戻らない）
   3. `Alt+→` で再びリンク先へ進む
-  4. **手順 6 で、ステータス領域に `File not found:` で始まり `b.md` を含むメッセージが出て、表示は `testdata/e2e/generated/edit/history/c.md` のまま**である（FR-051, FR-110）。**進むボタンは淡色**のまま（`testdata/e2e/generated/edit/history/c.md` が履歴の最後のまま。UI-021）、戻るボタンは押せる
+  4. **手順 6 で、ステータス領域に `File not found:` で始まり `b.md`（`testdata/e2e/generated/edit/history/b.md`）を含むメッセージが出て、表示は `testdata/e2e/generated/edit/history/c.md` のまま**である（FR-051, FR-110）。**進むボタンは淡色**のまま（`testdata/e2e/generated/edit/history/c.md` が履歴の最後のまま。UI-021）、戻るボタンは押せる
   5. **手順 8 の 1 回目の `Alt+←` で `testdata/e2e/generated/edit/history/c.md` へ戻り、`File not found` が出ない。2 回目で `testdata/e2e/generated/edit/history/a.md` へ戻る**（開けなかった `testdata/e2e/generated/edit/history/b.md` は履歴から取り除かれている。FR-051。[BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md)）
   6. 手順 8 の `Alt+→` で `testdata/e2e/generated/edit/history/c.md`、`testdata/e2e/generated/edit/history/d.md` の順に進む
 
 > [!IMPORTANT]
 > **確認内容 5・6 は v1.1.0 では NG になる**（BUG-023）。開けなかったのに履歴の位置だけが `b.md` へ進み、その間に `d.md` を開くと前方の履歴（`c.md`）が捨てられて、**見ていた文書へ戻れなくなる。** **確認内容 4 は v1.1.0 でも見かけは OK になる**（`File not found` が出て、表示は `c.md` のまま。戻る・進むのボタンは v1.1.0 に無い）——**4 が OK でも「再現しなかった」と判断しない**（4.80.0。4.79.0 は「確認内容 4・5 が NG」としていた）。
-> **修正を入れる前に、v1.1.0 の配布物で手順 4〜8 を行い（手順 6 のボタンは見ない）、確認内容 5・6 が NG になることを確かめる**（記録用 Excel に残さない開発時の確認。90.6.5。E2E-327 の IMPORTANT と同じ扱い）。**`testdata/e2e/generated/edit/history/` を `scripts/gentestdata` に足す前なら、調査報告の 7.1 のとおりに文書を置いたディレクトリで行う。** **BUG-023 は実機での再現をまだしていない。**
+> **修正を入れる前に、v1.1.0 の配布物で手順 4〜8 を行い（手順 6 のボタンは見ない）、確認内容 5・6 が NG になることを確かめる**（記録用 Excel に残さない開発時の確認。90.6.5。E2E-327 の IMPORTANT と同じ扱い）。**修正前の症状は、v1.1.0 の W1 で利用者が確かめた**（2026-11-08。`testdata/e2e/generated/edit/history/` を使った。BUG-023 の調査報告）。
 >
 > **ボタンとサイドボタンでの移動は E2E-266 が見る。** 同じ入口を通る（FR-051）。
 
@@ -1058,17 +1066,17 @@ flowchart TD
 - **手順**:
   1. 外部 URL のリンクをクリックする
   2. `図を MarkView で開く` のリンクをクリックし、ウィンドウタイトルとステータス領域を見てから、`Alt+←` を押す
-  3. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e/README.md`）、`notes.txt を既定のアプリケーションで開く` のリンクと、外部 URL のリンクをクリックする
+  3. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e/README.md &`）、`notes.txt を既定のアプリケーションで開く` のリンクと、外部 URL のリンクをクリックする
   4. 外部 URL・`図を MarkView で開く`・`notes.txt を既定のアプリケーションで開く`・`docs/design.md を開く` のリンクを、それぞれ**マウスの中ボタン**で押す（L1 で手順 3 を行った後は、MarkView を終了して通常どおり `MarkView testdata/e2e` で起動し直してから）
   5. `notes.txt を既定のアプリケーションで開く` と `取り込み用の断片を開く` のリンクをクリックする
   6. `存在しない画像を開く` のリンクをクリックする
 - **確認内容**:
   1. 外部 URL が**既定のブラウザ**で開く。MarkView のウィンドウ内で遷移しない
-  2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`、ステータス領域の左が `docs/img/sample.png` になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
+  2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`）、ステータス領域の左が W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`（ツリールート `testdata/e2e` からの相対パス）になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
   3. **手順 5 で、`testdata/e2e/notes.txt` と `testdata/e2e/diagrams/part.iuml` が OS の既定のアプリケーションへ渡り**（関連付けが無ければ OS がアプリケーションを選ぶ画面を出す）、MarkView の表示は変わらない（FR-050。`.iuml` は開けるファイルではない。FR-025）
   4. **手順 3 で、本文が消えずに残り、ステータス領域に `Cannot open:` で始まるエラーが出る**（FR-050, FR-110）。**`Failed to render this document.` の状態画面が出たら NG**（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)）。**手順 3 は L1 だけで行い、W1 ではこの確認を「対象外」とし、備考に残す**（4.81.0 で引用から書き写した）
   5. **手順 4 で、どのリンクでも何も起きない**——ブラウザも既定のアプリケーションも開かず、新しいウィンドウも開かず、MarkView は `testdata/e2e/README.md` を表示したまま（リンク先の文書やページに置き換わらない）（AR-060, FR-050。[BUG-016](../bugs/2026-09-17-bug-016-link-middle-click.md)）
-  6. **手順 6 で、表示は `testdata/e2e/README.md` のままで、ステータス領域に `Link target not found:` で始まり `nosuch.png` を含むメッセージが出る**（画像へのリンクの先が無い。FR-053, FR-110。4.80.0）
+  6. **手順 6 で、表示は `testdata/e2e/README.md` のままで、ステータス領域に `Link target not found:` で始まり `nosuch.png`（リンク先の `testdata/e2e/docs/img/nosuch.png`。存在しない）を含むメッセージが出る**（画像へのリンクの先が無い。FR-053, FR-110。4.80.0）
 
 > [!NOTE]
 > **手順 3 は L1 だけで行う。** W1 の委譲（`rundll32.exe`）は起動そのものが失敗しないため、この経路を作れない。W1 では確認内容 4 を「対象外」とし、備考に残す。
@@ -1086,13 +1094,13 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: FR-052, UI-060
 - **概要**: ツリールート外の文書を開いたときの表示を確認する
-- **前提条件**: `MarkView testdata/e2e/docs/design.md` で起動し（ツリールートは `testdata/e2e/docs`）、ファイルツリーを表示している（「ツリー外への遷移」の節に `../outside/external.md` へのリンク `ツリールートの外にある文書` がある）
+- **前提条件**: `MarkView testdata/e2e/docs/design.md` で起動し（ツリールートは `testdata/e2e/docs`）、ファイルツリーを表示している（「ツリー外への遷移」の節に `../outside/external.md` へのリンク `ツリールートの外にある文書` がある）。**フィルターで `Images` を入れ、`testdata/e2e/docs/img` を展開している**（展開状態を見るため。`testdata/e2e/docs` の下で展開できるのはこのディレクトリだけである。終わったらフィルターを既定に戻す。4.104.0）
 - **手順**:
   1. `ツリールートの外にある文書` のリンクをクリックする
   2. `Alt+←` で戻る
 - **確認内容**:
   1. 文書は表示される
-  2. **ファイルツリーのルートも展開状態も変わらない**
+  2. **ファイルツリーのルートも展開状態も変わらない**（`testdata/e2e/docs/img` が展開したままである）
   3. ツリー上の強調表示がなくなる
   4. ステータスに絶対パスと `(outside tree)` が表示される
   5. 戻ると強調表示が復活する
@@ -1119,7 +1127,7 @@ flowchart TD
   3. 手順 3 の後、戻るボタンが押せ、進むボタンは淡色である（FR-051, UI-021）。**戻るボタンのツールチップが `Back / 戻る (Alt+←)` である**（UI-024）
   4. 手順 4 で `testdata/e2e/README.md` に戻り（スクロール位置も戻る）、進むボタンが押せるようになる。**進むボタンのツールチップが `Forward / 進む (Alt+→)` である**（UI-024）。進むボタンで `testdata/e2e/docs/design.md` へ進む（FR-051）
   5. **手順 5 で、進むボタンが淡色になる**（戻った状態から新しい文書を開くと、前方の履歴を捨てる。FR-051）
-  6. **手順 6 で、どこで押しても戻る・進むが働き、MarkView のウィンドウは MarkView の画面のまま**である（WebView 自身のページの履歴を戻らない。AR-060）。**L1 でも同じ**（サイドボタンが DOM へ届かない環境では、**MarkView の画面のまま変わらなければ**、その旨を備考に残して「対象外」とする。**画面が失われたら（WebView が自分のページの履歴を戻ったら）NG** とする。FR-051 の SHOULD, AR-060）
+  6. **サイドボタンの無いマウスでは、確認内容 6〜8 のサイドボタンの部分を「対象外」とし、備考に残す**（4.104.0 で前提条件から書き写した）。**手順 6 で、どこで押しても戻る・進むが働き、MarkView のウィンドウは MarkView の画面のまま**である（WebView 自身のページの履歴を戻らない。AR-060）。**L1 でも同じ**（サイドボタンが DOM へ届かない環境では、**MarkView の画面のまま変わらなければ**、その旨を備考に残して「対象外」とする。**画面が失われたら（WebView が自分のページの履歴を戻ったら）NG** とする。FR-051 の SHOULD, AR-060）
   7. **手順 7 で、メニューを開いている間は、サイドボタンではメニューが閉じず（IMP-249）、サイドボタンでも `Alt+←` でも文書が変わらない。ツールバーの戻るボタンでは、メニューが閉じて戻る**（FR-051, UI-085）
   8. 手順 8 で、情報ウィンドウと拡大画面を開いている間は、キーでもサイドボタンでも何も起きず、閉じた後も `testdata/e2e/media.md` が表示されている（戻れる状態で押している。UI-090, UI-104）
   9. **手順 9 で、どの手段でも文書が切り替わらず、ステータス領域に `Save or cancel the open edit first.` が警告の色で出て、フォーカスが編集欄に戻る**（FR-051, FR-140）
@@ -1214,9 +1222,9 @@ flowchart TD
 - **前提条件**: `MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している
 - **手順**:
   1. `Ctrl` + `+` を数回押す
-  2. `Ctrl` + マウスホイールを操作する
+  2. `Ctrl` + マウスホイールを上下に操作する。続けて `Ctrl` + `-` を 6 回以上押す（下限の 50 % で止まることを見る）
   3. `Ctrl+0` を押す
-  4. 倍率を 140 % にしたまま終了し、再起動する
+  4. `Ctrl` + `+` を 4 回押して 140 % にし、そのまま終了して `MarkView testdata/e2e` で再起動する
   5. **図と画像を含む文書（`testdata/e2e/media.md`）を開き、`Ctrl` + `+` で 300 % まで上げる**
   6. `Ctrl+0` で 100 % に戻し、`Ctrl+O` で `testdata/e2e/images/alpha.png` を開いて、`Ctrl` + `+` を 2 回押す。終わったら `Ctrl+0` で戻す
 - **確認内容**:
@@ -1227,7 +1235,7 @@ flowchart TD
   5. 100 % 以外のときステータスに倍率が表示される
   6. **再起動すると 100 % に戻っている**（倍率は保存しない。UI-111）
   7. 再起動後のステータスに倍率が表示されない
-  8. **手順 5 で、本文の文字は大きくなるが、5 節の `badge.png`・8 節の `medium.png`・9 節の PlantUML 図の大きさは変わらない**（DSP-021。4.80.0 で文書を `testdata/e2e/media.md` に改めた——`testdata/showcase.md` の画像は 1 x 1 で、大きさが変わったかを見分けられない）。**本文の最大幅（980 論理ピクセル）も変わらない**（UI-050）
+  8. **手順 5 で、本文の文字は大きくなるが、5 節の `testdata/e2e/docs/img/badge.png`・8 節の `testdata/e2e/docs/img/medium.png`・9 節の PlantUML 図の大きさは変わらない**（DSP-021。4.80.0 で文書を `testdata/e2e/media.md` に改めた——`testdata/showcase.md` の画像は 1 x 1 で、大きさが変わったかを見分けられない）。**本文の最大幅（980 論理ピクセル）も変わらない**（UI-050）
   9. **手順 6 で、画像の大きさは変わらず、ステータス領域の右に `240 × 120 px` とファイルの大きさが出て、その後ろに倍率（120 %）が続く**（画像ファイル。DSP-150, DSP-021, UI-060。4.80.0）
 
 > [!NOTE]
@@ -1290,7 +1298,7 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: FR-071
 - **概要**: 設定がない状態で OS のテーマに追従することを確認する
-- **前提条件**: 設定ファイル（`%TEMP%\MarkView` / `/tmp/MarkView-<uid>`）を削除している
+- **前提条件**: 設定ファイル（`%TEMP%\MarkView\config.json` / `/tmp/MarkView-<uid>/config.json`。E2E-313）を削除している（ディレクトリごと消さない——WebView のデータも消える）
 - **手順**:
   1. OS をダークモードにして起動する
   2. 終了して設定を削除し、OS をライトモードにして起動する
@@ -1378,6 +1386,7 @@ flowchart TD
   2. 表示内容を確認する
   3. **リポジトリ URL をクリックする**
   4. `Esc` で閉じる
+  5. もう一度「?」で開いて閉じるボタンで閉じる。さらにもう一度開き、ダイアログの外側（暗くなった背後）をクリックして閉じる
 - **確認内容**:
   1. **アプリケーションアイコン**が見出し横に表示される
   2. バージョンが `dev` ではなく、**いま検証しているプレリリースタグ**（`v<version>-rc.<n>`）と一致する（E2E-205）
@@ -1406,7 +1415,7 @@ flowchart TD
 - **確認内容**:
   1. 主要な依存（Wails / goldmark / chroma / bluemonday / fsnotify / Mermaid / KaTeX / **PlantUML / Viz.js / Graphviz / Expat**）が含まれている
   2. **Graphviz の EPL-2.0 の全文が入っている**（NFR-051, BR-040）。Viz.js と Expat の MIT 全文も入っている
-  3. **Graphviz と Expat のバージョン欄が `—` になっている**（BR-042。版が分からないものを一覧から落としていないこと）
+  3. **Graphviz と Expat のバージョン欄が `bundled in PlantUML` になっている**（版の代わりに同梱元。BR-040, BR-042。版が分からないものを一覧から落としていないこと。4.104.0 で実物に合わせた——それまでは `—` と書いていた）
   4. 各パッケージの名称・バージョン・ライセンス種別・全文がある
   5. テキストを選択・コピーできる
   6. URL クリックで既定ブラウザが開く
@@ -1423,7 +1432,7 @@ flowchart TD
 - **概要**: 設定が次回起動時に復元されることを確認する
 - **前提条件**: `MarkView testdata/e2e` で起動している。**OS のテーマ（Windows はアプリのモード、Linux はデスクトップのダークモード）が Light か Dark かを控えておく**
 - **手順**:
-  1. テーマを Dark に、ペインを両方表示にし、幅を変える。**ツリーのフィルターで `Images` を入れ、`Diagrams` を外す**
+  1. テーマを **OS のテーマと逆**に、ペインを両方表示にし、幅を変える。**ツリーのフィルターで `Images` を入れ、`Diagrams` を外す**
   2. ウィンドウサイズを変える
   3. 終了して `MarkView testdata/e2e` で再起動する
   4. フィルターを既定（`Diagrams` を入れ、`Images` を外す）に戻す
@@ -1453,10 +1462,10 @@ flowchart TD
   6. ウィンドウのサイズを変えてから最大化し、その状態で終了して再起動する
 - **確認内容**:
   1. **常にプライマリモニタの中央に表示される**
-  2. ディスプレイ構成が変わっても、ウィンドウが画面外に出ない
+  2. ディスプレイ構成が変わっても、ウィンドウが画面外に出ない。**外部ディスプレイが無ければ対象外とし、備考に残す**（4.104.0）
   3. **手順 5 で通常状態（最大化されていない）で開く**
   4. **手順 5 で倍率が 100 % に戻っている**
-  5. **手順 6 で、最大化する前に指定したサイズで開く**（最大化中の画面いっぱいのサイズが保存されていない）
+  5. **手順 6 で、最大化する前に指定したサイズで開く**（最大化中の画面いっぱいのサイズが保存されていない）。**変える前のサイズで開いたら NG**（[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)。v1.0.0〜v1.2.0-rc.2 は、サイズを変えてから最大化して終了すると、変えたサイズを保存しなかった。4.104.0）
 
 ### E2E-313: 設定の保存先
 - **環境**: W1 / L1
@@ -1511,12 +1520,12 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: UI-115, UI-111, UI-112, FR-037, FR-070
 - **概要**: 複数同時に起動して並べて使えることを確認する
-- **前提条件**: ツリーのフィルターは既定にしておく（E2E-241）。アウトラインは表示、ファイルツリーは非表示にしておく
+- **前提条件**: ツリーのフィルターは既定にしておく（E2E-241）。**保存したテーマは OS のテーマと同じにしておく**（違えば、テーマを切り替えて OS と同じにしてから終了する。4.104.0）。アウトラインは表示、ファイルツリーは非表示にしておく
 - **手順**:
   1. `MarkView testdata/e2e/README.md` と `MarkView testdata/e2e/docs/design.md` で 2 つ起動する
   2. 2 つを画面に並べ、片方だけを最大化する
   3. 片方の倍率を 200 % にする
-  4. `testdata/e2e/README.md` のウィンドウでテーマを切り替え（起動したときと逆にする）、ファイルツリーを表示してフィルターで `Images` を入れる。`testdata/e2e/docs/design.md` のウィンドウでもファイルツリーを表示し、**テーマに触れずに**アウトラインを閉じる
+  4. `testdata/e2e/README.md` のウィンドウでテーマを切り替え（**OS のテーマと逆にする**。前のケースで OS と逆のテーマを保存していたら、前提条件のとおり OS と同じにしてから始める。4.104.0）、ファイルツリーを表示してフィルターで `Images` を入れる。`testdata/e2e/docs/design.md` のウィンドウでもファイルツリーを表示し、**テーマに触れずに**アウトラインを閉じる
   5. 3 つ目を `MarkView testdata/e2e` で起動する
   6. **`testdata/e2e/README.md` のウィンドウ、3 つ目、`testdata/e2e/docs/design.md` のウィンドウの順に**終了し、もう一度 `MarkView testdata/e2e` で 1 つ起動する。終わったらテーマ・アウトライン・ファイルツリー・フィルターを前提条件の状態に戻す
 - **確認内容**:
@@ -1549,7 +1558,7 @@ flowchart TD
   1. ウィンドウが開く（起動が失敗しない）
   2. エラーがステータス領域に英語で表示される
   3. モーダルダイアログが出ない
-  4. **手順 3 で、ツリールートが `testdata/e2e` になり、本文は操作案内で（`testdata/e2e/README.md` は表示しない）、ステータス領域に `Not a supported file:` で始まるメッセージが出る**（開けないファイルの引数。FR-012）
+  4. **手順 3 で、ツリールートが `testdata/e2e` になり（ツリールートの名前の行に `e2e`）、本文は操作案内で（`testdata/e2e/README.md` は表示しない）、ステータス領域に `Not a supported file:` で始まるメッセージが出る**（開けないファイルの引数。FR-012）
 
 ### E2E-322: 大きなファイル
 - **環境**: W1
@@ -1571,12 +1580,12 @@ flowchart TD
   1. 手順 1 で確認画面が出て、ファイル名とサイズが表示される
   2. **モーダルダイアログではなく本文ペインに表示される**
   3. 確認画面のままでもツールバーとツリーが操作できる
-  4. **手順 2 で、ウィンドウタイトルとステータス領域の左のパスとツリーの強調が、すべて `testdata/e2e/generated/large-12mb.md` を指す**（FR-016, DSP-302）。**ステータス領域に `testdata/e2e/generated/README.md` のパスが残っていたら NG**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）
+  4. **手順 2 で、ウィンドウタイトルが `large-12mb.md - MarkView`（`testdata/e2e/generated/large-12mb.md`）、ステータス領域の左が W1 では `generated\large-12mb.md`、L1 では `generated/large-12mb.md`（ツリールート `testdata/e2e` からの相対パス）になり、ツリーの強調が `testdata/e2e/generated/large-12mb.md` にある**（FR-016, DSP-302）。**ステータス領域に `generated\README.md` / `generated/README.md`（`testdata/e2e/generated/README.md`）が残っていたら NG**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）
   5. **手順 3 の `F5` の後も、書き足しの後も、`testdata/e2e/generated/large-12mb.md` の確認画面のまま変わらない**（`F5` は画面の対象を読み直す。FR-015。表示対象を切り替えた時点で前の文書の監視を外している。FR-014, FR-016）。**`testdata/e2e/generated/README.md` の表示に戻ったら NG**（BUG-012）
   6. 手順 4 で `testdata/e2e/generated/README.md` が表示され、手順 3 で書き足した行が入っている
   7. **手順 5 の `Open anyway` を押した直後に、ボタンが淡色の `Rendering...` に変わって押せなくなり**（処理中の表示。FR-016, UI-052。4.81.0）、描画が始まり、完了する
   8. **手順 6 の `F5` と書き足しのどちらでも、確認画面に戻らずに描き直される**（確認のうえ開いた文書は、同じ文書の再描画で確認し直さない。FR-016）
-  9. 手順 7 で上限超過の表示になり、実行ボタンがない。**ステータス領域の左のパスが `testdata/e2e/generated/large-60mb.md` を指す**（DSP-302）
+  9. 手順 7 で上限超過の表示になり、実行ボタンがない。**ステータス領域の左が W1 では `generated\large-60mb.md`、L1 では `generated/large-60mb.md`（`testdata/e2e/generated/large-60mb.md`）になる**（DSP-302）
   10. **手順 8 の `Alt+←` で `testdata/e2e/generated/large-12mb.md` の確認画面に戻り**（文書を切り替えて戻ったため、同意は消えている。FR-016）、**`Alt+→` で `testdata/e2e/generated/large-60mb.md` の上限超過の表示に戻る**（状態画面も表示履歴に積む。FR-051。[BUG-024](../bugs/2026-11-08-bug-024-state-screen-not-in-history.md)）
   11. **手順 9 の `Alt+←` で `testdata/e2e/tables.md` に戻る。`testdata/e2e/tables.md` を飛ばして `testdata/e2e/README.md` が出たら NG**（BUG-024）
 
@@ -1587,7 +1596,7 @@ flowchart TD
 >
 > **確認内容 8 は 4.44.0 で決めた振る舞いである**（FR-016）。それより前は、確認のうえ開いた文書でも再描画のたびに確認画面へ戻っていた。
 >
-> **確認内容 10・11 は v1.1.0 では NG になる**（BUG-024）。確認画面は履歴に積んでいたが、上限超過とレンダリングエラーの状態画面は積んでいなかった。**修正を入れる前に、v1.1.0 の配布物で手順 8・9 と、E2E-345 の手順 1・2・6（開いていた文書が 1 つの形。調査報告の 7.1 の 4）を行い、NG になることを確かめる**（記録用 Excel に残さない開発時の確認。90.6.5。**BUG-024 は実機での再現をまだしていない**）。
+> **確認内容 10・11 は v1.1.0 では NG になる**（BUG-024）。確認画面は履歴に積んでいたが、上限超過とレンダリングエラーの状態画面は積んでいなかった。**修正を入れる前に、v1.1.0 の配布物で手順 8・9 と、E2E-345 の手順 1・2・6（開いていた文書が 1 つの形。調査報告の 7.1 の 4）を行い、NG になることを確かめる**（記録用 Excel に残さない開発時の確認。90.6.5。**修正前の症状は、v1.1.0 の W1 で利用者が確かめた**。2026-11-08。BUG-024 の調査報告）。
 
 ### E2E-323: 壊れたファイル
 - **環境**: W1
@@ -1685,7 +1694,7 @@ flowchart TD
   12. **手順 12 で状態画面が正しく出て（ファイル名とサイズ）、`Ctrl+F` を押しても検索バーが開かない**（DSP-301）。戻ると文書が表示される（UI-052）
   13. **手順 13 で、手順 1 の見出しがすべて残り、文字が変わっていない。** ステータス領域にはパスと文字コードと行数が出ている（UI-060）
   14. 生 HTML の `<div id="status">` の中身（`raw html status`）も変わっていない（MD-072）
-  15. **手順 14 で、フィルターの枚がボタンの下に出て閉じる。`Treefilter` の見出しは変わらない。ツリールートの名前の行に `e2e` が出ていて、`Tree root name` の見出しは変わらない。本文の `Treefilter` と `Tree root name` の見出しを右クリックすると、どちらも本文のメニュー（`Copy` / `Select all`）が出る**（UI-033, UI-030, FR-063。右クリックは 4.80.0。何も出ない、またはツリールートの名前の行のメニューが出たら NG——メニューの出し分け（IMP-249）は `#treefilter` と `#tree-root-name` で要素を見分ける）
+  15. **手順 14 で、フィルターの枚がボタンの下に出て閉じる。`Treefilter` の見出しは変わらない。ツリールートの名前の行に `e2e`（`testdata/e2e`）が出ていて、`Tree root name` の見出しは変わらない。本文の `Treefilter` と `Tree root name` の見出しを右クリックすると、どちらも本文のメニュー（`Copy` / `Select all`）が出る**（UI-033, UI-030, FR-063。右クリックは 4.80.0。何も出ない、またはツリールートの名前の行のメニューが出たら NG——メニューの出し分け（IMP-249）は `#treefilter` と `#tree-root-name` で要素を見分ける）
   16. **手順 15 で、サブメニューが `Text color` の横に出て、`Esc` の 1 回目でサブメニューだけが、2 回目でメニューが閉じる。`Contextsubmenu` の見出しは変わらない**（UI-085。4.79.0）
 
 > [!IMPORTANT]
@@ -1750,9 +1759,9 @@ flowchart TD
 - **手順**:
   1. アーカイブを展開する
   2. 中身を確認する
-  3. 実行ファイルの隣に Markdown を置いて起動する
+  3. 展開したディレクトリで、引数なしで実行ファイルを起動する（同梱の `README.md` が表示される。E2E-211）
 - **確認内容**:
-  1. 実行ファイル・LICENSE・README のみが入っている
+  1. `MarkView.exe`（L1 は `MarkView`）・`LICENSE`・`README.md` のみが入っている（BR-020）
   2. ディレクトリ階層が作られていない
   3. インストール作業なしで起動できる
   4. 設定ファイルやランタイムが同梱されていない
@@ -1767,7 +1776,7 @@ flowchart TD
   1. ファイルマネージャで実行ファイルのアイコンを確認する
   2. 起動してタスクバーとウィンドウのアイコンを確認する
   3. `Alt+Tab` の表示を確認する
-  4. ライトテーマとダークテーマの両方で確認する
+  4. **Windows のモード**（設定 → 個人用設定 → 色 → モード）のライトとダークの両方で、手順 1〜3 を確認する（MarkView のテーマではなく、エクスプローラーとタスクバーの背景の明るさを変える）
 - **確認内容**:
   1. Go の既定アイコンではなく、MarkView 固有のアイコンが表示される
   2. タスクバー・`Alt+Tab` でも同じアイコンが出る
@@ -1786,11 +1795,11 @@ flowchart TD
 - **概要**: 依存が未導入の環境での挙動と案内を確認する
 - **前提条件**: `libwebkit2gtk-4.1-0` が入っていない環境を用意している（可能な場合）
 - **手順**:
-  1. 実行ファイルを起動する
+  1. 端末から実行ファイルを起動する（ファイルマネージャから起動すると、失敗の理由が見えない）
   2. リリースノートの案内どおりにパッケージを導入する
   3. 再度起動する
 - **確認内容**:
-  1. 起動できない場合、必要なパッケージ名が分かる形で失敗する
+  1. 起動できない場合、不足しているライブラリ（`libwebkit2gtk-4.1.so.0` など）が分かる形で失敗する（ローダーのエラー。パッケージ名はリリースノートの案内で分かる。AR-003）。**その環境を用意できなければ、このケースは対象外とし、備考に理由を残す**
   2. リリースノートに記載されたコマンドで解決できる
   3. 導入後は正常に起動する
 
@@ -1816,9 +1825,9 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-090, FR-091, FR-027, UI-020, UI-021, UI-103, IMP-172
 - **概要**: 押すたびに選択ウィンドウが開き、開くファイルの名前と検出結果が並ぶことと、画像ファイルではボタンが淡色になることを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。プリセット（IMP-172）のエディタが少なくとも 1 つインストールされている。Windows なら Notepad が必ず該当する。**エディタを選んだことの無い状態にする**（設定ファイルを削除する。E2E-313）
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。プリセット（IMP-172）のエディタが少なくとも 1 つインストールされている。Windows なら Notepad が必ず該当する。**エディタを選んだことの無い状態にする**（**すべての MarkView を終了してから**設定ファイルを削除する。E2E-313。動いている MarkView があると、それを終了したときに設定が書き戻される。UI-115）
 - **手順**:
-  1. `MarkView testdata/e2e/generated/edit` で起動し（`README.md` が無いため、文書を開いていない操作案内になる）、ツールバーの「エディタで開く」ボタンを見る
+  1. `MarkView testdata/e2e/generated/edit` で起動し（`testdata/e2e/generated/edit/README.md` が無いため、文書を開いていない操作案内になる）、ツールバーの「エディタで開く」ボタンを見て押す。`Ctrl+E` も押す
   2. `Ctrl+O` で `testdata/e2e/README.md` を開く
   3. 「エディタで開く」ボタンを押し、ウィンドウの見出しの下を見る
   4. 一覧の並びと、インストールしていないエディタの表示を確かめる
@@ -1828,9 +1837,9 @@ flowchart TD
   8. `Ctrl+O` で `testdata/e2e/docs/img/sample.png` を開き、「エディタで開く」ボタンを見て押す。`Ctrl+E` を押す
 - **確認内容**:
   1. 手順 1 でボタンが淡色表示になっており、押しても何も起きない
-  2. **手順 3 で選択ウィンドウが開き、見出し `Choose an editor` の下に、開くファイルの名前 `README.md` が出る**（FR-091, UI-103。4.73.0）。**ボタンのアイコンは外への矢印である**（鉛筆ではない。UI-020。4.73.0）
-  3. インストール済みのエディタは選択でき、していないものは `(not installed)` を添えて淡色になっている
-  4. **一覧から消えているエディタが無い**
+  2. **手順 3 で選択ウィンドウが開き、見出し `Choose an editor` の下に、開くファイルの名前 `README.md`（`testdata/e2e/README.md`）が出る**（FR-091, UI-103。4.73.0）。**ボタンのアイコンは外への矢印である**（鉛筆ではない。UI-020。4.73.0）
+  3. インストール済みのエディタは選択でき、していないものは `(not installed)` を添えて淡色になっている。**プリセットがすべてインストールされていて `(not installed)` が無ければ、その部分は対象外とし、備考に残す**
+  4. **一覧から消えているエディタが無く、プリセットの表の順に並ぶ**——W1 は `Notepad` → `Visual Studio Code` → `Notepad++` → `Hidemaru` → `sakura editor` → `Other...`、L1 は `GNOME Text Editor` → `gedit` → `Kate` → `Mousepad` → `Visual Studio Code` → `gVim` → `Other...`（UI-103, IMP-172）。**インストールしているものが前へ並べ替えられていたら NG**
   5. 初回は初期選択が無く、`Open` を押せない
   6. `Esc` / `Cancel` / 外側のクリックのいずれでも閉じ、**エディタは起動しない**
   7. 閉じた後、フォーカスが「エディタで開く」ボタンに戻っている
@@ -1853,13 +1862,13 @@ flowchart TD
   8. `Ctrl+E` でも選択ウィンドウが開くことを確かめ、`Esc` で閉じる
   9. 「エディタで開く」を押してウィンドウを開いたまま、ファイルマネージャから `testdata/e2e/README.md` をウィンドウへドロップする。ウィンドウのファイル名を見てから `Open` を押す
 - **確認内容**:
-  1. 手順 2 で、見出しの下に `carry.md` が出て（UI-103）、選んだエディタが起動し、そのファイルが開く
+  1. 手順 2 で、見出しの下に `carry.md`（`testdata/e2e/generated/edit/carry.md`）が出て（UI-103）、選んだエディタが起動し、そのファイルが開く
   2. 手順 3 でステータス領域に `Opened in <エディタ名>` が出て、5 秒ほどで消える
   3. 手順 5 で表示が自動的に更新され、**スクロール位置が保たれる**（FR-014）
   4. 手順 7 で前回選んだエディタが初期選択になっており、`Open` にフォーカスがある
   5. **手順 7 は `Enter` だけでエディタが起動する**（`Open` をクリックしない）。キーが握りつぶされていると、フォーカスがあっても何も起きない
   6. 手順 8 で `Ctrl+E` でも選択ウィンドウが開く
-  7. **手順 9 で、背後の文書が `testdata/e2e/README.md` に切り替わっても、ウィンドウは開いたまま `carry.md` を出し続け、`Open` で `testdata/e2e/generated/edit/carry.md` が開く**（開いた時点で控えた対象を開く。FR-091, UI-103。4.74.0）。**`testdata/e2e/README.md` が開いたら NG**
+  7. **手順 9 で、背後の文書が `testdata/e2e/README.md` に切り替わっても、ウィンドウは開いたまま `carry.md`（`testdata/e2e/generated/edit/carry.md`）を出し続け、`Open` で `testdata/e2e/generated/edit/carry.md` が開く**（開いた時点で控えた対象を開く。FR-091, UI-103。4.74.0）。**`testdata/e2e/README.md` が開いたら NG**
   8. **エディタで保存しない限りファイルの内容が変わらない**（**編集モードでない間**、MarkView 自身は書かない。FR-140）
 
 ### E2E-343: 任意のエディタの指定
@@ -1892,8 +1901,8 @@ flowchart TD
 - **概要**: 見つからないエディタ、MarkView 自身の指定、絶対パスでない設定が、いずれも安全に扱われることを確認する
 - **前提条件**: 設定ファイルの場所（E2E-313）を把握している
 - **手順**:
-  1. エディタを 1 つ選んで開き、MarkView を終了する
-  2. 選んだエディタの実行ファイルをリネームする
+  1. `MarkView testdata/e2e` で起動し、「エディタで開く」→ `Other...` → `Browse` で、**利用者のディレクトリに置いたエディタ**（E2E-343 で用意したもの。プリセットの Notepad などはシステムのディレクトリにあり、リネームできない）を選んで開き、MarkView を終了する
+  2. 手順 1 で選んだエディタの実行ファイルをリネームする
   3. `MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、「エディタで開く」を押す
   4. ウィンドウを閉じ、MarkView を終了して、リネームを元に戻す
   5. `MarkView testdata/e2e` で起動し、「エディタで開く」→ `Other...` → `Browse` で **MarkView 自身の実行ファイル**を選び、`Open` を押す
@@ -1920,7 +1929,7 @@ flowchart TD
   6. MarkView に戻り、`Alt+←` で `testdata/e2e/README.md` へ戻る
   7. ツリーから `testdata/e2e/generated/large-12mb.md` を選び、確認画面（`Open anyway` が出る状態）で「エディタで開く」を押し、`Open` を押す
   8. `Alt+←` で `testdata/e2e/README.md` へ戻り、ツリーから `testdata/e2e/generated/deep-nest.md`（1000 段の入れ子）を開く
-  9. MarkView を終了して `MarkView testdata/e2e/generated/edit` で起動し直し（`README.md` が無いため、文書を開いていない操作案内になる）、ツールバーを見る。「エディタで開く」と再読み込みのボタンを押し、`Ctrl+E` と `F5` を押す
+  9. MarkView を終了して `MarkView testdata/e2e/generated/edit` で起動し直し（`testdata/e2e/generated/edit/README.md` が無いため、文書を開いていない操作案内になる）、ツールバーを見る。「エディタで開く」と再読み込みのボタンを押し、`Ctrl+E` と `F5` を押す
 - **確認内容**:
   1. 手順 2 でボタンが**淡色になっていない**（押せる）
   2. 手順 5 で開かれたのは**大きなファイル**である。**`testdata/e2e/README.md` が開いたら NG。** 画面の対象ではなく直前に表示していた文書を渡している（IMP-190 の `target` と `current` の取り違え）
@@ -1930,6 +1939,7 @@ flowchart TD
   6. いずれの場合も MarkView は落ちず、状態画面の表示は変わらない
   7. **手順 2・7 の状態画面と、手順 8 で描画に失敗した場合の状態画面では、編集モードのボタンが淡色である**（「エディタで開く」とは違い、書き換える対象が描画されていない。FR-140）。手順 8 で描画に成功した場合、その部分は「対象外」とする（描画した文書では編集モードのボタンが押せるのが正しい）
   8. **手順 6 の `Alt+←` で `testdata/e2e/README.md` に戻る**（上限超過の状態画面も表示履歴に積む。開いていた文書が 1 つでも戻れる。FR-051。[BUG-024](../bugs/2026-11-08-bug-024-state-screen-not-in-history.md)。v1.1.0 では何も起きない。4.80.0）
+  9. **手順 3 で、ウィンドウタイトルが `large-60mb.md - MarkView`（`testdata/e2e/generated/large-60mb.md`）、ステータス領域の左が W1 では `generated\large-60mb.md`、L1 では `generated/large-60mb.md`（ツリールート `testdata/e2e` からの相対パス）である**（FR-016, DSP-302。4.104.0 で確認内容を足した）。`testdata/e2e/README.md` を指していたら NG
 
 ## 41.17 G15 図と画像の拡大表示
 
@@ -1942,19 +1952,19 @@ flowchart TD
 - **手順**:
   1. 横に広い Mermaid 図（1 節）の右上を見る
   2. 描画に失敗する Mermaid 図（2 節）、PlantUML の構文エラーの図（3 節）、描画に成功した PlantUML の図（9 節）、取り込み指令で描画しなかった PlantUML（10 節）の右上を見る
-  3. 縮小表示される画像（4 節の `sample.png`）、小さな画像（5 節のバッジ）、読み込みに失敗する画像（6 節）、幅 900 の画像（8 節の `medium.png`）の右上を見る
+  3. 縮小表示される画像（4 節の `testdata/e2e/docs/img/sample.png`）、小さな画像（5 節のバッジ `testdata/e2e/docs/img/badge.png`）、読み込みに失敗する画像（6 節）、幅 900 の画像（8 節の `testdata/e2e/docs/img/medium.png`）の右上を見る
   4. 各ボタンにマウスを乗せて待つ
   5. `Tab` で 1 節の図の拡大画面のボタンへフォーカスを移して `Enter` を押し、`Esc` で閉じる。原寸表示のボタンへ移って `Space` を押し、もう一度 `Space` を押す
   6. リンクで囲んだ画像（7 節）の拡大画面のボタンを押し、`Esc` で閉じる
-  7. ウィンドウを幅 900 論理ピクセル程度まで狭めてから 8 節の画像の右上を見て、ウィンドウを初期サイズに戻して、もう一度見る
+  7. ウィンドウを幅 900 論理ピクセル程度まで狭めてから 8 節の画像の右上を見て、ウィンドウを幅 1280 論理ピクセル以上に広げて（最大化してよい）、もう一度見る
 - **確認内容**:
   1. 手順 1 の図の右上に、右から「コピー」「拡大画面」「原寸表示」のボタンが並ぶ（UI-053）
   2. **手順 2 で、描画に失敗した Mermaid 図と描画しなかった PlantUML には原寸表示と拡大画面のボタンが無い（コピーボタンはある）。PlantUML のエラー図と、描画に成功した PlantUML の図には拡大画面のボタンがある**（FR-120 の表）
-  3. **手順 3 で、ボタンがあるのは縮小表示の `sample.png` だけである。** バッジ・読み込みに失敗した画像・初期サイズで収まっている `medium.png` にはボタンが無い
+  3. **手順 3 で、ボタンがあるのは縮小表示の `testdata/e2e/docs/img/sample.png` だけである。** バッジ・読み込みに失敗した画像・初期サイズで収まっている `testdata/e2e/docs/img/medium.png` にはボタンが無い
   4. 手順 4 のツールチップが `Actual size` / `Expand` の英語だけである（UI-024）。**コピーボタンにはツールチップが出ない**
   5. 手順 5 で、フォーカスの枠が見え、`Enter` と `Space` のどちらでもボタンが働く
   6. **手順 6 で拡大画面が開き、リンク先へ移らない**（MD-071, UI-053）
-  7. **手順 7 で、狭めると `medium.png` にボタンが出て、戻すと消える**（「縮小表示中」を幅が変わるたびに判定し直す。FR-120）
+  7. **手順 7 で、狭めると `testdata/e2e/docs/img/medium.png` にボタンが出て、戻すと消える**（「縮小表示中」を幅が変わるたびに判定し直す。FR-120）
 
 > [!IMPORTANT]
 > **確認内容 2 と 3 は「出てはならない」ことを見る。** 出るべきところに出ていることだけを見ると、
@@ -1993,7 +2003,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-122, UI-104, UI-024, UI-090, FR-081, FR-063, NFR-061, DSP-173
 - **概要**: 拡大画面の倍率・移動・閉じ方と、背後を操作できないこと、SVG の輪郭がぼやけないことを確認する
-- **前提条件**: `testdata/e2e/media.md` を開いている
+- **前提条件**: `MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、`Ctrl+O` で `testdata/e2e/media.md` を開いている——`Alt+←` で戻れる状態にしておく（手順 11 で、背後の履歴の移動が起きないことを見るため。4.104.0）
 - **手順**:
   1. 1 節の Mermaid 図の拡大画面のボタンを押す
   2. 操作バーの各ボタンにマウスを乗せて待つ
@@ -2076,7 +2086,7 @@ flowchart TD
   7. `Ctrl+F` で本文の語を検索してハイライトを出し、1 節の表のボタンを押す
 - **確認内容**:
   1. 手順 1 のツールチップが `Sort` の英語だけで、押すたびに **昇順 → 降順 → 元の順** と巡る。**ボタンの形で昇順と降順が見分けられる**（UI-054）
-  2. 手順 1 の昇順で `-1.5` < `10%` < `1,234` の順に並ぶ（`,` と `%` を無視した数として比べる。FR-130）
+  2. 手順 1 の昇順で `-1.5` < `10%` < `1,234` < `2500` の順に並ぶ（`,` と `%` を無視した数として比べる。FR-130）。**`2500` が `1,234` より前に来たら NG**（`,` を無視せず `1,234` を文字列として後ろへ回している。4.104.0 で検証用データの `250` を `2500` に改めた——`250` では、この誤りがあっても並びが同じだった）
   3. **手順 2 で `Amount` の並べ替えが解け、`Name` の昇順から始まる**（1 つの表に基準は 1 列）
   4. 手順 3 で `item2` が `item10` より前に来る。大文字と小文字を区別しない。**昇順では数値が先、降順では文字列が先**に来る
   5. **手順 4 で、空のセルの行は昇順でも降順でも末尾にある**。同じ値の行は、元の順を保っている
@@ -2116,13 +2126,13 @@ flowchart TD
 - **手順**:
   1. 何も選択せずに本文の段落の上で右クリックする
   2. `Esc` を押す
-  3. 太字とリンクを含む段落を選択し、選択を保ったまま右クリックして `Copy` を選ぶ。書式付きの貼り付け先とテキストエディタへ貼り付ける
+  3. 5 節の太字とリンクを含む段落を選択し、選択を保ったまま右クリックして `Copy` を選ぶ。書式付きの貼り付け先とテキストエディタへ貼り付ける
   4. 同じ範囲を選択し直して `Ctrl+C` を押し、同じ 2 か所へ貼り付けて手順 3 と比べる
   5. 右クリックして `Select all` を選ぶ
   6. 段落を選択してからフォーカスを本文に置き、`Shift+F10` を押す。アプリケーションキーのあるキーボードではそれも押す
   7. メニューを開いたまま `↑` / `↓` を押し、`Tab` を押し、`Enter` で `Copy` を実行する
   8. メニューを開き、**メニューの外の本文の上で、本文をスクロールできる向きへ**ホイールを回す。もう一度開き、メニューの外をクリックする。もう一度開き、`Alt+Tab` で他のウィンドウへ移る
-  9. ツールバー・ファイルツリーのペインの見出しの行と項目の無い余白・アウトライン・ステータス領域の上で、それぞれ右クリックする
+  9. ツールバー・ファイルツリーのペインの見出しの行（`FILES` の行。その下のツリールートの名前の行ではない——そこではツリーのメニューが出るのが正しい。FR-036）と項目の無い余白・アウトライン・ステータス領域の上で、それぞれ右クリックする
   10. 本文ペインの右下の隅（スクロールバーの左）で右クリックする
 - **確認内容**:
   1. 手順 1 で `Copy` と `Select all` の 2 項目のメニューが出て、**`Copy` が淡色で選べない**（FR-063 の表）。**WebView の標準のメニュー（戻る・再読み込み・検証など）は出ない**（AR-060）
@@ -2215,7 +2225,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-140, FR-027, FR-051, UI-020, UI-021, UI-024, UI-055, UI-090, UI-111, FR-014, NFR-011, DSP-103, DSP-320
 - **概要**: 編集モードを始められる状態と始められない状態、自動的に終わる契機と終わらない契機、修飾の群の出し入れと、1 MB の文書で始めたときの時間を確認する
-- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。**`MarkView testdata/e2e/generated/edit` で起動している**（README が無いため操作案内が出る。ツリーのルートは `testdata/e2e/generated/edit`）
+- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。**`MarkView testdata/e2e/generated/edit` で起動し、ファイルツリーを表示している**（README が無いため操作案内が出る。ツリーのルートは `testdata/e2e/generated/edit`）。ファイルマネージャで `testdata` を開いている（手順 10 で `testdata/showcase.md` をドロップする）
 - **手順**:
   1. ツールバーの編集モードのボタンを見て、押す。`Ctrl+Shift+M` を押す
   2. ツリーから `testdata/e2e/generated/edit/tasks-lf.md` を開き、編集モードのボタンを押す
@@ -2230,7 +2240,7 @@ flowchart TD
   11. `Ctrl+O` で `testdata/e2e/generated/edit/tasks-lf.md` を開いて編集モードにしたまま MarkView を終了し、`MarkView testdata/e2e/generated/edit/tasks-lf.md` で起動し直す
   12. 編集モードにして、`Ctrl+O` で同じ `testdata/e2e/generated/edit/tasks-lf.md` を開き直す
   13. ツールバーの編集モードのボタンと、エディタで開くボタンにマウスを乗せて待つ
-  14. 編集モードのまま、ターミナルで `testdata/e2e/generated/edit/tasks-lf.md` の末尾に不正なバイトを 1 つ書き足す（W1 の PowerShell 7: `Add-Content -AsByteStream -Value 0xFF testdata/e2e/generated/edit/tasks-lf.md`、W1 の Windows PowerShell 5.1: `Add-Content -Encoding Byte -Value 0xFF testdata/e2e/generated/edit/tasks-lf.md`、L1: `printf '\xff' >> testdata/e2e/generated/edit/tasks-lf.md`）
+  14. 編集モードのまま、ターミナルで `testdata/e2e/generated/edit/tasks-lf.md` の末尾に不正なバイトを 1 つ書き足す（W1 の PowerShell 7: `Add-Content -AsByteStream -Value ([byte]0xFF) testdata/e2e/generated/edit/tasks-lf.md`、W1 の Windows PowerShell 5.1: `Add-Content -Encoding Byte -Value ([byte]0xFF) testdata/e2e/generated/edit/tasks-lf.md`、L1: `printf '\xff' >> testdata/e2e/generated/edit/tasks-lf.md`）
   15. `go run ./scripts/gentestdata -edit` を実行し直し、`Ctrl+O` で `testdata/e2e/generated/edit/tasks-lf.md` を開いて編集モードにする。そのまま `Ctrl+O` で画像ファイル `testdata/e2e/docs/img/sample.png` を開き、編集モードのボタンを見て押す。`Ctrl+Shift+M` を押す
   16. `Ctrl+O` で `testdata/e2e/generated/large-1mb.md` を開き、描画が終わってから編集モードのボタンを押す。続けてすぐ本文の段落の語をドラッグで選び、ツールバーの取り消し線のボタンが淡色でなくなるまでの時間を見る（淡色のままなら選び直す）
 - **確認内容**:
@@ -2249,7 +2259,7 @@ flowchart TD
   13. 手順 13 のツールチップが `Edit mode / 編集モード (Ctrl+Shift+M)` と `Open in editor / エディタで開く (Ctrl+E)` である（UI-024）
   14. **手順 14 で、自動で読み直された後に編集モードが終わり、ボタンが淡色になる**（読み直したら不正なバイト列を含んでいた。FR-140）
   15. **手順 15 で、画像ファイルを開くと編集モードが終わって修飾の群が消え、ボタンが淡色で、押しても `Ctrl+Shift+M` でも何も起きない**（画像ファイル。FR-140 の表, FR-027。4.73.0）
-  16. **手順 16 で、2 秒程度で取り消し線のボタンが使えるようになり、その間も画面が固まらない**（修飾の目印を付けた描き直しが届いた時点。NFR-011 の大規模文書（1 MB）の表示の 2.0 秒）。**`Edit mode` のラベルとチェックボックスの見た目は描き直しを待たずに切り替わるため、終点にしない**（IMP-195。4.80.0）。**時間は W1 で判定する**（性能の基準環境。7.1）。L1 では時間を備考に残すだけとする
+  16. **手順 16 で、2 秒程度で取り消し線のボタンが使えるようになり、その間も画面が固まらない**（**W1 で 2.0 秒を大きく超えたら、性能の目標（NFR-011）に対する NG とする**。4.104.0 で引用から書き写した）（修飾の目印を付けた描き直しが届いた時点。NFR-011 の大規模文書（1 MB）の表示の 2.0 秒）。**`Edit mode` のラベルとチェックボックスの見た目は描き直しを待たずに切り替わるため、終点にしない**（IMP-195。4.80.0）。**時間は W1 で判定する**（性能の基準環境。7.1）。L1 では時間を備考に残すだけとする
   17. 手順 1〜16 のどこでも、**ボタンの押下状態と、本文ペインの枠とラベルの有無と、修飾の群の有無が食い違わない**
 
 > [!IMPORTANT]
@@ -2263,7 +2273,7 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: UI-055, UI-053, FR-141, FR-142, FR-145, MD-072, DSP-126
 - **概要**: 編集モードの間、書き換えられる要素とそうでない要素を見分けられ、編集モードでない間の見た目が変わらないことを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit` で起動している
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit` で起動し、ファイルツリーを表示している
 - **手順**:
   1. 編集モードでない状態で、ツリーから `testdata/e2e/generated/edit/tasks-lf.md` を開いてチェックボックスにマウスを乗せ、`testdata/e2e/generated/edit/table.md` を開いて表のセルにマウスを乗せる
   2. `testdata/e2e/generated/edit/table.md` のまま編集モードにして、表を見る
@@ -2314,7 +2324,7 @@ flowchart TD
 
 > [!IMPORTANT]
 > **確認内容 10・11 は v1.1.0 では NG になる**（BUG-027）。v1.1.0 の目印は、脚注を末尾へ移す前の木（定義を最初の定義の位置にまとめ、定義の順に並べ、参照されていない定義も含む）で数え、書き換える位置は移した後の木で数えていた。**`testdata/e2e/generated/edit/footnote-task.md` では、手順 9 の `本文のタスク B` は黙って元に戻り（ファイルは変わらない）、手順 10 の `脚注 a のタスク` は偶然正しく書き換わり、`脚注 1 のタスク` を押すと `本文のタスク A` が書き換わる**（4.80.0 で、目印と位置の番号を数えて書いた。4.79.0 は「3 つの形で別のタスクが書き換わる」とだけ書いていた）。**形 3（定義と参照の順の違い）は v1.1.0 では単独では見えないが、直した後に `脚注 a のタスク` を押すことで、形 3 だけを直し損ねた実装を捕まえる。**
-> **修正を入れる前の確認は、調査報告の 7.2 の手順で行う**（利用者の判断。記録用 Excel に残さない開発時の確認。90.6.5）。手順 9〜11 を v1.1.0 の配布物で行ってもよく、上のとおりに NG になる。**BUG-027 は実機での再現をまだしていない。** 違うものを書き換えたら `Ctrl+Z` で戻せる。
+> **修正前の確認は、調査報告の 7.2 の手順で行った**（利用者の判断。記録用 Excel に残さない開発時の確認。90.6.5）。手順 9〜11 を v1.1.0 の配布物で行ってもよく、上のとおりに NG になる。**修正前の症状は、v1.1.0 の W1 で利用者が確かめた**（2026-11-08。BUG-027 の調査報告）。 違うものを書き換えたら `Ctrl+Z` で戻せる。
 >
 > **確認内容 5 は、書き込みの直後の読み直しで鍵を引き継ぐ処理（IMP-195 の 8）を見る唯一のケースである。**
 > 引き継ぎを忘れると、2 つ目以降のクリックが「古い描画の指示」として**黙って戻される**。
@@ -2326,7 +2336,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-142, FR-130, FR-050, FR-063, FR-140, FR-014, UI-055, UI-051, UI-090, NFR-012, DSP-127
 - **概要**: セルの編集欄の開き方・`Save` と `Cancel`・確定・取り消しと、フォーカスが外れても開いたままであること、表の形を壊さない書き込み、`Esc` の振り分け、編集欄を開いている間の編集モードの終了と外部の変更、脚注の中の表を確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/table.md` で起動し、編集モードにしている。同じファイルをテキストエディタでも開いている。テキストエディタで `line1` と `line2` の 2 行をコピーしておく
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/table.md` で起動し、編集モードにしている。同じファイルをテキストエディタでも開いている。テキストエディタで `line1` と `line2` の 2 行を、**末尾の改行を含めずに**コピーしておく（`line1` の頭から `line2` の末尾まで）
 - **手順**:
   1. `apple` のセルをダブルクリックし、`Cancel` を押す。`**fresh**` のセルもダブルクリックし、`Cancel` を押す
   2. `apple` のセルを開き、`pear` にして `Enter` を押す。そのまま `PageDown` を押す
@@ -2373,7 +2383,7 @@ flowchart TD
   21. **手順 21 で差分が無い**
 
 > [!IMPORTANT]
-> **確認内容 20 は v1.1.0 では NG になる**（BUG-027。脚注の定義が本文の表より前に書いてあると、目印の番号と書き換える位置の番号がずれる）。**修正を入れる前に、v1.1.0 の配布物で手順 20 を行い、NG になることを確かめる**（記録用 Excel に残さない開発時の確認。90.6.5）。**確定せずに `Esc` で閉じれば、ファイルは書き換わらない**（BUG-027 の 7.2）。
+> **確認内容 20 は v1.1.0 では NG になる**（BUG-027。脚注の定義が本文の表より前に書いてあると、目印の番号と書き換える位置の番号がずれる）。**修正の前に、v1.1.0 の配布物（W1）で NG になることを利用者が確かめた**（2026-11-08。記録用 Excel に残さない開発時の確認。90.6.5）。**確定せずに `Esc` で閉じれば、ファイルは書き換わらない**（BUG-027 の 7.2）。
 >
 > **コードブロックの編集欄も同じ規則で動く**（`Save` / `Cancel`・フォーカスが外れても開いたまま・編集欄が開いている間の操作）。そちらは E2E-401 と E2E-403 が見る。
 
@@ -2382,12 +2392,12 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-143, FR-141, FR-142, FR-021, FR-014, MD-073, NFR-031, NFR-033, AR-070
 - **概要**: 書き換える箇所以外のバイト列（BOM・改行コード・末尾の改行・Front Matter）が変わらず、一時ファイルが残らず、シンボリックリンクの実体が監視されることを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`testdata/e2e/generated/edit/bytes/` の 4 つのファイルと、`testdata/e2e/generated/edit/expected/` の同名のファイルがある（E2E-012）。**`MarkView testdata/e2e/generated/edit/bytes` で起動している**
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`testdata/e2e/generated/edit/bytes/` の 4 つのファイル（`tasks-crlf-bom.md` / `tasks-lf.md` / `tasks-cr.md` / `table-crlf.md`。ほかのファイルは使わない）と、`testdata/e2e/generated/edit/expected/` の同名のファイルがある（E2E-012）。**`MarkView testdata/e2e/generated/edit/bytes` で起動している**
 - **手順**:
   1. `testdata/e2e/generated/edit/bytes/tasks-crlf-bom.md`（BOM と CRLF、末尾に改行なし）を開いて編集モードにし、`one` をオン、`three` をオフ、`last` をオンにする
   2. `testdata/e2e/generated/edit/bytes/tasks-lf.md`（LF）と `testdata/e2e/generated/edit/bytes/tasks-cr.md`（CR だけ、YAML の Front Matter）で、手順 1 と同じ操作をする
   3. `testdata/e2e/generated/edit/bytes/table-crlf.md`（CRLF の表）で、`apple` を `pear` + 縦棒 + `x` に、`cherry` の `Qty` を `70` に、空の `Name` を `fig` にする
-  4. 4 つのファイルを `testdata/e2e/generated/edit/expected/` の同名のファイルとバイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\bytes\tasks-crlf-bom.md testdata\e2e\generated\edit\expected\tasks-crlf-bom.md`、L1: `cmp testdata/e2e/generated/edit/bytes/tasks-crlf-bom.md testdata/e2e/generated/edit/expected/tasks-crlf-bom.md`。残りの 3 つも同じ形で比べる）
+  4. 4 つのファイルを `testdata/e2e/generated/edit/expected/` の同名のファイルとバイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\bytes\tasks-crlf-bom.md testdata\e2e\generated\edit\expected\tasks-crlf-bom.md`、L1: `cmp testdata/e2e/generated/edit/bytes/tasks-crlf-bom.md testdata/e2e/generated/edit/expected/tasks-crlf-bom.md`。残りの 3 つ（`tasks-lf.md` / `tasks-cr.md` / `table-crlf.md`）も同じ形で比べる）
   5. `testdata/e2e/generated/edit/bytes` の中身を、隠しファイルを含めて一覧する（W1 の PowerShell: `Get-ChildItem -Force testdata/e2e/generated/edit/bytes`、L1: `ls -la testdata/e2e/generated/edit/bytes`）
   6. L1 のみ: `testdata/e2e/generated/edit/bytes/perm.md`（権限 `0640`）を開いて 1 つ切り替え、`ls -l testdata/e2e/generated/edit/bytes/perm.md` で権限を見る
   7. L1 のみ: `testdata/e2e/generated/edit/bytes/link.md`（`testdata/e2e/generated/edit/bytes/real/linked.md` を指すシンボリックリンク）を開いて 1 つ切り替え、`ls -l testdata/e2e/generated/edit/bytes/link.md` でリンクを見て、`testdata/e2e/generated/edit/bytes/real/linked.md` の中身を見る
@@ -2421,20 +2431,20 @@ flowchart TD
   3. ツリーから `testdata/e2e/generated/edit/conflict.md` を開いて編集モードにし、チェックボックス `A` をクリックして、表示の更新を待つ
   4. ターミナルで、`testdata/e2e/generated/edit/conflict.md` の末尾へ 50 ms ごとに 1 行ずつ 100 回書き足すコマンドを走らせ（W1 の PowerShell: `1..100 | % { Add-Content testdata/e2e/generated/edit/conflict.md "x"; Start-Sleep -Milliseconds 50 }`、L1: `for i in $(seq 100); do echo x >> testdata/e2e/generated/edit/conflict.md; sleep 0.05; done`）、**走っている間に**チェックボックス `B` をクリックする
   5. コマンドが終わったら、`testdata/e2e/generated/edit/conflict.md` の中身をテキストエディタで見る。MarkView で `Ctrl+Z` を押す
-  6. `go run ./scripts/gentestdata -edit` を実行し直す。`MarkView testdata/e2e/generated/edit/conflict.md` でもう 1 つ起動し、2 つとも `testdata/e2e/generated/edit/conflict.md` を表示して編集モードにする
+  6. `go run ./scripts/gentestdata -edit` を実行し直す。`MarkView testdata/e2e/generated/edit/conflict.md` でもう 1 つ起動し、2 つとも `testdata/e2e/generated/edit/conflict.md` を表示した状態にする。**2 つ目も編集モードにする**（1 つ目は手順 3 から編集モードのまま。ボタンが押された見た目であることを見る。押すと編集モードが終わる）
   7. 1 つ目でチェックボックス `A` をクリックする。2 つ目の表示を見る
   8. 2 つ目でチェックボックス `B` をクリックする。1 つ目の表示を見る
-  9. L1 のみ: `chmod 555 testdata/e2e/generated/edit/locked` を実行し、`testdata/e2e/generated/edit/locked/locked.md` を開いて編集モードにし、チェックボックスをクリックする。終わったら `chmod 755 testdata/e2e/generated/edit/locked` で戻す
-  10. 2 つ目の MarkView を終了し、1 つ目のツリーから `testdata/e2e/generated/edit/conflict.md` を開いてから（手順 9 の `locked/` の文書を表示したままにしない。E2E-012）、`go run ./scripts/gentestdata -edit` を実行し直す。ツリーから `testdata/e2e/generated/edit/table.md` を開いて編集モードにし、`apple` のセルを開いて `apricot` にする。ターミナルで手順 4 と同じく、`testdata/e2e/generated/edit/table.md` の末尾へ 50 ms ごとに 1 行ずつ 100 回書き足すコマンドを走らせ（W1 の PowerShell: `1..100 | % { Add-Content testdata/e2e/generated/edit/table.md "x"; Start-Sleep -Milliseconds 50 }`、L1: `for i in $(seq 100); do echo x >> testdata/e2e/generated/edit/table.md; sleep 0.05; done`）、**走っている間に** `Alt+Tab` で MarkView へ戻って `Enter` を押す
+  9. L1 のみ: `chmod 555 testdata/e2e/generated/edit/locked` を実行し、1 つ目の MarkView で `testdata/e2e/generated/edit/locked/locked.md` を開いて編集モードにし、チェックボックスをクリックする。終わったら `chmod 755 testdata/e2e/generated/edit/locked` で戻す
+  10. 2 つ目の MarkView を終了し、1 つ目のツリーから `testdata/e2e/generated/edit/conflict.md` を開いてから（手順 9 の `testdata/e2e/generated/edit/locked/locked.md` を表示したままにしない。E2E-012）、`go run ./scripts/gentestdata -edit` を実行し直す。ツリーから `testdata/e2e/generated/edit/table.md` を開いて編集モードにし、`apple` のセルを開いて `apricot` にする。ターミナルで手順 4 と同じく、`testdata/e2e/generated/edit/table.md` の末尾へ 50 ms ごとに 1 行ずつ 100 回書き足すコマンドを走らせ（W1 の PowerShell: `1..100 | % { Add-Content testdata/e2e/generated/edit/table.md "x"; Start-Sleep -Milliseconds 50 }`、L1: `for i in $(seq 100); do echo x >> testdata/e2e/generated/edit/table.md; sleep 0.05; done`）、**走っている間に** `Alt+Tab` で MarkView へ戻って `Enter` を押す
   11. コマンドが終わったら、本文とステータス領域を見る。`Cancel` を押し、`testdata/e2e/generated/edit/table.md` の中身をテキストエディタで見る
 - **確認内容**:
-  1. **手順 1 で、チェックが一瞬付いてから元に戻り、ステータス領域に `Failed to save: <パス>` がエラーの色で出る**（FR-143, FR-110）。**セルとコードブロックでは、確定した文字が一瞬出た後、編集欄が入力ごと開き直されて同じエラーが出る**（FR-142, FR-145。4.74.0。v1.1.0 のセルは元の表示へ戻すだけで、入力が失われた）
+  1. **手順 1 で、チェックが一瞬付いてから元に戻り、ステータス領域に `Failed to save:` で始まり `readonly.md`（`testdata/e2e/generated/edit/readonly.md`）を含むメッセージがエラーの色で出る**（FR-143, FR-110）。**セルとコードブロックでは、確定した文字が一瞬出た後、編集欄が入力ごと開き直されて同じエラーが出る**（FR-142, FR-145。4.74.0。v1.1.0 のセルは元の表示へ戻すだけで、入力が失われた）
   2. **手順 2 で、`testdata/e2e/generated/edit/readonly.md` の中身が変わっておらず、一時ファイルが残っていない**
-  3. **手順 4 で、`B` のチェックが元に戻り、ステータス領域に `The file changed on disk and was not saved.` が出る**（FR-143）
+  3. **手順 4 で、`B` のチェックが元に戻り、ステータス領域に `The file changed on disk and was not saved.` が出る**（FR-143）。**`B` が書き込まれて知らせが出なければ、手順 4 の前に書き足しが止まっていた**——`go run ./scripts/gentestdata -edit` から手順 3・4 をやり直す（4.104.0 で引用から書き写した）
   4. **手順 5 で、`testdata/e2e/generated/edit/conflict.md` には手順 3 の `A` の書き込みと書き足した行だけがあり、`B` のクリックは入っていない。** 表示は書き足した行を含む最新の内容になっている。**`Ctrl+Z` で何も起きず、`A` のチェックは付いたまま**である（外部の変更で取り消しの履歴が捨てられた。FR-144）
   5. **手順 7 で、2 つ目の表示が自動で更新され、`A` にチェックが付いている**（FR-014）
   6. **手順 8 で、「ファイルが変更されていた」旨の通知が出ずに `B` が書き込まれ、1 つ目の表示にも `B` が反映される**（2 つ目は `A` の書き込みを読み直した後の内容を把握している。FR-143, UI-115）
-  7. 手順 9 で、見た目が元に戻り、ステータス領域に `Failed to save: <パス>` がエラーの色で出る。`testdata/e2e/generated/edit/locked/locked.md` は変わっていない。**W1 では「対象外」とし、備考に残す**（4.81.0 で引用から書き写した）
+  7. 手順 9 で、見た目が元に戻り、ステータス領域に `Failed to save:` で始まり `locked.md`（`testdata/e2e/generated/edit/locked/locked.md`）を含むメッセージがエラーの色で出る。`testdata/e2e/generated/edit/locked/locked.md` は変わっていない。**W1 では「対象外」とし、備考に残す**（4.81.0 で引用から書き写した）
   8. いずれの場合も MarkView は落ちない
   9. **手順 10 の `Enter` で、書き込まれず、編集欄が入力（`apricot`）ごと開き直され、ステータス領域に `The file changed on disk and was not saved.` が出る**（編集欄の確定で、ファイルが変わっていた。FR-143, FR-142。4.80.0）。`Enter` の前に `The file changed on disk. Cancel the edit to see the changes.` が出て拒まれたら、書き足しが止まっていた——手順 10 をやり直す。**`Enter` の後に、`The file changed on disk and was not saved.` が `The file changed on disk. Cancel the edit to see the changes.` に置き換わったら NG**（確定の応答を待つ間に控えた再描画では警告を出さない。IMP-264。4.81.0。利用者の判断）
   10. **手順 11 で、コマンドが終わって読み直された後も本文は描き直されず、ステータス領域が `The file changed on disk. Cancel the edit to see the changes.` に置き換わる**（FR-014）。**`Cancel` で書き足した行を含む内容で描き直され、ファイルに `apricot` は入っていない**
@@ -2525,7 +2535,7 @@ flowchart TD
   8. **手順 7 で、`No diagrams found.` と、ファイルのソースを並べた等幅のコードブロックが出る。アウトラインは `No headings` である**（FR-025, FR-040, DSP-273）
   9. **手順 8 で、見出し `no-end` の下に、図ではなく `PlantUML could not render this diagram. It may be unsupported or larger than 100,000 px.` と元のソースが出る**（`@end…` の無いシーケンス図。MD-083, MD-086 の 4）
   10. **手順 9 で、保存すると自動で描き直され、1 つ目の図に `uno` が出る**（FR-014, FR-025。UC-08）
-  11. 手順 10 でエディタ選択ウィンドウが開き、`diagram.puml` が出る（PlantUML ファイルは文字のファイルであり、エディタで開ける。FR-090）
+  11. 手順 10 でエディタ選択ウィンドウが開き、`diagram.puml`（`testdata/e2e/generated/edit/diagram.puml`）が出る（PlantUML ファイルは文字のファイルであり、エディタで開ける。FR-090）
   12. 待たされる箇所も、外部への接続を試みた様子も無い（NFR-032）
 
 > [!IMPORTANT]
@@ -2573,7 +2583,7 @@ flowchart TD
   9. `Ctrl+O` で `testdata/e2e/images/broken.png` を開く。`Ctrl+F` で `broken` を検索する
   10. `Ctrl+O` で `testdata/e2e/media.md` を開き、11 節の画像（`testdata/e2e/images/alpha.png` を埋め込んだもの）を見る
 - **確認内容**:
-  1. **手順 1 で、画像が本文の幅に縮められ、本文の幅の中で中央・上に寄せて出る**（FR-027, DSP-129）。タイトルは `sample.png - MarkView`（UI-013）。**ステータス領域の右に `1600 × 300 px` と `80 KB` が出て**（82,229 バイト。1 KB = 1024 バイトで四捨五入した整数。DSP-150）**、文字コードと行数は出ない**（UI-060, DSP-150）。アウトラインは `No headings` である（FR-040）
+  1. **手順 1 で、画像が本文の幅に縮められ、本文の幅の中で中央・上に寄せて出る**（FR-027, DSP-129）。タイトルは `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`。UI-013）。**ステータス領域の右に `1600 × 300 px` と `80 KB` が出て**（82,229 バイト。1 KB = 1024 バイトで四捨五入した整数。DSP-150）**、文字コードと行数は出ない**（UI-060, DSP-150）。アウトラインは `No headings` である（FR-040）
   2. **手順 2 で、「エディタで開く」と編集モードのボタンが淡色で、ボタンでもキーでも何も起きない**（FR-090, FR-140, UI-021）
   3. 手順 3 で `No results` になる（本文に文字が無い。FR-027, FR-080）
   4. 手順 4 で、原寸表示と拡大画面のボタンがあり、原寸表示で画像の枠の中だけが横にスクロールする（FR-120, FR-121）
@@ -2581,7 +2591,7 @@ flowchart TD
   6. **手順 6 の拡大画面でも、画像の範囲に市松模様が敷かれる**（FR-122, UI-104）
   7. 手順 7 で、Dark では市松模様が暗い色の組み合わせに変わる（DSP-129）
   8. **手順 8 で、画像が本文の幅いっぱいに縦横比（2 : 1）を保って出て**（固有の大きさを持たない SVG。FR-027, DSP-129。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)。4.91.0）、**ステータス領域に寸法が出ず、ファイルの大きさだけが出る**（`300 × 150 px` などの寸法が出たら NG。UI-060）。**拡大画面で中身が見える**（DSP-173）。**`F5` の後も壊れた画像の表示にならない**（FR-015。W1 と L1 の両方で見る）
-  9. **手順 9 で、壊れた画像の表示（破線の枠と代替テキスト `broken.png`）になり、原寸表示と拡大画面のボタンが無く、ステータス領域には大きさだけが出る**（FR-027, DSP-123）。検索で `broken` が 1 件ヒットする（FR-080）
+  9. **手順 9 で、壊れた画像の表示（破線の枠と代替テキスト `broken.png`。`testdata/e2e/images/broken.png`）になり、原寸表示と拡大画面のボタンが無く、ステータス領域には大きさだけが出る**（FR-027, DSP-123）。検索で `broken` が 1 件ヒットする（FR-080）
   10. **手順 10 の埋め込み画像には市松模様が敷かれず、透過した部分に本文の地の色が見える**（市松模様は画像ファイルだけ。FR-027, DSP-129）
 
 > [!IMPORTANT]
@@ -2602,10 +2612,10 @@ flowchart TD
   6. `Ctrl+O` で `testdata/e2e/generated/edit/swap.png` を開く。ターミナルで青い画像を上書きする（W1 の PowerShell: `Copy-Item testdata/e2e/generated/edit/swap-blue.png testdata/e2e/generated/edit/swap.png -Force`、L1: `cp -f testdata/e2e/generated/edit/swap-blue.png testdata/e2e/generated/edit/swap.png`）
   7. ターミナルで `testdata/e2e/generated/edit/swap.png` を削除する（W1 の PowerShell: `Remove-Item testdata/e2e/generated/edit/swap.png`、L1: `rm testdata/e2e/generated/edit/swap.png`）
 - **確認内容**:
-  1. 手順 1 で Mermaid ファイルが表示され、ツリールートが `testdata/e2e/diagrams` になり、`flow.mmd` が強調される（FR-012, FR-030, FR-031）
-  2. 手順 2 で画像ファイルとして開き、ツリールートが `testdata/e2e/images` になる。タイトルが `alpha.png - MarkView` である（FR-010, UI-013）
+  1. 手順 1 で Mermaid ファイルが表示され、ツリールートが `testdata/e2e/diagrams` になり、`testdata/e2e/diagrams/flow.mmd` が強調される（FR-012, FR-030, FR-031）
+  2. 手順 2 で画像ファイルとして開き、ツリールートが `testdata/e2e/images` になる。タイトルが `alpha.png - MarkView`（`testdata/e2e/images/alpha.png`）である（FR-010, UI-013）
   3. 手順 3 で PlantUML ファイルとして開き、ツリールートが `testdata/e2e/diagrams` になる（FR-011）
-  4. **手順 4 で、画像を隠すフィルターのままでも `testdata/e2e/docs/img/sample.png` が画像ファイルとして開く**（フィルターが効くのはツリーの表示だけである。FR-037, FR-053）。**ツリーに強調された行が無く、ステータス領域の左は相対パス `docs/img/sample.png` で、`(outside tree)` は付かない**（FR-031, FR-052）
+  4. **手順 4 で、画像を隠すフィルターのままでも `testdata/e2e/docs/img/sample.png` が画像ファイルとして開く**（フィルターが効くのはツリーの表示だけである。FR-037, FR-053）。**ツリーに強調された行が無く、ステータス領域の左は相対パス（W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`。`testdata/e2e/docs/img/sample.png` のツリールート `testdata/e2e` からの相対パス）で、`(outside tree)` は付かない**（FR-031, FR-052）
   5. **手順 5 で、`testdata/e2e/diagrams/multi.puml` が MarkView で開き**（図のファイルへのリンク。FR-050）、`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）。タイトルとステータス領域のパスがそのつど変わる（UI-013, UI-060）
   6. **手順 6 で、上書きすると自動で描き直されて青になり、ステータス領域の寸法が `400 × 100 px` から `500 × 100 px` に変わる**（表示中の画像ファイルは監視する。FR-014, FR-027）。**W1 と L1 の両方で見る**（画像の URL に版を付けて WebView に取り直させる。IMP-118。4.80.0 で L1 も行うことにした——4.79.0 は W1 だけで、L1 では一度も確かめていなかった）
   7. 手順 7 で、表示は残り、ステータス領域に `File was deleted:` で始まるメッセージが出る（FR-014, FR-110）
@@ -2630,7 +2640,7 @@ flowchart TD
   2. 手順 2 で画像が表示され、`F5` の後も確認画面に戻らない（FR-016）
   3. **手順 3 で上限超過の表示になり、`Open anyway` が無い**（FR-016）。`Alt+←` で `testdata/e2e/generated/large-12mb.png` の確認画面に戻る（状態画面も履歴に積む。FR-051）
   4. **手順 4 で、MarkView が固まらず落ちない。** 待つ間もテーマの切り替えとツリーの操作が効く（FR-111）
-  5. **手順 4 の画像は、壊れた画像の表示（代替テキスト `huge-pixels.png`）になり、ステータス領域には大きさだけが出る**（画素数が大きすぎて WebView が解けない画像。FR-022, FR-027, UI-060）。**WebView が解けた場合は、画像が表示されてよい**——画素数の上限は設けていない（FR-027）。どちらでも、確認内容 4 が要である
+  5. **手順 4 の画像は、壊れた画像の表示（代替テキスト `huge-pixels.png`。`testdata/e2e/generated/huge-pixels.png`）になり、ステータス領域には大きさだけが出る**（画素数が大きすぎて WebView が解けない画像。FR-022, FR-027, UI-060）。**WebView が解けた場合は、画像が表示されてよい**——画素数の上限は設けていない（FR-027）。どちらでも、確認内容 4 が要である
 
 > [!NOTE]
 > **30000 × 30000 px の扱いは、W1 / L1 の実機で確かめて決めた**（v1.2.0 の実現性検討。16384 × 16384 px までは表示でき、30000 × 30000 px でも固まらず落ちずに壊れた画像の表示になった）。**画素数で上限を設けない**ため、このケースは「固まらない・落ちない」を見る。
@@ -2647,7 +2657,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-145, FR-140, FR-050, FR-063, FR-122, FR-144, UI-053, UI-055, UI-090, UI-024, NFR-012, DSP-128, DSP-321, NFR-061
 - **概要**: コードブロックと図の編集欄の開き方・確定・取り消し・キー操作と、フォーカスが外れても開いたままであることを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/code.md` で起動している（E2E-012）。テキストエディタで `line1` と `line2` の 2 行をコピーしておく
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/code.md` で起動している（E2E-012）。テキストエディタで `line1` と `line2` の 2 行を、**末尾の改行を含めずに**コピーしておく（`line1` の頭から `line2` の末尾まで）
 - **手順**:
   1. 編集モードでないまま、1 節のコードブロックの中の語（`main`）をダブルクリックし、ブロックの右上を見る
   2. 編集モードにし、1 節のコードブロックの右上の編集のボタン（鉛筆）にマウスを乗せて待つ
@@ -2743,7 +2753,7 @@ flowchart TD
   12. MarkView のウィンドウへ戻り、編集欄をクリックしてから `Ctrl+Enter` を押す。続けて `Cancel` を押す
   13. 1 節の編集欄をもう一度開いて文字を入れ、ターミナルで `testdata/e2e/generated/edit/code.md` を削除する（W1 の PowerShell: `Remove-Item testdata/e2e/generated/edit/code.md`、L1: `rm testdata/e2e/generated/edit/code.md`）
   14. MarkView のウィンドウへ戻り、編集欄をクリックしてから `Ctrl+Enter` を押す。編集欄の文字を選んでコピーしてから `Cancel` を押し、ツールバーの編集モードのボタンを見る
-  15. `go run ./scripts/gentestdata -edit` を実行し直し、`Ctrl+O` で `testdata/e2e/generated/edit/code.md` を開いて編集モードにする。1 節の編集欄を開いて文字を入れ、ターミナルで `testdata/e2e/generated/edit/code.md` の末尾に不正なバイトを 1 つ書き足す（W1 の PowerShell 7: `Add-Content -AsByteStream -Value 0xFF testdata/e2e/generated/edit/code.md`、W1 の Windows PowerShell 5.1: `Add-Content -Encoding Byte -Value 0xFF testdata/e2e/generated/edit/code.md`、L1: `printf '\xff' >> testdata/e2e/generated/edit/code.md`）。本文とステータス領域を見る
+  15. `go run ./scripts/gentestdata -edit` を実行し直し、`Ctrl+O` で `testdata/e2e/generated/edit/code.md` を開いて編集モードにする。1 節の編集欄を開いて文字を入れ、ターミナルで `testdata/e2e/generated/edit/code.md` の末尾に不正なバイトを 1 つ書き足す（W1 の PowerShell 7: `Add-Content -AsByteStream -Value ([byte]0xFF) testdata/e2e/generated/edit/code.md`、W1 の Windows PowerShell 5.1: `Add-Content -Encoding Byte -Value ([byte]0xFF) testdata/e2e/generated/edit/code.md`、L1: `printf '\xff' >> testdata/e2e/generated/edit/code.md`）。本文とステータス領域を見る
   16. MarkView のウィンドウへ戻り、編集欄をクリックしてから `Ctrl+Enter` を押す。`Cancel` を押し、ツールバーの編集モードのボタンを見る
 - **確認内容**:
   1. 手順 1 で、本文をクリックしても編集欄は入力ごと開いたまま残る（FR-145）
@@ -2779,7 +2789,7 @@ flowchart TD
   7. 5 節の `あいう`（`~~` の取り消し線）の `い` を選び、`Ctrl+Shift+X` を押す
   8. 6 節の `あいうえ`（`<del>` の中で `いう` が太字）の `う` を選び、`Ctrl+Shift+X` を押す
   9. 7 節の `code と文字`（`code` がインラインコード）の `de と` を選び、`Ctrl+Shift+X` を押す
-  10. 8 節の脚注の欄で、脚注の本文の頭から戻りリンク（`↩`）までを選び、`Ctrl+Shift+X` を押す
+  10. 文書の末尾の脚注の欄（8 節の `脚注つきの文` の脚注。脚注の定義は本文の末尾にまとめて描かれる）で、脚注の本文の頭から戻りリンク（`↩`）までを選び、`Ctrl+Shift+X` を押す
   11. 9 節の表のセルの `セル`、10 節のリンクの文字の `リンク`、11 節の見出しの `見出し`、12 節の Alert の本文の `アラート` を、1 つずつ選んで `Ctrl+Shift+X` を押す
   12. 1 節から 2 節にまたがって選ぶ。続けて 12 節の Alert の見出し（`Note`）を選ぶ。どちらも、ツールバーのボタンと右クリックメニューを見て、`Ctrl+Shift+X` を押す
   13. `Ctrl+F` で検索バーを開き、入力欄に文字を入れて選び、`Ctrl+Shift+X` を押す。`Esc` で閉じる

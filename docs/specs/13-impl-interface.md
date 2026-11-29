@@ -317,9 +317,11 @@ type EditorResultDTO struct {
 | `CanSetTreeRootUp()` | — | `bool` | FR-036, UI-032 |
 | `OpenInFileManager(path string)` | 絶対パス | `TreeActionDTO` | FR-036, NFR-035 |
 | `OpenContainingFolder(path string)` | 絶対パス | `TreeActionDTO` | FR-036, NFR-035 |
-| `CopyTreePath(path string)` | 絶対パス | `TreeActionDTO` | FR-036 |
+| `CopyTreePath(path string)` | 絶対パス | `TreeActionDTO`（絶対パスをコピーする。`Copy absolute path`） | FR-036, AR-062 |
+| `CopyTreeRelativePath(path string)` | 絶対パス（ツリールートそのものは受け付けない） | `TreeActionDTO`（ツリールートからの相対パスをコピーする。`Copy relative path`。4.101.0） | FR-036, AR-062 |
 | `GetTreeRoot()` | — | `string`（フロントエンドは呼ばない。ツリールートは `InitialStateDTO.TreeRoot`・`tree:root-changed`・`TreeActionDTO` で受け取る） | FR-030 |
 | `SetScrollTop(top int)` | 現在のスクロール位置 | — | FR-051 |
+| `NoteWindowSize()` | — | —（最大化していなければ、いまのウィンドウの大きさを `App.cfg` に控える。ディスクへは書かない。IMP-194。4.104.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)） | UI-110, UI-111 |
 | `UpdateConfig(patch ConfigDTO)` | 変更後の設定（テーマは light / dark のときだけ受け取る。IMP-303） | — | UI-110, UI-114 |
 | `CopyToClipboard(text string)` | コピー対象 | `error` | FR-061, FR-063, AR-062 |
 | `ReadClipboard()` | — | `(string, error)` | FR-063, AR-062 |
@@ -340,7 +342,7 @@ type EditorResultDTO struct {
 | `GetAbout()` | — | `AboutDTO` | FR-100, FR-101 |
 | `Quit()` | — | — | UI-090 |
 
-このほかに、フロントエンドから任意のパスを開く汎用メソッドを**定義しない**（IMP-300 の 3）。**ファイルツリーの操作（`OpenFromTree` / `ReadDir` / `SetTreeRoot` / `OpenInFileManager` / `OpenContainingFolder` / `CopyTreePath` / `ListEditorsForTree`）はパスを受け取るが、IMP-135 の検査を通ったものだけを使う**（IMP-196。4.75.0）。**エディタのメソッドも例外ではない。** 実行ファイルのパスは Go 側で生まれて Go 側で消費され、フロントエンドは識別子しか扱わない（IMP-309, NFR-035）。
+このほかに、フロントエンドから任意のパスを開く汎用メソッドを**定義しない**（IMP-300 の 3）。**ファイルツリーの操作（`OpenFromTree` / `ReadDir` / `SetTreeRoot` / `OpenInFileManager` / `OpenContainingFolder` / `CopyTreePath` / `CopyTreeRelativePath` / `ListEditorsForTree`）はパスを受け取るが、IMP-135 の検査を通ったものだけを使う**（IMP-196。4.75.0）。**エディタのメソッドも例外ではない。** 実行ファイルのパスは Go 側で生まれて Go 側で消費され、フロントエンドは識別子しか扱わない（IMP-309, NFR-035）。
 
 - `BrowseEditor` は Go 側でファイル選択ダイアログを開き、**選ばれたパスを「確定前の候補」として 1 つだけ保持する。** `OpenInEditor("custom")` が用いてよいのは、**この候補か、設定に保存されたエディタ（UI-116）のどちらかだけ**とする。フロントエンドから受け取った値は使わない。任意の実行ファイルを無条件に起動する経路を作らないためであり、`OpenConfirmed` が確認待ちのパスを 1 つだけ保持するのと同じ考え方である（IMP-314）。
 - **`ListEditors` は、そのときの画面の対象（`target`）を `editorTarget` に控える**（FR-091。4.75.0。利用者の判断）。**対象が文字のファイルでなければ（画像ファイル・文書未表示）控えは空とし、一覧（`Editors`）を空で返す**（フロントエンドはウィンドウを出さない。IMP-252。`ListEditorsForTree` の `ErrNotInTree` と同じ形）。`FileName` に控えたファイルのベース名を載せる。`ListEditorsForTree` は IMP-196 の検査を通ったファイルを控える。**`CloseEditor` は控え（`editorTarget`）と確定前の候補（`pendingEditor`）を捨てる**（ウィンドウを `Cancel` / `Esc` / 外のクリックで閉じたとき。FR-036, FR-091）。**`ListEditorsForTree` も `ListEditors` と同じく確定前の候補を捨てる。**
@@ -359,7 +361,7 @@ type EditorResultDTO struct {
 - **`SetEditBoxOpen` は、ドロップを拒むためにだけある**（FR-140。4.75.0）。値は `App.editBoxOpen`（IMP-190）に写し、ドロップの受け口（IMP-313）だけが読む。**フロントエンドは前の呼び出しの応答を待ってから次を送る**（到着順が入れ替わりうるため。`UpdateConfig` と同じ事情。IMP-264。4.76.0）。書き込みの判断には使わない（Go 側の判断は IMP-109）。**フロントエンドから渡すのは真偽値だけであり、パスも目印も渡さない。**
 - **`CanSetTreeRootUp` は、ツリールートが根（ファイルシステムの根・ドライブの根）でないかを返す**（UI-032）。フロントエンドはパスから根かどうかを判断しない（IMP-300 の 2）。
 - **`HistoryBack` / `HistoryForward` は、`ioMu` の中で IMP-191 の「戻る・進むの手順」を行う**（4.75.0）。開けなかったら、その項目を履歴から取り除き、`Error` を返す（BUG-023）。
-- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）は `edit-failed` とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。`CloseEditor` と `SetEditBoxOpen` も通知しない。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
+- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）は `edit-failed` とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。`CloseEditor` と `SetEditBoxOpen` と `NoteWindowSize`（4.104.0）も通知しない。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
 - **文書を開くメソッド（`OpenFileDialog` / `OpenFromTree` / `OpenConfirmed` / `FollowLink` / `HistoryBack` / `HistoryForward` / `Reload`）で回復したパニックは、Go 側の状態も状態画面へ移す。** IMP-192 の「状態画面を出した」と同じ反映を行う——`showing` を偽にし、監視を外し、`edit.Left()` を呼び、確認待ちを消す。`ioMu` を取って行う。**表示履歴とツリールートは回復では動かさない**（パニックは想定外の失敗であり、どこまで進んだかを推し量らない。回復の時点までに動いたものはそのままにする）。**回復の後に `history:changed` を送る**（履歴の写しを Go 側にそろえる。IMP-323。4.76.0）。**画面の対象（`target`）は、そのメソッドが開こうとしていたパスが分かっていればそれ（ツリーの選択・確認待ちのパス・履歴のエントリ・再読み込みの対象・ダイアログで選ばれたパス）、分からなければ空とする**（`FollowLink` と、戻る・進むで項目を得る前）。空のときは `ErrorDTO.DisplayPath` も空になり、ウィンドウタイトルはアプリケーション名だけになる。**フロントエンドは `render-error` の状態画面を出す**（IMP-250）ため、Go 側を「前の文書を表示中」のまま残すと、監視のイベントや `F5` で状態画面が前の文書の表示に置き換わる（BUG-012 と同じ形の食い違い）。**前の文書を `target` に残さない**——`F5` と「エディタで開く」が画面に無い文書を指す（IMP-190）。**回復が錠を取れるように、`ioMu` と `mu` は途中でパニックが起きても `defer` で解く形で取る。**
 - **`SetEditMode` と `GetCellSource` と `GetCodeSource` は、回復したパニックを通知しない。** `edit-failed` の文言は「Failed to save: <path>」であり、保存していない操作には合わない。`SetEditMode` はその時点の `edit.On()` を返し（ボタンの表示が Go 側と揃う）、`GetCellSource` と `GetCodeSource` は `Stale` を真で返す（編集欄が開かないだけで済む）。
 - `Quit` は `Ctrl+Q`（UI-090）の受け口である。`Alt+F4` と閉じるボタンは OS とウィンドウマネージャが処理するためこの経路を通らない。**終了処理そのものは Wails に任せ、ここで設定を保存しない。** `OnBeforeClose` / `OnShutdown`（IMP-194）を通ることで、閉じるボタンで終了した場合とまったく同じ後始末になる。

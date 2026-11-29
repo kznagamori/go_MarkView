@@ -117,10 +117,15 @@ go run ./scripts/gentestdata -clean   # 消す
 
 ### リモート画像
 
-ネットワークに接続した状態でのみ表示されます（MD-071）。
-切断時は上と同じくプレースホルダになります。
+ネットワークに接続した状態で表示されます（MD-071）。一度表示した画像は、切断して `F5` を押しても
+WebView が使い回すため消えないことがあります（NFR-042）。
 
 ![GitHub のアイコン](https://github.githubassets.com/favicons/favicon.png)
+
+次の画像は、名前が解決されないホスト（`.invalid`）を指すため、**いつでも取得に失敗します**。
+上の「存在しない画像」と同じプレースホルダになるはずです（E2E-236）。
+
+![取得できないリモート画像](https://example.invalid/missing.png)
 
 ### 大きさを持たない SVG
 

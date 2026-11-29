@@ -1444,7 +1444,7 @@ func (s Show) Includes(k mdfile.Kind) bool
 
 ### IMP-135: ツリーの操作の検査 **MUST**
 
-FR-032 / FR-033 / FR-036 を実装する（4.75.0）。**ツリーからパスを受け取る操作は、すべてこの関数を通す**（開く・展開・エディタで開く・ファイルマネージャで開く・親ディレクトリを開く・ツリールートにする・パスのコピー。IMP-196）。フロントエンドが渡す値は、形が正しくても信じない（NFR-030, NFR-035）。
+FR-032 / FR-033 / FR-036 を実装する（4.75.0）。**ツリーからパスを受け取る操作は、すべてこの関数を通す**（開く・展開・エディタで開く・ファイルマネージャで開く・親ディレクトリを開く・ツリールートにする・絶対パスと相対パスのコピー。IMP-196）。フロントエンドが渡す値は、形が正しくても信じない（NFR-030, NFR-035）。
 
 ```go
 // Want は操作が求める種類（FR-036）。
@@ -1454,7 +1454,7 @@ const (
     WantOpenable Want = iota // 開く（FR-033、メニューの Open）。開けるファイル
     WantText                 // Open in editor...。文字のファイル（画像を含めない）
     WantDir                  // 展開・Open in file manager・Set as tree root。ディレクトリ
-    WantAny                  // Copy path。表示しているファイルかディレクトリ（Open containing folder はファイルなので WantOpenable）
+    WantAny                  // Copy absolute path / Copy relative path。表示しているファイルかディレクトリ（Open containing folder はファイルなので WantOpenable）
 )
 
 var (
@@ -2160,6 +2160,7 @@ func DisplayPath(root, target string) (display string, outside bool)
 - ファイルシステムには触れない。`target` は絶対パスであることを前提とし、`filepath.Clean` だけを行う。
 - 区切り文字は OS のものをそのまま使う。ツリー外で絶対パスを出すときと表記を揃えるため。
 - ツリールートが定まっていない（空文字）場合は絶対パスを返し、**`outside` は false とする**。ツリーがない状態で `(outside tree)` と表示しても意味を持たないため。
+- **ファイルツリーの `Copy relative path`（FR-036）も、この関数で相対化する**（4.101.0。利用者の判断）。ステータス領域の左と同じ起点・同じ区切り文字になることを、関数を 1 つにすることで保つ。呼び出し側（IMP-196）は IMP-135 の検査を通ったパス（ツリールートの中で、ツリールートそのものではない）だけを渡すため、結果は常にツリールートからの相対パスになる。**`filepath.Rel` の結果のとおり、ディレクトリでも末尾に区切り文字を付けない。**
 
 パスの比較も同じパッケージに置く（IMP-025）。
 
@@ -2413,7 +2414,7 @@ Windows: &windows.Options{
 - `config.SaveChanges(App.savedCfg, App.cfg)` を呼び、成功したら `App.savedCfg` を `App.cfg` に置き換える（UI-114, UI-115, IMP-151。4.97.0。保存の予約も同じ）。**このインスタンスが変えた項目だけを書く**——終了したウィンドウが、他のウィンドウで後から変えたテーマを起動時の値へ巻き戻さない（[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）。失敗しても終了を妨げない。
 - 履歴・表示中パスは保存しない（NFR-042）。
 
-**ウィンドウのサイズは Go 側で取得する。** フロントエンドから通知されない（`ConfigDTO` に含まれない。IMP-303）ため、保存の直前に Wails のランタイムから読み出す。最大化しているかどうかも同時に読むが、これは**保存しないと決めるための判定**であって、保存する値ではない（UI-111）。
+**ウィンドウのサイズは Go 側で取得する。** 値はフロントエンドから受け取らない（`ConfigDTO` に含まれない。IMP-303）ため、Wails のランタイムから読み出す。**読み出す契機は、保存の直前と、ウィンドウの大きさが変わったとき（`NoteWindowSize`。4.104.0）である**——保存の直前だけでは、大きさを変えてから最大化して閉じると、変えた大きさを一度も読まないまま終わる（[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)）。最大化しているかどうかも同時に読むが、これは**保存しないと決めるための判定**であって、保存する値ではない（UI-111）。
 
 > [!IMPORTANT]
 > **取得は `OnBeforeClose` で行う。`OnShutdown` では取得できない。**
@@ -2428,6 +2429,7 @@ Windows: &windows.Options{
 > | --- | --- |
 > | `OnBeforeClose` | `captureWindowState` のみ。`false` を返して閉じる操作を通す |
 > | 保存の予約（UI-114 の 1 秒） | `captureWindowState` + `config.SaveChanges`。ウィンドウは生きている |
+> | ウィンドウの大きさが変わった（フロントエンドの `resize` から `NoteWindowSize`。IMP-246。4.104.0） | `captureWindowState` のみ。**ディスクへは書かない**（書くのは上の 2 つと `OnShutdown`）。最大化している間は何もしない（関数の中で判定する） |
 > | `OnShutdown` | 保存の予約を止め、`ioMu` を上限つきで待ち、`watcher` を閉じ、`config.SaveChanges`。**Wails のランタイムを呼ばない** |
 >
 > `captureWindowState` 自体にも `recover` を置く。ウィンドウの状態を読む API は
@@ -2435,7 +2437,7 @@ Windows: &windows.Options{
 > （FR-111, IMP-022）。
 
 ```go
-// OnBeforeClose と、保存の予約から呼ぶ
+// OnBeforeClose と、保存の予約と、NoteWindowSize（ウィンドウの大きさが変わったとき）から呼ぶ
 func (a *App) captureWindowState() {
     // 最大化中は画面いっぱいの値が返るため、サイズを取り込まない。
     // 最大化していること自体は保存しない（UI-111, IMP-150）
@@ -2446,7 +2448,7 @@ func (a *App) captureWindowState() {
 }
 ```
 
-- 最大化状態で終了した場合、**そのときの画面いっぱいのサイズを保存しない。** 保存すると、次回のウィンドウが画面いっぱいの大きさで開く。幅と高さは最大化する前の値を保つ。**最大化状態そのものは保存しないため、次回は通常状態で開く**（UI-111, UI-115）。
+- 最大化状態で終了した場合、**そのときの画面いっぱいのサイズを保存しない。** 保存すると、次回のウィンドウが画面いっぱいの大きさで開く。幅と高さは最大化する前の値を保つ。**最大化する前の値は、大きさが変わるたびに `NoteWindowSize` で控えておく**（4.104.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)。v1.0.0〜v1.2.0-rc.2 は閉じるときと保存の予約でしか読まず、大きさを変えてから最大化して閉じると、変える前の大きさが残った）。**最大化状態そのものは保存しないため、次回は通常状態で開く**（UI-111, UI-115）。
 - ウィンドウ位置と最大化状態は保存しない。構造体にフィールドが存在しない（IMP-150, UI-111）。
 - **ウィンドウの大きさも、他の項目と同じく変えたときだけ書く**（`SaveChanges`。4.97.0）。取り込んだ大きさが起動時（前回の保存）と同じなら、他のウィンドウが書いた大きさを残す。
 
@@ -2508,7 +2510,7 @@ FR-140〜FR-147 を実装する。**バインドメソッドの入口は `deskto
 
 ### IMP-196: ファイルツリーの操作 **MUST**
 
-FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 を実装する（4.75.0）。バインドメソッドの入口は `desktop/tree.go` に置く。**検査の判断は `filetree.Check`（IMP-135）が持ち、ここは錠を取り、検査を呼び、結果を起動・クリップボード・ツリールートの変更へ渡すだけにする**（IMP-012）。
+FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（4.75.0。`CopyTreeRelativePath` は 4.101.0）。バインドメソッドの入口は `desktop/tree.go` に置く。**検査の判断は `filetree.Check`（IMP-135）が持ち、ここは錠を取り、検査を呼び、結果を起動・クリップボード・ツリールートの変更へ渡すだけにする**（IMP-012）。
 
 | メソッド（IMP-310） | 検査（`filetree.Check` の `want`） | 通ったら | 戻り値 |
 | --- | --- | --- | --- |
@@ -2520,7 +2522,8 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 を実装する（4.75.0）
 | `SetTreeRoot(path)` | `WantDir`（ツリールートそのものは受け付けない） | ツリールートを変える（下記） | `TreeActionDTO` |
 | `SetTreeRootUp()` | **パスを受け取らない。** いまのツリールートの親を Go 側で求める | 同上 | `TreeActionDTO` |
 | `CanSetTreeRootUp()` | パスを受け取らない | いまのツリールートに親があるか（根でないか）を返す。メニューの `Set parent as tree root` の淡色に使う（UI-032。IMP-270） | `bool` |
-| `CopyTreePath(path)` | `WantAny`。ツリールートそのものも可 | 絶対パスをクリップボードへ（`CopyToClipboard` と同じ経路。AR-062） | `TreeActionDTO` |
+| `CopyTreePath(path)` | `WantAny`。ツリールートそのものも可 | 絶対パスをクリップボードへ（`CopyToClipboard` と同じ経路。AR-062）。メニューの `Copy absolute path` | `TreeActionDTO` |
+| `CopyTreeRelativePath(path)` | `WantAny`。**ツリールートそのものは受け付けない**（ツリールートの名前の行には項目が無い。UI-032） | `session.DisplayPath(ツリールート, path)`（IMP-191）で求めたツリールートからの相対パスをクリップボードへ（同じ経路）。メニューの `Copy relative path`（4.101.0） | `TreeActionDTO` |
 
 - **`show`（IMP-134）は `App.cfg` の `TreeShowDiagrams` / `TreeShowImages` から作る。** ツリールートは `App.treeRoot`。どちらも `mu` の内側で読み、検査・読み込み・起動は `mu` の外で行う。
 - **検査の結果の扱い**: `ErrNotInTree` は何もしない（`OpenResultDTO` と `TreeActionDTO` は空、`ReadDir` は空の一覧とエラー、`ListEditorsForTree` は一覧を空で返し、フロントエンドはウィンドウを出さない）。**`ErrMissing` は `not-found`**（パスを添える。FR-036, FR-110）。**`ReadDir` は種別を返さない**（IMP-308）ため、どちらも Go の `error` として返し、`ErrMissing` の文言を `File not found: <path>` とする（フロントエンドはそのまま出す。4.76.0）。`ErrNotInTree` はツリーから操作する限り起きない。**`Check` がほかの失敗（権限が無い等）を返したら `permission`**（`Cannot access: <path>`。v1.1.0 の `OpenFromTree` と同じ文言。4.76.0）。
@@ -2528,7 +2531,8 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 を実装する（4.75.0）
 - **`ReadDir` も検査を通す。** 展開は読むだけで何も起動しないが、ツリーに出していないディレクトリ（`.git` など）の中身をフロントエンドへ返さない（FR-036。利用者の判断。実現性検討の表の 69）。
 - **`OpenContainingFolder` は、ファイルの親ディレクトリを開く。** 親はツリールートそのものでもよい（FR-036）。ファイルを選んだ状態にはしない（IMP-173）。
 - **ファイルマネージャの起動の失敗**（`opener.ErrNotFound` / `opener.ErrNotDir` / 起動できない）は `open-failed`（IMP-315）としてステータスに出す。
-- **`CopyTreePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060 の「情報を出すのはエディタの起動だけ」）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
+- **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060 の「情報を出すのはエディタの起動だけ」）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
+- **`CopyTreeRelativePath` は、ツリールートを `mu` の内側で 1 回だけ読み、検査と相対化の両方にその値を使う**（4.101.0）。別々に読むと、間にツリールートが変わったとき、検査を通したのと違うルートから相対化する。**相対化はフロントエンドで行わない**（IMP-300 の 2）。`DisplayPath` が `outside` を返したら（検査を通ったパスでは起きない）何もしない——絶対パスをコピーしない。
 - **ツリールートを変える**（`SetTreeRoot` / `SetTreeRootUp`。FR-030）:
   - `SetTreeRootUp` は `filepath.Dir(treeRoot)` を新しいルートとする。**ファイルシステムの根とドライブの根（`filepath.Dir` が自分自身を返す）では何もしない**（メニューの項目は淡色。UI-032）。親が存在しない・ディレクトリでないときも何もしない。
   - **表示中の文書・表示履歴・編集モード・監視・`target` は変えない**（文書の切り替えではない。FR-030）。ツリールートの比較は `session.SamePath`（IMP-191）で行い、同じなら何もしない。

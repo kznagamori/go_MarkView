@@ -1195,6 +1195,7 @@ UI-026 / DSP-380 を実装する。**利用者の設定と、幅による一時�
 - `resize` イベントで本文ペインの幅を算出し、240 px を下回るなら `outlineSuppressed = true`、回復したら `false` に戻す。
 - **`state.outlineVisible` と設定値、ツールバーの `aria-pressed` は変更しない。** ここを変えてしまうと、ウィンドウを広げても戻らなくなり、設定にも誤った値が保存される。
 - `resize` は連続して発火するため、`requestAnimationFrame` で 1 フレームにまとめる（NFR-012）。
+- **同じ `resize` で、Go 側にウィンドウの大きさを控えさせる**（`api.noteWindowSize()` → `NoteWindowSize`。IMP-194, IMP-310。4.104.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)）。呼ぶのは間引いて（目安 200 ms に 1 回）、**連続するリサイズの最後に必ず 1 回呼ぶ**——大きさを変えてすぐ最大化しても、最大化の前の大きさを取りこぼさない。値は渡さない（大きさは Go 側が Wails のランタイムから読む。`window.innerWidth` は WebView の大きさであり、ウィンドウの外枠を含まない。IMP-300 の 2）。最大化しているかの判断も Go 側に任せる
 - 本文の幅は「**アウトラインを出したとしたら何 px になるか**」で測る。隠れている間も同じ式で測ることで、抑制と復帰を行ったり来たりしない。
 - 判定は `window.innerWidth - clamp(アウトライン幅) - clamp(ツリー幅) < 240` とする。**幅は利用者が決めた値**（UI-110）であり、上限（ウィンドウ幅の 40 %）で丸めたあとの実効値を使う。
 
@@ -1861,9 +1862,9 @@ export function runTreeAction(action, place)
 
 | 右クリックした所 | 判定 | 項目（`strings.js`） | 実行 |
 | --- | --- | --- | --- |
-| ファイル | `li.tree-item` で、ディレクトリでない | `Open` / `Open in editor...` / `Open containing folder` / 区切り / `Copy path` | `deps.openFromTree(path)`（ツリーのクリックと同じ `navigate.js` の経路。編集欄が開いていれば拒む）/ `deps.openEditorsForTree(path, opener)`（`editorflow.js` が `api.listEditorsForTree(path)` を呼び、IMP-252 の確かめ（拡大画面の表示中は出さない）を経て `showEditors` で描く。4.76.0。4.81.0 で、IMP-252 に無い「フィルターの枚」を確かめの中から外した。**`opener` はメニューを開いた項目**で、閉じたときのフォーカスの戻し先（IMP-252）。右クリックだけではフォーカスを動かさない（FR-036）ため、渡さないと戻す先が分からない。4.93.0）/ `api.openContainingFolder(path)` / `api.copyTreePath(path)` |
-| ディレクトリ | `li.tree-item` で、ディレクトリ | `Open in file manager` / `Set as tree root` / 区切り / `Copy path` | `api.openInFileManager(path)` / `api.setTreeRoot(path)` / `api.copyTreePath(path)` |
-| ツリールートの名前の行 | `#tree-root-name` | `Open in file manager` / `Set parent as tree root` / 区切り / `Copy path` | `api.openInFileManager(root)` / `api.setTreeRootUp()` / `api.copyTreePath(root)` |
+| ファイル | `li.tree-item` で、ディレクトリでない | `Open` / `Open in editor...` / `Open containing folder` / 区切り / `Copy absolute path` / `Copy relative path` | `deps.openFromTree(path)`（ツリーのクリックと同じ `navigate.js` の経路。編集欄が開いていれば拒む）/ `deps.openEditorsForTree(path, opener)`（`editorflow.js` が `api.listEditorsForTree(path)` を呼び、IMP-252 の確かめ（拡大画面の表示中は出さない）を経て `showEditors` で描く。4.76.0。4.81.0 で、IMP-252 に無い「フィルターの枚」を確かめの中から外した。**`opener` はメニューを開いた項目**で、閉じたときのフォーカスの戻し先（IMP-252）。右クリックだけではフォーカスを動かさない（FR-036）ため、渡さないと戻す先が分からない。4.93.0）/ `api.openContainingFolder(path)` / `api.copyTreePath(path)` / `api.copyTreeRelativePath(path)` |
+| ディレクトリ | `li.tree-item` で、ディレクトリ | `Open in file manager` / `Set as tree root` / 区切り / `Copy absolute path` / `Copy relative path` | `api.openInFileManager(path)` / `api.setTreeRoot(path)` / `api.copyTreePath(path)` / `api.copyTreeRelativePath(path)` |
+| ツリールートの名前の行 | `#tree-root-name` | `Open in file manager` / `Set parent as tree root` / 区切り / `Copy absolute path`（**`Copy relative path` は出さない**。UI-032） | `api.openInFileManager(root)` / `api.setTreeRootUp()` / `api.copyTreePath(root)` |
 
 - **パスは `li` の `data-path`（Go が一覧を返したときの値）とツリールート（`state.treeRoot`）を渡す。** 検査は Go 側が行う（IMP-135, IMP-196）。**フロントエンドでパスの形や種類を判断しない**（IMP-300 の 2）。
 - **使えない項目**（淡色。UI-032）:
@@ -1874,7 +1875,7 @@ export function runTreeAction(action, place)
 - **結果の反映**:
   - `TreeActionDTO.error` があれば `notify`（`not-found` / `permission` / `open-failed` / `clipboard`。IMP-315。`permission` は 4.81.0 で書き足した。IMP-196）。
   - **`root` が空でなければ、`deps.applyTreeAction(dto)` を呼ぶ**（`main.js` が配線する）。`state.treeRoot` を新しいルートにし、ツリーを読み直し（`loadTreeRoot`。FR-035 の 4 番目の契機。IMP-240）、ステータス領域のパスを `displayPath` / `outsideTree` で差し替える（`state.doc` か `state.target` の表示用パスを書き換えて `updateStatus()`。FR-052）。**表示中の文書・履歴・編集モードは変えない**（FR-030）。**メニューを開いた項目が組み直しで消えたら（フォーカスが `body` に落ちる）、組み直したツリーの `tabindex="0"` の項目（IMP-248）へ `focus({ preventScroll: true })` で移す**（4.76.0。DSP-330）。
-  - `Copy path` の成功は知らせない（UI-060）。
+  - `Copy absolute path` と `Copy relative path` の成功は知らせない（UI-060）。**相対パスはフロントエンドで求めない**——`data-path` とツリールートから組み立てられても、Go 側（`CopyTreeRelativePath`。IMP-196）に任せる（IMP-300 の 2。ステータス領域と同じ算出にするため。4.101.0）。
 - **閉じる契機は IMP-249 と同じ**とし、**ツリーのスクロール（`.pane-body` の `scroll`）でも閉じる**（UI-032）。IMP-249 の `scroll` の購読（キャプチャ）に `.pane-body` を含める。
 - **ツリーの項目とツリールートの名前の行の外（ペインの余白・見出しの行・フィルターの枚）では出さない**（UI-032, IMP-249 の場所の表）。
 
@@ -1961,7 +1962,8 @@ export const S = {
   menuOpenInFileManager: 'Open in file manager',
   menuSetTreeRoot:       'Set as tree root',
   menuSetParentRoot:     'Set parent as tree root',
-  menuCopyPath:          'Copy path',
+  menuCopyAbsolutePath:  'Copy absolute path',   // 4.101.0。v1.2.0-rc.2 までは menuCopyPath: 'Copy path'
+  menuCopyRelativePath:  'Copy relative path',   // 4.101.0
 
   // 図のファイル（FR-025, FR-026。4.75.0）
   noDiagrams:  'No diagrams found.',
