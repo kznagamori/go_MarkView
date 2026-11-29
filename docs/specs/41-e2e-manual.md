@@ -887,7 +887,7 @@ flowchart TD
 ### E2E-248: ファイルツリーのフィルター
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-037, UI-033, UI-024, UI-090, FR-031, FR-035, FR-052, FR-122, UI-052, DSP-115, UI-030, UI-051
+- **関連要求**: FR-037, UI-033, UI-024, UI-090, FR-031, FR-035, FR-052, FR-122, UI-052, DSP-115, UI-030, UI-051, FR-036, UI-032
 - **概要**: フィルターの枚の開き方・閉じ方・その場での反映と、隠した種類の文書を表示しているときの強調、`Esc` の順序、枚が状態画面の下に隠れないことを確認する
 - **前提条件**: `go run ./scripts/gentestdata` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e` で起動している（フィルターは既定）。ファイルツリーを表示し、`testdata/e2e/docs` を展開している
 - **手順**:
@@ -906,6 +906,7 @@ flowchart TD
   13. 枚を開いたまま、ツリーから `testdata/e2e/media.md` を開き、1 節の図の拡大画面のボタンを押す。`Esc` で閉じる
   14. 枚を開き、`Images` を外して `Diagrams` を入れたまま（既定）、閉じるボタンで閉じる
   15. ツリーから `testdata/e2e/generated/README.md` を開き、ステータス領域の右の行数を見る。ターミナルで、5 秒待ってから書き足すコマンドを実行し（W1 の PowerShell: `Start-Sleep 5; Add-Content testdata/e2e/generated/README.md "x"`、L1: `sleep 5; echo x >> testdata/e2e/generated/README.md`）、すぐに MarkView へ戻ってフィルターボタンで枚を開く（フォーカスが `Diagrams` に移る）。**そのままマウスにもキーにも触れずに**、行数が 1 つ増える（再描画される）まで待つ。続けて `Space` を押し、もう一度 `Space` を押して戻してから、`Esc` で枚を閉じる（4.105.0。[BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md)）
+  16. フィルターボタンで枚を開く（フォーカスが `Diagrams` に移る）。**キーに触れずにそのままマウスで**、ツリーの下の方の（枚に隠れていない）`testdata/e2e/tables.md` を右クリックし、メニューの `Open` を選ぶ。続けて `PageDown` を押し、`Space` を押す。最後に枚の閉じるボタンで閉じる（4.110.0。ツリーの右クリックメニューの `Open` と枚のフォーカス）
 - **確認内容**:
   1. 手順 1 のツールチップが `Filter / フィルター (Markdown, Diagrams)` である（UI-024, UI-033）
   2. **手順 2 で、ボタンの下に `Show in tree` の枚が出て、`Markdown (.md/.markdown/.mdown/.mkd)` / `Diagrams (.puml/.pu/.wsd/.plantuml/.mmd/.mermaid)` / `Images (.png/.jpg/.jpeg/.gif/.svg/.webp/.avif/.bmp/.ico)` の 3 つが並ぶ**（FR-037）。Markdown と Diagrams にチェックがあり、Images には無い。**フォーカスは `Diagrams` にあり、枚を開いている間はフィルターボタンが押された見た目になる**（UI-033）。選択肢のツールチップは `Markdown / マークダウン (always shown)` / `Diagrams / 図 (PlantUML, Mermaid)` / `Images / 画像` である（UI-024）
@@ -922,6 +923,7 @@ flowchart TD
   13. 手順 13 で、拡大画面を開くと枚が閉じる（FR-122, UI-033）
   14. 手順 14 の後、ツールチップが `Filter / フィルター (Markdown, Diagrams)` に戻る
   15. **手順 15 で、再描画の後もフォーカスの枠が枚の `Diagrams` に残り、`Space` で `Diagrams` のチェックが切り替わる**（本文はスクロールしない。開いているツリーのフィルターの枚からは、再描画でフォーカスを奪わない。UI-033, UI-051, IMP-220。4.105.0）。**再描画でフォーカスが本文ペインへ移り、`Space` で `Diagrams` のチェックが切り替わらなかったら NG**（[BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md)。`v1.2.0-rc.2` まで）。`testdata/e2e/generated/README.md` は短く、フォーカスが本文へ移っていても `Space` で本文がスクロールしないことがあるため、**判定は本文の動きではなく、`Space` でチェックが切り替わるかで行う**
+  16. **手順 16 で、`testdata/e2e/tables.md` が開き、`PageDown` と `Space` で本文がスクロールする**（ツリーの右クリックメニューの `Open` で開いたときは、枚の中にフォーカスがあっても本文ペインへ移す。UI-032, UI-051, IMP-270。4.109.0）。枚は開いたままで、`Space` で枚の `Diagrams` のチェックは切り替わらない。**フォーカスが枚に残り、`PageDown` で本文がスクロールせず、`Space` で `Diagrams` のチェックが切り替わったら NG**（rc.3 の実装の途中で、[BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md) の直しがこの経路でフォーカスを枚に残した。右クリックはフォーカスを動かさず、メニューは閉じると開く前の位置（枚の中）へフォーカスを戻すため。左クリックとキーで開く手順 6・13 では起きない）
 
 > [!NOTE]
 > **確認内容 12 は、90.6.5 の「実装の時点で実機で確かめると決めたもの」である**（枚の重なり順。DSP-015, DSP-115）。**フィルターの保存と、多重起動での後勝ちは E2E-311 / E2E-314 / E2E-315 が見る**（UI-110, UI-113, UI-115）。**フィルターが開く操作に効かないこと**（画像を隠したまま画像へのリンクを開く）は E2E-394 が見る。
