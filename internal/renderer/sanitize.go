@@ -211,7 +211,15 @@ func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
 		}
 
 		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
-			out.Write(z.Raw())
+			raw := z.Raw()
+			if tt == html.TextToken && images.mark != "" {
+				// 中身を文字として読む要素（textarea / xmp など）の中の画像の記法は img のタグにならず、
+				// 書き換えた URL ごと文字のトークンになる（v1.0.0 から同じ）。**印はここにも残さない**
+				// （IMP-118。UT-210 のケース 18。4.108.0）——残すと、描くたびに変わる乱数が本文に出る。
+				// 印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。
+				raw = bytes.ReplaceAll(raw, []byte(images.mark), nil)
+			}
+			out.Write(raw)
 			continue
 		}
 
