@@ -112,8 +112,12 @@ func Policy() *bluemonday.Policy {
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
 	// align 属性で出力させている（IMP-111）。
+	//
+	// 生 HTML の寄せ（README でよく書かれる <p align="center"> など）にも、同じ 3 つの値だけを許す
+	// （MD-072, IMP-116。BUG-041。4.105.0）。**値を 3 つの語に絞るため、style と違い、配置や大きさを
+	// 変えて画面の要素（チェックボックス・セル）に重ねることには使えない。** 要素と値を広げない。
 	p.AllowAttrs("align").Matching(regexp.MustCompile(`^(?:left|center|right)$`)).
-		OnElements("th", "td")
+		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "img", "table")
 
 	// タスクリスト（MD-022）のチェックボックス。**MD-072 の許可要素には input が
 	// 含まれていない**が、含めないとタスクリストが描画されない。読み取り専用の
