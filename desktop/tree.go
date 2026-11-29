@@ -161,7 +161,7 @@ func (a *App) OpenContainingFolder(path string) (res TreeActionDTO) {
 }
 
 // CopyTreePath はツリーの項目の絶対パスをクリップボードへ格納する（IMP-310, IMP-196, FR-036 の
-// Copy path）。
+// Copy absolute path）。
 //
 // 検査は WantAny（ツリールートそのものも可）。パスの文字列はフロントエンドも持っているが、**ツリーから
 // パスを受け取る操作はすべて同じ検査を通す**（ファイルが消えていれば not-found を出す）。失敗は
@@ -174,7 +174,39 @@ func (a *App) CopyTreePath(path string) (res TreeActionDTO) {
 		return TreeActionDTO{Error: newTreeCheckErrorDTO(path, err)}
 	}
 
-	if err := a.writeClipboard(checked); err != nil {
+	return a.copyTreeText(checked)
+}
+
+// CopyTreeRelativePath はツリーの項目の、ツリールートからの相対パスをクリップボードへ格納する
+// （IMP-310, IMP-196, FR-036 の Copy relative path, AR-062。4.101.0）。
+//
+// 検査は WantAny（**ツリールートそのものは受け付けない**——ツリールートの名前の行には項目が無い。
+// UI-032）。**相対化は session.DisplayPath で行う**（ステータス領域の相対パスと同じ算出。IMP-191）。
+// 区切り文字は OS のもの、末尾に区切り文字は付かない。**ツリールートは mu の内側で 1 回だけ読み、
+// 検査と相対化の両方にその値を使う**——別々に読むと、間にツリールートが変わったとき、検査を通したのと
+// 違うルートから相対化する。DisplayPath が outside を返したら（検査を通ったパスでは起きない）何も
+// しない——絶対パスをコピーしない。失敗と成功の扱いは CopyTreePath と同じ。**相対化をフロントエンドに
+// 任せない**（IMP-300 の 2）。
+func (a *App) CopyTreeRelativePath(path string) (res TreeActionDTO) {
+	defer recoverTreeAction(&res)
+
+	root, checked, err := a.checkTreeIn(path, filetree.WantAny, false)
+	if err != nil {
+		return TreeActionDTO{Error: newTreeCheckErrorDTO(path, err)}
+	}
+
+	rel, outside := session.DisplayPath(root, checked)
+	if outside {
+		return TreeActionDTO{}
+	}
+
+	return a.copyTreeText(rel)
+}
+
+// copyTreeText は検査を通ったパスの文字列をクリップボードへ書き、TreeActionDTO を返す（IMP-196,
+// AR-062）。失敗は clipboard（IMP-315）、成功は知らせない。
+func (a *App) copyTreeText(text string) TreeActionDTO {
+	if err := a.writeClipboard(text); err != nil {
 		return TreeActionDTO{Error: &ErrorDTO{Kind: errKindClipboard, Message: "Failed to copy."}}
 	}
 	return TreeActionDTO{}
@@ -205,11 +237,21 @@ func (a *App) ListEditorsForTree(path string) (res EditorListDTO) {
 //
 // ツリールートと表示する種類は mu の内側で読み、検査（ファイルシステムに触れる）は mu の外で行う。
 func (a *App) checkTree(path string, want filetree.Want, allowRoot bool) (string, error) {
+	_, checked, err := a.checkTreeIn(path, want, allowRoot)
+	return checked, err
+}
+
+// checkTreeIn は checkTree と同じ検査を行い、検査に使ったツリールートも返す（IMP-196）。
+//
+// 検査の後でツリールートを使う操作（CopyTreeRelativePath の相対化）は、読み直さずにこの値を使う
+// （4.101.0。読み直すと、間にツリールートが変わったとき検査と違うルートになる）。
+func (a *App) checkTreeIn(path string, want filetree.Want, allowRoot bool) (root, checked string, err error) {
 	a.mu.Lock()
 	root, show := a.treeRoot, treeShowOf(a.cfg.TreeShowDiagrams, a.cfg.TreeShowImages)
 	a.mu.Unlock()
 
-	return filetree.Check(root, path, show, want, allowRoot)
+	checked, err = filetree.Check(root, path, show, want, allowRoot)
+	return root, checked, err
 }
 
 // treeShow は App.cfg のツリーのフィルターから表示する種類を作る（IMP-134, IMP-196）。
