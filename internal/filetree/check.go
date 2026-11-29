@@ -40,7 +40,7 @@ const (
 	WantOpenable Want = iota // 開く（FR-033、メニューの Open）。開けるファイル
 	WantText                 // Open in editor...。文字のファイル（画像を含めない）
 	WantDir                  // 展開・Open in file manager・Set as tree root。ディレクトリ
-	WantAny                  // Copy path。表示しているファイルかディレクトリ
+	WantAny                  // Copy absolute path / Copy relative path。表示しているファイルかディレクトリ
 )
 
 var (
