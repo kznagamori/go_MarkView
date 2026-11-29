@@ -811,6 +811,22 @@
   max-width: 100%;
 }
 
+/* 生 HTML の img の align="left" / "right"（MD-072）は、media.js が器へ写し、**器が回り込む**（DSP-121, DSP-124。
+   BUG-041）。包むと img の回り込みは inline-block の器の中に閉じ、本文の左右に寄らず文も回り込まない。中の img は
+   回り込ませない（器の大きさは包む前の画像と同じ）。固有の大きさを持たない画像（is-fluid）は本文の幅いっぱいに描く
+   ため回り込ませない（寄せても見た目は変わらない） */
+.markdown-body .media-image.is-align-left:not(.is-fluid) {
+  float: left;
+}
+
+.markdown-body .media-image.is-align-right:not(.is-fluid) {
+  float: right;
+}
+
+.markdown-body .media-image:is(.is-align-left, .is-align-right) > .media-frame > img {
+  float: none;
+}
+
 /* 固有の大きさを持たない画像（width / height の無い SVG。media.js が is-fluid を付ける）は、器をブロックにして
    本文の幅いっぱいに描く（BUG-029, DSP-124）。包む前の描かれ方であり、GitHub と同じ。inline-block の器のままだと
    中身に合わせて縮み、幅 0 になって見えない。
