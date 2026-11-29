@@ -119,10 +119,11 @@ func wants(want Want, isDir bool, kind mdfile.Kind, show Show) bool {
 // Classify は path の種類を、ツリーの表示（IMP-131）と同じ規則で決める（IMP-135）。
 //
 //   - ディレクトリかファイルかは os.Stat（シンボリックリンクを解決した実体）で決める
-//   - **名前付きパイプ・デバイス・ソケットは種類なし**とする（読むと止まる・デバイスを読む。IMP-102 の
-//     document の判定と同じ。4.87.0 の利用者の判断）。**`Mode().IsRegular()` では判定しない**——Go 1.23
-//     から、Windows の再解析ポイント（OneDrive のクラウドのファイルなど）は ModeIrregular になり、
-//     v1.1.0 で出ていたファイルがツリーから消える
+//   - **名前付きパイプ・デバイス・ソケットは種類なし**とする（読むと止まる・デバイスを読む。4.87.0 の
+//     利用者の判断）。**ディレクトリを先に分け、残りに mdfile.NotFile（IMP-105）を当てる**——読み込み・
+//     書き込み・配信・エディタと同じ 1 つの関数であり、ここに別の判定を書かない（4.105.0。BUG-034）。
+//     **`Mode().IsRegular()` では判定しない**——Go 1.23 から、Windows の再解析ポイント（OneDrive の
+//     クラウドのファイルなど）は ModeIrregular になり、v1.1.0 で出ていたファイルがツリーから消える
 //   - ファイルの種類はツリー上の名前の拡張子（mdfile.KindOf）。**シンボリックリンクなら、実体
 //     （filepath.EvalSymlinks）の拡張子の種類が同じときに限る**（違えば種類なし。UT-308 の 19）
 //
@@ -135,7 +136,7 @@ func Classify(path string) (isDir bool, kind mdfile.Kind, err error) {
 	if info.IsDir() {
 		return true, mdfile.KindNone, nil
 	}
-	if special(info.Mode()) {
+	if mdfile.NotFile(info) {
 		return false, mdfile.KindNone, nil
 	}
 
@@ -153,11 +154,6 @@ func Classify(path string) (isDir bool, kind mdfile.Kind, err error) {
 		}
 	}
 	return false, kind, nil
-}
-
-// special は、ディレクトリでもファイルでもないもの（名前付きパイプ・デバイス・ソケット）か（Classify）。
-func special(m fs.FileMode) bool {
-	return m&(fs.ModeNamedPipe|fs.ModeDevice|fs.ModeCharDevice|fs.ModeSocket) != 0
 }
 
 // classifyEntry は、ディレクトリの読み込みで得た要素の種類を Classify と同じ規則で決める。

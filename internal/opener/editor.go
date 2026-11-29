@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/kznagamori/go_MarkView/internal/mdfile"
 )
 
 // 番兵エラー（IMP-021, IMP-171）。
@@ -104,8 +106,10 @@ func OpenWith(editor, path string) error {
 		return fmt.Errorf("%s: %w", editor, ErrSelf)
 	}
 
-	// 4. path が絶対パスで、存在する。
-	if !filepath.IsAbs(path) || !isRegularFile(path) {
+	// 4. path が絶対パスで、存在し、ディレクトリ・名前付きパイプ・デバイス・ソケットでない。
+	//    **2 と違い、IsRegular では判定しない**——渡すのは文書であり、MarkView で開けている
+	//    OneDrive のクラウドのファイル（ModeIrregular）をエディタで開けなくなる（BUG-034）。
+	if !filepath.IsAbs(path) || !isDocument(path) {
 		return fmt.Errorf("%s: %w", path, ErrNotFound)
 	}
 
@@ -118,7 +122,9 @@ func OpenWith(editor, path string) error {
 	return nil
 }
 
-// isRegularFile は通常ファイルとして存在するかを返す。
+// isRegularFile は通常ファイルとして存在するかを返す。**エディタの実行ファイルの検査だけに使う**
+// （OpenWith の 2 とプリセットの探索。IMP-171, IMP-172）——起動するプログラムは通常のファイルに
+// 限る（NFR-035）。エディタに渡す文書の検査は isDocument（BUG-034）。
 //
 // ディレクトリやデバイスファイルを「存在する」とみなさない。os.Stat は
 // シンボリックリンクを辿るため、リンク経由でも実体が通常ファイルなら真を返す。
@@ -126,6 +132,15 @@ func isRegularFile(path string) bool {
 	info, err := os.Stat(path)
 
 	return err == nil && info.Mode().IsRegular()
+}
+
+// isDocument は、エディタに渡す文書として存在するかを返す（OpenWith の 4。IMP-171）。
+// 判定は文書を開くとき（IMP-102）と同じ mdfile.NotFile（IMP-105。4.105.0）——ディレクトリ・
+// 名前付きパイプ・デバイス・ソケットを拒み、Windows の再解析ポイント（ModeIrregular）は受け付ける。
+func isDocument(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && !mdfile.NotFile(info)
 }
 
 // isSelf は指定された実行ファイルが MarkView 自身かを返す（NFR-035 の 6）。

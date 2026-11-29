@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/kznagamori/go_MarkView/internal/mdfile"
 )
 
 // Replace は path の実体を data で置き換える（IMP-107, FR-143）。
@@ -31,12 +33,15 @@ func Replace(path string, data []byte) error {
 		return replaceError(path, err, ErrNotFound)
 	}
 
-	// 2. 権限ビットを控える。
+	// 2. 権限ビットを控える。ディレクトリ・名前付きパイプ・デバイス・ソケットには書き込まない。
+	// **Mode().IsRegular() では判定しない**——Windows の再解析ポイント（OneDrive のクラウドのファイル
+	// など。ModeIrregular）は、開けて編集モードも始められるのに書き込めなくなる（BUG-034）。
+	// 判定は読み込み（IMP-102）と同じ 1 つの関数（IMP-105）。
 	info, err := os.Stat(real)
 	if err != nil {
 		return replaceError(real, err, ErrNotFound)
 	}
-	if !info.Mode().IsRegular() {
+	if mdfile.NotFile(info) {
 		return fmt.Errorf("%s: %w", real, ErrNotFound)
 	}
 	perm := info.Mode().Perm()

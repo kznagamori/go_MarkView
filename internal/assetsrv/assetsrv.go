@@ -97,9 +97,12 @@ func (h *Handler) serveLocal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 5. 通常ファイルであることを確認する。ディレクトリやデバイスファイルは拒む。
+	// 5. ディレクトリ・名前付きパイプ・デバイス・ソケットを拒む（mdfile.NotFile。IMP-105）。
+	//    **Mode().IsRegular() では判定しない**——Windows の再解析ポイント（OneDrive のクラウドの
+	//    ファイルなど。ModeIrregular）の画像が、ツリーに出て画像ファイルとしても開けるのに、
+	//    本文では 404（壊れた画像）になる（BUG-034）。判定は文書を開くときと同じ 1 つの関数。
 	info, err := os.Stat(resolved)
-	if err != nil || !info.Mode().IsRegular() {
+	if err != nil || mdfile.NotFile(info) {
 		notFound(w)
 		return
 	}
