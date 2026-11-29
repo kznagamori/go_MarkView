@@ -40,7 +40,7 @@ func (r *Renderer) RenderImageFile(path, version string) (result Result, err err
 	b.WriteString(`"></div>`)
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes([]byte(b.String())), false)
+	sanitized := sanitizeAfter(r.policy.SanitizeBytes([]byte(b.String())), false, rawImages{})
 
 	return Result{HTML: string(sanitized), Headings: []Heading{}}, nil
 }

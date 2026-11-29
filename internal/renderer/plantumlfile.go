@@ -184,7 +184,7 @@ func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (result Resul
 		b.WriteString(html.EscapeString(string(source)))
 		b.WriteString("</code></pre></div>\n")
 
-		sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false)
+		sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
 		return Result{HTML: string(sanitized), Headings: headings, NoDiagrams: true}, nil
 	}
 
@@ -214,7 +214,7 @@ func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (result Resul
 	}
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false)
+	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
 
 	return Result{HTML: string(sanitized), Headings: headings, NeedsPlantUML: needs}, nil
 }

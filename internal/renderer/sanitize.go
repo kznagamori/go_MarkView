@@ -172,12 +172,14 @@ var (
 	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
 )
 
-// sanitizeAfter はサニタイズの後に、属性指定だけでは閉じ込められない 2 つを直す
+// sanitizeAfter はサニタイズの後に、属性指定だけでは閉じ込められないものを直す
 // （IMP-116, AR-053）。
 //
 //   - 生 HTML の id 属性に DocumentIDPrefix を付ける（既に付いている値には付けない）
 //   - type="checkbox" を持たない input を取り除く
 //   - span の style を外し、色なら class に md-color-<名前> を足す（colorToClass。FR-147）
+//   - 生 HTML の img の src を、画像の記法と同じ規則で 1 回だけ書き換える（images。IMP-118。BUG-033）。
+//     画像の記法から書き換えた URL は末尾の印を外すだけにする（rawImages.rewrite）
 //
 // **1 回の走査で行い、開始タグと自己終了タグの両方を見る。** bluemonday は
 // `<div id="x"/>` を自己終了タグのまま出し、ブラウザはこれを開始タグとして扱う。
@@ -190,8 +192,9 @@ var (
 // hasRawHTML が偽なら走査を省く。生 HTML が無ければ、出力の id と input はすべて
 // 自分で出したものである（IMP-116。NFR-011）。**数を数えて省いてはならない**——
 // bluemonday は object などを中身ごと捨てるため、id や `<input` の数は書き手が
-// 合わせられる（UT-219 ケース 12、UT-209 ケース 24）。
-func sanitizeAfter(sanitized []byte, hasRawHTML bool) []byte {
+// 合わせられる（UT-219 ケース 12、UT-209 ケース 24）。生 HTML の img も生 HTML が無ければ現れず、
+// そのとき画像の記法の URL に印は付いていない（imageTransformer）。
+func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
 	if !hasRawHTML {
 		return sanitized
 	}
@@ -222,13 +225,25 @@ func sanitizeAfter(sanitized []byte, hasRawHTML bool) []byte {
 			continue
 		}
 
-		// 2 つの書き換えは同じタグに重なりうる（id と style を持つ span）。両方を当ててから
+		// 書き換えは同じタグに重なりうる（id と style を持つ span、id を持つ img）。すべて当ててから
 		// 組み立て直す。
 		prefixed := prefixRawID(&tok)
 		colored := colorToClass(&tok)
+		image := imgUnchanged
+		if images.on && tok.Data == "img" {
+			image = images.rewrite(&tok)
+		}
 		if !prefixed && !colored {
-			out.Write(raw)
-			continue
+			switch image {
+			case imgUnchanged:
+				out.Write(raw)
+				continue
+			case imgMarked:
+				// 印を外すだけなら、Raw() から印を取り除いて書く（ほかのバイトを変えない。UT-214）。
+				// 印は乱数の英数字で、エスケープされず src の値にそのまま現れる。
+				out.Write(bytes.ReplaceAll(raw, []byte(images.mark), nil))
+				continue
+			}
 		}
 		// 組み立て直すタグだけ、属性値を HTML の属性値としてエスケープし直す
 		// （Token.String が行う）。トークンの種類（末尾の /> の有無）は保つ。

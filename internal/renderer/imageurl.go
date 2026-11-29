@@ -4,6 +4,7 @@ package renderer
 // renderer.go が 400 行の目安（IMP-011）を超えたため分けた（v1.2.0）。
 
 import (
+	"crypto/rand"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,10 +15,18 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
+	"golang.org/x/net/html"
 )
 
 // baseDirKey は変換 1 回分の基準ディレクトリを parser.Context へ置く鍵（IMP-118）。
 var baseDirKey = parser.NewContextKey()
+
+// imageMarkKey は、画像の記法から書き換えた URL の末尾に付けた印を parser.Context へ置く鍵（BUG-033）。
+var imageMarkKey = parser.NewContextKey()
+
+// imageMarkPrefix は印の頭。印は "#" + この頭 + 変換ごとの乱数であり、URL のフラグメントになる
+// （localurl.Encode は # をエスケープするため、Go が作る画像の URL にほかのフラグメントは無い）。
+const imageMarkPrefix = "#mv-img-"
 
 // remoteSchemes は書き換えずにそのまま渡す URL の接頭辞（IMP-118, MD-071）。
 var remoteSchemes = []string{"http://", "https://", "data:"}
@@ -37,15 +46,76 @@ func (imageTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 		return
 	}
 
+	// 生 HTML があれば、サニタイズの後の走査で生 HTML の img の src も書き換える（BUG-033）。その走査では、
+	// ここで書き換えた URL と書き手が生 HTML に書いた src を**形で見分けられない**（書き手も /__local/… を
+	// 書ける。UT-210 のケース 15・16）。**ここで書き換えたローカルの URL の末尾に変換ごとの乱数の印を付け、
+	// 走査で外す**——印の無い src だけを、書き手のものとして書き換える。書き手は印を知りようがない
+	// （生 HTML と GFM の区別は乱数の鍵でだけ行う。IMP-120 と同じ考え方。NFR-030）。生 HTML の有無は
+	// rawHTMLTransformer（優先度 90）が先に決めている。値が無ければ有るとみなす（Render と同じ）。
+	raw, known := pc.Get(hasRawHTMLKey).(bool)
+	needsMark := raw || !known
+	mark := ""
+
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		img, ok := n.(*ast.Image)
 		if !ok || !entering {
 			return ast.WalkContinue, nil
 		}
 
-		img.Destination = []byte(rewriteImageURL(string(img.Destination), baseDir))
+		u := rewriteImageURL(string(img.Destination), baseDir)
+		if needsMark && strings.HasPrefix(u, localurl.Prefix) {
+			if mark == "" {
+				mark = imageMarkPrefix + rand.Text()
+			}
+			u += mark
+		}
+		img.Destination = []byte(u)
 		return ast.WalkContinue, nil
 	})
+
+	if mark != "" {
+		pc.Set(imageMarkKey, mark)
+	}
+}
+
+// rawImages は、サニタイズの後の走査（sanitizeAfter）で生 HTML の img の src を書き換えるための値である
+// （IMP-118, IMP-116。BUG-033）。ゼロ値なら書き換えない（図と画像のファイルの描画は生 HTML を持たない）。
+type rawImages struct {
+	on      bool
+	baseDir string // 表示中のファイルのディレクトリ（AR-042）。画像の記法と同じ基準
+	mark    string // 画像の記法から書き換えた URL の末尾の印（imageTransformer）。空なら印の付いた画像は無い
+}
+
+// 生 HTML の img の src の扱いの結果。
+const (
+	imgUnchanged = iota // 書き換えない（http / https / data: と、src の無い img）
+	imgMarked           // 画像の記法から書き換えた URL。印を外すだけ
+	imgRewritten        // 書き手が生 HTML に書いた src を、画像の記法と同じ規則で書き換えた
+)
+
+// rewrite は img のトークンの src を扱い、結果を返す。**どの画像も 1 回だけ書き換える**——印の付いた src
+// （画像の記法から書き換えたもの）は印を外すだけにし、もう一度書き換えない（UT-210 のケース 16）。
+// 印の無い src は、書き手が書いた /__local/… も含めて rewriteImageURL に通す（ケース 15）。
+//
+// サニタイズが src ごと落とした img（ドライブ文字で始まる絶対パス・空白を含むパス）は、ここでは
+// 書き換えられない（MD-072 の制限。ケース 17）。
+func (ri rawImages) rewrite(tok *html.Token) int {
+	result := imgUnchanged
+	for i, a := range tok.Attr {
+		if a.Key != "src" {
+			continue
+		}
+		if ri.mark != "" && strings.HasSuffix(a.Val, ri.mark) {
+			tok.Attr[i].Val = strings.TrimSuffix(a.Val, ri.mark)
+			result = max(result, imgMarked)
+			continue
+		}
+		if v := rewriteImageURL(a.Val, ri.baseDir); v != a.Val {
+			tok.Attr[i].Val = v
+			result = imgRewritten
+		}
+	}
+	return result
 }
 
 // rewriteImageURL は画像の src を WebView から取得できる形へ変換する（IMP-118）。

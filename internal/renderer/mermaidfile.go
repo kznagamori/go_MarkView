@@ -27,7 +27,7 @@ func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (result Result
 	writeMermaidBlock(&b, body, diagramRef(opts.RefKey, "mermaid", 0), false)
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false)
+	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
 
 	return Result{HTML: string(sanitized), Headings: []Heading{}, NeedsMermaid: true}, nil
 }

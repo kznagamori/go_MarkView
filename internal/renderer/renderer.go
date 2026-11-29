@@ -199,7 +199,11 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	if hasRawHTML {
 		converted = dropUncoloredStyles(converted)
 	}
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes(converted), hasRawHTML)
+	// 生 HTML の img の src も、同じ走査で画像の記法と同じ規則で書き換える（IMP-118。BUG-033）。
+	// 画像の記法から書き換えた URL には imageTransformer が印を付けており、走査はそれを外すだけにする。
+	mark, _ := pc.Get(imageMarkKey).(string)
+	images := rawImages{on: true, baseDir: baseDir, mark: mark}
+	sanitized := sanitizeAfter(r.policy.SanitizeBytes(converted), hasRawHTML, images)
 
 	return Result{
 		HTML:          string(sanitized),
