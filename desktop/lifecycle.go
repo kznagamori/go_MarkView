@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/kznagamori/go_MarkView/internal/config"
+	"github.com/kznagamori/go_MarkView/internal/session"
 )
 
 // 本ファイルは Wails のライフサイクルの関数（IMP-193, IMP-194）と、設定の保存（UI-114）を持つ。
@@ -20,7 +21,13 @@ const saveDebounce = time.Second
 func (a *App) onStartup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
+	width, height := a.cfg.WindowWidth, a.cfg.WindowHeight
 	a.mu.Unlock()
+
+	// 起動したウィンドウを画面に収めてから中央へ置く（UI-011, IMP-193。4.105.0。BUG-035）。
+	// wails.Run に渡した大きさ（初回の既定か保存した大きさ）は、画面より大きいことがある。
+	// v1.0.0〜v1.2.0-rc.2 は収めていなかった。
+	fitWindowToScreen(ctx, width, height)
 
 	// ウィンドウはプライマリモニタの作業領域の中央に置く。位置は保存も
 	// 復元もしない（UI-011, UI-111）。モニタ構成が変わっても画面外に
@@ -32,6 +39,59 @@ func (a *App) onStartup(ctx context.Context) {
 	runtime.OnFileDrop(ctx, func(_, _ int, paths []string) { a.onFileDrop(paths) })
 
 	a.startWatcher(ctx)
+}
+
+// fitWindowToScreen は、ウィンドウの大きさ（width × height。wails.Run に渡したもの）を画面に収める
+// （UI-011, IMP-193 の「起動したウィンドウを画面に収める」。4.105.0。BUG-035）。
+//
+// **縮めるか・どこまで縮めるかは session.FitWindow が決める**（IMP-012）。ここは画面の大きさを読み、
+// 結果が変わったときだけ当てる。**Wails v2.15.0 には作業領域を得る API が無いため、画面の大きさ
+// （論理ピクセルの Screen.Size。PhysicalSize ではない）に対して収める。** 基準はプライマリの画面、
+// 無ければ現在の画面。一覧が 1 つも返らない・どちらも無いときは何もしない。大きさが 0 以下の画面は
+// FitWindow がそのまま返す。
+//
+// **一覧と一緒にエラーが返っても、一覧があれば使う**（IMP-193 の手順 1。4.108.0）。Wails v2.15.0 の
+// Windows の実装は、情報か DPI を得られなかったモニタを 0 の Screen{}（IsPrimary も IsCurrent も偽）
+// として一覧に入れたうえでエラーを返す。エラーで諦めると、プライマリの画面が取れていても、ほかの
+// モニタが 1 つ取れないだけで縮めない。取れなかったモニタは baseScreenSize で選ばれない。
+//
+// **Linux では WindowSetSize が GTK をメインスレッドの外から呼ぶ**（Wails v2.15.0 の SetSize は
+// gtk_window_resize を呼び出し側の goroutine から直接呼び、onStartup は別の goroutine）。Wails に外から
+// 使えるメインスレッドへの回し方が無いためそのまま呼び、L1 で落ちないことを E2E-312 の手順 9 で見る
+// （IMP-193。4.108.0）。
+//
+// 縮めた大きさは App.cfg に書かない。届いた resize から NoteWindowSize が控え、閉じるときにも読む
+// （IMP-194）。画面の API が落ちても起動は続ける（FR-111）。
+func fitWindowToScreen(ctx context.Context, width, height int) {
+	defer recoverQuiet()
+
+	screens, _ := runtime.ScreenGetAll(ctx)
+	screenW, screenH, ok := baseScreenSize(screens)
+	if !ok {
+		return
+	}
+
+	w, h := session.FitWindow(width, height, screenW, screenH)
+	if w != width || h != height {
+		runtime.WindowSetSize(ctx, w, h)
+	}
+}
+
+// baseScreenSize は、ウィンドウを収める基準の画面（プライマリ、無ければ現在の画面）の論理ピクセルの
+// 大きさを返す（IMP-193）。どちらも無ければ ok が偽。大きさの良し悪し（0 以下）は判断しない
+// （session.FitWindow が扱う）。
+func baseScreenSize(screens []runtime.Screen) (width, height int, ok bool) {
+	for _, s := range screens {
+		if s.IsPrimary {
+			return s.Size.Width, s.Size.Height, true
+		}
+	}
+	for _, s := range screens {
+		if s.IsCurrent {
+			return s.Size.Width, s.Size.Height, true
+		}
+	}
+	return 0, 0, false
 }
 
 // onBeforeClose は Wails がウィンドウを閉じる直前に呼ぶ（IMP-194）。
