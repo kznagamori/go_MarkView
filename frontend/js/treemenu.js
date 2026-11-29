@@ -10,12 +10,21 @@
 import { state } from "./state.js";
 import { S } from "./strings.js";
 
-const NO_DEPS = { api: null, notify() {}, openFromTree() {}, openEditorsForTree() {}, applyTreeAction() {} };
+const NO_DEPS = {
+  api: null,
+  notify() {},
+  openFromTree() {},
+  openEditorsForTree() {},
+  applyTreeAction() {},
+  isTreeFilterFocused: () => false,
+  focusViewer() {},
+};
 let deps = NO_DEPS;
 
 // initTreeMenu は依存を受け取る（IMP-211）。
 //
-// given: { api, notify(error), openFromTree(path), openEditorsForTree(path, opener), applyTreeAction(dto) }。
+// given: { api, notify(error), openFromTree(path), openEditorsForTree(path, opener), applyTreeAction(dto),
+//          isTreeFilterFocused(), focusViewer() }（後の 2 つは Open の例外のため。4.109.0）。
 //
 // **右ボタンの pointerdown / mousedown の既定の動作を止める**（FR-036, DSP-330）。Chromium は右ボタンでもフォーカスを
 // 移す既定の動作を持ち、ツリーの項目（tabindex）へ移ると、閉じたときにその項目へ戻り、roving tabindex も付け替わる。
@@ -73,6 +82,14 @@ export async function runTreeAction(action, place) {
 
   switch (action) {
     case "treeOpen":
+      // **Open で開いたら本文ペインへ。ツリーのフィルターの枚の中にフォーカスがあっても**（UI-032, UI-051 の例外,
+      // IMP-270。4.109.0）。メニューは閉じるときに開く前の位置（枚の中）へフォーカスを戻し、文書の表示の最後
+      // （IMP-220 の手順 11）は枚の中のフォーカスを奪わないため、ここで外して本文ペインへ移してから開く。
+      // 開けなかったときも本文ペインに残る（body に落とさない）。編集欄が開いていれば、拒んで編集欄へ戻す（IMP-264）
+      if (deps.isTreeFilterFocused()) {
+        document.activeElement.blur();
+        deps.focusViewer();
+      }
       await deps.openFromTree(path);
       return;
     case "treeEditor":

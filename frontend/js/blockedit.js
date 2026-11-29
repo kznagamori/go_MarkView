@@ -7,7 +7,7 @@
 // **celledit.js / codeedit.js / editmode.js / viewer.js / navigate.js / main.js を import しない**（いずれもこの
 // モジュールを呼ぶ。IMP-200）。控えたものを当てるのは main.js が渡す deps.applyHeld。
 
-const NO_DEPS = { api: null, notify() {}, focusViewer() {}, isModalOpen: () => false, applyHeld() {} };
+const NO_DEPS = { api: null, notify() {}, focusViewer() {}, isModalOpen: () => false, isTreeFilterFocused: () => false, applyHeld() {} };
 let deps = NO_DEPS;
 
 // box は開いている編集欄 { target, cancel(), focus(), root() }。閉じていれば null。**同時に 1 つだけ。**
@@ -31,7 +31,9 @@ let held = null;
 // 入れ替えない。IMP-210 の saveConfig と同じ事情）。
 let sending = Promise.resolve();
 
-// initBlockEdit は依存を受け取る（IMP-211）。given: { api, notify(error), focusViewer(), isModalOpen(), applyHeld(item) }。
+// initBlockEdit は依存を受け取る（IMP-211）。given: { api, notify(error), focusViewer(), isModalOpen(), isTreeFilterFocused(),
+// applyHeld(item) }。isModalOpen はダイアログと拡大画面だけ（refuseIfEditing も使う）。ツリーのフィルターの枚は別に渡す
+// （canTakeFocus だけが見る。BUG-039）。
 export function initBlockEdit(given) {
   deps = { ...NO_DEPS, ...given };
 }
@@ -110,8 +112,11 @@ export function refuseIfEditing() {
 
 // canTakeFocus は、編集欄へフォーカスを移してよいかを返す（情報ウィンドウ・エディタ選択ウィンドウ・拡大画面の表示中は
 // 偽。FR-140）。失敗で開き直した編集欄（IMP-262, IMP-264）が、開いているダイアログのフォーカストラップを破らないようにする。
+// **ツリーのフィルターの枚の中にフォーカスがあるときも偽**（確定の応答を待つ間に利用者が枚を開いていると、開き直した
+// 編集欄が枚からフォーカスを奪う。BUG-039）。枚が開いていても、フォーカスが枚の外にあれば真。
+// **refuseIfEditing（拒んだ後に編集欄へ戻す）は枚を見ない**——利用者の操作への応答として戻す（BUG-039 の 5.3）。
 export function canTakeFocus() {
-  return !deps.isModalOpen();
+  return !deps.isModalOpen() && !deps.isTreeFilterFocused();
 }
 
 // holdIfEditing は、開いていれば画面を差し替えるものを控えて true を返す（FR-140 の表の「保留する」）。

@@ -211,7 +211,7 @@ async function boot() {
   // 編集モード（IMP-260〜IMP-263）。書き込みの失敗はステータス領域に出す（DSP-321）
   initEditMode({ api, notify: notifyError, focusViewer });
   // 編集欄の共通の部品（IMP-264）とセルの編集欄（IMP-262）。控えたものは届いたときと同じ処理で当てる
-  initBlockEdit({ api, notify: notifyError, focusViewer, isModalOpen: () => isDialogOpen() || isExpandOpen(), applyHeld });
+  initBlockEdit({ api, notify: notifyError, focusViewer, isModalOpen: () => isDialogOpen() || isExpandOpen(), isTreeFilterFocused, applyHeld });
   initCellEdit({ api, notify: notifyError, focusViewer });
   initCodeEdit({ api, notify: notifyError, focusViewer });
   // 選んだ文字の修飾（IMP-265）。ツールバーのボタンと選択の監視
@@ -220,7 +220,7 @@ async function boot() {
   // Copy link address・execCommand が効かなかったときの代わりの経路・Paste の読み取りだけ（AR-062）。
   // セルの編集欄から開いてメニューの外を押したら、フォーカスが外れたものとして取り消す（IMP-262）。
   // ファイルツリーの右クリックメニュー（IMP-270）。項目と実行は treemenu.js、器と開閉は contextmenu.js
-  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction });
+  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction, isTreeFilterFocused, focusViewer });
   initContextMenu({
     copyText: api.copyToClipboard,
     readClipboard: api.readClipboard,
