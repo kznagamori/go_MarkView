@@ -108,7 +108,7 @@ const (
 // allowedSPDX は NFR-051 が許容するライセンス種別。
 //
 // **増やすのは意図的な行為とする。** 一覧に無いものが現れたら、その資産を
-// 更新せずコミット済みの版でリリースを続ける（BR-043）。判断を人へ戻す。
+// 更新せず、リリースを中止する（reason は license-rejected。BR-043）。判断を人へ戻す。
 // `@plantuml/core` は 1.2026.5 以前が GPL-3.0-or-later であり、**この検査が
 // 無いと上流のライセンス変更が黙って入る。**
 var allowedSPDX = map[string]bool{
