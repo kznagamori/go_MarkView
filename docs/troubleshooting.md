@@ -86,6 +86,8 @@ gtk-update-icon-cache ~/.local/share/icons/hicolor    # アイコンの更新
 引数なしで起動し、`README.md` が見つからなかった状態です。異常ではありません。
 ツールバーの Open か、ファイルをウィンドウへドロップしてください。
 
+![操作を案内する画面。本文ペインの中央に Open a file と、Ctrl+O でファイルを選ぶ・ウィンドウへドロップする・ファイルツリーから選ぶ、の 3 つの案内が出ている](./img/usage-welcome.png)
+
 探索の順序は [使い方](./usage.md#起動する) を参照してください。
 
 ## Windows の警告が出る
@@ -142,6 +144,8 @@ sha256sum -c checksums.txt
 
 **理由が 3 通りあり、図の上に英語で書かれます。**
 
+![取り込み指令（!include）を含む PlantUML のブロック。図の代わりに、上に赤い文字で Include directives are not supported. と出て、その下に元のソースがそのまま残っている](./img/troubleshooting-plantuml.png)
+
 | 表示 | 意味 | どうするか |
 | --- | --- | --- |
 | `Include directives are not supported.` | `!include` 系の取り込み指令が入っています | 指令を外して、図の定義を 1 つのブロックに書いてください。標準ライブラリ（C4 など）は使えません |
@@ -190,6 +194,10 @@ KaTeX が解釈できないコマンドです。**赤くなるのは解釈でき
 残りは描画されています。綴りやコマンド名を確認してください。
 
 ### 画像が出ない
+
+![読み込めなかった画像の表示。破線の枠の中に代替テキスト（ここには何もない）が出ている](./img/troubleshooting-broken-image.png)
+
+読み込めなかった画像は、上のように破線の枠と代替テキストになります。
 
 - **相対パスは、表示中の Markdown ファイルがあるディレクトリを基準**に解決します。
   ツリーの起点ではありません。生 HTML の `<img src="docs/img/a.png">` も同じです。
@@ -274,6 +282,10 @@ iconv -f CP932 -t UTF-8 file.md > file-utf8.md
 50 MB（52,428,800 バイト）を超えるファイルは、分割するか別の手段で開いてください。
 画像のファイルも同じ大きさの規則です。
 
+![50 MB を超えるファイルを開いたときの表示。赤い警告のアイコンの下にファイル名（large-60mb.md）と大きさ（60.0 MB）、Maximum size is 50.0 MB. と出ていて、開くボタンは無い](./img/troubleshooting-too-large.png)
+
+10 MB 超 50 MB 以下のときの確認画面は [使い方](./usage.md#大きなファイル) にあります。
+
 ### 拡張子が違う
 
 開けるのは、Markdown（`.md` `.markdown` `.mdown` `.mkd`）、図のファイル（`.puml` `.pu` `.wsd` `.plantuml`
@@ -287,6 +299,8 @@ PlantUML の取り込み用の断片（`.iuml`）も開けません。単体で�
 
 ツリーに並べる種類は、見出しの行の右端の漏斗のボタンで選びます。**既定では画像のファイルを並べません。**
 `Images` にチェックを入れてください（[使い方](./usage.md#並べる種類を選ぶ)）。図のファイルも外せます。
+
+![漏斗のボタンで開いたフィルターの枚（枠）。Images にチェックを入れると、画像のファイルもツリーに並ぶ](./img/usage-tree-filter.png)
 
 フィルターが効くのはツリーの表示だけです。ファイル選択ダイアログ・ドロップ・リンクからは、選択に関わらず開けます。
 
@@ -621,6 +635,11 @@ MARKVIEW_DEBUG=1 ./MarkView
 
 `F1`（アプリケーション情報）で、バージョン・コミット・ビルド日時・OS とアーキテクチャ・
 同梱している Mermaid / PlantUML / KaTeX のバージョンを確認できます。
+
+![アプリケーション情報の Environment と Bundled の行。Environment（枠）に OS とアーキテクチャ・Go の版・WebView の版、Bundled に同梱している Mermaid・KaTeX・PlantUML の版が出ている](./img/troubleshooting-about.png)
+
+`Environment` の行には、OS とアーキテクチャのほか、ビルドに使った Go の版と WebView の版が出ます
+（図の値は例です。環境と版によって変わります）。
 
 ```sh
 MarkView --version
