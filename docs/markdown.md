@@ -322,6 +322,7 @@ Mermaid のファイルは、先頭の空行だけを除いて描きます（Fro
 画像は次のように扱います。
 
 - 相対パスは**表示中の Markdown ファイルがあるディレクトリ**を基準に解決します。
+  生 HTML の `<img>` も同じです（[画像と寄せ](#画像と寄せ)）。
 - 対応形式は PNG、JPEG、GIF（アニメーション含む）、SVG、WebP、AVIF、BMP、ICO です。
 - `http://` `https://` のリモート画像も表示します（このときだけ WebView が外部へ接続します）。
   取得した画像は WebView のキャッシュに残ることがあります
@@ -363,6 +364,27 @@ Markdown 中に直接書かれた HTML は、**サニタイズしたうえで**�
 
 `id` 属性は、見出しと同じく前に `user-content-` を付けて出力します（`h1`〜`h6`・`li`・`sup`・`div` に限る）。
 `<div id="note">` へは、`#note` のリンクで移動できます。
+
+### 画像と寄せ
+
+生 HTML の `<img>` も、画像の記法（`![](…)`）と同じように表示します。**相対パスは、表示中の Markdown ファイルが
+あるディレクトリから解決します**（`<img src="docs/img/a.png">` も `<img src="./docs/img/a.png">` も同じです）。
+`http://` / `https://` の画像も表示します。
+
+- **ドライブ文字で始まるパス（`C:/img/a.png` など）と、空白を含むパスの `<img>` は表示しません**（安全のための
+  検査で落ちます）。画像の記法（`![説明](C:/img/a.png)`）で書けば表示できます。
+
+`align` 属性は、値が `left` / `center` / `right` のものに限って、`p`・`div`・`h1`〜`h6`・`img`・`table`（と表のセル）に効きます。
+README でよく使う `<p align="center">` は、GitHub と同じく中央に寄せます。`<img align="left">` / `<img align="right">` は、
+画像を左右に寄せ、文章をその横へ回り込ませます。
+
+```html
+<img src="docs/img/sample.png" alt="相対パスの画像">
+
+<p align="center">
+  <img src="./docs/img/badge.png" alt="中央に寄せた画像">
+</p>
+```
 
 ### 文字色
 
