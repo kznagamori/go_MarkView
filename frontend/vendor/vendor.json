@@ -1,11 +1,11 @@
 [
   {
     "name": "Mermaid",
-    "version": "12.3.0",
+    "version": "12.4.1",
     "spdx": "MIT",
     "license": "mermaid/LICENSE",
-    "source": "https://registry.npmjs.org/mermaid/-/mermaid-12.3.0.tgz",
-    "fetched": "2026-11-11"
+    "source": "https://registry.npmjs.org/mermaid/-/mermaid-12.4.1.tgz",
+    "fetched": "2026-12-02"
   },
   {
     "name": "KaTeX",
@@ -13,7 +13,7 @@
     "spdx": "MIT",
     "license": "katex/LICENSE",
     "source": "https://registry.npmjs.org/katex/-/katex-0.19.1.tgz",
-    "fetched": "2026-11-11"
+    "fetched": "2026-12-02"
   },
   {
     "name": "PlantUML",
@@ -21,7 +21,7 @@
     "spdx": "MIT",
     "license": "plantuml/LICENSE",
     "source": "https://registry.npmjs.org/@plantuml/core/-/core-1.2026.10.tgz",
-    "fetched": "2026-11-11"
+    "fetched": "2026-12-02"
   },
   {
     "name": "Viz.js",

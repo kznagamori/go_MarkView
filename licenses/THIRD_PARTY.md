@@ -30,7 +30,7 @@ the bundled assets are the JavaScript, CSS, font and icon files shipped inside t
 | golang.org/x/net | v0.62.0 | BSD-3-Clause |
 | golang.org/x/sys | v0.49.0 | BSD-3-Clause |
 | gopkg.in/yaml.v2 | v2.3.0 | Apache-2.0 |
-| Mermaid | 12.3.0 | MIT |
+| Mermaid | 12.4.1 | MIT |
 | KaTeX | 0.19.1 | MIT |
 | PlantUML | 1.2026.10 | MIT |
 | Viz.js | 3.24.0 | MIT |
@@ -833,7 +833,7 @@ limitations under the License.
 
 ## Bundled assets
 
-### Mermaid 12.3.0 (MIT)
+### Mermaid 12.4.1 (MIT)
 
 The MIT License (MIT)
 
