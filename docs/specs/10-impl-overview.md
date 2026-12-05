@@ -27,6 +27,7 @@
 | フレームワーク | Wails v2 系 | AR-001 |
 | フロントエンド | 素の HTML / CSS / JavaScript（ES2020 相当）。ビルド工程なし | AR-050 |
 | Node.js | 使用しない。`wails.json` の `frontend:build` は空文字列とする | BR-001 |
+| **4.116.0 で直接の依存に足すもの・外すもの** | **足す**: `gopkg.in/yaml.v3`（Front Matter の表。値の型・引用符の有無・行が分かる。IMP-125）・`github.com/pelletier/go-toml/v2`（TOML の Front Matter の表。`unstable` の構文解析で、値の書かれた形とキーの位置が分かる。IMP-125。利用者の判断）・`golang.org/x/text`（`collate` と `language`。ツリーの名前の比べ方。IMP-137）。いずれも AR-032 の表のとおり。**`golang.org/x/sys` は既に直接の依存であり、Linux の作成日時に使う `unix.Statx`（IMP-136）は同じモジュールにあるため、依存は増えない。** **外す**: `github.com/yuin/goldmark-meta`（Front Matter は前処理で除く。IMP-111, IMP-125。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）と、それだけが使っていた `gopkg.in/yaml.v2`（`go mod graph` で、`yaml.v2` を求めるのは goldmark-meta だけであることを確かめた。4.116.0）。**go-toml/v2 の `unstable` パッケージは互換を約束しないため、`go.mod` で版を固定し（自動で上げない）、上げたら組み立てと単体テストで気づく**。版は実装の初めに決める。足し外ししたら `go mod tidy` の後に `licenses/THIRD_PARTY.md` を生成し直し（BR-040。goldmark-meta と yaml.v2 の行が消え、yaml.v3・go-toml/v2・x/text の行が増える）、`govulncheck`（NFR-034）と実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）を確かめる | AR-032, BR-040, NFR-021, NFR-034 |
 
 ### IMP-011: ディレクトリ構成 **MUST**
 
@@ -61,6 +62,8 @@ go_MarkView/
 │   ├── dto_editor.go           外部エディタの型（IMP-309）
 │   ├── dto_editmode.go         編集モードの型（IMP-316）
 │   ├── dto_tree.go             ファイルツリーと、その操作と履歴の型（IMP-304, IMP-317, IMP-323）
+│   ├── png.go                  図の PNG 保存のバインドメソッド。ダイアログと書き込みの呼び出しだけ（IMP-197, IMP-310。4.116.0）
+│   ├── dto_png.go              図の PNG 保存の結果の型（IMP-318。4.116.0）
 │   ├── webview_windows.go      WebView2 の版の取得（IMP-031, IMP-181）
 │   └── webview_other.go        WebKitGTK の版の取得（IMP-031, IMP-181）
 ├── go.mod / go.sum
@@ -87,12 +90,12 @@ go_MarkView/
 │   │   ├── editformat.go       修飾の入口（PlanFormat）と選択の整え方・色と取り消し線の読み取り（IMP-124）
 │   │   ├── editformatpos.go    修飾のタグの差し込み・取り除きの位置の決め方（IMP-124 の 4〜7。4.87.0）
 │   │   ├── editformatpatch.go  差し込みと取り除きの Patch へのまとめと、解き直しての確かめ（IMP-124 の 8・9。4.94.0）
-│   │   ├── write.go            一時ファイル + リネームによる置き換え（IMP-107）
+│   │   ├── write.go            一時ファイル + リネームによる置き換えと新しいファイルの作成（IMP-107。Create は 4.116.0）
 │   │   ├── editlog.go          取り消し履歴（IMP-108）
 │   │   ├── editsession.go      編集モードの状態と判断（IMP-109）
 │   │   └── *_test.go
 │   ├── renderer/               IMP-110 系
-│   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter。IMP-111, IMP-121）
+│   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter を YAML も TOML も除く。4.116.0 から。IMP-111, IMP-121, IMP-125）
 │   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
 │   │   ├── math.go             数式ノードの保護（IMP-113）
 │   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
@@ -113,11 +116,19 @@ go_MarkView/
 │   │   ├── plantumlfile.go     PlantUML ファイルの切り分けと変換（IMP-126）
 │   │   ├── mermaidfile.go      Mermaid ファイルの変換（IMP-127）
 │   │   ├── imagefile.go        画像ファイルの変換（IMP-128）
+│   │   ├── frontmatter.go      Front Matter の区間・器と原文の組み立て（IMP-125。4.116.0）
+│   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（yaml.v3。IMP-125。4.116.0）
+│   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
+│   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
 │   │   └── *_test.go
 │   ├── filetree/               IMP-130 系
 │   │   ├── filetree.go         Node 型、Read / Filter、表示する種類（IMP-134）
 │   │   ├── check.go            ツリーの操作の検査と種類の判定（IMP-135）
+│   │   ├── sort.go             並び順（IMP-137。4.116.0）
+│   │   ├── times_windows.go    作成日時と更新日時（列挙の情報。IMP-031, IMP-136。4.116.0）
+│   │   ├── times_linux.go      作成日時と更新日時（statx。IMP-031, IMP-136。4.116.0）
+│   │   ├── times_other.go      Windows と Linux 以外（更新日時だけ。IMP-031, IMP-136。4.116.0）
 │   │   └── filetree_test.go
 │   ├── watcher/                IMP-140 系
 │   │   ├── watcher.go          単一ファイル監視
@@ -146,6 +157,10 @@ go_MarkView/
 │   │   ├── ostheme_windows.go  レジストリ（IMP-031, IMP-175）
 │   │   ├── ostheme_other.go    gsettings（IMP-031, IMP-175）
 │   │   └── ostheme_test.go
+│   ├── pngsave/                IMP-185 系（`desktop` からのみ使う。標準ライブラリだけ。4.116.0）
+│   │   ├── pngsave.go          受け取った PNG の確かめと上限（IMP-185）
+│   │   ├── name.go             初めのファイル名・`.png` を足す規則・種類の確かめ・書き込み方の Plan（IMP-186）
+│   │   └── pngsave_test.go
 │   ├── buildinfo/              IMP-180 系
 │   │   ├── buildinfo.go        バージョン情報（IMP-180）
 │   │   ├── vendor.go           vendor.json の読み出しと環境情報（IMP-181）
@@ -154,6 +169,7 @@ go_MarkView/
 │       ├── history.go          表示履歴（IMP-191）
 │       ├── startup.go          起動時の対象解決（IMP-193）
 │       ├── path.go             表示用パスの算出（ツリーでコピーする相対パスを含む）、パスの比較、同じファイルの判定（IMP-025, IMP-191）
+│       ├── window.go           起動したウィンドウを画面に収める大きさ（FitWindow。UI-011, IMP-193。4.116.0 で一覧に足した。BUG-035 の rc.3 の実装から実物にある）
 │       └── *_test.go
 ├── frontend/                   IMP-200 系（12-impl-frontend.md）
 │   ├── index.html
@@ -180,6 +196,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
+- **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。
 - **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。
 - **Wails に依存するものはルートの `main.go`（`package main`）と `desktop/`（`package desktop`）に限る**（IMP-012）。`desktop` を `internal/` の下に置かない——`internal/` の各パッケージが Wails に依存しないという規則を、ディレクトリだけで読み取れるようにする。**ルートに残すのは `main.go` と `console_*.go` だけとする**（4.60.0。利用者の判断）。`go:embed` はパッケージのディレクトリより上を参照できないため、埋め込み（IMP-030）は `main.go` に置く。
   - **Go では 1 つのディレクトリが 1 つのパッケージである。** `App` のメソッドを持つファイルは `App` と同じディレクトリにしか置けない。責務で分けたファイルは `desktop/` の中に足す。
@@ -204,6 +221,7 @@ flowchart TD
     MAIN --> OSTH["ostheme"]
     MAIN --> BI["buildinfo"]
     MAIN --> SESS["session"]
+    MAIN --> PNGS["pngsave"]
     DOC --> REND["renderer"]
     DOC --> MDF
     TREE --> MDF
@@ -223,6 +241,7 @@ flowchart TD
 - `localurl`（AR-040）を例外としているのは、`/__local/` URL を**組み立てる側**（`renderer` の IMP-118）と**解く側**（`assetsrv` の IMP-161）が互いに依存できない一方（**`document` も画像ファイルの版 `Version` を使う**。IMP-102。4.75.0）、両者の規則は必ず一致していなければならないためである。食い違えばローカル画像がすべて 404 になる。逆変換の対を 1 か所に置くことで、片方だけが変わる事故を防ぐ。`mdfile` と同じく**依存を持たない葉**であり、**`localurl` に依存を追加してはならない**。
 - `applog`（IMP-023）を例外としているのは、「既定ではログを出さない」（NFR-041）が**判定を 1 か所に集めないと守れない**ためである。`MARKVIEW_DEBUG` の判定が散れば、そのうち 1 か所が漏れて配布物が出力を始める。実際に go-webview2 が標準ロガーへ直接書いていた件（IMP-023）を E2E-104 で検出しており、これは自前のコードでも同じように起こりうる。`mdfile` / `localurl` と同じく**標準ライブラリしか使わない葉**であり、**`applog` に依存を追加してはならない**。
 - `internal/` の各パッケージは Wails に依存しない。**Wails の API を呼んでよいのは `package main`（`main.go`）と `desktop` パッケージ（`desktop/` の `.go`。IMP-011）だけとする。** これにより、GUI なしのユニットテストが可能になる（NFR-070）。**「`main.go` と `app.go` の 2 つだけ」ではない。** `desktop/` は責務ごとに分割されており（`bind.go` / `editor.go` / `link.go` ほか）、ファイル名を数え上げる書き方では、追加されたファイルの扱いが読めなくなる。境界は**パッケージ**で引く。**`internal/` から `desktop` を import しない。**
+- **図の PNG 保存（FR-123。4.116.0）は、受け取った画像の確かめと保存の名前の規則を新しいパッケージ `internal/pngsave` に置き（IMP-185, IMP-186）、書き込みは `document` の `Replace`（上書き）と `Create`（新しいファイル。IMP-107）を使い、`desktop`（`png.go`。IMP-197）で組み合わせる**（利用者の判断）。`pngsave` は標準ライブラリだけを使い、**`internal/` のどのパッケージからも import しない**（`ostheme` と同じく `desktop` からだけ使う。上の 2 系統の例外の葉ではないため、ほかのパッケージが使うことになったら、この規則を改めてから使う）。**`.png` を足した名前が既にあるときに保存しない・上書きか新しいファイルかの判断も `pngsave` の関数（`Plan`。IMP-186）に置き、`desktop` は `os.Lstat` の結果を渡して呼ぶだけにする**（判断を `desktop` に置かない。UT-002。4.116.0 のレビューで直した）。**書き込みの手順（読み取り専用を置き換えない・リンクは実体・一時ファイルを残さない・権限）を `pngsave` に複製しない**——2 か所に書くと、判定が食い違う（[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md) と同じ形）。`desktop` から `document` を呼ぶのは `internal/` 同士の依存ではないため、2 系統の規則は変わらない。
 - **編集モードの書き換え処理と判断（IMP-106〜IMP-109、コードブロックと図の IMP-122、修飾の IMP-124）は `document` に置く。新しいパッケージ（`internal/editor` など）を作らない。** 位置を求めるには `renderer` の goldmark の構成が要り（IMP-121）、上の 2 系統のうち `renderer` を呼べるのは `document` だけである。**`internal/editor` という名前は特に使わない**——外部エディタの起動（IMP-171）と取り違えやすく、そちらを別パッケージに分けない理由（IMP-170）とも紛れる。
 - **判断を伴うロジックを `desktop`（`app.go` ほか）に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`desktop` のファイル（`app.go` / `history.go` / `editmode.go` / `tree.go` ほか）からは呼ぶだけにする。`desktop` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
 
@@ -265,6 +284,14 @@ var (
     ErrRejected     = errors.New("edit would change the document structure") // IMP-106, IMP-122（edit-rejected）
     ErrLocked       = errors.New("code block cannot be edited")              // IMP-122（code-locked）
     ErrCannotFormat = errors.New("formatting cannot be applied")             // IMP-124（format-rejected）
+    ErrExists       = errors.New("file already exists")                      // IMP-107 の Create（png-exists。4.116.0）
+)
+
+// internal/pngsave（IMP-185, IMP-186。4.116.0）
+var (
+    ErrInvalid  = errors.New("not a valid PNG")     // png-invalid
+    ErrTooLarge = errors.New("image too large")     // png-invalid
+    ErrExists   = errors.New("file already exists") // Plan（IMP-186）。png-exists
 )
 
 // internal/filetree（IMP-131, IMP-135。4.75.0）
@@ -344,6 +371,8 @@ func Recovered(where string, v any)
   - **`watcher.Watch` / `Unwatch` を `mu` の内側で呼ばない**（IMP-192）。
 - 変換処理（`renderer`）は状態を持たず、goldmark インスタンスを使い回す。goldmark の `Convert` はゴルーチンセーフであるため、インスタンスを共有してよい。
 - **表示中ファイルの読み直しと書き込みは `App.ioMu` で 1 つずつ順に行う**（FR-143, IMP-190, IMP-195）。錠を取る順序は `ioMu` → `mu` に固定する。**`ioMu` を持ったまま文書を開く処理を呼ぶときは、錠を取らない `openLocked` を使う**（`sync.Mutex` は再入できない。IMP-192）。
+- **`golang.org/x/text/collate` の `Collator` は複数のゴルーチンから同時に使えない**（比べるための作業領域を中に持つ）。ツリーの並べ替え（IMP-137）は `ReadDir` の呼び出しごとに作り、パッケージ変数で共有しない（4.116.0。Claude の案）。`ReadDir` はバインドメソッドから並行に呼ばれうる。
+- **図の PNG 保存（IMP-197）は `ioMu` を取らない**（表示中のファイルの読み書きではない。4.116.0）。`target`・`docSeq`・`showing`・表示中の文書の種類を読むときだけ `mu` を取り（設定は読まない）、**保存ダイアログを出している間と書き込みの間は `mu` を持たない**（ダイアログは利用者が閉じるまで戻らない）。
 - ゴルーチンはアプリ終了時に必ず停止させる。`context.Context` をアプリのライフサイクルに紐付け、監視ゴルーチンはその `Done` で終了する（NFR-020 のリーク禁止）。
 
 ### IMP-025: パスの扱い **MUST**
@@ -378,6 +407,8 @@ var thirdPartyLicenses string
 | `dev` | 開発ビルド。開発者ツールの有効化に用いる（BR-012） |
 
 OS 差異のある実装（設定パスの解決、既定アプリの起動）は、ビルドタグではなく `runtime.GOOS` による分岐、またはファイル名サフィックスで分ける。後者を優先する。**サフィックスは `_windows.go` と `_other.go`（`//go:build !windows`）の対とする**（IMP-011 の一覧と v1.0.0 の実装）。
+
+- **例外: Linux にしか無い API を使うものは、`_windows.go`・`_linux.go`・`_other.go`（`//go:build !windows && !linux`）の 3 つにする**（4.116.0。ツリーの日時の `times_*.go`。IMP-136。Claude の案）。作成日時を取る `unix.Statx` は Linux にしか無く、`!windows` の 1 つに置くと Windows と Linux 以外では組み立てられない。`_other.go` は更新日時だけを返す（作成日時は取れないとする）。配布物は Windows と Linux だけであり（BR-010）、`_other.go` は開発の手元で `go vet` を通すためにある。
 
 ### IMP-032: アプリケーションアイコン **MUST**
 

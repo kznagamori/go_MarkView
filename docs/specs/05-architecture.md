@@ -245,11 +245,12 @@ sequenceDiagram
     DOC->>FS: ファイル読み込み
     FS-->>DOC: バイト列
     DOC->>DOC: BOM 除去 / 改行コード正規化 / UTF-8 検証 (FR-021)
-    DOC->>GM: Markdown → AST（TOML の Front Matter は前段で文字列として除く。MD-073）
-    GM->>GM: GFM / 脚注 / 絵文字 / Front Matter（YAML） / Alerts / 数式保護 の各拡張
+    DOC->>GM: Markdown → AST（Front Matter（YAML / TOML）は前段で文字列として除く。MD-073, IMP-111）
+    GM->>GM: GFM / 脚注 / 絵文字 / Alerts / 数式保護 の各拡張
     GM->>CH: コードブロックのハイライト要求
     CH-->>GM: ハイライト済み HTML
     GM-->>DOC: HTML（目印付き。IMP-120）
+    DOC->>DOC: Front Matter の器（表と原文）を goldmark の出力の前に置く（FR-029, IMP-125）
     DOC->>SAN: サニタイズ (MD-072)
     SAN->>SAN: サニタイズの後の走査（生 HTML の id に接頭辞 / type の無い input の除去 / 文字色の style をクラスへ / 生 HTML の画像の URL の書き換え。AR-031, AR-053）
     SAN-->>DOC: 安全な HTML
@@ -258,7 +259,7 @@ sequenceDiagram
     FE->>FE: 描画 / コピーボタン付与 / Mermaid・KaTeX・PlantUML の実行
 ```
 
-- **Front Matter を除くのは変換（renderer）の側である**（IMP-111）。YAML は goldmark の拡張（`goldmark-meta`）が構文木に入れずに読み、TOML（`+++`）は goldmark が扱わないため、変換の前段で文字列として除く（4.105.0 で実物に合わせた。4.104.0 までの図は、Document が変換の前に除く形だった）。
+- **Front Matter を除くのは変換（renderer）の側である**（IMP-111）。**YAML（`---`）も TOML（`+++`）も、変換の前段（前処理）で文字列として除き、goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)。それまでは YAML を goldmark の拡張（`goldmark-meta`）が構文木に入れずに読んでいたが、`-` だけでできた行をすべて区切りとみなし、読めない YAML の行を本文に残していた（MD-073 と食い違っていた）。TOML は goldmark が扱わないため、前から前段で除いていた。除くのが変換の側であることは 4.105.0 で実物に合わせた——4.104.0 までの図は、Document が変換の前に除く形だった）。
 
 ### AR-031: 変換に関する制約 **MUST**
 
@@ -283,9 +284,8 @@ sequenceDiagram
 | 絵文字 | `github.com/yuin/goldmark-emoji` | MIT |
 | シンタックスハイライト | `github.com/alecthomas/chroma/v2` | MIT |
 | goldmark との接続 | `github.com/yuin/goldmark-highlighting/v2` | MIT |
-| Front Matter | `github.com/yuin/goldmark-meta`（YAML）+ TOML は自前で除去 | MIT |
-| **Front Matter の表の YAML**（FR-029。4.114.0） | `gopkg.in/yaml.v3`（値の型・引用符の有無・行が分かる。goldmark-meta の `yaml.v2` では引用符の有無が分からない） | MIT と Apache-2.0 |
-| **Front Matter の表の TOML**（FR-029。4.114.0） | `github.com/BurntSushi/toml`（キーの順を保てる） | MIT |
+| **Front Matter の表の YAML**（FR-029。4.114.0） | `gopkg.in/yaml.v3`（値の型・引用符の有無・行が分かる。`yaml.v2` では引用符の有無が分からない。**4.116.0 から、YAML の Front Matter はこれだけで読む**） | MIT と Apache-2.0 |
+| **Front Matter の表の TOML**（FR-029。4.114.0。**4.116.0 で替えた**） | `github.com/pelletier/go-toml/v2` の `unstable`（構文解析。キーの順・値の書かれた形・位置が分かる。**互換を約束しないパッケージのため、版を固定する**。4.116.0 で `github.com/BurntSushi/toml` から替えた——値の書かれた形を返さず、MD-073 の「値は書かれたまま」を守れなかった。利用者の判断） | MIT |
 | **ファイルツリーの名前の比べ方**（FR-038。4.114.0） | `golang.org/x/text/collate`（表の並べ替えの `Intl.Collator` と同じ Unicode の照合） | BSD-3-Clause |
 | HTML サニタイズ | `github.com/microcosm-cc/bluemonday` | BSD-3-Clause |
 | ファイル監視 | `github.com/fsnotify/fsnotify` | BSD-3-Clause |
@@ -302,9 +302,10 @@ sequenceDiagram
 | アイコン | Octicons 等の MIT ライセンスのアイコンセット | MIT |
 
 - GitHub Alerts（MD-040）および数式ノードの保護（MD-060）に相当する goldmark 拡張は、要件を満たす既存拡張がなければ自前で実装する。いずれも AST 変換で実現でき、依存の追加を避けられる。
+- **Front Matter の除去は自前で行い（前処理。MD-073, IMP-111）、`github.com/yuin/goldmark-meta` を使わない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。goldmark-meta は `-` だけでできた行をすべて区切りとみなし、読めない YAML を本文に残していた。**goldmark-meta だけが使っていた `gopkg.in/yaml.v2` も依存から外れる**（`go mod graph` で確かめた）。
 - **`go-webview2` は Wails 自身が WebView2 の起動に使っているものであり、直接 import しても新しいモジュールは増えない**（`go.mod` の `// indirect` が外れるだけ）。版の取得を `internal/` へ置かないのは IMP-012 の規約による。
 - 依存の追加は「サイズへの寄与」と「保守されているか」の両面で評価する。ライセンスは MIT / BSD / Apache-2.0 / EPL-2.0 等の再配布可能なものに限る（NFR-051）。
-- **4.114.0 で足した 3 つ**（`yaml.v3`・`BurntSushi/toml`・`x/text/collate`）は、実装のときに実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）と `govulncheck`（NFR-034）を確かめ、`licenses/THIRD_PARTY.md` を生成し直す（BR-040）。`yaml.v3` と `x/text` は今も `go.mod` か `go.sum` に載っているが、実行ファイルには入っていない。
+- **4.114.0 で足した 3 つ**（`yaml.v3`・`go-toml/v2`（4.116.0 で `BurntSushi/toml` から替えた）・`x/text/collate`）は、実装のときに実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）と `govulncheck`（NFR-034）を確かめ、`licenses/THIRD_PARTY.md` を生成し直す（BR-040。**4.116.0 で外した `goldmark-meta` と `yaml.v2` の行は消える**）。`yaml.v3` と `x/text` は今も `go.mod` か `go.sum` に載っているが、実行ファイルには入っていない。
 
 > [!WARNING]
 > **`@plantuml/core` は 1.2026.5 以前が GPL-3.0-or-later である。** MIT になったのは **1.2026.6 から**であり、NFR-051 は GPL 系の同梱を禁じている。**版を下げると即座に違反する。** 資産は BR-043 で自動更新されるため、取得した版のライセンスを確かめる手順を BR-043 に定めている。

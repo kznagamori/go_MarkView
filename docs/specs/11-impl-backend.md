@@ -250,6 +250,8 @@ func Normalize(raw []byte) (text []byte, replaced bool)
 
 `LineCount` は正規化後のテキストの LF の個数に 1 を加えた値とする。末尾が LF で終わる場合は加算しない。
 
+- **行番号（FR-028）も同じ数え方で数える**（4.116.0。IMP-129）。BOM は正規化で除かれ（IMP-103 の 1）、CRLF と CR は LF に直る（IMP-103 の 2）ため、**正規化後のテキストの LF を数えればファイルの物理行になる**（外部エディタの行番号と同じ）。ステータス領域の総行数（UI-060）と、行番号の列の幅を決める最大の行番号（IMP-267）は、この値を使う。
+
 ### IMP-106: 書き換え位置の対応 **MUST**
 
 FR-141 / FR-142 / FR-145 / FR-146 / FR-147 / AR-031 を実装する。**書き換える位置を、ファイルの生バイト列の上で求める。** 配置は `internal/document/edit.go`。
@@ -360,9 +362,9 @@ func CellSource(r *renderer.Renderer, raw []byte, ref Ref) (string, error)
 > [!IMPORTANT]
 > **位置は書き込みのたびに、その時点のファイルの内容から求め直す。** 描画時に求めた位置を持ち回らない。**続けて編集すると前の書き込みで後ろのセルの位置がずれる**（FR-143）。`Ref` が持つのは「何番目か」だけであり、構造を変えない編集（[2.14](02-functional.md) の IMPORTANT）では何番目かは変わらない（セル・コードブロックと図・修飾の確かめ（本項・IMP-122・IMP-124）が、それを書き込みのたびに保証する）。
 
-### IMP-107: 置き換えによる書き込み **MUST**
+### IMP-107: 置き換えによる書き込みと新しいファイルの作成 **MUST**
 
-FR-143 / NFR-031 / NFR-033 を実装する。配置は `internal/document/write.go`。
+FR-143 / **FR-123** / NFR-031 / NFR-033 を実装する。配置は `internal/document/write.go`。**4.116.0 で、図の PNG 保存（FR-123）のために新しいファイルの作成（`Create`）を足し、上書きにも `Replace` を使うことにした**（書き込みの手順を 1 か所に保つ。IMP-012, IMP-197。利用者の判断）。
 
 ```go
 // Replace は path の実体を data で置き換える。
@@ -389,6 +391,31 @@ func Replace(path string, data []byte) error
 - **リンクそのものを置き換えない。** 1 で実体を得てから 7 で実体へリネームするため、シンボリックリンクは残る（FR-143）。
 - 監視（IMP-141）は実体のディレクトリを見ており、リネームは `Rename` / `Create` として届く。IMP-142 が 150 ms 後に存在を確かめて `Modified` にするため、**削除とは誤認しない**（FR-140 の「保存に伴う一時的な削除」）。
 - ハードリンクが切れること、Windows でファイル個別に設定したアクセス制御が引き継がれないことは許容する（FR-143）。
+- **図の PNG の上書き（FR-123）にも `Replace` を使う**（4.116.0。IMP-197）。読み取り専用のファイルを置き換えない（3）、シンボリックリンクはリンク先の実体を置き換える（1）、権限を元のまま保つ（6）のどれも、FR-123 が FR-143 と同じと定めている。**シンボリックリンクを上書きするときの一時ファイルは、リンクのあるディレクトリではなく実体のディレクトリに置く**（4 は 1 で得た実体のディレクトリを使う。FR-123 に 4.116.0 で書き足した。利用者の判断）。**PNG の上書きでは、3 の `ErrPermission` を `png-permission` に写す**（IMP-315）。
+
+**新しいファイルの作成**（`Create`。FR-123 の図の PNG 保存。4.116.0）
+
+```go
+// Create は path に新しいファイルを data で作る。path に既に何かあれば作らない。
+// 返しうるエラー: ErrExists / ErrNotFound（ディレクトリが無い）/ ErrPermission / 書き込み時のエラー
+func Create(path string, data []byte) error
+
+var ErrExists = errors.New("file already exists") // IMP-021
+```
+
+| # | 処理 | 失敗したとき |
+| --- | --- | --- |
+| 1 | `os.Lstat(path)` で何も無いことを確かめる（リンクも「ある」とする） | あれば `ErrExists` |
+| 2 | **`os.OpenFile(filepath.Join(ディレクトリ, "." + ベース名 + ".markview-" + 乱数 + ".tmp"), os.O_CREATE\|os.O_EXCL\|os.O_WRONLY, 0666)`**（乱数の名前が既にあれば作り直す） | `ErrPermission`（ディレクトリに書けない）/ `ErrNotFound`（ディレクトリが無い） |
+| 3 | 一時ファイルへ `data` を書き、`Sync` して閉じる | 一時ファイルを消して返す |
+| 4 | `os.Lstat(path)` でもう一度、何も無いことを確かめる | あれば一時ファイルを消して `ErrExists` |
+| 5 | `os.Rename(一時ファイル, path)` | 一時ファイルを消して返す |
+
+- **権限はカーネルに決めさせる。** 一時ファイルを `0666` で作れば、umask を引いた権限（普通に作ったファイルと同じ。多くは `-rw-r--r--`）になり、名前を変えてもそのまま残る（FR-123）。**`os.CreateTemp` を使わない**——`0600` で作るため、保存した PNG が `-rw-------` になる（実現性検討の試作の発見 13。Linux）。**`syscall.Umask` を呼んで umask を読まない**——プロセス全体の値を一瞬書き換え、他のゴルーチンが同時に作るファイルの権限を変える。`Chmod` もしない。Windows では権限ビットは効かない（Claude の案）。
+- **`Replace` と同じく、一時ファイルの名前を `.` で始め、置き先と同じディレクトリに置き、どこで失敗しても一時ファイルを残さない**（ツリーに出ない。FR-031。NFR-031）。
+- **4 で確かめても、4 と 5 の間に別のプログラムが同じ名前を作れば、`os.Rename` はそれを置き換える**（Windows も置き換えになる）。利用者自身のディスク上の同時の操作であり、受け入れる（IMP-135 の「検査してから使うまで」と同じ扱い。Claude の案）。
+- **既にあるファイルの上書きを `Create` で行わない。** 呼び出し側（IMP-197）が、既にあれば `Replace`、無ければ `Create` を選ぶ。
+- 失敗の分け方は `Replace` の表の番兵の規則と同じ（`fs.ErrNotExist` は `ErrNotFound`、`fs.ErrPermission` は `ErrPermission`、それ以外は表の番兵で包む）。
 
 ### IMP-108: 取り消し履歴 **MUST**
 
@@ -767,6 +794,7 @@ func (r *Renderer) Visible(source []byte, target TextTarget) (*TextBlock, error)
 - **`Options.RefKey` を空にできるのはテストのためである。** ゴールデンテスト（IMP-041）は固定の鍵を渡して目印も含めて比べ、目印を見ないテストは空文字を渡す。**アプリケーションは必ず鍵を渡す**（IMP-102）。鍵を渡さないと、並べ替え（FR-130）とリンクのコピー（FR-063）も働かない。
 - **`Render` を呼ぶのは `internal/document`（IMP-102）と、描画スモークテストの `scripts/smoke`（BR-054）である。** 引数を足すときは両方を直す（4.75.0 で `Options` にまとめた）。**描画スモークは、見える文字の照合（BR-054）のために `VisibleTexts`（IMP-123）も呼び、`TextRefs` を真にして描く。** **描画スモークテストも、アプリと同じく実行のたびに作った鍵を渡す**——目印の照合（BR-054）を検査するためである。
 - `Render` 内でパニックが発生した場合は `recover` し、エラーとして返す（IMP-022）。
+- **4.116.0 で型は変えない。** 行番号の目印（IMP-129）と Front Matter の器（IMP-125）は、`Options.RefKey` が空でなければ `Render` が**常に** `HTML` に含める（行番号と Front Matter の見せ方の切り替えは再描画ではない。FR-028, FR-029）。図のファイル（IMP-126, IMP-127）は行番号の目印だけを付け、画像ファイル（IMP-128）はどちらも付けない。
 
 ### IMP-111: goldmark の構成 **MUST**
 
@@ -789,12 +817,13 @@ goldmark.New(
             extension.WithFootnoteIDPrefix("user-content-"), // AR-053
         ),
         emoji.Emoji,            // 絵文字ショートコード（MD-051）
-        meta.Meta,              // Front Matter（MD-073）
+        // Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（IMP-125）。
+        // 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）
         alertExtension{},       // GitHub Alerts（IMP-112）
         mathExtension{},        // 数式の保護（IMP-113）
         mermaidExtension{},     // Mermaid ブロックの取り出し（IMP-115）
         plantUMLExtension{},    // PlantUML ブロックの取り出し（IMP-119）
-        refExtension{},         // 編集・並べ替え・リンクの目印（IMP-120）。変換の優先度は 1000（脚注の 999 より後。BUG-027）
+        refExtension{},         // 編集・並べ替え・リンクの目印（IMP-120）と行番号の目印（IMP-129。4.116.0）。変換の優先度は 1000（脚注の 999 より後。BUG-027）
         // ハイライトは数式・Mermaid・PlantUML より後に置く（下記）
         highlighting.NewHighlighting(...), // IMP-114
     ),
@@ -813,6 +842,7 @@ goldmark.New(
         // 既定の描画器（優先度 1000）より小さい値で上書きする
         gmrenderer.WithNodeRenderers( // goldmark の renderer パッケージ
             util.Prioritized(codeBlockRenderer{}, 500),
+            util.Prioritized(htmlBlockRenderer{}, 500), // 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）
         ),
     ),
 )
@@ -823,7 +853,8 @@ goldmark.New(
 - **見出し ID は goldmark の `WithAutoHeadingID` を使わない。** GitHub 互換のスラッグ規則（MD-021）と生成結果が異なるため、独自の AST 変換で付与する（IMP-117）。上のコードブロックが `parser.WithASTTransformers` を渡しているのはこのためであり、`WithAutoHeadingID` を併用してはならない（後から付与される ID に上書きされる）。
 - **脚注の id には `extension.WithFootnoteIDPrefix("user-content-")` で接頭辞を付ける**（MD-050, AR-053）。goldmark はこの値を `id` 属性とリンクの `href`（`#user-content-fn:1`）の両方に付ける。フロントエンドは接頭辞付きのフラグメントもそのまま探せる（IMP-223）。
 - **脚注の戻りリンクは `extension.NewFootnote(extension.WithFootnoteBacklinkHTML("&#x21a9;"))` で指定する。** goldmark の既定は `&#x21a9;&#xfe0e;` で、異体字セレクタにより白黒の記号として描かれる。GitHub はセレクタを付けないため見た目が変わる（MD-050, MD-002）。
-- TOML の Front Matter（`+++`）は `meta.Meta` が扱わないため、`Render` の前段で文字列として除去する。**1 行目が `---` で閉じの無い YAML は、前段で先頭に空行を 1 つ足し、Front Matter と認識させない**（本文として描く。`meta.Meta` は 1 行目だけを見る。これが無いと文書全体が消える。MD-073, UT-211 のケース 5）。Front Matter とみなすのは、開きの区切りが 1 行目にあり、閉じの区切りがあるときだけである。前処理と、それによる位置のずれは `Render` と `Locate` と `Visible` が同じ関数を使う（IMP-121, IMP-123。4.105.0 で本項にも書いた。それまでは IMP-121 にだけあった）。
+- **Front Matter は、YAML（`---`）も TOML（`+++`）も、`Render` の前段（前処理 `preprocess`）で文字列として取り除き、goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。区切りの規則は IMP-125 の「区間」（MD-073）。Front Matter とみなすのは、開きの区切りが 1 行目にあり、閉じの区切りがあるときだけであり、**閉じが無ければ本文として描く**（MD-073, UT-211 のケース 5）。**`v1.2.0-rc.4` までは YAML を goldmark の拡張 `goldmark-meta` が読み飛ばしていた**——goldmark-meta は `-` だけでできた行をすべて区切りとみなし（`----` の 1 行目も、中の `-` だけの行も）、YAML を読めないと行を本文に残した（BUG-042）。前処理は、1 行目が `---` ちょうどで閉じの無いときに先頭へ空行を 1 つ足して goldmark-meta に読ませないようにしていたが、**goldmark-meta を外したので、その処理も要らない**（IMP-125）。前処理と、それによる位置のずれは `Render` と `Locate` と `Visible` が同じ関数を使う（IMP-121, IMP-123。4.105.0 で本項にも書いた。それまでは IMP-121 にだけあった）。**前処理は、Front Matter の種類（YAML / TOML）と区間（区切りの行を含む）も返す**（4.116.0。IMP-125 の器と原文は、この区間の文字から作る。行番号（IMP-129）は、前処理が返すずれを足してからファイルの行に直す）。
+- **MarkView が構文木のノードを差し替えるとき（Alerts の IMP-112、数式の IMP-113、Mermaid の IMP-115、PlantUML の IMP-119）は、元のノードの位置（`SetPos(元のノードの Pos())`）と中身の行（`Lines()`）を写す**（4.116.0。IMP-129）。`v1.2.0-rc.4` までは写しておらず、差し替えたノードは位置を持たなかった（`Pos()` が -1。実現性検討の付録 A.1）。今の機能では使っていなかったため不具合ではないが、行番号（FR-028）には要る。**差し替えのほかに、構文木へノードを差し込まない**（IMP-129。目印は属性で付ける）。
 - **目印の変換（`refTransformer`）は、すべての AST 変換の後に走らせる**（優先度 1000。4.75.0。IMP-120, [BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）。goldmark は AST 変換を優先度の**小さい**順に走らせ、脚注の変換（999）は定義を文書の末尾へ移し、参照されていない定義を除き、参照の順に並べ替える。**v1.1.0 は目印を 80 で付けており、移す前の木で番号を振っていた。**
 - **フェンス付きのコードブロックの開きと閉じの囲いの行の位置を、構文木に残す**（IMP-121。4.75.0）。goldmark の `FencedCodeBlock` は囲いの行の区間を持たない（中身の行と言語指定だけ）。記録する手段は問わない（例: 標準のフェンスの構文解析器を包み、`Open` と `Close` で読んだ行の区間をノードに持たせる）が、**`Render` と `Locate` で同じ構成を使う**。**開きの囲いの位置にも goldmark の `Pos()` を使わない**（4.86.0。独立したレビューの指摘。UT-222 のケース 19）——`Pos()` は行の区間の頭に字下げの桁数を足した値であり、行頭にタブの残り（`Segment.Padding`。`>` の直後のタブなど）があると、その桁数だけ後ろへずれる（引用の記号 `>` の直後のタブで 2 桁）。開きの囲いを読んだ時点で、goldmark が言語指定の位置に使う式（区間の頭 − `Padding` + 行の中の位置）で記録する。ずれると囲いの文字を取り違え、閉じも記録できず、`data-locked` まで誤る。
 - **リンクの構文解析器だけを包んだ、既定の構文解析器を使う**（`goldmark.WithParser(newParser())`。4.86.0。IMP-123）。goldmark はリンクと画像の開きの位置（`[` / `![` の頭）を `Pos()` に置くが、閉じの括弧 `]` と構文の終わり（`)` や参照の `]` の後ろ）を残さない。リンクを作った時点の読み位置を、変換ごとの文脈に記録する。**標準のリンクの構文解析器は置き換えて包む（並べて登録しない）**——`]` で失敗したときに開きの括弧の記録を取り除く副作用があり、並べると同じ `]` を 2 度読んで外側のリンクを壊す（フェンスの構文解析器は `Open` に副作用が無いため並べて登録できる）。配置は `internal/renderer/linkend.go`。
@@ -872,6 +903,9 @@ func (t *alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc p
 - **アイコンは Go 側で出力しない。** サニタイズ（MD-072）は `svg` 要素を除去対象としており、Go 側が出力したインライン SVG は必ず落ちる。アイコンはフロントエンドが後処理で付与する（IMP-220 の手順 4 の IMP-225、DSP-260）。
 - サニタイズの許可クラスに `markdown-alert` の接頭辞を含める（IMP-116）。
 
+- **差し替えるとき、引用の位置を Alert のノードへ写す**（`SetPos(引用の Pos())`。4.116.0。IMP-111）。行番号の目印（IMP-129）は Alert の `div` に付き、番号は `> [!NOTE]` の行として Alert の見出しの位置に出る。
+- **行番号の目印を構文木のノードとして差し込まない**（IMP-129）——判定 2 は「引用の最初の子が段落か」を見ており、目印のノードが最初の子になると、すべての Alert が普通の引用になる（実現性検討の試作の発見 14。`testdata/showcase.md` の Alert 5 つが引用で描かれた）。
+
 > [!IMPORTANT]
 > 「アイコンは SVG で表示する」（MD-040）と「生 HTML の `svg` は除去する」（MD-072）は、Go 側で SVG を出力しようとすると衝突する。アイコンの付与をフロントエンドに寄せることで、サニタイズの許可リストを緩めずに両立させる。**サニタイズの許可リストに `svg` を追加して解決してはならない。**
 
@@ -890,6 +924,7 @@ type mathExtension struct{}
 - `$` の判定は GitHub の規則に従う（MD-060）。開始の `$` の直後が空白の場合、および終了の `$` の直前が空白の場合は数式としない。これにより `$100 と $200` が数式にならない。
 - コードブロック・インラインコードの内部は対象外とする。goldmark のインラインパーサはコードスパンを先に処理するため、優先度を適切に設定すれば自然に満たされる。
 - 数式ノードを 1 つ以上出力した場合、`Result.NeedsKaTeX = true` とする。
+- **数式のブロックへ差し替えるとき、元のノードの位置と中身の行を写す**（4.116.0。IMP-111）。行番号の目印（IMP-129）は `div.math-block` に付け、値は**中身の 1 行目**とする（FR-028。` ```math ` は囲いの次の行、`$$` だけの行で始まるものはその次の行、`$$x$$` の 1 行のものはその行）。
 
 ### IMP-114: シンタックスハイライト **MUST**
 
@@ -942,6 +977,25 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
 - `mermaid` ブロックを 1 つ以上出力した場合、`Result.NeedsMermaid = true` とする。
 - `math` 言語のコードブロックは Mermaid ではなく数式として扱う（IMP-113）。
 - `plantuml` / `puml` 言語のコードブロックは PlantUML として扱う（IMP-119）。ラッパの形は同じであり、属性だけが違う。
+- **Mermaid のブロックへ差し替えるとき、フェンスのノードの位置と中身の行を写す**（4.116.0。IMP-111, IMP-129）。
+
+**行の包みと行番号の目印**（FR-028。4.116.0）
+
+```html
+<div class="code-block" data-ref="0123456789abcdef:code:0" data-line="0123456789abcdef:12">
+  <pre><code><span class="line"><span class="cl">first line
+</span></span><span class="line"><span class="cl">second line
+</span></span></code></pre>
+</div>
+```
+
+- **言語指定の無いフェンス付きのコードブロック・chroma が知らない言語のもの・字下げ形式のコードブロックと、図の原文（`pre.mermaid-source` / `pre.plantuml-source`）も、1 行ずつ chroma と同じ形で包む**（`<span class="line"><span class="cl">…</span></span>`。行の終わりの改行は `cl` の中に入れる。**中身の空行も 1 行として包む**（FR-028 の「コードブロックの中の空行は番号を出す」。4.116.0）。**利用者の判断**）。行番号（IMP-129, IMP-267）が各行の位置を要素から読むためである——ブロックの高さを行の数で割る方法は、日本語の代替フォントで行の高さが揺れるとずれる（実現性検討の 3.3）。**ハイライトしたブロックは chroma が既にこの形で出す**（chroma v2.14.0 の `formatters/html`）。
+  - **ハイライトしていない印（`<pre>` に `chroma` クラスを付けない）は変えない。**
+  - 包んでも `textContent` は変わらないため、**コピー（IMP-221）と検索（IMP-241）と編集欄に出す中身（IMP-264）で得る文字は変わらない**。図の描画は `data-source` を使う（IMP-230）。
+  - goldmark-highlighting（v2.0.0-20230729083705）は、ハイライトしないブロックの行をラッパの関数（`codeBlockWrapper`）の 2 回の呼び出しの間にそのまま書き、ラッパからは包めない。**包む手立ては実装で選ぶ**（例: フェンス付きのコードブロックの描画器を包み、chroma で言語を引けないときは自前で書く。言語指定の後ろの属性は読ませない（IMP-114）ため、引けるかどうかは言語名だけで決まる）。
+  - 中身の行が無いブロックは `span.line` を出さない。
+  - **出力の HTML が変わるため、ゴールデン（UT-214）は差分を読んでから更新する**（UT-039。テストの段階で決める）。
+- **器の `div.code-block` に行番号の目印 `data-line` を付ける**（値は中身の 1 行目。IMP-129）。図の器も同じ（IMP-119）。目印を付けるのは `refTransformer`（IMP-120）がノードに置いた属性を、ラッパが書く形とする（`data-ref` と同じ。`codeBlockWrapper` が書く属性の一覧に `data-line` を足す）。
 
 ### IMP-116: サニタイズ **MUST**
 
@@ -967,9 +1021,11 @@ func Policy() *bluemonday.Policy
   - `math-inline` / `math-block`（IMP-113）
   - `footnotes` / `footnote-ref` / `footnote-backref`（goldmark の脚注。MD-050）
   - `image-file`（画像ファイルの表示。IMP-128。4.75.0）
-  - chroma のクラス（`chroma` とトークンクラス。下記）
+  - `line-mark`（生 HTML のブロックの前に置く行番号の目印。`span`。IMP-129。4.116.0）
+  - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）
+  - chroma のクラス（`chroma` とトークンクラス。下記）。**行を包む `line` / `cl` も chroma のクラスとして通る**（`chroma.StandardTypes` の `Line` / `CodeLine`）。言語の無いコードブロックと図の原文を包むのにも同じ語を使う（IMP-115。4.116.0）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
 - **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
 - **`align` は値を `^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` に許可する**（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。**
 - **`style` 属性は、`span` の `color` だけを、値が文字色の一覧（`TextColors`。FR-147）の Light の値であるときに限って通す**（MD-072。4.75.0）。値の大文字と小文字、コロンの後の空白の有無の違いは許す（bluemonday は `color:#D1242F` を `color: #D1242F` に整える。実現性検討の付録 A.3）。一覧に無い値・`color` 以外の指定・`span` 以外の要素の `style` は落とす。
@@ -984,7 +1040,9 @@ func Policy() *bluemonday.Policy
   - **生 HTML がある場合は、数を数えて走査を省いてはならない。** bluemonday は `object` / `noscript` / `style` / `title` などの**中身ごと捨てる**（bluemonday v1.0.27 の `policy.go` の `addDefaultSkipElementContent`）。`<object>` の中に Markdown の見出しを置くと Go が出した `id` が 1 つ消え、同じ数だけ生 HTML の `id="statusbar"` を足せば数が一致する。**`id` の数も `<input` の数も、書き手が合わせられる**（AR-053 の [BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md) の再発、`<input disabled>` が入力欄として残る）。
   - **組み立て直すタグの属性値は、HTML の属性値としてエスケープし直す。**
   - **「既に `user-content-` で始まる値には付けない」はこの走査に必須の規則である**——見出しと脚注の id は出力の時点で接頭辞が付いており、付け直すと二重になる。
-- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:code|mermaid|plantuml):[0-9]+$`、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
+- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml):[0-9]+|frontmatter)$`（`frontmatter` は 4.116.0。IMP-125）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
+- **行番号の目印 `data-line`（IMP-129。4.116.0）は、`p` / `h1`〜`h6` / `li` / `hr` / `thead` / `tr` / `div` / `span` に限り、値が `^[0-9a-f]{16}:[1-9][0-9]*$` のものだけを通す。** 偽装を防ぐのは鍵であり、形を縛る理由は `data-ref` と同じである。
+- **`hidden` 属性は許可リストに足さない**（4.116.0）。Front Matter の表と原文を隠すのはフロントエンドであり（IMP-268）、Go の出力には付けない（IMP-125）。許すと、書き手が生 HTML で本文の一部を隠せるようになる（検索に当たるのに見えない文字を作れる）。
 - 脚注の `role`（`doc-*`）を許可する。
 - **chroma のトークンクラス（`k` `s2` `nf` など）は接頭辞を持たない。** 値を書き写すと chroma の更新で取りこぼし、コードが無色になる。`chroma.StandardTypes` から許可リストを組み立て、一覧の維持を不要にする。
 - **`data:` の判定に bluemonday の `AllowDataURIImages` を使わない。** あれは `image/svg+xml` を許可する（MD-072 参照）。許可する種別を自前で `gif` / `jpeg` / `png` / `webp` に限る。**この判定は `img` の `src` と `a` の `href` の両方に当てる**（4.105.0 で実物に合わせた）。
@@ -1089,6 +1147,8 @@ func hasIncludeDirective(source string) bool
 - 検査に引っかかったブロックは、`data-plantuml` を**付けず**、`data-puml-error="include"` を付けて出力する。フロントエンドはこれを見て理由を表示し（FR-110）、**描画を試みない**。
 - **引っかかったブロックは `NeedsPlantUML` を立てない。** 全部のブロックが拒まれた文書で PlantUML の資産（`plantuml.js` と `viz-global.js`。大きさは MD-085）を読むのは無駄である（NFR-013。4.105.0 で「5 MiB」の値を外した——版ごとに変わる）。
 
+- **差し替えるとき、フェンスのノードの位置と中身の行を写す**（4.116.0。IMP-111）。器に行番号の目印（中身の 1 行目。IMP-129）を付け、原文の `pre.plantuml-source` は 1 行ずつ包む（IMP-115）。検査で拒んだブロックも同じ。
+
 > [!IMPORTANT]
 > **判定を Go 側に置くのは、描画処理系の振る舞いに依存しないためである**（MD-084, AR-031）。資産は BR-043 で自動更新されるため、上流がリモート取得を有効化してもこちらは気づかない。
 >
@@ -1096,7 +1156,7 @@ func hasIncludeDirective(source string) bool
 
 ### IMP-120: 編集・並べ替え・リンクの目印 **MUST**
 
-FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / MD-084 / NFR-030 を実装する。配置は `internal/renderer/editref.go`（**フェンス付きのコードブロックの囲いの行の記録と `FenceLocation` の組み立ては `fence.go`**。4.85.0。コードブロックと図のブロックの目印は IMP-115 / IMP-119 の描画器が出す）。
+FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / **FR-029** / MD-084 / NFR-030 を実装する（FR-029 の Front Matter の器は 4.116.0。**行番号の目印（FR-028）は IMP-129 で定める**）。配置は `internal/renderer/editref.go`（**フェンス付きのコードブロックの囲いの行の記録と `FenceLocation` の組み立ては `fence.go`**。4.85.0。コードブロックと図のブロックの目印は IMP-115 / IMP-119 の描画器が出す）。
 
 **GFM の構文に由来する要素にだけ、変換時に目印の属性を付ける。** フロントエンドは目印を見て、編集できる要素・並べ替えられる表・書かれたとおりのリンク先・**描画してよい図と、コピーに使ってよい原文（`data-source`）**を知る。**生 HTML で書かれた要素には付かない。**
 
@@ -1110,6 +1170,7 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / MD-084 / NFR-030 
 | PlantUML のブロック（IMP-119。検査で拒んだものを含む） | `div.code-block` の `data-ref` | `<鍵>:plantuml:<n>`。n は文書の中で何番目の PlantUML ブロックか。**PlantUML ファイルでは何番目の図か**（IMP-126） |
 | **フェンス付きのコードブロック**（図と数式を除く。IMP-115。4.75.0） | `div.code-block` の `data-ref` | `<鍵>:code:<n>`。n は文書の中で何番目のコードブロックか。前置きが行ごとに違うものには `data-locked="1"` も付ける（FR-145） |
 | **修飾できるブロック**（`Paragraph`・`Heading`・リストの項目の `TextBlock`。**`Options.TextRefs` が真のときだけ**。4.75.0） | `p` / `h1`〜`h6` / `li` の `data-ref` | `<鍵>:text:<n>`。n は文書の中で何番目の修飾できるブロックか（FR-146, FR-147） |
+| **Front Matter の器**（IMP-125。4.116.0） | `div.front-matter` の `data-ref` | `<鍵>:frontmatter`（文書に 1 つまで。番号を持たない）。**鍵の合う器だけをフロントエンドが切り替える**（生 HTML で装った器を切り替えの対象にしない。FR-029, IMP-260） |
 
 - **鍵（`refKey`）は変換のたびに作る乱数である**（IMP-102）。文書の書き手は変換より前に文書を書くため、**鍵を知りようがなく、生 HTML で目印を偽装できない**（FR-141, FR-063, NFR-030）。サニタイズ（IMP-116）が属性の形を通しても、鍵の合わない目印はフロントエンドが無視し（IMP-260）、Go 側も拒む（IMP-195）。
 - 番号は 0 起点で、**描画される順**（脚注の変換の後の木の順。脚注の中のものは末尾。BUG-027）とする。数え方は IMP-121 の `Locate` と**同じ関数で**決める（`walkRefs`）。**2 か所に書くと、描画で付けた番号と書き込みで探す番号が食い違い、別のセルを書き換える。**
@@ -1121,6 +1182,7 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / MD-084 / NFR-030 
 - **`AutoLink` は `Label(source)` の値とする。** `URL(source)` は `www.` で始まる裸の URL（MD-070）に `http://` を足すため、書かれた形ではない（`www.example.com/p` が `http://www.example.com/p` になる）。メールアドレスの `mailto:` は `href` にだけ付き、どちらにも入らない。
 - **生 HTML の `<a>` には付かないため、フロントエンドは `href` を使う**（FR-063）。
 - 属性値は HTML 属性としてエスケープする（IMP-115 の `data-source` と同じ扱い）。
+- **行番号の目印（`data-line`）は IMP-129 で定める**（4.116.0）。属性を `data-ref` と分けるのは、1 つの要素が両方を持つためである（コードブロックの器は `code:<n>` と行の両方を持つ）。鍵は同じ `refKey` を使い、**鍵を読むのは `refs.js` だけとする**（IMP-260）。行の目印は番号を持たず、**`walkRefs` の数え方を変えない**。
 
 **修飾の目印**（`text:<n>`。FR-146, FR-147。4.75.0）
 
@@ -1182,10 +1244,10 @@ type Locations struct {
 ```
 
 - **`Render` と同じ goldmark の構成で構文木だけを作り、HTML を出力しない。** サニタイズも通さない。位置を求めるのに要らない。
-- **前処理も `Render` と同じにする。** 前処理（Front Matter の扱い。IMP-111）は位置を次の 2 通りでずらすため、ずれた分を位置から戻す。**前処理とずれの量は 1 つの関数が返し、`Render` と `Locate` の 2 か所に書かない。**
-  - TOML の Front Matter（`+++`）を文字列として除いた場合: 除いた長さを足す。
-  - **1 行目が `---` で閉じの無い YAML の場合: 前処理が先頭に改行を 1 バイト足しているため、1 を引く。**
-  - 閉じた YAML は `meta.Meta` がパーサの中で読み飛ばすため、位置はずれない。
+- **前処理も `Render` と同じにする。** 前処理（Front Matter の扱い。IMP-111）は位置をずらすため、ずれた分を位置から戻す。**前処理とずれの量は 1 つの関数が返し、`Render` と `Locate` の 2 か所に書かない。**
+  - **Front Matter（YAML の `---` も TOML の `+++` も）を文字列として除いた場合: 除いた長さを足す**（4.116.0。利用者の判断。BUG-042）。
+  - Front Matter が無い・閉じの区切りが無い場合: ずれは 0。
+  - **`v1.2.0-rc.4` までは 3 通りだった**——閉じた YAML は `meta.Meta` がパーサの中で読み飛ばしてずれが 0、1 行目が `---` で閉じの無い YAML は前処理が先頭に改行を 1 バイト足して 1 を引いていた。4.116.0 で goldmark-meta を外し、YAML も TOML と同じに除くため、この 2 つは無くなった（IMP-125）。**UT-211 のケース 5 と UT-218 のケース 7 の説明（前処理が先頭に空行を足す）は、テストの仕様の段階で直す。**
 - 番号付けは IMP-120 と共有する `walkRefs` で行う。**すべての AST 変換を終えた後の木で数える**（IMP-120。BUG-027）。
 - **タスクの位置**は、`TaskCheckBox` の親（`TextBlock` または `Paragraph`）の先頭行の開始位置から、GFM のタスクリストの正規表現（`^\[([\sxX])\]\s*`）で括弧の中の 1 文字を求める。
 - **セルの位置**は `TableCell.Lines().At(0)` の区間とする。goldmark は前後の空白を除いた区間を持つ。`Between` は、その区間を区切りの `|` の直後・直前まで広げたものとする。**引用やリストの中の表**でも、区間はソース上の実際の位置を指す（行頭の `> ` などは区間の外にある）。
@@ -1277,6 +1339,97 @@ func (r *Renderer) VisibleTexts(source []byte) (map[string]string, error)
 - `TextColors` は `renderer` に置く。サニタイズ（IMP-116）と書き込み（IMP-124）の両方が使い、`document` → `renderer` の向きでしか参照できない（IMP-012）。**フロントエンドの色の一覧（IMP-265 の `COLORS`）には同じ名前を同じ順で書き、値は CSS のトークン（DSP-010）にだけ書く**——名前と値は FR-147 の表が正である。**フロントエンドには値を書かない**（IMP-265。ファイルへ書く値は Go 側、画面の色は CSS が決める。4.105.0 で IMP-265 にそろえた。それまでは「フロントエンドにも同じ値を書く」と書いていた）。
 - 変換と同じく、パニックは `recover` してエラーとして返す（IMP-022）。
 
+### IMP-125: Front Matter の表と原文 **MUST**
+
+FR-029 / MD-073 / UI-057 / AR-031 / AR-032 / NFR-030 を実装する（4.116.0。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の直しを含む）。配置は `internal/renderer/frontmatter.go`（区間・器・原文）・`frontmatteryaml.go`（YAML の表と値の書き直し。`yaml.v3`）・`frontmattertoml.go`（TOML の表とキーの行。go-toml/v2 の `unstable`）。
+
+```go
+// frontMatter は前処理（IMP-111 の preprocess）が見つけた Front Matter（MD-073）。
+type frontMatter struct {
+    Format string // "yaml" | "toml"
+    Text   []byte // 開きの区切りの行から閉じの区切りの行まで（区切りの行を含む）。原文に出す
+    Body   []byte // 区切りの間。表を作るために解釈する
+}
+
+// renderFrontMatter は Front Matter の器の HTML を返す（サニタイズの前）。fm が nil なら空。
+func renderFrontMatter(fm *frontMatter, refKey string) []byte
+```
+
+**出し方**（FR-029 の「切り替えは文書の切り替えでも、同じ文書の再描画でもない」）
+
+- **Go は表と原文の両方を出し、フロントエンドが `hidden` で 1 つだけ見せる**（IMP-268）。**Go の出力には `hidden` を付けない**（IMP-116 は `hidden` を許さない）。非表示の状態でも器は出す（切り替えで変換し直さない）。
+- **器は構文木に入れず、`Render` が goldmark の出力の前に置いてから、まとめてサニタイズ（IMP-116）に通す**（迂回経路を作らない。AR-031）。構文木の子の並びを変えないため、目印の番号（`walkRefs`。IMP-120）・`Locate`（IMP-121）・`Visible`（IMP-123）に影響しない。
+- 対象は Markdown ファイルの `Render` だけである。**Mermaid ファイル（IMP-127）の Front Matter は図の設定であり、器を作らない**（今どおり処理系に渡す。MD-087）。PlantUML ファイルと画像ファイルには Front Matter が無い。
+- **鍵が空なら器を出さない**（テストだけ。目印と同じ。IMP-120）。
+
+```html
+<div class="front-matter" data-ref="0123456789abcdef:frontmatter" data-format="yaml"
+     data-line="0123456789abcdef:1">
+  <div class="front-matter-table">
+    <table><tbody>
+      <tr data-line="0123456789abcdef:2"><th>title</th><td>設計メモ</td></tr>
+      <tr data-line="0123456789abcdef:3"><th>tags</th><td><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table></td></tr>
+    </tbody></table>
+  </div>
+  <div class="front-matter-source"><pre class="chroma"><code><span class="line"><span class="cl">---
+</span></span>…</code></pre></div>
+</div>
+```
+
+- **読めないとき**（下の「解釈」で誤りになったとき）は、器に `data-error="<行>"` を付け、`front-matter-table` を出さない。行はファイルの行（1 起点）とし、分からなければ空文字とする。**理由の文言は Go が書かない**——フロントエンドが `data-format` と `data-error` から `strings.js` の文言を作り、表の状態で原文の上に出す（IMP-268, IMP-290。UI 文言を Go 側に書かない。`DocumentDTO.Warnings` が文言ではなく種類を運ぶのと同じ考え方。Claude の案）。
+- **中身が無いとき**（区切りの間が空白と注釈だけで、解釈して何も無い）は、`front-matter-table` を出さない（表の状態で何も出さない。MD-073）。原文は区切りの 2 行を出す。
+- **原文**は `Text` を chroma の `yaml` / `toml` の字句解析器で色付けする（IMP-114 と同じ `WithClasses(true)`・行番号なし）。各行は chroma が `span.line` で包む（IMP-129 が各行の番号に使う）。**`div.code-block` で包まない**——文書の中のコードブロックではなく（FR-029, FR-060）、コピーのボタン（IMP-221）・編集のボタン（IMP-264）・コードブロックの目印（`code:<n>`）の対象にしない（UI-057）。
+- 値とキーはすべて**文字として**書き出す（HTML としてエスケープする）。値の中の Markdown と HTML を描かない（MD-073）。表は GFM の表ではないため、`table` / `cell` の目印を付けない（並べ替え（FR-130）と編集（FR-142）の対象にしない。FR-029）。
+- **行番号の目印**（IMP-129）: 器に開きの区切りの行（常に 1。BOM は数えない）、一番外の縦の表の各行（`tr`）にそのキーの行。入れ子の表には付けない。読めないときと中身が無いときは、器の目印と原文の各行だけになる（FR-028 の「表の状態で読めずに原文を出した Front Matter は各行」）。
+
+**区間**（MD-073 の区切りの規則。4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）
+
+- **区間は前処理（IMP-111 の `preprocess`）が決め、YAML も TOML も本文から取り除いて goldmark に渡さない。** goldmark の拡張 `goldmark-meta` は使わない（4.116.0 で外した。05 章 AR-030 の注記・AR-032）。
+- **開きの区切りは 1 行目の `---`（YAML）か `+++`（TOML）だけの行、閉じはその後で最初の、開きと同じ区切りだけの行とする**（MD-073）。**区切りの行の後ろの空白とタブは許す**（Claude の案。`v1.2.0-rc.4` は開きの行の後ろの空白を goldmark-meta が許し、閉じの行の後ろの空白は前処理が許さず、そろっていなかった。BUG-042 の (d)）。行頭の空白・区切りの文字の数の違い（`----` / `++++`）・`...` は区切りとしない。
+- **閉じの区切りが無ければ Front Matter とせず、本文として描く**（今どおり。MD-073）。**goldmark-meta を外したので、`v1.2.0-rc.4` までの「1 行目が `---` で閉じの無いとき、先頭に空行を 1 つ足して Front Matter と認識させない」処理も要らなくなる**（ずれは 0。IMP-111, IMP-121。足しても描画は変わらないが、要らない処理を残さない。Claude の案）。
+- 区間を本文から除くので、**Front Matter の行は、どの状態でも本文に出ない**（読めない YAML も。BUG-042 の (a)）。表と原文は器（上）にだけ出る。
+- 除いた長さを、前処理が返すずれ（`shift`）とする（TOML と同じ。`Render`・`Locate`・`Visible` が同じ関数を使う。IMP-111, IMP-121, IMP-123）。
+
+> [!IMPORTANT]
+> **4.116.0 で、`v1.2.0-rc.4` までの Front Matter の区切りの見分け方が MD-073 と食い違っていることを見つけ、[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) として起票した**（v1.0.0 から。作業用の小さなテストで確かめた。リポジトリは書き換えていない）。goldmark-meta（v1.1.0）は、**`-` だけでできた行をすべて区切りとみなし**（`isSeparator`）、**YAML を読めないと Front Matter の行を構文木から外さなかった**（`Close`）。そのため、(a) 読めない YAML の行が本文の先頭に文字のまま出た、(b) 1 行目が `----` でも Front Matter として読み、閉じが無いと続く本文が文字のまま出た、(c) 中の `-` だけの行（空のリストの項目）で Front Matter が閉じ、残りの行と閉じの `---` が本文に出た、(d) 区切りの行の後ろの空白の扱いが開きと閉じで違った。**利用者の判断で、前処理が YAML も除き、goldmark-meta を外して直す**（上の「区間」。直すのは v1.2.0 の次の rc の実装）。
+
+**解釈**
+
+YAML（`frontmatteryaml.go`）:
+
+- **`gopkg.in/yaml.v3` の `yaml.Unmarshal(Body, &node)`（`yaml.Node`）だけで読む**（AR-032）。値の型・引用符の有無（MD-073 の値の書き方に要る）・キーの行が分かる。**v3 で読めなければ読めないとする。** 4.116.0 で goldmark-meta（`yaml.v2`）を外したため、YAML を 2 つの解釈器で読み、食い違いを扱うことは無くなった（実現性検討の 4.3 の「2 つの解釈器が食い違ったとき」は要らない。利用者の判断。BUG-042）。
+- 読めないときの行は、v3 の誤りの `line <n>`（区切りの間の 1 起点）に、開きの区切りの 1 行を足したファイルの行とする。**v3 は崩れた行の手前を報告することがある**（実現性検討の試作の発見 3。v2 も同じだった）ため、フロントエンドは YAML の行に `near` を付けて出す（UI-057）。行が取れなければ空文字。
+- 表の形は MD-073 の表のとおりとする。
+
+| ノード | 表 |
+| --- | --- |
+| 一番外の対応表 | **縦の表**。`<table><tbody>` に 1 キー 1 行（`<tr><th>キー</th><td>値</td></tr>`）。キーの順はファイルに書かれた順 |
+| 入れ子の対応表 | **横の表**。`<thead><tr>` にキーを並べ、`<tbody><tr>` に値を並べる |
+| リスト | **見出しの無い 1 行の表**（`<tbody><tr>` に項目を `<td>` で並べる） |
+| リストの中の対応表 | 1 行の表のセルの中に、入れ子の横の表 |
+| 一番外が対応表でない（リストや文字だけ） | リストは見出しの無い 1 行の表、文字は 1 つのセルだけの表（Claude の案。GitHub の描き方は確かめられていない） |
+| 別名（`*name`。`AliasNode`） | 別名の先のノードで描く |
+| 別名の合成（`<<: *base`。キーの `Tag` が `!!merge`） | 先の対応表（列なら先頭から順に）のキーのうち、その対応表に無いものを、**`<<` の位置に**足す（YAML 1.1 の合成の意味。位置は Claude の案）。合成で足したキーの行番号は `<<` のキーの行 |
+
+- **値の規則は MD-073 の「値の書き方」の表のとおりとする。** 引用符の無い値（`Style` が 0 の `ScalarNode`）のうち、次の 3 つだけを書き直し、それ以外（時差の無い日時・日付だけ・数・文字）は `Value` のまま（書かれたまま）出す。
+  1. **時差の付いた日時**: Psych（Ruby の YAML）の日時の正規表現 `^-?\d{4}-\d{1,2}-\d{1,2}(?:[Tt]|\s+)\d{1,2}:\d\d:\d\d(?:\.\d*)?(?:\s*(?:Z|[-+]\d{1,2}:?(?:\d\d)?))?$` に合い、`Z` か時差を持つものを、`Z` なら `YYYY-MM-DD HH:MM:SS UTC`、時差なら `YYYY-MM-DD HH:MM:SS ±HHMM`（**書かれた時差のまま。時刻を UTC に直さない**）に書き直す。秒より細かい部分は落とし、月・日・時と時差の時と分は 2 桁にそろえる（`+9` は `+0900`）。**`yaml.v3` の `Tag`（`!!timestamp`）では見分けない**——時差の前に空白のある形（`2021-06-03 00:00:00 +09:00`）を v3 は `!!str` と読むが、GitHub は日時として直す（実現性検討の 4.2）。
+  2. **真偽値**: `true` / `yes` / `on` は `true`、`false` / `no` / `off` は `false`（大文字小文字を問わない）。v3 は YAML 1.2 の読み方で `yes` / `no` を文字と読むため、`Tag` では見分けない。
+  3. **空**: `null` / `~`（大文字小文字を問わない）と、値の無いもの（空の `ScalarNode`）は空のセル。
+- **引用符の付いた値（`Style` が `DoubleQuotedStyle` / `SingleQuotedStyle`）は、いつも `Value` のまま**（引用符を外した中身。GitHub と同じ）。複数行の値（`|` / `>`）も `Value` のまま出す（改行は文字のまま書き、画面では空白に見える。MD-073）。
+- **入れ子の深さが 32 を超えたとき、または表のセルの数が 10,000 を超えたときは、表を作らず読めないとする**（行は空文字。Claude の案）。別名が自分を指す入力と、別名を何重にも広げて巨大な表を作る入力で止まらないため（NFR-012, FR-111）。`Node` を自分で辿るので、`yaml.v3` の `Unmarshal` が持つ別名の抑えは効かない。
+- 対応表のキーが文字でないもの（リストや対応表をキーにしたもの）は、キーの `Value`（無ければ空文字）を出す（Claude の案）。
+
+TOML（`frontmattertoml.go`）:
+
+- **`github.com/pelletier/go-toml/v2` の `unstable` パッケージの構文解析器（`unstable.Parser`）で読む**（AR-032。4.116.0 で `BurntSushi/toml` から替えた。利用者の判断）。`NextExpression` / `Expression` で式（キーと値・`[table]`・`[[table]]`）をファイルの順に受け取り、一番外のキーの順と入れ子の形を自分で組み立てる（点で区切ったキー（`a.b = 1`）は入れ子の対応表、インラインの表は入れ子の対応表、配列はリスト、表の配列は対応表のリスト。MD-073）。`BurntSushi/toml` は値の書かれた形も位置も返さず、MD-073 の「値は書かれたまま」を守れなかった（v1.5.0 の `MetaData` は `Keys` / `Type` / `IsDefined` / `Undecoded` だけ）。
+- **値は書かれた形で出す**（MD-073）: 整数・小数・真偽値・日時は、値のノードの `Data`（入力の生のバイト列）をそのまま出す（`0x1F`・`1_000`・`1e3`・`1979-05-27 07:32:00` は書いたとおり）。**文字列は、引用符を外してエスケープを解いた中身（文字列のノードの `Data`）を出す**——YAML の引用符の付いた値を引用符の無い中身で出す（GitHub と同じ。MD-073）のにそろえた（Claude の案）。複数行の文字列（`"""` / `'''`）も中身を出す（改行は画面で空白に見える）。
+- **読めるかどうかは、同じモジュールの `toml.Unmarshal(Body, &map[string]any{})` でも確かめる**（Claude の案）。`unstable` の構文解析器は構文しか見ず、同じキーを 2 度書く・表を 2 度定義するなどの TOML として正しくないものを誤りにしない（意味の検査は go-toml の復号器が行う）。**読めないときの行は、`*toml.DecodeError` の `Position()` の行**（区切りの間の 1 起点）に、開きの区切りの 1 行を足したファイルの行とする。**誤りが `*toml.DecodeError` でなければ、行は空文字とする**（独立したレビューが読んだ v2.4.3 では、重複キーの誤りに `DecodeError` になる経路と、そのまま `return err` する経路がある）。TOML は崩れた行を報告するため、`near` を付けない（UI-057）。
+- **キーの行**（行番号。IMP-129）: 一番外の各キーについて、そのキーが最初に現れた式の**キーのノードの `Raw`**（入力の範囲）を `Parser.Shape` に渡して行に直し、開きの区切りの 1 行を足す。**`Parser.Range(Data)` は使わない**——`Range` は入力の部分スライスでないものを渡すと panic し、エスケープを含む引用符付きのキーの `Data` は新しく確保されて入力を指さない。キーのノードの `Raw` はいつも入力を指す。`[table]` / `[[table]]` の式のノード（`Table` / `ArrayTable`）は `Raw` を持たないため、その中のキーのノードの `Raw` を使う（独立したレビューが v2.4.3 のソースで確かめた。4.116.0）。**自前で行を数えて読む処理は持たない**（BurntSushi/toml では要った。実現性検討の試作）。固定する版が v2.4.3 と違えば、実装の初めに同じことを読んで確かめる。
+- **入れ子の深さ 32・表のセル 10,000 の上限（YAML と同じ）を TOML の組み立てにも当てる**（超えたら表を作らず読めないとし、行は空文字。go-toml は点で区切ったキー（`a.b.c…`）や `[a.b.c…]` の深さを抑えない。NFR-012, FR-111。Claude の案）。
+- **`unstable` パッケージは互換を約束しない**（パッケージの名前と go-toml の文書のとおり）。**`go.mod` で版を固定し（`require` に版を書く。自動で上げない）、上げたら組み立てと単体テストで食い違いに気づくようにする**（AR-032, IMP-010）。**版は実装の初めに決める**（その時点の最新の安定版。`govulncheck` と `licenses/THIRD_PARTY.md` も確かめる。BR-040, NFR-034）。
+
+- **Front Matter の組み立ての中で起きたパニックは、そこで `recover` し、読めないとして器を出す**（Claude の案）。Front Matter が壊れているだけで、本文まで状態画面（`render-error`）にしない（FR-111）。
+
 ### IMP-126: PlantUML ファイルの変換 **MUST**
 
 FR-025 / MD-086 を実装する（4.75.0）。配置は `internal/renderer/plantumlfile.go`。
@@ -1320,9 +1473,10 @@ Alice -&gt; Bob
 - **取り込み指令は図ごとに検査する**（`hasIncludeDirective`。IMP-119）。拒んだ図は `data-plantuml` を付けず `data-puml-error="include"` を付ける（見出しは付ける）。`NeedsPlantUML` は、`data-plantuml` を付けた図が 1 つ以上あるときだけ立てる（IMP-119 と同じ）。
 - 目印は `<鍵>:plantuml:<n>`（n は図の番号。0 起点）。**拒んだ図も数える**（IMP-119 と同じ）。PlantUML ファイルの図の書き換え（IMP-122）が同じ番号で引く。
 - **見出し**は `h2` とし、`Heading{Level: 2}` をアウトライン（FR-040）へ返す。アンカーは IMP-117 の `slugger` で作る（同じ名前の図には `-1` … を付け、`user-content-` を付ける。AR-053）。見出しの文字は HTML としてエスケープする（**Markdown として解かない**）。
-- **図が 1 つも無いファイル**は、ソースの全体を等幅のコードブロック（`<div class="code-block" data-lang="plantuml"><pre><code>…</code></pre></div>`。目印と `data-plantuml` は付けない）として出し、`Result.NoDiagrams` を真にする（FR-025）。**`No diagrams found.` の文言はフロントエンドが出す**（IMP-220, IMP-290。UI 文言を Go 側に書かない）。
+- **図が 1 つも無いファイル**は、ソースの全体を等幅のコードブロック（`<div class="code-block" data-lang="plantuml"><pre><code>…</code></pre></div>`。`data-ref` の目印と `data-plantuml` は付けない。**行番号の目印 `data-line` は付ける**（IMP-129。4.116.0））として出し、`Result.NoDiagrams` を真にする（FR-025）。**`No diagrams found.` の文言はフロントエンドが出す**（IMP-220, IMP-290。UI 文言を Go 側に書かない）。
 - 修飾の目印（`text:<n>`）は付けない（FR-146 の対象外）。`Options.TextRefs` は無視する。
 - 出力は IMP-116 のサニタイズを通す（迂回経路を作らない。AR-031）。パニックは `recover` してエラーとして返す（IMP-022）。
+- **行番号の目印**（IMP-129。4.116.0）: 各図の器に `@start…` の行を付け、原文の `pre.plantuml-source` は 1 行ずつ包む（IMP-115）。図が 1 つも無いファイルのソースのコードブロックも、器に 1 行目を付けて各行を包む（FR-028）。
 
 ### IMP-127: Mermaid ファイルの変換 **MUST**
 
@@ -1338,6 +1492,7 @@ func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (Result, error
 - 見出しは付けない（`Headings` は空配列。MD-087 の 4）。修飾の目印は付けない。
 - **Go 側は Mermaid の構文を解かない**（AR-031）。図が 2 つある・MultiMarkdown の文書である、などは処理系が構文エラーとして示す（FR-023, FR-026）。
 - 出力は IMP-116 のサニタイズを通す。パニックは `recover` してエラーとして返す（IMP-022）。
+- **行番号の目印**（IMP-129。4.116.0）: 器に、先頭の空行を除いた最初の行を付け、原文の `pre.mermaid-source` は 1 行ずつ包む（IMP-115）。**Front Matter の器（IMP-125）は作らない**——Mermaid ファイルの Front Matter は図の設定である（MD-087, FR-029）。
 
 ### IMP-128: 画像ファイルの変換 **MUST**
 
@@ -1358,6 +1513,54 @@ func (r *Renderer) RenderImageFile(path, version string) (Result, error)
 - 中身は読まない（IMP-102）。寸法も求めない（フロントエンドの `naturalWidth` / `naturalHeight`。IMP-228）。
 - **画像ファイルかどうかの判断は `DocumentDTO.kind` で行い、`class="image-file"` の有無では行わない**（IMP-228）。生 HTML でも同じ `class` を書ける（IMP-116 が通す）。害はボタンが出るだけだが、目印と同じ規則（IMP-260）を崩さない。
 - 出力は IMP-116 のサニタイズを通す（`/__local/` の `src` は許可されている）。見出し・目印は持たない。
+- **行番号の目印（IMP-129）と Front Matter の器（IMP-125）を付けない**（FR-028, FR-029。4.116.0）。
+
+### IMP-129: 行番号の目印 **MUST**
+
+FR-028 / UI-056 / NFR-030 / AR-031 を実装する（4.116.0）。配置は `internal/renderer/lines.go`（行の数え方と、付ける要素の決め方）。目印の属性をノードに置くのは `refTransformer`（IMP-120。優先度 1000。脚注の変換の後の木）で、生 HTML のブロックの前の目印を書くのは `htmlBlockRenderer`（IMP-111）である。
+
+```go
+// lineIndex は、正規化後のテキスト（前処理の前）の各行の頭のバイト位置。
+type lineIndex []int
+
+func newLineIndex(text []byte) lineIndex
+
+// Line は、前処理の前のテキストの位置 pos が何行目か（1 起点）を返す（二分探索）。
+func (ix lineIndex) Line(pos int) int
+```
+
+- **属性は `data-line="<鍵>:<行>"`**（鍵は IMP-120 の `refKey`。行は 1 起点）。**行はファイルの物理行であり、IMP-104 の行数と同じ数え方で数える**（BOM を数えず、CRLF / LF / CR を 1 つと数える。正規化後のテキストの LF を数える）。構文木の位置は前処理の後の本文の位置なので、**前処理が返すずれ（`shift`。IMP-111）を足してから**行に直す（Front Matter を除いた分。4.116.0 から YAML も TOML も前処理が除く。IMP-125）。**Front Matter の行も数える**（本文の番号は Front Matter の後の行から始まる。FR-028）。
+- **常に付ける**（行番号を出していないときも。行番号の切り替えは文書の切り替えでも再描画でもない。FR-028）。**鍵が空なら付けない**（テストだけ。IMP-120 と同じ）。修飾の目印（`Options.TextRefs`）と違い、編集モードに関わらない。
+- **構文木の子の並びを変えない。目印のノードを差し込まず、属性で付ける。** 実現性検討の試作で、各ブロックの前に目印のノードを差し込むと、Alerts の判定（引用の最初の子が段落か。IMP-112）が外れて `testdata/showcase.md` の Alert 5 つがすべて普通の引用になり、脚注の一覧に差し込むと goldmark が落ちた（発見 14）。**目印を付けても付けなくても、`data-line` の属性と `span.line-mark` を除けば同じ HTML になる（Alerts・タスクリスト・脚注を含む）ことを単体テストで見る**（テストの段階で決める）。
+
+付ける要素と値（FR-028 の表を要素に写したもの）:
+
+| 対象（goldmark のノード） | 付ける要素 | 行 |
+| --- | --- | --- |
+| `Paragraph`（引用・Alerts・リスト・脚注・`<details>` の中で Markdown として解かれたものを含む） | `p` | 段落の先頭の行 |
+| `Heading`（ATX・設定見出し） | `h1`〜`h6` | 見出しの文字の行（設定見出しは文字の行。下線の行ではない） |
+| `ListItem` | `li` | 項目の先頭の行（詰まったリストの項目の文字は `li` の中に直接描かれる） |
+| `ThematicBreak` | `hr` | その行 |
+| `TableHeader` | **`thead`** | 見出しの行。**goldmark（v1.8.5 の `renderTableHeader`）は見出しの行の `tr` に属性を書かず、`thead` に書く**ため、見出しの行の目印は `thead` に付ける（4.116.0 で読んで確かめた） |
+| `TableRow` | `tr` | その行（区切りの行には付かない）。**表を並べ替えると `tr` ごと動き、番号も一緒に動く**（FR-130） |
+| `FencedCodeBlock` / `CodeBlock`（字下げ形式）（図と数式を除く） | 器の `div.code-block` | **中身の 1 行目**（`Lines()` の最初の区間の頭）。中の `span.line`（IMP-115）に、上から順に 1 ずつ足した行が当たる。**中身の空行も `span.line` で包まれ、番号が出る**（FR-028。4.116.0。利用者の判断）。中身の行が無ければ付けない |
+| Mermaid・PlantUML の図のブロック（IMP-115, IMP-119） | 器の `div.code-block` | **中身の 1 行目**（囲いの次の行。FR-028）。描く前と描けなかった間に見えている原文（`pre.mermaid-source` / `pre.plantuml-source`）の `span.line` に、上から順に当たる |
+| 数式のブロック（IMP-113） | `div.math-block` | **中身の 1 行目** |
+| Alert（IMP-112） | `div.markdown-alert` | 引用の最初の行（`> [!NOTE]` の行。Alert の見出しの位置に出る） |
+| `HTMLBlock`（生 HTML のブロック） | **直前に置く `<span class="line-mark" data-line="…"></span>`** | ブロックの最初の行 |
+| Front Matter（IMP-125） | 器の `div.front-matter`・一番外の縦の表の `tr` | 開きの区切りの行（1）・キーの行。原文は chroma の `span.line` に 1 から順に当たる |
+
+- **引用（`Blockquote`）そのものには付けない**（中の段落に付く）。**脚注の定義**（`FootnoteDefinition` の `li`）には付けず、その中の段落に付く（段落の先頭は定義の 1 行目と同じ行）。脚注は文書の末尾に描かれるため、末尾の番号は小さく戻る（FR-028。正しい）。
+- **生 HTML のブロックの目印は、書き手の要素に属性を足さず、直前に中身の無い `span` を置く**（書き手の HTML を組み立て直さない）。goldmark の既定の `HTMLBlock` の描画器と同じ出力の前に、目印を書く（`html.WithUnsafe()` の扱いは変えない。IMP-111）。目印は中身を持たず、高さを持たない。
+  - **番号をどこに置くかは画面が決める**（IMP-267。Claude の案）: 目印の後ろの最初のノード（空白だけの文字と、**ほかの `span.line-mark` を除く**）が要素なら、その要素の位置に置く。**ただしその要素が鍵の合う自分の行の目印を持つなら、生 HTML の目印の番号は出さない**——生 HTML の要素がサニタイズで丸ごと落ちる（`<script>` など）と、後ろの段落の位置に生 HTML の行の番号が重なる（同じ高さなら小さいほうを出す規則（UI-056）で、段落の番号が隠れる）。後ろのノードが文字なら（サニタイズが要素だけを外して文字を残した）、目印そのものの位置に置く。後ろに何も無ければ出さない（生 HTML の閉じのタグだけのブロックなど）。
+  - **生 HTML の表の目印は、ブラウザが表の前へ移す**（4.116.0 の独立したレビュー）。`<table>` / 空行 / `<tr>…</tr>` のように空行で分かれた生 HTML の表では、2 つ目以降の HTML のブロックの前の `span.line-mark` が表の中に置けない要素となり、HTML の構文解析器（foster parenting）が `<table>` の直前へ移す。**後ろの最初のノードを探すときにほかの `span.line-mark` を飛ばす**ので、移された目印はどれも表の位置に番号を置き、同じ高さなら小さいほうを出す規則（UI-056）で表の先頭の行の番号が出る（12 章の IMP-267 も同じ規則にする）。**単体テスト（目印の位置）か描画スモーク（BR-054。目印の照合）で見る**（テストの段階で決める）。
+- **差し替えるノード（Alert・数式・Mermaid・PlantUML）は、元のノードの位置と中身の行を写す**（IMP-111）。写さないと位置が無く（`Pos()` が -1）、番号を出せない。
+- **行の目印は番号を持たず、`walkRefs` の数え方（IMP-120）に入らない。** `Locate`（IMP-121）と `Visible`（IMP-123）は行の目印を知らない。
+- **図のファイル**: PlantUML ファイル（IMP-126）は、各図の器に `@start…` の行（`Diagram.Span` の頭の行。原文の `span.line` は同じ行から順に当たる）。図が 1 つも無いファイルのソースのコードブロックは、器に 1 行目を付け、各行を包む（FR-028 の「図が 1 つも無い PlantUML ファイルのソースはコードブロックとして各行」）。Mermaid ファイル（IMP-127）は、器に先頭の空行を除いた最初の行（`data-source` と原文の 1 行目）。中身が空白だけのファイル（図を出さない）には付けない。**画像ファイル（IMP-128）には付けない**（FR-028）。
+- **生 HTML で `data-line` を書いても、鍵が合わなければ画面は使わない**（NFR-030。鍵を読むのは IMP-260 の `refs.js` だけ）。サニタイズは値の形だけを縛る（IMP-116）。偽装されて起きるのは「違う番号が見える」ことだけだが、目印の扱いを 1 つの規則にそろえる（FR-028）。
+
+> [!IMPORTANT]
+> **HTML が大きくなる。** 修飾の目印（`text:<n>`）は、全ブロックに付けると HTML が 3〜5 割、変換の時間が 4〜12 % 増えた（実現性検討の付録 A.12）ため、編集モードの間だけにした（IMP-120）。**行の目印はそれより多くの要素に常に付け、言語の無いコードブロックの各行も包む**（IMP-115）。**実装の初めに、1 MB の生成文書（`scripts/gentestdata`）を W1 で開き、目印を付けた変換と本文の挿入の時間が、大規模文書の表示の目標（NFR-011。2.0 秒）に収まることを測る**（目印を付けない変換との差も記録する）。**収まらなければ実装を止めて利用者に伺う**（FR-028 の「切り替えは再描画ではない」を改めることになるため。Claude の案）。
 
 ## 11.4 filetree パッケージ（IMP-130 系）
 
@@ -1374,12 +1577,15 @@ type Node struct {
     Children []Node `json:"children"` // 未読込のディレクトリでは nil
     Loaded   bool   `json:"loaded"`   // 子を読み込み済みか
     Omitted  int    `json:"omitted"`  // 件数上限で除かれた数。0 なら全件（FR-032）
+    Created  int64  `json:"created"`  // 作成日時（Unix ミリ秒）。0 は取れなかった（FR-038。IMP-136。4.116.0）
+    Modified int64  `json:"modified"` // 更新日時（Unix ミリ秒）。0 は取れなかった（同上）
 }
 ```
 
 - `Omitted` は、**その要素が属する一覧から件数上限で除かれた数**である。切り詰めが起きた場合、`ReadDir` は返すすべての要素に同じ値を入れる。
   一覧に対する値を要素側に持たせているのは、`ReadDir` が返すのが子の並びだけで、親を表す値を返さないためである。すべてに入れるので、並べ替えても値が失われない。フロントエンドは先頭の要素を見て、一覧の末尾に `… and N more` を表示する（FR-032, DSP-112）。
   真偽値ではなく件数を持つのは、表示に N が要るためである。切り詰めの有無だけを返すと、フロントエンドは省略された件数を組み立てられない。
+- **`Created` / `Modified` は、ツリーの並び順（IMP-137）と項目のツールチップ（UI-034）に使う**（4.116.0。FR-038）。シンボリックリンクはリンク先の日時、ディレクトリはディレクトリ自身の日時とする（IMP-136）。**ツリーを読み直した時点の値**であり、書き込みや外部の更新では変わらない（FR-038）。時刻の書き方（ローカルの時刻）はフロントエンドが決める（UI-034, IMP-247）。**0 の値は `Created:  not available` / `Modified: not available` と出す**（UI-034, FR-038。更新日時の `not available` は 4.116.0。利用者の判断）。
 
 ### IMP-131: 読み込み **MUST**
 
@@ -1388,7 +1594,8 @@ const MaxEntriesPerDir = 1000 // FR-032
 
 // ReadDir は dir の直下のみを読み込む。再帰しない（FR-032）。
 // show の種類だけを並べる（FR-037。IMP-134）。件数の上限は絞り込み後の件数に対して適用する。
-func ReadDir(dir string, show Show) ([]Node, error)
+// sort の並び順で並べ（IMP-137）、並べた後に件数の上限で切る（FR-032, FR-038。4.116.0）。
+func ReadDir(dir string, show Show, sort Sort) ([]Node, error)
 
 // PathTo は root から target に至る経路上のディレクトリを順に返す。
 // 表示中ファイルまでの自動展開（FR-032）に用いる。target 自身は含めない。
@@ -1400,6 +1607,8 @@ func PathTo(root, target string) ([]string, error)
 
 - `PathTo` はファイルシステムに触れない。与えられたパスを絶対パスとみなし、`filepath.Clean` だけを行う。存在しないパスでも経路を計算できるほうが、呼び出し側で扱いやすい。
 - **要素の種類（ディレクトリか、どの種類のファイルか）は `Classify`（IMP-135）で決める**（4.75.0）。ツリーの操作の検査と同じ判定を使い、**ツリーに出ているものは開ける・展開できる**ようにする（FR-036）。**`Classify` が失敗した項目（宛先の無いシンボリックリンク、リンク先を調べる権限が無いもの）はツリーに出さず、ディレクトリの他の項目は返す**（リンク 1 つでディレクトリ全体を失敗にしない。v1.1.0 は名前だけで出していた。4.78.0。利用者の判断。UT-301 のケース 12）。
+- **出す項目ごとに作成日時と更新日時を取る**（IMP-136。4.116.0）。並べ替えに日時を使わないときも、項目のツールチップ（UI-034）のために取る（FR-038）。取れなくても項目は出し、日時を 0 とする。
+- **並べてから件数の上限で切る**（FR-032, FR-038。4.116.0）。更新日時の降順なら新しい 1000 件が残る。`Omitted` の決め方は変えない。並べ方は IMP-137。
 
 ### IMP-132: フィルタ規則 **MUST**
 
@@ -1419,7 +1628,7 @@ func include(name string, isDir bool) bool
 - `excludedDirs` に一致するディレクトリを除外する。
 - ファイルは、**種類（`Classify`。IMP-135）を `Show`（IMP-134）が含むもののみ**含める（4.75.0。FR-031, FR-037）。v1.1.0 は `mdfile.IsMarkdown` が真のものだけだった。
 - **同じ規則をツリーの操作の検査（IMP-135 の 3）でも使う。** 2 か所に書くと、ツリーに出ているのに開けないもの、出ていないのに開けるものが生まれる。
-- 並び順はディレクトリ優先、次に名前の昇順（大文字小文字を区別しない比較）。
+- **並び順は IMP-137 で定める**（4.116.0。FR-031 の並び順の規則を FR-038 へ移した。`v1.2.0-rc.4` までは、ディレクトリを先にして、名前の昇順（大文字小文字を区別しない、バイト列の比較）だけだった）。
 
 ### IMP-133: 空ディレクトリの判定 **SHOULD**
 
@@ -1433,6 +1642,7 @@ func hasShownWithin(dir string, show Show) bool
 ```
 
 - **先読みの判定は、ファイルを並べる判定（IMP-132）と同じ `Show` で行う**（FR-037）。画像を表示していないときに、画像しか無いディレクトリを出さない。**先読みの深さ（1 階層下まで）は変えない。**
+- **先読みは日時を取らず、並べない**（4.116.0。IMP-136, IMP-137）。並べるのは、展開して読む `ReadDir` だけである。
 
 判定できなかった深い階層のディレクトリは表示し、展開したときに空であることが分かる状態を許容する。
 
@@ -1512,6 +1722,65 @@ func Classify(path string) (isDir bool, kind mdfile.Kind, err error)
 - **ファイルが既に無い（`ErrMissing`）ときは、何もしないのではなく `not-found` を出す**（FR-036, FR-110）。ツリーは自動では更新されないため（FR-035）、消したファイルが並んでいることがある。`ErrNotInTree` は何もしない（通知しない）。
 - 検査してから使うまでの間に、ディレクトリがファイルへすり替わる余地は残る。利用者自身のディスク上の操作であり、許容する（NFR-030 が想定するのは文書の書き手である）。ファイルマネージャで開く経路は、起動の直前にもう一度ディレクトリであることを確かめる（IMP-173）。
 - **ファイルシステムに触れるのは 4 だけ**とし、1〜3 はパスの文字列だけで決める（単体テストで、パスの規則と種類の規則を分けて確かめられる）。
+
+### IMP-136: ツリーの日時の取得 **MUST**
+
+FR-038 / UI-034 / NFR-012 を実装する（4.116.0）。配置は `internal/filetree/times_windows.go` / `times_linux.go` / `times_other.go`（IMP-031 の例外の 3 つ）。
+
+```go
+// entryTimes は dir の中の項目 e の作成日時と更新日時を Unix ミリ秒で返す。
+// 作成日時を取れなければ created は 0。シンボリックリンク（と Windows の再解析ポイント）はリンク先の日時。
+func entryTimes(dir string, e fs.DirEntry) (created, modified int64, err error)
+```
+
+| OS | 更新日時 | 作成日時 |
+| --- | --- | --- |
+| Windows（`times_windows.go`） | `e.Info()` の `ModTime()`。**ディレクトリの列挙（`FindNextFile`）で得た情報であり、ファイルごとの問い合わせをしない** | `e.Info().Sys().(*syscall.Win32FileAttributeData).CreationTime`（同じく列挙の情報）。どのファイルでも取れる |
+| Linux（`times_linux.go`） | **`unix.Statx(unix.AT_FDCWD, パス, 0, unix.STATX_BTIME\|unix.STATX_MTIME, &stx)`**（`golang.org/x/sys/unix`。ファイルごとに 1 回。`AT_SYMLINK_NOFOLLOW` を付けないのでリンク先を見る）の `Mtime` | 同じ `statx` の `Btime`。**返った `Mask` に `STATX_BTIME` が無ければ 0**（カーネル 4.11 より前・作成日時を持たないファイルシステム） |
+| その他（`times_other.go`） | `os.Stat` の `ModTime()` | 0 |
+
+- **Windows で `os.Stat` をファイルごとに呼ばない。** 実現性検討の試作（1 ディレクトリ 5,033 件）で、`e.Info()` は列挙だけと変わらず（P: で 2.7 ms）、ファイルごとの `os.Stat` は 178〜420 ms（20〜50 倍）だった。**シンボリックリンクと再解析ポイント（`e.Type()` が `ModeSymlink` か `ModeIrregular`）は、種類を決めるとき（`classifyEntry` が `Classify` を呼ぶとき。IMP-135）に `os.Stat` で得た `FileInfo` を日時にも使い回し、もう一度 `os.Stat` を呼ばない**（4.116.0 の独立したレビュー。内部の関数が `FileInfo` も返す形にし、`Classify` の公開の形は変えない）。作成日時はその `FileInfo` の `Sys()`（`*syscall.Win32FileAttributeData`）から取る。**`os.Stat` がリンク先を辿るのは名前の代理（シンボリックリンク・ジャンクション）だけで、ほかの再解析ポイント（OneDrive のクラウドのファイルなど。Go 1.26 では `ModeIrregular`）はそれ自身の日時を返す。** ツリーはリンク先の種類で並べ、開くのもリンク先である（IMP-131, FR-038）。
+- **Linux で `e.Info()` を呼ばない**（`lstat` が 1 回増える）。`statx` の 1 回で更新日時と作成日時の両方を得る（シンボリックリンクは、種類を決める `os.Stat` と合わせて 2 回。数は少ない。`os.Stat` は作成日時を返さない）（試作で ext4 の 1 件あたり約 2 µs。CI のランナーと実機の Linux で 5,033 件すべての作成日時が取れた）。
+- **`syscall.Stat_t` の `Ctim` を作成日時に使わない。** 「状態の変更日時」であり、権限を変えただけで新しくなる（取り違えると、権限を変えたファイルが「新しく作られた」ことになる）。
+- ディレクトリは、ディレクトリ自身の日時とする（FR-038）。
+- 取れなかったとき（`statx` の失敗・リンク先の無いリンクなど）は `err` を返し、呼び出し側（`ReadDir`。IMP-131）は 2 つとも 0 にして項目を出す（ツールチップは `Created:  not available` / `Modified: not available`。UI-034）。**`Classify`（IMP-135）で出すと決めた項目を、日時のために落とさない**（Claude の案）。
+- **先読み（IMP-133）は日時を取らない。**
+- **ネットワークのドライブと WSL の Windows のドライブ（`/mnt/c`）は測っていない**（実現性検討の 6.4）。WSL の `/mnt/c` で作成日時が返らなくても、作成日時の並びが更新日時の並びになるだけで不具合ではない（FR-038）。**実装の初めに、W1 のネットワークのドライブ（使えれば）・W1 の OneDrive のフォルダ（クラウドのファイルを含む）・L1 の `/mnt/c` で 5,000 件のディレクトリを開く時間を測る**（NFR-012。目立って遅ければ、ツールチップの日時を行にマウスを置いたときに問い合わせる形を利用者に伺う。並べ替えに使う日時は `ReadDir` で取る。Claude の案）。
+
+### IMP-137: ツリーの並び順 **MUST**
+
+FR-031 / FR-032 / FR-038 / BR-054 を実装する（4.116.0）。配置は `internal/filetree/sort.go`。
+
+```go
+// Sort はツリーの並び順（FR-038）。desktop が App.cfg から作る（IMP-196）。
+type Sort struct {
+    Key  string // SortName | SortCreated | SortModified
+    Desc bool
+}
+
+const (
+    SortName     = "name"
+    SortCreated  = "created"
+    SortModified = "modified"
+)
+
+// sortNodes は nodes を s の並び順で並べる（ReadDir が件数の上限で切る前に呼ぶ）。
+func sortNodes(nodes []Node, s Sort)
+```
+
+規則（FR-038）:
+
+1. **ディレクトリを先、ファイルを後**にまとめる（向きに関わらない）。それぞれを同じ基準・同じ向きで並べる。
+2. **名前**は `golang.org/x/text/collate` の `collate.New(language.Und, collate.Loose, collate.Numeric)` で比べる——大文字と小文字・全角と半角・アクセントを区別せず（`Loose`）、名前の中の数字の並びを数として比べる（`Numeric`。`chapter2.md` が `chapter10.md` より前）。かなは読みの順になる。**表の並べ替え（FR-130。`Intl.Collator(undefined, { numeric: true, sensitivity: "base" })`）と同じ規則で比べる**（AR-032）。
+   - 比べて同じなら、`Loose` を付けない照合（`collate.New(language.Und, collate.Numeric)`）で比べ、それでも同じならバイト列で比べる（区別して比べた順。並びを決まった順にする。FR-038）。
+   - **照合の言語は `language.Und`（root）とする**（Claude の案）。画面の `Intl.Collator` は OS の言語で照合するため、**漢字などでは並びが表の並べ替えと違いうる**（利用者の判断で受け入れた。FR-038）。同じ例（漢字を入れない）を、Go の単体テストと描画スモーク（BR-054, UT-814）で突き合わせる（テストの段階で決める）。
+3. **作成日時・更新日時**は Unix ミリ秒（IMP-130）で比べる。**作成日時が 0（取れない）項目は、更新日時で代える**（FR-038）。日時が同じなら**名前の昇順**（2 の比べ方）で並べる（向きに関わらない）。日時が取れなかった項目（0）は最も古いものとして並ぶ（Claude の案）。
+4. **降順**は、2 と 3 の基準の比べを逆にする（名前の降順ならディレクトリも名前の逆順。FR-038）。3 の「同じなら名前の昇順」は逆にしない。
+
+- **`collate.Collator` は複数のゴルーチンから同時に使えない**ため、`sortNodes` を呼ぶたび（`ReadDir` ごと）に作り、パッケージ変数で共有しない（IMP-024）。照合の表は実行ファイルに入る（大きさは NFR-021 で確かめる。IMP-010）。
+- 知らない `Key` は `SortName` として扱う（設定の正規化（IMP-153）を通った値しか来ないが、境界の値を信じない）。
+- **並べるのは `ReadDir`（IMP-131）だけ**であり、並べ直すのは並び順を変えたときとツリーを読み直すとき（FR-035）だけである（FR-038）。編集モードの書き込みや外部の更新では並べ直さない（ツリーはディレクトリを監視しない）。先読み（IMP-133）は並べない。
+- `v1.2.0-rc.4` までの `compareNodes`（小文字にしてバイト列で比べる）は置き換える。**既定の名前の昇順の並びも変わる**（`10.md` が `2.md` の後になる。FR-038。UT-302 のケース 3 を逆にする——テストの段階）。
 
 ## 11.5 watcher パッケージ（IMP-140 系）
 
@@ -1595,6 +1864,18 @@ type Config struct {
     // ツリーのフィルター（FR-037。4.75.0）。Markdown は常に表示するため項目を持たない
     TreeShowDiagrams bool `json:"treeShowDiagrams"` // 既定 true
     TreeShowImages   bool `json:"treeShowImages"`   // 既定 false
+
+    // 行番号と Front Matter の見せ方（FR-028, FR-029。4.116.0）
+    LineNumbers bool   `json:"lineNumbers"` // 既定 false
+    FrontMatter string `json:"frontMatter"` // "hidden" | "table" | "source"。既定 "hidden"
+
+    // 図の PNG 保存（FR-123。4.116.0）。色（Light / Dark）・保存した場所・ファイル名は持たない
+    PNGScale       int  `json:"pngScale"`       // 1〜4。既定 2
+    PNGTransparent bool `json:"pngTransparent"` // 既定 false（Fill）
+
+    // ツリーの並び順（FR-038。4.116.0）。ツリールートごとに持たない
+    TreeSortKey  string `json:"treeSortKey"`  // "name" | "created" | "modified"。既定 "name"
+    TreeSortDesc bool   `json:"treeSortDesc"` // 既定 false（昇順）
 }
 ```
 
@@ -1609,7 +1890,9 @@ type Config struct {
 | 最大化状態（`WindowMaximized`） | UI-111, UI-115。起動時は常に通常状態 |
 | 編集モードの状態（`EditMode`） | UI-111, FR-140。起動時は常に編集モードでない。多重起動で後勝ちになる値にしない |
 | 取り消し履歴・表の並べ替え・原寸表示・拡大画面の状態 | UI-111, NFR-042。取り消し履歴は文書の断片を含む。いずれも Go 側（IMP-108）かフロントエンドのメモリ上だけに持つ |
-| ツリールート・ツリーの展開の状態 | FR-030, NFR-042。**ツリーについて保存するのは、ペインの表示と幅と、フィルターの 2 つ（種類ごとの表示・非表示）だけ**である（4.75.0）。パスでも閲覧の痕跡でもない |
+| ツリールート・ツリーの展開の状態 | FR-030, NFR-042。**ツリーについて保存するのは、ペインの表示と幅と、フィルターの 2 つ（種類ごとの表示・非表示）と、並び順の 2 つ（基準と向き。4.116.0）だけ**である（4.75.0）。パスでも閲覧の痕跡でもない |
+| **ツリールートごとの並び順**（4.116.0） | FR-038, NFR-042。並び順は 1 つだけ持ち、パスを鍵にした値を持たない |
+| **図の PNG 保存の色・保存したディレクトリ・ファイル名**（4.116.0） | FR-123, UI-111, NFR-042。色は枚を開くたびに表示中のテーマから決める。**保存先のディレクトリを覚えない**（初めのディレクトリはいつも表示中の文書のディレクトリ。IMP-197） |
 
 倍率と最大化状態は「保存しないだけ」であり、セッション内では機能する。**保存しないことを構造で保証する**という点で、ウィンドウ位置と同じ扱いにする。
 
@@ -1619,6 +1902,8 @@ type Config struct {
 // Default は UI-110 の既定値を返す。Theme は空文字とし、
 // OS のテーマ設定に追従させる判断は呼び出し側が行う（FR-071）。
 // TreeShowDiagrams は true、TreeShowImages は false（FR-037）。
+// LineNumbers は false、FrontMatter は "hidden"、PNGScale は 2、PNGTransparent は false、
+// TreeSortKey は "name"、TreeSortDesc は false（FR-028, FR-029, FR-123, FR-038。4.116.0）。
 func Default() Config
 
 // Load は設定を読み込む。**エラーを返さない。**
@@ -1649,10 +1934,10 @@ func ThemeFromPatch(current, patch string) string
 ```
 
 - `Save` は同一ディレクトリの一時ファイルへ書き出し、`os.Rename` で置き換える（UI-112）。
-- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。
+- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。**`v1.2.0-rc.4` までの設定ファイルには 4.116.0 の 6 項目（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）が無く、既定値で始まる**（UI-113）。
 - **保存は `SaveChanges` で行う**（UI-115。4.97.0）。保存の直前に `Read` でファイルを読み直し、**このインスタンスが変えた項目だけを書き、変えていない項目は他のインスタンスが書いた値を残す。** 呼び出し側（`App.persistConfig`。IMP-194）は、成功したら `base`（`App.savedCfg`。IMP-190）を `cur` に置き換え、失敗したら残して次の保存で書き直す。**読み直した値を `App.cfg` へ反映しない**（実行中に他のインスタンスへ追従しない。UI-115）。`v1.2.0-rc.1` までは `Save(App.cfg)` で構造体全体を書いており、テーマに触れていないインスタンスが起動時のテーマを書き戻した（[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）。
 - **`Read` は、土台にできないときにエラーを返す。** `Load` のように既定値を返すと、ファイルが消えていたときに、このインスタンスが変えていない項目を既定値で書き潰す。エラーなら `SaveChanges` は `cur` をそのまま書く（それまでの `Save` と同じ）。
-- **`Merge` は項目をリフレクションで並べる**（`Config` の項目はすべて比較できる型）。`Config` に項目を足したときに、書き足しを忘れて「その項目だけ保存されない」状態を作らないためである。UT-507 が項目の数を固定する。
+- **`Merge` は項目をリフレクションで並べる**（`Config` の項目はすべて比較できる型。4.116.0 の 6 項目も同じ）。`Config` に項目を足したときに、書き足しを忘れて「その項目だけ保存されない」状態を作らないためである。UT-507 が項目の数を固定する。
 - **`SaveChanges` は錠を持たない。** 読み直してから書くまでの間（数ミリ秒）に他のインスタンスが書くと、その書き込みは失われる。保存は変更から 1 秒後と終了時にしか起きず（UI-114）、失われても設定は壊れない（UI-112）。
 - **`ThemeFromPatch` が空文字で保存値を変えないのは、フロントエンドが「このウィンドウでテーマを切り替えたか」しか知らないためである**（IMP-303, IMP-210）。起動時に保存値を当てても `state.themeExplicit` は立たず、テーマ以外の設定を変えると空文字が届く。設定が無い初回起動では空文字のまま残り、OS 設定への追従を保つ（FR-071）。
 
@@ -1687,6 +1972,8 @@ const (
 `Normalize` は、範囲外・ゼロ値・負値をすべて `Default()` の対応する値へ置き換える。**最小値・最大値へ切り詰めない。** 範囲外の値が保存されているのはファイルが壊れた場合であり、その値を元に復元するより既定値から始めるほうが確実である。
 
 `Editor` は、**絶対パスでなければ空にする**（UI-116, NFR-035）。相対パスやコマンド名を残すと、`$PATH` や作業ディレクトリの内容によって起動されるプログラムが変わる。存在するかどうかはここでは見ない。設定を当てるために読むのは起動時の 1 回だけであり（UI-115）、その後にアンインストールされうるためである。**存在の確認は起動の直前に行う**（IMP-171）。
+
+**4.116.0 の項目**: `FrontMatter` は `hidden` / `table` / `source` 以外なら `hidden`、`TreeSortKey` は `name` / `created` / `modified` 以外なら `name`、`PNGScale` は 1〜4 の外なら 2 にする（上の「範囲外・ゼロ値・負値を既定値へ置き換える」のとおり。UI-110, UI-113）。`LineNumbers` / `PNGTransparent` / `TreeSortDesc` は真偽値であり対象にしない。
 
 対象は数値と文字列に限る。**真偽値は対象としない**（ツリーのフィルターの 2 つも同じ。4.75.0）。 真偽値にはゼロ値と「利用者が false を選んだ状態」の区別がなく、ゼロ値を既定値へ戻すと、閉じたペインが毎回開くことになる（UI-113 の「一部の項目のみが存在する場合、欠けている項目は既定値を用いる」は、`Default()` を初期値として `json.Unmarshal` することで満たす。IMP-151）。ペイン幅の上限（ウィンドウ幅の 40 %）は実行時のウィンドウ幅に依存するため、フロントエンド側で制限する（IMP-240）。
 
@@ -2023,7 +2310,82 @@ func webviewVersion() string   // WebKitGTK の版を取る
 >
 > **Linux こそ表示する価値が大きい。** `docs/troubleshooting.md` の最初の項目は「WebKitGTK 4.1 が入っていません」であり、`README.md` も 4.0 系との取り違えに繰り返し触れている。**利用者に「あなたの環境の WebKitGTK は何版か」を示せるのは、この情報ウィンドウだけである**（[調査報告](../bugs/2026-09-04-bug-005-about-webview-version.md)）。
 
-## 11.11 App と session（IMP-190 系）
+## 11.11 pngsave パッケージ（IMP-185 系）
+
+責務: 図の PNG 保存（FR-123。4.116.0）のうち、**Wails に依存せず判断を伴うもの**——受け取った画像の確かめと、保存の名前の規則と、書き込み方の判断（`Plan`）。パッケージを分けたのは利用者の判断で、`Plan` は 4.116.0 の独立したレビューで `desktop` から移した。`desktop`（IMP-197）からだけ使い、標準ライブラリだけを使う（IMP-012）。**ファイルを書かない**（書き込みは `document` の `Replace` / `Create`。IMP-107）。**保存ダイアログを出さない**（Wails。IMP-197）。
+
+### IMP-185: PNG の確かめ **MUST**
+
+FR-123 / NFR-020 / NFR-030 / NFR-031 を実装する。配置は `internal/pngsave/pngsave.go`。
+
+```go
+// MaxSide は一辺の上限（px）。WebView が作れる画像の一辺
+// （実現性検討の試作で、W1 も WebKitGTK も 65,535 × 100 を作れた）。
+const MaxSide = 65535
+
+// MaxPixels は面積の上限（画素）。メモリの目標（NFR-020）に収まる大きさとする（FR-123）。
+// 値は目安。実装の初めに W1 と実機の Linux で測って決め、この定数を置き換える。
+const MaxPixels int64 = 1 << 26 // 67,108,864 画素（画素だけで約 256 MB）
+
+// MaxPNGBytes は受け取る PNG の大きさの上限（バイト）。無圧縮の RGBA（1 画素 4 バイト）に、
+// 圧縮の区切りとチャンクの分の余裕（1/64）と、行ごとのフィルタの 1 バイト（最大 MaxSide 行）と 1 MiB を足したもの。
+const MaxPNGBytes = MaxPixels*4 + MaxPixels*4/64 + MaxSide + 1<<20 // 約 274 MB
+
+// MaxBase64Len は MaxPNGBytes を base64 にした長さ。desktop は復号の前に data の長さをこれと比べる（IMP-197）。
+const MaxBase64Len = (MaxPNGBytes + 2) / 3 * 4 // 約 365 MB
+
+var (
+    ErrInvalid  = errors.New("not a valid PNG")
+    ErrTooLarge = errors.New("image too large")
+)
+
+// Check は data が PNG であり、上限を超えないことを確かめ、幅と高さを返す。
+func Check(data []byte) (width, height int, err error)
+```
+
+- 確かめる順: (1) 先頭 8 バイトが PNG の署名（`\x89PNG\r\n\x1a\n`）、(2) `image.DecodeConfig`（`image/png` を登録して）で `IHDR` を読み、形式が `png` であること、(3) 幅と高さが 1 以上で `MaxSide` 以下、(4) 幅 × 高さが `MaxPixels` 以下。(1)(2) の失敗は `ErrInvalid`、(3)(4) は `ErrTooLarge`。**画素は復号しない**（`DecodeConfig` は `IHDR` だけを読む。大きな画像で Go 側のメモリを使わない。NFR-020）。
+- **上限の値の正は Go 側の定数とする。** フロントエンドは `InitialStateDTO` で受け取って枚の淡色を決め（IMP-303, IMP-254）、自分では値を持たない。**Go 側でもう一度確かめるのは、境界で受け取った値を信じないため**（IMP-300）——フロントエンドの計算をすり抜けた画像（倍率の丸め・SVG の大きさの読み違い）を書かない。
+- base64 の復号は `desktop` が行い（IMP-197）、`Check` はバイト列だけを受け取る。**`desktop` は復号の前に、文字列の長さを `MaxBase64Len` と比べて超えたら復号しない**（復号に使うメモリを縛る。NFR-020。4.116.0 の独立したレビュー）。`MaxPNGBytes` は、上限の画素数の図を無圧縮で書いても収まる大きさ（PNG はこれより小さくなる）とした（Claude の案）。`MaxPixels` を測って変えたら、2 つの上限も式のとおりに変わる。
+- **`MaxPixels` の値を測って決めたら、FR-123 の「目安」と、この定数と、手動テストの確認内容を同じ変更で直す**（NFR-071）。測り方（Claude の案）: W1 と実機の Linux（メモリ 3.7 GB）で、縦に長い PlantUML の図を倍率を上げて保存し、WebView のプロセスが落ちずに保存できること、そのときの MarkView 全体のメモリが NFR-020 の目標に収まることを見る（PNG 保存の準備は NFR-020 の例外の範囲で）。
+
+### IMP-186: 保存の名前と書き込み方 **MUST**
+
+FR-123 を実装する。配置は `internal/pngsave/name.go`。
+
+```go
+// ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml"）かを返す。
+func ValidKind(kind string) bool
+
+// DefaultName は保存ダイアログの初めのファイル名を返す。
+// docName は表示中の文書のファイル名（ベース名）。number は目印の番号（0 起点）。
+// mermaidFile は表示中の文書が Mermaid ファイル（FR-026）か。
+func DefaultName(docName, kind string, number int, mermaidFile bool) string
+
+// EnsureExt は path が .png（大文字小文字を問わない）で終わらなければ .png を足し、足したかを返す。
+func EnsureExt(path string) (string, bool)
+
+// Action は書き込み方（4.116.0 の独立したレビューで、desktop から移した判断）。
+type Action int
+
+const (
+    ActionCreate  Action = iota + 1 // 新しいファイルを作る（document.Create。IMP-107）
+    ActionReplace                   // 既にあるファイルを置き換える（document.Replace。IMP-107）
+)
+
+var ErrExists = errors.New("file already exists") // png-exists（IMP-315）
+
+// Plan は、保存ダイアログで選んだ名前に EnsureExt が .png を足したか（added）と、
+// 足した後の名前に既に何かあるか（exists。desktop が os.Lstat で調べる）から、書き込み方を決める。
+func Plan(added, exists bool) (Action, error)
+```
+
+- `DefaultName` は **`<文書名>-<kind>-<number+1>.png`** を返す（文書名は拡張子を除いたファイル名。`design.md` の 2 つ目の Mermaid 図は `design-mermaid-2.png`。番号は 1 起点で、FR-120 の「同じ対象」の数え方で何番目か）。**Mermaid ファイルでは `<文書名>.png`**（`flow.mmd` は `flow.png`。FR-123）。拡張子として除くのは最後の `.` から後ろだけとし（`a.b.md` は `a.b`）、`.` で始まり他に `.` の無い名前（`.notes`）は除かない（Claude の案）。
+- 文書名はファイルシステムに実在する名前であり、ファイル名に使えない文字を含まないため、置き換えない。
+- `EnsureExt` は**パスの最後の要素だけ**を見る。`notes.md` は `notes.md.png`、`a.PNG` はそのまま（足さない）。**足したかを返すのは、足した名前のファイルが既にあれば保存しないため**である（保存ダイアログの上書きの確認を通っていない。FR-123。下の `Plan`）。
+- **`Plan` の規則**（FR-123）: 何も無ければ `ActionCreate`。あって、`.png` を足していなければ `ActionReplace`（保存ダイアログの上書きの確認を通っている）。**あって、`.png` を足していれば `ErrExists`**（足した名前は確認を通っていない。Linux の GTK は拡張子を足さない）。**判断を `desktop` に置かず、ここに置く**——`desktop` のテストは Wails を引き込み、単体テストの対象にならない（IMP-012, UT-002）。`desktop` はファイルシステムに問い合わせた結果（`os.Lstat` の成否）を渡して呼ぶだけにする（IMP-197）。
+- **`kind` を名前に入れる前に、必ず `ValidKind` で確かめる**（境界で受け取った文字列をそのままファイル名に入れない。IMP-300）。偽なら `desktop` が `png-invalid` にする（IMP-197）。
+
+## 11.12 App と session（IMP-190 系）
 
 `App`（`desktop/app.go`）は Wails にバインドされる唯一の型であり、**`main.go` と `desktop` パッケージ（IMP-011）が Wails に依存する。** **判断を伴うロジックは `internal/session` / `internal/document` に置き、`desktop` からは呼ぶだけにする**（IMP-012）。
 
@@ -2094,6 +2456,11 @@ type App struct {
 
     // historySeq は history:changed（IMP-323）の版。送るたびに 1 増やす（4.75.0）
     historySeq uint64
+
+    // docSeq は表示している文書の版（4.116.0）。文書が切り替わるたびに 1 増やし（同じ文書の再描画では変えない）、
+    // 状態画面へ移ったときも増やす（IMP-192）。DocumentDTO.DocSeq に載せる（IMP-302）。
+    // 図の PNG 保存の途中に文書が切り替わったら取りやめるためにだけ使う（FR-123, IMP-197）
+    docSeq uint64
 
     // editBoxOpen は、フロントエンドで編集欄（セル・コードブロック）が開いているか（SetEditBoxOpen。4.75.0）。
     // ドロップを拒むためにだけ使う（FR-140, IMP-313）。書き込みの判断には使わない（IMP-109 が正）
@@ -2313,6 +2680,17 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 | それ以外（別のファイル、直前が状態画面や未表示だった） | 偽 |
 
 - **直前が状態画面なら、同じファイルでも偽とする。** 状態画面へ移った時点で文書の切り替えが起きており（DSP-352, IMP-109 の `Left`）、引き継ぐ状態が残っていない。`current` は前の文書のまま残っているため、`current` だけを見ると真になってしまう。
+
+**文書の版 `docSeq`**（IMP-190。4.116.0）もこの処理の中で決める。
+
+| 結果 | `docSeq` |
+| --- | --- |
+| 読み込みに成功し、`SameDocument` が偽 | 1 増やす |
+| 読み込みに成功し、`SameDocument` が真（開き直し・再読み込み・更新検知・書き込みの後の読み直し） | 変えない |
+| 状態画面を出した | 1 増やす（画面の対象が変わる。**同じファイルの再描画で状態画面へ移ったときも増やす**——図の PNG 保存はそこで取りやめる。FR-123。4.116.0） |
+| 表示を変えない失敗 | 変えない |
+
+- `DocumentDTO.DocSeq`（IMP-302）に載せる。**`RefKey` で代えない**——`RefKey` は同じ文書の再描画でも変わるが、図の PNG 保存は同じ文書の再描画では続け、文書の切り替えでは取りやめる（FR-123, IMP-197）。
 
 **同意の引き継ぎ**（FR-016）
 
@@ -2579,7 +2957,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | メソッド（IMP-310） | 検査（`filetree.Check` の `want`） | 通ったら | 戻り値 |
 | --- | --- | --- | --- |
 | `OpenFromTree(path)` | `WantOpenable` | `open(openFromTree)`（IMP-192） | `OpenResultDTO` |
-| `ReadDir(path)` | `WantDir`。ツリールートそのものも可。**`path` が空文字ならツリールートを読む**（検査の前に `App.treeRoot` に置き換える。ツリールートが未確定なら空の一覧。IMP-310） | `filetree.ReadDir(path, show)` | `([]TreeNodeDTO, error)` |
+| `ReadDir(path)` | `WantDir`。ツリールートそのものも可。**`path` が空文字ならツリールートを読む**（検査の前に `App.treeRoot` に置き換える。ツリールートが未確定なら空の一覧。IMP-310） | `filetree.ReadDir(path, show, sort)` | `([]TreeNodeDTO, error)` |
 | `ListEditorsForTree(path)` | `WantText` | `editorTarget` に控え、`ListEditors` と同じ一覧を返す | `EditorListDTO` |
 | `OpenInFileManager(path)` | `WantDir`。ツリールートそのものも可 | `opener.OpenDir(path)`（IMP-173） | `TreeActionDTO` |
 | `OpenContainingFolder(path)` | `WantOpenable` | `opener.OpenDir(filepath.Dir(path))` | `TreeActionDTO` |
@@ -2604,9 +2982,45 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
   - **`tree:root-changed` は送らない。** 呼び出したフロントエンドが戻り値で更新する（AR-061）。
   - ツリールートは保存しない（NFR-042）。
 - **`ListEditorsForTree` は、`ListEditors`（IMP-310）と同じ一覧に、開くファイルの名前（`EditorListDTO.FileName`。IMP-309）を載せて返す。** `OpenInEditor` は `editorTarget` を開く（IMP-171）。**エディタで開くのは文字のファイルだけ**であり（`WantText`。FR-036）、画像はここで拒まれる。
+- **並び順も `App.cfg` から作って渡す**（`treeSort()`。`TreeSortKey` と `TreeSortDesc` から `filetree.Sort` を作る。FR-038。4.116.0）。`treeShow()` と同じく、**フロントエンドから並び順を引数で受け取らない**。並べ替えの枚で変えた値は設定（`UpdateConfig`。IMP-303）として届いてすぐ `App.cfg` に写り、その後の `ReadDir` から効く（フロントエンドは `saveConfig` の応答を待ってから読み直す。IMP-272）。
+- **`ReadDir` の戻り値（`TreeNodeDTO`。IMP-304）に、項目の作成日時と更新日時（IMP-130）が載る**（4.116.0。項目のツールチップ。UI-034）。
 - 各メソッドの入口で `recover` する（IMP-022）。`OpenFromTree` で回復したパニックは IMP-310 の文書を開くメソッドと同じに扱い、`ListEditorsForTree` はエディタのメソッドと同じく `editor-failed` とし、その他は通知しない（何もしなかったものとする）。**ただし `ReadDir` は Go の `error` を返す（IMP-308）ため、回復したパニックも `error` として返す**——フロントエンドはステータスに出して展開しない（空の一覧で展開すると、中身の無いディレクトリに見える。4.89.0。利用者の判断。v1.1.0 からの振る舞い）。
 
-## 11.12 要求一覧
+### IMP-197: 図の PNG 保存の処理 **MUST**
+
+FR-123 / NFR-030 / NFR-031 / NFR-033 / NFR-042 を実装する（4.116.0）。配置は `desktop/png.go`。**判断は `internal/pngsave`（IMP-185, IMP-186。名前・確かめ・書き込み方の `Plan`）・`internal/document`（IMP-107）・`internal/session`（`SameFile`。IMP-191）にあり、ここはファイルシステムの問い合わせ（`os.Lstat`）と呼び出しと Wails の保存ダイアログだけにする**（IMP-012, UT-002。`desktop` で組み合わせるのは利用者の判断）。
+
+```go
+// SaveDiagramPNG は、フロントエンドが作った図の PNG を、OS の保存ダイアログで選んだ場所へ保存する（FR-123）。
+// docSeq は画像を作った文書の版（DocumentDTO.DocSeq）、kind は "mermaid" / "plantuml"、
+// number は目印の番号（0 起点）、data は PNG の base64（data: の接頭辞なし）。
+// **保存先のパスを受け取らず、返さない**（返すのはベース名だけ）。
+func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string) SavePNGResultDTO
+```
+
+| # | 処理 | 結果 |
+| --- | --- | --- |
+| 1 | `mu` の下で、`docSeq` が `App.docSeq` と同じで、`showing` が真であることを確かめる | 違えば `Canceled`（知らせない） |
+| 2 | `pngsave.ValidKind(kind)` と `number >= 0` を確かめる | だめなら `png-invalid` |
+| 3 | **`len(data)` が `pngsave.MaxBase64Len`（IMP-185）以下であることを確かめてから**、base64（`StdEncoding`）として復号し、`pngsave.Check`（IMP-185） | 長すぎる・だめなら `png-invalid`（復号の前に長さで止め、復号に使うメモリを縛る。NFR-020） |
+| 4 | `mu` の下で、**1 と同じことをもう一度確かめ**（2・3 は `mu` の外で行い、その間に文書が切り替わりうる）、`target` を控え、そのディレクトリ（初めのディレクトリ）と `pngsave.DefaultName(filepath.Base(target), kind, number, current の種類が Mermaid ファイル)`（初めのファイル名。IMP-186）を決める | 違えば `Canceled`（切り替わった後の文書のディレクトリと名前でダイアログを出さない） |
+| 5 | `png:dialog`（IMP-320）を送ってから、`runtime.SaveFileDialog` を呼ぶ（`DefaultDirectory`・`DefaultFilename`・`Filters` は PNG の 1 つだけ（`*.png`）・`CanCreateDirectories` は真）。**初めのディレクトリが無ければ（消された）`DefaultDirectory` を空にする**——Wails v2.15.0 の `runtime.SaveFileDialog` は、無いディレクトリを渡すとダイアログを出さずにエラーを返す | エラーは `png-failed`、空文字（取り消し）は `Canceled` |
+| 6 | `mu` の下で、1 と同じことをもう一度確かめる | 違えば `Canceled`。**書かない**（初めの名前とディレクトリが、切り替わる前の文書のものだったため。FR-123） |
+| 7 | `pngsave.EnsureExt(path)`（IMP-186）で `.png` を足したか（`added`）を得る | — |
+| 8 | `session.SameFile(path, 4 で控えた target)` | 真なら `png-same-file`（表示中の文書そのものへは保存しない。FR-123） |
+| 9 | `os.Lstat(path)` で何かあるか（`exists`）を得て、**`pngsave.Plan(added, exists)`（IMP-186）に書き込み方を決めさせる**。`ActionReplace` なら `document.Replace(path, png)`、`ActionCreate` なら `document.Create(path, png)`（IMP-107） | `pngsave.ErrExists`（足した名前が既にある。保存ダイアログの上書きの確認を通っていない。FR-123）と `document.ErrExists` は `png-exists`、`document.ErrPermission` は `png-permission`、それ以外は `png-failed` |
+| 10 | 成功 | `Saved` と `Name`（`filepath.Base(path)`） |
+
+- **`ioMu` を取らない**（表示中の文書の読み書きではない）。`mu` は 1・4・6 で短く取るだけで（読むのは `docSeq`・`showing`・`target`・表示中の文書の種類。設定は読まない）、**保存ダイアログを出している間と書き込みの間は持たない**（ダイアログは利用者が閉じるまで戻らない。IMP-024）。
+- **`docSeq`（IMP-190, IMP-192）で比べ、`RefKey` では比べない**——`RefKey` は同じ文書の再描画でも変わるが、FR-123 は同じ文書の再描画では保存を続ける（作り始めた画像のまま）。**保存の途中に文書が切り替われば取りやめる**（1・4・6。知らせを出さない）。**同じ文書の再描画で状態画面へ移ったときも取りやめる**——状態画面へ移ると `docSeq` が増え（IMP-192）、`showing` も偽になる（FR-123。4.116.0。利用者の判断）。画像を作っている間の切り替えはフロントエンドもやめる（IMP-254）が、base64 を渡す間にも切り替わりうるため、Go 側で比べる（大きな図は渡すのに数秒かかる。実現性検討の 5.7）。
+- **保存は 1 つずつ**——フロントエンドは保存の途中、すべての図の保存のボタンを押せなくする（FR-123, IMP-254）。Go 側は重なりを錠で拒まない。**ほかのダイアログと重なって出ても**（`Preparing the PNG...` の間に `Ctrl+O` でファイル選択ダイアログを開くなど。Wails はダイアログを UI スレッドに積む）、**閉じた後の `docSeq` の確かめ（6）で、切り替わった文書のための保存は書き込まずに止まる**（4.116.0 の独立したレビューで、「保存ダイアログはウィンドウに 1 つしか出ない」という確かめていない前提を外した。Claude の案）。
+- **上書きの確認は OS の保存ダイアログに任せる**（Windows も GTK も、既にあるファイルを選ぶと確かめる。実現性検討の付録 A.5。GTK の確認は試作で利用者が実機で確かめた。Windows は rc の手動テストで見る）。**Windows のダイアログはフィルターの拡張子を既定の拡張子として名前に足し、足した名前でも確かめるが、GTK は足さない**（Wails v2.15.0）。7 で足した名前は確認を通っていない（FR-123。9 の `Plan` が `pngsave.ErrExists` を返す）。
+- 既にあるファイルを置き換えるときは `Replace`（IMP-107）の規則による——**読み取り専用は置き換えない**、**シンボリックリンクはリンク先の実体を置き換える**、**権限は元のまま**。新しいファイルは `Create`（IMP-107）で作り、**権限は `0666` から umask を引いたもの**とする（Linux。FR-123）。どちらも一時ファイルを残さない（NFR-031）。
+- **保存先のパスをディスクに書かず、ログにも出さない**（NFR-042。`applog` にも書かない）。設定に残すのは倍率と背景だけで、フロントエンドが枚で選んだその場で `UpdateConfig` で送る（IMP-150, UI-110）。**OS の保存ダイアログが自分で記録する履歴（Windows のレジストリの `ComDlg32` の、アプリごとに最後に使ったディレクトリなど）は NFR-033 / NFR-042 の例外**であり、止める手段は無い（Wails v2.15.0。FR-123）。
+- 入口で `recover` する（IMP-022）。回復したパニックは `png-failed` とする（IMP-310, IMP-315）。
+- 戻り値は `SavePNGResultDTO`（IMP-318）、エラーの種類と文言は IMP-315、呼び出しの流れは IMP-333。
+
+## 11.13 要求一覧
 
 | ID | 概要 | 必須度 |
 | --- | --- | --- |
@@ -2617,7 +3031,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | IMP-104 | 行数の算出 | MUST |
 | IMP-105 | 拡張子と種類の判定（`internal/mdfile`） | MUST |
 | IMP-106 | 書き換え位置の対応 | MUST |
-| IMP-107 | 置き換えによる書き込み | MUST |
+| IMP-107 | 置き換えによる書き込みと新しいファイルの作成 | MUST |
 | IMP-108 | 取り消し履歴 | MUST |
 | IMP-109 | 編集モードの判断 | MUST |
 | IMP-110 | renderer 型定義 | MUST |
@@ -2635,15 +3049,19 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | IMP-122 | コードブロックと図の書き換え | MUST |
 | IMP-123 | 見える文字の対応付け | MUST |
 | IMP-124 | 修飾の書き込み | MUST |
+| IMP-125 | Front Matter の表と原文 | MUST |
 | IMP-126 | PlantUML ファイルの変換 | MUST |
 | IMP-127 | Mermaid ファイルの変換 | MUST |
 | IMP-128 | 画像ファイルの変換 | MUST |
+| IMP-129 | 行番号の目印 | MUST |
 | IMP-130 | filetree 型定義 | MUST |
 | IMP-131 | 読み込み | MUST |
 | IMP-132 | フィルタ規則 | MUST |
 | IMP-133 | 空ディレクトリの判定 | SHOULD |
 | IMP-134 | 表示する種類 | MUST |
 | IMP-135 | ツリーの操作の検査 | MUST |
+| IMP-136 | ツリーの日時の取得 | MUST |
+| IMP-137 | ツリーの並び順 | MUST |
 | IMP-140 | watcher 型定義とライフサイクル | MUST |
 | IMP-141 | 監視方式 | MUST |
 | IMP-142 | デバウンス | MUST |
@@ -2661,6 +3079,8 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | IMP-175 | OS のテーマ設定の取得 | MUST |
 | IMP-180 | バージョン情報 | MUST |
 | IMP-181 | 同梱資産の情報 | MUST |
+| IMP-185 | PNG の確かめ（`internal/pngsave`） | MUST |
+| IMP-186 | 保存の名前と書き込み方（`internal/pngsave`） | MUST |
 | IMP-190 | App が保持する状態 | MUST |
 | IMP-191 | 表示履歴 | MUST |
 | IMP-192 | 文書を開く共通処理 | MUST |
@@ -2668,3 +3088,4 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | IMP-194 | 終了処理 | MUST |
 | IMP-195 | 編集モードの処理 | MUST |
 | IMP-196 | ファイルツリーの操作 | MUST |
+| IMP-197 | 図の PNG 保存の処理 | MUST |
