@@ -264,11 +264,12 @@ sequenceDiagram
 
 - **Markdown から HTML への変換をフロントエンドで行ってはならない。** JavaScript の Markdown パーサを埋め込むと、サイズ・メモリ・変換速度のいずれにも不利となるため。
 - **シンタックスハイライトも Go 側で行う。** ブラウザ用ハイライトライブラリは埋め込まない。
-- サニタイズと、その後の走査（生 HTML の `id` への接頭辞の付与、`type` の無い `input` の除去、許可した文字色の `style` のクラスへの置き換え、生 HTML の `img` の `src` の書き換え。IMP-116, IMP-118, AR-053）を変換パイプラインの最後段に固定で組み込み、迂回できる経路を設けない。**後処理は要素と属性を増やさない**——増やすとサニタイズを通った後に許可リストの外のものが入りうる。
+- サニタイズと、その後の走査（生 HTML の `id` への接頭辞の付与、`type` の無い `input` の除去、許可した文字色の `style` のクラスへの置き換え、生 HTML の `img` の `src` の書き換え。IMP-116, IMP-118, AR-053）を変換パイプラインの最後段に固定で組み込み、迂回できる経路を設けない。**後処理は要素と属性を増やさない**——増やすとサニタイズを通った後に許可リストの外のものが入りうる。**行番号の目印と Front Matter の表と原文の器（FR-028, FR-029。4.114.0）は、後処理ではなく変換の段（サニタイズの前）で Go が出し、サニタイズを通す**（許可リストに足すのは目印の属性と器に要るものだけ。具体は実装仕様。4.115.0）。
   - **例外は文字色のクラス（`md-color-<名前>`）だけとする。** サニタイズが通した `span` の `style`（値が文字色の一覧の 1 つの宣言だけのもの。MD-072）を外し、その値から 1 対 1 に決まるクラスを足す（FR-147, IMP-116）。書き手が `class` に書いた `md-color-*` は許可リストに無く落ちるため、色が付くのは許可した `style` を書いた `span` だけである（4.105.0 で実物に合わせた。IMP-116 は 4.75.0 からこの置き換えを行っていたが、本項は「増やさない」とだけ書いていた）。
   - **画像の `src` の書き換えは値を変えるだけで、属性を増やさない**（画像の記法と同じ規則。MD-072。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0）。
 - Mermaid・KaTeX・PlantUML のみ、性質上フロントエンドで実行する。
 - **編集モードの書き換え（FR-141〜FR-144）で、書き換える位置をソース上に求める処理も Go 側で行う。** フロントエンドは Markdown のソースを解析せず、「どのチェックボックスか・どのセルか」と新しい文字列だけを Go へ渡す。セルの編集欄に入れるソース（FR-142）も Go 側から受け取る。**フロントで位置を求めると、Markdown パーサをフロントに積むのと同じことになる。**
+- **Front Matter の表（FR-029, MD-073）の組み立ても Go 側で行う**（4.114.0）。フロントエンドは YAML / TOML を解析しない。**行番号（FR-028）の位置も、Go 側が構文木から求めて目印として渡す**——フロントエンドは描いた後の位置を測って番号を置くだけで、Markdown のソースの行を数えない。
 - **コードブロックと図の書き換え（FR-145）と、選んだ文字の修飾（FR-146, FR-147）も同じとする**（4.73.0）。修飾では、フロントエンドは画面の選択を「ブロックの目印・見えている文字の中の位置・そのブロックの見えている文字の全体」として送り、**それをソースの位置へ対応付けるのも、タグを差し込む位置を決めるのも、書いた結果を解き直して確かめるのも Go 側である。** フロントエンドは HTML から Markdown へ戻す変換を持たない。
 
 ### AR-032: 採用ライブラリ **SHOULD**
@@ -283,10 +284,14 @@ sequenceDiagram
 | シンタックスハイライト | `github.com/alecthomas/chroma/v2` | MIT |
 | goldmark との接続 | `github.com/yuin/goldmark-highlighting/v2` | MIT |
 | Front Matter | `github.com/yuin/goldmark-meta`（YAML）+ TOML は自前で除去 | MIT |
+| **Front Matter の表の YAML**（FR-029。4.114.0） | `gopkg.in/yaml.v3`（値の型・引用符の有無・行が分かる。goldmark-meta の `yaml.v2` では引用符の有無が分からない） | MIT と Apache-2.0 |
+| **Front Matter の表の TOML**（FR-029。4.114.0） | `github.com/BurntSushi/toml`（キーの順を保てる） | MIT |
+| **ファイルツリーの名前の比べ方**（FR-038。4.114.0） | `golang.org/x/text/collate`（表の並べ替えの `Intl.Collator` と同じ Unicode の照合） | BSD-3-Clause |
 | HTML サニタイズ | `github.com/microcosm-cc/bluemonday` | BSD-3-Clause |
 | ファイル監視 | `github.com/fsnotify/fsnotify` | BSD-3-Clause |
 | HTML のトークナイザ（サニタイズの後の走査と、生 HTML のタグの読み取り） | `golang.org/x/net/html`（IMP-116, IMP-123。4.105.0 で書き足した） | BSD-3-Clause |
 | Windows のレジストリ（OS のテーマの取得） | `golang.org/x/sys/windows/registry`（IMP-175。4.105.0 で書き足した） | BSD-3-Clause |
+| **Linux のファイルの作成日時**（`statx`。FR-038。4.114.0） | `golang.org/x/sys/unix`（すでに直接の依存である `golang.org/x/sys` の一部） | BSD-3-Clause |
 | Mermaid | `mermaid`（埋め込み JS。バージョン管理は BR-042） | MIT |
 | 数式 | `KaTeX`（埋め込み JS/CSS/フォント。バージョン管理は BR-042） | MIT |
 | PlantUML | `@plantuml/core`（埋め込み JS。バージョン管理は BR-042） | **MIT（1.2026.6 以降）** |
@@ -299,6 +304,7 @@ sequenceDiagram
 - GitHub Alerts（MD-040）および数式ノードの保護（MD-060）に相当する goldmark 拡張は、要件を満たす既存拡張がなければ自前で実装する。いずれも AST 変換で実現でき、依存の追加を避けられる。
 - **`go-webview2` は Wails 自身が WebView2 の起動に使っているものであり、直接 import しても新しいモジュールは増えない**（`go.mod` の `// indirect` が外れるだけ）。版の取得を `internal/` へ置かないのは IMP-012 の規約による。
 - 依存の追加は「サイズへの寄与」と「保守されているか」の両面で評価する。ライセンスは MIT / BSD / Apache-2.0 / EPL-2.0 等の再配布可能なものに限る（NFR-051）。
+- **4.114.0 で足した 3 つ**（`yaml.v3`・`BurntSushi/toml`・`x/text/collate`）は、実装のときに実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）と `govulncheck`（NFR-034）を確かめ、`licenses/THIRD_PARTY.md` を生成し直す（BR-040）。`yaml.v3` と `x/text` は今も `go.mod` か `go.sum` に載っているが、実行ファイルには入っていない。
 
 > [!WARNING]
 > **`@plantuml/core` は 1.2026.5 以前が GPL-3.0-or-later である。** MIT になったのは **1.2026.6 から**であり、NFR-051 は GPL 系の同梱を禁じている。**版を下げると即座に違反する。** 資産は BR-043 で自動更新されるため、取得した版のライセンスを確かめる手順を BR-043 に定めている。
