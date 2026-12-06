@@ -12,7 +12,10 @@ import (
 // span.line-mark・div.front-matter の要素（中身ごと）を取り除いた HTML を返す（UT-230 のケース 19）。
 //
 // **取り除くのは要素と属性だけとし、取り除いた要素の後ろの空白と改行の違いは比べない**（4.120.0）——
-// 取り除いた要素の直後の文字の先頭の空白は落とす。
+// 取り除いた要素の直後の文字の先頭の空白は落とす。**空白と改行だけの文字は、どちらの側でも落とす**
+// （P40 の T40-8。サニタイズで中身ごと消える生 HTML（`<script>…</script>`）の前に目印を置くと、その後ろに
+// 残る改行が目印の直後の文字になり、鍵ありの側でだけ削られて、鍵なしの側と食い違った。比べ方を両方の側で
+// 同じにした。期待（目印を付けても構文木の形が変わらない）は変えていない）。
 func stripMarkers(t *testing.T, s string) string {
 	t.Helper()
 
@@ -69,6 +72,10 @@ func stripMarkers(t *testing.T, s string) string {
 				}
 			}
 			tok.Attr = attrs
+		}
+
+		if tt == html.TextToken && strings.TrimSpace(tok.Data) == "" {
+			continue // 空白と改行だけの文字は、どちらの側でも比べない（trimNext はそのまま次へ持ち越す）
 		}
 
 		out := tok.String()

@@ -162,19 +162,25 @@ func TestRender_Highlight(t *testing.T) {
 		in          string
 		contains    []string
 		notContains []string
+		// noTokens は chroma のトークンの span が無いこと（ハイライトしていない）を見る。行を包む
+		// span.line / span.cl（UT-206 のケース 7・8。4.116.0）は除いて見る（P40 の T40-8 で、`<span` が
+		// 1 つも無いことを見ていた確かめを、行を包むことと両立する形に直した）。
+		noTokens bool
 	}{
 		// UT-208 ケース 4: 未登録の言語（境界値を先に。UT-013）
 		{
 			name:        "未登録の言語はハイライトしない",
 			in:          "```nosuchlang\nfunc main() {}\n```",
 			contains:    []string{"func main() {}"},
-			notContains: []string{"chroma", "<span"},
+			notContains: []string{"chroma"},
+			noTokens:    true,
 		},
 		{
 			name:        "言語指定なしはハイライトしない",
 			in:          "```\nfunc main() {}\n```",
 			contains:    []string{"func main() {}"},
-			notContains: []string{"chroma", "<span"},
+			notContains: []string{"chroma"},
+			noTokens:    true,
 		},
 
 		// UT-208 ケース 1: クラスによるハイライト
@@ -209,6 +215,12 @@ func TestRender_Highlight(t *testing.T) {
 			for _, ng := range tt.notContains {
 				if strings.Contains(got, ng) {
 					t.Errorf("出力に %q が含まれている\n出力: %s", ng, got)
+				}
+			}
+			if tt.noTokens {
+				rest := strings.NewReplacer(`<span class="line"><span class="cl">`, "", "</span></span>", "").Replace(got)
+				if strings.Contains(rest, "<span") {
+					t.Errorf("行を包む span のほかに span がある（ハイライトされている）\n出力: %s", got)
 				}
 			}
 

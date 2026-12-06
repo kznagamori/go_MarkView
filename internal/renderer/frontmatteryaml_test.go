@@ -81,6 +81,26 @@ func TestRender_FrontMatterYAML(t *testing.T) {
 		}
 	})
 
+	// ケース 18: yaml.v3 は U+2028（LS）・U+2029（PS）・U+0085（NEL）も改行と数えるが、行番号は LF だけを
+	// 数える（IMP-125, IMP-129。4.123.0。P40 の独立したレビュー）。yaml.v3 の行をそのまま使う実装は 4 を付ける。
+	for _, tt := range []struct{ name, sep string }{
+		{"LS", "\u2028"}, {"PS", "\u2029"}, {"NEL", "\u0085"},
+	} {
+		t.Run("18 引用符の値の中の"+tt.name, func(t *testing.T) {
+			res, table := fmTopTable(t, yamlFM("a: \"x"+tt.sep+"y\"\nb: 2"))
+			if got := topRowLines(table); !reflect.DeepEqual(got, []int{2, 3}) {
+				t.Errorf("行の data-line = %v, want [2 3]（b は 3 行目）\n出力: %s", got, res.HTML)
+			}
+		})
+	}
+	// ケース 18: 引用符の無い値の中の LS は読めない。行はファイルの 2 行目（yaml.v3 の行のままなら 3）。
+	t.Run("18 引用符の無い値の中のLS", func(t *testing.T) {
+		res, v := fmUnreadable(t, yamlFM("a: x\u2028y\nb: 2"))
+		if v != "2" {
+			t.Errorf("data-error = %q, want \"2\"\n出力: %s", v, res.HTML)
+		}
+	})
+
 	// 値の書き方（ケース 9〜13）。
 	for _, tt := range []struct {
 		name, body string

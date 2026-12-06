@@ -117,6 +117,34 @@ func TestRender_FrontMatterTOML(t *testing.T) {
 		}
 	})
 
+	// ケース 14: 一番外のキーが 100,000 個。打ち切り時間の中で終わり、読めない（セルが 10,000 を超える）。
+	// キーごとに Parser.Shape で行を求める実装（Shape は毎回入力の先頭から改行を数える）と、先に toml.Unmarshal で
+	// 確かめる実装（キーの数のおよそ 2 乗）は終わらない
+	// （50,000 個でそれぞれ 28 秒・4.2 秒。IMP-125。4.123.0。P40 の独立したレビューとその確かめ）。
+	t.Run("14 キー100000個", func(t *testing.T) {
+		var b strings.Builder
+		for i := 1; i <= 100000; i++ {
+			b.WriteString("k" + strconv.Itoa(i) + " = 1\n")
+		}
+		var (
+			res Result
+			err error
+		)
+		withinLimit(t, func() {
+			res, err = New().Render([]byte(tomlFM(strings.TrimSuffix(b.String(), "\n"))), Options{RefKey: testRefKey})
+		})
+		if err != nil {
+			t.Fatalf("Render がエラーを返した: %v", err)
+		}
+		fms := domByClass(parseDOM(t, res.HTML), "div", "front-matter")
+		if len(fms) != 1 {
+			t.Fatalf("div.front-matter が %d 個, want 1", len(fms))
+		}
+		if v, ok := domAttr(fms[0], "data-error"); !ok || v != "" {
+			t.Errorf("data-error = %q（有無 %v）, want 空文字\n出力: %.500s", v, ok, res.HTML)
+		}
+	})
+
 	// ケース 13: 値の無い式。行は toml.Unmarshal の誤りから取る（UT-227 のケース 9）。
 	t.Run("13 値の無い式", func(t *testing.T) {
 		res, v := fmUnreadable(t, tomlFM("a = "))
