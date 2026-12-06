@@ -87,7 +87,7 @@ func (b *metaParser) Close(node gast.Node, reader text.Reader, pc parser.Context
 | 問い | 答え |
 | --- | --- |
 | (b)(c)(d) も直すか（(a) は FR-029 のために直す） | **直す** |
-| 直し方 | **前処理が YAML の Front Matter も取り除き（TOML と同じ）、goldmark-meta を外す**。表は `yaml.v3` だけで読む |
+| 直し方 | **前処理が YAML の Front Matter も取り除き（TOML と同じ）、goldmark-meta を外す**。表は `yaml.v3` だけで読む（4.122.0 で、モジュールを `gopkg.in/yaml.v3` から保守の移った `go.yaml.in/yaml/v3` に替えた。API は同じ） |
 
 ### 5.2 直し方（仕様 4.116.0。コードは v1.2.0 の次の rc の実装で直す）
 

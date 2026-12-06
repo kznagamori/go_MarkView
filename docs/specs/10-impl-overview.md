@@ -27,7 +27,7 @@
 | フレームワーク | Wails v2 系 | AR-001 |
 | フロントエンド | 素の HTML / CSS / JavaScript（ES2020 相当）。ビルド工程なし | AR-050 |
 | Node.js | 使用しない。`wails.json` の `frontend:build` は空文字列とする | BR-001 |
-| **4.116.0 で直接の依存に足すもの・外すもの** | **足す**: `gopkg.in/yaml.v3`（Front Matter の表。値の型・引用符の有無・行が分かる。IMP-125）・`github.com/pelletier/go-toml/v2`（TOML の Front Matter の表。`unstable` の構文解析で、値の書かれた形とキーの位置が分かる。IMP-125。利用者の判断）・`golang.org/x/text`（`collate` と `language`。ツリーの名前の比べ方。IMP-137）。いずれも AR-032 の表のとおり。**`golang.org/x/sys` は既に直接の依存であり、Linux の作成日時に使う `unix.Statx`（IMP-136）は同じモジュールにあるため、依存は増えない。** **外す**: `github.com/yuin/goldmark-meta`（Front Matter は前処理で除く。IMP-111, IMP-125。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）と、それだけが使っていた `gopkg.in/yaml.v2`（`go mod graph` で、`yaml.v2` を求めるのは goldmark-meta だけであることを確かめた。4.116.0）。**go-toml/v2 の `unstable` パッケージは互換を約束しないため、`go.mod` で版を固定し（自動で上げない）、上げたら組み立てと単体テストで気づく**。版は実装の初めに決める。足し外ししたら `go mod tidy` の後に `licenses/THIRD_PARTY.md` を生成し直し（BR-040。goldmark-meta と yaml.v2 の行が消え、yaml.v3・go-toml/v2・x/text の行が増える）、`govulncheck`（NFR-034）と実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）を確かめる | AR-032, BR-040, NFR-021, NFR-034 |
+| **4.116.0 で直接の依存に足すもの・外すもの** | **足す**: `go.yaml.in/yaml/v3`（Front Matter の表。値の型・引用符の有無・行が分かる。IMP-125。**4.122.0 で `gopkg.in/yaml.v3` から替えた**——2025-04 に作者がアーカイブし、保守は YAML の団体のフォーク `go.yaml.in/yaml/v3` へ移った。API は同じで、v3 の系統はセキュリティの直しだけを出す。利用者の判断）・`github.com/pelletier/go-toml/v2`（TOML の Front Matter の表。`unstable` の構文解析で、値の書かれた形とキーの位置が分かる。IMP-125。利用者の判断）・`golang.org/x/text`（`collate` と `language`。ツリーの名前の比べ方。IMP-137）。いずれも AR-032 の表のとおり。**`golang.org/x/sys` は既に直接の依存であり、Linux の作成日時に使う `unix.Statx`（IMP-136）は同じモジュールにあるため、依存は増えない。** **外す**: `github.com/yuin/goldmark-meta`（Front Matter は前処理で除く。IMP-111, IMP-125。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）と、それだけが使っていた `gopkg.in/yaml.v2`（`go mod graph` で、`yaml.v2` を求めるのは goldmark-meta だけであることを確かめた。4.116.0）。**go-toml/v2 の `unstable` パッケージは互換を約束しないため、`go.mod` で版を固定し（自動で上げない）、上げたら組み立てと単体テストで気づく**。版は実装の初めに決める（**4.122.0 で決めた: `go.yaml.in/yaml/v3 v3.0.6`・`github.com/pelletier/go-toml/v2 v2.4.3`・`golang.org/x/text v0.44.0`**。どれもその時点の最新の安定版で、ライセンスは MIT と Apache-2.0・MIT・BSD-3-Clause）。足し外ししたら `go mod tidy` の後に `licenses/THIRD_PARTY.md` を生成し直し（BR-040。goldmark-meta と yaml.v2 の行が消え、`go.yaml.in/yaml/v3`・go-toml/v2・x/text の行が増える）、`govulncheck`（NFR-034）と実行ファイルの大きさ（NFR-021。照合の表は大きくなりうる）を確かめる | AR-032, BR-040, NFR-021, NFR-034 |
 
 ### IMP-011: ディレクトリ構成 **MUST**
 
@@ -119,7 +119,7 @@ go_MarkView/
 │   │   ├── mermaidfile.go      Mermaid ファイルの変換（IMP-127）
 │   │   ├── imagefile.go        画像ファイルの変換（IMP-128）
 │   │   ├── frontmatter.go      Front Matter の区間・器と原文の組み立て（IMP-125。4.116.0）
-│   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（yaml.v3。IMP-125。4.116.0）
+│   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）

@@ -96,7 +96,7 @@ UI-025 のアイコンを実行ファイルとウィンドウに反映させる�
 
 - 実行ファイルに埋め込む OSS ライセンス一覧（FR-101）は、`licenses/THIRD_PARTY.md` としてリポジトリに生成・コミットする。生成は `go run ./scripts/genlicenses` で行う。
 - Go モジュールのライセンスは自動収集する。**収集対象は `go list -deps` で main パッケージから到達するモジュールに限る。** `go.mod` の `require` をそのまま並べると、実行ファイルに入らないものまで載る。全文はモジュールキャッシュ内の `LICENSE` / `COPYING` 等から読む。
-- **`NOTICE` と `PATENTS`、および副次的なライセンスファイルも併記する。** Apache-2.0 は `NOTICE` の再頒布を求めており（`gopkg.in/yaml.v3`。4.116.0 で `yaml.v2` から書き換えた——`yaml.v2` は goldmark-meta とともに依存から外れ、`yaml.v3` が `NOTICE` を持つ。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）、`golang.org/x/*` の `PATENTS` も許諾の一部である。主たる 1 つだけでは条件を満たさない。
+- **`NOTICE` と `PATENTS`、および副次的なライセンスファイルも併記する。** Apache-2.0 は `NOTICE` の再頒布を求めており（`go.yaml.in/yaml/v3`。4.116.0 で `yaml.v2` から書き換え、4.122.0 で `gopkg.in/yaml.v3` から保守の移ったフォークへ替えた——`yaml.v2` は goldmark-meta とともに依存から外れ、`go.yaml.in/yaml/v3` が `NOTICE` を持つ（v3.0.6 で確かめた）。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）、`golang.org/x/*` の `PATENTS` も許諾の一部である。主たる 1 つだけでは条件を満たさない。
 - **収集は対象プラットフォームを明示し、その和集合を採る**（Windows / Linux）。Windows だけに入るモジュール（`go-webview2`）があり、生成したホストによって内容が変わると BR-041 の検査が環境ごとに違う結果を出す。
 - 埋め込みの JavaScript / CSS / フォント資産は Go のツールで収集できないため、別に集めて同じ一覧へ統合する。**`frontend/vendor/` にあるものは、すべて `vendor.json`（BR-042）を正として読み出す。** 名称・バージョン・ライセンス種別（SPDX）・全文の位置のすべてをそこから引き、**生成スクリプトに決め打ちを持たない。** Mermaid・KaTeX・PlantUML と、`viz-global.js` が同梱する Viz.js・Graphviz・Expat は、**すべて同じ経路で一覧に載る。**
 - 生成スクリプト内に定義を持つのは、**`frontend/vendor/` に無いもの**に限る。現時点では `github-markdown-css`（`frontend/css/markdown.css` の由来）と Octicons（`frontend/icons/` と `index.html` の `<symbol>`。IMP-203）の 2 件である。

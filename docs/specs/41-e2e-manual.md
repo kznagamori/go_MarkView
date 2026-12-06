@@ -974,7 +974,7 @@ flowchart TD
 > [!IMPORTANT]
 > **確認内容 3〜6 の並びは、`scripts/gentestdata` が作る日時で決まる**（E2E-012 の `testdata/e2e/generated/sort/` の表）。**名前の順・作成日時の順・更新日時の順が、逆順も含めてどれも違うように作ってある**（4.120.0 で作る順を改めた）——基準を変えても並びが変わらなければ、変えた基準が効いていない。`scripts/gentestdata` を実行し直すと作成日時は作り直した時刻になるが、順は同じである。
 >
-> **ネットワークのドライブ・OneDrive のフォルダ・L1 の `/mnt/c` で大きなディレクトリを開く時間**（90.6.5）は、このケースでは見ない（環境に依存する）。実装の初めに測る。
+> **ネットワークのドライブ・OneDrive のフォルダ・L1 の `/mnt/c` で大きなディレクトリを開く時間**（90.6.5）は、このケースでは見ない（環境に依存する）。**実装の初めにも測らない**（4.122.0。利用者の判断。IMP-136）。
 >
 > **確認内容 12 の閾値（2 秒）は Claude の案である**（FR-038 の「目立って増やさない」。NFR-012 の 100 ms は操作の反応の目標であり、5,000 件の読み込みには当てない）。
 
@@ -1483,7 +1483,7 @@ flowchart TD
   2. 一部を選択してコピーする
   3. リポジトリ URL をクリックする
 - **確認内容**:
-  1. 主要な依存（Wails / goldmark / chroma / bluemonday / fsnotify / Mermaid / KaTeX / **PlantUML / Viz.js / Graphviz / Expat**）が含まれている。**`gopkg.in/yaml.v3`・`github.com/pelletier/go-toml/v2`・`golang.org/x/text` があり、外した `github.com/yuin/goldmark-meta` と `gopkg.in/yaml.v2` が無い**（Front Matter の表とツリーの名前の比べ方のために 4.116.0 で入れ替えた依存。AR-032, BR-040。4.120.0）
+  1. 主要な依存（Wails / goldmark / chroma / bluemonday / fsnotify / Mermaid / KaTeX / **PlantUML / Viz.js / Graphviz / Expat**）が含まれている。**`go.yaml.in/yaml/v3`・`github.com/pelletier/go-toml/v2`・`golang.org/x/text` があり、外した `github.com/yuin/goldmark-meta` と `gopkg.in/yaml.v2` が無い**（Front Matter の表とツリーの名前の比べ方のために 4.116.0 で入れ替えた依存。AR-032, BR-040。4.120.0。YAML は 4.122.0 で `gopkg.in/yaml.v3` から替えた）
   2. **Graphviz の EPL-2.0 の全文が入っている**（NFR-051, BR-040）。Viz.js と Expat の MIT 全文も入っている
   3. **Graphviz と Expat のバージョン欄が `bundled in PlantUML` になっている**（版の代わりに同梱元。BR-040, BR-042。版が分からないものを一覧から落としていないこと。4.104.0 で実物に合わせた——それまでは `—` と書いていた）
   4. 各パッケージの名称・バージョン・ライセンス種別・全文がある
