@@ -1,14 +1,17 @@
 package pngsave
 
-import "errors"
+import (
+	"errors"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
 
 // ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml"）かを返す（IMP-186）。
 // **kind を名前に入れる前に、必ずこれで確かめる**（境界で受け取った文字列をそのままファイル名に入れない。
 // IMP-300, NFR-030）。
-//
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-822 のケース 1 が赤）。
 func ValidKind(kind string) bool {
-	return false
+	return kind == "mermaid" || kind == "plantuml"
 }
 
 // DefaultName は保存ダイアログの初めのファイル名を返す（IMP-186, FR-123）。
@@ -18,17 +21,30 @@ func ValidKind(kind string) bool {
 // `<文書名>-<kind>-<number+1>.png` を返し、Mermaid ファイルでは `<文書名>.png` を返す。
 // 拡張子として除くのは最後の `.` から後ろだけとし、`.` で始まり他に `.` の無い名前は除かない。
 //
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-822 のケース 3〜6 が赤）。
+// 文書名はファイルシステムに実在する名前であり、ファイル名に使えない文字を含まないため、置き換えない。
+// kind は呼び出し側が ValidKind で確かめてから渡す（IMP-197）。
 func DefaultName(docName, kind string, number int, mermaidFile bool) string {
-	return ""
+	base := docName
+	// i が 0（`.notes`）なら除かない。-1（`README`）も除かない。
+	if i := strings.LastIndexByte(base, '.'); i > 0 {
+		base = base[:i]
+	}
+	if mermaidFile {
+		return base + ".png"
+	}
+	return base + "-" + kind + "-" + strconv.Itoa(number+1) + ".png"
 }
 
 // EnsureExt は path が .png（大文字小文字を問わない）で終わらなければ .png を足し、足したかを返す
-// （IMP-186）。**パスの最後の要素だけ**を見る。
+// （IMP-186）。**パスの最後の要素だけ**を見る（filepath.Ext は最後の区切り文字より後ろだけを見る）。
 //
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-822 のケース 7・9・10 が赤）。
+// 文書の名前（`notes.md`）を選んでも `notes.md.png` になり、**文書を PNG で上書きしない**（FR-123）。
+// 足したかを返すのは、足した名前のファイルが既にあれば保存しないため（Plan）。
 func EnsureExt(path string) (string, bool) {
-	return path, false
+	if strings.EqualFold(filepath.Ext(path), ".png") {
+		return path, false
+	}
+	return path + ".png", true
 }
 
 // Action は書き込み方（IMP-186）。
@@ -46,9 +62,16 @@ var ErrExists = errors.New("file already exists")
 // Plan は、保存ダイアログで選んだ名前に EnsureExt が .png を足したか（added）と、
 // 足した後の名前に既に何かあるか（exists。desktop が os.Lstat で調べる）から、書き込み方を決める（IMP-186）。
 //
-// 何も無ければ ActionCreate。あって、足していなければ ActionReplace。あって、足していれば ErrExists。
-//
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-823 が赤）。
+// 何も無ければ ActionCreate。あって、足していなければ ActionReplace（保存ダイアログの上書きの確認を
+// 通っている）。**あって、足していれば ErrExists**（足した名前は確認を通っていない。Linux の GTK は
+// 拡張子を足さない。FR-123）。判断を desktop に置かないのは、単体テストの対象にするため（UT-823）。
 func Plan(added, exists bool) (Action, error) {
-	return 0, nil
+	switch {
+	case !exists:
+		return ActionCreate, nil
+	case !added:
+		return ActionReplace, nil
+	default:
+		return 0, ErrExists
+	}
 }

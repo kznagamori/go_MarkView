@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 
 	"github.com/kznagamori/go_MarkView/internal/mdfile"
 )
@@ -106,12 +108,94 @@ func Replace(path string, data []byte) error {
 // 返しうるエラー: ErrExists / ErrNotFound（ディレクトリが無い）/ ErrPermission / 書き込み時のエラー
 //
 // 図の PNG 保存（FR-123）が、置き先に何も無いときに使う（何かあれば Replace。どちらを選ぶかは
-// pngsave.Plan。IMP-186, IMP-197）。一時ファイルを 0666 で作り、umask を引いた権限を残す
-// （os.CreateTemp を使わない。syscall.Umask を呼ばない）。どこで失敗しても一時ファイルを残さない。
+// pngsave.Plan。IMP-186, IMP-197）。**既にあるファイルの上書きを Create で行わない。**
 //
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-122 が赤）。
+// 処理の順序を IMP-107 の表に固定する。どこで失敗しても一時ファイルを残さない。
+//
+//  1. os.Lstat で何も無いことを確かめる（リンクも「ある」とする）
+//  2. 置き先と同じディレクトリに `.<名前>.markview-<乱数>.tmp` を O_EXCL と 0666 で作る
+//  3. 一時ファイルへ書き、Sync して閉じる
+//  4. os.Lstat でもう一度、何も無いことを確かめる
+//  5. 一時ファイルを path へリネームする
 func Create(path string, data []byte) error {
+	// 1. 何も無いことを確かめる。**Lstat で見る**——宛先の無いシンボリックリンクも「ある」とし、
+	// リンクの宛先にファイルを作らない（UT-122 ケース 3）。「存在しない」以外の理由で失敗したら
+	// （上位のディレクトリを辿れないなど）、ErrExists にせず Replace と同じ規則で分ける（ケース 10。4.120.0）。
+	if err := createAbsent(path); err != nil {
+		return err
+	}
+
+	// 2. 一時ファイルを作る。**os.CreateTemp を使わない**——0600 で作るため、名前を変えても
+	// -rw------- のまま残り、同じ PC のほかの利用者やプログラムが保存した PNG を読めない（FR-123）。
+	// 0666 で作れば umask を引いた権限（普通に作ったファイルと同じ）になる。**syscall.Umask を呼ばない**
+	// （プロセス全体の値を一瞬書き換え、他のゴルーチンが作るファイルの権限を変える）。Chmod もしない。
+	// 名前を `.` で始め（ツリーに出ない。FR-031）、置き先と同じディレクトリに置く（リネームが置き換えになる）。
+	dir := filepath.Dir(path)
+	tmp, err := createTempFile(dir, "."+filepath.Base(path)+".markview-")
+	if err != nil {
+		// ディレクトリが無い（ケース 4）は ErrNotFound、書けない（ケース 5）は ErrPermission。
+		return replaceError(path, err, ErrPermission)
+	}
+	tmpName := tmp.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			_ = os.Remove(tmpName)
+		}
+	}()
+
+	// 3. 書き、Sync して閉じる。
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("%s: cannot write: %w", path, err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("%s: cannot sync: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("%s: cannot close: %w", path, err)
+	}
+
+	// 4. 書いている間に同じ名前ができていないかを、置く直前にもう一度確かめる。
+	// 4 と 5 の間の競合は受け入れる（利用者自身のディスク上の同時の操作。IMP-107）。
+	if err := createAbsent(path); err != nil {
+		return err
+	}
+
+	// 5. 置く。
+	if err := os.Rename(tmpName, path); err != nil {
+		return replaceError(path, err, nil)
+	}
+	committed = true
 	return nil
+}
+
+// createAbsent は path に何も無ければ nil を返す（Create の手順 1 と 4。IMP-107）。
+// 何かあれば ErrExists、「存在しない」以外の理由で確かめられなければ Replace と同じ規則で分ける。
+func createAbsent(path string) error {
+	_, err := os.Lstat(path)
+	switch {
+	case err == nil:
+		return fmt.Errorf("%s: %w", path, ErrExists)
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	default:
+		return replaceError(path, err, ErrPermission)
+	}
+}
+
+// createTempFile は dir に prefix + 乱数 + ".tmp" の名前で新しいファイルを 0666 で作る（IMP-107）。
+// O_EXCL で作り、乱数の名前が既にあれば作り直す。
+func createTempFile(dir, prefix string) (*os.File, error) {
+	for try := 0; ; try++ {
+		name := filepath.Join(dir, prefix+strconv.FormatUint(rand.Uint64(), 36)+".tmp")
+		f, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o666)
+		if errors.Is(err, fs.ErrExist) && try < 100 {
+			continue
+		}
+		return f, err
+	}
 }
 
 // replaceError は Replace の途中のエラーを番兵エラーへ写す（IMP-021, IMP-107）。

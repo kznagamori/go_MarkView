@@ -8,14 +8,20 @@
 // 標準ライブラリだけを使う。
 package pngsave
 
-import "errors"
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/png" // DecodeConfig に PNG を読ませる（IMP-185）
+)
 
 // MaxSide は一辺の上限（px）。WebView が作れる画像の一辺
 // （実現性検討の試作で、W1 も WebKitGTK も 65,535 × 100 を作れた。IMP-185）。
 const MaxSide = 65535
 
 // MaxPixels は面積の上限（画素）。メモリの目標（NFR-020）に収まる大きさとする（FR-123）。
-// 値は目安。実装の初めに W1 と実機の Linux で測って決め、この定数を置き換える
+// 値は目安。実装の初めに W1 と CI のランナー（Linux）で測って決め、この定数を置き換える
 // （そのときは FR-123 の目安・手動テストの確認内容・UT-821 のケース 6・7・9 も同じ変更で直す。IMP-185）。
 const MaxPixels int64 = 1 << 26 // 67,108,864 画素（画素だけで約 256 MB）
 
@@ -40,7 +46,36 @@ var (
 // MaxSide 以下、(4) 幅 × 高さが MaxPixels 以下。(1)(2) の失敗は ErrInvalid、(3)(4) は ErrTooLarge。
 // **画素は復号しない**（大きな画像で Go 側のメモリを使わない。NFR-020）。
 //
-// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-821 が赤）。
+// 上限の値の正はこの定数である。フロントエンドも同じ上限で倍率を淡色にする（IMP-254）が、
+// **境界で受け取った値を信じず、ここでもう一度確かめる**（IMP-300）。
 func Check(data []byte) (width, height int, err error) {
-	return 0, 0, nil
+	// (1) 署名。DecodeConfig は登録した形式を署名で選ぶため、ここで png 以外を先に落とす。
+	if !bytes.HasPrefix(data, pngSignature) {
+		return 0, 0, ErrInvalid
+	}
+
+	// (2) IHDR を読む。**image.Decode を使わない**——画素まで復号し、上限ちょうどの画像で
+	// 約 256 MB を Go 側で使う（UT-821 ケース 8）。DecodeConfig は IHDR とその CRC だけを読む。
+	// 幅か高さが 0 の IHDR は image/png がここで誤りにする（ケース 10）。
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return 0, 0, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if format != "png" {
+		return 0, 0, ErrInvalid
+	}
+
+	// (3) 一辺と (4) 面積。**どちらも比べる**——一辺だけでは、どちらの辺も上限の内で面積が
+	// 超える画像（65,535 × 1,025）を通す（ケース 6）。上限ちょうどは受け付ける（ケース 7）。
+	w, h := cfg.Width, cfg.Height
+	if w > MaxSide || h > MaxSide {
+		return 0, 0, fmt.Errorf("%w: %d x %d", ErrTooLarge, w, h)
+	}
+	if int64(w)*int64(h) > MaxPixels {
+		return 0, 0, fmt.Errorf("%w: %d x %d", ErrTooLarge, w, h)
+	}
+	return w, h, nil
 }
+
+// pngSignature は PNG の先頭 8 バイト（IMP-185）。
+var pngSignature = []byte("\x89PNG\r\n\x1a\n")
