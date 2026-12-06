@@ -96,7 +96,7 @@ func (b *metaParser) Close(node gast.Node, reader text.Reader, pc parser.Context
 | goldmark の構成（IMP-111） | `meta.Meta`（goldmark-meta）を外す |
 | `go.mod` | `github.com/yuin/goldmark-meta` を外す。**goldmark-meta だけが使っていた `gopkg.in/yaml.v2` も外れる**（`go mod graph` で確かめた。2026-12-06）。`licenses/THIRD_PARTY.md` を生成し直す（BR-040） |
 | 仕様 | MD-073（区切りの規則と、読めなくても本文に出さないこと）、AR-030 の注記（変換の流れの図とその下の段落）・AR-032（依存の表）、BR-040 の `NOTICE` の例（`yaml.v2` → `yaml.v3`）、IMP-010 / IMP-011 / IMP-111 / IMP-121 / IMP-125 / IMP-129 |
-| 単体テスト・E2E | **テストの仕様の段階で決める**（UT-211 にケースを足す（1 章の (a)〜(d)）見込み。UT-211 のケース 5 と UT-218 のケース 7 の説明（前処理が先頭に空行を足す）も直す） |
+| 単体テスト・E2E | **仕様 4.118.0 で単体テストを、4.119.0 で E2E を書いた**——UT-211 を「Front Matter の区間」に書き直し、1 章の (a)〜(d) をケース 10・2・11・12 にした。UT-218 のケース 7 の説明を直し（前処理は空行を足さない。期待の位置は変わらない）、ケース 18 を足した。手動テストは E2E-414（読めないときと区切りの規則） |
 
 ### 5.3 確かめ方
 
