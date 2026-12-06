@@ -41,7 +41,7 @@ const (
 // 同じ理由で、表示していたファイルのパス・ツリールート・履歴・検索語も持たない
 // （NFR-042）。
 //
-// Editor だけ性格が異なる。**他の 7 項目は「表示の快適性に関わる値」だが、
+// Editor だけ性格が異なる。**他の項目は「表示の快適性に関わる値」だが、
 // これは「起動されるプログラム」である**（NFR-035）。絶対パス以外を保持
 // しないことを Normalize で保証する（IMP-153, UI-116）。
 type Config struct {
@@ -64,8 +64,8 @@ type Config struct {
 	TreeShowDiagrams bool `json:"treeShowDiagrams"` // 既定 true
 	TreeShowImages   bool `json:"treeShowImages"`   // 既定 false
 
-	// TODO(v1.2.0): 4.116.0 の 6 項目は宣言だけのスタブである。Default() の既定値と Normalize の丸め
-	// （IMP-151, IMP-153）は実装で書く（UT-502 のケース 8、UT-504 のケース 15〜20 が赤）。
+	// 4.116.0 の 6 項目。`v1.2.0-rc.4` までの設定ファイルには無く、Default() を初期値として読むため
+	// 既定値で始まる（IMP-151, UI-113）。真偽値の 3 つは Normalize の対象にしない（IMP-153）。
 
 	// 行番号と Front Matter の見せ方（FR-028, FR-029。IMP-150。4.116.0）
 	LineNumbers bool   `json:"lineNumbers"` // 既定 false
@@ -99,6 +99,19 @@ func Default() Config {
 		// ツリーのフィルター（FR-037）。図は表示し、画像は表示しない
 		TreeShowDiagrams: true,
 		TreeShowImages:   false,
+
+		// 行番号は出さず、Front Matter は隠す（FR-028, FR-029）
+		LineNumbers: false,
+		FrontMatter: "hidden",
+
+		// 図の PNG は 2 倍で背景を塗る（FR-123）
+		PNGScale:       2,
+		PNGTransparent: false,
+
+		// ツリーは名前の昇順（FR-038）。値は filetree.SortName と同じ文字列（IMP-137）。config は
+		// filetree を参照できない（IMP-012）ため、文字列で書く
+		TreeSortKey:  "name",
+		TreeSortDesc: false,
 	}
 }
 
@@ -181,6 +194,22 @@ func (c *Config) Normalize() {
 	}
 	if c.WindowHeight < MinWindowH {
 		c.WindowHeight = d.WindowHeight
+	}
+
+	// 4.116.0 の項目（IMP-153）。一覧に無い文字列と範囲外の倍率は既定値へ戻す。
+	// **倍率を最寄りの 1 や 4 へ切り詰めない**（上と同じ理由）。
+	switch c.FrontMatter {
+	case "hidden", "table", "source":
+	default:
+		c.FrontMatter = d.FrontMatter
+	}
+	switch c.TreeSortKey {
+	case "name", "created", "modified":
+	default:
+		c.TreeSortKey = d.TreeSortKey
+	}
+	if c.PNGScale < 1 || c.PNGScale > 4 {
+		c.PNGScale = d.PNGScale
 	}
 
 	// Editor だけは「起動されるプログラム」であり、丸める理由が他と異なる
