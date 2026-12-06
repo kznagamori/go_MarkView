@@ -84,7 +84,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（93 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（96 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -125,11 +125,14 @@ var smokeTextLayout = []string{
 	originGFM, originGFM, originGFM, originNoKey,
 	// 82〜90: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 91・92: 脚注（li は gfm-none、中の p は gfm）
+	// 91〜93: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
+	// IMP-266。4.125.0）
+	originGFM, originGFM, originGFM,
+	// 94・95: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（130 個。4.118.0。UT-815 のケース 26〜28）。
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（135 個。4.118.0。UT-815 のケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
 // **IMP-129 の表を testdata/smoke.md に当てて人が数えた**（v1.2.0-rc.4 までの実装は data-line を出さないため、
@@ -186,6 +189,8 @@ var smokeLineLayout = []string{
 	originWrongKey,
 	// 120〜128: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 129: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 129〜133: 詰まったリストの項目の中の生 HTML の節（段落・li と中の生 HTML の前の span.line-mark を 2 組。4.125.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 134: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }

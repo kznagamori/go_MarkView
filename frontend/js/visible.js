@@ -187,8 +187,13 @@ function scan(block) {
 // 持つリストの項目」。IMP-266）。変換器が書くのは改行 1 つだけであり、文字の後ろがインラインの要素の
 // ときは改行だけのテキストノードになる（`<li><em>a</em>` + 改行 + `<ul>`）。IMP-266 の「空白だけの
 // テキスト」は、それが同じ規則で消えることを指す。
+//
+// **間にある行番号の目印（span.line-mark。IMP-129）は飛ばして見る**（IMP-266。4.123.0）。Go は生 HTML のブロックの
+// 直前に中身の無い目印を置くため、詰まったリストの項目の中の生 HTML（`- a` + `  <div>x</div>`）では、ブロックの
+// すぐ前が目印になる。飛ばさないと手前の改行を数え（`"a\n"`）、Go 側（`"a"`）と食い違ってその項目を修飾できない。
 function trimBeforeBlock(pieces, blockElement) {
-  const previous = blockElement.previousSibling;
+  let previous = blockElement.previousSibling;
+  while (isLineMark(previous)) previous = previous.previousSibling;
   const last = pieces[pieces.length - 1];
   if (!previous || previous.nodeType !== TEXT_NODE || !last || last.node !== previous) return 0;
 
@@ -199,6 +204,11 @@ function trimBeforeBlock(pieces, blockElement) {
     return 1;
   }
   return 0;
+}
+
+// isLineMark は node が行番号の目印（span.line-mark。IMP-129）か。中身を持たず、0 文字と数える（IMP-266）。
+function isLineMark(node) {
+  return Boolean(node) && node.nodeType === ELEMENT_NODE && node.tagName === "SPAN" && node.classList.contains("line-mark");
 }
 
 // isPart は要素全体で 1 文字と数える部品か（画像・数式・読み込みに失敗した画像・脚注の参照）。
