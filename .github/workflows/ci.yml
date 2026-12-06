@@ -189,21 +189,21 @@ jobs:
       # **閾値を超えても失敗させない**（BR-060）。資産の更新でリリースが
       # 機械的に止まると、利用者へ新しい版を届けられなくなる。
       #
-      # 閾値は NFR-021 の 30 MB（2 進接頭辞。1 MB = 1,048,576 バイト）。PlantUML の同梱で 25 MB から
-      # 引き上げた。配布アーカイブの 12 MB はリリース CI の E2E-107 が見る。
+      # 閾値は NFR-021 の 32 MB（2 進接頭辞。1 MB = 1,048,576 バイト）。PlantUML の同梱で 25 MB から 30 MB へ、
+      # v1.2.0 の依存（照合の表・YAML・TOML）で 32 MB へ引き上げた。配布アーカイブの 12 MB はリリース CI の E2E-107 が見る。
       - name: Binary size (record only)
         run: |
           size=$(stat -c%s build/bin/MarkView)
-          limit=$((30 * 1024 * 1024))
+          limit=$((32 * 1024 * 1024))
           {
             echo "## Binary size (linux/amd64)"
             echo
             echo "| Item | Bytes | MiB | Limit |"
             echo "| --- | ---: | ---: | ---: |"
-            printf '| MarkView | %s | %s | 30 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
+            printf '| MarkView | %s | %s | 32 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$size" -gt "$limit" ]; then
-            echo "::warning::実行ファイルが 30 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
+            echo "::warning::実行ファイルが 32 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
           fi
 
   # Windows 側。ビルドが通ることと、Windows にしか入らない依存の脆弱性を見る（BR-052）。
@@ -252,8 +252,8 @@ jobs:
             echo
             echo "| Item | Bytes | MiB | Limit |"
             echo "| --- | ---: | ---: | ---: |"
-            printf '| MarkView.exe | %s | %s | 30 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
+            printf '| MarkView.exe | %s | %s | 32 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$size" -gt $((30 * 1024 * 1024)) ]; then
-            echo "::warning::実行ファイルが 30 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
+          if [ "$size" -gt $((32 * 1024 * 1024)) ]; then
+            echo "::warning::実行ファイルが 32 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
           fi
