@@ -36,7 +36,7 @@ const MaxBase64Len = (MaxPNGBytes + 2) / 3 * 4 // 364,991,828 バイト（約 34
 var (
 	// ErrInvalid は PNG でないこと（署名が違う・IHDR を読めない）を表す（IMP-185。png-invalid。IMP-315）。
 	ErrInvalid = errors.New("not a valid PNG")
-	// ErrTooLarge は一辺か面積が上限を超えることを表す（IMP-185。png-too-large。IMP-315）。
+	// ErrTooLarge は一辺か面積が上限を超えることを表す（IMP-185。ErrInvalid と同じ png-invalid。IMP-315）。
 	ErrTooLarge = errors.New("image too large")
 )
 

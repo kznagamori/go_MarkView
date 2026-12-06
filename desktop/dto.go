@@ -136,7 +136,7 @@ type DocumentDTO struct {
 
 	HTML      string             `json:"html"`      // サニタイズ済み（IMP-116）
 	Headings  []renderer.Heading `json:"headings"`  // アウトライン（FR-040）
-	LineCount int                `json:"lineCount"` // 総行数（UI-060）
+	LineCount int                `json:"lineCount"` // 総行数（UI-060）。行番号の列の幅（桁数。IMP-267。4.116.0）
 	Encoding  string             `json:"encoding"`  // 常に documentEncoding
 
 	NeedsMermaid  bool `json:"needsMermaid"`  // Mermaid の遅延ロード判定（AR-021）
