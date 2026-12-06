@@ -592,7 +592,8 @@
   margin-top: 0;
 }
 
-.markdown-body .markdown-alert > :last-child {
+/* 末尾は行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.117.0。書き方は markdown.css の本文の末尾と同じ） */
+.markdown-body .markdown-alert > :nth-last-child(1 of :not(.line-mark)) {
   margin-bottom: 0;
 }
 
@@ -1516,4 +1517,70 @@
   to {
     opacity: 1;
   }
+}
+
+/* --- 行番号の列（DSP-130, UI-056, IMP-267。4.116.0） ---
+
+   列は #viewer（スクロールする唯一の器。position: relative）の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる
+   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #viewer の --line-col-width に書く**——本文の側の CSS で
+   1ch を使わない（#markdown の書体の 1ch は列の数字の幅と同じにならない）。番号の縦の位置は番号ごとの --line-top
+   （style.top を書かない）。番号は押せず、選べず、読み上げない（pointer-events / user-select。aria-hidden は index.html） */
+
+.linenumbers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-content);
+  width: var(--line-col-width, 0px);
+  pointer-events: none;
+  user-select: none;
+  color: var(--fg-muted);
+  /* コードブロックと同じ大きさ（本文の 85 %。倍率に追随する。--zoom は zoom.js が列にも入れる。DSP-021, IMP-242） */
+  font-family: var(--font-mono);
+  font-size: calc(var(--font-size-body) * var(--zoom, 100) / 100 * 0.85);
+  line-height: var(--line-height-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.linenumbers > .line-number {
+  position: absolute;
+  top: var(--line-top, 0px);
+  right: var(--space-2);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* 本文は今どおり中央（最大幅 980px）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端にそろえる**
+   （その分だけ本文が狭まる。UI-056）。左右のパディングは変えない */
+.viewer.has-line-numbers > .markdown-body {
+  margin-left: max(var(--line-col-width, 0px), (100% - var(--content-max-width)) / 2);
+}
+
+/* --- Front Matter の表と原文（DSP-131, UI-057, IMP-268。4.116.0） ---
+
+   器は枠も地も持たない。**表は本文の表（DSP-122）と同じ体裁**で、markdown.css の .markdown-body table がそのまま当たる
+   （並べ替えのボタンと編集モードの見た目は付かない——目印が無い。IMP-125）。**原文はコードブロック（DSP-250）と同じ
+   見た目**にし、コピーと編集のボタンを置かない（.code-block ではない。FR-060）。原文は器の先頭に来うるため下マージン
+   だけを持つ（上マージンは器を抜けて本文の先頭の余白になる） */
+
+.markdown-body .front-matter-source {
+  margin: 0 0 var(--md-16);
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+  font-family: var(--font-mono);
+  font-size: 85%;
+  line-height: var(--line-height-code);
+}
+
+.markdown-body .front-matter-source > pre {
+  margin: 0;
+  padding: var(--md-16);
+  /* 溢れたら折り返さずに横スクロールさせる（DSP-250） */
+  overflow-x: auto;
+}
+
+/* 表の状態で読めないときの理由（UI-057）。本文の段落と同じ大きさ・警告の色・下マージン 8px。アイコンと地を付けない */
+.markdown-body .front-matter-error {
+  margin: 0 0 var(--md-8);
+  color: var(--attention-fg);
 }

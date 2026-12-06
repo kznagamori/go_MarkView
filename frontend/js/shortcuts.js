@@ -51,6 +51,12 @@ export const SHORTCUTS = [
   // v1.2.0（UI-090, IMP-244。4.75.0）。strike は format.js の toggleStrike（ツールバーのボタン・メニューと同じ入口）。
   // **入力欄の中では働かない**——素通しもせず、使えないので false を返して何もしない（FR-146）
   { id: "strike", keys: ["Ctrl+Shift+x"], label: "Ctrl+Shift+X" },
+
+  // v1.2.0 の追加要望（UI-090, IMP-244。4.116.0）。ツールバーのボタンと同じ入口（IMP-267 の toggleLineNumbers・IMP-268 の
+  // toggleFrontMatter）を通す。**入力欄の中でも働く**（テキスト編集に関わるキーではない。PASS_THROUGH_IN_INPUT に入れない）。
+  // Ctrl+F（search）とは Shift の有無で分かれる（keyOf が修飾子で区別する）
+  { id: "lineNumbers", keys: ["Ctrl+Shift+l"], label: "Ctrl+Shift+L" },
+  { id: "frontMatter", keys: ["Ctrl+Shift+f"], label: "Ctrl+Shift+F" },
 ];
 
 // 入力欄にフォーカスがある間、素通しさせる割り当て（UI-090）。
@@ -75,11 +81,14 @@ const PASS_THROUGH_IN_INPUT = new Set(["copySelection", "undo", "redo"]);
 // 何も起きない（FR-144）。
 const TEXT_INPUTS = "input.search-input, input.cell-editor, textarea.code-editor";
 
-// EDIT_BOXES はセル・コードブロックの編集欄の器（IMP-262, IMP-264）。**中にフォーカスがある間（Save / Cancel を含む。
-// IMP-264 の isEditBoxFocused と同じ範囲）は、Enter / Shift+Enter を検索の移動へ回さない**（FR-142, UI-090）。セルの
-// 入力欄は自身の keydown が確定を、Save / Cancel は既定の動作（ボタンの実行）が受け持つ。
-const EDIT_BOXES = "input.cell-editor, .cell-editor-box, .code-editor-box";
+// SEARCH_MOVES は検索の移動（Enter / Shift+Enter）。**検索バーの入力欄・本文ペインそのもの（#viewer）・body（どの部品にも
+// フォーカスが無い）のときだけ移動へ回す**（FR-080, UI-090, IMP-244。4.115.0 / 4.116.0。**v1.0.0〜v1.2.0-rc.4 の振る舞いを
+// 変えた**——それまでは検索バーを開いて一致がある間、どこで Enter を押しても移動になり、ボタンを Enter で押せなかった）。
+// それ以外（ボタン・ツリーの項目・枚のラジオボタン・本文の中のリンクとボタンとチェックボックス・編集欄）では表を引いた
+// 結果を捨て、既定の動作に任せる（その部品を動かす）。編集欄にフォーカスがある間に回さない決まり（FR-142, FR-145）も
+// これに含まれる。
 const SEARCH_MOVES = new Set(["searchNext", "searchPrev"]);
+const SEARCH_INPUT = "input.search-input";
 
 // 拡大画面を開いている間も既定の動作を残す割り当て（Enter はフォーカスしているボタンの実行。IMP-253）。
 const KEEP_DEFAULT_IN_EXPAND = SEARCH_MOVES;
@@ -173,7 +182,7 @@ function onKeyDown(event) {
   if (!id) return;
 
   if (isTextInput(event.target) && PASS_THROUGH_IN_INPUT.has(id)) return;
-  if (SEARCH_MOVES.has(id) && event.target instanceof Element && event.target.closest(EDIT_BOXES)) return;
+  if (SEARCH_MOVES.has(id) && !isSearchMoveTarget(event.target)) return;
 
   const handler = handlers[id];
   if (!handler) return;
@@ -206,6 +215,12 @@ function keyOf(event) {
   parts.push(event.key.length === 1 ? event.key.toLowerCase() : event.key);
 
   return parts.join("+");
+}
+
+// isSearchMoveTarget は Enter / Shift+Enter を検索の移動へ回してよいフォーカスの先かを返す（上の SEARCH_MOVES）。
+// **本文ペインは #viewer そのものであり、本文の中の要素ではない**（リンクにフォーカスがあれば Enter はリンクを開く）。
+function isSearchMoveTarget(target) {
+  return target === document.body || target === document.getElementById("viewer") || matches(target, SEARCH_INPUT);
 }
 
 // isTextInput はテキストの入力欄にフォーカスがあるかを返す（UI-090, IMP-244）。

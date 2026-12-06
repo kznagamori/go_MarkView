@@ -16,6 +16,7 @@ import { clearMedia } from "./media.js";
 import { onDocumentSwitched } from "./expand.js";
 import { leaveEditMode } from "./editmode.js";
 import { clearFormatState } from "./format.js";
+import { clearLineNumbers } from "./linenumbers.js";
 
 // leaveDocument は前の文書に結び付いた画面の状態を解く（IMP-250）。**足すときもこの関数の中に置き、
 // 呼び出し元に書かない。**
@@ -45,4 +46,8 @@ export function leaveDocument() {
 
   // 修飾の控え（選択の Range と、再描画の後に当て直す位置）を捨てる（IMP-265。4.76.0）。
   clearFormatState();
+
+  // 行番号の列を空にして隠す（IMP-267。FR-028。4.116.0）。状態画面と文書未表示には番号を出さない。文書の切り替えでは
+  // 新しい文書の renderDocument の手順 10a が出し直す。
+  clearLineNumbers();
 }

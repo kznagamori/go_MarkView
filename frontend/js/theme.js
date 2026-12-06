@@ -13,6 +13,7 @@ import { S } from "./strings.js";
 import { state, saveConfig } from "./state.js";
 import { setTip } from "./toolbar.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
+import { requestLineNumbers } from "./linenumbers.js";
 import { $ } from "./util.js";
 
 // applyTheme はテーマを画面へ反映する。値は "light" | "dark"。
@@ -64,5 +65,8 @@ export function toggleTheme() {
   // 呼んだほうが先に呼んだほうの描画を止める。前の描画（文書の描画や前の切り替え）は止まる。
   //
   // **描き直した図にも原寸表示を当て直す**（media.js の onDiagramSettled。FR-121, DSP-370）。
-  redrawDiagrams($("markdown"), startDrawing());
+  //
+  // **描き直しが終わったら行番号の置き直しを頼む**（IMP-243, IMP-267。4.116.0）。描き直しの間は高さを固定している
+  // （DSP-370）ため、本文の大きさの変化では気づけないことがある（FR-028）。
+  redrawDiagrams($("markdown"), startDrawing()).then(requestLineNumbers);
 }

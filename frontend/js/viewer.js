@@ -25,6 +25,8 @@ import { isOwnRef } from "./refs.js";
 import { closeSearch } from "./search.js";
 import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.js";
 import { attachSortButtons, captureSort, restoreSort } from "./tablesort.js";
+import { applyFrontMatter } from "./frontmatter.js";
+import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
 import { updateStatus, showMessage } from "./status.js";
 import { $, findInDocument, linkHref, openAncestorDetails } from "./util.js";
 
@@ -138,6 +140,11 @@ export function renderDocument(doc) {
   // 文書を表示している間、状態画面の対象は持たない（IMP-210）。ステータスとツリーは state.doc を見る。
   state.target = null;
 
+  // 0c. 行番号の列を出すか・桁・列の幅を当てる（IMP-267。FR-028。4.125.0）。**9 より前、1 より前に行う**——
+  //     9 のスクロール位置を列のある組みで決める（後から列を付けると本文が狭まり、アンカーや復元した位置が下へ
+  //     ずれた）。差し替える前に測るので、新しい本文を測るためだけに組み直させない。目印を集めるのは 10a。
+  prepareLineNumbers(doc);
+
   // 0. 検索を閉じる（FR-080, IMP-241）。包んだ <mark> を解いてから
   //    差し替える。ここを飛ばすと、検索状態が前の文書の <mark> を
   //    指したままになる。**同じ文書の再描画でも閉じる**（DSP-352）。
@@ -157,6 +164,10 @@ export function renderDocument(doc) {
     note.textContent = S.noDiagrams;
     markdown.insertBefore(note, markdown.firstChild);
   }
+
+  // 1b. Front Matter の見せ方を当てる（IMP-268。FR-029。4.116.0）。**1 と同じタスクの中で、描かせる前に行う**——
+  //     Go は表と原文の両方を hidden を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
+  applyFrontMatter(markdown);
 
   // 2. 状態画面を隠す。
   hideStateScreen();
@@ -224,6 +235,11 @@ export function renderDocument(doc) {
   // 未知の Kind は無視される（IMP-290）。
   const warning = doc.warnings.map(warningText).find(Boolean);
   showMessage(warning, "warning");
+
+  // 10a. 差し替えた本文の行の目印を集めて見張る（IMP-267。FR-028。4.116.0。列の幅は 0c で当てた）。番号を置くのは
+  //      次のフレーム以降であり、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが
+  //      変わるたびに置き直る（ResizeObserver）。
+  attachLineNumbers(markdown);
 
   // 11. 本文ペインへフォーカスを移す（UI-051, IMP-220）。**ただし同じ文書で、控えたチェックボックスと
   //     同じ順番のものがあれば、そこへ移す**（FR-014, UI-051 の例外）。

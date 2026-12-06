@@ -36,7 +36,27 @@ export const state = {
   // 保存値を上書きする
   treeShowDiagrams: true,
   treeShowImages: false,
+  // 4.116.0 の設定の 6 項目（UI-110。ConfigDTO）。**保存する設定であり、configPatch に含める**。**起動時に
+  // init.config の値を写す**（IMP-211。理由はツリーのフィルターと同じ）。Go の UpdateConfig は 6 項目をそのまま
+  // 写す（IMP-303）——送らないと、保存のたびに既定値へ戻る
+  lineNumbers: false, // 行番号を出すか（FR-028）
+  frontMatter: "hidden", // Front Matter の見せ方 "hidden" | "table" | "source"（FR-029）
+  pngScale: 2, // 図の PNG 保存の倍率 1..4（FR-123）
+  pngTransparent: false, // 図の PNG 保存の背景を透明にするか（FR-123）
+  treeSortKey: "name", // ツリーの並べ替えの基準 "name" | "created" | "modified"（FR-038）
+  treeSortDesc: false, // ツリーの並べ替えを降順にするか（FR-038）
 };
+
+// SAVED_KEYS は init.config から state へ写す、保存する設定の項目（IMP-211）。テーマ・ペイン（applyPanes が写す）と
+// 倍率（保存しない）を除いたもの。**configPatch の項目と同じ名前**であり、ConfigDTO（IMP-303）の JSON の名前に合わせる。
+const SAVED_KEYS = ["treeShowDiagrams", "treeShowImages", "lineNumbers", "frontMatter", "pngScale", "pngTransparent", "treeSortKey", "treeSortDesc"];
+
+// copySavedConfig は起動時に init.config の保存する設定を state へ写す（IMP-211）。**写さないと、最初の saveConfig が
+// 既定値を送って保存値を上書きする**（Go 側の ReadDir は保存値で絞り・並べる）。GetInitialState のゼロ値のときは
+// 呼ばない（state の初期値＝UI-110 の既定値のまま。IMP-211）。
+export function copySavedConfig(config) {
+  for (const key of SAVED_KEYS) state[key] = config[key];
+}
 
 // configPatch は UpdateConfig へ渡す ConfigDTO を組み立てる（IMP-303）。
 //
@@ -52,16 +72,19 @@ export const state = {
 // ペインの開閉だけで OS 設定への追従へ戻った。BUG-031）。
 // **state.zoom は含めない。** 倍率は保存しないため Go 側に対応するフィールドが
 // なく、ConfigDTO にも無い（UI-111, UI-115, IMP-150, IMP-303）。
+//
+// **4.116.0 の 6 項目も送る**（UI-110, IMP-303）。Go は受け取った値をそのまま写す（往路と復路で同じ意味）ため、
+// 送らなければ JSON に無い項目がゼロ値になり、Normalize で既定値へ戻る（P41 の申し送り。課題 A20）。
 export function configPatch() {
-  return {
+  const patch = {
     theme: state.themeExplicit ? state.theme : "",
     outlineVisible: state.outlineVisible,
     fileTreeVisible: state.fileTreeVisible,
     outlineWidth: state.outlineWidth,
     fileTreeWidth: state.fileTreeWidth,
-    treeShowDiagrams: state.treeShowDiagrams,
-    treeShowImages: state.treeShowImages,
   };
+  for (const key of SAVED_KEYS) patch[key] = state[key];
+  return patch;
 }
 
 // 送信待ちの UpdateConfig。**同時に 1 つしか飛ばさない**（IMP-310）。

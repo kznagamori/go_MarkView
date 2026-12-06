@@ -7,6 +7,8 @@
 // **celledit.js / codeedit.js / editmode.js / viewer.js / navigate.js / main.js を import しない**（いずれもこの
 // モジュールを呼ぶ。IMP-200）。控えたものを当てるのは main.js が渡す deps.applyHeld。
 
+import { requestLineNumbers } from "./linenumbers.js";
+
 const NO_DEPS = { api: null, notify() {}, focusViewer() {}, isModalOpen: () => false, isTreeFilterFocused: () => false, applyHeld() {} };
 let deps = NO_DEPS;
 
@@ -59,6 +61,9 @@ export async function openBox(target, handlers) {
   box = { target, ...handlers };
   held = null;
   submitting = false;
+  // 開いている編集欄のブロックの番号は出さない（FR-028。IMP-264, IMP-267。4.116.0）。編集欄を置くのは呼び出し側で、
+  // 置き直しは次のフレームなので、置いた後の形で数える
+  requestLineNumbers();
   return true;
 }
 
@@ -72,6 +77,7 @@ export function closeBox() {
   box = null;
   submitting = false;
   send(false);
+  requestLineNumbers(); // 閉じたブロックに番号を戻す（FR-028。IMP-264, IMP-267）
 
   const last = held;
   held = null;

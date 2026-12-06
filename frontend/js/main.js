@@ -7,7 +7,7 @@
 // ここは起動・Go からのイベントの購読・ショートカットとダイアログの配線だけにする。
 
 import * as api from "./api.js";
-import { disableConfigSave, state } from "./state.js";
+import { copySavedConfig, disableConfigSave, state } from "./state.js";
 import { S } from "./strings.js";
 import { initToolbar, applyHistory } from "./toolbar.js";
 import { initTooltip } from "./tooltip.js";
@@ -67,6 +67,8 @@ import {
   undoEdit,
 } from "./editmode.js";
 import { notifyError, updateStatus } from "./status.js";
+import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
+import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { $ } from "./util.js";
 
 // SHORTCUTS の id と処理の対応（UI-090, IMP-244）。
@@ -100,6 +102,8 @@ const SHORTCUT_HANDLERS = guardAll({
   undo: () => undoEdit(),
   redo: () => redoEdit(),
   strike: () => toggleStrike(),
+  lineNumbers: () => toggleLineNumbers(), // 4.116.0。編集欄が開いていても拒まない（IMP-244）
+  frontMatter: () => toggleFrontMatter(),
 });
 
 // ダイアログ表示中に**既定の動作を奪ってはならない**割り当て（UI-103）。
@@ -168,12 +172,9 @@ async function boot() {
   // （DSP-021）ため、起動時に適用する処理は要らない。
   // ゼロ値なら state の初期値をそのまま画面へ書き出す（applyPanes は渡した値を state へ写してから描く）
   applyPanes(zero ? state : init.config);
-  // ツリーのフィルター（FR-037。IMP-211。4.76.0）。**写さないと、最初の saveConfig が既定値を送って保存値を
-  // 上書きする**（Go 側の ReadDir は保存値で絞っており、枚のチェックボックスとツリーの中身も食い違う）
-  if (!zero) {
-    state.treeShowDiagrams = init.config.treeShowDiagrams;
-    state.treeShowImages = init.config.treeShowImages;
-  }
+  // ツリーのフィルター（FR-037。4.76.0）と 4.116.0 の 6 項目（IMP-211）。**写さないと、最初の saveConfig が既定値を
+  // 送って保存値を上書きする**（Go 側の ReadDir は保存値で絞り・並べており、画面の状態とも食い違う）
+  if (!zero) copySavedConfig(init.config);
 
   initToolbar({
     onBack: () => goBack(),
@@ -183,6 +184,8 @@ async function boot() {
     onTheme: toggleTheme,
     onOutline: () => togglePane("outline"),
     onFileTree: toggleFileTree,
+    onLineNumbers: toggleLineNumbers,
+    onFrontMatter: toggleFrontMatter,
     onEdit: showEditorDialog,
     onEditMode: () => toggleEditMode(),
     onAbout: showAboutDialog,
@@ -195,6 +198,9 @@ async function boot() {
   initViewer({ onFollow: followLink });
   initPanes();
   initSearch();
+  // 行番号の列と Front Matter の切り替え（IMP-267, IMP-268。4.116.0）。押下状態とツールチップを写した値に合わせる
+  initLineNumbers();
+  initFrontMatter({ closeSearch, focusViewer });
   initZoom();
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });

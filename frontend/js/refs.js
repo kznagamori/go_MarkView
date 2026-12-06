@@ -1,6 +1,6 @@
 // refs.js — 目印の照合（IMP-260, IMP-120）。
 //
-// **目印（data-ref / data-link）の鍵を読むのはこのモジュールだけにする**（IMP-260）。
+// **目印（data-ref / data-link / data-line）の鍵を読むのはこのモジュールだけにする**（IMP-260。data-line は 4.116.0）。
 // サニタイズを通った後の HTML では、生 HTML で書いた属性と、GFM や図のブロックに
 // Go 側が付けた属性を**形で区別できない**。区別できるのは、変換ごとに作る乱数の鍵
 // （state.doc.refKey。IMP-102）が合うかどうかだけである。照合を 1 か所でも忘れると、
@@ -16,6 +16,7 @@ import { state } from "./state.js";
 //
 // code（フェンス付きのコードブロック。FR-145）と text（修飾できるブロック。FR-146, FR-147）は
 // v1.2.0 で足した。text は編集モードの間の描画（Options.TextRefs）にだけ付く（IMP-120）。
+// frontmatter（Front Matter の器。番号を持たない。IMP-125, FR-029）は 4.116.0 で足した。
 const REF_SHAPES = {
   task: /^task:[0-9]+$/,
   table: /^table:[0-9]+$/,
@@ -24,7 +25,12 @@ const REF_SHAPES = {
   plantuml: /^plantuml:[0-9]+$/,
   code: /^code:[0-9]+$/,
   text: /^text:[0-9]+$/,
+  frontmatter: /^frontmatter$/,
 };
+
+// LINE_SHAPE は data-line の鍵より後ろの形（IMP-129）。1 以上の行で、先頭に 0 を付けない（Go 側のサニタイズの
+// lineRefPattern と同じ形。IMP-116）。
+const LINE_SHAPE = /^[1-9][0-9]*$/;
 
 // currentKey は表示中の文書の鍵を返す。文書が無い・鍵が空なら null。
 //
@@ -47,7 +53,7 @@ function keyedValue(element, name) {
 }
 
 // isOwnRef は data-ref の鍵が state.doc.refKey と合い、種類が kind か
-// （task / table / cell / mermaid / plantuml / code / text）を返す。
+// （task / table / cell / mermaid / plantuml / code / text / frontmatter）を返す。
 //
 // **鍵と種類の両方が合い、番号の形が IMP-120 の表のとおりのときだけ真とする。** 種類を見ないと、
 // セルの目印を持つ要素がチェックボックスとして扱われる（Go 側の Check も種類を拒む。UT-115）。
@@ -94,17 +100,26 @@ export function ownSource(block) {
 // lineOf は data-line（`<鍵>:<行>`。IMP-129）の鍵が合えば行（1 以上の整数）を、合わなければ 0 を返す
 // （IMP-260, IMP-267。FR-028, NFR-030。4.116.0）。
 //
-// TODO(v1.2.0): 宣言だけのスタブ（テストの先行実装。常に 0 を返す）。実装で置き換える
-// （renderer が行の目印を出すと、描画スモークの UT-815 のケース 28 が赤になる）。
+// **data-line を読むのはここだけにする**（IMP-260）。生 HTML で書いた data-line（別の鍵・鍵の無いもの）は 0 になり、
+// 行番号の列（linenumbers.js）は番号を出さない——偽の番号を出させない。形の崩れた値（`0`・`+3`・空）も 0 とする。
 export function lineOf(element) {
-  return 0;
+  const rest = keyedValue(element, "data-line");
+  if (rest === null || !LINE_SHAPE.test(rest)) return 0;
+
+  const line = Number(rest);
+  return Number.isSafeInteger(line) ? line : 0;
 }
 
 // ownFrontMatter は root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が `<鍵>:frontmatter`。
 // IMP-125）を返す。無ければ null（IMP-260, IMP-268。FR-029, NFR-030。4.116.0）。
 //
-// TODO(v1.2.0): 宣言だけのスタブ（テストの先行実装。常に null を返す）。実装で置き換える
-// （描画スモークの UT-815 のケース 31 が赤）。isOwnRef の種類の frontmatter（IMP-260）もまだ無い。
+// **直下の子だけを見る**（Go は器を本文の先頭に置く。IMP-125）。クラスと鍵の両方が合うものだけを器とする——
+// 生 HTML で同じ形（`<div class="front-matter" data-ref="…:frontmatter">`）を書いても、鍵が合わないので触らない。
 export function ownFrontMatter(root) {
+  if (!root || !root.children) return null;
+
+  for (const child of root.children) {
+    if (child.classList.contains("front-matter") && isOwnRef(child, "frontmatter")) return child;
+  }
   return null;
 }

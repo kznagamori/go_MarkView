@@ -27,6 +27,11 @@ export const S = {
   tipStrike: "Strikethrough / 取り消し線", // UI-024, FR-146（4.75.0）
   tipColor: "Text color / 文字色", // UI-024, FR-147（ショートカットを持たない）
   tipAbout: "About / アプリケーション情報",
+  tipLineNumbers: "Line numbers / 行番号", // UI-024, FR-028（4.116.0）。状態で変えない
+  // Front Matter のボタン（UI-024, FR-029。4.116.0）。**いまの見せ方を示す**（押したときの次の状態ではない）
+  tipFrontMatterHidden: "Front matter: Hidden / Front Matter: 非表示",
+  tipFrontMatterTable: "Front matter: Table / Front Matter: 表",
+  tipFrontMatterSource: "Front matter: Source / Front Matter: 原文",
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）。
   // kinds は下の kind* の並び（表示している種類）
@@ -71,6 +76,11 @@ export const S = {
 
   // 図のファイル（FR-025, FR-026。4.75.0）。図が 1 つも無いとき、noDiagrams を見てフロントエンドが出す
   noDiagrams: "No diagrams found.",
+
+  // Front Matter を読めない理由（UI-057。4.116.0）。**文言は Go が書かない**（IMP-125, IMP-268）。行が分からなければ
+  // 括弧を付けない。YAML は解釈器が崩れた行の手前を報告することがあるため near を付ける（FR-029）
+  fmErrorYaml: (line) => (line ? `Cannot read the front matter as YAML (near line ${line}).` : "Cannot read the front matter as YAML."),
+  fmErrorToml: (line) => (line ? `Cannot read the front matter as TOML (line ${line}).` : "Cannot read the front matter as TOML."),
 
   // コードブロック（DSP-251）
   copy: "Copy",

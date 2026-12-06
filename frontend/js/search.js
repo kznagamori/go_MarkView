@@ -26,13 +26,13 @@ const CURRENT = "search-hit-current";
 // どちらも「Go が出力した本文」ではなく、フロントエンドが後から描いたもので
 // ある。原文は data-source と TeX ソースとして別に残っている。
 //
-//   p.no-diagrams … 図のファイルの No diagrams found.（IMP-220 の 1a）。UI の文言であり、文書の文字ではない
-//                   （4.75.0）
+//   p.no-diagrams … 図のファイルの No diagrams found.（IMP-220 の 1a。4.75.0）。UI の文言であり、文書の文字ではない
 //   .edit-actions … 編集欄の Save / Cancel（IMP-262, IMP-264）。同じく UI の文言（4.75.0）
-//   .plantuml-error / .mermaid-error … 描けなかった図に併記した理由とエラー内容（IMP-231, IMP-233。4.81.0）
-//   .is-code-editing [hidden] … コードブロックの編集欄を開いている間、隠した元の中身（4.76.0）。数えると、
-//                   移っても見えないヒットが件数に残る（BUG-004 と同じ形）
-const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, .is-code-editing [hidden]";
+//   .plantuml-error / .mermaid-error / p.front-matter-error … 描けなかった図の理由とエラー内容（4.81.0）と、
+//                   Front Matter を読めない理由の行（IMP-268。4.116.0）。どれも UI の文言
+//   [hidden] … hidden の中（4.116.0。それまでは .is-code-editing [hidden]）。隠した Front Matter の表と原文（FR-029）と、
+//              編集欄で隠した元の中身。数えると、移っても見えないヒットが件数に残る（BUG-004 と同じ形）
+const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, p.front-matter-error, [hidden]";
 
 // initSearch は検索バーを組み立てて配線する（IMP-211）。
 //

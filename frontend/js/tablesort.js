@@ -11,6 +11,7 @@
 // から呼ばれるため、循環する）。
 
 import { refuseIfEditing } from "./blockedit.js";
+import { requestLineNumbers } from "./linenumbers.js";
 import { isOwnRef } from "./refs.js";
 import { S } from "./strings.js";
 import { icon } from "./util.js";
@@ -192,6 +193,9 @@ function cycle(number, table, col) {
   // **並べ替える前に検索を閉じる**（FR-080, DSP-361）。ヒットの順序が本文と食い違う。
   deps.closeSearch();
   sortTable(number, table, col, dir);
+  // 行は高さを変えずに入れ替わるため、本文の大きさの変化では気づけない。番号は tr の目印に付いており、行と一緒に
+  // 動く（FR-028。IMP-229, IMP-267。4.116.0）
+  requestLineNumbers();
 }
 
 // sortTable は元の順から並べ直し、状態と見出しの表示を合わせる。dir が null なら元の順に戻す。

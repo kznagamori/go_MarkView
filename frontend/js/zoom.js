@@ -1,11 +1,12 @@
 // zoom.js — 表示倍率（FR-081, IMP-242, DSP-021）。
 //
-// --zoom は #markdown にだけ設定する。ツールバー・ペイン・ステータスへ
+// --zoom は #markdown と行番号の列（#linenumbers。4.116.0）にだけ設定する。ツールバー・ペイン・ステータスへ
 // 波及させない（FR-081）。
 
 import { isExpandOpen } from "./expand.js";
 import { state } from "./state.js";
 import { updateStatus } from "./status.js";
+import { requestLineNumbers } from "./linenumbers.js";
 import { $ } from "./util.js";
 
 // 倍率の範囲と刻み（FR-081）。**このモジュールだけが持つ。**
@@ -26,6 +27,10 @@ const STEP = 10;
 function applyZoom(zoom) {
   state.zoom = zoom;
   $("markdown").style.setProperty("--zoom", String(zoom));
+  // 行番号の列にも同じ値を入れる（IMP-242, IMP-267。4.116.0）。列は #markdown の外にあって継承しないが、番号の文字は
+  // 本文の倍率に従う（UI-056）。列の幅を測り直すため置き直しを頼む（位置は ResizeObserver でも置き直る）
+  $("linenumbers").style.setProperty("--zoom", String(zoom));
+  requestLineNumbers();
 }
 
 // initZoom は Ctrl + ホイールを配線する（FR-081, IMP-242）。

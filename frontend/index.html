@@ -144,6 +144,21 @@
       <symbol id="icon-image" viewBox="0 0 16 16">
         <path d="M16 13.25A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75ZM1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h.94l.03-.03 6.077-6.078a1.75 1.75 0 0 1 2.412-.06L14.5 10.31V2.75a.25.25 0 0 0-.25-.25Zm12.5 11a.25.25 0 0 0 .25-.25v-.917l-4.298-3.889a.25.25 0 0 0-.344.009L4.81 13.5ZM7 6a2 2 0 1 1-3.999.001A2 2 0 0 1 7 6ZM5.5 6a.5.5 0 1 0-1 0 .5.5 0 0 0 1 0Z" />
       </symbol>
+      <!--
+        4.116.0 で足した 3 つ（IMP-203）。@primer/octicons 19.33.0 の原本（list-ordered / file-code / download）を
+        frontend/icons/ に置き、その path をそのまま写した（実在は 2026-12-07 に unpkg の 19.33.0 で確かめた。90.6.4 の M7）。
+        icon-download は図の PNG 保存のボタン（P43）が使う
+      -->
+      <symbol id="icon-linenumbers" viewBox="0 0 16 16">
+        <path d="M5 3.25a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 3.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 8.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1-.75-.75ZM.924 10.32a.5.5 0 0 1-.851-.525l.001-.001.001-.002.002-.004.007-.011c.097-.144.215-.273.348-.384.228-.19.588-.392 1.068-.392.468 0 .858.181 1.126.484.259.294.377.673.377 1.038 0 .987-.686 1.495-1.156 1.845l-.047.035c-.303.225-.522.4-.654.597h1.357a.5.5 0 0 1 0 1H.5a.5.5 0 0 1-.5-.5c0-1.005.692-1.52 1.167-1.875l.035-.025c.531-.396.8-.625.8-1.078a.57.57 0 0 0-.128-.376C1.806 10.068 1.695 10 1.5 10a.658.658 0 0 0-.429.163.835.835 0 0 0-.144.153ZM2.003 2.5V6h.503a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1h.503V3.308l-.28.14a.5.5 0 0 1-.446-.895l1.003-.5a.5.5 0 0 1 .723.447Z" />
+      </symbol>
+      <symbol id="icon-frontmatter" viewBox="0 0 16 16">
+        <path d="M4 1.75C4 .784 4.784 0 5.75 0h5.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v8.586A1.75 1.75 0 0 1 14.25 15h-9a.75.75 0 0 1 0-1.5h9a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 10 4.25V1.5H5.75a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0Zm1.72 4.97a.75.75 0 0 1 1.06 0l2 2a.75.75 0 0 1 0 1.06l-2 2a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.47-1.47-1.47-1.47a.75.75 0 0 1 0-1.06ZM3.28 7.78 1.81 9.25l1.47 1.47a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-2-2a.75.75 0 0 1 0-1.06l2-2a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Zm8.22-6.218V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z" />
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 16 16">
+        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z" />
+        <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z" />
+      </symbol>
     </svg>
 
     <!--
@@ -176,19 +191,30 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-reload" /></svg>
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
-        <!-- 表示（UI-020 の左 5〜7）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
+        <!-- 表示（UI-020 の左 5〜9）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
         <button id="btn-filetree" class="tb-btn tb-toggle" type="button" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-filetree" /></svg>
         </button>
         <button id="btn-outline" class="tb-btn tb-toggle" type="button" aria-pressed="true">
           <svg class="icon" aria-hidden="true"><use href="#icon-outline" /></svg>
         </button>
+        <!--
+          行番号（UI-020 の左 7, FR-028）と Front Matter（左 8, FR-029。4.116.0）。アウトラインの右・テーマの左。
+          **disabled を付けずに読み込み、淡色にしない**——文書の有無と種類に関わらず押せ、設定だけが切り替わる
+          （UI-021）。aria-pressed は initLineNumbers / initFrontMatter が state に合わせる（IMP-267, IMP-268）
+        -->
+        <button id="btn-linenumbers" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-linenumbers" /></svg>
+        </button>
+        <button id="btn-frontmatter" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-frontmatter" /></svg>
+        </button>
         <button id="btn-theme" class="tb-btn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-moon" /></svg>
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
         <!--
-          エディタで開く（UI-020 の左 8, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
+          エディタで開く（UI-020 の左 10, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
           初期値は disabled とする。文書を表示するか状態画面を出した時点で
           toolbar.js が活性を決める（UI-021）。**確定するまで押せない側に倒す。**
         -->
@@ -196,7 +222,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg>
         </button>
         <!--
-          編集モード（UI-020 の左 9, FR-140）。**disabled で読み込む**——起動時は unavailable であり
+          編集モード（UI-020 の左 11, FR-140）。**disabled で読み込む**——起動時は unavailable であり
           （DSP-320）、押せるかどうかは届いた DocumentDTO.editable から決める（UI-021, IMP-260）。
           id の edit は「エディタで開く」を指すため、こちらは editmode とする（IMP-202）。
         -->
@@ -204,7 +230,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-editmode" /></svg>
         </button>
         <!--
-          修飾（UI-020 の左 10・11, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
+          修飾（UI-020 の左 12・13, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
           （hidden。IMP-202, DSP-103）。押せるかは IMP-265 の canFormat() で決める
         -->
         <span id="tb-format" class="tb-group" hidden>
@@ -260,6 +286,12 @@
             <div class="searchbar-anchor">
               <div id="searchbar" class="searchbar" hidden></div>
             </div>
+            <!--
+              行番号の列（IMP-202, IMP-267, DSP-130。4.116.0）。#viewer の中・#markdown の前に置き、本文と一緒に
+              縦に流れる。**#markdown の中に置かない**——差し替えで消え、検索・全選択・コピーの対象になる。
+              番号は linenumbers.js が見えている範囲にだけ置く
+            -->
+            <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
             <article id="markdown" class="markdown-body"></article>
             <div id="state-screen" class="state-screen" hidden></div>
           </section>

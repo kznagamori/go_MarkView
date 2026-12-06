@@ -62,12 +62,21 @@
   word-wrap: break-word;
 }
 
-/* 本文の上端・下端に余分な余白を作らない */
-.markdown-body > :first-child {
+/* 本文の上端・下端に余分な余白を作らない。
+
+   **隠した Front Matter の器（.front-matter[hidden]。DSP-131）と行の目印（span.line-mark。IMP-129）を数えない**
+   （DSP-121。4.116.0 / 4.117.0）。数えると、既定の「非表示」でも先頭の見出しの上に 24px の隙間ができ、文書の末尾の
+   生 HTML がサニタイズで丸ごと落ちて目印だけが残ったとき、最後の段落の下に 16px が残る。先頭は「数えないもの以外で
+   最初の要素」、末尾は「.line-mark 以外で最後の要素」。Front Matter の器は先頭にしか無いので、末尾では数えなくてよい。
+
+   **末尾は :nth-last-child(1 of …) で書く**（P42 の決定。仕様の :not(:has(~ :not(.line-mark))) と同じ意味）。:has() に
+   後ろの兄弟を探させる形は、1 MB の文書で表示が 0.4〜0.9 秒遅くなった（Edge 158 で実測。後ろの兄弟の数だけ探す）。
+   W1 と L1 で効くことを確かめる（90.6.4 の M12。WebKit は Selectors Level 4 の of S に早くから対応） */
+.markdown-body > :not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *) {
   margin-top: 0;
 }
 
-.markdown-body > :last-child {
+.markdown-body > :nth-last-child(1 of :not(.line-mark)) {
   margin-bottom: 0;
 }
 
@@ -275,11 +284,12 @@
   margin-left: 0;
 }
 
-.markdown-body blockquote > :first-child {
+/* 引用の中も行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.116.0 / 4.117.0） */
+.markdown-body blockquote > :not(.line-mark):not(:not(.line-mark) ~ *) {
   margin-top: 0;
 }
 
-.markdown-body blockquote > :last-child {
+.markdown-body blockquote > :nth-last-child(1 of :not(.line-mark)) {
   margin-bottom: 0;
 }
 
