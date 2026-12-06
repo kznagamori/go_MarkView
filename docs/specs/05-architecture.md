@@ -112,8 +112,8 @@ go_MarkView/
 ├── console_*.go               親プロセスのコンソールへの接続（OS 別。IMP-193）
 ├── desktop/                   Wails との境界（package desktop。IMP-011, IMP-012）
 │   ├── app.go / lifecycle.go  App 型の状態とライフサイクル
-│   ├── bind.go / editor.go / link.go / editmode.go / clipboard.go / tree.go / history.go   Wails にバインドするメソッド（責務で分割。editmode.go は編集モード。IMP-195。tree.go はファイルツリーの操作。IMP-196。history.go は戻る・進むと履歴の知らせ。IMP-191, IMP-323）
-│   ├── open.go / open_commit.go / watch.go / drop.go   文書を開く共通処理・監視のイベント・ドロップ
+│   ├── bind.go / editor.go / editmode.go / clipboard.go / tree.go / history.go / png.go   Wails にバインドするメソッド（責務で分割。editmode.go は編集モード。IMP-195。tree.go はファイルツリーの操作。IMP-196。history.go は戻る・進むと履歴の知らせ。IMP-191, IMP-323。png.go は図の PNG 保存。IMP-197。4.117.0 で png.go を足し、link.go を下の行へ移した）
+│   ├── open.go / open_commit.go / watch.go / drop.go / link.go   文書を開く共通処理・監視のイベント・ドロップ・リンク遷移の判定（IMP-312。FollowLink の入口は bind.go）
 │   ├── errors.go / recover.go / dto*.go   エラー分類・パニックの回復・境界の型
 │   └── webview_*.go           WebView の版の取得（OS 別。IMP-181）
 ├── go.mod / go.sum
@@ -149,14 +149,17 @@ go_MarkView/
 │   │   ├── plantumlfile.go    PlantUML ファイルの切り分けと変換（FR-025, MD-086）
 │   │   ├── mermaidfile.go     Mermaid ファイルの変換（FR-026, MD-087）
 │   │   ├── imagefile.go       画像ファイルの変換（FR-027）
+│   │   ├── frontmatter*.go    Front Matter の区間・表と原文（FR-029, MD-073。4.116.0。4.117.0 で書き足した）
+│   │   ├── lines.go           行番号の目印（FR-028。4.116.0。4.117.0 で書き足した）
 │   │   └── sanitize.go        許可リスト（MD-072）
-│   ├── filetree/              ファイルツリーの遅延展開（FR-032）・表示する種類（FR-037）・操作の検査（FR-036）
+│   ├── filetree/              ファイルツリーの遅延展開（FR-032）・表示する種類（FR-037）・操作の検査（FR-036）・日時と並び順（FR-038。4.116.0。4.117.0 で書き足した）
 │   ├── watcher/               ファイル監視（FR-014）
 │   ├── config/                設定の保存・復元（UI-110 系）
 │   ├── assetsrv/              埋め込み資産の配信とローカル画像配信（AR-040）
 │   ├── opener/                外部プログラムへの委譲（FR-050, FR-036, FR-090）
 │   ├── ostheme/               OS のテーマ設定の取得（FR-071）
 │   ├── buildinfo/             バージョン情報（BR-030）
+│   ├── pngsave/               図の PNG 保存の画像の確かめと名前と書き込み方の判断（FR-123。desktop だけが使う。4.116.0。4.117.0 で書き足した）
 │   └── session/               履歴・起動解決・パス算出（FR-051, FR-013）
 ├── frontend/                  表示層
 │   ├── index.html
