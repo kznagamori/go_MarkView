@@ -103,6 +103,15 @@ const (
 	errKindFormatRejected = "format-rejected" // 修飾を分けられない・確かめで拒んだ（document.ErrCannotFormat。FR-146）
 	errKindFormatWidened  = "format-widened"  // 手書きの取り消し線を全体で外した（EditResultDTO.Notice。FR-146）
 	errKindEditBusy       = "edit-busy"       // 編集欄が開いている間のドロップを拒んだ（IMP-313。FR-140）
+
+	// v1.2.0 の追加要望（FR-123。4.116.0）。図の PNG 保存の失敗。どれもステータスにエラーとして出す
+	// （IMP-315, DSP-151）。**png-create は Go 側では作らない**（画像を作るのはフロントエンド。IMP-255）。
+	// png-exists / png-permission / png-same-file の Path は保存先のベース名（絶対パスではない。IMP-301）。
+	errKindPNGInvalid    = "png-invalid"    // 受け取った画像を確かめて拒んだ（IMP-185, IMP-197）
+	errKindPNGExists     = "png-exists"     // .png を足した名前のファイルが既にある（pngsave.ErrExists・document.ErrExists）
+	errKindPNGPermission = "png-permission" // 読み取り専用・権限が無い・ディレクトリに書けない（document.ErrPermission）
+	errKindPNGSameFile   = "png-same-file"  // 選んだ場所が表示中の文書そのもの（session.SameFile）
+	errKindPNGFailed     = "png-failed"     // 保存ダイアログを開けない・その他の書き込みの失敗・パニックの回復
 )
 
 // ScrollDTO は描画後のスクロール指示（IMP-302）。
@@ -173,6 +182,17 @@ type DocumentDTO struct {
 	// TextRefs は修飾の目印（text:<n>）を付けた描画か（IMP-120）。**真のときだけ修飾の操作を使える**
 	// （IMP-265）。編集モードを始めた直後は、目印付きの描き直し（IMP-195）が届くまで偽である。
 	TextRefs bool `json:"textRefs"`
+
+	// v1.2.0 の追加要望（FR-123。4.116.0）。
+
+	// DocSeq は表示している文書の版（App.docSeq。IMP-190, IMP-192）。文書が切り替わるたびに増え、同じ文書の
+	// 再描画では変わらない。**図の PNG 保存（FR-123）の途中に文書が切り替わったかを見分けるためにだけ使う**
+	// （IMP-254, IMP-197）——保存を始めたときの値を SaveDiagramPNG に渡し、Go 側が App.docSeq と比べる。
+	// RefKey で代えない（同じ文書の再描画でも変わる）。比べるのは等しいかどうかだけ。
+	//
+	// 行番号と Front Matter の見せ方の設定は載せない（どちらも Go 側の変換を変えず、目印と器は常に HTML に
+	// 含める。IMP-302, IMP-129, IMP-125）。
+	DocSeq uint64 `json:"docSeq"`
 }
 
 // documentView は DocumentDTO のうち、文書そのものではなく「どう表示するか」を決める値
@@ -187,6 +207,7 @@ type documentView struct {
 	editable     bool   // EditSession.CanStart
 	editMode     bool   // EditSession.On
 	editSeq      uint64 // EditSession.Seq
+	docSeq       uint64 // App.docSeq（commit が mu の内側で決めた後の値。IMP-192）
 }
 
 // OpenResultDTO は文書を開く操作の結果（IMP-308）。
@@ -287,6 +308,8 @@ func newDocumentDTO(doc *document.Document, v documentView) *DocumentDTO {
 		FileSize:   doc.Size,
 		NoDiagrams: doc.NoDiagrams,
 		TextRefs:   doc.TextRefs,
+
+		DocSeq: v.docSeq,
 	}
 }
 

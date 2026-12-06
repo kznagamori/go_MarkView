@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -115,8 +116,8 @@ func (a *App) onBeforeClose(_ context.Context) bool {
 
 // onShutdown は Wails が終了時に呼ぶ（IMP-194）。
 //
-// 順序は IMP-194 の表のとおり: 保存の予約を止める → **書き込みの途中なら上限つきで待つ** →
-// 監視を閉じる → 設定を保存する。
+// 順序は IMP-194 の表のとおり: 保存の予約を止める → **書き込みの途中なら上限つきで待つ**（表示中の文書の
+// 書き込みの ioMu と、図の PNG の書き込みの pngMu。4.117.0）→ 監視を閉じる → 設定を保存する。
 //
 // **ここで Wails のランタイムを呼ばない。** ウィンドウは既に破棄されている。
 //
@@ -147,31 +148,45 @@ const (
 	shutdownWritePoll = 20 * time.Millisecond
 )
 
-// waitForWrites は、ioMu を取れるまで最大 limit だけ待つ（IMP-194, FR-143, NFR-031）。
+// waitForWrites は、ioMu を取れるまで、取れたら続けて pngMu を取れるまで、合わせて最大 limit だけ待つ
+// （IMP-194, FR-143, FR-123, NFR-031）。
 //
-// **待たずに終わると、document.Replace（IMP-107）の途中でプロセスが終わり、一時ファイルが
+// **待たずに終わると、document.Replace / Create（IMP-107）の途中でプロセスが終わり、一時ファイルが
 // 残りうる。** 上限を設けるのは、読み込みと変換（大きな文書では秒単位）で終了を止めないため
 // である。Lock で待つと上限を付けられないため、TryLock を短い間隔で試す。
 //
+// **図の PNG の書き込み（IMP-197）は ioMu を取らない**ため、ioMu だけを待つと、保存ダイアログを閉じた後の
+// 書き込みの途中で終わり、保存先に一時ファイルが残りうる。そこで **ioMu を取れたら、同じ limit の残りの
+// 間 pngMu を待つ**（4.117.0）。順序は ioMu → pngMu であり、この後の設定の保存で mu を取る（IMP-190）。
+// PNG の書き込みは pngMu を持っている間にほかの錠を取らないので、止まらない。**limit のうちに書き終わら
+// ない大きな PNG では待たずに終わる**（終了を止めないことを優先する。ioMu と同じ考え方）。
+//
 // **取れた錠は解かない。** 待った後に新しい書き込みが始まり、その途中で終わるのを防ぐ。
-// この後に ioMu を取る呼び出し（監視のイベント・バインドメソッド）は、プロセスの終了まで待つ。
+// この後に ioMu / pngMu を取る呼び出し（監視のイベント・バインドメソッド）は、プロセスの終了まで待つ。
 // 上限まで取れなかった場合は、そのまま後の処理へ進む。
 func (a *App) waitForWrites(limit time.Duration) bool {
-	if a.ioMu.TryLock() {
+	deadline := time.NewTimer(limit)
+	defer deadline.Stop()
+
+	return tryLockUntil(&a.ioMu, deadline.C) && tryLockUntil(&a.pngMu, deadline.C)
+}
+
+// tryLockUntil は、m を取れるか deadline が来るまで、TryLock を短い間隔で試す（IMP-194）。
+// 取れたら真を返す（錠は持ったまま）。
+func tryLockUntil(m *sync.Mutex, deadline <-chan time.Time) bool {
+	if m.TryLock() {
 		return true
 	}
 
-	deadline := time.NewTimer(limit)
-	defer deadline.Stop()
 	poll := time.NewTicker(shutdownWritePoll)
 	defer poll.Stop()
 
 	for {
 		select {
-		case <-deadline.C:
+		case <-deadline:
 			return false
 		case <-poll.C:
-			if a.ioMu.TryLock() {
+			if m.TryLock() {
 				return true
 			}
 		}

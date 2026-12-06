@@ -13,7 +13,7 @@ import (
 // 本ファイルは、文書を開く共通処理（IMP-192。open.go）の結果を App の状態へ反映する部分を持つ。
 // open.go が 400 行の目安（IMP-011）を超えたため分けた。
 //
-// **target・showing・currentConfirmed・ツリールート・履歴・確認待ちを書き換えるのはここだけである**
+// **target・showing・currentConfirmed・docSeq・ツリールート・履歴・確認待ちを書き換えるのはここだけである**
 // （IMP-190, IMP-192）。1 つの錠（mu）の内側にまとめ、「文書は差し替わったが対象はまだ前のもの」と
 // いう中間状態を作らない。
 
@@ -28,14 +28,18 @@ type openCommit struct {
 
 // commit は読み込みの結果を状態へ反映する（IMP-192）。
 //
-// **target・showing・currentConfirmed を書き換えるのはここだけである**（IMP-190）。1 つの錠の
+// **target・showing・currentConfirmed・docSeq を書き換えるのはここだけである**（IMP-190）。1 つの錠の
 // 内側にまとめ、「文書は差し替わったが対象はまだ前のもの」という中間状態を作らない。開くバインドで
 // 回復したパニックも、outcomeState としてここを通す（openPanicked。IMP-310）。
 //
-//	結果               target       showing  currentConfirmed   監視（switchWatch）
-//	読み込みに成功した  開いた文書   真       req.confirmed       開いた文書へ切り替える
-//	状態画面を出した    その対象     偽       偽                  外す（BUG-012）
-//	表示を変えない失敗  変えない     変えない 変えない            変えない
+//	結果               target       showing  currentConfirmed   監視（switchWatch）       docSeq
+//	読み込みに成功した  開いた文書   真       req.confirmed       開いた文書へ切り替える    SameDocument が偽なら 1 増やす
+//	状態画面を出した    その対象     偽       偽                  外す（BUG-012）           1 増やす
+//	表示を変えない失敗  変えない     変えない 変えない            変えない                  変えない
+//
+// **docSeq（文書の版。IMP-190, IMP-192。4.116.0）もここで決める。** 状態画面へは、同じファイルの再描画から
+// 移ったときも増やす（図の PNG 保存はそこで取りやめる。FR-123）。回復したパニック（openPanicked）も
+// outcomeState としてここを通るため増える（保存の途中の PNG を書かせない。IMP-310）。
 func (a *App) commit(req openRequest, doc *document.Document, err error, outcome openOutcome, target string, view documentView) openCommit {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -48,12 +52,17 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 		a.target = target
 		a.showing = true
 		a.currentConfirmed = req.confirmed
+		if !view.sameDocument {
+			a.docSeq++
+		}
+		view.docSeq = a.docSeq
 		c.dto, c.newRoot, pushed = a.commitOpen(doc, req, view)
 
 	case outcomeState:
 		a.target = target
 		a.showing = false
 		a.currentConfirmed = false
+		a.docSeq++
 		c.newRoot, pushed = a.commitState(req, err, target)
 
 		// ツリールートは状態画面でツリーを移した後の値を使う（IMP-192）。対象が分からないのは

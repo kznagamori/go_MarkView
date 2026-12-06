@@ -8,6 +8,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/document"
 	"github.com/kznagamori/go_MarkView/internal/filetree"
 	"github.com/kznagamori/go_MarkView/internal/opener"
+	"github.com/kznagamori/go_MarkView/internal/pngsave"
 )
 
 // 本ファイルは Go の番兵エラーを ErrorDTO へ写す（IMP-315）。
@@ -267,6 +268,33 @@ func newTreeCheckErrorDTO(path string, err error) *ErrorDTO {
 		return &ErrorDTO{Kind: errKindNotFound, Message: fmt.Sprintf("File not found: %s", path), Path: path}
 	default:
 		return &ErrorDTO{Kind: errKindPermission, Message: fmt.Sprintf("Cannot access: %s", path), Path: path}
+	}
+}
+
+// newPNGErrorDTO は図の PNG 保存（IMP-197）の失敗を ErrorDTO へ写す（IMP-315, IMP-318。FR-123。4.116.0）。
+// name は保存先のベース名（決まる前の失敗では空）。
+//
+//	errPNGInvalid・pngsave.ErrInvalid・pngsave.ErrTooLarge → png-invalid
+//	pngsave.ErrExists・document.ErrExists                → png-exists（.png を足した名前が既にある・作る間に現れた）
+//	document.ErrPermission                               → png-permission（読み取り専用・権限が無い・ディレクトリに書けない）
+//	errPNGSameFile                                       → png-same-file（表示中の文書そのもの）
+//	それ以外（保存ダイアログを開けない・書き込みの失敗・パニック） → png-failed
+//
+// **png-exists / png-permission / png-same-file だけ Path に name を入れる**——この 3 つに限り Path は
+// 絶対パスではない（**保存先のパスをフロントエンドへ渡さない**。FR-123, IMP-301）。ほかは Path を空にする。
+// **分類できない失敗を render-error に落とさない**（ステータスに出す操作である。IMP-315 の最後の段落）。
+func newPNGErrorDTO(name string, err error) *ErrorDTO {
+	switch {
+	case errors.Is(err, errPNGInvalid), errors.Is(err, pngsave.ErrInvalid), errors.Is(err, pngsave.ErrTooLarge):
+		return &ErrorDTO{Kind: errKindPNGInvalid, Message: "Cannot save the PNG: the image is not valid."}
+	case errors.Is(err, pngsave.ErrExists), errors.Is(err, document.ErrExists):
+		return &ErrorDTO{Kind: errKindPNGExists, Message: fmt.Sprintf("Cannot save the PNG: %s already exists.", name), Path: name}
+	case errors.Is(err, document.ErrPermission):
+		return &ErrorDTO{Kind: errKindPNGPermission, Message: fmt.Sprintf("Cannot save the PNG: cannot write to %s.", name), Path: name}
+	case errors.Is(err, errPNGSameFile):
+		return &ErrorDTO{Kind: errKindPNGSameFile, Message: fmt.Sprintf("Cannot save the PNG: %s is the open document.", name), Path: name}
+	default:
+		return &ErrorDTO{Kind: errKindPNGFailed, Message: "Cannot save the PNG: the file could not be written."}
 	}
 }
 

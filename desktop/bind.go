@@ -7,6 +7,7 @@ import (
 
 	"github.com/kznagamori/go_MarkView/internal/config"
 	"github.com/kznagamori/go_MarkView/internal/ostheme"
+	"github.com/kznagamori/go_MarkView/internal/pngsave"
 	"github.com/kznagamori/go_MarkView/internal/session"
 )
 
@@ -38,6 +39,10 @@ func (a *App) GetInitialState() InitialStateDTO {
 		Config:     newConfigDTO(cfg, a.resolvedTheme()),
 		Extensions: newExtensionsDTO(),
 		StateKind:  stateWelcome,
+
+		// 図の PNG 保存の上限は pngsave の定数をそのまま渡す（IMP-303, IMP-185）。フロントエンドは数を持たない。
+		PNGMaxPixels: pngsave.MaxPixels,
+		PNGMaxSide:   pngsave.MaxSide,
 	}
 
 	switch {

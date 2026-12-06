@@ -72,6 +72,13 @@ type InitialStateDTO struct {
 	// 作らず、通常の状態画面と同じ処理で描画させる。
 	StateKind string    `json:"stateKind"`
 	Error     *ErrorDTO `json:"error"` // 状態画面に数値などを要する場合
+
+	// PNGMaxPixels / PNGMaxSide は図の PNG 保存の大きさの上限（FR-123。IMP-303。4.116.0）。保存の枚で
+	// 作れない倍率を淡色にするためにある（UI-058, IMP-254）。**値の正は Go の pngsave（IMP-185）であり、
+	// フロントエンドに数を書き写さない**——Go 側は受け取った画像を同じ値で確かめる（IMP-197）ため、2 か所に
+	// 書くと、枚では選べたのに保存で png-invalid になる食い違いが起きうる。設定ではないため ConfigDTO に置かない。
+	PNGMaxPixels int64 `json:"pngMaxPixels"` // 面積の上限（pngsave.MaxPixels）
+	PNGMaxSide   int   `json:"pngMaxSide"`   // 一辺の上限（pngsave.MaxSide）
 }
 
 // newConfigDTO は設定をフロントエンドへ渡す形へ写す（IMP-303）。

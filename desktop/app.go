@@ -25,6 +25,7 @@ const (
 	eventTreeRootChanged = "tree:root-changed"
 	eventHistoryChanged  = "history:changed" // 表示履歴が変わった（積む・戻る・進む・取り除く。FR-051, IMP-323）
 	eventError           = "error"           // 非同期処理で発生したエラー（FR-110）
+	eventPNGDialog       = "png:dialog"      // 図の PNG 保存の保存ダイアログを出す直前（受け取った docSeq を運ぶ。FR-123, IMP-197）
 )
 
 // App は Wails にバインドする唯一の型である（IMP-190）。判断を伴うロジックを置かない（desktop.go）。
@@ -150,6 +151,16 @@ type App struct {
 	// 版より小さいものを捨てる（EditModeDTO.Seq と同じ考え方。IMP-316）。
 	historySeq uint64
 
+	// docSeq は表示している文書の版（IMP-190, IMP-192。4.116.0）。
+	//
+	// **文書が切り替わるたびに 1 増やし、同じ文書の再描画（SameDocument が真）では変えない。状態画面へ
+	// 移ったときも増やす**（同じファイルの再描画で状態画面へ移ったときも。図が無くなる）。表示を変えない
+	// 失敗では変えない。変えるのは開く処理の反映（commit）だけである。DocumentDTO.DocSeq に載せる（IMP-302）。
+	//
+	// **図の PNG 保存の途中に文書が切り替わったら取りやめるためにだけ使う**（FR-123, IMP-197）。RefKey で
+	// 代えない——RefKey は同じ文書の再描画でも変わるが、保存は同じ文書の再描画では続ける。
+	docSeq uint64
+
 	// startup は起動時に決定した表示対象とツリールート（IMP-193）。
 	startup session.Startup
 
@@ -170,6 +181,14 @@ type App struct {
 	// 取り違える**（FR-143, FR-144）。読み込みと変換は mu の外で行う（IMP-192）が、ioMu の
 	// 内側で行う。
 	ioMu sync.Mutex
+
+	// pngMu は図の PNG の書き込み（document.Replace / Create）の間だけ取る錠（IMP-190, IMP-197。4.117.0）。
+	//
+	// 表示中のファイルの読み書きではないため ioMu を取らない（外部の更新の読み直しと編集モードの書き込みを、
+	// 大きな PNG の書き込みで待たせない）。**終了処理がその書き込みの終わりを待てるようにするためにある**
+	// （IMP-194。待たずに終わると保存先に一時ファイルが残りうる。NFR-031）。**PNG の書き込みは、持っている間に
+	// ioMu と mu を取らない。** 終了処理だけは ioMu → pngMu → mu の順に取る（取ったまま終わる）。
+	pngMu sync.Mutex
 
 	// edit は編集モードの状態と判断（IMP-109）。Go 側が正（IMP-300 の 4）。
 	//
