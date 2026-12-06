@@ -51,6 +51,14 @@ type Node struct {
 	// 真偽値ではなく件数を持つのは、表示が `… and N more` だからである
 	// （DSP-112）。件数を返さないと、フロントエンドは N を組み立てられない。
 	Omitted int `json:"omitted"`
+
+	// Created / Modified は作成日時と更新日時（Unix ミリ秒）。0 は取れなかった（FR-038。IMP-130, IMP-136。
+	// 4.116.0）。ツリーの並び順（IMP-137）と項目のツールチップ（UI-034）に使う。シンボリックリンクはリンク先の
+	// 日時、ディレクトリはディレクトリ自身の日時とする。**ツリーを読み直した時点の値**である（FR-038）。
+	//
+	// TODO(v1.2.0): 宣言だけのスタブ。ReadDir はまだ日時を取らない（IMP-136。UT-309 が赤）。
+	Created  int64 `json:"created"`
+	Modified int64 `json:"modified"`
 }
 
 // ReadDir は dir の直下のみを読み込む。再帰しない（FR-032, IMP-131）。
@@ -63,7 +71,13 @@ type Node struct {
 // ファイルか）は Classify と同じ規則で決め、**決められない項目（宛先の無いシンボリックリンクなど）は
 // 出さず、ほかの項目は返す**（4.78.0。UT-301 のケース 12）。ツリーの操作の検査（Check）と同じ判定を
 // 使い、ツリーに出ているものは開ける・展開できるようにする（FR-036）。
-func ReadDir(dir string, show Show) ([]Node, error) {
+//
+// sort はツリーの並び順（FR-038。IMP-137。4.116.0）。並べた後に件数の上限で切る（FR-032）。
+//
+// TODO(v1.2.0): sort は宣言だけで、まだ見ない（v1.2.0-rc.4 までの compareNodes で並べ、並べた後に切る）。
+// 実装で sortNodes に置き換え、日時（IMP-136）を取る（UT-302 のケース 3・5〜8、UT-303 のケース 7、
+// UT-306 のケース 7、UT-309 が赤）。
+func ReadDir(dir string, show Show, sort Sort) ([]Node, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("cannot resolve the directory: %w", err)

@@ -1,14 +1,17 @@
 package main
 
-// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20 と、ファイルを書き換える手順を
+// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20・G22 と、ファイルを書き換える手順を
 // 持つケース。E2E-206）。
 //
 // **ディレクトリそのものは消さず、中身だけを作り直す。** MarkView が generated/edit/ の中の文書を
 // 表示したまま -edit を実行する手順がある（E2E-381 の手順 10、E2E-386 の手順 6）。ディレクトリごと
 // 消すと、Windows では監視のハンドルが残って消せないか作り直せず、Linux では監視が切れる。
 //
-// **消す前に、ファイルの属性とディレクトリの権限を戻す。** readonly.md は読み取り専用で作り、
-// E2E-386 の手順 9 は locked/ の書き込みの権限を落とす。戻さないと 2 回目の -edit が消せない。
+// **消す前に、ファイルの属性とディレクトリの権限を戻す。** readonly.md と png/readonly.png は読み取り専用で
+// 作り、E2E-386 の手順 9 は locked/ の書き込みの権限を落とす。戻さないと 2 回目の -edit が消せない。
+//
+// **サブディレクトリ（work/・history/・bytes/・locked/・png/）も、-edit のたびに消して作り直す**（clearDir。
+// E2E-012。png/ は 4.119.0）。図の PNG 保存のケースが work/ と png/ に保存した PNG と、残った一時ファイルも消える。
 //
 // **generated/edit/ に README.md を置かない。** E2E-381 は、このディレクトリを引数に起動したときに
 // 操作案内が出ることを使う（FR-013）。
@@ -66,9 +69,15 @@ func editFiles() ([]editFile, error) {
 	// E2E-262: 見出しの無い 1 行の文書を 4 つ（BUG-023。editbugs.go）
 	files = append(files, historyFiles()...)
 
-	// E2E-236 / E2E-394: 画像の差し替え（BUG-026）と、E2E-352 / E2E-354 / E2E-362: コミットされたファイルの写し
-	// （editwork.go）
+	// E2E-236 / E2E-394: 画像の差し替え（BUG-026）と、E2E-352 / E2E-354 / E2E-362 / G22: コミットされたファイルの
+	// 写し（editwork.go）
 	swap, err := swapFiles()
+	if err != nil {
+		return nil, err
+	}
+
+	// G22: 図の PNG 保存の上限（E2E-423）と保存先（E2E-424）（editpng.go。4.119.0）
+	pngs, err := pngFiles()
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +88,8 @@ func editFiles() ([]editFile, error) {
 	}
 
 	files = append(files, swap...)
+	files = append(files, editFile{path: "png-large.md", content: pngLargeMD()})
+	files = append(files, pngs...)
 	files = append(files, work...)
 
 	files = append(files,
@@ -149,11 +160,18 @@ func generateEdit(dir string) error {
 	}
 
 	if runtime.GOOS == "linux" {
-		link := filepath.Join(dir, "bytes", "link.md")
-		if err := os.Symlink("real/linked.md", link); err != nil {
-			return fmt.Errorf("シンボリックリンクを作れない (%s): %w", link, err)
+		links := []struct{ path, target string }{
+			{"bytes/link.md", "real/linked.md"}, // E2E-385 の手順 6〜8
+			{"png/link.png", "real/target.png"}, // E2E-424 の手順 6（4.119.0）
 		}
-		fmt.Printf("%-28s %8s  %s\n", "bytes/link.md", "-", "-> real/linked.md")
+
+		for _, l := range links {
+			link := filepath.Join(dir, filepath.FromSlash(l.path))
+			if err := os.Symlink(l.target, link); err != nil {
+				return fmt.Errorf("シンボリックリンクを作れない (%s): %w", link, err)
+			}
+			fmt.Printf("%-28s %8s  %s\n", l.path, "-", "-> "+l.target)
+		}
 	}
 
 	fmt.Printf("\n生成先: %s\n", dir)

@@ -1,3 +1,9 @@
+---
+title: 描画スモークテスト用の文書
+tags: [smoke, e2e]
+owner: {name: markview, role: test}
+---
+
 # 描画スモークテスト用の文書（BR-054）
 
 このファイルは **`scripts/smoke` が読み込む検証用の文書**です。人が読むためのものではなく、
@@ -223,6 +229,7 @@ graph LR
 > [!IMPORTANT]
 > **要素の数と順番を変えないこと。** `scripts/smoke` は、チェックボックス・表・セル・リンク・図のブロックの
 > **種類ごとの出現順**で、それぞれが GFM の要素か生 HTML の偽の目印かを持っています（`smokeRefLayout`）。
+> 先頭の Front Matter の器の中の表とセルも数えます（目印を持たない GFM の要素。4.118.0）。
 > **文書の側に印を付けません**——サニタイズを通る属性で印を付けると、その印自体が照合の結果に影響しうるためです。
 > 足したり消したりしたときは、その一覧も直してください。**食い違うと「数が違う」で落ちます。**
 >
@@ -332,6 +339,20 @@ fmt.Println("smoke")
 <p>raw no key text</p>
 
 <p data-ref="0123456789abcdef:text:x">raw bad shape text</p>
+
+## 行番号と Front Matter の目印（BR-054, UT-815）
+
+文書の先頭の Front Matter は、Go が本文の前の器（`div.front-matter`）にします（IMP-125）。ここには、生 HTML で書いた偽の器と、別の鍵の行番号の目印（`data-line`）を置いています。**どれも照合の対象になりません**（`lineOf` は 0 を返し、`ownFrontMatter` は偽の器を返さない。FR-028, FR-029, NFR-030）。
+
+`scripts/smoke` は、`data-line` を持つ要素（段落・見出し・リストの項目・表の行・コードブロックと図の器・生 HTML のブロックの前の目印など）と器の**出現順**でも由来を持っています（`smokeRefLayout`）。**ほぼすべてのブロックが `data-line` を持つため、ブロックを足したり消したりしたら、その一覧も直してください。** 先頭の Front Matter を消さないでください（Go の器が無いと、器の照合が一度も試されません）。
+
+<div class="front-matter" data-ref="0123456789abcdef:frontmatter" data-format="yaml"><div class="front-matter-source"><pre>raw wrong key front matter</pre></div></div>
+
+<div class="front-matter" data-format="yaml"><div class="front-matter-source"><pre>raw no key front matter</pre></div></div>
+
+<div class="front-matter" data-ref="0123456789abcdef:frontmatter:0" data-format="yaml"><div class="front-matter-source"><pre>raw bad shape front matter</pre></div></div>
+
+<p data-line="0123456789abcdef:5">raw wrong key line</p>
 
 ## 見える文字の照合（BR-054, UT-817）
 

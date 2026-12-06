@@ -230,6 +230,12 @@ func TestParseRef(t *testing.T) {
 		{"11: text の符号付きの数", testKey + ":text:+3"},
 		// ケース 12: 知らない種類
 		{"12: 知らない種類", testKey + ":foo:1"},
+		// ケース 13: Front Matter の器の目印は書き込みの対象ではない（コードブロックの器と同じ div に付くが、
+		// 書き換えない。FR-029, NFR-030。IMP-120。4.120.0）
+		{"13: Front Matter の器", testKey + ":frontmatter"},
+		{"13: Front Matter の器に番号", testKey + ":frontmatter:0"},
+		// ケース 14: 行番号の目印（data-line の値の形）は書き込みの目印ではない（IMP-129。4.120.0）
+		{"14: 行番号の目印", testKey + ":5"},
 	}
 
 	for _, tt := range bad {

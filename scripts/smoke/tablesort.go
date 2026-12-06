@@ -43,8 +43,40 @@ func compareCase(row int, a, b string, sign int) sortCase {
 	return sortCase{Row: row, Fn: fnCompareCells, Args: []string{a, b}, Sign: sign}
 }
 
-// sortCases は UT-814 の表（18 行）。**1 行に入力が複数あるものは入力ごとに分ける。**
-var sortCases = []sortCase{
+// treeNameExamples は UT-302 の「名前の例」（期待の順。13 個。FR-038, BR-054。4.118.0。利用者の判断）。
+//
+// **31 章の UT-302 の表を正とする**（UT-814 のケース 19・20 の注記）。Go 側は UT-302 のケース 5 が同じ例を
+// ReadDir で並べ、この順になることを見る。**ツリー（Go）と表の並べ替え（画面）が同じ規則で比べることを、同じ例を
+// 両方で確かめて突き合わせる。** 例を変えるときは、internal/filetree の UT-302 のテストと同じ変更で直す（どちらも
+// 人が書いたリテラル。UT-031）。漢字は入れない（照合の実装と言語の違いで並びが違いうる。FR-038）。
+var treeNameExamples = []string{
+	"1.md",
+	"2.md",
+	"10.md",
+	"a.md",
+	"ｂ.md", // 全角の b（U+FF42）
+	"chapter2.md",
+	"chapter10.md",
+	"D.md",
+	"é.md", // U+00E9（合成済みの 1 文字）
+	"f.md",
+	"あ.md",
+	"イ.md", // カタカナ
+	"う.md",
+}
+
+// treeNamePairs は名前の例の隣り合う 2 つ（12 組。UT-814 のケース 19）。どれも compareCells が負を返す。
+func treeNamePairs() []sortCase {
+	pairs := make([]sortCase, 0, len(treeNameExamples)-1)
+	for i := 0; i+1 < len(treeNameExamples); i++ {
+		pairs = append(pairs, compareCase(19, treeNameExamples[i], treeNameExamples[i+1], -1))
+	}
+
+	return pairs
+}
+
+// sortCases は UT-814 の表（20 行）。**1 行に入力が複数あるものは入力ごとに分ける。**
+var sortCases = joinCases([]sortCase{
 	parseCase(1, "1,234", 1234),
 	parseCase(2, "10%", 10),
 	parseCase(3, "-1.5", -1.5),
@@ -69,6 +101,26 @@ var sortCases = []sortCase{
 	compareCase(16, "1", "a", -1), // 数を先に置く
 	compareCase(17, "", "1", 1),   // 空のセルを後ろに置く
 	compareCase(18, "", "", 0),
+},
+	// 19: ファイルツリーの名前の比べ方と同じ順（12 組。どれも負。FR-038, BR-054。4.118.0）
+	treeNamePairs(),
+	// 20: 大文字と小文字・全角と半角・アクセントを区別しない（どれも 0）。**ツリーはこの後に区別して比べた順で
+	// 並べる**——それは Go 側だけの規則であり、UT-310 のケース 8 が見る（4.118.0）。
+	[]sortCase{
+		compareCase(20, "a.md", "A.md", 0),
+		compareCase(20, "ｂ.md", "b.md", 0),
+		compareCase(20, "é.md", "e.md", 0),
+	},
+)
+
+// joinCases は UT-814 の表の行の群を、表の順につなぐ。
+func joinCases(groups ...[]sortCase) []sortCase {
+	var out []sortCase
+	for _, group := range groups {
+		out = append(out, group...)
+	}
+
+	return out
 }
 
 // sortCaseInput はページへ渡す入力（期待値は渡さない）。

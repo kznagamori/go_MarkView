@@ -19,6 +19,13 @@ func other() Config {
 		Editor:           absEditor(),
 		TreeShowDiagrams: false,
 		TreeShowImages:   true,
+		// 4.116.0 の 6 項目（UT-507。どれも既定と違う値）
+		LineNumbers:    true,
+		FrontMatter:    "source",
+		PNGScale:       4,
+		PNGTransparent: true,
+		TreeSortKey:    "modified",
+		TreeSortDesc:   true,
 	}
 }
 
@@ -96,6 +103,16 @@ func TestMerge_EachField(t *testing.T) {
 		{"エディタ", func(c *Config) { c.Editor = absEditor() }},
 		{"ツリーに図を出すか", func(c *Config) { c.TreeShowDiagrams = false }},
 		{"ツリーに画像を出すか", func(c *Config) { c.TreeShowImages = true }},
+		// 4.116.0 の 6 項目（UT-507 のケース 4 の値。4.118.0）
+		{"行番号", func(c *Config) { c.LineNumbers = true }},
+		{"Front Matter の見せ方", func(c *Config) { c.FrontMatter = "table" }},
+		{"PNG の倍率", func(c *Config) { c.PNGScale = 3 }},
+		{"PNG の背景", func(c *Config) { c.PNGTransparent = true }},
+		{"ツリーの並び順の基準", func(c *Config) { c.TreeSortKey = "created" }},
+		{"ツリーの並び順の向き", func(c *Config) { c.TreeSortDesc = true }},
+	}
+	if len(tests) != 16 {
+		t.Fatalf("表は %d 行、UT-507 のケース 4 は 16 項目", len(tests))
 	}
 
 	if n := reflect.TypeFor[Config]().NumField(); n != len(tests) {

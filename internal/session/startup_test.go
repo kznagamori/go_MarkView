@@ -31,7 +31,9 @@ func TestFindReadme(t *testing.T) {
 		{name: "README.md がある", files: []string{"README.md"}, want: "README.md"},
 		{name: "readme.md のみ", files: []string{"readme.md"}, want: "readme.md"},
 		{name: "README.md と readme.md は完全一致を優先", files: []string{"README.md", "readme.md"}, want: "README.md", linuxOnly: true},
-		{name: "Readme.md と readme.md は名前の昇順で先頭", files: []string{"Readme.md", "readme.md"}, want: "Readme.md", linuxOnly: true},
+		// UT-802 ケース 4: 名前のバイト列の昇順で先頭（大文字は小文字より前）。**ツリーの名前の比べ方（FR-038）ではない**
+		// ——FR-038 の比べ方なら readme.md が先になる（FR-013。4.120.0。利用者の判断）
+		{name: "Readme.md と readme.md は名前のバイト列の昇順で先頭", files: []string{"Readme.md", "readme.md"}, want: "Readme.md", linuxOnly: true},
 
 		// UT-802 ケース 5〜7
 		{name: "README.txt のみ", files: []string{"README.txt"}, want: ""},
@@ -107,7 +109,7 @@ func TestPickReadme(t *testing.T) {
 		want string
 	}{
 		{"大小が混在しても README.md を返す", []string{"readme.md", "README.md", "Readme.md"}, "README.md"},
-		{"完全一致がなければ名前の昇順で先頭", []string{"readme.md", "Readme.md"}, "Readme.md"},
+		{"完全一致がなければ名前のバイト列の昇順で先頭（FR-038 の比べ方ではない。4.120.0）", []string{"readme.md", "Readme.md"}, "Readme.md"},
 		// 昇順では "README.markdown" が先に来る（".m" の次が 'a' < 'd'）。
 		// 完全一致の優先規則を外すとここだけが落ちるため、規則を区別できる
 		// のはこのケースである。上の 1 件目は昇順だけでも同じ結果になる。

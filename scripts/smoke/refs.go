@@ -29,9 +29,11 @@ const (
 // allOrigins は、種類ごとの一覧が必ず含む由来（UT-815 のケース 9）。gfm-none は、それを持つ種類にだけある。
 var allOrigins = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// refKinds は isOwnRef の種類（IMP-260）。ページはどの要素にも 7 種類すべてで呼ぶ。
+// refKinds は isOwnRef の種類（IMP-260）。ページはどの要素にも 8 種類すべてで呼ぶ。
 // **code と text は v1.2.0 で書き換えの対象になった**（FR-145, FR-146。4.77.0。UT-815 のケース 19〜24）。
-var refKinds = []string{"task", "table", "cell", "mermaid", "plantuml", "code", "text"}
+// **frontmatter は Front Matter の器**（FR-029, IMP-125。4.118.0。UT-815 のケース 24・29〜31）——コードブロックと
+// 図と器は同じ div であり、種類でしか分けられない。
+var refKinds = []string{"task", "table", "cell", "mermaid", "plantuml", "code", "text", "frontmatter"}
 
 // 図のブロックの種類（blockSpec.Kind）。code は data-source だけを持つコードブロック。
 const (
@@ -64,6 +66,12 @@ type refLayout struct {
 	// data-source を持たないもの）、Texts は p / h1〜h6 / li（図の器と svg の子孫を除く）。
 	Codes []string
 	Texts []string
+
+	// 4.118.0（marks.go）。Lines は data-line を持つ要素（図の器と svg の子孫を除く）の由来で、gfm と
+	// raw-wrong-key だけ（形の崩れた値はサニタイズが落とし、鍵の無い要素は data-line を持たない）。
+	// FrontMatters は div.front-matter の由来（Go の器 1 つと、生 HTML の器 3 つ）。
+	Lines        []string
+	FrontMatters []string
 }
 
 // refReport は照合の結果（harness.js と対になる）。
@@ -79,6 +87,13 @@ type refReport struct {
 	Blocks     []blockElement `json:"blocks"`
 	Codes      []refElement   `json:"codes"` // v1.2.0。図でない div.code-block
 	Texts      []refElement   `json:"texts"` // v1.2.0。p / h1〜h6 / li
+
+	// 4.118.0（collectmarks.js と marks.go）。行番号の目印と Front Matter の器。
+	MarksImported   bool                 `json:"marksImported"`   // lineOf / ownFrontMatter があったか
+	MarksError      string               `json:"marksError"`      // 無かった理由
+	Lines           []lineElement        `json:"lines"`           // data-line を持つ要素
+	FrontMatters    []frontMatterElement `json:"frontMatters"`    // div.front-matter
+	FrontMatterBody int                  `json:"frontMatterBody"` // 本文に対する ownFrontMatter の結果の位置（null は -1、一覧に無い要素は -2）
 }
 
 // refElement はチェックボックス・表・セル 1 つの事実。
@@ -178,6 +193,10 @@ func checkRefMatching(layout refLayout, got refReport) []string {
 			origin := layout.Tables[i]
 
 			switch {
+			case origin == originGFMNone && table.SortButtons > 0:
+				// 表の gfm-none は Front Matter の器の中の表（4.118.0。UT-815 のケース 32）。
+				set.add("目印の照合: Front Matter の器の中の表（gfm-none）に並べ替えのボタンがある"+
+					"（GFM の表ではない。FR-029, FR-130）", i)
 			case origin != originGFM && table.SortButtons > 0:
 				set.add(fmt.Sprintf("目印の照合: 生 HTML の表（%s）に並べ替えのボタンがある（FR-130）", origin), i)
 			case origin == originGFM && table.BodyRows < 2 && table.SortButtons > 0:
@@ -221,11 +240,14 @@ func checkRefMatching(layout refLayout, got refReport) []string {
 		}
 	}
 
+	// 行番号の目印と Front Matter の器（4.118.0。marks.go）。
+	failures = append(failures, checkMarks(&set, layout, got)...)
+
 	return append(failures, set.lines()...)
 }
 
-// checkLayout は一覧そのものが、種類ごとに 4 種類の由来をすべて含むかを見る
-// （UT-815 のケース 9）。**欠けると、その由来に対する照合が一度も行われない。**
+// checkLayout は一覧そのものが、種類ごとに要る由来（多くは 4 種類。行の目印は gfm と raw-wrong-key の 2 種類。
+// 4.118.0）をすべて含むかを見る（UT-815 のケース 9）。**欠けると、その由来に対する照合が一度も行われない。**
 func checkLayout(layout refLayout) []string {
 	links := make([]string, len(layout.Links))
 	for i, link := range layout.Links {
@@ -240,18 +262,23 @@ func checkLayout(layout refLayout) []string {
 	var failures []string
 
 	for _, kind := range []struct {
-		name    string
-		origins []string
+		name     string
+		origins  []string
+		required []string
 	}{
-		{"チェックボックス", layout.Checkboxes},
-		{"表", layout.Tables},
-		{"セル", layout.Cells},
-		{"リンク", links},
-		{"図のブロック", blocks},
-		{"コードブロック", layout.Codes},
-		{"修飾できるブロック", layout.Texts},
+		{"チェックボックス", layout.Checkboxes, allOrigins},
+		{"表", layout.Tables, allOrigins},
+		{"セル", layout.Cells, allOrigins},
+		{"リンク", links, allOrigins},
+		{"図のブロック", blocks, allOrigins},
+		{"コードブロック", layout.Codes, allOrigins},
+		{"修飾できるブロック", layout.Texts, allOrigins},
+		// 4.118.0。行の目印は gfm と raw-wrong-key だけ（形の崩れた値はサニタイズが落とし、鍵の無い要素は
+		// data-line を持たないので集まらない。UT-815）。
+		{"行の目印", layout.Lines, lineOrigins},
+		{"Front Matter の器", layout.FrontMatters, allOrigins},
 	} {
-		for _, origin := range allOrigins {
+		for _, origin := range kind.required {
 			if !containsString(kind.origins, origin) {
 				failures = append(failures,
 					fmt.Sprintf("目印の照合: %sの一覧に由来 %s が無い（照合が一度も試されない）", kind.name, origin))

@@ -338,13 +338,15 @@ func TestVisible(t *testing.T) {
 		}
 	})
 
-	// ケース 24: Render・Locate と同じ前処理を使い、ずれを戻す（UT-218 のケース 5・7 と同じ補正）。
+	// ケース 24: Render・Locate と同じ前処理を使い、ずれを戻す（UT-218 のケース 5〜7 と同じ補正）。
+	// YAML の Front Matter は 4.118.0 で足した（4.116.0 から YAML も前処理が除く。IMP-121, IMP-123）。
 	for _, tt := range []struct {
 		name string
 		src  string
 		want Span
 	}{
 		{"TOML", "+++\na = 1\n+++\n会議", Span{14, 17}},
+		{"YAML", "---\na: 1\n---\n会議", Span{13, 16}},
 		{"閉じの無いYAML", "---\n会議", Span{4, 7}},
 	} {
 		t.Run("24 Front Matter "+tt.name, func(t *testing.T) {

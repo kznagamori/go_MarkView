@@ -257,6 +257,9 @@ func TestCheck(t *testing.T) {
 		{"8 開けない種類 WantOpenable", root, in("d.txt"), defaultShow, WantOpenable, false},
 		{"8 開けない種類 WantAny", root, in("d.txt"), defaultShow, WantAny, false},
 		{"9 フィルターで隠した画像", root, in("b.png"), defaultShow, WantOpenable, false},
+		// ケース 9 の WantAny: パスのコピーでも隠した種類を受け付けない（WantOpenable のときだけ Show を見る実装を
+		// 捕まえる。IMP-135 の手順 5。4.120.0）
+		{"9 フィルターで隠した画像 WantAny", root, in("b.png"), defaultShow, WantAny, false},
 		{"10 画像はエディタで開かない", root, in("b.png"), Show{Diagrams: true, Images: true}, WantText, false},
 		{"11 図を隠しているときの図", root, in("c.puml"), Show{}, WantText, false},
 		{"12 ディレクトリにWantOpenable", root, in("docs"), defaultShow, WantOpenable, false},
@@ -293,6 +296,7 @@ func TestCheck(t *testing.T) {
 		// ケース 5 の WantAny: Copy absolute path の呼び方（allowRoot が真。IMP-196。4.102.0）。
 		{"5 allowRootならツリールート WantAny", root, defaultShow, WantAny, true, root},
 		{"9 画像を出しているなら通る", in("b.png"), Show{Diagrams: true, Images: true}, WantOpenable, false, in("b.png")},
+		{"9 画像を出しているなら通る WantAny", in("b.png"), Show{Diagrams: true, Images: true}, WantAny, false, in("b.png")},
 		{"11 図はWantTextで通る", in("c.puml"), defaultShow, WantText, false, in("c.puml")},
 		{"15 Cleanしたパス", in("a.md"), defaultShow, WantOpenable, false, in("a.md")},
 		{"15 ./を含む", root + string(filepath.Separator) + "." + string(filepath.Separator) + "a.md", defaultShow, WantOpenable, false, in("a.md")},

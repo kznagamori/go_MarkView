@@ -4,7 +4,9 @@ package main
 //
 //   - swap.md / swap.png / swap-blue.png: 埋め込み画像と画像ファイルの差し替え（E2E-236, E2E-394。BUG-026）
 //   - work/: コミットされたファイルの写し（E2E-206）。ファイルを書き換える手順は、コミットされたファイルではなく
-//     この写しに対して行う（E2E-352 / E2E-354 の work/media.md、E2E-362 の work/tables.md）
+//     この写しに対して行う（E2E-352 / E2E-354 の work/media.md、E2E-362 の work/tables.md）。**図の PNG 保存の
+//     ケース（G22）も写しの work/png.md を開く**——保存ダイアログの初めのディレクトリは表示中の文書のディレクトリで
+//     あり、コミットされたディレクトリへ保存しないため（E2E-421〜E2E-425。4.119.0）
 //
 // **写しは -edit のたびに、コミットされたファイルから写し直す。中身をリテラルで持たない**——元を直したときに
 // 食い違うため（E2E-012）。
@@ -52,11 +54,13 @@ func swapFiles() ([]editFile, error) {
 // ファイルをすべて写す（サブディレクトリは無い）。
 //
 // media.md が埋め込む画像（docs/img/ と、11 節の images/alpha.png）を一緒に写す。tables.md は画像を持たない。
+// png.md が埋め込む画像（7 節の docs/img/sample.png）は media.md のために写す docs/img/ に入っている。
 var workSources = []string{
 	"media.md",
 	"docs/img/",
 	"images/alpha.png",
 	"tables.md",
+	"png.md",
 }
 
 // workFiles は work/ の写しを返す。

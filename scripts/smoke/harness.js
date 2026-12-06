@@ -7,6 +7,7 @@
 // v1.1.0 からは、本番の tablesort.js と refs.js も呼ぶ（BR-054 の「表の並べ替えの
 // 比較」「目印の照合」）。本文の id の事実も集める（「文書の id の名前空間」）。
 // v1.2.0 からは、本番の visible.js も呼ぶ（「見える文字の照合」。IMP-266。UT-817）。
+// 4.118.0 からは、refs.js の lineOf / ownFrontMatter も呼ぶ（行番号の目印と Front Matter の器。UT-815）。
 // **ここでは判定しない。** どの要素が GFM の由来かも、何を処理系の id とみなすかも、
 // Go 側（scripts/smoke の ids.go / tablesort.go / refs.go）が決める。
 //
@@ -38,6 +39,9 @@ import {
   diagramBlocks,
   settleImages,
 } from "./_smoke_collect.js";
+
+// 行番号の目印と Front Matter の器（BR-054, UT-815 のケース 26〜31。4.118.0）。collect.js が 400 行の目安に近いため分けた。
+import { collectMarks } from "./_smoke_marks.js";
 
 // **viewer.js は動的に読む。** 静的 import にすると、モジュールの連結に
 // 失敗したときにページごと死に、結果が POST されず「終わらない」形の失敗に
@@ -150,6 +154,12 @@ async function main() {
       blocks: [],
       codes: [],
       texts: [],
+      // 4.118.0: 行番号の目印（lineOf）と Front Matter の器（ownFrontMatter / isOwnRef(…, 'frontmatter')）。
+      marksImported: false,
+      marksError: "",
+      lines: [],
+      frontMatters: [],
+      frontMatterBody: -1,
     },
     visible: { imported: false, error: visibleError, blocks: [] },
   };
@@ -207,6 +217,7 @@ async function main() {
   collectIds(root, report);
   collectSort(tablesort, config.sortCases || [], report);
   collectRefs(refs, root, blocks, report);
+  collectMarks(refs, root, report);
 
   // 画像は非同期に読み込まれる。**結果を集める前に決着させる。**
   await settleImages(root);

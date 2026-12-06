@@ -63,6 +63,22 @@ type Config struct {
 	// 非表示を選んだ状態」を区別できない）。
 	TreeShowDiagrams bool `json:"treeShowDiagrams"` // 既定 true
 	TreeShowImages   bool `json:"treeShowImages"`   // 既定 false
+
+	// TODO(v1.2.0): 4.116.0 の 6 項目は宣言だけのスタブである。Default() の既定値と Normalize の丸め
+	// （IMP-151, IMP-153）は実装で書く（UT-502 のケース 8、UT-504 のケース 15〜20 が赤）。
+
+	// 行番号と Front Matter の見せ方（FR-028, FR-029。IMP-150。4.116.0）
+	LineNumbers bool   `json:"lineNumbers"` // 既定 false
+	FrontMatter string `json:"frontMatter"` // "hidden" | "table" | "source"。既定 "hidden"
+
+	// 図の PNG 保存（FR-123。4.116.0）。色（Light / Dark）・保存した場所・ファイル名は持たない
+	// （UI-111, NFR-042）
+	PNGScale       int  `json:"pngScale"`       // 1〜4。既定 2
+	PNGTransparent bool `json:"pngTransparent"` // 既定 false（Fill）
+
+	// ツリーの並び順（FR-038。4.116.0）。ツリールートごとに持たない（NFR-042）
+	TreeSortKey  string `json:"treeSortKey"`  // "name" | "created" | "modified"。既定 "name"
+	TreeSortDesc bool   `json:"treeSortDesc"` // 既定 false（昇順）
 }
 
 // Default は UI-110 の既定値を返す（IMP-151）。

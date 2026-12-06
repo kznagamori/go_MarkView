@@ -90,3 +90,21 @@ export function ownSource(block) {
   const source = block.getAttribute("data-source");
   return typeof source === "string" ? source : null;
 }
+
+// lineOf は data-line（`<鍵>:<行>`。IMP-129）の鍵が合えば行（1 以上の整数）を、合わなければ 0 を返す
+// （IMP-260, IMP-267。FR-028, NFR-030。4.116.0）。
+//
+// TODO(v1.2.0): 宣言だけのスタブ（テストの先行実装。常に 0 を返す）。実装で置き換える
+// （renderer が行の目印を出すと、描画スモークの UT-815 のケース 28 が赤になる）。
+export function lineOf(element) {
+  return 0;
+}
+
+// ownFrontMatter は root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が `<鍵>:frontmatter`。
+// IMP-125）を返す。無ければ null（IMP-260, IMP-268。FR-029, NFR-030。4.116.0）。
+//
+// TODO(v1.2.0): 宣言だけのスタブ（テストの先行実装。常に null を返す）。実装で置き換える
+// （描画スモークの UT-815 のケース 31 が赤）。isOwnRef の種類の frontmatter（IMP-260）もまだ無い。
+export function ownFrontMatter(root) {
+  return null;
+}

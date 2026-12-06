@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed harness.html harness.js collect.js stub-app.js stub-runtime.js
+//go:embed harness.html harness.js collect.js collectmarks.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -103,6 +103,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	case "/_smoke_collect.js":
 		s.serveAsset(w, "collect.js")
+
+		return
+
+	case "/_smoke_marks.js":
+		// 行番号の目印と Front Matter の器の事実を集める（BR-054, UT-815。4.118.0）。
+		s.serveAsset(w, "collectmarks.js")
 
 		return
 

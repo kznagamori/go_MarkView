@@ -5,6 +5,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -86,6 +87,31 @@ func refsOK(layout refLayout) refReport {
 		}
 
 		r.Blocks = append(r.Blocks, block)
+	}
+
+	// 4.118.0: 行番号の目印と Front Matter の器（marks.go）。Go の行の目印は書かれた行（1 起点の連番）を、
+	// 生 HTML の別の鍵の行の目印は 0 を返す。本文に対する ownFrontMatter は Go の器を返す。
+	r.MarksImported = true
+	r.FrontMatterBody = frontMatterBodyNull
+
+	for i, origin := range layout.Lines {
+		el := lineElement{Value: "0123456789abcdef:5"}
+		if origin == originGFM {
+			el.Line = i + 1
+			el.Value = "fedcba9876543210:" + strconv.Itoa(el.Line)
+		}
+
+		r.Lines = append(r.Lines, el)
+	}
+
+	for i, origin := range layout.FrontMatters {
+		el := frontMatterElement{Own: ownIf(origin, "frontmatter")}
+		if origin == originGFM {
+			el.Alone = true
+			r.FrontMatterBody = i
+		}
+
+		r.FrontMatters = append(r.FrontMatters, el)
 	}
 
 	return r
@@ -205,7 +231,7 @@ func TestCheckRefMatching(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Cells = r.Cells[:len(r.Cells)-1]
 			},
-			want: []string{"セルが 18 個（一覧は 19 個"},
+			want: []string{"セルが 30 個（一覧は 31 個"},
 		},
 		{
 			name: "9 一覧に 4 種類の由来のどれかが無ければ落ちる",

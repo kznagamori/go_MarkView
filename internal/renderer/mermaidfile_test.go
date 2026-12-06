@@ -17,7 +17,7 @@ func renderMermaidFile(t *testing.T, source string, opts Options) (Result, []ele
 }
 
 // TestRenderMermaidFile は Mermaid ファイルの変換を検証する
-// （UT-225。根拠: FR-026, FR-040, MD-082, MD-087, AR-031, FR-146, NFR-013 / IMP-115, IMP-127）。
+// （UT-225。根拠: FR-026, FR-040, MD-082, MD-087, AR-031, FR-146, NFR-013, FR-029 / IMP-115, IMP-127, IMP-125）。
 //
 // **Go 側は Mermaid の構文を解かない**（AR-031）。図が 2 つある・MultiMarkdown の文書である、
 // などは処理系が構文エラーとして示す（ケース 5）。
@@ -106,6 +106,23 @@ func TestRenderMermaidFile(t *testing.T) {
 		if n := len(byTag(els, "b")); n != 0 {
 			t.Errorf("原文の <b> が要素になった\n出力: %s", res.HTML)
 		}
+	})
+
+	// ケース 9: 1 行目から Front Matter を書いたファイル。Mermaid ファイルの Front Matter は図の設定であり、
+	// 器を作らない。今どおり data-source に入れて処理系に渡す（FR-029, MD-087。IMP-125。4.118.0）。
+	// 1 行目から書く——先頭が空行のファイル（ケース 3）は Markdown の規則でも Front Matter にならず、
+	// Mermaid ファイルにも Front Matter の判定をかける誤りを捕まえない。
+	t.Run("9 Front Matter", func(t *testing.T) {
+		const src = "---\ntitle: t\n---\ngraph TD\n"
+		res, els := renderMermaidFile(t, src, opts)
+		for _, e := range byTag(els, "div") {
+			if cls, _ := e.Attr("class"); strings.Contains(cls, "front-matter") {
+				t.Errorf("Mermaid ファイルに Front Matter の器（%q）ができた\n出力: %s", cls, res.HTML)
+			}
+		}
+		blocks := withClass(byTag(els, "div"), "code-block")
+		wantCount(t, "div.code-block", blocks, 1, res.HTML)
+		wantAttr(t, "図", blocks[0], "data-source", src, res.HTML)
 	})
 
 	// ケース 8: UT-213 の異常入力で panic しない。

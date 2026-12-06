@@ -169,6 +169,9 @@ func TestPlanFormat_Refuses(t *testing.T) {
 		want error
 	}{
 		{"1 見える文字が1文字違う", plain, textRef(0), op(3, 5, "今日は会議でした", strike()), ErrRefNotFound},
+		// ケース 1 の 2 つ目: 長さの同じ 1 文字違い。長さだけで照合する実装を捕まえる（IMP-124 の手順 2 の
+		// 「1 文字でも違えば」。4.120.0）
+		{"1 長さの同じ1文字違い", plain, textRef(0), op(3, 5, "今日は会談です", strike()), ErrRefNotFound},
 		{"2 StartとEndが等しい", plain, textRef(0), op(3, 3, plain, strike()), ErrRefNotFound},
 		{"2 StartがEndより大きい", plain, textRef(0), op(5, 3, plain, strike()), ErrRefNotFound},
 		{"2 Endが見える文字の数を超える", plain, textRef(0), op(3, 8, plain, strike()), ErrRefNotFound},

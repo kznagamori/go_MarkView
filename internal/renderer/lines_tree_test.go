@@ -1,0 +1,125 @@
+package renderer
+
+import (
+	"io"
+	"strings"
+	"testing"
+
+	"golang.org/x/net/html"
+)
+
+// stripMarkers は出力 HTML から、目印の属性（data-ref / data-link / data-line / data-locked）と、
+// span.line-mark・div.front-matter の要素（中身ごと）を取り除いた HTML を返す（UT-230 のケース 19）。
+//
+// **取り除くのは要素と属性だけとし、取り除いた要素の後ろの空白と改行の違いは比べない**（4.120.0）——
+// 取り除いた要素の直後の文字の先頭の空白は落とす。
+func stripMarkers(t *testing.T, s string) string {
+	t.Helper()
+
+	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true}
+	z := html.NewTokenizer(strings.NewReader(s))
+	var (
+		b        strings.Builder
+		skip     int // 取り除く要素の中にいる深さ（0 なら外）
+		skipTag  string
+		trimNext bool // 直前に要素を取り除いた
+	)
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			if err := z.Err(); err != io.EOF {
+				t.Fatalf("出力 HTML を読めない: %v", err)
+			}
+			return b.String()
+		}
+		tok := z.Token()
+
+		if skip > 0 {
+			switch {
+			case tt == html.StartTagToken && tok.Data == skipTag:
+				skip++
+			case tt == html.EndTagToken && tok.Data == skipTag:
+				skip--
+				if skip == 0 {
+					trimNext = true
+				}
+			}
+			continue
+		}
+
+		if tt == html.StartTagToken || tt == html.SelfClosingTagToken {
+			var cls string
+			for _, a := range tok.Attr {
+				if a.Key == "class" {
+					cls = a.Val
+				}
+			}
+			if (tok.Data == "span" && cls == "line-mark") || (tok.Data == "div" && hasWord(cls, "front-matter")) {
+				if tt == html.StartTagToken {
+					skip, skipTag = 1, tok.Data
+				} else {
+					trimNext = true
+				}
+				continue
+			}
+			attrs := tok.Attr[:0]
+			for _, a := range tok.Attr {
+				if !drop[a.Key] {
+					attrs = append(attrs, a)
+				}
+			}
+			tok.Attr = attrs
+		}
+
+		out := tok.String()
+		if tt == html.TextToken {
+			// 文字は実体参照を解いた値で比べる（どちらも同じ書き方で戻す）。
+			out = html.EscapeString(tok.Data)
+			if trimNext {
+				out = strings.TrimLeft(out, " \t\n")
+			}
+		}
+		trimNext = false
+		b.WriteString(out)
+	}
+}
+
+// hasWord は空白区切りの class に語 w があるかを返す。
+func hasWord(class, w string) bool {
+	for _, c := range strings.Fields(class) {
+		if c == w {
+			return true
+		}
+	}
+	return false
+}
+
+// testLinesKeepTree は testdata/showcase.md を鍵ありと鍵なしで変換し、両方から目印と器を取り除くと
+// 同じ HTML になることを検証する（UT-230 のケース 19。根拠: FR-028 / IMP-129, IMP-111。4.118.0。Claude の案）。
+//
+// **目印を付けても構文木の形が変わらない**（Alerts・タスクリスト・脚注を含む）。実現性検討の試作では、
+// 目印のノードを差し込むと Alert 5 つがすべて普通の引用になり、脚注の一覧で goldmark が落ちた。
+// 比べる相手は鍵なしの変換である（行の目印だけを外す手段は無い）。
+func testLinesKeepTree(t *testing.T) {
+	source := readShowcase(t)
+
+	keyed, err := New().Render(source, Options{BaseDir: goldenBaseDir, RefKey: testRefKey})
+	if err != nil {
+		t.Fatalf("Render（鍵あり）がエラーを返した: %v", err)
+	}
+	plain, err := New().Render(source, Options{BaseDir: goldenBaseDir})
+	if err != nil {
+		t.Fatalf("Render（鍵なし）がエラーを返した: %v", err)
+	}
+
+	// showcase.md の一番外の Alert の数（入れ子の例は普通の引用になる）。人が書いたリテラル（UT-031）。
+	if n := len(withClass(byTag(scanElements(t, keyed.HTML), "div"), "markdown-alert")); n != 5 {
+		t.Errorf("鍵ありの出力の div.markdown-alert が %d 個, want 5", n)
+	}
+
+	got, want := stripMarkers(t, keyed.HTML), stripMarkers(t, plain.HTML)
+	if got != want {
+		t.Errorf("目印と器を除いた HTML が鍵なしと違う（目印を付けると構文木の形が変わった）\n%s",
+			firstDiff([]byte(want), []byte(got)))
+	}
+}

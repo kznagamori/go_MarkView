@@ -10,7 +10,7 @@ import (
 //
 // UT-213 は「panic しないこと」と「時間内に完了すること」の両方を求める。
 // time.Sleep で待つのではなく、チャネルと select で待ち合わせる。
-func renderWithin(t *testing.T, source string, limit time.Duration) (Result, error) {
+func renderWithin(t *testing.T, source string, opts Options, limit time.Duration) (Result, error) {
 	t.Helper()
 
 	type outcome struct {
@@ -20,7 +20,7 @@ func renderWithin(t *testing.T, source string, limit time.Duration) (Result, err
 	done := make(chan outcome, 1)
 
 	go func() {
-		res, err := New().Render([]byte(source), Options{})
+		res, err := New().Render([]byte(source), opts)
 		done <- outcome{res, err}
 	}()
 
@@ -51,6 +51,10 @@ func renderLimit() time.Duration {
 // **この観点に限り「panic しないこと」自体が仕様である**（UT-032 の例外）。
 // Render はパニックを recover してエラーへ変えるため、ここではエラーも
 // 返らないこと（＝そもそも落ちていないこと）まで見る。
+//
+// **各入力を、鍵なし（Options{}）と鍵あり（鍵 testRefKey、TextRefs も真）の両方で変換する**（4.120.0）
+// ——鍵が空なら、目印（IMP-120）・行番号の目印（IMP-129）・Front Matter の器（IMP-125）を付ける処理が
+// 動かず、その中の panic を見られない。
 func TestRender_DoesNotCrash(t *testing.T) {
 	tests := []struct {
 		name string
@@ -87,17 +91,27 @@ func TestRender_DoesNotCrash(t *testing.T) {
 		{"NUL バイトを含む", "a\x00b"},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// パニックがここまで漏れれば、テストはその時点で失敗する。
-			res, err := renderWithin(t, tt.in, renderLimit())
-			if err != nil {
-				t.Errorf("Render がエラーを返した: %v", err)
-			}
-			if res.Headings == nil {
-				t.Error("Headings が nil。空スライスを返す規約（UT-203 ケース 5）に反する")
-			}
-		})
+	modes := []struct {
+		name string
+		opts Options
+	}{
+		{"鍵なし", Options{}},
+		{"鍵あり", Options{RefKey: testRefKey, TextRefs: true}},
+	}
+
+	for _, mode := range modes {
+		for _, tt := range tests {
+			t.Run(mode.name+" "+tt.name, func(t *testing.T) {
+				// パニックがここまで漏れれば、テストはその時点で失敗する。
+				res, err := renderWithin(t, tt.in, mode.opts, renderLimit())
+				if err != nil {
+					t.Errorf("Render がエラーを返した: %v", err)
+				}
+				if res.Headings == nil {
+					t.Error("Headings が nil。空スライスを返す規約（UT-203 ケース 5）に反する")
+				}
+			})
+		}
 	}
 }
 

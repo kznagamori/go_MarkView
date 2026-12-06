@@ -55,11 +55,18 @@ func readDir(t *testing.T, dir string) []Node {
 	return readDirShow(t, dir, defaultShow)
 }
 
-// readDirShow は表示する種類を指定して ReadDir を呼ぶ。
+// readDirShow は表示する種類を指定して ReadDir を呼ぶ。並び順は既定の名前の昇順
+// （UT-302 の「断りが無ければ既定の Sort{Key: SortName}」。FR-038, UI-110）。
 func readDirShow(t *testing.T, dir string, show Show) []Node {
 	t.Helper()
+	return readDirSort(t, dir, show, Sort{Key: SortName})
+}
 
-	nodes, err := ReadDir(dir, show)
+// readDirSort は表示する種類と並び順を指定して ReadDir を呼ぶ（UT-302・UT-303・UT-306。FR-038）。
+func readDirSort(t *testing.T, dir string, show Show, sort Sort) []Node {
+	t.Helper()
+
+	nodes, err := ReadDir(dir, show, sort)
 	if err != nil {
 		t.Fatalf("ReadDir(%q, %+v) がエラーを返した: %v", dir, show, err)
 	}
@@ -130,7 +137,9 @@ func TestReadDir_Filter(t *testing.T) {
 	}
 }
 
-// TestReadDir_Order は並び順を検証する（UT-302。根拠: FR-031 / IMP-132）。
+// TestReadDir_Order は並び順を検証する（UT-302 のケース 1〜4。根拠: FR-031, FR-038 / IMP-132, IMP-137）。
+//
+// 並び順は既定の名前の昇順。名前の例（ケース 5〜8）は sort_test.go の TestReadDir_NameExamples。
 func TestReadDir_Order(t *testing.T) {
 	tests := []struct {
 		name string
@@ -148,8 +157,9 @@ func TestReadDir_Order(t *testing.T) {
 		{"大文字小文字を区別しない", []string{"B.md", "a.md"}, []string{"a.md", "B.md"}},
 		{"ディレクトリも同様", []string{"B/x.md", "a/x.md"}, []string{"a", "B"}},
 
-		// UT-302 ケース 3: 辞書順（自然順ソートはしない）
-		{"数字は辞書順", []string{"10.md", "2.md"}, []string{"10.md", "2.md"}},
+		// UT-302 ケース 3: 名前の中の数字の並びを数の大小で比べる（FR-038。4.118.0 で期待を逆にした——
+		// v1.2.0-rc.4 までは文字として比べ、10.md が先だった。4.114.0。利用者の判断）
+		{"数字は数として比べる", []string{"10.md", "2.md"}, []string{"2.md", "10.md"}},
 
 		// UT-090 に従って追加
 		{"日本語のファイル名", []string{"い.md", "あ.md"}, []string{"あ.md", "い.md"}},
@@ -248,12 +258,12 @@ func TestReadDir_NotRecursive(t *testing.T) {
 }
 
 // TestReadDir_Reload は同じディレクトリを読み直すと最新になることを検証する
-// （UT-306。根拠: FR-035 / IMP-131）。
+// （UT-306。根拠: FR-035, FR-037, FR-038 / IMP-131, IMP-137）。
 //
 // **これは「キャッシュを持たないこと」を固定するテストである。**
-// FR-035 は再読み込みの契機を 3 つ定めているが、そのどれもが「呼べば最新が
-// 返る」ことを前提にしている。前提が崩れれば 3 契機すべてが同時に無意味に
-// なり、しかも症状は「たまに古い」という形でしか出ない。
+// FR-035 は再読み込みの契機を定めているが（v1.1.0 までは 3 つ、v1.2.0 で 5 つ、4.114.0 で並び順の変更を
+// 足して 6 つ）、そのどれもが「呼べば最新が返る」ことを前提にしている。前提が崩れればすべての契機が
+// 同時に無意味になり、しかも症状は「たまに古い」という形でしか出ない。
 //
 // **いつ呼び直すかは検証できない。** それを決めるのはフロントエンド
 // （IMP-240）であり、UT-002 の対象外である。ここで確かめるのは土台だけ。
@@ -300,6 +310,16 @@ func TestReadDir_Reload(t *testing.T) {
 	}
 	if got := names(readDirShow(t, root, Show{Diagrams: true, Images: true})); !contains(got, "a.png") {
 		t.Errorf("画像を表示するようにしても a.png が現れない: %v", got)
+	}
+
+	// UT-306 ケース 7: 並び順を変えると、2 回目がその順になる（キャッシュをディレクトリのパスと表示する種類
+	// だけで引かない。並び順の切り替えの読み直し。FR-035 の 6 番目の契機。FR-038。4.120.0）
+	sorted := mkTree(t, "a.md", "b.md")
+	if got := names(readDir(t, sorted)); !equalNames(got, []string{"a.md", "b.md"}) {
+		t.Fatalf("前提: 既定の並び順で %v, want [a.md b.md]", got)
+	}
+	if got := names(readDirSort(t, sorted, defaultShow, Sort{Key: SortName, Desc: true})); !equalNames(got, []string{"b.md", "a.md"}) {
+		t.Errorf("並び順を名前の降順にしても %v, want [b.md a.md]", got)
 	}
 }
 
@@ -355,10 +375,10 @@ func TestReadDir_Path(t *testing.T) {
 func TestReadDir_Errors(t *testing.T) {
 	root := mkTree(t, "a.md")
 
-	if _, err := ReadDir(filepath.Join(root, "nosuch"), defaultShow); err == nil {
+	if _, err := ReadDir(filepath.Join(root, "nosuch"), defaultShow, Sort{Key: SortName}); err == nil {
 		t.Error("存在しないディレクトリでエラーが返らない")
 	}
-	if _, err := ReadDir(filepath.Join(root, "a.md"), defaultShow); err == nil {
+	if _, err := ReadDir(filepath.Join(root, "a.md"), defaultShow, Sort{Key: SortName}); err == nil {
 		t.Error("ファイルを指定してもエラーが返らない")
 	}
 }

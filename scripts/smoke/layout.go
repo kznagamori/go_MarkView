@@ -15,11 +15,20 @@ var smokeRefLayout = refLayout{
 		originWrongKey, originNoKey, originBadShape,
 	},
 	Tables: []string{
+		// 先頭の Front Matter の器の中の表（4.118.0）: 一番外の縦の表、tags の 1 行の表、owner の横の表。
+		// **目印を持たない GFM の要素**（table: の目印を持たず、並べ替えのボタンも付かない。FR-029。UT-815 のケース 32）
+		originGFMNone, originGFMNone, originGFMNone,
 		originGFM, // 本体 2 行（ボタンが付く）
 		originGFM, // 本体 1 行（ボタンが付かない）
 		originWrongKey, originNoKey, originBadShape,
 	},
 	Cells: []string{
+		// 先頭の Front Matter の器の中のセル（4.118.0。文書の順）: title の th・td、tags の th・td と中の 1 行の表の
+		// td 2 つ（smoke / e2e）、owner の th・td と中の横の表の th 2 つ（name / role）・td 2 つ（markview / test）。
+		// どれも cell: の目印を持たない（gfm-none）
+		originGFMNone, originGFMNone,
+		originGFMNone, originGFMNone, originGFMNone, originGFMNone,
+		originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
 		// 本体 2 行の表: 見出し 2 + 本体 2 行 x 2 列
 		originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 		// 本体 1 行の表: 見出し 2 + 本体 1 行 x 2 列
@@ -64,13 +73,22 @@ var smokeRefLayout = refLayout{
 		originGFMNone, // 字下げ形式のコードブロック（目印を持たない）
 		originWrongKey, originNoKey, originBadShape,
 	},
-	Texts: smokeTextLayout,
+	Texts:        smokeTextLayout,
+	Lines:        smokeLineLayout,
+	FrontMatters: smokeFrontMatterLayout,
 }
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（89 個）。**testdata/smoke.md と一致させる。**
+// smokeFrontMatterLayout は testdata/smoke.md の div.front-matter の並び（4.118.0。UT-815 のケース 29〜31）。
+// 先頭の Front Matter から Go が出す器（本文の先頭）と、「行番号と Front Matter の目印」の節の生 HTML の器 3 つ
+// （data-ref が別の鍵の `…:frontmatter`・無し・`…:frontmatter:0`。最後のものはサニタイズで data-ref が落ちる。
+// UT-209 のケース 44）。
+var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
+
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（93 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
+// **先頭の Front Matter の器は p / h / li を持たない**（表と原文の pre だけ。4.118.0）。
 var smokeTextLayout = []string{
 	// 0〜6: 冒頭（見出し・段落 2・IMPORTANT 2 つ）
 	originGFM, originGFM, originGFM, originGFMNone, originGFM, originGFMNone, originGFM,
@@ -102,8 +120,72 @@ var smokeTextLayout = []string{
 	originGFMNone, originGFM, originGFMNone, originGFM,
 	// 75〜77: 生 HTML で偽装した修飾の目印
 	originWrongKey, originNoKey, originBadShape,
-	// 78〜86: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
+	// 78〜81: 行番号と Front Matter の目印の節（h2・段落 2 と、生 HTML の `<p data-line="<別の鍵>:5">`。4.118.0）。
+	// 生 HTML の p は text の目印を持たないので raw-no-key（UT-815）。偽の器 3 つは p を持たない
+	originGFM, originGFM, originGFM, originNoKey,
+	// 82〜90: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 87・88: 脚注（li は gfm-none、中の p は gfm）
+	// 91・92: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
+}
+
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（130 個。4.118.0。UT-815 のケース 26〜28）。
+// **testdata/smoke.md と一致させる。**
+//
+// **IMP-129 の表を testdata/smoke.md に当てて人が数えた**（v1.2.0-rc.4 までの実装は data-line を出さないため、
+// 列挙では得られない）。付くのは、段落の p（Alert・リスト・脚注の中を含む。文字の行を持つもの）・見出し・リストの
+// li・表の thead と本体の tr・コードブロックと図の器（div.code-block）・数式のブロック（div.math-block）・Alert の
+// div・生 HTML のブロックの直前の span.line-mark・Front Matter の器と一番外の縦の表の tr である。**付かないのは**、
+// Alert の見出しの p・脚注の定義の li・表の見出しの行の tr（目印は thead）・コードの各行の span.line・Go が脚注の
+// 一覧の前に出す hr・生 HTML の要素そのもの。並びは文書の順（親が子より前。脚注は文書の末尾）。
+// 図の器と svg の子孫は集めない（collect.js の outsideDiagram）。
+//
+// 由来は gfm と raw-wrong-key だけである（形の崩れた値はサニタイズが落とし、鍵の無い要素は data-line を持たない）。
+// **行の値は持たない**——判定は lineOf の結果と data-line に書かれた行を比べる（marks.go）。
+var smokeLineLayout = []string{
+	// 0〜3: 先頭の Front Matter の器（1 行目）と、一番外の縦の表の tr 3 つ（title / tags / owner。キーの行）
+	originGFM, originGFM, originGFM, originGFM,
+	// 4〜10: 冒頭（h1・段落 2・IMPORTANT の Alert の div と中の p を 2 組）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 11〜25: Mermaid の h2 と、h3 と図の器を 7 組
+	originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 26〜34: PlantUML の h2、IMPORTANT の Alert の div と p を 2 組、h3 と図の器を 2 組
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 35〜40: 数式の h2・段落 2・$$ の数式のブロック・段落・```math の数式のブロック
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 41〜54: 画像の h2・段落・IMPORTANT の Alert の div と p・説明と画像の段落 5 つ（生 HTML の img の HTML ブロックの
+	// 前の span.line-mark を挟む）・説明と画像の段落 4 つ
+	originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM,
+	// 55〜63: 文書の id の h2・段落・IMPORTANT の Alert の div と p・Status の h3 と段落・ラベルの h3 と段落・図の器
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 64〜67: 目印の照合の h2・IMPORTANT の Alert の div と p 2 つ
+	originGFM, originGFM, originGFM, originGFM,
+	// 68〜78: GFM の表・タスク・リンクの節（h3・段落・表の thead と tr 2・段落・表の thead と tr 1・タスクの li 2・
+	// リンクの段落）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM,
+	// 79〜89: 偽の目印の節（h3・段落と、生 HTML のブロック 9 つの前の span.line-mark。チェックボックスの p 3・表 3・
+	// リンクの p 3）
+	originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 90〜95: 偽装した図の節（h3・段落と、生 HTML のブロック 4 つの前の span.line-mark）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 96〜111: コードブロックと修飾の目印の節（h2・段落・```go の器・段落・字下げ形式の器・段落・広いリストの li と
+	// 中の p を 2 組・生 HTML のブロック 6 つの前の span.line-mark）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 112〜119: 行番号と Front Matter の目印の節（h2・段落 2・生 HTML の器 3 つと生 HTML の p の前の span.line-mark 4 つ・
+	// 別の鍵の data-line を書いた生 HTML の p）
+	originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM,
+	originWrongKey,
+	// 120〜128: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 129: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	originGFM,
 }

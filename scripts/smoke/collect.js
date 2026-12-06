@@ -181,16 +181,19 @@ export function collectSort(tablesort, cases, report) {
   }
 }
 
-// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 7 種類すべてで呼ぶ。
+// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 8 種類すべてで呼ぶ。
 // code と text は v1.2.0 で書き換えの対象になった（FR-145, FR-146。UT-815 のケース 19〜24）。
-const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml", "code", "text"];
+// frontmatter は Front Matter の器（FR-029, IMP-125。4.118.0。UT-815 のケース 24・29〜31）——コードブロックと
+// 図と器は同じ div であり、種類でしか分けられない。collectmarks.js も使う。
+export const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml", "code", "text", "frontmatter"];
 
 // TEXT_SELECTOR は修飾できるブロックになりうる要素（IMP-120 の p / h1〜h6 / li）。
 const TEXT_SELECTOR = "p, h1, h2, h3, h4, h5, h6, li";
 
 // outsideDiagram は、要素が図の SVG と図の器の中に無いことを返す。**図の器と svg の子孫は集めない**——
 // Mermaid のラベルの <p> の数は資産の版で変わり、出現順のリテラルが資産の更新のたびに崩れる（UT-815。4.78.0）。
-const outsideDiagram = (element) => !element.closest("svg, .mermaid-rendered, .plantuml-rendered");
+// collectmarks.js も使う（行の目印と Front Matter の器。4.118.0）。
+export const outsideDiagram =(element) => !element.closest("svg, .mermaid-rendered, .plantuml-rendered");
 
 // collectRefs は本番の refs.js の照合結果を、要素の種類ごとに文書の順で集める（UT-815）。
 //

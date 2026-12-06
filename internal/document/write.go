@@ -102,6 +102,18 @@ func Replace(path string, data []byte) error {
 	return nil
 }
 
+// Create は path に新しいファイルを data で作る。path に既に何かあれば作らない（IMP-107, FR-123。4.116.0）。
+// 返しうるエラー: ErrExists / ErrNotFound（ディレクトリが無い）/ ErrPermission / 書き込み時のエラー
+//
+// 図の PNG 保存（FR-123）が、置き先に何も無いときに使う（何かあれば Replace。どちらを選ぶかは
+// pngsave.Plan。IMP-186, IMP-197）。一時ファイルを 0666 で作り、umask を引いた権限を残す
+// （os.CreateTemp を使わない。syscall.Umask を呼ばない）。どこで失敗しても一時ファイルを残さない。
+//
+// TODO(v1.2.0): 宣言だけのスタブ。実装で置き換える（UT-122 が赤）。
+func Create(path string, data []byte) error {
+	return nil
+}
+
 // replaceError は Replace の途中のエラーを番兵エラーへ写す（IMP-021, IMP-107）。
 //
 // 存在しないものは ErrNotFound、権限の無いものは ErrPermission とする。どちらにも

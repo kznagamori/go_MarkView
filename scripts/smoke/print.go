@@ -73,6 +73,13 @@ func printV110(got report) {
 			len(got.Refs.Links), len(got.Refs.Blocks), len(got.Refs.Codes), len(got.Refs.Texts), got.Refs.Error)
 	}
 
+	// 4.118.0: 行番号の目印と Front Matter の器（UT-815）。
+	if got.Refs.MarksImported || got.Refs.MarksError != "" {
+		fmt.Printf("  marks    imported=%t lines=%d frontMatters=%d body=%d %s\n",
+			got.Refs.MarksImported, len(got.Refs.Lines), len(got.Refs.FrontMatters), got.Refs.FrontMatterBody,
+			got.Refs.MarksError)
+	}
+
 	// v1.2.0: 見える文字の照合（UT-817）。
 	if got.Visible.Imported || got.Visible.Error != "" {
 		fmt.Printf("  visible  imported=%t blocks=%d %s\n", got.Visible.Imported, len(got.Visible.Blocks), got.Visible.Error)

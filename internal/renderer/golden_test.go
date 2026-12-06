@@ -48,6 +48,14 @@ const goldenRefKey = "0123456789abcdef"
 // code: の目印（IMP-115, IMP-120）・入れ子の Alert が普通の引用になること（BUG-025）・
 // 色の span の class="md-color-<名前>"（IMP-116）・<strike> が残ること（MD-072）である。**
 // **差分がこれだけであることを読んでから -update する**（UT-214, UT-039）。
+//
+// **4.116.0 の実装（v1.2.0 の次の rc）では、出力が 3 種類変わる**（UT-214。4.118.0）: 行番号の目印
+// （data-line と、生 HTML のブロックの前の span.line-mark。IMP-129）、行を包むこと（言語の無い・chroma の
+// 知らない言語の・字下げ形式のコードブロックと図の原文の各行を span.line で。IMP-115）、Front Matter の器
+// （先頭の title と description の div.front-matter。IMP-125）である。showcase.md の入力は変えていない
+// （` ```nosuchlanguage `・字下げ形式・先頭の Front Matter は前からある）ため、ゴールデンはテストの先行実装では
+// 更新していない。**実装で差分がこの 3 種類だけであることを読んでから更新する。** showcase.md に行を
+// 足す・消すと、その後ろのすべての data-line の値が変わる（足した行の数だけ一様にずれているかを分けて読む）。
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 

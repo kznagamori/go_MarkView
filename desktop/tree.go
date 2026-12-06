@@ -80,7 +80,9 @@ func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
 		return []TreeNodeDTO{}, errors.New(newTreeCheckErrorDTO(path, err).Message)
 	}
 
-	read, err := filetree.ReadDir(checked, a.treeShow())
+	// TODO(v1.2.0): 並び順は宣言の変更に伴う機械的な直しだけ（filetree.Sort{} を渡す。ReadDir はまだ見ない）。
+	// 実装で App.cfg の TreeSortKey / TreeSortDesc から作る（IMP-196。FR-038）。
+	read, err := filetree.ReadDir(checked, a.treeShow(), filetree.Sort{})
 	if err != nil {
 		return nil, err
 	}

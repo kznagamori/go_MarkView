@@ -107,6 +107,18 @@ func TestEditSession_CheckV120(t *testing.T) {
 		}
 	})
 
+	// ケース 32: Front Matter は書き換えない（FR-029, NFR-030。UT-108 のケース 13。4.120.0）。
+	// 器はコードブロックの器と同じ div に付くため、鍵の合う目印でも OpCode を受け付けない。
+	t.Run("32 OpCodeにfrontmatterの目印", func(t *testing.T) {
+		s, doc, _ := startedFile(t, r, "a.md", "---\ntitle: t\n---\n"+codeDoc, LoadOptions{})
+		for _, ref := range []string{":frontmatter", ":frontmatter:0"} {
+			op := Op{Kind: OpCode, Ref: doc.RefKey + ref, Text: "y"}
+			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+				t.Errorf("Check(%s) のエラー = %v, want ErrStale", ref, err)
+			}
+		}
+	})
+
 	t.Run("24 OpFormatに種類の違う目印", func(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{TextRefs: true})
 		for _, ref := range []string{":code:0", ":task:0"} {

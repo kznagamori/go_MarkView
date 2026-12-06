@@ -7,33 +7,40 @@ import (
 
 // TestRender_CodeBlockWrapper はコードブロックのラッパを検証する
 // （UT-206。根拠: MD-032 / IMP-115）。
+//
+// **4.116.0 から言語の無いコードブロックも各行を span.line で包む**（UT-206 のケース 7〜10。IMP-115）。
+// 中身は `<pre><code>` の直後の文字ではなく、code の文字（textContent）で比べる。
 func TestRender_CodeBlockWrapper(t *testing.T) {
 	tests := []struct {
 		name        string
 		in          string
 		contains    []string
 		notContains []string
+		code        string // code の文字（空なら見ない）
 	}{
 		// UT-206 ケース 2・3: 言語指定がない経路（境界値を先に。UT-013）
 		{
 			name:        "言語指定なしのフェンス",
 			in:          "```\nplain\n```",
-			contains:    []string{`<div class="code-block">`, "<pre><code>plain"},
+			contains:    []string{`<div class="code-block">`, "<pre><code>"},
 			notContains: []string{"data-lang"},
+			code:        "plain\n",
 		},
 		{
 			name:        "インデント形式のコードブロック",
 			in:          "    indented",
-			contains:    []string{`<div class="code-block">`, "<pre><code>indented"},
+			contains:    []string{`<div class="code-block">`, "<pre><code>"},
 			notContains: []string{"data-lang"},
+			code:        "indented\n",
 		},
 
 		// UT-206 ケース 4: 未知の言語でもエラーにしない
 		{
 			name:        "未知の言語",
 			in:          "```nosuchlang\nabc\n```",
-			contains:    []string{`<div class="code-block" data-lang="nosuchlang">`, "<pre><code>abc"},
+			contains:    []string{`<div class="code-block" data-lang="nosuchlang">`, "<pre><code>"},
 			notContains: []string{"chroma"},
+			code:        "abc\n",
 		},
 
 		// UT-206 ケース 1: 言語指定あり
@@ -88,9 +95,16 @@ func TestRender_CodeBlockWrapper(t *testing.T) {
 					t.Errorf("出力に %q が含まれている\n出力: %s", ng, got)
 				}
 			}
+			if tt.code != "" {
+				if codes := byTag(scanElements(t, got), "code"); len(codes) != 1 || codes[0].Text != tt.code {
+					t.Errorf("code の文字が %q ではない\n出力: %s", tt.code, got)
+				}
+			}
 
 			// UT-206 ケース 5: 行番号の要素を含まない（MD-032）。
-			// 個別の期待値ではなく全ケース共通の検査にする。
+			// 個別の期待値ではなく全ケース共通の検査にする。**行を包む span.line（ケース 7〜10）とは
+			// 両立する**——span.line は行を包むだけで数字を持たず、番号は本文の外の列に出る（UT-208 の
+			// NOTE。FR-028, IMP-267）。`class="ln"` は閉じの引用符まで含めて探し、line に当てない。
 			for _, ng := range []string{"lntable", `class="lnt"`, `class="ln"`, "<table"} {
 				if strings.Contains(got, ng) {
 					t.Errorf("行番号の要素 %q が出力に含まれている\n出力: %s", ng, got)
@@ -236,6 +250,68 @@ func TestRender_Highlight_MD031Languages(t *testing.T) {
 			}
 			if !strings.Contains(got, `data-lang="`+lang+`"`) {
 				t.Errorf("data-lang が %q になっていない\n出力: %s", lang, got)
+			}
+		})
+	}
+}
+
+// TestRender_CodeBlockLines は、コードブロックの各行を span.line で包むことを検証する
+// （UT-206 のケース 7〜10。根拠: FR-028, MD-032 / IMP-115, IMP-129。4.116.0。利用者の判断）。
+//
+// **包んでも文字は変わらない**（コピー・検索・編集欄の中身が変わらない）。ケース 7 の textContent を
+// 欠くと、包むときに改行を落とす実装が通り、コピーした中身から改行が消える（UT-208 の NOTE。IMP-221）。
+func TestRender_CodeBlockLines(t *testing.T) {
+	tests := []struct {
+		name   string
+		in     string
+		lines  int  // code の中の span.line の数
+		chroma bool // pre に chroma のクラスがあるか
+	}{
+		// ケース 10: 中身の無いフェンス（境界を先に。UT-013）。
+		{"10 中身の無いフェンス", "```\n```", 0, false},
+		// ケース 7: 言語指定の無いフェンス。中身の空行も 1 つとして包む。ハイライトしていない印は変えない。
+		{"7 言語指定なし", "```\na\n\nb\n```", 3, false},
+		// ケース 8: chroma の知らない言語と、字下げ形式。
+		{"8 知らない言語", "```nosuchlang\na\n\nb\n```", 3, false},
+		{"8 字下げ形式", "    a\n\n    b", 3, false},
+		// ケース 9: ハイライトしたブロックも 1 行が span.line 1 つ。
+		{"9 ハイライト", "```go\na\n\nb\n```", 3, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := render(t, tt.in)
+			doc := parseDOM(t, got)
+			codes := domByTag(doc, "code")
+			if len(codes) != 1 {
+				t.Fatalf("code が %d 個, want 1\n出力: %s", len(codes), got)
+			}
+			code := codes[0]
+
+			lines := domChildren(code, "span")
+			if len(lines) != tt.lines {
+				t.Errorf("code の直下の span が %d 個, want %d\n出力: %s", len(lines), tt.lines, got)
+			}
+			for i, l := range lines {
+				if !domHasClass(l, "line") {
+					t.Errorf("code の直下の %d 個目の span に line のクラスが無い\n出力: %s", i+1, got)
+				}
+				// 行の中身は span.cl（chroma と同じ形）。行の終わりの改行は cl の中。
+				if cls := domChildren(l, "span"); len(cls) != 1 || !domHasClass(cls[0], "cl") {
+					t.Errorf("%d 行目の span.line の中が span.cl 1 つではない\n出力: %s", i+1, got)
+				}
+			}
+
+			pres := domByTag(doc, "pre")
+			if len(pres) != 1 || domHasClass(pres[0], "chroma") != tt.chroma {
+				t.Errorf("pre の chroma のクラスの有無が %v ではない\n出力: %s", tt.chroma, got)
+			}
+
+			// ケース 7: 包んでも文字は変わらない。
+			if tt.lines == 3 {
+				if text := domText(code); text != "a\n\nb\n" {
+					t.Errorf("code の文字 = %q, want %q\n出力: %s", text, "a\n\nb\n", got)
+				}
 			}
 		})
 	}

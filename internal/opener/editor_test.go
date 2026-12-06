@@ -43,6 +43,11 @@ func TestOpenWith_Rejects(t *testing.T) {
 	if err := os.Mkdir(dirDoc, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// ケース 14: エディタの名前のディレクトリ（実行ファイルの検査は Mode().IsRegular() のまま。IMP-171 の 2。4.120.0）。
+	dirEditor := filepath.Join(dir, "editordir"+exeSuffix())
+	if err := os.Mkdir(dirEditor, 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name    string
@@ -57,6 +62,9 @@ func TestOpenWith_Rejects(t *testing.T) {
 
 		// UT-704 ケース 4: エディタが存在しない
 		{"エディタが存在しない絶対パス", filepath.Join(dir, "nosuch"+exeSuffix()), doc, ErrNotFound},
+		// UT-704 ケース 14: エディタが存在するディレクトリ。**存在だけを見る実装を捕まえる**（ケース 4 は存在しない
+		// パスだけで、これを見分けない。IMP-171 の 2。4.120.0）
+		{"エディタが存在するディレクトリ", dirEditor, doc, ErrNotFound},
 
 		// UT-704 ケース 7〜8: 対象が開けない
 		{"対象が空文字", editor, "", ErrNotFound},

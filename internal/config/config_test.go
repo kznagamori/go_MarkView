@@ -59,6 +59,13 @@ func TestDefault(t *testing.T) {
 		// ツリーのフィルター（FR-037, UI-110。IMP-151。v1.2.0）
 		{"ツリーに図を出す", d.TreeShowDiagrams, true},
 		{"ツリーに画像を出さない", d.TreeShowImages, false},
+		// 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038, UI-110。IMP-151。UT-502 のケース 8 の値）
+		{"行番号を出さない", d.LineNumbers, false},
+		{"Front Matter を出さない", d.FrontMatter, "hidden"},
+		{"PNG の倍率は 2", d.PNGScale, 2},
+		{"PNG の背景は塗る", d.PNGTransparent, false},
+		{"ツリーは名前で並べる", d.TreeSortKey, "name"},
+		{"ツリーは昇順", d.TreeSortDesc, false},
 	}
 
 	for _, tt := range tests {
@@ -90,15 +97,24 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	// UI-110 が定める保存項目と 1 対 1 で対応させる。**ここへ足すのは、
 	// UI-110 に追加したときだけである。** editor は 4.6.0 で加わった
 	// （UI-116。実行ファイルの絶対パスであり、閲覧の痕跡ではない。NFR-042）。
+	//
+	// UT-505 ケース 8: キーの集合が次の 16 個と一致する（4.118.0）。**図の PNG 保存の色・保存した
+	// ディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**（FR-123, FR-038, UI-111, NFR-042。IMP-150）。
 	want := map[string]bool{
 		"theme":          true,
 		"outlineVisible": true, "fileTreeVisible": true,
 		"outlineWidth": true, "fileTreeWidth": true,
 		"windowWidth": true, "windowHeight": true,
 		"editor": true,
-		// UT-505 ケース 7: ツリーについて書き出すのは、ペインの表示と幅と、フィルターの 2 つだけ
-		// （FR-030, FR-037, NFR-042。IMP-150。v1.2.0）。
+		// ツリーのフィルター（FR-037。v1.2.0）
 		"treeShowDiagrams": true, "treeShowImages": true,
+		// 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038）
+		"lineNumbers": true, "frontMatter": true,
+		"pngScale": true, "pngTransparent": true,
+		"treeSortKey": true, "treeSortDesc": true,
+	}
+	if len(want) != 16 {
+		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 16 個", len(want))
 	}
 
 	for k := range m {
@@ -109,6 +125,20 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	for k := range want {
 		if _, ok := m[k]; !ok {
 			t.Errorf("設定に %q がない（UI-110）", k)
+		}
+	}
+
+	// UT-505 ケース 7: ツリーについて書き出すのは、ペインの表示と幅と、フィルターの 2 つと、
+	// 並び順の 2 つだけ（FR-030, FR-037, FR-038, NFR-042。IMP-150。並び順は 4.116.0）。
+	// 名前に tree を含むキーを、大文字小文字を区別せずに集めて比べる。
+	treeKeys := map[string]bool{
+		"fileTreeVisible": true, "fileTreeWidth": true,
+		"treeShowDiagrams": true, "treeShowImages": true,
+		"treeSortKey": true, "treeSortDesc": true,
+	}
+	for k := range m {
+		if strings.Contains(strings.ToLower(k), "tree") && !treeKeys[k] {
+			t.Errorf("ツリーについて想定外のキー %q がある（FR-030, NFR-042）", k)
 		}
 	}
 
@@ -203,6 +233,8 @@ func TestLoad_Fallback(t *testing.T) {
 			if !got.TreeShowDiagrams || got.TreeShowImages {
 				t.Errorf("ツリーのフィルター = (%v, %v), want (true, false)", got.TreeShowDiagrams, got.TreeShowImages)
 			}
+			// UT-502 ケース 8: Default() の 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038 の既定。IMP-151）
+			checkNewDefaults(t, got)
 		})
 	}
 
@@ -238,10 +270,25 @@ func TestLoad_Fallback(t *testing.T) {
 		t.Setenv("TMPDIR", file)
 		t.Setenv("TMP", file)
 		t.Setenv("TEMP", file)
-		if got := Load(); got != Default() {
+		got := Load()
+		if got != Default() {
 			t.Errorf("Load() = %+v, want %+v", got, Default())
 		}
+		checkNewDefaults(t, got) // UT-502 ケース 8
 	})
+}
+
+// checkNewDefaults は、4.116.0 の 6 項目が既定値であることを確かめる（UT-502 のケース 8、UT-503 のケース 7。
+// FR-028, FR-029, FR-123, FR-038 の既定。IMP-151）。**値はリテラルで書く**——Default() と比べると、
+// Default() が既定を入れ忘れても通る（UT-031）。
+func checkNewDefaults(t *testing.T, c Config) {
+	t.Helper()
+	if c.LineNumbers || c.FrontMatter != "hidden" || c.PNGScale != 2 || c.PNGTransparent ||
+		c.TreeSortKey != "name" || c.TreeSortDesc {
+		t.Errorf("6 項目 = (lineNumbers %v, frontMatter %q, pngScale %d, pngTransparent %v, treeSortKey %q, treeSortDesc %v), "+
+			"want (false, \"hidden\", 2, false, \"name\", false)",
+			c.LineNumbers, c.FrontMatter, c.PNGScale, c.PNGTransparent, c.TreeSortKey, c.TreeSortDesc)
+	}
 }
 
 // TestLoad_Partial は部分的な設定の読み込みを検証する
@@ -322,6 +369,30 @@ func TestLoad_Partial(t *testing.T) {
 				}
 				if c.Theme != "dark" || !c.FileTreeVisible {
 					t.Errorf("Theme / FileTreeVisible = %q / %v, want 書いた値の dark / true", c.Theme, c.FileTreeVisible)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 7: v1.2.0-rc.4 の設定ファイル（4.116.0 の 6 項目のキーが無い。4.118.0）
+			name:    "v1.2.0-rc.4 の設定ファイル",
+			content: `{"theme":"dark","outlineVisible":true,"fileTreeVisible":true,"outlineWidth":240,"fileTreeWidth":300,"windowWidth":1280,"windowHeight":860,"editor":"","treeShowDiagrams":false,"treeShowImages":true}`,
+			check: func(t *testing.T, c Config) {
+				checkNewDefaults(t, c)
+				if c.Theme != "dark" || !c.FileTreeVisible || c.FileTreeWidth != 300 || c.TreeShowDiagrams || !c.TreeShowImages {
+					t.Errorf("他の項目 = (%q, %v, %d, %v, %v), want 書いた値の (dark, true, 300, false, true)",
+						c.Theme, c.FileTreeVisible, c.FileTreeWidth, c.TreeShowDiagrams, c.TreeShowImages)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 8: 6 項目を既定と違う値で書いた（真偽値の真と、既定と違う文字列と数を既定へ戻さない）
+			name:    "4.116.0 の 6 項目を書いた",
+			content: `{"lineNumbers":true,"frontMatter":"source","pngScale":4,"pngTransparent":true,"treeSortKey":"modified","treeSortDesc":true}`,
+			check: func(t *testing.T, c Config) {
+				if !c.LineNumbers || c.FrontMatter != "source" || c.PNGScale != 4 || !c.PNGTransparent ||
+					c.TreeSortKey != "modified" || !c.TreeSortDesc {
+					t.Errorf("6 項目 = (%v, %q, %d, %v, %q, %v), want 書いた値の (true, \"source\", 4, true, \"modified\", true)",
+						c.LineNumbers, c.FrontMatter, c.PNGScale, c.PNGTransparent, c.TreeSortKey, c.TreeSortDesc)
 				}
 			},
 		},
@@ -442,6 +513,27 @@ func TestNormalize(t *testing.T) {
 		// UT-504 ケース 14: 既定が真の真偽値が偽のまま残る（真偽値は丸めの対象にしない。IMP-153）。
 		// 落とすと、図を隠した利用者のツリーに、起動のたびに図が戻る（FR-037）。
 		{"TreeShowDiagrams が false", withTreeShowDiagrams(d, false), withTreeShowDiagrams(d, false)},
+
+		// UT-504 ケース 15〜21: 4.116.0 の 6 項目（FR-028, FR-029, FR-038, FR-123。IMP-153。4.118.0）。
+		// 期待の既定値はリテラルで書く（Default() と比べると、既定を入れ忘れても通る。UT-031）。
+		{"FrontMatter が一覧に無い", with(d, func(c *Config) { c.FrontMatter = "bogus" }), with(d, func(c *Config) { c.FrontMatter = "hidden" })},
+		{"FrontMatter が空文字", with(d, func(c *Config) { c.FrontMatter = "" }), with(d, func(c *Config) { c.FrontMatter = "hidden" })},
+		{"FrontMatter が table", with(d, func(c *Config) { c.FrontMatter = "table" }), with(d, func(c *Config) { c.FrontMatter = "table" })},
+		{"FrontMatter が source", with(d, func(c *Config) { c.FrontMatter = "source" }), with(d, func(c *Config) { c.FrontMatter = "source" })},
+		{"TreeSortKey が一覧に無い", with(d, func(c *Config) { c.TreeSortKey = "size" }), with(d, func(c *Config) { c.TreeSortKey = "name" })},
+		{"TreeSortKey が空文字", with(d, func(c *Config) { c.TreeSortKey = "" }), with(d, func(c *Config) { c.TreeSortKey = "name" })},
+		{"TreeSortKey が created", with(d, func(c *Config) { c.TreeSortKey = "created" }), with(d, func(c *Config) { c.TreeSortKey = "created" })},
+		{"TreeSortKey が modified", with(d, func(c *Config) { c.TreeSortKey = "modified" }), with(d, func(c *Config) { c.TreeSortKey = "modified" })},
+		// 最寄りの 1 や 4 へ切り詰めない（IMP-153）
+		{"PNGScale が 0", with(d, func(c *Config) { c.PNGScale = 0 }), with(d, func(c *Config) { c.PNGScale = 2 })},
+		{"PNGScale が 5", with(d, func(c *Config) { c.PNGScale = 5 }), with(d, func(c *Config) { c.PNGScale = 2 })},
+		{"PNGScale が -1", with(d, func(c *Config) { c.PNGScale = -1 }), with(d, func(c *Config) { c.PNGScale = 2 })},
+		{"PNGScale が下限ちょうど", with(d, func(c *Config) { c.PNGScale = 1 }), with(d, func(c *Config) { c.PNGScale = 1 })},
+		{"PNGScale が上限ちょうど", with(d, func(c *Config) { c.PNGScale = 4 }), with(d, func(c *Config) { c.PNGScale = 4 })},
+		// 真偽値は丸めない（ケース 14 と同じ）
+		{"LineNumbers が true", with(d, func(c *Config) { c.LineNumbers = true }), with(d, func(c *Config) { c.LineNumbers = true })},
+		{"PNGTransparent が true", with(d, func(c *Config) { c.PNGTransparent = true }), with(d, func(c *Config) { c.PNGTransparent = true })},
+		{"TreeSortDesc が true", with(d, func(c *Config) { c.TreeSortDesc = true }), with(d, func(c *Config) { c.TreeSortDesc = true })},
 	}
 
 	for _, tt := range tests {
@@ -467,6 +559,9 @@ func zeroNormalized() Config {
 }
 
 func withTreeShowDiagrams(c Config, v bool) Config { c.TreeShowDiagrams = v; return c }
+
+// with は c の写しに set を当てて返す（UT-504 のケース 15〜21）。
+func with(c Config, set func(*Config)) Config { set(&c); return c }
 
 func withTheme(c Config, v string) Config  { c.Theme = v; return c }
 func withEditor(c Config, v string) Config { c.Editor = v; return c }

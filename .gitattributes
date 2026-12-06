@@ -30,3 +30,8 @@ frontend/vendor/vendor.json text eol=lf
 # E2E の検証用データ（E2E-012）。**不正な UTF-8 をそのまま保つ。**
 # text=auto は内容から種別を推測するため、改行の正規化で中身が変わりうる。
 testdata/e2e/broken/invalid-utf8.md -text
+
+# 区切りの行の後ろの空白を持つ Front Matter（E2E-012 の frontmatter/inner-dash.md。BUG-042 の (d)）。
+# **行末の空白は検証用データの中身である。** git diff --check が空白の誤りとして報告しないようにする
+# （4.119.0。テストの先行実装で足した）。
+testdata/e2e/frontmatter/inner-dash.md -whitespace

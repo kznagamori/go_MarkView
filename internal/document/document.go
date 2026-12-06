@@ -28,6 +28,8 @@ var (
 	ErrNotSupported = errors.New("not a supported file")
 	ErrTooLarge     = errors.New("file exceeds the maximum size")
 	ErrNeedsConfirm = errors.New("file requires confirmation before rendering")
+	// ErrExists は、Create の置き先に既に何かあること（リンクも「ある」とする）を表す（IMP-107。4.116.0）。
+	ErrExists = errors.New("file already exists")
 )
 
 // サイズ閾値（IMP-101, FR-016）。
