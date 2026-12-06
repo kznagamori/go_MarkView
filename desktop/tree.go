@@ -55,7 +55,10 @@ func (a *App) OpenFromTree(path string) (res OpenResultDTO) {
 // （.git など）の中身をフロントエンドへ返さない（FR-036）。種別を返さない（IMP-308）ため、検査の
 // 失敗は Go の error として返し、**ErrMissing の文言は File not found: <path>**、ほかの失敗は
 // Cannot access: <path> とする（フロントエンドはそのままステータスに出し、展開しない。4.76.0）。
-// 表示する種類は App.cfg のツリーのフィルターから作る（IMP-134）。
+// 表示する種類は App.cfg のツリーのフィルターから作る（IMP-134）。**並び順も App.cfg の TreeSortKey /
+// TreeSortDesc から作り、引数で受け取らない**（FR-038, IMP-137, IMP-196。4.116.0）。並び順を変えたら、
+// フロントエンドが saveConfig の応答を待ってから読み直す（IMP-272）。戻り値に項目の作成日時と更新日時が
+// 載る（IMP-304。ツールチップ。UI-034）。
 //
 // **ErrNotInTree（ツリーに出していないパス）は失敗にせず、空の一覧と nil を返す**（何もしない。
 // 4.105.0。BUG-040）——error で返すと、フロントエンドがその文言をそのままステータスに出し、Go の
@@ -80,9 +83,10 @@ func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
 		return []TreeNodeDTO{}, errors.New(newTreeCheckErrorDTO(path, err).Message)
 	}
 
-	// TODO(v1.2.0): 並び順は宣言の変更に伴う機械的な直しだけ（filetree.Sort{} を渡す。ReadDir はまだ見ない）。
-	// 実装で App.cfg の TreeSortKey / TreeSortDesc から作る（IMP-196。FR-038）。
-	read, err := filetree.ReadDir(checked, a.treeShow(), filetree.Sort{})
+	// 表示する種類と並び順は App.cfg から作る（IMP-134, IMP-196。FR-037, FR-038）。**並び順をフロントエンド
+	// から受け取らない**——並べ替えの枚で変えた値は UpdateConfig で App.cfg に写ってから、ここで効く（IMP-303）。
+	// 並べるのも 1000 件で切るのも filetree.ReadDir（並べてから切る。IMP-131, IMP-137）。
+	read, err := filetree.ReadDir(checked, a.treeShow(), a.treeSort())
 	if err != nil {
 		return nil, err
 	}
@@ -270,9 +274,25 @@ func (a *App) treeShow() filetree.Show {
 	return treeShowOf(a.cfg.TreeShowDiagrams, a.cfg.TreeShowImages)
 }
 
+// treeSort は App.cfg の TreeSortKey / TreeSortDesc から並び順を作る（IMP-137, IMP-196。FR-038）。
+// treeShow と同じく、**並び順をフロントエンドから引数で受け取らない**。
+func (a *App) treeSort() filetree.Sort {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return treeSortOf(a.cfg.TreeSortKey, a.cfg.TreeSortDesc)
+}
+
 // treeShowOf は設定のフィルター 2 つを filetree.Show へ写す（FR-037）。Markdown は常に表示する。
 func treeShowOf(diagrams, images bool) filetree.Show {
 	return filetree.Show{Diagrams: diagrams, Images: images}
+}
+
+// treeSortOf は設定の並べ替えの基準と向きを filetree.Sort へ写す（FR-038, IMP-137）。値は設定の文字列の
+// まま渡す（config.TreeSortKey と filetree.SortName などは同じ文字列。IMP-150）。知らない基準は
+// config.Normalize が name に丸め、filetree も名前として扱う。
+func treeSortOf(key string, desc bool) filetree.Sort {
+	return filetree.Sort{Key: key, Desc: desc}
 }
 
 // moveTreeRoot はツリールートを root へ変え、TreeActionDTO を返す（IMP-196, FR-030）。

@@ -26,6 +26,15 @@ type TreeNodeDTO struct {
 	// （IMP-130, FR-032）。切り詰めが起きた場合、返すすべての要素に同じ値が入る。
 	// フロントエンドは先頭の要素を見て、末尾に `… and N more` を出す（DSP-112）。
 	Omitted int `json:"omitted"`
+
+	// Created / Modified は作成日時と更新日時（Unix ミリ秒。IMP-301）。取れなければ 0（FR-038。IMP-130,
+	// IMP-136。4.116.0）。値は filetree.Node と同じ（シンボリックリンクはリンク先の日時）。
+	//
+	// **項目のツールチップ（UI-030, UI-034）にだけ使う。** 並べ替えは Go 側が済ませて返す（ReadDir が
+	// App.cfg の並び順で並べる。IMP-137, IMP-196）ため、フロントエンドは並べ直さない（IMP-300 の 2）。
+	// 日時はツリーを読み込んだ時点のものであり、書き込みや外部の更新では送り直さない（FR-038）。
+	Created  int64 `json:"created"`
+	Modified int64 `json:"modified"`
 }
 
 // newTreeNodeDTOs は filetree の結果を DTO の並びへ写す（IMP-304）。
@@ -44,6 +53,8 @@ func newTreeNodeDTOs(nodes []filetree.Node) []TreeNodeDTO {
 			Kind:     string(n.Kind),
 			HasChild: n.IsDir,
 			Omitted:  n.Omitted,
+			Created:  n.Created,
+			Modified: n.Modified,
 		})
 	}
 
