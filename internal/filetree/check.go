@@ -129,44 +129,53 @@ func wants(want Want, isDir bool, kind mdfile.Kind, show Show) bool {
 //
 // 調べられなければ（宛先の無いリンクは fs.ErrNotExist、権限が無い等）そのエラーを返す。
 func Classify(path string) (isDir bool, kind mdfile.Kind, err error) {
-	info, err := os.Stat(path)
+	isDir, kind, _, err = classify(path)
+	return isDir, kind, err
+}
+
+// classify は Classify の中身で、種類を決めるときに os.Stat で得た FileInfo も返す（IMP-136。4.116.0 の
+// 独立したレビュー）。ReadDir はシンボリックリンクと再解析ポイントの日時にそれを使い回し、もう一度
+// os.Stat を呼ばない（Windows。entryTimes）。Classify の公開の形は変えない。
+func classify(path string) (isDir bool, kind mdfile.Kind, info fs.FileInfo, err error) {
+	info, err = os.Stat(path)
 	if err != nil {
-		return false, mdfile.KindNone, err
+		return false, mdfile.KindNone, nil, err
 	}
 	if info.IsDir() {
-		return true, mdfile.KindNone, nil
+		return true, mdfile.KindNone, info, nil
 	}
 	if mdfile.NotFile(info) {
-		return false, mdfile.KindNone, nil
+		return false, mdfile.KindNone, info, nil
 	}
 
 	kind = mdfile.KindOf(path)
 	if kind == mdfile.KindNone {
-		return false, kind, nil
+		return false, kind, info, nil
 	}
 	if li, err := os.Lstat(path); err == nil && li.Mode()&fs.ModeSymlink != 0 {
 		real, err := filepath.EvalSymlinks(path)
 		if err != nil {
-			return false, mdfile.KindNone, err
+			return false, mdfile.KindNone, nil, err
 		}
 		if mdfile.KindOf(real) != kind {
-			return false, mdfile.KindNone, nil
+			return false, mdfile.KindNone, info, nil
 		}
 	}
-	return false, kind, nil
+	return false, kind, info, nil
 }
 
 // classifyEntry は、ディレクトリの読み込みで得た要素の種類を Classify と同じ規則で決める。
 // シンボリックリンクでない通常のファイルとディレクトリは、要素の型だけで決まる（os.Stat を呼ばない。
 // 1000 件のディレクトリで 1000 回の Stat を避ける）。それ以外（シンボリックリンク・再解析ポイント・
-// パイプなど）は Classify に任せる。
-func classifyEntry(dir string, e fs.DirEntry) (isDir bool, kind mdfile.Kind, err error) {
+// パイプなど）は Classify と同じ classify に任せ、そこで得た FileInfo を返す（日時に使う。IMP-136）。
+// 要素の型だけで決めたときの FileInfo は nil。
+func classifyEntry(dir string, e fs.DirEntry) (isDir bool, kind mdfile.Kind, info fs.FileInfo, err error) {
 	switch t := e.Type(); {
 	case t.IsDir():
-		return true, mdfile.KindNone, nil
+		return true, mdfile.KindNone, nil, nil
 	case t.IsRegular():
-		return false, mdfile.KindOf(e.Name()), nil
+		return false, mdfile.KindOf(e.Name()), nil, nil
 	default:
-		return Classify(filepath.Join(dir, e.Name()))
+		return classify(filepath.Join(dir, e.Name()))
 	}
 }

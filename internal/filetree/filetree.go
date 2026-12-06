@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/mdfile"
@@ -55,8 +54,6 @@ type Node struct {
 	// Created / Modified は作成日時と更新日時（Unix ミリ秒）。0 は取れなかった（FR-038。IMP-130, IMP-136。
 	// 4.116.0）。ツリーの並び順（IMP-137）と項目のツールチップ（UI-034）に使う。シンボリックリンクはリンク先の
 	// 日時、ディレクトリはディレクトリ自身の日時とする。**ツリーを読み直した時点の値**である（FR-038）。
-	//
-	// TODO(v1.2.0): 宣言だけのスタブ。ReadDir はまだ日時を取らない（IMP-136。UT-309 が赤）。
 	Created  int64 `json:"created"`
 	Modified int64 `json:"modified"`
 }
@@ -72,11 +69,11 @@ type Node struct {
 // 出さず、ほかの項目は返す**（4.78.0。UT-301 のケース 12）。ツリーの操作の検査（Check）と同じ判定を
 // 使い、ツリーに出ているものは開ける・展開できるようにする（FR-036）。
 //
-// sort はツリーの並び順（FR-038。IMP-137。4.116.0）。並べた後に件数の上限で切る（FR-032）。
+// sort はツリーの並び順（FR-038。IMP-137。4.116.0）。**並べた後に件数の上限で切る**（FR-032, IMP-131）——
+// 更新日時の降順なら新しい 1000 件が残る。切ってから並べると、os.ReadDir の返すバイト順で残る 1000 件が
+// 決まり、並び順と関係のない項目が欠ける（UT-303 のケース 7・8）。
 //
-// TODO(v1.2.0): sort は宣言だけで、まだ見ない（v1.2.0-rc.4 までの compareNodes で並べ、並べた後に切る）。
-// 実装で sortNodes に置き換え、日時（IMP-136）を取る（UT-302 のケース 3・5〜8、UT-303 のケース 7、
-// UT-306 のケース 7、UT-309 が赤）。
+// 出す項目ごとに作成日時と更新日時を取る（IMP-136）。取れなければ 0 にして項目は出す。
 func ReadDir(dir string, show Show, sort Sort) ([]Node, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -94,7 +91,7 @@ func ReadDir(dir string, show Show, sort Sort) ([]Node, error) {
 		if strings.HasPrefix(name, ".") {
 			continue // 種類を調べるまでもなく出さない（include と同じ規則）
 		}
-		isDir, kind, err := classifyEntry(abs, e)
+		isDir, kind, info, err := classifyEntry(abs, e)
 		if err != nil || !shown(name, isDir, kind, show) {
 			continue
 		}
@@ -104,11 +101,19 @@ func ReadDir(dir string, show Show, sort Sort) ([]Node, error) {
 			continue
 		}
 
+		// 出す項目ごとに日時を取る（IMP-136）。並べ替えに日時を使わないときも、項目のツールチップ（UI-034）の
+		// ために取る。**取れなくても項目は出し、日時を 0 にする**——Classify で出すと決めた項目を、日時の
+		// ために落とさない（ツールチップは not available。FR-038）。
+		created, modified, err := entryTimes(abs, e, info)
+		if err != nil {
+			created, modified = 0, 0
+		}
+
 		// 子は読み込まない。Children は nil、Loaded は false のままとする。
-		nodes = append(nodes, Node{Name: name, Path: path, IsDir: isDir, Kind: kind})
+		nodes = append(nodes, Node{Name: name, Path: path, IsDir: isDir, Kind: kind, Created: created, Modified: modified})
 	}
 
-	slices.SortFunc(nodes, compareNodes)
+	sortNodes(nodes, sort)
 
 	if len(nodes) > MaxEntriesPerDir {
 		omitted := len(nodes) - MaxEntriesPerDir
@@ -177,25 +182,6 @@ func shown(name string, isDir bool, kind mdfile.Kind, show Show) bool {
 	return isDir || show.Includes(kind)
 }
 
-// compareNodes は並び順を決める（IMP-132）。
-//
-// ディレクトリを先、ファイルを後とし、それぞれ名前の昇順（大文字小文字を
-// 区別しない）。綴りが同じで大小だけが違う場合は、元の名前で決着させて
-// 並びを安定させる。
-func compareNodes(a, b Node) int {
-	if a.IsDir != b.IsDir {
-		if a.IsDir {
-			return -1
-		}
-		return 1
-	}
-
-	if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
-		return c
-	}
-	return strings.Compare(a.Name, b.Name)
-}
-
 // hasShownWithin は dir 以下に show の種類のファイルがある可能性を返す（IMP-133。4.75.0。v1.1.0 の
 // hasMarkdownWithin）。**先読みの判定は、ファイルを並べる判定と同じ Show で行う**（FR-037）——画像を
 // 表示していないときに、画像しか無いディレクトリを出さない（UT-307 のケース 5〜7）。
@@ -241,7 +227,8 @@ func scanForShown(dir string, show Show) (subdirs []string, found bool) {
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
-		isDir, kind, err := classifyEntry(dir, e)
+		// 先読みは日時を取らない（IMP-133, IMP-136）。
+		isDir, kind, _, err := classifyEntry(dir, e)
 		if err != nil || !shown(name, isDir, kind, show) {
 			continue
 		}
