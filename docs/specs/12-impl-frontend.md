@@ -364,7 +364,10 @@ export const state = {
 export function configPatch()   // ConfigDTO（IMP-303）を組み立てる
 export function saveConfig()    // 現在の状態を Go 側へ通知する
 export function disableConfigSave() // このウィンドウでの保存を止める（IMP-211 のゼロ値。戻す手段は持たない。4.111.0 で書いた）
+export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 8 項目）を state へ写す（IMP-211。4.125.0）
 ```
+
+- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 8 つ**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
 
 - **`api.updateConfig` を直接呼ばない。** バインドメソッドの呼び出しは Wails がメッセージごとに処理するため、立て続けに 2 つ投げると**到着順が入れ替わりうる**。実際に、ペインの開閉と別の設定変更を続けて行うと先に投げたほうが後に処理され、新しい値が古い値で上書きされた。`saveConfig` は前の応答を待ってから次を送ることで順序を保つ。
 - 送信待ちが既にあるときは新たに積まない。`ConfigDTO` は差分ではなく状態の全体であり、待っている 1 つが送信時点の最新を読めば足りる。
@@ -379,14 +382,8 @@ async function boot() {
   const init = await api.getInitialState(); // 13 章 InitialStateDTO
   applyTheme(init.config.theme);
   applyPanes(init.config);       // 倍率は復元しない。常に 100 %（UI-111, IMP-242）
-  state.treeShowDiagrams = init.config.treeShowDiagrams; // ツリーのフィルター（FR-037。4.76.0）
-  state.treeShowImages = init.config.treeShowImages;     // 写さないと、最初の saveConfig が既定値で上書きする
-  state.lineNumbers = init.config.lineNumbers;       // 4.116.0（FR-028）。下の 5 つも同じ理由で写す（IMP-210）
-  state.frontMatter = init.config.frontMatter;       // FR-029
-  state.pngScale = init.config.pngScale;             // FR-123
-  state.pngTransparent = init.config.pngTransparent;
-  state.treeSortKey = init.config.treeSortKey;       // FR-038
-  state.treeSortDesc = init.config.treeSortDesc;
+  copySavedConfig(init.config); // ツリーのフィルター（FR-037。4.76.0）と 4.116.0 の 6 項目（FR-028 / FR-029 / FR-123 /
+                                // FR-038）。写さないと、最初の saveConfig が既定値で上書きする（IMP-210。4.125.0 で 1 つの関数にした）
   state.treeRoot = init.treeRoot;
   initToolbar(); initTooltip(); initFileTree(); initOutline(); initViewer(); initPanes();
   initSearch(); initZoom(); initOverlay(); initDnd();
@@ -429,8 +426,9 @@ export function renderDocument(doc) // doc: DocumentDTO
   - **編集欄（セル・コードブロック）は、ここでは開いていない**（4.75.0）。開いている間は、文書を切り替える操作を拒み、再描画を控える（IMP-264）ため、`renderDocument` は編集欄を閉じた後にしか呼ばれない。v1.1.0 はここでセルの編集欄を取り消していた（FR-142 の改訂で、フォーカスが外れても入力を捨てなくなった）。**右クリックメニューもどちらの場合も閉じる**（IMP-249。本文を差し替えると、メニューが指していたリンクや選択範囲が無くなる。DSP-352）。**控えるより前に閉じる**——閉じるとフォーカスが開く前の要素（チェックボックスなど）へ戻り、その順番を控えられる。偽の場合は `leaveDocument()` も閉じるが、開いていなければ何もしない。
   - `doc.sameDocument` が**真**（同じ文書の再描画。1.7）なら、差し替える前の DOM から次を控える。**開いている `<details>` の順番**（`#markdown` の中の出現順）、**フォーカスのあるチェックボックスの順番**（**鍵の合うチェックボックス（`isOwnRef(input, "task")` が真のもの）を DOM の順に並べたときの位置**。目印の値の番号 `<n>` を読まない——値を解くのは `refs.js` だけである（IMP-260）。Go 側は番号を描画される順（DOM の順。脚注の中のものは末尾。BUG-027）に振る（IMP-120）ため、位置と番号は一致する。4.67.0。4.105.0 で「文書の順」から IMP-228 の表と同じ書き方に改めた。FR-014）、並べ替え（IMP-229 の `captureSort`）、原寸表示（IMP-228 の `captureMedia`）。拡大画面は閉じない（IMP-253）。
   - **偽**（文書の切り替え）なら何も控えず、`docswitch.js` の `leaveDocument()`（IMP-250）で後始末する。拡大画面を閉じ（IMP-253 の `onDocumentSwitched`）、並べ替えと原寸表示の状態を空にする。**状態画面へ移るときと同じ関数を通す。**
-  - **図の保存の枚（IMP-254）は、真なら、保存の途中でなければ `closePngPanel(false)` で閉じる。保存の途中なら閉じない**（UI-058。作り始めた画像のまま保存を続ける。FR-123）。**偽なら `leaveDocument()` が閉じ、保存の途中なら取りやめる**（IMP-250）。**ツリーのフィルターの枚と並べ替えの枚は、どちらの場合も閉じない**（DSP-352, UI-033, UI-034）。行番号と Front Matter の見せ方は設定であり、控えも解除もしない（1b と 10a で当てる。4.116.0）。
+  - **図の保存の枚（IMP-254）は、真なら、保存の途中でなければ `closePngPanel(false)` で閉じる。保存の途中なら閉じない**（UI-058。作り始めた画像のまま保存を続ける。FR-123）。**偽なら `leaveDocument()` が閉じ、保存の途中なら取りやめる**（IMP-250）。**ツリーのフィルターの枚と並べ替えの枚は、どちらの場合も閉じない**（DSP-352, UI-033, UI-034）。行番号と Front Matter の見せ方は設定であり、控えも解除もしない（1b・0c・10a で当てる。4.116.0。0c は 4.125.0）。
 - **0b.** **`state.doc = doc` とし、`state.target` を `null` にする**（状態画面の対象を消す。IMP-250）。0a は差し替える前の DOM を**前の描画の鍵**で照合し、6b〜6d と 11 は新しい DOM を**新しい鍵**で照合する（`isOwnRef` は `state.doc.refKey` を読む。IMP-260）。**この位置から動かさない**——`F5` や更新検知では鍵が変わる（IMP-102）ため、前にずらすとチェックボックスの順番を控えられず、後ろにずらすと並べ替えと編集の印が付かない。
+- **0c.** **行番号の列を出すか・桁・列の幅を当てる**（IMP-267 の `prepareLineNumbers(doc)`。FR-028。4.125.0）。前の見張りを外し、列の表示と `#viewer` の `has-line-numbers` を切り替え、桁が変わっていれば列の幅を測る（目印は集めない。10a）。**9 より前、1 より前に行う**——9 のスクロール位置を、列のある組みで決めるためである。4.116.0 は列を 10a でまとめて当てており、文書を切り替えると `leaveDocument()` が外した列が 9 の後で付き、本文が狭まって折り返しが増え、**アンカーで開いた見出しが本文ペインの上端から下へずれた**（本文ペインが 561px のとき 1,203px。画面の外。P42 の独立したレビュー）。**1 より前に置くのは**、差し替える前の本文で測れば、差し替えた 1 MB の本文を幅を測るためだけに組み直させずに済むためである（P42 で、行番号を出したときの 1 MB の文書の表示の上乗せが、実機で約 0.15〜0.2 秒から約 0.04 秒に縮んだ。NFR-011）。位置の復元（`restore`）と `keep` はピクセルの位置を当てるため、列が後から付いてもずれなかった。
 - **0.** 検索を閉じる（IMP-241）。包んだ `<mark>` を解いてから差し替える。ここを飛ばすと、検索状態が前の文書の `<mark>` を指したまま残る（FR-080 の「検索対象文書の切り替え・再描画時は検索状態をリセットする」）。
 - **1.** `#markdown.innerHTML = doc.html` で**一度に**挿入する（AR-052）。分割挿入や逐次追加を行わない。
 - **1a.** **文書の種類を本文の器に写す**（4.75.0）。`#markdown` に、画像ファイル（`doc.kind === 'image'`）なら `is-image-file` のクラスを付け、それ以外では外す（市松模様と中央への配置。DSP-129）。**図のファイルで `doc.noDiagrams` が真なら、本文の先頭に `<p class="no-diagrams">` を差し込み、`textContent` で `S.noDiagrams` を入れる**（FR-025, FR-026）。**判断は `doc.kind` と `doc.noDiagrams` で行い、HTML の `class` を見ない**（IMP-302）。
@@ -449,7 +447,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **8.** 図と数式の遅延ロードと描画を起動する（IMP-230。図は `lazy.js` の `drawDiagrams`、数式は `drawMath`）。**Mermaid は `doc.needsMermaid`、KaTeX は `doc.needsKaTeX` のときだけ描く。PlantUML は `doc.needsPlantUML` を条件にせず常に描かせ、描くもの（鍵の合うブロック）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックは `needsPlantUML` を立てないが、理由は出す。IMP-233。4.105.0 で IMP-233 に合わせた。それまでは 3 つとも `needs*` に応じて起動すると書いていた）。**図の描画が 1 つ終わるたびに（成功・失敗のどちらでも）、`media.js` の `onDiagramSettled` を呼ぶ**（IMP-228）。図のボタンの配線、原寸表示の当て直し、拡大画面の差し替え（IMP-253）はそこで行う。**描画の世代を 1 つ進める**——前の描画の図の知らせは、ここから先は届かない（IMP-230）。
 - **9.** スクロール位置を設定する（13 章 `ScrollDTO` の `mode` に従う）。
 - **10.** アウトライン（IMP-224）とステータス（DSP-150）を更新する。**画像ファイルでは、文字コードと行数の代わりに大きさ（`doc.fileSize`）を出し、寸法は画像の読み込みを待って足す**（IMP-228。UI-060）。
-- **10a.** **行番号の列を作り直す**（IMP-267 の `attachLineNumbers(#markdown, doc)`。FR-028。4.116.0）。番号を置くのは次のフレーム以降であり（`requestAnimationFrame`）、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが変わるたびに置き直る（IMP-267 の `ResizeObserver`）。
+- **10a.** **差し替えた本文の行の目印を集めて見張る**（IMP-267 の `attachLineNumbers(#markdown)`。FR-028。4.116.0。列の表示と幅は 0c で当てた。4.125.0）。番号を置くのは次のフレーム以降であり（`requestAnimationFrame`）、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが変わるたびに置き直る（IMP-267 の `ResizeObserver`）。
 - **11.** **本文ペインへフォーカスを移す**（UI-051。`focusViewer()`）。**ただし 0a でチェックボックスの順番を控えていて、同じ順番のチェックボックスがあれば、そこへ移す**（FR-014, UI-051 の例外）。
 
 3〜6d は DOM 走査を伴うため、`#markdown` を 1 回だけ走査してまとめて処理してよい（NFR-011）。**ただし、ここで順序を定めたもの（5a は 6 より前、6a は 9 より前）は保つ。**
@@ -2069,7 +2067,7 @@ export function rangeAt(block, start, end)    // 見える文字の符号位置 
 | リストの項目（`li`） | **最初のブロック要素（`p` / `ul` / `ol` / `pre` / `div` / `blockquote` / `table` / `details` など）の手前まで**。**その手前の空白だけのテキストと、文字の後ろの改行 1 つは数えない**（変換器が書く。IMP-123 の「入れ子のブロックを持つリストの項目」。4.76.0） |
 
 - 対象のブロックは IMP-265 が決める（`text` / `cell` の目印を持つ要素）。
-- **行番号の目印（生 HTML のブロックの前に Go が置く中身の無い `span.line-mark`。IMP-129）は 0 文字とし、リストの項目でブロック要素の手前の改行を除くときも、その間の `span.line-mark` を飛ばして見る**（4.123.0。P40 の独立したレビュー）。飛ばさないと、詰まったリストの項目の中の生 HTML（`- a`・`  <div>x</div>`）で、`div` のすぐ前が `span.line-mark` になって手前の改行を数え（`"a\n"`）、Go 側（`"a"`）と食い違ってその項目を修飾できない（IMP-124 の 2。行番号の目印による退行。`v1.2.0-rc.4` までは目印が無く一致していた）。
+- **行番号の目印（生 HTML のブロックの前に Go が置く中身の無い `span.line-mark`。IMP-129）は 0 文字とし、リストの項目でブロック要素の手前の改行を除くときも、その間の `span.line-mark` を飛ばして見る**（4.123.0。P40 の独立したレビュー）。飛ばさないと、詰まったリストの項目の中の生 HTML（`- a`・`  <div>x</div>`）で、`div` のすぐ前が `span.line-mark` になって手前の改行を数え（`"a\n"`）、Go 側（`"a"`）と食い違ってその項目を修飾できない（IMP-124 の 2。行番号の目印による退行。`v1.2.0-rc.4` までは目印が無く一致していた）。**この形は描画スモークの入力（`testdata/smoke.md` の「見える文字の照合」の節。詰まったリストの項目 2 つ）で見る**（4.125.0。利用者の判断。直す前の `visible.js` では 2 件の食い違いで落ちる。UT-817）。
 - **1 文字と数える部品（数式・画像・壊れた画像・脚注の参照）の中の位置は、`edge` が `start` なら部品の手前、`end` なら部品の後ろとする**——どちらの端でも部品を選択に含める（4.92.0。利用者の判断）。部品には中の位置に当たる符号位置が無い。**IMP-124 の 3 の「部品の一部にかかっていたら全体へ広げる」と同じ向き**であり、選択の終わりが数式の描画の中にあっても、その数式は選んだ範囲に入る。部品の直前・直後（要素の位置）はどちらの端でも同じ値になる。判定は `visible.js` の 1 か所に置く（呼び出し側で部品を見分けない）。4.91.0 までは端の向きが無く、実装（T27-2）は「部品の手前」としていたため、終わりの端が部品の中にあると部品が範囲から外れた。
 - **生 HTML で、上の表の対象と同じ形を作ったもの**（行の中の `<input type="checkbox">`、`a.footnote-ref` を含む `sup` など）も表のとおりに数える。**`visible.js` は鍵を照合しない**ため、Go 側（IMP-123）と食い違い、そのブロックが修飾できないだけで済む（設計どおり。4.78.0）。
 - **脚注の戻りリンクにかかった選択は、そのまま Go へ送る。** 選択から外すのは Go 側である（IMP-124 の 3。4.78.0。利用者の判断）。
@@ -2086,7 +2084,8 @@ FR-028 / UI-056 / DSP-130 を実装する（4.116.0）。配置は `js/linenumbe
 // js/linenumbers.js — 自前のモジュールのうち state.js・refs.js・util.js だけを import する（IMP-200）
 export function initLineNumbers()            // #btn-linenumbers の aria-pressed を state.lineNumbers に合わせ、見張りを用意する（IMP-211）
 export function toggleLineNumbers()          // ボタンと Ctrl+Shift+L の共通の入口（IMP-244）
-export function attachLineNumbers(root, doc) // IMP-220 の手順 10a。列の桁と目印を作り直す
+export function prepareLineNumbers(doc)      // IMP-220 の手順 0c。列を出すか・桁・列の幅を当てる（本文を差し替える前。4.125.0）
+export function attachLineNumbers(root)      // IMP-220 の手順 10a。差し替えた本文の目印を集めて見張る（4.125.0 で列の幅を 0c へ分けた）
 export function clearLineNumbers()           // IMP-250 の leaveDocument。列を空にして隠す
 export function requestLineNumbers()         // 置き直しを頼む（次のフレームで 1 回にまとめる）
 export function keepReadingPosition(change)  // change() の前後で、見ていた本文の位置を保つ（IMP-268 も使う）
@@ -2095,7 +2094,7 @@ export function keepReadingPosition(change)  // change() の前後で、見て�
 **出す・出さない**
 
 - 列（`#linenumbers`。IMP-202）を出すのは、`state.lineNumbers` が真で、文書を表示していて（`state.doc` がある）、画像ファイルでない（`state.doc.kind !== 'image'`）ときだけとする（FR-028）。文書未表示の案内・状態画面・画像ファイルでは隠す（`hidden`）。拡大画面は列の上を覆う（拡大画面に番号を出さない）。
-- 出すときは `#viewer` に `has-line-numbers` のクラスを付け、**列の幅を測って `--line-col-width`（px）として `#viewer` に入れる**——番号の要素に、最大の行番号（`DocumentDTO.LineCount`。IMP-302）と同じ桁数の数字を入れて、列の書体で一度だけ測る。測るのは桁数が変わったとき（`attachLineNumbers`）と倍率が変わったとき（IMP-242 の `requestLineNumbers()`。前に測った倍率と違えば）だけとする。**CSS の `ch` に頼らない**——`#markdown` の書体と倍率では `1ch` が列の数字の幅と同じにならない。本文の左の余白はこの変数で決める（DSP-130, UI-056）。`style.width` を書かない。
+- 出すときは `#viewer` に `has-line-numbers` のクラスを付け、**列の幅を測って `--line-col-width`（px）として `#viewer` に入れる**——番号の要素に、最大の行番号（`DocumentDTO.LineCount`。IMP-302）と同じ桁数の数字を入れて、列の書体で一度だけ測る。測るのは桁数が変わったとき（`prepareLineNumbers`。4.125.0 で `attachLineNumbers` から移した）と倍率が変わったとき（IMP-242 の `requestLineNumbers()`。前に測った倍率と違えば）だけとする。**CSS の `ch` に頼らない**——`#markdown` の書体と倍率では `1ch` が列の数字の幅と同じにならない。本文の左の余白はこの変数で決める（DSP-130, UI-056）。`style.width` を書かない。
 - **切り替え**（`toggleLineNumbers()`）: `state.lineNumbers` を反転し、`keepReadingPosition` の中で列の表示と `has-line-numbers` を切り替え、`#btn-linenumbers` の `aria-pressed` を書き換え、`saveConfig()`（IMP-210）を呼ぶ。**本文を挿し直さない**（文書の切り替えでも同じ文書の再描画でもない。FR-028）——編集モード・開いている編集欄・表の並べ替え・原寸表示・開いた折りたたみ・検索の状態は、触らないので保たれる。**文書が無いとき・画像ファイルでも押せ、設定だけが切り替わる**（FR-028, UI-021）。いつも `true` を返す（IMP-244 は既定の動作を止める）。
 - **列を隠している間は目印を見張らない**（出したときに集める）。
 
@@ -2105,7 +2104,7 @@ export function keepReadingPosition(change)  // change() の前後で、見て�
 | --- | --- |
 | 段落・見出し・リストの項目・Alert・水平線（鍵の合う `data-line` を持つ要素） | その要素の先頭の行（下の「縦の位置」）。**Alert は見出し（アイコンと `Note` の行）の高さに `> [!NOTE]` の行**（FR-028 の表に 4.117.0 で書き足した。利用者の判断） |
 | 表の見出しの行（**`thead` に付く**）と本文の各行（`tr`） | 見出しは `thead` の中の `tr` の 1 行目、本文はその `tr` の 1 行目（Front Matter の表の一番外の行も `tr`）。**Go は見出しの行の目印を `thead` に付ける**（goldmark v1.8.5 の見出しの行の描画器が `tr` に属性を書かない。IMP-129。4.116.0） |
-| 生 HTML のブロックの前の `span.line-mark` | **すぐ後ろの要素の先頭**。ただし、後ろの要素が鍵の合う自分の目印を持つなら番号を出さない（その要素の番号を使う）、後ろが文字（テキストノード）なら目印そのものの位置に置く、後ろに何も無ければ出さない（IMP-129 と同じ規則。4.116.0）。**後ろの最初のノードを探すとき、ほかの `span.line-mark` は飛ばす**（生 HTML の表の中の目印は、ブラウザの HTML パーサで `<table>` の前へ移されうる。IMP-129） |
+| 生 HTML のブロックの前の `span.line-mark` | **すぐ後ろの要素の先頭**。ただし、後ろの要素が鍵の合う自分の目印を持つなら番号を出さない（その要素の番号を使う）、後ろが文字（テキストノード）なら目印そのものの位置に置く、後ろに何も無ければ出さない（IMP-129 と同じ規則。4.116.0）。**後ろの最初のノードを探すとき、ほかの `span.line-mark` と空白だけの文字は飛ばす**（生 HTML の表の中の目印は、ブラウザの HTML パーサで `<table>` の前へ移されうる。IMP-129。空白は 4.125.0 で書き足した——HTML のブロックの間の改行が文字のノードとして残る）。後ろの要素が表（`<table>`）なら最初のセルの 1 行目で測る（4.125.0。表の上の枠と余白の分だけ番号が上にずれた）。**後ろの要素の先頭が、鍵の合う自分の目印を持つブロック（見出し・コードブロック・表の見出しの行など）なら、そのブロックの先頭の番号の位置で測る**——最初の子を、空白だけの文字とほかの `span.line-mark` を飛ばしてたどり、先頭が文字になったら（要素の 1 行目がその文字の行）たどるのをやめる。同じ高さになり、小さいほう（生 HTML の行）だけが出る（UI-056。4.125.0。P42 の独立したレビュー。`<div align="center">` で包んだ `# Title` は、`div` の 1 行目の高さで測ると見出しの行の高さと 7px ずれ、2 つの番号が重なって読めなかった。README によくある形） |
 | コードブロックの器（`.code-block`） | 中の `pre` の `span.line` の i 番目（0 起点）に「器の行 ＋ i」（各行。囲いの行は画面に無い）。**中の空行にも出す**（FR-028。4.116.0。利用者の判断。空行も `span.line` 1 つに包まれている） |
 | 図の器（`.code-block`。Mermaid・PlantUML） | **描いた図が見えている間は、図の上端に器の行（中身の 1 行目）だけ**。原文が見えている間（描き終えるまで出している原文・描けなかった図・描かなかった図）は、原文の `span.line` で各行（コードブロックと同じ） |
 | 数式のブロック（`.math-block`） | 要素の上端に 1 つ（中身の 1 行目） |
@@ -2126,9 +2125,11 @@ export function keepReadingPosition(change)  // change() の前後で、見て�
 - **置く処理は `requestAnimationFrame` で 1 フレームに 1 回にまとめ**、位置をまとめて読んでから（`getBoundingClientRect`）番号の要素へまとめて書く（読みと書きを交互にしない）。番号の要素（`#linenumbers` の子。`textContent` で番号を入れる）は、足りなければ作り、余れば `hidden` にして残す。
 - **縦の位置**: `#viewer` の内容の座標（要素の `getBoundingClientRect().top` − `#viewer` の上端 ＋ `scrollTop`）で、**番号の行箱の中央を、本文の行の行箱の中央にそろえる**（UI-056）。文字を持つ要素は「要素の上端 ＋ 上の枠と余白 ＋ 行の高さ（`getComputedStyle` の `line-height`。`normal` なら文字の大きさの 1.2 倍）の半分」を中央とする（`tr` と `thead` は最初のセルで測る）。`span.line` はその矩形の中央とする。描いた図と数式のブロックは要素の上端に番号の上端をそろえ、水平線は要素の中央にそろえる（Claude の案）。位置は CSS カスタムプロパティ（`--line-top`）で渡す（`style.top` を書かない。DSP-130）。
 - **同じ高さ（1px 以内）に 2 つ来たら、小さいほうを出す**（UI-056。リストの項目とその中の段落など）。
-- **置き直す契機**（FR-028）: 本文の大きさの変化（`#markdown` の `ResizeObserver`。図の描き終わり・画像の読み込み・折りたたみの開閉・ウィンドウとペインの幅・表示倍率）、目印が見えている範囲に出入りしたとき（`IntersectionObserver`）、そして**大きさが変わらずに中が動くもの**——表の並べ替え（IMP-229）・テーマの切り替えでの図の描き直し（IMP-243）・Front Matter の切り替え（IMP-268）・編集欄の開閉（IMP-264）——は、それぞれの終わりに `requestLineNumbers()` を呼ぶ。**本文のスクロールでは測り直さない**（番号は `#viewer` の中にあり本文と一緒に動く。新しく見えた目印は `IntersectionObserver` で受ける）。
-- **`attachLineNumbers(root, doc)`**（IMP-220 の手順 10a）: 前の見張りを外し、列を出すなら `root` の中の鍵の合う目印を集めて見張り直し、桁を入れ直し、置き直しを頼む。
-- **実装の初めに測る**: 目印 9,000 個の文書（`testdata/showcase.md` を 6 回つないだもの）で、スクロール・幅の変更・図の描き終わりの置き直しが 1 フレーム（16 ms）程度に収まることを、実機の Linux か CI のランナー（WebKitGTK）で測る（FR-028。試作は全件を置いて測った）。収まらなければ、`IntersectionObserver` の代わりに目印の位置の二分探索を試し、それでも収まらなければ利用者に伺う（Claude の案）。
+- **置き直す契機**（FR-028）: 本文の大きさの変化（`#markdown` の `ResizeObserver`。図の描き終わり・画像の読み込み・折りたたみの開閉・ウィンドウとペインの幅・表示倍率）、目印が見えている範囲に出入りしたとき（`IntersectionObserver`）、そして**大きさが変わらずに中が動くもの**——表の並べ替え（IMP-229）・テーマの切り替えでの図の描き直し（IMP-243）・Front Matter の切り替え（IMP-268）・編集欄の開閉（IMP-264）——は、それぞれの終わりに `requestLineNumbers()` を呼ぶ。**本文のスクロールでは、原則として測り直さない**（番号は `#viewer` の中にあり本文と一緒に動く。新しく見えた目印は `IntersectionObserver` で受ける）。
+- **例外: 見えている範囲（上下の 1 画面を含む）からはみ出す原文（コードブロック・図の原文・Front Matter の原文）が範囲にかかっている間は、スクロールでも置き直す**（`#viewer` の `scroll` で `requestLineNumbers()`。置くときに、範囲にかかる器の原文の先頭の行か末尾の行が範囲の外にあれば、この状態にする。4.125.0。P42 の独立したレビュー）。器そのものは範囲に入ったままなので `IntersectionObserver` は知らせず、置いた時点の範囲の行にしか番号が無い——数画面より長いコードブロックの中を 1 画面ずつ下げると、4 画面目から見えている行すべてに番号が無かった。原文の各行を見張る案は、見張る要素が数万に増えるため採らなかった。置き直し 1 回は、5,000 行のコードブロックの中のスクロールで最大 2.6 ms（W1 の Edge 158 のヘッドレス。P42）。
+- **`prepareLineNumbers(doc)`**（IMP-220 の手順 0c。4.125.0）: 前の見張りを外し、列を出すかを決めて列と `has-line-numbers` を切り替え、桁を入れ直し、桁か倍率が変わっていれば列の幅を測る。**本文を差し替える前に呼ぶ**（IMP-220 の手順 0c の理由）。
+- **`attachLineNumbers(root)`**（IMP-220 の手順 10a）: 列を出しているなら、`root` の中の鍵の合う目印を集めて見張り、置き直しを頼む。**切り替え（`toggleLineNumbers`）は、本文を差し替えないので、両方を続けて行う。**
+- **実装の初めに測る**: 目印 9,000 個の文書（`testdata/showcase.md` と、`docs/` の利用者向け 5 文書（`usage.md`・`markdown.md`・`settings.md`・`troubleshooting.md`・`showcase.md`）をつないだものを 6 回繰り返したもの。実現性検討の試作と同じ。4.125.0 で書き方を直した——`testdata/showcase.md` だけを 6 回つないでも目印は約 770 個にしかならない）で、スクロール・幅の変更・図の描き終わりの置き直しが 1 フレーム（16 ms）程度に収まることを、実機の Linux か CI のランナー（WebKitGTK）で測る（FR-028。試作は全件を置いて測った）。収まらなければ、`IntersectionObserver` の代わりに目印の位置の二分探索を試し、それでも収まらなければ利用者に伺う（Claude の案）。
 - **番号は押せず、選べず、読み上げない**（FR-028, UI-056）: 列は `aria-hidden="true"`、`pointer-events: none`、`user-select: none`（DSP-130）。`pointer-events: none` なので、列の上の押下と右クリックは本文ペイン（`#viewer`）に届く（本文の左の余白と同じ。IMP-249 の場所の表の 4）。マウスを乗せても何も出さない。`#markdown` の外にあるので、検索（IMP-241）・全選択（IMP-249 の `Select all` は `#markdown` を選ぶ）・コピーの対象にならない。
 
 **見ていた位置を保つ**（FR-028, FR-029 の SHOULD。Claude の案）
@@ -2173,7 +2174,7 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
   - **理由の行**（`p.front-matter-error`）は、要るときにこのモジュールが作って原文の前に置き、`textContent` に `S.fmErrorYaml(行)` / `S.fmErrorToml(行)` を入れる（`data-format` で選ぶ。`data-error` が空なら行を付けない文言。UI-057）。**文言は Go が書かない**（IMP-290 の一元定義。IMP-125）。
   - `hidden` を付け外しするのは、器・表・理由の行・原文の 4 つだけとし、中の要素に触れない。**非表示では器そのものに `hidden` を付ける**（中の表と原文だけでなく。DSP-131 が、隠した器を本文の先頭の余白の判定から除く）。
   - **隠す部分の中にフォーカスがあれば、隠す前に `deps.focusViewer()` で本文ペインへ移す**（隠した要素にフォーカスが残ると `body` へ落ち、`Tab` の起点と `PageUp` / `PageDown` が失われる。IMP-202。4.116.0）。
-- **切り替え**（`toggleFrontMatter()`）: `state.frontMatter` を次へ進め、`#btn-frontmatter` の `aria-pressed`（`hidden` 以外で真）とツールチップ（`S.tipFrontMatterHidden` / `S.tipFrontMatterTable` / `S.tipFrontMatterSource`。`toolbar.js` の `setTip`。IMP-247）を書き換え、`saveConfig()`（IMP-210）を呼ぶ。表示中の文書があれば、`deps.closeSearch()`（**検索の状態のリセット**。FR-029, FR-080）の後に `keepReadingPosition(() => applyFrontMatter($('markdown')))`（IMP-267）で当て直し、`requestLineNumbers()` を呼ぶ。**本文を挿し直さない**（文書の切り替えでも同じ文書の再描画でもない。FR-029）——編集モード・開いている編集欄・表の並べ替え・原寸表示・開いた折りたたみは、触らないので保たれる。**文書が無いとき・Markdown 以外のとき・Front Matter が無いときも押せ、設定だけが切り替わる**（FR-029）。いつも `true` を返す。
+- **切り替え**（`toggleFrontMatter()`）: `state.frontMatter` を次へ進め、`#btn-frontmatter` の `aria-pressed`（`hidden` 以外で真）とツールチップ（`S.tipFrontMatterHidden` / `S.tipFrontMatterTable` / `S.tipFrontMatterSource`。`toolbar.js` の `setTip`。IMP-247）を書き換え、`saveConfig()`（IMP-210）を呼ぶ。表示中の文書に鍵の合う Front Matter の器（`ownFrontMatter($('markdown'))`）があれば、`deps.closeSearch()`（**検索の状態のリセット**。FR-029, FR-080）の後に `keepReadingPosition(() => applyFrontMatter($('markdown')))`（IMP-267）で当て直し、`requestLineNumbers()` を呼ぶ。**器が無ければ検索を閉じない**（本文の文字は変わらない。4.125.0。P42 の独立したレビュー——4.116.0 は「表示中の文書があれば」閉じると書いており、FR-029 の「設定だけが切り替わる」と食い違っていた）。**本文を挿し直さない**（文書の切り替えでも同じ文書の再描画でもない。FR-029）——編集モード・開いている編集欄・表の並べ替え・原寸表示・開いた折りたたみは、触らないので保たれる。**文書が無いとき・Markdown 以外のとき・Front Matter が無いときも押せ、設定だけが切り替わる**（FR-029）。いつも `true` を返す。
 - **編集と並べ替えの対象にならない**（FR-029, FR-130, FR-142, FR-145, FR-146）: 表には `table` / `cell` の目印が無く（IMP-125）、原文は `.code-block` ではなく、どちらにも `text` の目印が無い。並べ替え（IMP-229）・セルの編集欄（IMP-262）・コードブロックの編集欄とコピー（IMP-264, IMP-221）・修飾（IMP-265）のどれも拾わない。**このモジュールで改めて除く処理は持たない**——拾われないことは目印の照合（IMP-260）による。
 - **検索**: 見えている表と原文は探し、隠した部分は探さない（IMP-241 の `hidden` の除外）。理由の行は UI の文言として外す（IMP-241）。
 - アウトライン（IMP-224）には出ない（Go の見出しの一覧に入らない。FR-029）。
