@@ -76,7 +76,7 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 		}
 	}()
 
-	body, shift := preprocess(source)
+	body, shift, _ := preprocess(source)
 
 	// Render と同じ変換器が走る。変換ごとの値は Context で渡す（鍵は空＝目印を付けない）。
 	pc := parser.NewContext()

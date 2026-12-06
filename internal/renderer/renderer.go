@@ -16,7 +16,6 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
 	emoji "github.com/yuin/goldmark-emoji"
-	meta "github.com/yuin/goldmark-meta"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	gmrenderer "github.com/yuin/goldmark/renderer"
@@ -94,7 +93,8 @@ func New() *Renderer {
 					extension.WithFootnoteIDPrefix(DocumentIDPrefix),
 				),
 				emoji.Emoji, // 絵文字ショートコード（MD-051）
-				meta.Meta,   // YAML Front Matter（MD-073）
+				// Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（preprocess。IMP-125）。
+				// 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）
 
 				alertExtension{}, // GitHub Alerts（IMP-112, MD-040）
 
@@ -154,8 +154,9 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// 変換中のパニックをエラーへ変える（IMP-022, FR-111）。
 	defer recoverRender(&result, &err)
 
-	// 前処理（Front Matter の扱い）。ずれの量は Locate だけが使う（IMP-121）。
-	source, _ = preprocess(source)
+	// 前処理（Front Matter を本文から除く。IMP-111, IMP-125）。ずれの量は Locate と Visible が使う
+	// （IMP-121, IMP-123）。
+	source, _, _ = preprocess(source)
 
 	// Context は変換ごとに作る。見出し一覧の受け渡しに使い、同時に走る
 	// 変換どうしが干渉しないようにしている（IMP-024, IMP-117）。
@@ -212,78 +213,6 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		NeedsMermaid:  needsMermaid,
 		NeedsPlantUML: needsPlantUML,
 	}, nil
-}
-
-// Front Matter の区切り行（MD-073, IMP-111）。
-const (
-	yamlFence = "---"
-	tomlFence = "+++"
-)
-
-// preprocess は Front Matter の扱いを MD-073 の規定に揃え、前処理後の本文と、
-// 本文の位置を元のソースの位置へ戻すために足す量（shift）を返す（IMP-111, IMP-121）。
-//
-// **前処理とずれの量はこの 1 つの関数が返す。** Render と Locate の 2 か所に書くと、
-// 片方だけが変わったときに書き換える位置がずれる（IMP-121）。
-//
-//   - TOML の Front Matter を除いた場合: 除いた長さ（正）
-//   - 1 行目が `---` で閉じの無い YAML の場合: 先頭に足した改行の分（-1）
-//   - それ以外（閉じた YAML は meta.Meta がパーサの中で読み飛ばす）: 0
-//
-// 規則を次に固定する。**開きの区切りが 1 行目にあり、かつ対応する閉じの
-// 区切りがある場合にのみ Front Matter とみなす。閉じがない場合は本文として
-// 描画する**（UT-211 ケース 5）。閉じのないものまで Front Matter とみなすと、
-// 水平線で始まるだけの文書や書きかけの文書が丸ごと消えて何も表示されなく
-// なり、GitHub の表示（MD-002）とも食い違うためである。
-//
-//   - TOML（+++）は goldmark-meta が扱わないため、閉じが揃うときにここで
-//     取り除く。
-//   - YAML（---）は閉じが揃うときは meta.Meta（IMP-111）に任せる。揃わない
-//     ときだけ先頭に空行を 1 つ加え、Front Matter と認識させない。meta.Meta
-//     が見るのは 1 行目だけであり、Markdown では先頭の空行は描画に影響しない。
-//     この 1 行がないと、閉じのない YAML で文書全体が失われる。
-func preprocess(source []byte) (body []byte, shift int) {
-	if body, ok := cutFrontMatter(source, tomlFence); ok {
-		// body は source の末尾の部分スライスである。
-		return body, len(source) - len(body)
-	}
-
-	if firstLineIs(source, yamlFence) {
-		if _, ok := cutFrontMatter(source, yamlFence); !ok {
-			return append([]byte{'\n'}, source...), -1
-		}
-	}
-
-	return source, 0
-}
-
-// cutFrontMatter は開きと閉じが揃った Front Matter を取り除いた本文を返す。
-// 1 行目が区切りでない場合、または閉じが見つからない場合は ok が false になる。
-func cutFrontMatter(source []byte, fence string) (body []byte, ok bool) {
-	first, rest, hasNewline := bytes.Cut(source, []byte("\n"))
-	if string(first) != fence || !hasNewline {
-		return nil, false
-	}
-
-	// 閉じの区切りは、行全体が区切りと一致する行に限る。
-	for offset := 0; offset < len(rest); {
-		line, next := rest[offset:], len(rest)
-		if end := bytes.IndexByte(rest[offset:], '\n'); end >= 0 {
-			line, next = rest[offset:offset+end], offset+end+1
-		}
-		if string(line) == fence {
-			return rest[next:], true
-		}
-		offset = next
-	}
-
-	return nil, false
-}
-
-// firstLineIs は 1 行目が fence と完全に一致するかを返す。
-func firstLineIs(source []byte, fence string) bool {
-	first, _, _ := bytes.Cut(source, []byte("\n"))
-	return string(first) == fence
 }
 
 // recoverRender は変換中のパニックをエラーへ変換する（IMP-022, FR-111）。

@@ -137,7 +137,7 @@ func (r *Renderer) VisibleTexts(source []byte) (texts map[string]string, err err
 // 鍵は空（目印を付けない）、基準ディレクトリは置かない（画像の書き換えと os.Stat をしない。IMP-118）。
 // links はリンクと画像の閉じの位置（linkend.go）。
 func (r *Renderer) parseForText(source []byte) (body []byte, shift int, doc ast.Node, links linkMarks) {
-	body, shift = preprocess(source)
+	body, shift, _ = preprocess(source)
 
 	pc := parser.NewContext()
 	pc.Set(refKeyKey, "")
