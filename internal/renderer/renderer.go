@@ -136,6 +136,11 @@ func New() *Renderer {
 				// 既定の描画器（優先度 1000）より小さい値で上書きする。
 				gmrenderer.WithNodeRenderers(
 					util.Prioritized(codeBlockRenderer{}, 500),
+					// 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）
+					util.Prioritized(htmlBlockRenderer{}, 500),
+					// ハイライトしないフェンス付きのコードブロックの各行を包む（IMP-115。4.116.0）。
+					// goldmark-highlighting（優先度 200）より小さい値で先に受け、ハイライトするものはそちらへ渡す
+					util.Prioritized(newFencedCodeRenderer(), 100),
 				),
 			),
 		),
@@ -156,7 +161,8 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 
 	// 前処理（Front Matter を本文から除く。IMP-111, IMP-125）。ずれの量は Locate と Visible が使う
 	// （IMP-121, IMP-123）。
-	source, _, _ = preprocess(source)
+	original := source
+	source, shift, _ := preprocess(source)
 
 	// Context は変換ごとに作る。見出し一覧の受け渡しに使い、同時に走る
 	// 変換どうしが干渉しないようにしている（IMP-024, IMP-117）。
@@ -167,6 +173,10 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// 目印の鍵（IMP-120）。空なら目印を付けない。修飾の目印は TextRefs が真のときだけ。
 	pc.Set(refKeyKey, refKey)
 	pc.Set(textRefsKey, opts.TextRefs)
+	// 行番号の目印（IMP-129）。行は前処理の前のテキストで数え、構文木の位置には前処理のずれを足す。
+	if refKey != "" {
+		pc.Set(lineInfoKey, &lineInfo{index: newLineIndex(original), shift: shift})
+	}
 
 	var buf bytes.Buffer
 	if err := r.md.Convert(source, &buf, parser.WithContext(pc)); err != nil {

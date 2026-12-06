@@ -179,9 +179,17 @@ func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (result Resul
 	headings := []Heading{}
 	needs := false
 
+	lines := newLineIndex(source)
+
 	if len(diagrams) == 0 {
-		b.WriteString(`<div class="code-block" data-lang="plantuml"><pre><code>`)
-		b.WriteString(html.EscapeString(string(source)))
+		// 図が 1 つも無いファイルのソースは、コードブロックとして器に 1 行目を付け、各行を包む（FR-028。
+		// IMP-129。4.116.0）。中身が無ければ目印を付けない。
+		b.WriteString(`<div class="code-block" data-lang="plantuml"`)
+		if len(source) > 0 {
+			writeLineAttr(&b, lineMarkValue(opts.RefKey, 1))
+		}
+		b.WriteString(`><pre><code>`)
+		writeTextLines(&b, source)
 		b.WriteString("</code></pre></div>\n")
 
 		sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
@@ -210,7 +218,10 @@ func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (result Resul
 		if !rejected {
 			needs = true
 		}
-		writePlantUMLBlock(&b, src, diagramRef(opts.RefKey, "plantuml", i), rejected, false)
+		// 行番号の目印は各図の @start… の行（原文の span.line は同じ行から順に当たる）。**Go が作る見出しの h2 には
+		// 付けない**（図の器と同じ行の番号を 2 度出さない。IMP-129。UT-230 のケース 14）。
+		line := lineMarkValue(opts.RefKey, lines.Line(d.Span.Start))
+		writePlantUMLBlock(&b, src, diagramRef(opts.RefKey, "plantuml", i), line, rejected, false)
 	}
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。

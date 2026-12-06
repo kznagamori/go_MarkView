@@ -203,6 +203,11 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 	prefix := key + ":"
 	textRefs, _ := pc.Get(textRefsKey).(bool)
 
+	// 行番号の目印（IMP-129。4.116.0）。番号を持たず、walkRefs の数え方に入らない（別に辿る）。
+	if li, ok := pc.Get(lineInfoKey).(*lineInfo); ok {
+		markLines(doc, key, li)
+	}
+
 	walkRefs(doc, refVisitor{
 		code: func(n *ast.FencedCodeBlock, index int) {
 			n.SetAttributeString(attrDataRef, []byte(prefix+"code:"+strconv.Itoa(index)))

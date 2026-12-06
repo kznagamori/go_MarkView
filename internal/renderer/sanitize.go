@@ -60,6 +60,10 @@ var ownClasses = []string{
 	// 画像ファイルの表示（IMP-128。4.75.0）。
 	"image-file",
 
+	// 生 HTML のブロックの前に置く行番号の目印（span。IMP-129。4.116.0）。行を包む line / cl は chroma の
+	// クラスとして通る（chroma.StandardTypes の Line / CodeLine）。
+	"line-mark",
+
 	// **文字色のクラス（md-color-red など）は入れない**。サニタイズの後の走査だけが、
 	// 許可した style を書いた span に付ける（colorToClass。IMP-116）。
 }
@@ -144,6 +148,11 @@ func Policy() *bluemonday.Policy {
 		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
 
+	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
+	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。
+	p.AllowAttrs("data-line").Matching(lineRefPattern).
+		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "hr", "thead", "tr", "div", "span")
+
 	// 編集できないコードブロックの印（IMP-115, IMP-122。4.75.0）。値は 1 だけ、div に限る。
 	p.AllowAttrs("data-locked").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
 
@@ -164,12 +173,14 @@ func Policy() *bluemonday.Policy {
 // （document.ParseRef も同じ形に揃える。UT-108 ケース 5）。
 //
 // 要素と種類の組み合わせを縛る（UT-209 のケース 31・32）: div はコードブロックと図
-// （code / mermaid / plantuml。v1.2.0 で code を足した）、p / h1〜h6 / li は修飾の目印（text）。
+// （code / mermaid / plantuml。v1.2.0 で code を足した）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印
+// （data-line）は 1 以上の行（IMP-129）。
 var (
 	editRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:(?:task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`)
 	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:code|mermaid|plantuml):[0-9]+$`)
 	textRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:text:[0-9]+$`)
 	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
+	lineRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:[1-9][0-9]*$`)
 )
 
 // sanitizeAfter はサニタイズの後に、属性指定だけでは閉じ込められないものを直す

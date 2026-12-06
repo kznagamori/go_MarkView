@@ -2,6 +2,7 @@ package renderer
 
 import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
+	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/yuin/goldmark"
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/ast"
@@ -12,7 +13,7 @@ import (
 )
 
 // attrCodeBlock は、すべてのフェンス付きのコードブロックに置くノードの属性（codeAttrTransformer）。
-// 出力には書かない（codeBlockWrapper が書くのは data-ref と data-locked だけ）。
+// 出力には書かない（codeBlockWrapper が書くのは data-ref と data-locked と data-line だけ）。
 const attrCodeBlock = "markview-code-block"
 
 // codeAttrTransformer は、すべてのフェンス付きのコードブロックにノードの属性を置き、goldmark-highlighting
@@ -40,7 +41,12 @@ func (codeAttrTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.
 // TODO(T2-8): 登録言語を MD-031 の一覧へ限定するか（AR-033）を決める。
 // 配色 CSS の生成（DSP-250）も T2-8 で扱う。
 func newHighlighting() goldmark.Extender {
-	return highlighting.NewHighlighting(
+	return highlighting.NewHighlighting(highlightingOptions()...)
+}
+
+// highlightingOptions は goldmark-highlighting の設定（IMP-114）。拡張と fencedCodeRenderer が同じものを使う。
+func highlightingOptions() []highlighting.Option {
+	return []highlighting.Option{
 		highlighting.WithFormatOptions(
 			// **クラスのみを出力し、インラインスタイルを書かせない。**
 			// chroma が style 属性で色を書き込むと、テーマ切り替え（FR-070）の
@@ -61,8 +67,77 @@ func newHighlighting() goldmark.Extender {
 		}),
 
 		highlighting.WithWrapperRenderer(codeBlockWrapper),
-	)
+	}
 }
+
+// fencedCodeRenderer はフェンス付きのコードブロックを描画する（IMP-114, IMP-115。4.116.0）。
+//
+// **ハイライトしないブロック（言語指定が無い・chroma の知らない言語）の各行を、chroma と同じ形で包む**
+// （`span.line > span.cl`。中身の空行も 1 行。FR-028）——行番号（IMP-267）が各行の位置を要素から読むため。
+// goldmark-highlighting はハイライトしないブロックの行をラッパの 2 回の呼び出しの間にそのまま書き、ラッパからは
+// 包めない。そこで、ハイライトするか（言語名を lexers.Get で引けるか。goldmark-highlighting と同じ判定。
+// 言語の推測はしない設定）だけを先に見て、**ハイライトするものは goldmark-highlighting の描画にそのまま渡し**、
+// しないものはここで書く。ハイライトしていない印（pre に chroma のクラスを付けない）は変えない。
+type fencedCodeRenderer struct {
+	highlighted gmrenderer.NodeRendererFunc
+}
+
+func newFencedCodeRenderer() fencedCodeRenderer {
+	c := &funcCapture{}
+	highlighting.NewHTMLRenderer(highlightingOptions()...).RegisterFuncs(c)
+	return fencedCodeRenderer{highlighted: c.fenced}
+}
+
+func (r fencedCodeRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer) {
+	reg.Register(ast.KindFencedCodeBlock, r.render)
+}
+
+func (r fencedCodeRenderer) render(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	n := node.(*ast.FencedCodeBlock)
+	lang := n.Language(source)
+	if lang != nil && lexers.Get(string(lang)) != nil && r.highlighted != nil {
+		return r.highlighted(w, source, node, entering)
+	}
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	ctx := plainCodeBlock{node: n, language: lang}
+	codeBlockWrapper(w, ctx, true)
+	writeSegmentLines(w, n.Lines(), source)
+	codeBlockWrapper(w, ctx, false)
+	return ast.WalkContinue, nil
+}
+
+// funcCapture は goldmark-highlighting の描画の関数を受け取る（fencedCodeRenderer）。
+type funcCapture struct{ fenced gmrenderer.NodeRendererFunc }
+
+func (c *funcCapture) Register(k ast.NodeKind, f gmrenderer.NodeRendererFunc) {
+	if k == ast.KindFencedCodeBlock {
+		c.fenced = f
+	}
+}
+
+// plainCodeBlock はハイライトしないブロックを codeBlockWrapper に渡す文脈（goldmark-highlighting と同じ形）。
+type plainCodeBlock struct {
+	node     ast.Node
+	language []byte
+}
+
+func (c plainCodeBlock) Language() ([]byte, bool) { return c.language, c.language != nil }
+func (plainCodeBlock) Highlighted() bool          { return false }
+func (c plainCodeBlock) Attributes() highlighting.ImmutableAttributes {
+	if c.node.Attributes() == nil {
+		return nil
+	}
+	return nodeAttributes{c.node}
+}
+
+// nodeAttributes はノードの属性を goldmark-highlighting の ImmutableAttributes として渡す。
+type nodeAttributes struct{ n ast.Node }
+
+func (a nodeAttributes) Get(name []byte) (interface{}, bool)       { return a.n.Attribute(name) }
+func (a nodeAttributes) GetString(name string) (interface{}, bool) { return a.n.AttributeString(name) }
+func (a nodeAttributes) All() []ast.Attribute                      { return a.n.Attributes() }
 
 // codeBlockWrapper はフェンス付きコードブロックを共通のラッパで包む（IMP-115）。
 //
@@ -93,7 +168,8 @@ func codeBlockWrapper(w util.BufWriter, ctx highlighting.CodeBlockContext, enter
 	// 目印の変換（refTransformer）がノードの属性に置いたものを書く。goldmark-highlighting は、ノードに
 	// 属性があればそれを CodeBlockContext.Attributes() として渡す（v2 の getAttributes）。
 	if attrs := ctx.Attributes(); attrs != nil {
-		for _, name := range []string{attrDataRef, attrDataLocked} {
+		// data-line は行番号の目印（中身の 1 行目。IMP-129。4.116.0）。
+		for _, name := range []string{attrDataRef, attrDataLocked, attrDataLine} {
 			v, ok := attrs.Get([]byte(name))
 			if !ok {
 				continue
@@ -136,14 +212,12 @@ func renderIndentedCodeBlock(w util.BufWriter, source []byte, n ast.Node, enteri
 		return ast.WalkContinue, nil
 	}
 
-	// インデント形式には言語指定がないため data-lang は付かない。
-	_, _ = w.WriteString(`<div class="code-block"><pre><code>`)
-
-	lines := n.Lines()
-	for i := 0; i < lines.Len(); i++ {
-		line := lines.At(i) // Value はポインタレシーバのため一度変数へ受ける
-		_, _ = w.Write(util.EscapeHTML(line.Value(source)))
-	}
+	// インデント形式には言語指定がないため data-lang は付かない。目印（code:<n>）も付けない（FR-145 の
+	// 対象外）。行番号の目印（中身の 1 行目。IMP-129）は付け、各行を包む（IMP-115。4.116.0）。
+	_, _ = w.WriteString(`<div class="code-block"`)
+	writeLineAttr(w, lineAttr(n))
+	_, _ = w.WriteString(`><pre><code>`)
+	writeSegmentLines(w, n.Lines(), source)
 
 	return ast.WalkContinue, nil
 }

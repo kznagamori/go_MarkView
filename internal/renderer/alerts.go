@@ -118,6 +118,9 @@ func convertAlert(q *ast.Blockquote, source []byte) {
 	}
 
 	a := &alert{kind: kind}
+	// 引用の位置を写す（行番号の目印は `> [!NOTE]` の行。Alert の見出しの位置に出る。IMP-111, IMP-112, IMP-129。
+	// 4.116.0）。**目印のノードを差し込まない**——判定 2（引用の最初の子が段落か）が外れる。
+	a.SetPos(q.Pos())
 	for c := q.FirstChild(); c != nil; {
 		next := c.NextSibling()
 		q.RemoveChild(q, c)
@@ -189,7 +192,9 @@ func renderAlert(w util.BufWriter, source []byte, n ast.Node, entering bool) (as
 	k := alertKinds[n.(*alert).kind]
 
 	// class と label は上の表の定数であり、文書由来の文字列を含まない。
-	_, _ = fmt.Fprintf(w, "<div class=\"markdown-alert markdown-alert-%s\">\n", k.class)
+	_, _ = fmt.Fprintf(w, "<div class=\"markdown-alert markdown-alert-%s\"", k.class)
+	writeLineAttr(w, lineAttr(n)) // 行番号の目印（IMP-129）
+	_, _ = w.WriteString(">\n")
 	_, _ = fmt.Fprintf(w, "<p class=\"markdown-alert-title\">%s</p>\n", k.label)
 
 	return ast.WalkContinue, nil

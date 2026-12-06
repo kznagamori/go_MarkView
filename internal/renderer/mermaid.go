@@ -83,6 +83,9 @@ func (mermaidTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 			source: bytes.TrimRight(b.Lines().Value(source), "\n"),
 			fence:  b,
 		}
+		// 元のノードの位置と中身の行を写す（行番号の目印に要る。IMP-111, IMP-129。4.116.0）。
+		m.SetPos(b.Pos())
+		m.SetLines(b.Lines())
 		b.Parent().ReplaceChild(b.Parent(), b, m)
 		pc.Set(needsMermaidKey, true)
 	}
@@ -106,7 +109,7 @@ func renderMermaid(w util.BufWriter, source []byte, n ast.Node, entering bool) (
 	}
 
 	block := n.(*mermaidBlock)
-	writeMermaidBlock(w, block.source, block.ref, block.locked)
+	writeMermaidBlock(w, block.source, block.ref, lineAttr(block), block.locked)
 
 	return ast.WalkContinue, nil
 }
@@ -120,15 +123,19 @@ type blockWriter interface {
 // writeMermaidBlock は Mermaid の図のブロックを書く（IMP-115）。**Markdown の中の Mermaid の
 // ブロックと Mermaid ファイル（IMP-127）が同じ関数を使う**——形が同じなら、フロントエンドの描画・
 // コピー・原寸表示・拡大画面・テーマへの追従・目印の照合がそのまま働く（FR-026）。
-func writeMermaidBlock(w blockWriter, src []byte, ref string, locked bool) {
+//
+// line は行番号の目印の値（中身の 1 行目。IMP-129。無ければ空文字）。原文の pre は 1 行ずつ包む（描く前と
+// 描けなかった間に見えている原文の各行に番号を当てる。IMP-115。4.116.0）。
+func writeMermaidBlock(w blockWriter, src []byte, ref, line string, locked bool) {
 	_, _ = w.WriteString(`<div class="code-block" data-lang="mermaid" data-mermaid="1" `)
 	writeDiagramRef(w, ref)
 	writeLocked(w, ref, locked)
+	writeDiagramLine(w, line)
 	_, _ = w.WriteString(`data-source="`)
 	_, _ = w.Write(escapeAttribute(src))
 	_, _ = w.WriteString("\">\n")
 	_, _ = w.WriteString(`<pre class="mermaid-source">`)
-	_, _ = w.Write(util.EscapeHTML(src))
+	writeTextLines(w, src)
 	_, _ = w.WriteString("</pre>\n</div>\n")
 }
 
@@ -163,6 +170,17 @@ func writeLocked(w blockWriter, ref string, locked bool) {
 		return
 	}
 	_, _ = w.WriteString(attrDataLocked + `="1" `)
+}
+
+// writeDiagramLine は図のブロックの行番号の目印（data-line）を、後ろに空白を付けて書く（IMP-129。4.116.0）。
+// 値が空なら書かない。
+func writeDiagramLine(w blockWriter, line string) {
+	if line == "" {
+		return
+	}
+	_, _ = w.WriteString(attrDataLine + `="`)
+	_, _ = w.Write(escapeAttribute([]byte(line)))
+	_, _ = w.WriteString(`" `)
 }
 
 // escapeAttribute は HTML 属性値としてエスケープする（IMP-115）。

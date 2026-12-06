@@ -41,6 +41,10 @@ type mathBlock struct {
 	ast.BaseBlock
 
 	value []byte // TeX ソース。複数行を連結するため位置ではなく実体を持つ
+
+	// start は中身の 1 行目の頭の位置（行番号の目印。無ければ -1。IMP-113, IMP-129。4.116.0）。```math は囲いの
+	// 次の行、$$ だけの行で始まるものはその次の行、1 行の $$a$$ はその行。
+	start int
 }
 
 func (n *mathBlock) Kind() ast.NodeKind { return kindMathBlock }
@@ -144,6 +148,9 @@ func (mathTransformer) Transform(doc *ast.Document, reader text.Reader, pc parse
 		if b == nil {
 			continue
 		}
+		// 元のノードの位置と中身の行を写す（IMP-111, IMP-129。4.116.0）。
+		b.SetPos(n.Pos())
+		b.SetLines(n.Lines())
 		n.Parent().ReplaceChild(n.Parent(), n, b)
 		pc.Set(needsKaTeXKey, true)
 	}
@@ -156,7 +163,11 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		if !bytes.EqualFold(v.Language(source), []byte("math")) {
 			return nil
 		}
-		return &mathBlock{value: bytes.TrimRight(v.Lines().Value(source), "\n")}
+		start := -1
+		if v.Lines().Len() > 0 {
+			start = v.Lines().At(0).Start
+		}
+		return &mathBlock{value: bytes.TrimRight(v.Lines().Value(source), "\n"), start: start}
 
 	case *ast.Paragraph:
 		raw := bytes.TrimSpace(v.Lines().Value(source))
@@ -168,7 +179,14 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		if len(inner) == 0 {
 			return nil
 		}
-		return &mathBlock{value: inner}
+		// 中身の 1 行目: 1 行目が $$ だけならその次の行、そうでなければ 1 行目（$$a$$ や $$a の行）。
+		lines := v.Lines()
+		first := lines.At(0)
+		start := first.Start
+		if string(bytes.TrimSpace(first.Value(source))) == "$$" && lines.Len() > 1 {
+			start = lines.At(1).Start
+		}
+		return &mathBlock{value: inner, start: start}
 	}
 
 	return nil
@@ -204,7 +222,9 @@ func renderMathBlock(w util.BufWriter, source []byte, n ast.Node, entering bool)
 		return ast.WalkContinue, nil
 	}
 
-	_, _ = w.WriteString(`<div class="math-block">`)
+	_, _ = w.WriteString(`<div class="math-block"`)
+	writeLineAttr(w, lineAttr(n)) // 行番号の目印（中身の 1 行目。IMP-129）
+	_, _ = w.WriteString(`>`)
 	_, _ = w.Write(util.EscapeHTML(n.(*mathBlock).value))
 	_, _ = w.WriteString("</div>\n")
 

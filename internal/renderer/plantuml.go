@@ -104,6 +104,9 @@ func (plantUMLTransformer) Transform(doc *ast.Document, reader text.Reader, pc p
 			rejected: hasIncludeDirective(string(src)),
 			fence:    b,
 		}
+		// 元のノードの位置と中身の行を写す（行番号の目印に要る。拒んだブロックも同じ。IMP-111, IMP-129。4.116.0）。
+		p.SetPos(b.Pos())
+		p.SetLines(b.Lines())
 		b.Parent().ReplaceChild(b.Parent(), b, p)
 
 		// **拒んだブロックでは立てない**（IMP-119, NFR-013）。
@@ -229,7 +232,7 @@ func renderPlantUML(w util.BufWriter, source []byte, n ast.Node, entering bool) 
 	}
 
 	block := n.(*plantUMLBlock)
-	writePlantUMLBlock(w, block.source, block.ref, block.rejected, block.locked)
+	writePlantUMLBlock(w, block.source, block.ref, lineAttr(block), block.rejected, block.locked)
 
 	return ast.WalkContinue, nil
 }
@@ -237,7 +240,10 @@ func renderPlantUML(w util.BufWriter, source []byte, n ast.Node, entering bool) 
 // writePlantUMLBlock は PlantUML の図のブロックを書く（IMP-119）。**Markdown の中の PlantUML の
 // ブロックと PlantUML ファイル（IMP-126）が同じ関数を使う**——形が同じなら、フロントエンドの描画・
 // コピー・原寸表示・拡大画面・テーマへの追従・目印の照合がそのまま働く（FR-025）。
-func writePlantUMLBlock(w blockWriter, src []byte, ref string, rejected, locked bool) {
+//
+// line は行番号の目印の値（中身の 1 行目。IMP-129。無ければ空文字）。原文の pre は 1 行ずつ包む（取り込み指令で
+// 拒んだブロックも同じ。FR-028 の「描けなかった図は各行」。IMP-115, IMP-119。4.116.0）。
+func writePlantUMLBlock(w blockWriter, src []byte, ref, line string, rejected, locked bool) {
 	_, _ = w.WriteString(`<div class="code-block" data-lang="plantuml" `)
 	if rejected {
 		// フロントエンドはこれを見て理由を表示し、**描画を試みない**（DSP-272）。
@@ -247,10 +253,11 @@ func writePlantUMLBlock(w blockWriter, src []byte, ref string, rejected, locked 
 	}
 	writeDiagramRef(w, ref)
 	writeLocked(w, ref, locked)
+	writeDiagramLine(w, line)
 	_, _ = w.WriteString(`data-source="`)
 	_, _ = w.Write(escapeAttribute(src))
 	_, _ = w.WriteString("\">\n")
 	_, _ = w.WriteString(`<pre class="plantuml-source">`)
-	_, _ = w.Write(util.EscapeHTML(src))
+	writeTextLines(w, src)
 	_, _ = w.WriteString("</pre>\n</div>\n")
 }

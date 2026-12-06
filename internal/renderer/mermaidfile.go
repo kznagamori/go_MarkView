@@ -23,8 +23,12 @@ func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (result Result
 		return Result{Headings: []Heading{}, NoDiagrams: true}, nil
 	}
 
+	// 行番号の目印は、先頭の空行を除いた最初の行（data-source と原文の 1 行目。IMP-129。4.116.0）。
+	// Front Matter の器は作らない（Mermaid ファイルの Front Matter は図の設定。IMP-125, MD-087）。
+	line := lineMarkValue(opts.RefKey, newLineIndex(source).Line(len(source)-len(body)))
+
 	var b bytes.Buffer
-	writeMermaidBlock(&b, body, diagramRef(opts.RefKey, "mermaid", 0), false)
+	writeMermaidBlock(&b, body, diagramRef(opts.RefKey, "mermaid", 0), line, false)
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。
 	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
