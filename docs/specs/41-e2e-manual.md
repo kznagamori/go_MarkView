@@ -44,7 +44,7 @@ python docs/tests/gen_manual_test_xlsx.py --version v1.0.0-rc.1
 - **ケースの中の引用（`> [!NOTE]` / `> [!IMPORTANT]` など）は、記録用 Excel に入らない**（生成スクリプトは `>` で始まる行を読まない）。**判定の条件（NG とする条件・「対象外」とする条件）は、必ず番号付きの確認内容に書く**——引用にだけ書くと、Excel を見て実施する人に届かない（4.80.0）。
 - **Excel には、太字（`**`）とコード（`` ` ``）の記号を落として入れる。ただしコードスパンの中は書かれたとおりに残す**（4.65.0）。利用者が入力する記法そのもの（E2E-384 の `` `**fresh**` ``）は、コードスパンで書けば Excel にも `**fresh**` と出る。**4.64.0 までの生成スクリプトは先に太字を落としており、`fresh` になっていた。** 太字の範囲がコードスパンを含んでいてもよい。
 - **ケースの見出し（`### E2E-nnn: 名称`）の名称は Excel に入らない**——「テストケース一覧」節との照合にだけ使う。Excel の「テスト概要」に入るのは `- **概要**:` の項目である（4.104.0 で書き分けた）。
-- **「表紙」と「環境定義」のシートは、41 章から生成せず、スクリプトに手で書いてある**（4.104.0 で書き足した）。**E2E-201〜E2E-204 を改めたら、同じ変更でスクリプトの文言も直す**——直し忘れると、実施者が読む Excel が本文書と違うことを言う（4.81.0 で E2E-203 を改めたとき、環境定義シートの優先度の意味を直し忘れた。4.104.0 の横断レビューで見つけ、スクリプトの修正は実装の段階で行う）。
+- **「表紙」と「環境定義」のシートは、41 章から生成せず、スクリプトに手で書いてある**（4.104.0 で書き足した）。**E2E-201〜E2E-204 と 40 章の E2E-010 を改めたら、同じ変更でスクリプトの文言も直す**——直し忘れると、実施者が読む Excel が本文書と違うことを言う（4.81.0 で E2E-203 を改めたとき、環境定義シートの優先度の意味を直し忘れた。4.104.0 の横断レビューで見つけ、`docs/tests/gen_manual_test_xlsx.py` を直した。4.120.0 で書き改めた）。
 - スクリプトは、抽出したケースが**「テストケース一覧」節**の一覧と**一致することを自身で検査**し、食い違えばファイルを作らずにエラーで終了する。片方だけを直したまま気づかない状態にならないようにするためである。
 - **スクリプトは節番号を当てにしない。** グループの節は見出しの `Gn` で、一覧は見出しの文言「テストケース一覧」で探す。グループを増やすと後続の節番号がずれるためであり、**番号で探すと、ケースを 1 つ足しただけで生成が止まる。**
 
@@ -197,7 +197,7 @@ flowchart TD
 | G21 | 行番号と Front Matter | E2E-411〜E2E-414 |
 | G22 | 図の PNG 保存 | E2E-421〜E2E-425 |
 
-**G19 と G20 は v1.2.0 の機能である**（4.79.0）。G20 の ID は 4xx になる——G18 の 38x に空きが無いためであり、手動テストの帯を `E2E-2xx`〜`E2E-4xx` とした。**ツリーの右クリックメニューとフィルター（E2E-247 / E2E-248）と、戻る・進むのボタン（E2E-266）は、既存のグループの空きに置いた。** v1.2.0 で直した不具合も、調査報告が指す既存のケースに手順や確認内容を足した——BUG-023〜BUG-027 は E2E-262 / E2E-322 / E2E-233 / E2E-236 / E2E-383 / E2E-384、BUG-028 は E2E-241、BUG-029 は E2E-236 / E2E-393、BUG-030 は E2E-239 / E2E-240 / E2E-271、BUG-031 は E2E-282 / E2E-311 / E2E-315。BUG-032 は E2E-312 の確認内容 5 が見る（4.104.0 で書き足した）。**4.105.0 の全仕様書の横断レビューで見つけた不具合（rc.3 で直す）も同じく既存のケースに足した**——BUG-033 は E2E-236 の手順 11・確認内容 14、BUG-035 は E2E-312 の手順 7・8 と確認内容 6・7、BUG-036 は E2E-404 の手順 18・確認内容 18、BUG-037 は E2E-271 の手順 14・確認内容 19、BUG-038 は E2E-393 の確認内容 8、BUG-039 は E2E-248 の手順 15・確認内容 15、BUG-041 は E2E-236 の確認内容 14（BUG-033 と同じ画像）。**BUG-034（OneDrive のクラウドのファイル）と BUG-040（ツリーの展開とツリールートの変更の競合）は手動テストのケースを持たない**（前者は実機で確かめ、後者はコードを読んで確かめる。90.6.5）。
+**G19 と G20 は v1.2.0 の機能である**（4.79.0）。G20 の ID は 4xx になる——G18 の 38x に空きが無いためであり、手動テストの帯を `E2E-2xx`〜`E2E-4xx` とした。**ツリーの右クリックメニューとフィルター（E2E-247 / E2E-248）と、戻る・進むのボタン（E2E-266）は、既存のグループの空きに置いた。** v1.2.0 で直した不具合も、調査報告が指す既存のケースに手順や確認内容を足した——BUG-023〜BUG-027 は E2E-262 / E2E-322 / E2E-233 / E2E-236 / E2E-383 / E2E-384、BUG-028 は E2E-241、BUG-029 は E2E-236 / E2E-393、BUG-030 は E2E-239 / E2E-240 / E2E-271、BUG-031 は E2E-282 / E2E-311 / E2E-315。BUG-032 は E2E-312 の確認内容 5 が見る（4.104.0 で書き足した）。**4.105.0 の全仕様書の横断レビューで見つけた不具合（rc.3 で直す）も同じく既存のケースに足した**——BUG-033 は E2E-236 の手順 11・確認内容 14、BUG-035 は E2E-312 の手順 7〜9 と確認内容 6〜8、BUG-036 は E2E-404 の手順 18・確認内容 18、BUG-037 は E2E-271 の手順 14・確認内容 19、BUG-038 は E2E-393 の確認内容 8、BUG-039 は E2E-248 の手順 15・16 と確認内容 15・16、BUG-041 は E2E-236 の確認内容 14（BUG-033 と同じ画像）。**BUG-034（OneDrive のクラウドのファイル）と BUG-040（ツリーの展開とツリールートの変更の競合）は手動テストのケースを持たない**（前者は実機で確かめ、後者はコードを読んで確かめる。90.6.5）。
 
 **G21 と G22 は、`v1.2.0-rc.4` の後に足した追加の 4 機能のうちの 3 つである**（4.119.0。FR-028, FR-029, FR-123。利用者の判断）。ID は G20 に続けて 41x と 42x にした。**ファイルツリーの並べ替え（FR-038）は G4 の空き（E2E-249）に置いた**（v1.2.0 の右クリックメニューとフィルターと同じ形）。**4 つの機能で変わった既存の振る舞いも、既存のケースに手順と確認内容を足した**——ツールバーの並び（E2E-266）、ツリーの見出しの行（E2E-241）と再読み込みの契機（E2E-244）、GitHub との見比べ（E2E-231）、検索の `Enter`（E2E-271）、ショートカット（E2E-274）、設定の 6 項目（E2E-311 / E2E-313 / E2E-314 / E2E-315）、図のボタン（E2E-351 / E2E-353）、画面の新しい id（E2E-327）。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)（Front Matter の区切り）は E2E-414 が見る。
 
@@ -392,9 +392,9 @@ flowchart TD
 ### E2E-231: GitHub 準拠の描画
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-020, MD-001, MD-002, MD-011, MD-020, MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-051, MD-072, MD-073, UI-050, NFR-030, NFR-061, FR-147
+- **関連要求**: FR-020, MD-001, MD-002, MD-011, MD-020, MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-051, MD-072, MD-073, UI-050, NFR-030, NFR-061, FR-147, FR-029
 - **概要**: 主要な記法が GitHub と同じ体裁で表示されることを確認する
-- **前提条件**: `testdata/showcase.md` を開いている。**W1 と L1 の両方で実施する**
+- **前提条件**: `testdata/showcase.md` を開いている。**行番号は出さず（行番号のボタンが押していない見た目）、Front Matter は非表示（Front Matter のボタンのツールチップが `Front matter: Hidden / Front Matter: 非表示 (Ctrl+Shift+F)`）にしておく**（どちらも設定に保存され、前のケースから引き継ぐ。UI-110。4.120.0）。**W1 と L1 の両方で実施する**
 - **手順**:
   1. ブラウザで GitHub 上の**同じ rc のタグ**の `testdata/showcase.md` を開き、並べて比較する
   2. 見出し・段落・リスト・引用・表・水平線を上から順に見る
@@ -437,14 +437,14 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: MD-030, MD-031, MD-032
 - **概要**: コードブロックが言語ごとに色分けされることを確認する
-- **前提条件**: `docs/showcase.md` を開き、「コードブロック」の節を表示している（Go / Python / JSON / diff / sh のブロックがあり、sh のブロックの行は本文幅より長い。4.104.0 で `testdata/showcase.md` から改めた——あちらには JSON・sh と横に長い行が無い）
+- **前提条件**: `docs/showcase.md` を開き、「コードブロック」の節を表示している（Go / Python / JSON / diff / sh のブロックがあり、sh のブロックの行は本文幅より長い。4.104.0 で `testdata/showcase.md` から改めた——あちらには JSON・sh と横に長い行が無い）。**行番号（FR-028）は出さないでおく**（行番号のボタンが押していない見た目。設定に保存され、前のケースから引き継ぐ。4.120.0）
 - **手順**:
   1. 「コードブロック」の節の各コードブロックを目視で確認する
   2. 横に長いコードブロック（sh の `wails build …` の行）を確認する
 - **確認内容**:
   1. キーワード・文字列・コメントが色分けされている
   2. 配色が GitHub と同系統である
-  3. 行番号が表示されていない
+  3. **コードブロックの中に行番号が描かれていない**（MD-032。ツールバーの行番号の列（FR-028）とは別であり、前提条件で出していない）
   4. 長い行はコードブロック内で横スクロールし、**ページ全体は横スクロールしない**
 
 ### E2E-233: GitHub Alerts
@@ -676,9 +676,9 @@ flowchart TD
 ### E2E-241: ツリーの表示と切り替え
 - **環境**: W1
 - **優先度**: 高
-- **関連要求**: FR-031, FR-034, FR-037, UI-010, UI-020, UI-021, UI-030, UI-041, FR-025, UI-034
+- **関連要求**: FR-031, FR-034, FR-037, UI-010, UI-020, UI-021, UI-030, UI-041, FR-025, UI-034, FR-038
 - **概要**: ファイルツリーの表示・非表示と、既定のフィルターで並ぶ内容と、種類ごとのアイコンを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動している。**ツリーのフィルターは既定（Markdown と図を表示し、画像を隠す）にしておく**——変えていたら、MarkView を終了して設定ファイル（E2E-313）を削除し、起動し直す。**起動したとき、ファイルツリーペインは閉じ、アウトラインペインは開いている**こと（違えば `Ctrl+Shift+E` / `Ctrl+Shift+O` で合わせて終了し、起動し直す。表示の状態は保存される。UI-110）
+- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動している。**ツリーのフィルターと並び順は既定（Markdown と図を表示し、画像を隠す。名前の昇順——並べ替えボタンのツールチップが `Sort / 並べ替え (Name, ascending)`）にしておく**（並び順は 4.120.0）——変えていたら、MarkView を終了して設定ファイル（E2E-313）を削除し、起動し直す。**起動したとき、ファイルツリーペインは閉じ、アウトラインペインは開いている**こと（違えば `Ctrl+Shift+E` / `Ctrl+Shift+O` で合わせて終了し、起動し直す。表示の状態は保存される。UI-110）
 - **手順**:
   1. ツールバーのファイルツリーボタンを押す
   2. ツリーの内容を確認し、`testdata/e2e/diagrams` と `testdata/e2e/docs` を展開する
@@ -715,7 +715,7 @@ flowchart TD
   3. **`Shift+Tab` を 1 回押して、ツリーの項目へフォーカスを移す**（マウスに触れない。手順 1 の後はフォーカスが本文ペインにあり、その 1 つ前がツリーの項目である。`Tab` では本文の中のリンクとツールバーを先に通る。4.104.0。v1.2.0-rc.2 の W1 で確かめた）
   4. `↑` `↓` で移動し、`→` でディレクトリを展開し、`←` で折りたたむ
   5. **一度展開したディレクトリを `←` で畳み、その状態で `↓` を押す**
-  6. ファイルの上で `Enter` を押して開く
+  6. `↑` / `↓` で `testdata/e2e/README.md`（長い文書）に合わせ、`Enter` を押して開く（短い文書では `PageDown` で本文が動かず、確認内容 10 を見分けられない。4.120.0）
   7. **開いた直後に、マウスに触れずに `PageDown` を押す**
   8. `Alt+←` を押す
 - **確認内容**:
@@ -864,7 +864,7 @@ flowchart TD
   13. 手順 12 で畳んだ `testdata/e2e/generated` と、その下の `testdata/e2e/generated/edit` を展開し直す（親を畳んで開き直すと、子は読み直されて畳まれている。FR-035, DSP-330。4.105.0 で書き足した）。展開したまま、ターミナルで `testdata/e2e/generated/edit/conflict.md` を削除する（W1 の PowerShell: `Remove-Item testdata/e2e/generated/edit/conflict.md`、L1: `rm testdata/e2e/generated/edit/conflict.md`）。ツリーに残っている `testdata/e2e/generated/edit/conflict.md` を右クリックし、`Open` を選ぶ
   14. ツリーから `testdata/e2e/generated/edit/table.md` を開いて編集モードにする。ツリーの `testdata/e2e/generated` を右クリックして `Set as tree root` を選び、ツリールートの名前の行を右クリックして `Set parent as tree root` を選ぶ。`apple` のセルをダブルクリックして編集欄を開いたまま、ツリーの `testdata/e2e/README.md` を右クリックして `Open` を選ぶ。編集欄を `Cancel` で閉じ、もう一度 `testdata/e2e/README.md` を右クリックして `Open` を選ぶ。フィルターの枚で `Images` を外す
   15. ツリールートの名前の行を右クリックして `Set parent as tree root` を選ぶ操作を、ファイルシステムの根（W1 はドライブの根、L1 は `/`）に着くまで繰り返し、根でもう一度右クリックする
-  16. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e`）、ファイルツリーの `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ
+  16. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e &`。前景で起動すると端末が塞がる。E2E-206）、ファイルツリーの `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ
 - **確認内容**:
   1. 手順 1 で、`Open` / `Open in editor...` / `Open containing folder`、区切り線、`Copy absolute path` / `Copy relative path` のメニューが右クリックした位置に出る（UI-032。区切り線は 2 つのパスの項目の上の 1 本だけ。4.103.0）。項目名は英語で、先頭の語だけを大文字で始めている（UI-024, UI-032）
   2. **手順 1 で、右クリックしただけでは `testdata/e2e/docs/design.md` が開かず、ツリーの強調も `testdata/e2e/README.md` から動かない。`Esc` でメニューが閉じ、フォーカスが開く前の位置へ戻る**（FR-036, UI-032）
@@ -894,7 +894,7 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-037, UI-033, UI-024, UI-090, FR-031, FR-035, FR-052, FR-122, UI-052, DSP-115, UI-030, UI-051, FR-036, UI-032
 - **概要**: フィルターの枚の開き方・閉じ方・その場での反映と、隠した種類の文書を表示しているときの強調、`Esc` の順序、枚が状態画面の下に隠れないことを確認する
-- **前提条件**: `go run ./scripts/gentestdata` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e` で起動している（フィルターは既定）。ファイルツリーを表示し、`testdata/e2e/docs` を展開している
+- **前提条件**: `go run ./scripts/gentestdata` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e` で起動している（フィルターは既定）。ファイルツリーを表示し、`testdata/e2e/docs` を展開している。**ファイルツリーペインの幅を上限（ウィンドウ幅の 40 %）まで広げている**——枚（幅 320px）はボタンの右端にそろえてツリーの上部を覆う（UI-033, DSP-115）ため、既定の幅では手順 4・5 で見る行が枚の下に隠れる。広げると枚が名前の右に出る（4.120.0。利用者の判断）
 - **手順**:
   1. ペインの見出しの行の右端のフィルターボタンにマウスを乗せて待つ
   2. フィルターボタンを押し、枚を見る。3 つの選択肢にマウスを乗せて待つ
@@ -936,38 +936,43 @@ flowchart TD
 ### E2E-249: ファイルツリーの並べ替え
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-038, UI-034, UI-030, UI-024, UI-033, UI-090, FR-031, FR-032, FR-035, FR-037, NFR-012, NFR-061, UI-105
+- **関連要求**: FR-038, UI-034, UI-030, UI-024, UI-033, UI-090, FR-031, FR-032, FR-035, FR-037, NFR-012, NFR-061, UI-105, UI-051, UI-032, FR-014
 - **概要**: 並べ替えの枚の開き方と中身、基準と向きをその場で反映すること、名前の比べ方、作成日時と更新日時の並び、項目のツールチップの日時、フィルターの枚との関係を確認する
-- **前提条件**: `go run ./scripts/gentestdata` を実行している（`testdata/e2e/generated/sort/` と `testdata/e2e/generated/many/` を作る。E2E-012）。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/generated` で起動している（並び順は既定の名前の昇順）。ファイルツリーを表示し、`testdata/e2e/generated/sort` を展開している
+- **前提条件**: `go run ./scripts/gentestdata` を実行している（`testdata/e2e/generated/sort/` と `testdata/e2e/generated/many/` を作る。E2E-012）。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/generated` で起動している（並び順は既定の名前の昇順）。ファイルツリーを表示し、`testdata/e2e/generated/sort` を展開している。**ファイルツリーペインの幅を上限（ウィンドウ幅の 40 %）まで広げている**——枚（幅 320px）はボタンの右端にそろえてツリーの上部を覆う（UI-034, DSP-116）ため、既定の幅ではツリールートの名前の行と `testdata/e2e/generated/sort` の中の先頭の項目が枚の下に隠れる。広げると枚が名前の右に出て、枚を開いたまま並びが変わるのを見られる（4.120.0。利用者の判断）
 - **手順**:
   1. ペインの見出しの行の並べ替えボタン（フィルターボタンの左）にマウスを乗せて待つ
-  2. 並べ替えボタンを押し、枚を見る。基準のラジオボタンと向きのボタンにマウスを乗せて待つ。`Ctrl+Shift+T` で Dark にして枚を見て、Light に戻す
+  2. 並べ替えボタンを押し、枚を見る。基準のラジオボタンと向きのボタンにマウスを乗せて待つ。`Ctrl+Shift+T` でテーマを切り替え、Light と Dark の両方で枚を見てから、元のテーマに戻す
   3. `testdata/e2e/generated/sort` の中の並びを見る
   4. 向きの `Descending` を押し、並びを見る。並べ替えボタンにマウスを乗せて待つ。`Ascending` に戻す
   5. 基準の `Date modified` を選び、並びを見る。`Descending` を押して並びを見る
   6. 基準の `Date created` を選び、並びを見る（向きは `Descending` のまま）。`Ascending` に戻す
   7. `testdata/e2e/generated/sort/C.md` と `testdata/e2e/generated/sort/dir1` とツリールートの名前の行に、それぞれマウスを乗せて待つ
-  8. 枚を開いたまま、ツリーから `testdata/e2e/generated/sort/b.md` を開く（枚に隠れていれば、ツリーをスクロールして枚の下に出してから）。続けてフィルターボタンを押す。もう一度並べ替えボタンを押す
+  8. 枚を開いたまま、ツリーから `testdata/e2e/generated/sort/b.md` を開く。続けてフィルターボタンを押す。もう一度並べ替えボタンを押す
   9. `Esc` を押す。もう一度並べ替えボタンを押し（フォーカスは選んでいる基準のラジオボタンに移る）、方向キーで基準を `Name` に戻して `Esc` を押す
-  10. 並べ替えの枚を開き、`Ctrl+Shift+E` でファイルツリーペインを隠す。ペインを表示し直し、枚を開いてから `F1` で情報ウィンドウを開いて閉じる
+  10. ツリーから `testdata/e2e/generated/large-1mb.md` を開き、表示し終わるまで待つ。並べ替えの枚を開き（フォーカスは枚の中）、`Ctrl+Shift+E` でファイルツリーペインを隠して `PageDown` を押す。ペインを表示し直し、枚を開いてから `F1` で情報ウィンドウを開いて閉じる
   11. ターミナルで `testdata/e2e/generated/sort/a1.md` を作り（W1 の PowerShell: `Set-Content testdata/e2e/generated/sort/a1.md "# a1"`、L1: `echo "# a1" > testdata/e2e/generated/sort/a1.md`）、並べ替えボタンで枚を開き、向きを `Descending` にしてから `Ascending` に戻して、枚を閉じる。終わったら `testdata/e2e/generated/sort/a1.md` を消す（W1: `Remove-Item testdata/e2e/generated/sort/a1.md`、L1: `rm testdata/e2e/generated/sort/a1.md`）
-  12. 基準を `Date modified`、向きを `Descending` にしてから、`testdata/e2e/generated/many` を展開し、展開し終わるまでの秒数を測る。基準を `Name`、向きを `Ascending` に戻す
+  12. 並べ替えボタンで枚を開いて基準を `Date modified`、向きを `Descending` にし、`Esc` で閉じてから、`testdata/e2e/generated/many` を展開し、展開し終わるまでの秒数を測る。`testdata/e2e/generated/many` を畳み、枚を開いて基準を `Name`、向きを `Ascending` に戻して、`Esc` で閉じる
+  13. ツリーから `testdata/e2e/generated/README.md` を開き、ステータス領域の右の行数を見る。ターミナルで、5 秒待ってから書き足すコマンドを実行し（W1 の PowerShell: `Start-Sleep 5; Add-Content testdata/e2e/generated/README.md "x"`、L1: `sleep 5; echo x >> testdata/e2e/generated/README.md`）、すぐに MarkView へ戻って並べ替えボタンで枚を開く（フォーカスが `Name` に移る）。**そのままマウスにもキーにも触れずに**、行数が 1 つ増える（再描画される）まで待つ。続けて `↓` を押し、`↑` で `Name` に戻してから、`Esc` で枚を閉じる
+  14. 並べ替えボタンで枚を開く（フォーカスが `Name` に移る）。**キーに触れずにそのままマウスで**、ツリーの `testdata/e2e/generated/large-1mb.md` を右クリックし、メニューの `Open` を選ぶ。表示し終わったら `PageDown` を押し、`↓` を押す。最後に枚の閉じるボタンで閉じる
+  15. MarkView を終了し、設定ファイル（E2E-313）を削除する（ペインの幅と並び順を既定に戻す）
 - **確認内容**:
   1. 手順 1 のツールチップが `Sort / 並べ替え (Name, ascending)` である（UI-024, UI-034）。**ボタンはフィルターボタンの左にある**（UI-030, UI-034）
   2. **手順 2 で、ボタンの下に `Sort by` の枚が出て、`Name` / `Date created` / `Date modified` のラジオボタン（`Name` を選んでいる）と `Ascending` / `Descending` のボタン（`Ascending` が押した見た目）が並び、フォーカスが `Name` に移る**（UI-034）。選択肢のツールチップが `Name / 名前`・`Date created / 作成日時`・`Date modified / 更新日時`・`Ascending / 昇順`・`Descending / 降順` である（UI-024）。**Dark でも枚の地と文字が Dark の配色で読める**（UI-105）
   3. **手順 3 で、ディレクトリが先に `testdata/e2e/generated/sort/dir1` / `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir10` の順に、ファイルが後に `testdata/e2e/generated/sort/a2.md` / `testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/b.md` / `testdata/e2e/generated/sort/C.md` の順に並ぶ**（名前の中の数字の並びを数として比べ、大文字と小文字を区別しない。FR-038。**`v1.2.0-rc.4` までは `testdata/e2e/generated/sort/a10.md` が `testdata/e2e/generated/sort/a2.md` より前で、`testdata/e2e/generated/sort/dir10` が `testdata/e2e/generated/sort/dir2` より前だった**）
-  4. **手順 4 で、その場でディレクトリとファイルがそれぞれ逆順になり（`testdata/e2e/generated/sort/dir10` / `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir1`、`testdata/e2e/generated/sort/C.md` / `testdata/e2e/generated/sort/b.md` / `testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/a2.md`）、ディレクトリが先のまま**である。`testdata/e2e/generated/sort` は展開したまま、ツリーのスクロール位置も保たれる（FR-038, FR-035）。ボタンのツールチップが `Sort / 並べ替え (Name, descending)` になり、**ボタンのアイコン（`sort-desc`）は変わらない**（並び順はツールチップで示す。UI-034）
+  4. **手順 4 で、その場でディレクトリとファイルがそれぞれ逆順になり（`testdata/e2e/generated/sort/dir10` / `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir1`、`testdata/e2e/generated/sort/C.md` / `testdata/e2e/generated/sort/b.md` / `testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/a2.md`）、ディレクトリが先のまま**である。`testdata/e2e/generated/sort` は展開したまま、ツリーのスクロール位置も保たれる（FR-038, FR-035）。ボタンのツールチップが `Sort / 並べ替え (Name, descending)` になり、**ボタンのアイコンの形は手順 1 と同じで変わらない**（並び順はツールチップで示す。UI-034）
   5. **手順 5 で、更新日時の昇順は `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir1` / `testdata/e2e/generated/sort/dir10`、`testdata/e2e/generated/sort/a2.md` / `testdata/e2e/generated/sort/C.md` / `testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/b.md`、降順はそれぞれの逆になる**（日時は E2E-012 の `testdata/e2e/generated/sort/` の表）
-  6. **手順 6 で、作成日時の降順は `testdata/e2e/generated/sort/dir1` / `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir10`、`testdata/e2e/generated/sort/a2.md` / `testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/b.md` / `testdata/e2e/generated/sort/C.md`、昇順はそれぞれの逆になる**（`scripts/gentestdata` が作った順。E2E-012）。**作成日時を持たないファイルシステムでは、更新日時の並び（確認内容 5）と同じになり、これは不具合ではない**（FR-038。その旨を備考に残す。L1 の ext4 では作成日時が取れる）
+  6. **手順 6 で、作成日時の降順は `testdata/e2e/generated/sort/dir2` / `testdata/e2e/generated/sort/dir10` / `testdata/e2e/generated/sort/dir1`、`testdata/e2e/generated/sort/a10.md` / `testdata/e2e/generated/sort/C.md` / `testdata/e2e/generated/sort/a2.md` / `testdata/e2e/generated/sort/b.md`、昇順はそれぞれの逆になる**（`scripts/gentestdata` が作った順。E2E-012）。**作成日時を持たないファイルシステムでは、更新日時の並び（確認内容 5）と同じになり、これは不具合ではない**（FR-038。その旨を備考に残す。L1 の ext4 では作成日時が取れる）
   7. **手順 7 で、ファイルとディレクトリのツールチップが 2 行で `Created:  <日時>` と `Modified: <日時>` を出す**（ローカルの時刻で分まで。`Modified:` の日付は E2E-012 の `testdata/e2e/generated/sort/` の表のとおり——`testdata/e2e/generated/sort/C.md` は `2021-01-01`、`testdata/e2e/generated/sort/dir1` は `2022-06-01`。時刻は時差で変わる。UI-034）。**W1 と L1 の両方で 2 行に分かれて出る**（1 行につながったら NG。DSP-112。90.6.5）。作成日時を取れないファイルシステムでは `Created:  not available` と出る（NG にしない）。**ツリールートの名前の行のツールチップは絶対パスだけ**である（UI-034）
   8. **手順 8 で、枚は文書を開いても開いたままで、フィルターボタンを押すと並べ替えの枚が閉じてフィルターの枚が開き、並べ替えボタンを押すとフィルターの枚が閉じて並べ替えの枚が開く**（同時には開かない。UI-034）
   9. **手順 9 の `Esc` で枚が閉じ、フォーカスが並べ替えボタンへ戻る。** 2 回目は、方向キーで基準が変わり、その場でツリーに反映される（UI-034, UI-090）
-  10. 手順 10 で、ペインを隠すと枚が閉じ、情報ウィンドウを開いても枚が閉じる（UI-034）
+  10. **手順 10 で、ペインを隠すと枚が閉じ、`PageDown` で本文がスクロールする**（枚の中にあったフォーカスが本文ペインへ移る。UI-034。4.120.0）。情報ウィンドウを開いても枚が閉じる（UI-034）
   11. **手順 11 で、向きを変えたときに `testdata/e2e/generated/sort/a1.md` がツリーに現れる**（並び順を変えるとツリーを読み直す。FR-035 の 6 番目の契機。FR-038）
-  12. **手順 12 で、`testdata/e2e/generated/many` の 5,000 件のうち更新日時の新しい 1,000 件が並び（最後の項目が `… and 4000 more`）、展開が目立って遅くならない**（**秒数を備考に書く。W1 で 2 秒を超えたら NG**。FR-032, FR-038, NFR-012。日時を取るのは並べ替えに使わないときも同じである。IMP-136）
+  12. **手順 12 で、`testdata/e2e/generated/many` の 5,000 件のうち更新日時の新しい 1,000 件が並び（先頭が `testdata/e2e/generated/many/f5000.md`、`… and 4000 more` の直前が `testdata/e2e/generated/many/f4001.md`）、展開が目立って遅くならない**（**秒数を備考に書く。W1 で 2 秒を超えたら NG**。FR-032, FR-038, NFR-012。日時を取るのは並べ替えに使わないときも同じである。IMP-136）
+  13. **手順 13 で、再描画の後もフォーカスの枠が枚の `Name` に残り、`↓` で基準が `Date created` に変わってその場でツリーに反映される**（並べ替えの枚の中にフォーカスがあれば、再描画で奪わない。UI-051, UI-034, IMP-220。4.120.0）。**再描画でフォーカスが本文ペインへ移り、`↓` で基準が変わらなかったら NG**（判定はフィルターの枚（E2E-248 の確認内容 15）と別の関数を通る）
+  14. **手順 14 で、`testdata/e2e/generated/large-1mb.md` が開き、`PageDown` と `↓` で本文がスクロールし、基準は変わらない**（ツリーの右クリックメニューの `Open` は、並べ替えの枚の中にフォーカスがあっても本文ペインへ移す。UI-032, UI-051。4.115.0）。枚は開いたままである
 
 > [!IMPORTANT]
-> **確認内容 3〜6 の並びは、`scripts/gentestdata` が作る日時で決まる**（E2E-012 の `testdata/e2e/generated/sort/` の表）。**名前の順・作成日時の順・更新日時の順がどれも違うように作ってある**——基準を変えても並びが変わらなければ、変えた基準が効いていない。`scripts/gentestdata` を実行し直すと作成日時は作り直した時刻になるが、順は同じである。
+> **確認内容 3〜6 の並びは、`scripts/gentestdata` が作る日時で決まる**（E2E-012 の `testdata/e2e/generated/sort/` の表）。**名前の順・作成日時の順・更新日時の順が、逆順も含めてどれも違うように作ってある**（4.120.0 で作る順を改めた）——基準を変えても並びが変わらなければ、変えた基準が効いていない。`scripts/gentestdata` を実行し直すと作成日時は作り直した時刻になるが、順は同じである。
 >
 > **ネットワークのドライブ・OneDrive のフォルダ・L1 の `/mnt/c` で大きなディレクトリを開く時間**（90.6.5）は、このケースでは見ない（環境に依存する）。実装の初めに測る。
 >
@@ -1163,7 +1168,7 @@ flowchart TD
 ### E2E-266: 戻る・進むのボタンとマウスのサイドボタン
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-051, UI-020, UI-021, UI-024, UI-085, UI-090, UI-104, AR-060, FR-140, DSP-103, NFR-061
+- **関連要求**: FR-051, UI-020, UI-021, UI-024, UI-085, UI-090, UI-104, AR-060, FR-140, DSP-103, NFR-061, FR-028, FR-029
 - **概要**: ツールバーの並びと区切り線、戻る・進むのボタンの淡色と動作、マウスのサイドボタン、ボタンとサイドボタンを受け付けない場面を確認する
 - **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、ファイルツリーを表示している。**戻る・進むのサイドボタンのあるマウスを使う**（無ければ、手順 6〜9 のサイドボタンの部分を「対象外」とし、備考に残す）
 - **手順**:
@@ -1308,7 +1313,7 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: FR-015, FR-140, UI-090, FR-028, FR-029, FR-080
 - **概要**: 定義されたショートカットが機能することを確認する
-- **前提条件**: `MarkView testdata/e2e` で起動し、**長い文書（`testdata/e2e/README.md`）の中ほどまでスクロールしておく**。行番号は出さず、Front Matter は非表示にしておく（違えば `Ctrl+Shift+L` / `Ctrl+Shift+F` で合わせる）
+- **前提条件**: `MarkView testdata/e2e` で起動し、**長い文書（`testdata/e2e/README.md`）の中ほどまでスクロールしておく**。行番号は出さず、Front Matter は非表示にしておく（違えば、ツールバーの行番号のボタンと Front Matter のボタンで合わせる——これから確かめるショートカットを使わない。4.120.0）
 - **手順**:
   1. `F5` / `Ctrl+R`（再読み込み）
   2. `Ctrl+Shift+T`（テーマ）
@@ -1317,7 +1322,7 @@ flowchart TD
   5. `F1`（情報ダイアログ）。確かめたら `Esc` で閉じる
   6. `Ctrl+Shift+M`（編集モード）を 2 回
   7. `Ctrl+F` で検索バーを開き、入力欄に `abc` と入力して `Ctrl+A` を押し、続けて `Ctrl+Z` を押す。`Esc` で閉じる
-  8. `Ctrl+Shift+L`（行番号）を 2 回、`Ctrl+Shift+F`（Front Matter）を 3 回押す
+  8. `Ctrl+Shift+L`（行番号）を 2 回、`Ctrl+Shift+F`（Front Matter）を 3 回押す（`Ctrl+Shift+F` を押すたびに、Front Matter のボタンにマウスを乗せてツールチップを見る）
   9. `Ctrl+F` で検索バーを開き、入力欄にフォーカスがあるまま `Ctrl+Shift+L` を 2 回押す。続けて `Ctrl+Shift+F` を 3 回押す
 - **確認内容**:
   1. 各ショートカットが対応する動作を行う
@@ -1478,7 +1483,7 @@ flowchart TD
   2. 一部を選択してコピーする
   3. リポジトリ URL をクリックする
 - **確認内容**:
-  1. 主要な依存（Wails / goldmark / chroma / bluemonday / fsnotify / Mermaid / KaTeX / **PlantUML / Viz.js / Graphviz / Expat**）が含まれている
+  1. 主要な依存（Wails / goldmark / chroma / bluemonday / fsnotify / Mermaid / KaTeX / **PlantUML / Viz.js / Graphviz / Expat**）が含まれている。**`gopkg.in/yaml.v3`・`github.com/pelletier/go-toml/v2`・`golang.org/x/text` があり、外した `github.com/yuin/goldmark-meta` と `gopkg.in/yaml.v2` が無い**（Front Matter の表とツリーの名前の比べ方のために 4.116.0 で入れ替えた依存。AR-032, BR-040。4.120.0）
   2. **Graphviz の EPL-2.0 の全文が入っている**（NFR-051, BR-040）。Viz.js と Expat の MIT 全文も入っている
   3. **Graphviz と Expat のバージョン欄が `bundled in PlantUML` になっている**（版の代わりに同梱元。BR-040, BR-042。版が分からないものを一覧から落としていないこと。4.104.0 で実物に合わせた——それまでは `—` と書いていた）
   4. 各パッケージの名称・バージョン・ライセンス種別・全文がある
@@ -1497,9 +1502,9 @@ flowchart TD
 - **概要**: 設定が次回起動時に復元されることを確認する
 - **前提条件**: `MarkView testdata/e2e` で起動している。**OS のテーマ（Windows はアプリのモード、Linux はデスクトップのダークモード）が Light か Dark かを控えておく**
 - **手順**:
-  1. テーマを **OS のテーマと逆**に、ペインを両方表示にし、幅を変える。**ツリーのフィルターで `Images` を入れ、`Diagrams` を外す。** **行番号を出し、Front Matter を表にし、ツリーの並べ替えを `Date modified` の `Descending` にし、`testdata/e2e/media.md` の 1 節の図の PNG 保存の枚で `3x` と `Transparent` を選んで閉じる**（4.119.0）
+  1. テーマを **OS のテーマと逆**に、ペインを両方表示にし、幅を変える。**ツリーのフィルターで `Images` を入れ、`Diagrams` を外す。** **行番号を出し、Front Matter を表にし、ツリーの並べ替えを `Date modified` の `Descending` にし、`testdata/e2e/media.md` の 1 節の図の PNG 保存の枚で `3x` と `Transparent` を選び、`Colors` を表示中のテーマと逆にしてから閉じる**（4.119.0。`Colors` は 4.120.0——色を保存しないことを確認内容 4 で見分けるため）
   2. ウィンドウサイズを変える
-  3. 終了して `MarkView testdata/e2e` で再起動する
+  3. 終了して `MarkView testdata/e2e` で再起動する。並べ替えボタンと Front Matter のボタンにマウスを乗せて待ち、`Ctrl+O` で `testdata/e2e/media.md` を開いて 1 節の図の PNG 保存の枚を開く
   4. フィルターを既定（`Diagrams` を入れ、`Images` を外す）に戻す。**行番号を隠し、Front Matter を非表示に、並べ替えを `Name` の `Ascending` に、PNG 保存の枚を `2x` と `Fill` に戻す**
   5. テーマが **OS のテーマと逆**になっていることを確かめて終了し、`MarkView testdata/e2e` で再起動する（手順 3 で逆のテーマが戻っていれば、テーマボタンを押さない——押すと OS と同じテーマになる。4.105.0）
   6. **テーマに触れずに**、アウトラインを閉じて開き直し、アウトラインの境界（幅のつまみ）を 1 回押して離す（幅は変えない）。2 秒ほど待ってから、`MarkView testdata/e2e/README.md` でもう 1 つ起動する
@@ -1508,7 +1513,7 @@ flowchart TD
   1. テーマ・ペインの表示状態・ペイン幅・ウィンドウサイズが復元される
   2. **ツリーのフィルターが復元される**——ツリーに `testdata/e2e/images` が出て、`testdata/e2e/diagrams` が出ない（UI-110, FR-037。4.73.0）
   3. **手順 6 の 2 つ目と手順 7 は、手順 5 のテーマ（OS と逆のテーマ）で開く**——OS のテーマへ戻らない（テーマ以外の設定を変えても、保存したテーマを消さない。FR-070, IMP-303。[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)。4.97.0）
-  4. **手順 3 の後、4.116.0 の 6 項目も復元される**——行番号が出て、Front Matter が表で、ツリーが更新日時の降順に並び（並べ替えボタンのツールチップが `Sort / 並べ替え (Date modified, descending)`）、`testdata/e2e/media.md` の 1 節の図の PNG 保存の枚が `3x`・`Transparent` で開く（UI-110, FR-028, FR-029, FR-038, FR-123。4.119.0）。**PNG の枚の色（`Colors`）は保存されず、表示中のテーマで開く**（FR-123）
+  4. **手順 3 で、設定の 6 項目（UI-110。4.114.0）も復元される**——行番号が出て、Front Matter が表で（ボタンが押した見た目で、ツールチップが `Front matter: Table / Front Matter: 表 (Ctrl+Shift+F)`）、ツリーが更新日時の降順に並び（並べ替えボタンのツールチップが `Sort / 並べ替え (Date modified, descending)`）、`testdata/e2e/media.md` の 1 節の図の PNG 保存の枚が `3x`・`Transparent` で開く（UI-110, FR-028, FR-029, FR-038, FR-123。4.119.0）。**PNG の枚の色（`Colors`）は保存されず、手順 1 で選んだ色ではなく表示中のテーマで開く**（FR-123, UI-111。手順 1 で表示中のテーマと逆の色を選んだので、保存していれば見分けられる）
 
 > [!IMPORTANT]
 > **手順 5 のテーマは、必ず OS のテーマと逆にする。** OS と同じテーマを選ぶと、保存したテーマが消えて OS への追従へ戻っても、見た目が変わらず気づけない。**`v1.2.0-rc.1` まで（v1.0.0 から）は、手順 6 のどの操作でもテーマが OS への追従へ戻った**（BUG-031。手順 6 のウィンドウは選んだテーマのまま残り、2 つ目が OS のテーマで出る）。
@@ -1546,7 +1551,7 @@ flowchart TD
 ### E2E-313: 設定の保存先
 - **環境**: W1 / L1
 - **優先度**: 中
-- **関連要求**: UI-112, AR-004, NFR-031, NFR-033, NFR-042, UI-110, UI-111, FR-037, FR-140, FR-144, FR-036, FR-038, FR-123
+- **関連要求**: UI-112, AR-004, NFR-031, NFR-033, NFR-042, UI-110, UI-111, FR-037, FR-140, FR-144, FR-036, FR-038, FR-123, FR-028, FR-029
 - **概要**: 設定と WebView のデータがテンポラリ以外に書き込まれないことを確認する
 - **前提条件**: 設定を変更して終了している。**ツリーの並べ替えを `Date modified` にし、`testdata/e2e/generated/edit/work/png.md` の 1 節の図を PNG で保存している**（4.119.0。`go run ./scripts/gentestdata -edit` が作る写し）。**その前に `testdata/e2e/generated/edit/tasks-lf.md` を開いて編集モードにし、チェックボックスを 1 つ切り替えてから終了している**（`go run ./scripts/gentestdata -edit`）。**あわせて、ツリーのディレクトリを右クリックして `Set as tree root` を選んでおく**（ツリールートは v1.2.0 から利用者の操作で変わる。FR-036）
 - **手順**:
@@ -1565,9 +1570,9 @@ flowchart TD
   4. Windows: WebView2 のデータが `%TEMP%\MarkView\webview2` の下にある（AR-004）
   5. Windows: **`%APPDATA%\MarkView.exe` が存在しない。** 存在したら `WebviewUserDataPath` の指定漏れである（IMP-193）
   6. Windows: `%APPDATA%` / `%LOCALAPPDATA%` に何も作られていない
-  7. Linux: `~/.config` に何も作られていない
+  7. Linux: `~/.config` に MarkView のものが何も作られていない（**OS の保存ダイアログが自分で残す記録——GTK の設定（dconf）や最近使ったファイルの一覧など——は NFR-033 / NFR-042 の例外であり、NG にしない**。見つけたら場所を備考に書く。W1 のレジストリの `ComDlg32` も同じ。4.115.0。4.120.0 で書き足した）
   8. Linux: `~/.local/share` / `~/.cache` の内容を**記録する**（NG にはしない。AR-004 の既知の例外）
-  9. config.json に、ツリーのフィルターの 2 項目（`treeShowDiagrams` / `treeShowImages`）がある（UI-110, FR-037。4.73.0）。**4.116.0 の 6 項目（`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc`）もある。図の PNG を保存した後でも、保存したディレクトリ・ファイル名・色と、ツリールートごとの並び順は無い**（UI-110, UI-111, NFR-042, FR-038, FR-123。4.119.0）
+  9. config.json に、ツリーのフィルターの 2 項目（`treeShowDiagrams` / `treeShowImages`）がある（UI-110, FR-037。4.73.0）。**設定の 6 項目（UI-110。4.114.0。`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc`）もある。図の PNG を保存した後でも、保存したディレクトリ・ファイル名・色と、ツリールートごとの並び順は無い**（UI-110, UI-111, NFR-042, FR-038, FR-123。4.119.0）
 
 > [!NOTE]
 > 手順 8 は**実測の記録**である。Linux には WebKitGTK のデータ領域を指定する手段が無い（AR-004）。位置と大きさは `v1.1.0-rc.2` の実測で AR-004 の表に書いた（4.71.0）。**表と違う名前や大きさが出たら、AR-004 の表を直す。この項目だけは、結果が想定と違っても NG としない**（4.81.0 で、表を埋めた後の書き方に改めた）。
@@ -1584,14 +1589,14 @@ flowchart TD
   3. 終了し、`"windowWidth"` に `100` を書き込んで起動する
   4. 終了し、`"zoom": 200` と `"windowMaximized": true` を書き足して起動する
   5. 終了し、設定ファイルの `"treeShowDiagrams"` を `false`、`"treeShowImages"` を `true` にして `MarkView testdata/e2e` で起動し、ファイルツリーを見る。終了し、その 2 つのキーを消して（v1.1.0 までの設定ファイルと同じ形）起動し、ファイルツリーを見る
-  6. 終了し、設定ファイルから 6 つのキー（`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc`）を消して（`v1.2.0-rc.4` までの設定ファイル）`MarkView testdata/e2e` で起動する。終了し、`"frontMatter": "bogus"`、`"pngScale": 9`、`"treeSortKey": "size"` を書き足して起動する。**どちらの起動でも**、ファイルツリーを開いて並べ替えボタンにマウスを乗せ、`Ctrl+O` で `testdata/e2e/media.md` を開いて 1 節の図の PNG 保存の枚を開いて閉じる
+  6. 終了し、設定ファイルから 6 つのキー（`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc`）を消して（`v1.2.0-rc.4` までの設定ファイル）`MarkView testdata/e2e` で起動する。終了し、`"frontMatter"` を `"bogus"`、`"pngScale"` を `9`、`"treeSortKey"` を `"size"` に書き換えて（キーが無ければ書き足して）起動する（**1 回目の起動の終わりに既定の値で書き戻されているため、書き足すと同じキーが 2 つになり、後のほうが読まれる**。4.120.0）。**どちらの起動でも**、Front Matter のボタンにマウスを乗せ、ファイルツリーを開いて並べ替えボタンにマウスを乗せ、`Ctrl+O` で `testdata/e2e/media.md` を開いて 1 節の図の PNG 保存の枚を開いて閉じる
 - **確認内容**:
   1. いずれの場合もエラーを出さずに起動する
   2. 既定値（または丸めた値）で表示される
   3. **手順 4 の 2 つのキーは無視される**（倍率は 100 %、ウィンドウは通常状態。UI-111）
   4. 起動後に設定を変更して終了すると、正常な設定ファイルに戻る。**書き足したキーは消えている**
   5. **手順 5 の 1 回目はツリーに `testdata/e2e/diagrams` が出ず `testdata/e2e/images` が出る。2 回目は既定（図は表示、画像は非表示）で始まる**（項目の無い設定ファイル。UI-113, FR-037）
-  6. **手順 6 のどちらも、既定で始まる**——行番号を出さず、Front Matter は非表示、ツリーは名前の昇順（並べ替えボタンのツールチップが `Sort / 並べ替え (Name, ascending)`）、図の PNG 保存の枚は `2x`・`Fill` で開く（UI-113。4.119.0）
+  6. **手順 6 のどちらも、既定で始まる**——行番号を出さず、Front Matter は非表示（ボタンが押していない見た目で、ツールチップが `Front matter: Hidden / Front Matter: 非表示 (Ctrl+Shift+F)`）、ツリーは名前の昇順（並べ替えボタンのツールチップが `Sort / 並べ替え (Name, ascending)`）、図の PNG 保存の枚は `2x`・`Fill` で開く（UI-113。4.119.0）
 
 ### E2E-315: 多重起動
 - **環境**: W1 / L1
@@ -1611,7 +1616,7 @@ flowchart TD
   2. それぞれが独立して文書・ツリー・アウトライン・検索・履歴を持つ
   3. **片方の最大化・倍率が、もう片方に影響しない**
   4. 手順 5 の 3 つ目は、**通常状態・倍率 100 %** で開く（UI-111）。テーマは手順 4 で切り替えたテーマになっている
-  5. 手順 4 のテーマとフィルターは、**既に起動しているウィンドウには反映されない**——`testdata/e2e/docs/design.md` のウィンドウはテーマが切り替わらず、ツリーに `testdata/e2e/docs/img` が出ず、行番号が出ない（実行中の再読み込みは行わない。UI-115, FR-037, FR-028）
+  5. 手順 4 のテーマとフィルターは、**既に起動しているウィンドウには反映されない**——`testdata/e2e/docs/design.md` のウィンドウはテーマが切り替わらず、ツリーに `testdata/e2e/docs/img` が出ず、行番号が出ない（実行中の再読み込みは行わない。UI-115, FR-037, FR-028）。**逆に、`testdata/e2e/docs/design.md` のウィンドウで変えた並べ替えは、`testdata/e2e/README.md` のウィンドウのツリーに反映されない**（名前の順のまま。FR-038。4.120.0）
   6. 手順 6 で設定ファイルが壊れておらず、エラーも出ない
   7. 手順 6 で起動したウィンドウは、**各ウィンドウで変えた項目をすべて引き継ぐ**——手順 4 で切り替えたテーマ・ファイルツリーの表示・フィルターの `Images`・行番号（`testdata/e2e/README.md` のウィンドウ）と、アウトラインを閉じたこと・並べ替えの `Date modified`（`testdata/e2e/docs/design.md` のウィンドウ）。**最後に終了した `testdata/e2e/docs/design.md` のウィンドウの、起動したときのテーマへ戻らない**（各ウィンドウは変えた項目だけを書く。UI-115, FR-070, FR-037。[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)。4.97.0）
 
@@ -1757,7 +1762,7 @@ flowchart TD
   13. 手順 12 で戻った後、PlantUML と Mermaid の図が描き終わるまで待ち、もう一度、手順 1 の見出しを見る
   14. ファイルツリーのフィルターボタンを押して枚を開き、`Esc` で閉じる。ツリールートの名前の行を見る。本文の `Treefilter` と `Tree root name` の見出しを、それぞれ右クリックして `Esc` で閉じる
   15. 編集モードにし、本文の段落の文字を選んで右クリックし、`Text color` のサブメニューを開いてから `Esc` を 2 回押す。編集モードを終える
-  16. ファイルツリーの並べ替えボタンを押して枚を開き、`Esc` で閉じる。本文の Mermaid の flowchart の PNG 保存のボタンを押して枚を開き、`Esc` で閉じる
+  16. ファイルツリーの並べ替えボタンを押して枚を開き、`Esc` で閉じる。本文の Mermaid の flowchart の PNG 保存のボタンを押して枚を開き、`Esc` で閉じる。本文の `Treesort` と `Pngpanel` の見出しを、それぞれ右クリックして `Esc` で閉じる
 - **確認内容**:
   1. **手順 1 で、見出しがすべて表示され、`Status` の見出しの文字が `Status` のまま**である（PlantUML のログ `[ nnn ms] PlantUML version ...` に置き換わっていない）。**`App` の見出しに背景や格子の体裁が付いていない**（CSS の `#app`）。**`cy` の見出しの下に余分な空白が無い**（Mermaid の配置の器が見出しの中に足されていない）。Mermaid のラベルに書いた文字（`tooltip label`）は図の中に出ている
   2. **手順 2 で、ツールチップがボタンの下に出て、`Tooltip` の見出しの文字も位置も変わらず、ボタンから離してもキーを押しても見出しが消えない**（UI-024）
@@ -1775,7 +1780,7 @@ flowchart TD
   14. 生 HTML の `<div id="status">` の中身（`raw html status`）も変わっていない（MD-072）
   15. **手順 14 で、フィルターの枚がボタンの下に出て閉じる。`Treefilter` の見出しは変わらない。ツリールートの名前の行に `e2e`（`testdata/e2e`）が出ていて、`Tree root name` の見出しは変わらない。本文の `Treefilter` と `Tree root name` の見出しを右クリックすると、どちらも本文のメニュー（`Copy` / `Select all`）が出る**（UI-033, UI-030, FR-063。右クリックは 4.80.0。何も出ない、またはツリールートの名前の行のメニューが出たら NG——メニューの出し分け（IMP-249）は `#treefilter` と `#tree-root-name` で要素を見分ける）
   16. **手順 15 で、サブメニューが `Text color` の横に出て、`Esc` の 1 回目でサブメニューだけが、2 回目でメニューが閉じる。`Contextsubmenu` の見出しは変わらない**（UI-085。4.79.0）
-  17. **手順 16 で、並べ替えの枚と PNG 保存の枚がボタンの下に出て閉じる。`Treesort` と `Pngpanel` の見出しは変わらない**（AR-053, UI-034, UI-058。4.119.0）
+  17. **手順 16 で、並べ替えの枚と PNG 保存の枚がボタンの下に出て閉じる。`Treesort` と `Pngpanel` の見出しは変わらない**（AR-053, UI-034, UI-058。4.119.0）。**`Treesort` と `Pngpanel` の見出しを右クリックすると、どちらも本文のメニュー（`Copy` / `Select all`）が出る**（何も出なければ NG——メニューの出し分け（IMP-249 の表の 3 行目）は `#treesort` と `#pngpanel` で要素を見分ける。FR-063。4.120.0）
 
 > [!IMPORTANT]
 > **このケースは 4.43.0 より前の実装では、多くの確認内容が NG になる**（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。
@@ -1795,7 +1800,7 @@ flowchart TD
 ### E2E-328: 生 HTML で偽装した図とコードブロック
 - **環境**: W1
 - **優先度**: 中
-- **関連要求**: NFR-030, MD-072, MD-084, NFR-032, FR-023, FR-024, FR-060, FR-061, FR-120, FR-145, FR-146, FR-147
+- **関連要求**: NFR-030, MD-072, MD-084, NFR-032, FR-023, FR-024, FR-060, FR-061, FR-120, FR-145, FR-146, FR-147, FR-123
 - **概要**: 生 HTML で図のブロックやコードブロック・修飾の目印を偽装しても、図として描画されず、コピーボタンが見えている文字列と違う原文をコピーせず、編集モードで書き換えの対象にならないことを確認する
 - **前提条件**: `testdata/e2e/markers.md` を開いている（E2E-012）。**ネットワークを切断しておく**。テキストエディタを開いている
 - **手順**:
@@ -1812,7 +1817,7 @@ flowchart TD
   2. **手順 2 で、偽装した PlantUML のブロックは図にならず、PlantUML のエラー図も取り込み指令の理由の表示も出ない。** 生 HTML に書いた `fake plantuml` の文字がそのまま残る（MD-084, NFR-030）
   3. 手順 2 で、待たされる箇所も、遅れて出るエラー図も無い（NFR-032）
   4. **手順 3 で、偽装した Mermaid のブロックも図にならず、`fake mermaid` の文字がそのまま残る**（NFR-030）
-  5. **手順 4 で、3 節と 4 節のブロックに原寸表示と拡大画面のボタンが無い**（FR-120。描画する図として扱っていない）
+  5. **手順 4 で、3 節と 4 節のブロックに原寸表示・拡大画面・PNG 保存のボタンが無い**（FR-120, FR-123。描画する図として扱っていない。PNG 保存は 4.120.0）
   6. **手順 5 で `npm install` が貼り付けられる。`curl` で始まる文字列が貼り付けられたら NG**（見えている内容と違う原文をコピーしない。FR-061, NFR-030）
   7. 手順 6 で、それぞれ元の Mermaid / PlantUML のソースが貼り付けられる（FR-060。鍵の合うブロックの原文は使える）
   8. アプリが異常終了しない
@@ -2040,7 +2045,7 @@ flowchart TD
 - **確認内容**:
   1. 手順 1 の図の右上に、右から「コピー」「拡大画面」「原寸表示」「PNG 保存」のボタンが並ぶ（UI-053。PNG 保存は 4.114.0。保存の操作は G22）
   2. **手順 2 で、描画に失敗した Mermaid 図と描画しなかった PlantUML には原寸表示と拡大画面のボタンが無い（コピーボタンはある）。PlantUML のエラー図と、描画に成功した PlantUML の図には拡大画面のボタンがある**（FR-120 の表）。**PNG 保存のボタンも、拡大画面のボタンと同じ図にだけある**（FR-123）
-  3. **手順 3 で、ボタンがあるのは縮小表示の `testdata/e2e/docs/img/sample.png` だけである。** バッジ・読み込みに失敗した画像・初期サイズで収まっている `testdata/e2e/docs/img/medium.png` にはボタンが無い
+  3. **手順 3 で、ボタンがあるのは縮小表示の `testdata/e2e/docs/img/sample.png` だけである**（原寸表示と拡大画面の 2 つ。**PNG 保存のボタンは無い**——PNG 保存は図だけ。FR-123。4.120.0）。バッジ・読み込みに失敗した画像・初期サイズで収まっている `testdata/e2e/docs/img/medium.png` にはボタンが無い
   4. 手順 4 のツールチップが `Actual size` / `Expand` / `Save as PNG` の英語だけである（UI-024）。**コピーボタンにはツールチップが出ない**
   5. 手順 5 で、フォーカスの枠が見え、`Enter` と `Space` のどちらでもボタンが働く
   6. **手順 6 で拡大画面が開き、リンク先へ移らない**（MD-071, UI-053）
@@ -2081,7 +2086,7 @@ flowchart TD
 ### E2E-353: 拡大画面の操作
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-122, UI-104, UI-024, UI-090, FR-081, FR-063, NFR-061, DSP-173
+- **関連要求**: FR-122, UI-104, UI-024, UI-090, FR-081, FR-063, NFR-061, DSP-173, FR-123
 - **概要**: 拡大画面の倍率・移動・閉じ方と、背後を操作できないこと、SVG の輪郭がぼやけないことを確認する
 - **前提条件**: `MarkView testdata/e2e` で起動し（`testdata/e2e/README.md` が表示される）、`Ctrl+O` で `testdata/e2e/media.md` を開いている——`Alt+←` で戻れる状態にしておく（手順 11 で、背後の履歴の移動が起きないことを見るため。4.104.0）
 - **手順**:
@@ -2946,35 +2951,35 @@ flowchart TD
 ### E2E-411: 行番号の表示と切り替え
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-028, UI-056, UI-020, UI-021, UI-024, UI-090, FR-130, FR-140, FR-080, FR-062, FR-081, UI-052, UI-026, NFR-061
+- **関連要求**: FR-028, UI-056, UI-020, UI-021, UI-024, UI-090, FR-130, FR-140, FR-080, FR-062, UI-052, UI-026, NFR-061, UI-110
 - **概要**: 行番号の出し方と切り替え、切り替えで保つ状態、選択・コピー・検索の対象にならないこと、番号を出さない画面を確認する
-- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/lines.md` で起動している（行番号は既定で出さない）
+- **前提条件**: `go run ./scripts/gentestdata` と `go run ./scripts/gentestdata -edit` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/lines.md` で起動している（行番号は既定で出さない）。**テキストエディタで新しい空の文書（保存しない）を開いている**（手順 5 で貼り付ける）
 - **手順**:
   1. ツールバーを左から見て、アウトラインのボタンの右にある 2 つのボタンにマウスを乗せて待つ
-  2. 行番号のボタンを押す。本文の左端と、本文の位置を見る
+  2. 本文を中ほど（4 節の表が見える辺り）までスクロールしてから、行番号のボタンを押す。本文の左端と、見ていた本文の位置を見る
   3. 本文をスクロールする
   4. 4 節の表の `Name` の並べ替えのボタンを押し、8 節の折りたたみを開き、本文の中ほどまでスクロールしてから `Ctrl+F` で `Qty` を検索する。検索バーを開いたまま `Ctrl+Shift+L` を押し、もう一度 `Ctrl+Shift+L` を押す
-  5. 検索バーを閉じ、本文の左端の番号の上でマウスをドラッグして選び、`Ctrl+C` でコピーしてテキストエディタに貼り付ける。`Ctrl+F` で、画面に番号として出ている 2 桁の数のうち `10` 以外のもの（例: `25`）を検索する（`testdata/e2e/lines.md` の本文の 2 桁の数は表の `10` だけである。E2E-012）。番号の上で右クリックする
+  5. 検索バーを閉じ、本文の左端の番号の上でマウスをドラッグして選び、`Ctrl+C` でコピーしてテキストエディタに貼り付ける。`Ctrl+F` で、画面に番号として出ている 2 桁の数のうち `10` 以外のもの（例: `25`）を検索する（`testdata/e2e/lines.md` の本文の 2 桁以上の数は、表の `10` と 10 節の見出しの番号だけである。E2E-012）。番号の上で右クリックする
   6. `Ctrl+O` で `testdata/e2e/images/alpha.png` を開く。`Alt+←` で戻る。`Ctrl+O` で `testdata/e2e/generated/large-12mb.md` を開く（確認画面）。`Alt+←` で戻る
   7. ウィンドウの幅を最小（640）まで狭め、ファイルツリーを開く。ウィンドウの大きさを戻す
-  8. `Ctrl+Shift+M` で編集モードを始め、4 節の表のセルをダブルクリックして編集欄を開き、番号を見る。`Esc` で編集欄を閉じ、編集モードを終える
+  8. `Ctrl+Shift+M` で編集モードを始め、4 節の表のセルをダブルクリックして編集欄を開き、番号を見る。編集欄を開いたまま `Ctrl+Shift+L` を 2 回押す。`Esc` で編集欄を閉じ、編集モードを終える。ターミナルで `git status --short testdata/e2e/lines.md` を実行する
   9. 行番号のボタンを押して番号を隠し、終了して `MarkView testdata/e2e/lines.md` で起動し直す。行番号のボタンを押して出してから終了し、もう一度起動し直す
 - **確認内容**:
   1. 手順 1 で、アウトラインの右に行番号（番号付きの箇条書きのアイコン）と Front Matter（コードの書かれた紙のアイコン）のボタンが並び、ツールチップが `Line numbers / 行番号 (Ctrl+Shift+L)` と `Front matter: Hidden / Front Matter: 非表示 (Ctrl+Shift+F)` である（UI-020, UI-024）
-  2. **手順 2 で、ボタンが押した見た目になり、本文ペインの左端に番号の列が出る。** 番号は等幅で本文より淡い色の右寄せで、本文と重ならない。**本文は中央のまま、列の分だけ左の余白が詰まる**（UI-056, DSP-130）。**見ていた本文の位置が動かない**（FR-028 の SHOULD）
+  2. **手順 2 で、ボタンが押した見た目になり、本文ペインの左端に番号の列が出る。** 番号は等幅で本文より淡い色の右寄せで、本文と重ならない。**本文は中央のまま、列は左の余白に出る。左の余白が列の幅より狭いときだけ、本文の左端が列の右端にそろう**（その分だけ本文が狭まる。UI-056, DSP-130。4.120.0 で DSP-130 に合わせた）。**見ていた本文の位置が動かない**（FR-028 の SHOULD）
   3. 手順 3 で、番号が本文と一緒にスクロールし、ずれない（UI-056）
   4. **手順 4 で、`Ctrl+Shift+L` でも番号が出し入れされ（入力欄にフォーカスがあっても働く。W1 で WebView が横取りしない。90.6.5）、表の並べ替え・開いた折りたたみ・検索の状態（ヒットと件数）・見ていた本文の位置がそのまま保たれる**（切り替えは再描画ではない。FR-028）
   5. **手順 5 で、番号は選択されず、貼り付けた文字に番号が入らない。番号の数字は検索に当たらない**（本文に同じ数字が無ければ `No results`。FR-028）。番号の上の右クリックは本文の余白と同じメニューになる（番号を押しても何も起きない。UI-056）
   6. **手順 6 で、画像ファイルと確認画面では番号の列が出ず、戻ると出る**（FR-028, UI-052）。ボタンは淡色にならない（UI-021）
   7. **手順 7 で、最小の幅でもファイルツリーと本文が両立し、番号の列が本文に重ならない**（UI-056, UI-026）
-  8. **手順 8 で、編集モードの間も番号が出る。編集欄を開いている表の番号は、閉じるまで出ず、閉じると出る**（FR-028）
+  8. **手順 8 で、編集モードの間も番号が出る。編集欄を開いている表の番号は、閉じるまで出ず、閉じると出る**（FR-028）。**編集欄を開いたまま行番号を切り替えても、編集欄は開いたまま保たれる**（FR-140 の「編集欄を保ったまま行う」。4.115.0）。`git status` は何も出さない（取り消した編集欄は書き込まない。**書き換わっていたら NG とし、`git checkout -- testdata/e2e/lines.md` で戻す**。E2E-206。4.120.0）
   9. **手順 9 で、隠して終了したら番号を出さずに、出して終了したら番号を出して起動する**（UI-110）
   10. **W1 と L1 で番号の列の見え方が同等である**（NFR-061）
 
 ### E2E-412: 行番号の位置と置き直し
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-028, UI-056, MD-040, MD-026, MD-073, FR-130, FR-070, FR-081, FR-122, NFR-011, NFR-012, NFR-030, NFR-061, UI-105, DSP-121, DSP-260
+- **関連要求**: FR-028, UI-056, MD-040, MD-026, MD-073, FR-130, FR-070, FR-081, FR-122, NFR-011, NFR-012, NFR-061, UI-105, DSP-121, DSP-260, FR-025, FR-026, FR-029
 - **概要**: ブロックの種類ごとに番号がファイルの行と一致すること、表の並べ替え・折りたたみ・図の描き終わり・倍率・テーマで置き直すこと、大きな文書でも止まらないことを確認する
 - **前提条件**: `go run ./scripts/gentestdata` を実行している。`MarkView testdata/e2e/lines.md` で起動して行番号を出し（Front Matter は非表示にしておく）、`Ctrl+E` で同じファイルをテキストエディタで開いて（行番号を出しておく）、並べて見られるようにしている。**このケースは GitHub 上の同じ rc のタグの `testdata/e2e/lines.md` と `testdata/e2e/frontmatter/toml.md` も使う**
 - **手順**:
@@ -2987,17 +2992,21 @@ flowchart TD
   7. 3 節の Alert の最後の段落の下の余白を見て、GitHub 上の同じ rc のタグの `testdata/e2e/lines.md` と見比べる。`Ctrl+O` で `testdata/e2e/frontmatter/toml.md`（脚注の無い文書。最後の段落の後ろに HTML コメントがある）を開き、最後の段落の下の余白を、GitHub 上の同じファイルと見比べる。`Alt+←` で戻る
   8. **W1 で**、`Ctrl+O` で `testdata/e2e/generated/large-1mb.md` を開き、表示し終わるまでの秒数を測る
   9. **L1 で**、`testdata/e2e/generated/large-1mb.md` を開き、本文を大きくスクロールし、ウィンドウの幅を何度か変える
+  10. `Ctrl+O` で `testdata/e2e/diagrams/multi.puml` を開き、図が描き終わってから、`Ctrl+E` で同じファイルをテキストエディタで開いて、各図の番号を行番号と見比べる。同じように `testdata/e2e/diagrams/flow.mmd` と `testdata/e2e/diagrams/no-diagram.puml` を開いて見比べる
+  11. `Ctrl+O` で `testdata/e2e/lines.md` を開き直し、Front Matter のボタンを 2 回押して原文にし、原文の各行の番号をテキストエディタの行番号と見比べる。`Ctrl+O` で `testdata/e2e/frontmatter/broken-yaml.md` を開き、Front Matter のボタンを 2 回押して表にし（読めない理由と原文が出る）、原文の各行の番号を見る。ボタンを 2 回押して非表示に戻す
 - **確認内容**:
   1. **手順 1 で、番号がファイルの物理行と一致する**——Front Matter の表は一番外のキーの行、見出し・段落（複数行の段落は先頭の行）・リストの項目・引用の中の段落はブロックの先頭の行。**Front Matter の行も数え、本文の番号は Front Matter の後の行から始まる**（FR-028）。**Alert は、見出し（アイコンと `Note`）の高さに `> [!NOTE]` の行、中の段落はその次の行**（FR-028。4.117.0）。空行と引用の記号だけの行には番号が無い
-  2. **手順 2 で、表は見出しの行と本文の各行に番号があり、区切りの行（`\| --- \|`）の番号は無い。コードブロックは中身の各行（中の空行を含む）に番号があり、囲いの行の番号は無い。描いた図と数式のブロックは、中身の 1 行目の番号だけが上端に出る。描けなかった Mermaid の図（6 節の 2 つ目）は、原文の各行に番号がある。生 HTML の `<div>` はその行。空行で分かれた生 HTML の表は、表の先頭の行に番号が 1 つだけ出る**（2 つ目の HTML のブロックの番号が重ならない。IMP-129。4.118.0）。**`<script>` の直後の段落には、その段落の行の番号が出る**（落ちた `<script>` の行の番号で隠れない）。**脚注は文書の末尾に描かれ、末尾の番号は定義の行**になる（前の番号より小さく戻ってよい。FR-028）
+  2. **手順 2 で、表は見出しの行と本文の各行に番号があり、区切りの行（`| --- |` の行）の番号は無い。コードブロックは中身の各行（中の空行を含む）に番号があり、囲いの行の番号は無い。描いた図と数式のブロックは、中身の 1 行目の番号だけが上端に出る。描けなかった Mermaid の図（6 節の 2 つ目）は、原文の各行に番号がある。生 HTML の `<div>` はその行。空行で分かれた生 HTML の表は、表の先頭の行に番号が 1 つだけ出る**（2 つ目の HTML のブロックの番号が重ならない。IMP-129。4.118.0）。**`<script>` の直後の段落には、その段落の行の番号が出る**（落ちた `<script>` の行の番号で隠れない）。**脚注は文書の末尾に描かれ、末尾の番号は定義の行**になる（前の番号より小さく戻ってよい。FR-028）
   3. **手順 3 で、番号が行と一緒に動き、並べ替えた後も各行の番号はその行のファイルの行のまま**である（FR-028, FR-130）
-  4. **手順 4 で、閉じた折りたたみの中には番号が無く（`<summary>` の行を除く）、開くと中の段落に番号が出て、後ろのブロックの番号も正しい位置へ動く**（FR-028, MD-026。閉じた中の番号が後ろの見出しに重なったら NG）
+  4. **手順 4 で、閉じた折りたたみの中には番号が無く（`<summary>` の高さに出る `<details>` の行の番号を除く。`<details><summary>…</summary>` は 1 行に書いてある。E2E-012。4.120.0）、開くと中の段落に番号が出て、後ろのブロックの番号も正しい位置へ動く**（FR-028, MD-026。閉じた中の番号が後ろの見出しに重なったら NG）
   5. **手順 5 で、倍率・テーマ・幅を変えるたびに、番号が本文の行の高さにそろったまま置き直される**（UI-056, FR-081）。**Dark でも番号が本文より淡い色で読める**（UI-105, DSP-130）
   6. 手順 6 で、拡大画面には番号が出ない（FR-028）。閉じた後も番号の位置がずれない
   7. **手順 7 で、Alert の最後の段落の下と、`testdata/e2e/frontmatter/toml.md` の最後の段落の下に、GitHub に無い余白が残らない**（行番号の目印を最後の子に数えない。DSP-121, DSP-260。**W1 と L1 の両方で見る**——`:has()` の選択子が両エンジンで効くことの確かめ。90.6.5。4.117.0）
-  8. **手順 8 で、行番号を出したままでも、表示し終わるまでが 3 秒を超えない**（秒数を備考に書く。目標は大規模文書（1 MB）の表示の 2.0 秒。NFR-011。行の目印は行番号を出していなくても付ける。IMP-129。E2E-381 の確認内容 16 と同じ閾値）
-  9. **手順 9 で、スクロールと幅の変更の間に、目立って止まらない**（番号は見えている範囲だけに置く。L1 には性能の数値の目標を課さないが、止まって操作を受け付けない時間が 1 秒を超えたら NG。FR-028, NFR-012, 7.1）
+  8. **手順 8 で（W1 のみ。L1 では「対象外」とする）、行番号を出したままでも、表示し終わるまでが 3 秒を超えない**（秒数を備考に書く。目標は大規模文書（1 MB）の表示の 2.0 秒。NFR-011。行の目印は行番号を出していなくても付ける。IMP-129。E2E-381 の確認内容 16 と同じ閾値）
+  9. **手順 9 で（L1 のみ。W1 では「対象外」とする）、スクロールと幅の変更の間に、目立って止まらない**（番号は見えている範囲だけに置く。L1 には性能の数値の目標を課さないが、止まって操作を受け付けない時間が 1 秒を超えたら NG。FR-028, NFR-012, 7.1）
   10. **W1 と L1 で、番号の位置（行の高さへのそろい方）が同等である**（NFR-061）
+  11. **手順 10 で、PlantUML ファイルは各図の上端に `@start…` の行の番号が出る（Go が作る図の見出しには番号が無い）。Mermaid ファイルは図の上端に、先頭の空行を除いた最初の行の番号が出る。図が 1 つも無い PlantUML ファイルは、コードブロックとして各行に番号が出る**（FR-028, FR-025, FR-026。4.120.0）
+  12. **手順 11 で、Front Matter の原文の状態では、区切りの行を含む原文の各行に番号が出て、本文の番号はその後の行から始まる。表の状態で読めずに原文を出したときも、原文の各行に番号が出る**（FR-028, FR-029。4.120.0）
 
 > [!IMPORTANT]
 > **確認内容 1・2 は外部エディタの行番号と見比べる。** 仕様に番号を書き写さないのは、検証用の文書を直したときに書き写した番号が古いまま残るためである（E2E-012 の `testdata/e2e/lines.md` の説明に、どの節に何があるかだけを書く）。**エディタの行番号は BOM を数えず、改行を 1 つと数える**——MarkView の数え方（FR-028）と同じである。
@@ -3009,24 +3018,24 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-029, UI-057, MD-073, MD-002, UI-020, UI-021, UI-024, UI-090, FR-080, FR-060, FR-130, FR-140, FR-142, FR-145, MD-087, NFR-030, NFR-061, UI-110, UI-105
 - **概要**: 3 つの見せ方の巡り方とツールチップ、表の形と値の書き方、原文の見た目、検索の対象、切り替えで保つ状態、Mermaid ファイルと生 HTML の器が切り替わらないことを確認する
-- **前提条件**: MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動している（Front Matter は既定で非表示）。**このケースは GitHub 上の同じ rc のタグの `testdata/e2e/frontmatter/yaml.md` も使う**
+- **前提条件**: MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動している（Front Matter は既定で非表示）。**テキストエディタで新しい空の文書（保存しない）を開いている**（手順 4 で貼り付ける）。**このケースは GitHub 上の同じ rc のタグの `testdata/e2e/frontmatter/yaml.md` も使う**
 - **手順**:
   1. 本文の先頭と、本文の最後の節（生 HTML で装った器）を見る。`Ctrl+F` で `Front matter sample` を検索し、件数を見る
   2. Front Matter のボタンを押す。ボタンの見た目とツールチップ、本文の先頭、検索バーを見る。`Ctrl+F` で `Front matter sample` を検索し、件数を見る。検索バーを閉じる
   3. GitHub 上の同じ rc のタグの `testdata/e2e/frontmatter/yaml.md` と、表を見比べる。表の値をマウスでドラッグして選ぶ
   4. Front Matter のボタンをもう一度押す。`Ctrl+Shift+T` で Dark にして、原文を見る。原文にする前の表も Dark で見るため、`Ctrl+Shift+F` を 2 回押して表に戻して見てから、もう一度押して原文に戻し、`Ctrl+Shift+T` で Light に戻す。原文を見て、原文の 1 行をドラッグして選び、`Ctrl+C` でコピーしてテキストエディタに貼り付ける。原文の右上と、原文の上の右クリックを見る
   5. `Ctrl+Shift+F` を押す（非表示に戻る）。本文を中ほどまでスクロールし、`Ctrl+Shift+F` を 2 回押して原文にする
-  6. `Ctrl+Shift+M` で編集モードを始め、本文の表（2 節）のセルをダブルクリックして編集欄を開き、`z` を 1 文字入力したまま `Ctrl+Shift+F` を 2 回押す（手順 5 の終わりは原文。1 回目で非表示、2 回目で表）。表の値の上をダブルクリックし、`Ctrl+Shift+F` で原文にして、原文の上をダブルクリックする。編集欄の `Cancel` で閉じ、編集モードを終える
+  6. `Ctrl+Shift+M` で編集モードを始め、本文の表（2 節）のセルをダブルクリックして編集欄を開き、`z` を 1 文字入力したまま `Ctrl+Shift+F` を 2 回押す（手順 5 の終わりは原文。1 回目で非表示、2 回目で表）。表の値の上をダブルクリックし、`Ctrl+Shift+F` で原文にして、原文の上をダブルクリックする。編集欄の `Cancel` で閉じ、編集モードを終える。ターミナルで `git status --short testdata/e2e/frontmatter/yaml.md` を実行する
   7. `Ctrl+O` で `testdata/e2e/frontmatter/toml.md` を開き、原文を見る（手順 6 の終わりの原文のまま）。`Ctrl+Shift+F` を 2 回押して表にして見る
-  8. `Ctrl+O` で `testdata/e2e/diagrams/flow.mmd` を開き、Front Matter のボタンを 3 回押す。`Ctrl+O` で Front Matter の無い `testdata/e2e/README.md` を開き、ボタンを押す
+  8. `Ctrl+O` で `testdata/e2e/diagrams/flow.mmd` を開き、Front Matter のボタンを 3 回押す。`Ctrl+O` で Front Matter の無い `testdata/e2e/README.md` を開き、ボタンを 3 回押す（表に戻る。4.120.0——1 回では原文のまま手順 9 へ進み、確認内容 9 が成り立たなかった）
   9. Front Matter を表にしたまま終了し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動し直す。原文にしてから非表示に戻す
 - **確認内容**:
   1. **手順 1 で、Front Matter はどこにも出ず**（MD-073。`v1.2.0-rc.4` までと同じ）、**本文の最後の節の生 HTML の器（`偽の表` と `偽の原文`）は 2 つとも見えている**。件数は `1 / 1`（本文の段落だけ。非表示の Front Matter は探さない。FR-029）
   2. **手順 2 で、本文の先頭に、見出しやラベルの無い縦の表が出る。ボタンが押した見た目になり、ツールチップが `Front matter: Table / Front Matter: 表 (Ctrl+Shift+F)` になる**（UI-021, UI-024）。**切り替えで検索バーが閉じる**（FR-029, FR-080）。開き直した検索の件数は `1 / 2`（表の値も探す。FR-029）。**生 HTML の器の `偽の表` と `偽の原文` は見えたまま**（鍵の合わない器は切り替えない。NFR-030）
-  3. **手順 3 で、表の形と値が GitHub と同じである**——一番外は 1 キー 1 行の縦の表、`tags` は見出しの無い 1 行の表、`author` は見出しの付いた横の表、`draft: yes` は `true`、時差の付いた日時は `2021-06-03 00:00:00 +0900`、日付だけの `updated` は `2021-06-03`、`empty: ~` は空のセル、引用符の付いた `"yes"` は `yes`（MD-073）。**次の 3 つは GitHub と違ってよく、NG にしない**（MD-073 の値の書き方。MD-002）——`count: 1_000` は MarkView では書かれたまま（GitHub は `1000`）、時差の無い日時の `created: 2018-11-11 00:00:00` は MarkView では書かれたまま（GitHub は時刻帯を直して前日の日付にする）、別名の合成（`merged`）は GitHub の描き方を確かめていない（MarkView は `x` が `1`、`y` が `3` の横の表）。表の値は選べる。**表に並べ替えのボタンが無い**（FR-029, FR-130）
+  3. **手順 3 で、表の形と値が GitHub と同じである**——一番外は 1 キー 1 行の縦の表、`tags` は見出しの無い 1 行の表、`author` は見出しの付いた横の表、`draft: yes` は `true`、時差の付いた日時は `2021-06-03 00:00:00 +0900`、日付だけの `updated` は `2021-06-03`、`empty: ~` は空のセル、引用符の付いた `"yes"` は `yes`（MD-073）。**次の 3 つは GitHub と違ってよく、NG にしない**（MD-073 の値の書き方。MD-002）——`count: 1_000` は MarkView では書かれたまま（GitHub は `1000` と描くと見ている。MD-073）、時差の無い日時の `created: 2018-11-11 00:00:00` は MarkView では書かれたまま（GitHub は時刻帯を直して前日の日付にする）、別名の合成（`merged`）は GitHub の描き方を確かめていない（MarkView は `x` が `1`、`y` が `3` の横の表）。表の値は選べる。**表に並べ替えのボタンが無い**（FR-029, FR-130）
   4. **手順 4 で、区切りの行（`---`）を含む原文が YAML の色付きで、コードブロックと同じ見た目で出る。右上にコピーのボタンが無く**（FR-060, UI-057）、原文の文字は選んでコピーでき、貼り付けた文字は原文の行と同じである。右クリックは本文の段落の上と同じメニューになる。ツールチップが `Front matter: Source / Front Matter: 原文 (Ctrl+Shift+F)` になる。**Dark では表と原文が Dark の配色で読める**（UI-105）
   5. **手順 5 で、`Ctrl+Shift+F` でも巡り、見ていた本文の位置が動かない**（本文の先頭の高さが変わっても、見ていた段落が同じ位置に残る。FR-029 の SHOULD）。非表示のときボタンは押していない見た目に戻る
-  6. **手順 6 で、編集欄は開いたまま入力した `z` も保たれ、Front Matter の表と原文の上をダブルクリックしても別の編集欄が開かない**（Front Matter は書き換えない。切り替えは再描画ではない。FR-029, FR-142, FR-145）
+  6. **手順 6 で、編集欄は開いたまま入力した `z` も保たれ、Front Matter の表と原文の上をダブルクリックしても別の編集欄が開かない**（Front Matter は書き換えない。切り替えは再描画ではない。FR-029, FR-142, FR-145）。`git status` は何も出さない（取り消した編集欄は書き込まない。**書き換わっていたら NG とし、`git checkout -- testdata/e2e/frontmatter/yaml.md` で戻す**。E2E-206。4.120.0）
   7. **手順 7 で、原文が TOML の色付きで `+++` の行を含み、表では TOML の値が書かれたままで出る**——`count = 0x1F` は `0x1F`、日時は `1979-05-27 07:32:00`、`[server]` は横の表、`[[items]]` は 2 つの横の表を並べた 1 行の表。**GitHub と違ってよい**（GitHub は TOML を表にせず、本文の段落として文字のまま出す。MarkView 独自の表である。MD-073, MD-002）
   8. **手順 8 で、Mermaid ファイルの図はボタンを押しても変わらない**（Front Matter は図の設定として処理系に渡る。図の上の題 `Flow file` は出たまま。FR-029, MD-087）。**Front Matter の無い文書でもボタンは押せ、押すたびにツールチップと見た目だけが巡る**（FR-029, UI-021）
   9. **手順 9 で、表のまま起動する**（設定に保存する。UI-110）
@@ -3066,9 +3075,9 @@ flowchart TD
 - **手順**:
   1. 1 節の Mermaid の図の右上のボタンを見て、PNG 保存のボタン（下向きの矢印）にマウスを乗せて待つ。3 節・4 節・5 節・7 節・8 節の右上を見る
   2. 1 節の図の PNG 保存のボタンを押し、枚を見る
-  3. `Tab` で枚の中を一巡りし、方向キーで `Scale` を `1x` に、`Colors` を `Dark` に、`Background` を `Transparent` に変える。枚の外（本文）をクリックする
+  3. `Tab` で枚の中を一巡りし、方向キーで `Scale` を `1x` に、`Colors` を `Dark` に、`Background` を `Transparent` に変え、選ぶたびに画素数を見る。MarkView を終了せずに、設定ファイル（E2E-313）をテキストエディタで開いて `pngScale` と `pngTransparent` の値を見る。MarkView に戻り、枚の外（本文）をクリックする
   4. 本文をスクロールして枚を見る。ウィンドウの幅を変える
-  5. `Save...` を押し、保存ダイアログを見る。そのまま保存する
+  5. 枚に出ている画素数を備考に控えてから `Save...` を押し、保存ダイアログを見る。そのまま保存する
   6. 1 節の図の PNG 保存のボタンでもう一度枚を開く。`Save...` を押し、保存ダイアログを取り消す
   7. もう一度枚を開いて `Esc` で閉じる。開いて閉じるボタンで閉じる。開いて PNG 保存のボタンをもう一度押して閉じる
   8. 1 節の図の枚を開いてから、6 節の図の PNG 保存のボタンを押す。そのまま `Save...` を押し、保存ダイアログの名前を見てから保存する
@@ -3077,13 +3086,13 @@ flowchart TD
 - **確認内容**:
   1. **手順 1 で、1 節の図の右上に、右から「コピー」「拡大画面」「原寸表示」「PNG 保存」のボタンが並び**（UI-053）、ツールチップが `Save as PNG` である（英語だけ。UI-024）。**PlantUML のエラー図（3 節）には PNG 保存のボタンがあり、描画に失敗した Mermaid（4 節）・取り込み指令で描かなかった PlantUML（5 節）・画像（7 節）・数式（8 節）には無い**（FR-123）
   2. **手順 2 で、ボタンの下に `Save as PNG` の枚が出て、`Scale`（`1x` / `2x` / `3x` / `4x`）・`Colors`（`Light` / `Dark`）・`Background`（`Fill` / `Transparent`）のラジオボタンと、出来上がりの画素数（`1,580 × 380 px` の形。3 桁ごとに `,`）と `Save...` が並ぶ。初めの値は `2x`・`Light`（表示中のテーマ）・`Fill` で、フォーカスが `2x` にある**（UI-058。文言は英語だけ）
-  3. **手順 3 で、`Tab` は枚の中だけを巡り、選ぶたびに画素数が変わり**（`1x` で半分の幅と高さ）、**外をクリックしても枚は閉じない**（UI-058）
+  3. **手順 3 で、`Tab` は枚の中だけを巡り、`Scale` を選ぶたびに画素数が変わり**（`1x` で半分の幅と高さ。**`Colors` と `Background` では変わらない**。IMP-254。4.120.0）、**設定ファイルの `pngScale` が `1`、`pngTransparent` が `true` になっている**（**選んだその場で保存する**。終了を待たない。UI-114。4.120.0）。**外をクリックしても枚は閉じない**（UI-058）
   4. **手順 4 で、枚は開いたボタンの下に付いたまま本文と一緒にスクロールし、ウィンドウの大きさを変えても開いたボタンの下に付き直す**（UI-058）
   5. **手順 5 で、保存ダイアログの初めのディレクトリが `testdata/e2e/generated/edit/work`（表示中の文書のディレクトリ）、初めの名前が `png-mermaid-1.png`（`testdata/e2e/generated/edit/work/png-mermaid-1.png`）、ファイルの種類が PNG だけである**（FR-123）。**保存すると `testdata/e2e/generated/edit/work/png-mermaid-1.png` ができて枚が閉じ、ステータス領域に情報の色で `Saved png-mermaid-1.png`（`testdata/e2e/generated/edit/work/png-mermaid-1.png`）が出て**（UI-060）、**フォーカスが 1 節の図の PNG 保存のボタンへ戻る**（UI-058, UI-051）。保存の途中は `Preparing the PNG...` が出る（小さな図ではすぐ消える）
   6. **手順 6 で、枚を開いた初めの値が `1x`・`Transparent` になっている**（選んだその場で設定に保存する。UI-114）。**取り消すと、何も保存されず、知らせも出ずに枚が閉じ、フォーカスがボタンへ戻る**（FR-123）
   7. **手順 7 で、`Esc`・閉じるボタン・PNG 保存のボタンのどれでも枚が閉じ、フォーカスが開いたボタンへ戻る**（UI-058）
   8. **手順 8 で、1 節の枚が閉じて 6 節の図の枚が開く**（開ける枚は 1 つだけ）。**保存ダイアログの初めの名前が `png-mermaid-3.png`**（`testdata/e2e/generated/edit/work/png-mermaid-3.png`。**文書の中の 3 つ目の Mermaid の図**——4 節の描画に失敗した図も数える。FR-123, FR-120）
-  9. **手順 9 で、ステータス領域に手順 5 の枚に出た画素数（`1x`）と同じ大きさが出て、背景が市松模様（透明）で、図が Dark の配色である**（手順 3 の `Dark`。FR-123, FR-027）
+  9. **手順 9 で、ステータス領域に、手順 5 で控えた画素数（`1x`）と同じか幅と高さとも 2 px 以内の差の大きさが出て**（色を表示中のテーマと変えた図は、保存のために描き直した図の大きさで作るため、わずかに違いうる。IMP-255。E2E-422 の確認内容 2 と同じ。4.120.0）、**背景が市松模様（透明）で、図が Dark の配色である**（手順 3 の `Dark`。FR-123, FR-027）
   10. **手順 10 で、枚の初めの値が `1x`・`Transparent` のまま**（倍率と背景は設定に保存する。UI-110）。**色は保存しない**——手順 3 で `Dark` を選んでいても、表示中のテーマの `Light` で開く（UI-111, FR-123）
   11. **W1 と L1 で、枚の見た目と操作が同等である**（NFR-061）
 
@@ -3092,19 +3101,19 @@ flowchart TD
 - **優先度**: 高
 - **関連要求**: FR-123, FR-120, FR-024, MD-080, MD-083, UI-058, NFR-061
 - **概要**: 倍率・色・背景を変えて保存した PNG が、選んだとおりの大きさと見た目になること（日本語のラベルを含む）を確認する
-- **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/work/png.md` で起動している（テーマは Light）
+- **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/work/png.md` で起動している（テーマは Light）。**手順 1〜5 で保存するたびに、枚に出ていた画素数を備考に控える**（確認内容 2。4.120.0 で手順 6 から移した）
 - **手順**:
   1. 1 節の Mermaid の図（日本語のラベル）を `4x`・`Dark`・`Fill` で保存する（`testdata/e2e/generated/edit/work/m-4x-dark.png` として保存する）。保存した後の本文の図を見る
   2. 同じ図を `1x`・`Light`・`Transparent` で保存する（`testdata/e2e/generated/edit/work/m-1x-clear.png` として保存する）
   3. 2 節の PlantUML の図を `2x`・`Dark`・`Transparent` で保存する（`testdata/e2e/generated/edit/work/p-2x-dark.png` として保存する）
   4. 3 節の PlantUML のエラー図を `2x`・`Light`・`Fill` で保存する（`testdata/e2e/generated/edit/work/p-error.png` として保存する）
-  5. 1 節の図の拡大画面を開き、`+` で 300 % にして図の一部だけが見える位置へドラッグしてから、`S` で枚を開き、`1x`・`Light`・`Fill` で保存する（`testdata/e2e/generated/edit/work/m-expand.png` として保存する）。拡大画面を閉じる
-  6. 手順 1〜5 で保存するたびに、枚に出ていた画素数を備考に控えておく。保存した 5 つを、`Ctrl+O` で 1 つずつ開いて見る（`testdata/e2e/generated/edit/work/m-4x-dark.png` / `testdata/e2e/generated/edit/work/m-1x-clear.png` / `testdata/e2e/generated/edit/work/p-2x-dark.png` / `testdata/e2e/generated/edit/work/p-error.png` / `testdata/e2e/generated/edit/work/m-expand.png`）
+  5. 1 節の図の拡大画面を開き、`+` を押して 300 % 前後（1 段階は 1.25 倍。UI-104）にし、図の一部だけが見える位置へドラッグしてから、`S` で枚を開き、`1x`・`Light`・`Fill` で保存する（`testdata/e2e/generated/edit/work/m-expand.png` として保存する）。拡大画面を閉じる
+  6. 保存した 5 つを、`Ctrl+O` で 1 つずつ開いて見る（`testdata/e2e/generated/edit/work/m-4x-dark.png` / `testdata/e2e/generated/edit/work/m-1x-clear.png` / `testdata/e2e/generated/edit/work/p-2x-dark.png` / `testdata/e2e/generated/edit/work/p-error.png` / `testdata/e2e/generated/edit/work/m-expand.png`）
 - **確認内容**:
   1. **手順 1 の後も、本文の図は Light のまま**である（保存のためだけに描き直す。FR-123）
-  2. **手順 6 で、それぞれの大きさが、保存したときに枚に出ていた画素数と同じか、幅と高さとも 2 px 以内の差である**（色を表示中のテーマと変えた図は、保存のために描き直した図の大きさで作るため、わずかに違いうる。IMP-255）（ステータス領域。`testdata/e2e/generated/edit/work/m-4x-dark.png` は `testdata/e2e/generated/edit/work/m-1x-clear.png` の幅と高さのおよそ 4 倍で、4 倍との差が 8 px 以内）
+  2. **手順 6 で、それぞれの大きさが、保存したときに枚に出ていた画素数と同じか、幅と高さとも「2 px × 倍率」以内の差である**（`4x` なら 8 px。描き直した 1 倍の図の 1 px の差は、倍率の分だけ大きくなる。4.120.0）（色を表示中のテーマと変えた図は、保存のために描き直した図の大きさで作るため、わずかに違いうる。IMP-255）（ステータス領域。`testdata/e2e/generated/edit/work/m-4x-dark.png` は `testdata/e2e/generated/edit/work/m-1x-clear.png` の幅と高さのおよそ 4 倍で、4 倍との差が 8 px 以内）
   3. **`testdata/e2e/generated/edit/work/m-4x-dark.png` は Dark の配色で、地が Dark の地の色で塗られ、拡大して見ても線と文字がぼやけていない**（ベクタのまま 4 倍の大きさで描いてから画像にする。FR-123）
-  4. **`testdata/e2e/generated/edit/work/m-1x-clear.png` と `testdata/e2e/generated/edit/work/p-2x-dark.png` は、図の外の地が市松模様（透明）である**（FR-123, UI-058）
+  4. **`testdata/e2e/generated/edit/work/m-1x-clear.png` と `testdata/e2e/generated/edit/work/p-2x-dark.png` は、図の外の地が市松模様（透明）である**（FR-123, UI-058）。**ただし、図そのものが地の矩形を描くものは、`Transparent` でもその色が残る**（IMP-255）——同梱の PlantUML が `Dark` の配色で地を塗るなら、`testdata/e2e/generated/edit/work/p-2x-dark.png` の地はその色でよい（NG にせず、備考に書く。4.120.0）
   5. **日本語のラベルが、画面の図と同じに読める**（Mermaid の HTML のラベルも画像に入る。FR-123。**L1 で文字が欠けたら NG**——拒まれたら保存できずにエラーになるのが正しく、欠けた画像を保存するのは誤り）
   6. **`testdata/e2e/generated/edit/work/p-error.png` は PlantUML のエラー図そのものである**（エラー図も保存できる。FR-123, FR-024）
   7. **`testdata/e2e/generated/edit/work/m-expand.png` は図の全体であり**、拡大画面の倍率と表示位置に関わらない（FR-123）
@@ -3117,16 +3126,16 @@ flowchart TD
 - **概要**: 上限を超える倍率を選べないこと、`1x` でも上限を超える図、保存の途中の表示と操作、保存の途中の文書の切り替えを確認する
 - **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している。MarkView を終了して設定ファイル（E2E-313）を削除し（PNG の倍率は既定の `2x`）、`MarkView testdata/e2e/generated/edit/flow.mmd` で起動して、`Ctrl+O` で `testdata/e2e/generated/edit/png-large.md` を開いている（E2E-012。1 節の PlantUML の図が描き終わるまで待つ。手順 4 で `Alt+←` で戻るため）。**W1 ではタスク マネージャー、L1 では `top` などで MarkView 全体のメモリ（L1 は `WebKitWebProcess` を含める）を見られるようにしている**
 - **手順**:
-  1. 1 節の図の PNG 保存のボタンで枚を開き、各倍率のラジオボタンを見て、淡色のものにマウスを乗せて待つ
+  1. 1 節の図の PNG 保存のボタンで枚を開き、各倍率のラジオボタンを見て、淡色のものにマウスを乗せて待つ。枚に出ている `1x` の画素数を備考に控える
   2. `1x` を選んで `Save...` を押し、保存ダイアログが出るまでの間、本文（2 節の図の PNG 保存のボタンを含む）と枚とステータス領域を見て、`Esc` を押す。保存ダイアログが出たら、メモリを見る
-  3. 保存ダイアログで `testdata/e2e/generated/edit/png-large-1x.png` として保存する
+  3. 保存ダイアログで `testdata/e2e/generated/edit/png-large-1x.png` として保存する。`Ctrl+O` で `testdata/e2e/generated/edit/png-large-1x.png` を開いてステータス領域を見て、`Alt+←` で `testdata/e2e/generated/edit/png-large.md` へ戻る（1 節の図が描き終わるまで待つ）
   4. もう一度 1 節の図の枚を開いて `Save...` を押し、保存ダイアログが出る前に `Alt+←` を押す（`testdata/e2e/generated/edit/flow.mmd` へ戻る）。続けて `testdata/e2e/generated/edit/flow.mmd` の図の PNG 保存のボタンで枚を開き、倍率を見てから、すぐに `Save...` を押す。保存ダイアログを取り消す
   5. `Ctrl+O` で `testdata/e2e/plantuml-limits.md` を開き、9 節の図（上限のすぐ下の大きな図）が描き終わるまで待ってから、PNG 保存のボタンで枚を開く
 - **確認内容**:
   1. **手順 1 で、`1x` だけが選べ、`2x` / `3x` / `4x` は淡色で、マウスを乗せると `Too large at 2x (<幅> × <高さ> px).` の形の理由が出る**（画素数は 3 桁ごとに `,`。UI-058）。**枚は `1x` を選んだ状態で開く**（前回の倍率 `2x` がこの図では上限を超えるため、超えない最大の倍率。**設定は `2x` のまま**——ほかの図の枚は `2x` で開く。FR-123, UI-058。4.117.0）。ステータス領域には何も出ない
   2. **手順 2 で、保存ダイアログが出るまでの間、ステータス領域に `Preparing the PNG...` が出て、枚のボタンと、2 節の図を含むすべての図の PNG 保存のボタンが淡色（押しても何も起きない）になり、`Esc` で枚が閉じない**（UI-058, UI-060）。**保存ダイアログが出るまでが短く（W1 では 1 秒に満たないことがある）、`Esc` が間に合わなければ、その旨を備考に書き、`Esc` の部分を「対象外」とする**。**開いたボタンも、押した見た目ではなく淡色で描かれる**（DSP-124。4.117.0）。**WebView が落ちず、MarkView は応答し続ける**（メモリの最大値を備考に書く。NFR-020 の例外の範囲。FR-123）
-  3. **手順 3 で保存でき、`Saved png-large-1x.png`（`testdata/e2e/generated/edit/png-large-1x.png`）が出る。** 保存した `testdata/e2e/generated/edit/png-large-1x.png` を開くと、手順 1 の枚の画素数と同じ大きさである
-  4. **手順 4 で、文書が切り替わると保存が取りやめになり**（保存ダイアログが出ず、知らせも出ない。`Preparing the PNG...` も消える。FR-123）、**切り替えた先の文書の図の保存を、待たずに始められる**（保存ダイアログの初めの名前が `flow.png`（`testdata/e2e/generated/edit/flow.png`）。4.117.0）。**`testdata/e2e/generated/edit/flow.mmd` の図の枚は `2x` で開く**（設定の倍率は `2x` のまま。確認内容 1）
+  3. **手順 3 で保存でき、`Saved png-large-1x.png`（`testdata/e2e/generated/edit/png-large-1x.png`）が出る。** 開いた `testdata/e2e/generated/edit/png-large-1x.png` の大きさ（ステータス領域）が、手順 1 で控えた画素数と同じである
+  4. **手順 4 で、文書が切り替わると保存が取りやめになり**（保存ダイアログが出ず、知らせも出ない。`Preparing the PNG...` も消える。FR-123）、**切り替えた先の文書の図の保存を、待たずに始められる**（保存ダイアログの初めの名前が `flow.png`（`testdata/e2e/generated/edit/flow.png`）。4.117.0）。**`testdata/e2e/generated/edit/flow.mmd` の図の枚は `2x` で開く**（設定の倍率は `2x` のまま。確認内容 1）。**保存ダイアログが先に出て `Alt+←` が間に合わなければ、ダイアログを取り消して手順 4 をやり直す。何度やっても間に合わなければ、その旨を備考に書き、取りやめの部分を「対象外」とする**（4.120.0）
   5. **手順 5 で、すべての倍率が淡色で、枚に `Too large to save as PNG.` が出て `Save...` も淡色であり、フォーカスが枚の閉じるボタンにある**（`1x` でも一辺が 65,535 px を超える。UI-058。4.117.0）
 
 > [!IMPORTANT]
@@ -3139,7 +3148,7 @@ flowchart TD
 - **優先度**: 中
 - **関連要求**: FR-123, FR-110, NFR-031, NFR-033, UI-060
 - **概要**: Mermaid ファイルの初めの名前、`.png` で終わらない名前、上書きの確認、`.png` を足した名前が既にあるとき、読み取り専用のファイル、シンボリックリンクの上書きと、一時ファイルが残らないことを確認する
-- **前提条件**: `go run ./scripts/gentestdata -edit` を実行している（`testdata/e2e/generated/edit/png/` を作る。E2E-012）。`MarkView testdata/e2e/generated/edit/flow.mmd` で起動している
+- **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している（`testdata/e2e/generated/edit/png/` を作る。E2E-012）。`MarkView testdata/e2e/generated/edit/flow.mmd` で起動している
 - **手順**:
   1. 図の PNG 保存のボタンで枚を開き、`Save...` を押して保存ダイアログの初めの名前を見る。取り消す
   2. もう一度保存ダイアログを出し、`testdata/e2e/generated/edit/png` へ移って、名前の欄に `notes.md` と入力して保存する（保存先は `testdata/e2e/generated/edit/png/notes.md.png` になる）
@@ -3160,7 +3169,7 @@ flowchart TD
 ### E2E-425: 拡大画面からの保存と他の画面との関係
 - **環境**: W1 / L1
 - **優先度**: 中
-- **関連要求**: FR-123, UI-058, UI-104, UI-090, FR-122, UI-033, UI-034, UI-032, UI-085, FR-140, FR-145, FR-014, FR-070, UI-051, UI-055, UI-105
+- **関連要求**: FR-123, UI-058, UI-104, UI-090, FR-122, UI-033, UI-034, UI-032, UI-085, FR-140, FR-145, FR-014, FR-070, UI-051, UI-055, UI-105, UI-100, UI-103, FR-147
 - **概要**: 拡大画面から開いた保存の枚の操作とキー、他の枚・メニューとの関係、自動で閉じる場面、編集モードとの関係を確認する
 - **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/work/png.md` で起動し、ファイルツリーを表示している
 - **手順**:
@@ -3169,26 +3178,28 @@ flowchart TD
   3. `S` を押す。もう一度 `S` で枚を開き、`Esc` を押す。もう一度 `Esc` を押す
   4. 本文の 1 節の図の PNG 保存のボタンで枚を開き、ツリーのフィルターボタンを押す。もう一度 PNG 保存の枚を開き、ツリーの並べ替えボタンを押す。もう一度 PNG 保存の枚を開き、本文の段落を右クリックする
   5. ツリーのフィルターの枚を開いてから、1 節の図の PNG 保存のボタンを押す。PNG 保存の枚を閉じ、ツリーの並べ替えの枚を開いてから、もう一度 PNG 保存のボタンを押す
-  6. PNG 保存の枚を開き、1 節の図の拡大画面のボタンを押す。拡大画面を閉じる
+  6. 手順 5 で開いた PNG 保存の枚のまま、1 節の図の拡大画面のボタンを押す。拡大画面を閉じる
   7. PNG 保存の枚を開き、`Ctrl+Shift+T` でテーマを Dark にする。もう一度枚を開いて見てから閉じ、テーマを Light に戻す
   8. PNG 保存の枚を開いたまま、別のエディタで `testdata/e2e/generated/edit/work/png.md` の最後の段落に 1 文字足して保存する
-  9. `Ctrl+Shift+M` で編集モードを始める。1 節の図の PNG 保存のボタンをダブルクリックする。PNG 保存の枚を開いてから、1 節の図の編集のボタン（鉛筆）を押して編集欄を開き、図の右上を見る。`Cancel` で閉じ、編集モードを終える
+  9. `Ctrl+Shift+M` で編集モードを始める。1 節の図の PNG 保存のボタンをダブルクリックする。PNG 保存の枚を開いてから、1 節の図の編集のボタン（鉛筆）を押して編集欄を開き、図の右上を見る。編集欄を開いたまま、6 節の図の PNG 保存のボタンで枚を開き、`Save...` で保存ダイアログを出して取り消す。`Cancel` で編集欄を閉じ、編集モードを終える
   10. 7 節の画像の拡大画面を開き、操作バーを見て `S` を押す。`Esc` で閉じる
   11. ターミナルで、5 秒待ってから `testdata/e2e/generated/edit/work/png.md` に書き足すコマンドを実行し（W1 の PowerShell: `Start-Sleep 5; Add-Content testdata/e2e/generated/edit/work/png.md "x"`、L1: `sleep 5; echo x >> testdata/e2e/generated/edit/work/png.md`）、すぐに MarkView へ戻って 1 節の図の PNG 保存の枚を開き、`Save...` で保存ダイアログを出したまま 10 秒待つ。保存ダイアログを取り消す
-  12. 1 節の図の拡大画面を開き、`S` で枚を開いたまま `Ctrl+Q` を押す
+  12. PNG 保存の枚を開き、`F1` で情報ウィンドウを開いて閉じる。もう一度枚を開き、`Ctrl+E` でエディタ選択ウィンドウを開いて `Cancel` で閉じる。`Ctrl+Shift+M` で編集モードを始め、1 節の図の PNG 保存の枚を開く。枚を開いたまま、9 節の段落の文字をマウスでドラッグして選び（外をクリックしても枚は閉じない）、ツールバーの `Text color` のボタンを押して色の一覧を出す（文字を選んでいないと修飾のボタンは淡色で押せない。UI-021）。続けて 1 節の図の PNG 保存のボタンを押す。`Esc` で閉じ、編集モードを終える
+  13. 1 節の図の拡大画面を開き、`S` で枚を開いたまま `Ctrl+Q` を押す
 - **確認内容**:
   1. **手順 1 で、ツールチップが `Save as PNG (S)` で、`S` で保存の枚が拡大画面の上に開く**（UI-104, UI-058）
-  2. **手順 2 で、拡大画面は動かず、倍率も変わらない**（枚の間は枚の操作だけを受け付ける。UI-058, UI-090）
-  3. **手順 3 の `S` で枚が閉じてフォーカスが拡大画面へ戻る。`Esc` の 1 回目で枚だけが閉じ、2 回目で拡大画面が閉じる**（UI-090, UI-104）
+  2. **手順 2 で、拡大画面は動かず、拡大画面の倍率（操作バーの %）も変わらない**（方向キーは枚の `Scale` のラジオボタンを動かしてよい）（枚の間は枚の操作だけを受け付ける。UI-058, UI-090）
+  3. **手順 3 の `S` で枚が閉じて、フォーカスが拡大画面の操作バーの PNG 保存のボタン（開いたボタン。IMP-254）へ戻る。`Esc` の 1 回目で枚だけが閉じ、2 回目で拡大画面が閉じる**（UI-090, UI-104）
   4. **手順 4 で、フィルターの枚・並べ替えの枚・右クリックメニューを開くと、PNG 保存の枚が閉じる**（後から開いた方を残す。UI-058）
   5. **手順 5 で、PNG 保存の枚を開くと、フィルターの枚・並べ替えの枚が閉じる**（UI-058, UI-033, UI-034）
   6. 手順 6 で、拡大画面を開くと本文から開いた PNG 保存の枚が閉じる（FR-122, UI-058）
   7. **手順 7 で、テーマを切り替えると枚が閉じる**（図が描き直される。UI-058）。**Dark で開いた枚は、地と文字が Dark の配色で、`Colors` の初めの値が `Dark`（表示中のテーマ）である**（UI-105, FR-123）
   8. **手順 8 で、外部の更新の再描画で枚が閉じ、フォーカスが本文ペインへ移る**（UI-058, UI-051, FR-014）
-  9. **手順 9 で、PNG 保存のボタンのダブルクリックでは図の編集欄が開かない**（FR-145, UI-055）。**図の編集欄を開くと PNG 保存の枚が閉じ、その図の PNG 保存のボタンが消える**（FR-123, UI-058）。閉じるとボタンが戻る
+  9. **手順 9 で、PNG 保存のボタンのダブルクリックでは図の編集欄が開かない**（FR-145, UI-055）。**図の編集欄を開くと PNG 保存の枚が閉じ、その図の PNG 保存のボタンが消える**（FR-123, UI-058）。閉じるとボタンが戻る。**図の編集欄を開いたまま、別の図（6 節）の PNG 保存の枚を開いて保存ダイアログまで進められ、編集欄は開いたまま保たれる**（FR-140 の「編集欄を保ったまま行う」。4.115.0。4.120.0 で手順を足した）
   10. **手順 10 で、画像の拡大画面の操作バーに PNG 保存のボタンが無く、`S` を押しても何も起きない**（PNG 保存は図だけ。UI-104, FR-123）
-  11. **手順 11 で、保存ダイアログを出している間に再描画されても枚は閉じず、ダイアログを取り消すと枚が閉じて、フォーカスが 1 節の図の PNG 保存のボタンへ戻る**（保存の途中の再描画で本文ペインへ移ったフォーカスが、まだ本文ペインにあるため。UI-051, UI-058。4.117.0。利用者の判断）。本文の最後に `x` が出ている
-  12. **手順 12 で、MarkView が終了する**（拡大画面から開いた枚の間も、終了は受け付ける。UI-090。4.117.0）
+  11. **手順 11 で、保存ダイアログを出している間に再描画されても枚は閉じず、ダイアログを取り消すと枚が閉じて、フォーカスが 1 節の図の PNG 保存のボタンへ戻る**（保存の途中の再描画で本文ペインへ移ったフォーカスが、まだ本文ペインにあるため。UI-051, UI-058。4.117.0。利用者の判断）。本文の最後に `x` が出ている。**5 秒のうちに保存ダイアログまで出せず、先に再描画されて枚が閉じたら、手順 11 をやり直す**（4.120.0）
+  12. **手順 12 で、情報ウィンドウとエディタ選択ウィンドウを開くと PNG 保存の枚が閉じる。文字色の一覧を開くと PNG 保存の枚が閉じ、PNG 保存の枚を開くと文字色の一覧が閉じる**（開ける枚と一覧は 1 つだけ。UI-058。4.120.0）
+  13. **手順 13 で、MarkView が終了する**（拡大画面から開いた枚の間も、終了は受け付ける。UI-090。4.117.0）
 
 ## 41.25 要求一覧
 
