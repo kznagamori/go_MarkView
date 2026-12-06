@@ -20,6 +20,13 @@ import (
 // **ツリーのフィルター（TreeShowDiagrams / TreeShowImages）は往路も復路も同じ意味である**
 // （FR-037。IMP-303）。Go 側は UpdateConfig で受け取った値をすぐに App.cfg に写し、以後の
 // ReadDir とツリーの操作の検査がその値で絞る（IMP-134, IMP-196）。
+//
+// **v1.2.0 の追加要望の 6 つ（行番号・Front Matter の見せ方・PNG 保存の倍率と背景・ツリーの並び順。
+// UI-110。4.116.0）も、往路と復路で同じ意味である**（IMP-303）。テーマと違い「このウィンドウで選んだか」を
+// 区別しない——起動したときの値をそのまま送り返しても、config.SaveChanges は変えていない項目を書かない
+// （UI-115, IMP-151）。**行番号と Front Matter の見せ方は Go 側の変換を変えない**（目印と器は常に出す。
+// IMP-302）ため、Go 側は保存するだけである。並び順は ReadDir が App.cfg から読む（引数で受け取らない。
+// IMP-196）。
 type ConfigDTO struct {
 	Theme           string `json:"theme"` // "light" | "dark"（解決済み。FR-071）
 	OutlineVisible  bool   `json:"outlineVisible"`
@@ -29,6 +36,14 @@ type ConfigDTO struct {
 
 	TreeShowDiagrams bool `json:"treeShowDiagrams"` // ツリーのフィルター（FR-037）
 	TreeShowImages   bool `json:"treeShowImages"`
+
+	// v1.2.0 の追加要望（4.116.0）。
+	LineNumbers    bool   `json:"lineNumbers"`    // 行番号を出すか（FR-028）
+	FrontMatter    string `json:"frontMatter"`    // "hidden" | "table" | "source"（FR-029）
+	PNGScale       int    `json:"pngScale"`       // 図の PNG 保存の倍率 1〜4（FR-123）
+	PNGTransparent bool   `json:"pngTransparent"` // 図の PNG 保存の背景を透明にするか（FR-123）
+	TreeSortKey    string `json:"treeSortKey"`    // "name" | "created" | "modified"（FR-038）
+	TreeSortDesc   bool   `json:"treeSortDesc"`   // ツリーの並びを降順にするか（FR-038）
 }
 
 // ExtensionsDTO は開けるファイルの拡張子の並び（mdfile の定義。IMP-105, IMP-303）。
@@ -73,6 +88,13 @@ func newConfigDTO(cfg config.Config, theme string) ConfigDTO {
 
 		TreeShowDiagrams: cfg.TreeShowDiagrams,
 		TreeShowImages:   cfg.TreeShowImages,
+
+		LineNumbers:    cfg.LineNumbers,
+		FrontMatter:    cfg.FrontMatter,
+		PNGScale:       cfg.PNGScale,
+		PNGTransparent: cfg.PNGTransparent,
+		TreeSortKey:    cfg.TreeSortKey,
+		TreeSortDesc:   cfg.TreeSortDesc,
 	}
 }
 
