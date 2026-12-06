@@ -60,9 +60,12 @@ var ownClasses = []string{
 	// 画像ファイルの表示（IMP-128。4.75.0）。
 	"image-file",
 
-	// 生 HTML のブロックの前に置く行番号の目印（span。IMP-129。4.116.0）。行を包む line / cl は chroma の
-	// クラスとして通る（chroma.StandardTypes の Line / CodeLine）。
+	// 生 HTML のブロックの前に置く行番号の目印（span。IMP-129。4.116.0）と、Front Matter の器（div。IMP-125。
+	// 4.116.0）。行を包む line / cl は chroma のクラスとして通る（chroma.StandardTypes の Line / CodeLine）。
 	"line-mark",
+	"front-matter",
+	"front-matter-table",
+	"front-matter-source",
 
 	// **文字色のクラス（md-color-red など）は入れない**。サニタイズの後の走査だけが、
 	// 許可した style を書いた span に付ける（colorToClass。IMP-116）。
@@ -113,6 +116,12 @@ func Policy() *bluemonday.Policy {
 	// 行く図を処理系へ渡してしまう（MD-084, NFR-032）。
 	p.AllowAttrs("data-lang", "data-mermaid", "data-source",
 		"data-plantuml", "data-puml-error").OnElements("div")
+
+	// Front Matter の器（IMP-125。4.116.0）。種類は yaml / toml、読めないときの行は数か空文字。
+	// **hidden は許可しない**——表と原文を隠すのはフロントエンドであり（IMP-268）、許すと書き手が生 HTML で
+	// 本文の一部を隠せる（検索に当たるのに見えない文字を作れる。UT-209 のケース 45）。
+	p.AllowAttrs("data-format").Matching(regexp.MustCompile(`^(?:yaml|toml)$`)).OnElements("div")
+	p.AllowAttrs("data-error").Matching(regexp.MustCompile(`^[0-9]*$`)).OnElements("div")
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
 	// align 属性で出力させている（IMP-111）。
@@ -173,11 +182,11 @@ func Policy() *bluemonday.Policy {
 // （document.ParseRef も同じ形に揃える。UT-108 ケース 5）。
 //
 // 要素と種類の組み合わせを縛る（UT-209 のケース 31・32）: div はコードブロックと図
-// （code / mermaid / plantuml。v1.2.0 で code を足した）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印
-// （data-line）は 1 以上の行（IMP-129）。
+// （code / mermaid / plantuml。v1.2.0 で code を足した）と Front Matter の器（frontmatter。番号を持たない。
+// 4.116.0）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印（data-line）は 1 以上の行（IMP-129）。
 var (
 	editRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:(?:task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`)
-	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:code|mermaid|plantuml):[0-9]+$`)
+	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml):[0-9]+|frontmatter)$`)
 	textRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:text:[0-9]+$`)
 	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
 	lineRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:[1-9][0-9]*$`)

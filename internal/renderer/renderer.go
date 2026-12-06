@@ -162,7 +162,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// 前処理（Front Matter を本文から除く。IMP-111, IMP-125）。ずれの量は Locate と Visible が使う
 	// （IMP-121, IMP-123）。
 	original := source
-	source, shift, _ := preprocess(source)
+	source, shift, fm := preprocess(source)
 
 	// Context は変換ごとに作る。見出し一覧の受け渡しに使い、同時に走る
 	// 変換どうしが干渉しないようにしている（IMP-024, IMP-117）。
@@ -206,7 +206,13 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// 色の宣言 1 つだけでない span の style は、サニタイズの**前**に落とす
 	// （dropUncoloredStyles）。bluemonday は宣言ごとに絞って color だけを残すため。
 	// style は生 HTML からしか来ないので、生 HTML が無ければ省く。
+	//
+	// Front Matter の器（IMP-125）は構文木に入れず、goldmark の出力の前に置いてから、まとめてサニタイズに通す
+	// （迂回経路を作らない。AR-031）。鍵が空なら器は無い。
 	converted := buf.Bytes()
+	if container := renderFrontMatter(fm, refKey); container != nil {
+		converted = append(container, converted...)
+	}
 	if hasRawHTML {
 		converted = dropUncoloredStyles(converted)
 	}

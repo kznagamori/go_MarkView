@@ -1,8 +1,19 @@
 package renderer
 
-import "bytes"
+import (
+	"bytes"
+	"fmt"
 
-// 本ファイルは Front Matter（MD-073）の区間を決める前処理を持つ（IMP-111, IMP-121, IMP-125。4.116.0。BUG-042）。
+	"github.com/alecthomas/chroma/v2"
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
+	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v2/styles"
+
+	"github.com/kznagamori/go_MarkView/internal/applog"
+)
+
+// 本ファイルは Front Matter（MD-073）の区間を決める前処理（IMP-111, IMP-121, IMP-125。4.116.0。BUG-042）と、
+// 器と原文の組み立て（renderFrontMatter。IMP-125）を持つ。表は frontmatteryaml.go / frontmattertoml.go。
 
 // Front Matter の区切り（MD-073, IMP-125）。
 const (
@@ -75,4 +86,98 @@ func cutFrontMatter(source []byte, fence, format string) (fm *frontMatter, rest 
 // YAML と TOML の見分けを 1 つの判定にし、片方だけの誤りを起こさない（UT-211 のケース 15）。
 func isFence(line []byte, fence string) bool {
 	return string(bytes.TrimRight(line, " \t")) == fence
+}
+
+// renderFrontMatter は Front Matter の器の HTML を返す（サニタイズの前。IMP-125）。fm が nil か、鍵が空なら
+// 空（鍵が空なのはテストだけ。目印と同じ。IMP-120）。
+//
+// **Go は表と原文の両方を出し、フロントエンドが hidden で 1 つだけ見せる**（IMP-268）。Go の出力には hidden を
+// 付けない（サニタイズが許さない。IMP-116）。器は構文木に入れず、Render が goldmark の出力の前に置いてから
+// まとめてサニタイズに通す（迂回経路を作らない。AR-031。構文木の子の並びを変えず、walkRefs・Locate・Visible に
+// 影響しない）。表は GFM の表ではないため table / cell の目印を付けない（FR-029）。
+//
+//   - 器: data-ref="<鍵>:frontmatter"・data-format（yaml / toml）・data-line="<鍵>:1"（開きの区切りの行。IMP-129）
+//   - 読めないとき（上限を超えたときを含む）: 器に data-error="<行>"（分からなければ空文字）を付け、表を出さない。
+//     **理由の文言は Go が書かない**（フロントエンドが strings.js から作る。IMP-268, IMP-290）
+//   - 中身が無いとき: 表を出さない（data-error も付けない）。原文は書かれたとおり
+//   - 原文: Text を chroma で色付けする（各行が span.line。行番号に使う）。**div.code-block で包まない**
+//     （コピー・編集のボタンとコードブロックの目印の対象にしない。FR-060, UI-057）
+//
+// **組み立ての中で起きたパニックは、ここで recover し、読めないとして器を出す**（Front Matter が壊れている
+// だけで本文まで状態画面にしない。FR-111）。
+func renderFrontMatter(fm *frontMatter, refKey string) []byte {
+	if fm == nil || refKey == "" {
+		return nil
+	}
+
+	table, err := frontMatterTable(fm, refKey)
+
+	var b bytes.Buffer
+	fmt.Fprintf(&b, `<div class="front-matter" data-ref="%s:frontmatter" data-format="%s" data-line="%s:1"`, refKey, fm.Format, refKey)
+	if fe, ok := err.(*fmError); ok {
+		fmt.Fprintf(&b, ` data-error="%s"`, fe.line)
+	}
+	b.WriteString(">")
+	if err == nil && table != nil {
+		b.WriteString(`<div class="front-matter-table">`)
+		b.Write(table)
+		b.WriteString("</div>")
+	}
+	b.WriteString(`<div class="front-matter-source">`)
+	b.Write(highlightFrontMatter(fm))
+	b.WriteString("</div></div>\n")
+	return b.Bytes()
+}
+
+// frontMatterTable は表を組み立てる。パニックは読めないとして返す（FR-111）。
+func frontMatterTable(fm *frontMatter, refKey string) (table []byte, err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.frontMatterTable", v)
+			table, err = nil, &fmError{}
+		}
+	}()
+	if fm.Format == "toml" {
+		return tomlTable(fm.Body, refKey)
+	}
+	return yamlTable(fm.Body, refKey)
+}
+
+// highlightFrontMatter は原文（区切りの行を含む）を chroma の yaml / toml の字句解析器で色付けする（IMP-125）。
+// IMP-114 と同じくクラスで色を付け（WithClasses(true)。style を出さない）、行番号を付けない。各行は chroma が
+// span.line / span.cl で包む。
+//
+// **色付けの中で起きたパニックも、ここで recover する**（IMP-125。4.123.0。P40 の独立したレビュー）——Front Matter の
+// 組み立ての中のパニックで本文まで状態画面にしない（FR-111）。パニックしたときと字句解析に失敗したときは
+// （どちらも起きない見込み）、同じ形で色を付けずに書く（writeTextLines。IMP-115 の行の包み）。
+func highlightFrontMatter(fm *frontMatter) (out []byte) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.highlightFrontMatter", v)
+			out = plainFrontMatter(fm)
+		}
+	}()
+
+	lexer := lexers.Get(fm.Format)
+	if lexer == nil {
+		lexer = lexers.Fallback
+	}
+	var b bytes.Buffer
+	it, err := chroma.Coalesce(lexer).Tokenise(nil, string(fm.Text))
+	if err == nil {
+		f := chromahtml.New(chromahtml.WithClasses(true), chromahtml.WithLineNumbers(false))
+		if err = f.Format(&b, styles.Fallback, it); err == nil {
+			return b.Bytes()
+		}
+	}
+	return plainFrontMatter(fm)
+}
+
+// plainFrontMatter は原文を色を付けずに、chroma と同じ形（pre.chroma の中の span.line > span.cl）で書く。
+func plainFrontMatter(fm *frontMatter) []byte {
+	var b bytes.Buffer
+	b.WriteString(`<pre class="chroma"><code>`)
+	writeTextLines(&b, fm.Text)
+	b.WriteString("</code></pre>")
+	return b.Bytes()
 }
