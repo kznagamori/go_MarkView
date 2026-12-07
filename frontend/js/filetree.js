@@ -21,7 +21,8 @@ let openFile = null;
 
 // ツリーを組み直す世代（IMP-271。4.116.0）。reloadTreeKeepingState は ReadDir の応答が届いた時点で自分の番号が
 // 今のものでなければ捨てる——フィルターと並べ替え（IMP-272）を続けて切り替えたとき、古い応答で組み直さない。
-// loadTreeRoot も進める（ツリールートを読み直した後に、前のルートの読み直しで組み直さない）。
+// loadTreeRoot も進め、自分の応答も同じく確かめる（ツリールートを読み直した後に前のルートの読み直しで組み直さない・
+// 読み直しの後に自分の古い応答で行を二重に足さない）。
 let generation = 0;
 
 // 読み直しの途中で控えた展開の状態とスクロール位置（{ opened, top }）。**読み直しの途中で次の読み直しが始まったら、
@@ -52,7 +53,7 @@ export async function loadTreeRoot(root) {
   const label = $("tree-root-name");
   const list = $("tree");
 
-  generation += 1;
+  const mine = ++generation;
   kept = null;
   clear(list);
 
@@ -68,6 +69,9 @@ export async function loadTreeRoot(root) {
 
   // 空文字を渡すとツリールートを読む（IMP-310）。ここでパスを組み立てない。
   const { nodes, error } = await api.readDir("");
+  // **届いた時点で次の読み込み・読み直しが始まっていれば捨てる**（IMP-271 の世代。並べ替え・フィルターの読み直しの
+  // 応答が先に届いて組み直した後に、この古い応答で行を二重に足さない。4.126.0）
+  if (mine !== generation) return;
   if (error) {
     notifyError(error);
     return;
