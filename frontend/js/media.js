@@ -41,13 +41,13 @@ const brokenImages = new Set();
 // 縮小表示中の判定のやり直しを 1 フレームにまとめる（NFR-012）。
 let frameRequest = 0;
 
-const NO_DEPS = { onExpand() {}, onTargetSettled() {}, onImagesNumbered() {}, onAllDiagramsSettled() {} };
+const NO_DEPS = { onExpand() {}, onTargetSettled() {}, onImagesNumbered() {}, onAllDiagramsSettled() {}, onSavePng() {} };
 let deps = NO_DEPS;
 
 // initMedia は依存を受け取り、縮小表示中の判定をやり直す契機を配線する（IMP-211, IMP-228）。
 //
-// deps: { onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled }（IMP-253 の同名。onExpand は
-// openExpand）。**描画スモークは呼ばない**——その場合も、ほかの関数は何もしない依存で動く。
+// deps: { onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng }（前の 4 つは IMP-253 の同名。
+// onSavePng(key, block, button) は IMP-254 の togglePngPanel へ。4.116.0）。**描画スモークは呼ばない**。
 export function initMedia(given) {
   deps = Object.assign({}, NO_DEPS, given);
 
@@ -124,7 +124,7 @@ export function onDiagramSettled(block) {
     // できる。IMP-264。4.76.0）——原寸表示と拡大画面のボタンだけを外し、器が空になったら器も外す
     const stale = block.querySelector(":scope > .media-actions");
     if (stale) {
-      for (const button of stale.querySelectorAll(".media-btn-actual, .media-btn-expand")) button.remove();
+      for (const button of stale.querySelectorAll(".media-btn-png, .media-btn-actual, .media-btn-expand")) button.remove();
       if (stale.children.length === 0) stale.remove();
     }
     entries.delete(key);
@@ -286,6 +286,10 @@ const handlers = {
   onExpand: (key, button) => {
     const entry = liveEntry(key);
     if (entry) deps.onExpand(entry.target, key, button);
+  },
+  onSavePng: (key, button) => {
+    const entry = liveEntry(key);
+    if (entry) deps.onSavePng(key, entry.frame.closest(".code-block"), button);
   },
 };
 

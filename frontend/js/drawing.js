@@ -47,6 +47,9 @@ export function isCurrentDrawing(gen) {
 export function holdHeight(block) {
   block.style.setProperty("--diagram-height", `${block.getBoundingClientRect().height}px`);
   block.classList.add("is-redrawing");
+  // 描き直しの間は PNG 保存のボタンを押せなくする（描画を待っている図は対象にしない。FR-123, IMP-228。4.116.0）。
+  // 外すのは描けたとき（mediabuttons.js の diagramButtons）
+  for (const button of block.querySelectorAll(".media-btn-png")) button.setAttribute("aria-disabled", "true");
 }
 
 // releaseHeight は holdHeight を解く。**図の知らせ（media.js の onDiagramSettled）より前に呼ぶ**——原寸表示の

@@ -14,6 +14,7 @@ import { S } from "./strings.js";
 import { $ } from "./util.js";
 import { isExpandOpen } from "./expand.js";
 import { hasAction, restoreRange, runAction } from "./menuactions.js";
+import { registerSheet, willOpen } from "./sheets.js";
 import { buildItems, colorItems, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn, setEnabled } from "./menuparts.js";
 
 // PLACES は場所の判定（IMP-249 の表）。**上から順に見て、最初に当たったものを採る**——入力欄は本文ペインの
@@ -22,7 +23,7 @@ import { buildItems, colorItems, keyboardPoint, linkTargetOf, placeAt, placeBelo
 const PLACES = [
   { selector: "input.search-input, input.cell-editor, textarea.code-editor", kind: "input" },
   { selector: ".about-licenses", kind: "licenses" },
-  { selector: "#searchbar, #viewer button, #treefilter", kind: null },
+  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel", kind: null },
   { selector: "#viewer", kind: "viewer" },
   // ファイルツリーの項目とツリールートの名前の行（FR-036。4.75.0）。項目と実行は treemenu.js（deps.treeMenu）
   { selector: "#tree .tree-item, #tree-root-name", kind: "tree" },
@@ -65,6 +66,8 @@ export function initContextMenu(given) {
   deps = { ...NO_DEPS, ...given };
 
   document.addEventListener("contextmenu", onContextMenu);
+  // 図の保存の枚を開くときは、開いているメニュー（文字色の一覧を含む）を閉じる（後から開いた方を残す。IMP-254）
+  registerSheet("menu", () => closeContextMenu());
 
   // メニューの外の pointerdown で閉じる。**キャプチャで拾う**——本文や情報ダイアログのリスナより先に閉じる。
   window.addEventListener("pointerdown", onPointerDown, true);
@@ -137,6 +140,7 @@ export function openColorList(button) {
   closeContextMenu();
   if (isExpandOpen()) return;
 
+  willOpen("menu"); // 図の保存の枚を閉じてから、開く前のフォーカスを控える（IMP-249, IMP-254）
   const active = document.activeElement;
   const selection = getSelection();
   const current = { kind: "colors", place: button, start: 0, end: 0, pasteText: "", link: null, sub: null };
@@ -220,6 +224,7 @@ function onContextMenu(event) {
 }
 
 function open(kind, place, target, event, fromKeyboard) {
+  willOpen("menu"); // 図の保存の枚を先に閉じる（逆だと、隠した枚の中を戻す先に控える。IMP-249, IMP-254）
   const active = document.activeElement;
   const current = { kind, place, start: 0, end: 0, pasteText: "", sub: null };
   current.focus = active instanceof HTMLElement && active !== document.body ? active : null;

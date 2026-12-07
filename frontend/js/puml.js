@@ -1,6 +1,6 @@
 // puml.js — PlantUML の遅延ロードと描画（FR-024, MD-083, MD-084, NFR-013, IMP-230, IMP-233）。
 //
-// **呼び出し側は lazy.js を通す**（lazy.js が ensurePlantUML / drawPlantUML / redrawPlantUML を
+// **呼び出し側は lazy.js を通す**（lazy.js が ensurePlantUML / drawPlantUML / redrawPlantUML / renderPlantUMLImage を
 // 再 export する。IMP-230 の export の置き場所）。lazy.js が 400 行の目安を超えたため分けた（IMP-011）。
 //
 // PlantUML は Mermaid に似ているが、**同じやり方では書けない**（IMP-233）。
@@ -41,6 +41,9 @@ const PLANTUML_TIMEOUT_MS = 10000;
 // 早合点しないためである。
 const PLANTUML_SETTLE_MS = 400;
 
+// 描かせている器が文書から外れたかを見る間隔（waitForPlantUML の "gone"。4.126.0）。
+const PLANTUML_GONE_CHECK_MS = 100;
+
 // 描く図の大きさの上限（px。幅と高さのそれぞれ。MD-083, IMP-233）。**render() に必ず明示して渡す。**
 //
 // 上限は処理系が持つ。1.2026.7 までは 4096 px の固定で、この指定は無視される。**1.2026.8 から既定が
@@ -55,6 +58,14 @@ const PLANTUML_MAX_SVG_SIZE = 100000;
 
 // plantuml.js の名前空間。ensurePlantUML が成功したときだけ入る。
 let plantuml = null;
+
+// 処理系に描かせる順番待ち（IMP-233 の逐次）。本文の図 1 枚と、図の PNG 保存のための描き直し（4.116.0）を重ねない。
+let turns = Promise.resolve();
+function inTurn(fn) {
+  const run = turns.then(fn);
+  turns = run.catch(() => {});
+  return run;
+}
 
 // ensurePlantUML は未読込なら viz-global.js -> plantuml.js の順で読む（IMP-230）。
 //
@@ -129,8 +140,30 @@ export async function drawPlantUML(root, gen = startDrawing()) {
   for (const pre of targets) {
     // **世代が変われば残りを描かない**（IMP-230）。
     if (!isCurrentDrawing(gen)) return;
-    await drawOnePlantUML(pre, gen);
+    await inTurn(() => drawOnePlantUML(pre, gen));
   }
+}
+
+// renderPlantUMLImage は図の PNG 保存のための描き直し（FR-123, IMP-233, IMP-255。4.116.0）。**#app の外に hidden の器を
+// 置いて** { dark, maxSvgSize } で描かせ、1 の完了の検知で得た svg の要素を返して器を外す。本文の図 1 枚の描画が
+// 終わってから描く（逐次）。onDiagramSettled / syncHits を呼ばず、描画の世代を進めない。SVG 以外が入ったら例外
+// （呼び出し側は png-create）。取り込み指令の検査は Go が済ませている（鍵の合うブロックの ownSource だけを渡される）。
+export async function renderPlantUMLImage(source, dark) {
+  if (!(await ensurePlantUML())) throw new Error("PlantUML is not available.");
+  return inTurn(async () => {
+    const holder = document.createElement("div");
+    holder.id = nextDiagramId("plantuml");
+    holder.hidden = true;
+    document.body.appendChild(holder);
+    try {
+      const waiting = waitForPlantUML(holder);
+      plantuml.render(source.split("\n"), holder.id, { dark, maxSvgSize: PLANTUML_MAX_SVG_SIZE });
+      if ((await waiting) !== "svg") throw new Error("PlantUML did not return an SVG.");
+      return holder.querySelector("svg");
+    } finally {
+      holder.remove();
+    }
+  });
 }
 
 // redrawPlantUML はテーマ切り替え後に引き直す（IMP-243, FR-070）。
@@ -167,6 +200,10 @@ export async function redrawPlantUML(root, gen = startDrawing()) {
 // **render() は Promise を返さない**（IMP-233 の 1）。await しても即座に戻り、
 // SVG はあとから対象要素へ書き込まれる。
 async function drawOnePlantUML(pre, gen) {
+  // **順番が来た時点で世代が変わっているか、原文が本文から外れていれば描かない**（順番待ちの間に文書の切り替え・
+  // 再描画・テーマの切り替えが起きた。IMP-230。描かせても書く先が無い）
+  if (!isCurrentDrawing(gen) || !pre.isConnected) return;
+
   const block = pre.closest(".code-block");
 
   // **文書を切り替えても衝突しない値にする**（IMP-233 の 2）。
@@ -223,6 +260,8 @@ async function drawOnePlantUML(pre, gen) {
     holder.remove();
     return;
   }
+  // 器だけが外された（描き直しが描きかけの器を外した）。描けなかったのではないので、理由を書かない
+  if (outcome === "gone") return;
 
   if (outcome === "svg") {
     // **構文エラーは失敗ではない**（FR-024, DSP-272）。PlantUML が行番号付きの
@@ -266,10 +305,15 @@ function settleDiagram(block) {
 //   "svg"      図が得られた
 //   "other"    処理系が何か書いたが SVG ではない（未対応の図種別など）
 //   "timeout"  何も起きなかった（資産の不調）
+//   "gone"     器が文書から外れた（描いている途中の文書の切り替え・描き直しが描きかけの器を外した）
+//
+// **器が外れたら打ち切りを待たずに終える**（IMP-233。4.126.0）。plantuml.js は描き終えて出力先を getElementById で探し、
+// 無ければ何も書かない——外れた器は打ち切り（10 秒）まで順番待ちの後ろの図を止めていた（P43 の独立したレビュー）。
 function waitForPlantUML(holder) {
   return new Promise((resolve) => {
     let deadline = null;
     let settle = null;
+    let watch = null;
 
     const observer = new MutationObserver(() => {
       if (holder.querySelector("svg")) {
@@ -289,11 +333,16 @@ function waitForPlantUML(holder) {
       observer.disconnect();
       clearTimeout(deadline);
       clearTimeout(settle);
+      clearInterval(watch);
       resolve(outcome);
     }
 
     // 何も起きないまま尽きた場合。資産の不調やタイムアウトに当たる（DSP-272）。
     deadline = setTimeout(() => done("timeout"), PLANTUML_TIMEOUT_MS);
+    // 器が外れたか（MutationObserver は器そのものが外れたことを知らせない）
+    watch = setInterval(() => {
+      if (!holder.isConnected) done("gone");
+    }, PLANTUML_GONE_CHECK_MS);
 
     observer.observe(holder, { childList: true, subtree: true });
   });

@@ -19,6 +19,16 @@ import { $, clear, baseName } from "./util.js";
 
 let openFile = null;
 
+// ツリーを組み直す世代（IMP-271。4.116.0）。reloadTreeKeepingState は ReadDir の応答が届いた時点で自分の番号が
+// 今のものでなければ捨てる——フィルターと並べ替え（IMP-272）を続けて切り替えたとき、古い応答で組み直さない。
+// loadTreeRoot も進める（ツリールートを読み直した後に、前のルートの読み直しで組み直さない）。
+let generation = 0;
+
+// 読み直しの途中で控えた展開の状態とスクロール位置（{ opened, top }）。**読み直しの途中で次の読み直しが始まったら、
+// 最初に控えたものを引き継ぐ**——途中のツリーは組み直しの最中で、展開し直す前のディレクトリが閉じて見える。
+// 読み直しを終えたとき・ツリールートを読み直したときに消す。
+let kept = null;
+
 // initFileTree はツリーを初期化する（IMP-211）。
 //
 // クリックもキーも #tree の 1 か所で受ける。ノードごとに購読すると、展開の
@@ -42,6 +52,8 @@ export async function loadTreeRoot(root) {
   const label = $("tree-root-name");
   const list = $("tree");
 
+  generation += 1;
+  kept = null;
   clear(list);
 
   if (!root) {
@@ -67,20 +79,27 @@ export async function loadTreeRoot(root) {
 }
 
 // reloadTreeKeepingState は、展開の状態・強調・スクロール位置を保ってツリーを読み直す（FR-037 のフィルターの
-// 切り替え。FR-035 の 5 番目の契機。IMP-271）。
+// 切り替え・FR-038 の並べ替え。FR-035 の 5・6 番目の契機。IMP-271, IMP-272）。
 //
 // **loadTreeRoot と違い、表示中の文書までの経路を開き直さない**——利用者が畳んだ経路は畳んだまま（ほかの契機の
 // 読み直しとの違い。FR-037）。展開していたディレクトリを上から順に展開し直し、**隠した種類だけを含む
 // ディレクトリは一覧から無くなるため、展開し直さない。** 強調は state.doc ?? state.target から付け直す
 // （表示中のファイルの種類を隠したら、強調する行は無くなる）。**読み終えてから入れ替える**（空の一覧を挟まない）。
+// **応答が届いた時点で世代が進んでいれば捨てる**（続けて切り替えたとき、古い応答で組み直さない。4.116.0）。
 export async function reloadTreeKeepingState() {
+  const mine = ++generation;
   const list = $("tree");
   const body = list.closest(".pane-body");
-  const top = body ? body.scrollTop : 0;
-  const opened = [...list.querySelectorAll('li[data-path][aria-expanded="true"]')].map((item) => item.dataset.path);
+  if (!kept) {
+    const opened = [...list.querySelectorAll('li[data-path][aria-expanded="true"]')].map((item) => item.dataset.path);
+    kept = { opened, top: body ? body.scrollTop : 0 };
+  }
+  const { opened, top } = kept;
 
   const { nodes, error } = await api.readDir("");
+  if (mine !== generation) return;
   if (error) {
+    kept = null;
     notifyError(error);
     return;
   }
@@ -90,8 +109,10 @@ export async function reloadTreeKeepingState() {
   for (const path of opened) {
     const item = list.querySelector(`li[data-path="${CSS.escape(path)}"]`);
     if (item && item.getAttribute("aria-expanded") !== "true") await expand(item);
+    if (mine !== generation) return;
   }
 
+  kept = null;
   markSelected();
   refreshFocusTarget();
   if (body) body.scrollTop = top;

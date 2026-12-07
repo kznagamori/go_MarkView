@@ -196,6 +196,28 @@ export function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// formatMinute は Unix ミリ秒を、ローカルの時刻の `YYYY-MM-DD HH:mm` にする（ツリーの項目の日時。UI-034, IMP-247）。
+//
+// **Intl とロケールに頼らない**（NFR-062）——Date の getFullYear などで組み立てる。書式であり文言ではないため、
+// strings.js には置かない（formatSize と同じ扱い）。
+export function formatMinute(ms) {
+  const d = new Date(ms);
+  const two = (n) => String(n).padStart(2, "0");
+
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+// placeUnder はツリーの枚（フィルター・並べ替え）を開いたボタンの下に置く（DSP-115, DSP-116, IMP-271, IMP-272）。
+//
+// ボタンの下 4px に、**枚の右端をボタンの右端にそろえて**置く。左端がウィンドウの左端から 8px より左へ出るなら
+// 8px に寄せる（ペインの右へはみ出す）。幅は CSS が決める（320px。狭いウィンドウでは幅 − 16px）。枚は
+// position: fixed であり、ツリーと一緒にスクロールしない。
+export function placeUnder(sheet, button) {
+  const rect = button.getBoundingClientRect();
+  sheet.style.left = `${Math.max(8, rect.right - sheet.offsetWidth)}px`;
+  sheet.style.top = `${rect.bottom + 4}px`;
+}
+
 // formatBuildTime は RFC 3339（UTC）のビルド日時を表示形へ直す（DSP-171）。
 //
 //	2026-08-30T12:00:00Z  ->  2026-08-30 12:00:00 UTC

@@ -24,8 +24,18 @@ import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 
-export { ensurePlantUML, drawPlantUML, redrawPlantUML } from "./puml.js";
+export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
 export { startDrawing } from "./drawing.js";
+
+// Mermaid の「initialize と render の組」の順番待ち（IMP-231。4.116.0）。**mermaid.initialize はページ全体の設定**であり、
+// 本文の描画・テーマの描き直しと、図の PNG 保存のための描き直し（保存の色で initialize し直す）の間に別の描画が
+// 挟まると、本文の図が保存の色で描かれる。約束の鎖で 1 つずつ行う。
+let mermaidTurns = Promise.resolve();
+function inMermaidTurn(fn) {
+  const run = mermaidTurns.then(fn);
+  mermaidTurns = run.catch(() => {});
+  return run;
+}
 
 const MERMAID_JS = "vendor/mermaid/mermaid.min.js";
 const KATEX_JS = "vendor/katex/katex.min.js";
@@ -59,7 +69,33 @@ export async function ensureMermaid() {
     await loadScript(MERMAID_JS);
     state.lazy.mermaid = true;
   }
+  initMermaid(state.theme);
+}
 
+// renderMermaidImage は図の PNG 保存のための描き直し（FR-123, IMP-231, IMP-255。4.116.0）。保存の色（theme: light /
+// dark）で initialize し直して描き、**SVG の文字列を返したうえで表示中のテーマの設定へ戻す**。本文には入れず、
+// onDiagramSettled / syncHits / onAllDiagramsSettled を呼ばず、描画の世代を進めない（本文の描画ではない）。
+// 呼ぶのは色が表示中のテーマと違うときだけ（IMP-255）。描けなければ例外（呼び出し側は png-create）。
+export async function renderMermaidImage(source, theme) {
+  if (!state.lazy.mermaid) {
+    await loadScript(MERMAID_JS);
+    state.lazy.mermaid = true;
+  }
+  return inMermaidTurn(async () => {
+    const id = nextDiagramId("mermaid");
+    initMermaid(theme);
+    try {
+      return (await window.mermaid.render(id, source)).svg;
+    } finally {
+      initMermaid(state.theme);
+      const leftover = document.getElementById(`d${id}`);
+      if (leftover) leftover.remove();
+    }
+  });
+}
+
+// initMermaid は Mermaid をテーマ（light / dark）に合わせて初期化する。設定の残りは本文と保存で同じにする（IMP-231）。
+function initMermaid(theme) {
   // securityLevel は strict 固定（MD-081）。図の定義からスクリプトや
   // クリックハンドラが実行されないようにする。
   //
@@ -76,7 +112,7 @@ export async function ensureMermaid() {
   window.mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    theme: state.theme === "dark" ? "dark" : "default",
+    theme: theme === "dark" ? "dark" : "default",
     look: "classic",
     dompurifyConfig: { SANITIZE_NAMED_PROPS: true },
   });
@@ -108,7 +144,7 @@ export async function drawMermaid(root, gen = startDrawing()) {
   if (targets.length === 0) return;
 
   try {
-    await ensureMermaid();
+    await inMermaidTurn(ensureMermaid);
   } catch (error) {
     if (!isCurrentDrawing(gen)) return;
     // 読み込めなければソースをコードブロックのまま残す（FR-023）。**図を 1 つも描かない場合も、
@@ -195,8 +231,8 @@ async function drawOne(pre, gen) {
   const id = nextDiagramId("mermaid");
 
   try {
-    // 呼び出し元が鍵の合うブロックに絞っているため、ownSource は文字列を返す。
-    const { svg, bindFunctions } = await window.mermaid.render(id, ownSource(block) ?? "");
+    // 呼び出し元が鍵の合うブロックに絞っているため、ownSource は文字列を返す。保存のための描き直しと重ねない
+    const { svg, bindFunctions } = await inMermaidTurn(() => window.mermaid.render(id, ownSource(block) ?? ""));
 
     // **描いている間に世代が変わっていれば、DOM へ反映しない**（IMP-230）。
     if (!isCurrentDrawing(gen)) return;

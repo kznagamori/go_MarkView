@@ -22,7 +22,7 @@ const [MIN_SCALE, MAX_SCALE, STEP, PAN, KEEP, WHEEL_MS] = [0.1, 10, 1.25, 40, 48
 // 方向キーはスクロールと同じ向きに見える範囲を動かす（→ で右側が見える。中身は左へ動く）。
 const ARROWS = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] };
 
-let deps = { focusViewer() {} };
+let deps = { focusViewer() {}, onSavePng() {}, isPngPanelFromExpand: () => false, onClosing() {} };
 let parts = null;
 
 // view は開いている間の状態。閉じていれば null。
@@ -36,19 +36,27 @@ let drag = null;
 let dragFrame = 0;
 let stageSize = { width: 0, height: 0 };
 
-// initExpand は操作バーと舞台を組み立てて配線する（IMP-211, IMP-253）。deps: { focusViewer }。
+// initExpand は操作バーと舞台を組み立てて配線する（IMP-211, IMP-253）。deps: { focusViewer, onSavePng(key, target,
+// button), isPngPanelFromExpand(), onClosing() }（後の 3 つは 4.116.0。IMP-254 へは main.js がつなぐ）。
 export function initExpand(given) {
-  deps = Object.assign({ focusViewer() {} }, given);
+  deps = Object.assign({}, deps, given);
 
   const root = $("expand-view");
   root.setAttribute("aria-label", S.expandTitle);
 
+  // **拡大画面から開いた保存の枚を開いている間は、PNG 保存以外のボタンを働かせない**（UI-058, UI-104）
+  const unlessPanel = (fn) => () => {
+    if (!deps.isPngPanelFromExpand()) fn();
+  };
   const actions = {
-    fit: () => applyFit(),
-    actual: () => zoomAtCenter(1),
-    zoomOut: () => zoomAtCenter(view.scale / STEP),
-    zoomIn: () => zoomAtCenter(view.scale * STEP),
-    close: () => closeExpand(),
+    fit: unlessPanel(() => applyFit()),
+    actual: unlessPanel(() => zoomAtCenter(1)),
+    zoomOut: unlessPanel(() => zoomAtCenter(view.scale / STEP)),
+    zoomIn: unlessPanel(() => zoomAtCenter(view.scale * STEP)),
+    save: () => {
+      if (!parts.save.hidden) deps.onSavePng(view.key, view.target, parts.save);
+    },
+    close: unlessPanel(() => closeExpand()),
   };
   parts = Object.assign({ root, stage: document.createElement("div"), content: document.createElement("div") }, buildBar(actions, isExpandOpen));
   parts.stage.className = "expand-stage";
@@ -57,6 +65,11 @@ export function initExpand(given) {
   root.append(parts.bar, parts.stage);
 
   root.addEventListener("keydown", trapTab);
+  // 枚の間は、働かない操作バーのボタンを押してもフォーカスを移さない（Tab は枚の中を巡る。UI-104。4.126.0）。PNG 保存の
+  // ボタンは枚を閉じる入口なので止めない
+  parts.bar.addEventListener("mousedown", (event) => {
+    if (deps.isPngPanelFromExpand() && !parts.save.contains(event.target)) event.preventDefault();
+  });
   parts.stage.addEventListener("wheel", onWheel, { passive: false });
   parts.stage.addEventListener("pointerdown", onPointerDown);
   parts.stage.addEventListener("pointermove", onPointerMove);
@@ -76,6 +89,8 @@ export function openExpand(target, key, opener) {
 
   // 画像ファイルの画像なら、画像の範囲に市松模様を敷く（FR-027, DSP-129, DSP-173）。判断は DocumentDTO.kind で行う
   parts.root.classList.toggle("is-image-file", state.doc !== null && state.doc.kind === "image");
+  // PNG 保存のボタンは図のときだけ（鍵で決める。UI-104, DSP-173。4.116.0）
+  parts.save.hidden = !/^(mermaid|plantuml):/.test(key);
   parts.root.hidden = false;
   // ステータス領域は覆わないが、操作も受け付けない。表示の更新は止まらない（UI-104）
   $("statusbar").toggleAttribute("inert", true);
@@ -89,6 +104,8 @@ export function openExpand(target, key, opener) {
 export function closeExpand() {
   if (!view) return false;
 
+  // 先に拡大画面から開いた保存の枚を閉じる（保存の途中でも閉じ、保存は続ける。UI-058, IMP-254。4.116.0）
+  deps.onClosing();
   const { key, opener } = view;
   restoreTarget(true);
   hide();
@@ -113,14 +130,18 @@ export function isExpandOpen() {
 export function handleExpandKey(event) {
   if (!view) return false;
 
+  // **拡大画面から開いた保存の枚の間は S（枚を閉じる）だけを扱う**（方向キーは枚のラジオボタンの既定の動作に
+  // 任せる。UI-058, UI-104, IMP-253。4.116.0）。図でなければ S は何もしない
   const combo = comboOf(event);
+  const id = commandOf(combo);
+  if (deps.isPngPanelFromExpand() && id !== "save") return false;
+  if (id === "save" && parts.save.hidden) return false;
   if (Object.prototype.hasOwnProperty.call(ARROWS, combo)) {
     const [dx, dy] = ARROWS[combo];
     moveTo(view.x + dx, view.y + dy);
     return true;
   }
 
-  const id = commandOf(combo);
   if (!id) return false;
 
   parts[id].click();
@@ -278,7 +299,7 @@ function render() {
 // onWheel は 1 回のホイールを 1 段とし、カーソルの位置を中心に拡大・縮小する（UI-104）。Ctrl の有無を問わない。
 function onWheel(event) {
   event.preventDefault();
-  if (!view || event.deltaY === 0 || event.timeStamp - lastWheel < WHEEL_MS) return;
+  if (!view || deps.isPngPanelFromExpand() || event.deltaY === 0 || event.timeStamp - lastWheel < WHEEL_MS) return;
 
   lastWheel = event.timeStamp;
   const rect = parts.stage.getBoundingClientRect();
@@ -287,7 +308,7 @@ function onWheel(event) {
 
 // ドラッグは主ボタンで始め、pointermove を 1 フレームにまとめて位置を変える（NFR-012）。選択を始めない。
 function onPointerDown(event) {
-  if (!view || event.button !== 0) return;
+  if (!view || event.button !== 0 || deps.isPngPanelFromExpand()) return;
 
   event.preventDefault();
   try {
@@ -335,11 +356,12 @@ function measureStage() {
   stageSize = { width: rect.width, height: rect.height };
 }
 
-// trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。
+// trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。**保存の枚（#pngpanel）の中からのキーは
+// 扱わない**（枚が自分の中で巡らせる。IMP-254）。隠したボタン（画像のときの PNG 保存）は巡らない。
 function trapTab(event) {
-  if (event.key !== "Tab") return;
+  if (event.key !== "Tab" || $("pngpanel").contains(event.target)) return;
 
-  const buttons = [...parts.bar.querySelectorAll("button")];
+  const buttons = [...parts.bar.querySelectorAll("button:not([hidden])")];
   const index = buttons.indexOf(document.activeElement);
   const next = event.shiftKey ? index - 1 : index + 1;
   event.preventDefault();

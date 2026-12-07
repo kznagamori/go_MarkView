@@ -4,20 +4,18 @@
 // **拡張子をこのモジュールにも strings.js にも書かない**——Go の ExtensionsDTO（mdfile の定義。IMP-303）から
 // 組み立てる（FR-037 の「2 か所に書かない」）。
 //
-// **Esc はここで扱わない**（IMP-244 の振り分けの (4)。2 か所に書くと順序が入れ替わる）。**外のクリックでは
+// **Esc はここで扱わない**（IMP-244 の振り分けの (5)。2 か所に書くと順序が入れ替わる）。**外のクリックでは
 // 閉じない**（UI-033）。モーダルではないため、Tab も閉じ込めない。自動で閉じる入口（ファイルツリーのペインを
-// 隠す・拡大画面・情報ウィンドウ・エディタ選択ウィンドウ）は main.js が closeTreeFilter(false) を呼ぶ。
+// 隠す・拡大画面・情報ウィンドウ・エディタ選択ウィンドウ）は sheets.js の closeSheets を、並べ替えの枚と図の保存の
+// 枚を開く側は willOpen を呼ぶ（同時に開かない。後から開いた方を残す。IMP-254。4.116.0）。
 //
 // **filetree.js を import する（読み直し）。filetree.js / main.js / panes.js はこのモジュールを import しない。**
 
 import { reloadTreeKeepingState } from "./filetree.js";
+import { registerSheet, willOpen } from "./sheets.js";
 import { state, saveConfig } from "./state.js";
 import { S } from "./strings.js";
-import { $, icon } from "./util.js";
-
-// ボタンと枚の間、枚の左端とウィンドウの左端の最小の間（DSP-115）。位置を JavaScript が求めるため持つ
-const GAP = 4;
-const EDGE = 8;
+import { $, icon, placeUnder } from "./util.js";
 
 let deps = { focusViewer() {} };
 
@@ -56,18 +54,21 @@ export function initTreeFilter(extensions, given) {
   updateTip();
 
   $("btn-treefilter").addEventListener("click", toggleTreeFilter);
+  registerSheet("treefilter", closeTreeFilter);
   // ウィンドウとファイルツリーのペインの幅が変わったら、位置を合わせ直す（UI-033）
   window.addEventListener("resize", place);
   if (typeof ResizeObserver === "function") new ResizeObserver(place).observe($("pane-filetree"));
 }
 
-// toggleTreeFilter はフィルターボタンの入口（UI-033）。開いていれば閉じてボタンへフォーカスを戻す。
+// toggleTreeFilter はフィルターボタンの入口（UI-033）。開いていれば閉じてボタンへフォーカスを戻す。開くときは
+// 並べ替えの枚と図の保存の枚を閉じる（後から開いた方を残す。IMP-254, IMP-271）。
 export function toggleTreeFilter() {
   if (isTreeFilterOpen()) {
     closeTreeFilter(true);
     return;
   }
 
+  willOpen("treefilter");
   syncBoxes();
   $("treefilter").hidden = false;
   $("btn-treefilter").setAttribute("aria-expanded", "true");
@@ -80,7 +81,7 @@ export function isTreeFilterOpen() {
   return !$("treefilter").hidden;
 }
 
-// isTreeFilterFocused は枚の中にフォーカスがあるか（IMP-244 の Esc の (4)）。
+// isTreeFilterFocused は枚の中にフォーカスがあるか（IMP-244 の Esc の (5)）。
 export function isTreeFilterFocused() {
   return isTreeFilterOpen() && $("treefilter").contains(document.activeElement);
 }
@@ -156,12 +157,8 @@ function updateTip() {
 }
 
 // place は枚をボタンの下に置く（DSP-115）。**右端をボタンの右端にそろえ**、左端がウィンドウの左端から 8px より
-// 左へ出るなら 8px に寄せる（ペインの右へはみ出す）。幅は CSS が決める（320px。狭いウィンドウでは幅 − 16px）。
+// 左へ出るなら 8px に寄せる（ペインの右へはみ出す）。並べ替えの枚と同じ求め方（util.js の placeUnder。IMP-272）。
 function place() {
   const sheet = $("treefilter");
-  if (sheet.hidden) return;
-
-  const button = $("btn-treefilter").getBoundingClientRect();
-  sheet.style.left = `${Math.max(EDGE, button.right - sheet.offsetWidth)}px`;
-  sheet.style.top = `${button.bottom + GAP}px`;
+  if (!sheet.hidden) placeUnder(sheet, $("btn-treefilter"));
 }

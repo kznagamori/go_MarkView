@@ -253,12 +253,16 @@
           ファイルツリーのペインは、見出しの行（.pane-head）・ツリールートの名前の行・スクロールする器
           （.pane-body）の 3 つを縦に並べる（IMP-202, DSP-110, UI-030。4.75.0）。見出しの行と名前の行を
           器の外に置き、ツリーを横にスクロールしても右端のボタンが流れないようにする。ペインの機能の
-          ボタンは .pane-actions の中に右から左へ並べる（v1.2.0 はフィルターボタンだけ。UI-033）。
+          ボタンは .pane-actions の中に右から左へ並べる（フィルターボタン（UI-033）と、その左の並べ替えボタン
+          （UI-034。4.116.0。アイコンは並び順で変えない））。
         -->
         <nav id="pane-filetree" class="pane pane-filetree" hidden>
           <div class="pane-head">
             <div class="pane-title"></div>
             <div class="pane-actions">
+              <button id="btn-treesort" class="pane-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-sort-desc" /></svg>
+              </button>
               <button id="btn-treefilter" class="pane-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
                 <svg class="icon" aria-hidden="true"><use href="#icon-filter" /></svg>
               </button>
@@ -321,6 +325,13 @@
       -->
       <div id="contextsubmenu" class="contextmenu contextmenu-sub" role="menu" hidden></div>
       <div id="treefilter" class="treefilter" role="dialog" hidden></div>
+      <!-- ファイルツリーの並べ替えの枚（IMP-272, DSP-116。4.116.0）。フィルターの枚と同じ理由で外に置く -->
+      <div id="treesort" class="treesort" role="dialog" hidden></div>
+      <!--
+        図の保存の枚（IMP-254, DSP-174。4.116.0）。1 つだけ置き、開くときに本文から開いたら #viewer の中、拡大画面から
+        開いたら #expand-view の中へ移して出し、閉じたらここへ戻して隠す。#markdown の中には置かない
+      -->
+      <div id="pngpanel" class="pngpanel" role="dialog" hidden></div>
       <div id="dropzone" class="dropzone" hidden></div>
       <div id="tooltip" class="tooltip" hidden></div>
     </div>

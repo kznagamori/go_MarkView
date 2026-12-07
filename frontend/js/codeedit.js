@@ -11,6 +11,7 @@
 import { canSubmit, canTakeFocus, closeBox, isEditBoxOpen, markSubmitting, openBox, refuseIfEditing } from "./blockedit.js";
 import { redrawDiagrams } from "./lazy.js";
 import { diagramKeyOf } from "./mediabuttons.js";
+import { onBlockEditing } from "./pngpanel.js";
 import { isOwnRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
@@ -158,6 +159,8 @@ async function startEdit(block) {
   }
 
   editor = current;
+  // その図の保存の枚を閉じる（図が隠れる。保存の途中でも閉じ、保存は続ける。UI-058, IMP-254。4.116.0）
+  onBlockEditing(block);
   place(current, 0);
 }
 

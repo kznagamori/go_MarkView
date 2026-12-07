@@ -104,11 +104,18 @@ export function notifyError(error) {
   showMessage(errorText(error), errorLevel(error));
 }
 
+// sticky は 5 秒で消さない情報（`Preparing the PNG...`。UI-060, DSP-151。4.116.0）の控え（{ text, level }）。
+// showing はそれをいま出しているか。
+let sticky = null;
+let showing = false;
+
 // showMessage は一時メッセージを出す（DSP-151, FR-110）。
 //
 // level は "info" | "warning" | "error"。**積み上げない。** 表示中に新しい
-// メッセージが来たら置き換えてタイマを引き直す。
-export function showMessage(text, level) {
+// メッセージが来たら置き換えてタイマを引き直す。options.sticky なら 5 秒で消さず、clearSticky まで控える
+// （IMP-254）。**ほかのメッセージに置き換えられても、それが消えるときに控えが残っていれば出し直す**（UI-060 の
+// 「保存ダイアログを出すまで出し続ける」）。
+export function showMessage(text, level, options) {
   if (!text) return;
 
   const element = $("status-message");
@@ -119,7 +126,22 @@ export function showMessage(text, level) {
   element.hidden = false;
 
   clearTimeout(messageTimer);
+  showing = Boolean(options && options.sticky);
+  if (showing) {
+    sticky = { text, level };
+    return;
+  }
   messageTimer = setTimeout(() => {
-    element.hidden = true;
+    if (sticky) showMessage(sticky.text, sticky.level, { sticky: true });
+    else element.hidden = true;
   }, MESSAGE_MS);
+}
+
+// clearSticky は 5 秒で消さない情報の控えを消し、いま出していれば消す（IMP-254 の手順 5・7、IMP-250 の取りやめ）。
+// ほかのメッセージを出している間は、それを消さない（5 秒で消える）。
+export function clearSticky() {
+  sticky = null;
+  if (!showing) return;
+  showing = false;
+  $("status-message").hidden = true;
 }

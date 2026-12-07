@@ -13,7 +13,7 @@ import { S } from "./strings.js";
 import { canEdit } from "./toolbar.js";
 import { isExpandOpen } from "./expand.js";
 import { showEditors } from "./overlay.js";
-import { closeTreeFilter } from "./treefilter.js";
+import { closeSheets } from "./sheets.js";
 import { showError } from "./navigate.js";
 import { showMessage } from "./status.js";
 
@@ -37,8 +37,8 @@ export async function openEditorsForTree(path, opener) {
 //
 // **一覧すら作れなかったときはウィンドウを出さない**（理由はステータス領域へ。IMP-315）。**一覧が空なら出さない**
 // ——対象が文字のファイルでない（ツールバーから画像を開いたとき。IMP-310）か、ツリーの検査を通らなかった（IMP-196）。
-// **応答を待つ間に拡大画面が開いていれば出さない**（IMP-252。拡大画面の下に隠れる）。フィルターの枚とは同時に
-// 開かない（IMP-271）。
+// **応答を待つ間に拡大画面が開いていれば出さない**（IMP-252。拡大画面の下に隠れる）。ツリーのフィルターの枚・並べ替えの
+// 枚・図の保存の枚とは同時に開かない（どの入口でも、出す前に閉じる。UI-033, UI-034, UI-058。IMP-254。4.116.0）。
 function present(list, opener) {
   if (list && list.error) {
     showError(list.error);
@@ -47,7 +47,7 @@ function present(list, opener) {
   if (!list || !Array.isArray(list.editors) || list.editors.length === 0) return;
   if (isExpandOpen()) return;
 
-  closeTreeFilter(false);
+  closeSheets(["treefilter", "treesort", "pngpanel"]);
   showEditors(list, opener);
 }
 

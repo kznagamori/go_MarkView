@@ -802,11 +802,28 @@
   background: var(--neutral-muted);
 }
 
-/* 原寸表示中（トグル ON。DSP-101 と同じ表し方） */
-.markdown-body .media-btn[aria-pressed="true"] {
+/* 原寸表示中（トグル ON。DSP-101 と同じ表し方）。**PNG 保存のボタンが保存の枚を開いている間（aria-expanded）も同じ**
+   （DSP-124。4.116.0） */
+.markdown-body .media-btn[aria-pressed="true"],
+.markdown-body .media-btn[aria-expanded="true"] {
   opacity: 1;
   background: var(--accent-subtle);
   color: var(--accent-fg);
+}
+
+/* PNG 保存のボタンの無効（DSP-124。4.116.0）: 保存の途中（#app.is-png-saving。保存の途中に描き終えた図のボタンにも当てる）、
+   テーマの描き直しの間（.is-redrawing）、aria-disabled。DSP-101 の「無効」で、**不透明度は 0.5 のまま**。**枚を開いた
+   ボタン（aria-expanded）にも当て、トグル ON より優先する**（詳細度を上げる。4.117.0） */
+#app.is-png-saving .markdown-body .media-btn-png,
+#app.is-png-saving .markdown-body .media-btn-png:hover,
+#app .markdown-body .code-block.is-redrawing .media-btn-png,
+#app .markdown-body .code-block.is-redrawing .media-btn-png:hover,
+#app .markdown-body .media-btn-png[aria-disabled="true"],
+#app .markdown-body .media-btn-png[aria-disabled="true"]:hover {
+  opacity: 0.5;
+  color: var(--fg-subtle);
+  background: var(--canvas-default);
+  cursor: default;
 }
 
 /* 画像を包む器。**包む前と位置と大きさを変えない**（段落の中の流れを崩さない。DSP-124） */

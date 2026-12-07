@@ -19,6 +19,7 @@ export const EVENT = {
   documentRemoved: "document:removed", // 削除の検知（FR-014）
   treeRootChanged: "tree:root-changed", // ツリールートの移動（FR-030）
   historyChanged: "history:changed", // 戻れるか・進めるか（HistoryDTO。FR-051, IMP-323。4.75.0）
+  pngDialog: "png:dialog", // 図の PNG 保存の保存ダイアログを出す直前（受け取った docSeq を運ぶ。IMP-320。4.116.0）
   error: "error", // 非同期処理のエラー（FR-110）
 };
 
@@ -292,6 +293,16 @@ export function applyFormat(ref, start, end, visible, style) {
 // ある**（IMP-313）。**前の呼び出しの応答を待ってから次を送る**（到着順が入れ替わりうる。IMP-310）。
 export function setEditBoxOpen(open) {
   return App.SetEditBoxOpen(open);
+}
+
+// --- 図の PNG 保存（FR-123, IMP-197, IMP-310。4.116.0） ----------------------
+
+// saveDiagramPNG は図の PNG（base64）を Go へ渡し、Go が確かめてから OS の保存ダイアログを出して書く。
+// SavePNGResultDTO（IMP-318）を返す。**保存先のパスを渡さない・受け取らない**（IMP-300）。docSeq は画像を
+// 作り始めたときの DocumentDTO.docSeq（文書が切り替わっていれば Go が書かずに取りやめる）、kind と number は
+// 図の鍵（IMP-228 の mermaid:<n> / plantuml:<n>）。
+export function saveDiagramPNG(docSeq, kind, number, data) {
+  return App.SaveDiagramPNG(docSeq, kind, number, data);
 }
 
 // --- イベント ---------------------------------------------------------------

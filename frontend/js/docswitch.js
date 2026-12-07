@@ -17,6 +17,7 @@ import { onDocumentSwitched } from "./expand.js";
 import { leaveEditMode } from "./editmode.js";
 import { clearFormatState } from "./format.js";
 import { clearLineNumbers } from "./linenumbers.js";
+import { leavePngPanel } from "./pngpanel.js";
 
 // leaveDocument は前の文書に結び付いた画面の状態を解く（IMP-250）。**足すときもこの関数の中に置き、
 // 呼び出し元に書かない。**
@@ -29,6 +30,10 @@ export function leaveDocument() {
 
   // 検索を閉じる（FR-080, IMP-241）。包んだ <mark> を解いてから本文を差し替える。
   closeSearch();
+
+  // 図の保存の枚を閉じ、保存の途中なら取りやめる（FR-123, UI-058, IMP-254。4.116.0）。拡大画面から開いた枚も、
+  // 拡大画面を閉じる前に閉じる（枚は #app の直下へ戻る）。
+  leavePngPanel();
 
   // 拡大画面を閉じる（FR-122, IMP-253）。移していた要素は捨て、フォーカスは戻さない（新しい文書の
   // renderDocument の手順 11 が移す）。

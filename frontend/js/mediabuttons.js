@@ -34,16 +34,19 @@ export function diagramKeyOf(block) {
   return kind ? `${kind}:${diagramNumberOf(block, kind)}` : null;
 }
 
-// diagramButtons は図のブロックのボタンを返す。無ければ作り、コピーボタンの前（左）に置く（DSP-124）。
+// diagramButtons は描けた図のブロックのボタンを返す。無ければ作り、コピーボタンの前（左）に置く（DSP-124）。
 //
-// **描き直し（テーマの切り替え）ではブロックが残るため、ボタンを作り直さない。** フォーカスを失わない。
-// handlers: { onActual(key), onExpand(key, button) }。
+// **描き直し（テーマの切り替え）ではブロックが残るため、ボタンを作り直さない。** フォーカスを失わない。描き直しの間に
+// PNG 保存のボタンへ付けた aria-disabled（drawing.js の holdHeight）は、描けたここで外す（IMP-228。4.116.0）。
+// handlers: { onActual(key), onExpand(key, button), onSavePng(key, button) }。
 export function diagramButtons(block, key, handlers) {
   const existing = block.querySelector(":scope > .media-actions");
   if (existing && existing.dataset.mediaKey === key) {
-    // **編集のボタンの器が先にあれば、それを使い、原寸表示と拡大画面のボタンを編集のボタンの右に足す**（IMP-264 が
-    // 描画を待つ間の図にも編集のボタンを置く。4.76.0）
-    if (!existing.querySelector(".media-btn-actual")) existing.append(...createButtons(key, "div", handlers).actions.children);
+    // **編集のボタンの器が先にあれば、それを使い、PNG 保存・原寸表示・拡大画面のボタンを編集のボタンの右に足す**
+    // （IMP-264 が描画を待つ間の図にも編集のボタンを置く。4.76.0）
+    if (!existing.querySelector(".media-btn-actual")) existing.append(...createButtons(key, "div", handlers, true).actions.children);
+    const png = existing.querySelector(".media-btn-png");
+    if (png && !document.getElementById("app").classList.contains("is-png-saving")) png.removeAttribute("aria-disabled");
     return {
       actions: existing,
       actualButton: existing.querySelector(".media-btn-actual"),
@@ -52,14 +55,15 @@ export function diagramButtons(block, key, handlers) {
   }
   if (existing) existing.remove();
 
-  const buttons = createButtons(key, "div", handlers);
+  const buttons = createButtons(key, "div", handlers, true);
   block.insertBefore(buttons.actions, block.querySelector(":scope > .copy-btn"));
   return buttons;
 }
 
 // createButtons は原寸表示と拡大画面のボタンを作る（UI-053, DSP-124）。器は図なら div、画像なら span
-// （段落の中に置くため）。右から「拡大画面」「原寸表示」の順に見え、Tab は左から巡る。
-export function createButtons(key, tag, handlers) {
+// （段落の中に置くため）。右から「拡大画面」「原寸表示」の順に見え、Tab は左から巡る。**図（withPng）には PNG 保存の
+// ボタンを原寸表示の左に置く**（FR-123, UI-053。aria-haspopup と枚の開閉に合わせた aria-expanded。4.116.0）。
+export function createButtons(key, tag, handlers, withPng) {
   const actions = document.createElement(tag);
   actions.className = "media-actions";
   actions.dataset.mediaKey = key;
@@ -68,6 +72,14 @@ export function createButtons(key, tag, handlers) {
   actualButton.setAttribute("aria-pressed", "false");
   const expandButton = button("media-btn-expand", S.tipExpand, "icon-expand", () => handlers.onExpand(key, expandButton));
 
+  if (withPng) {
+    const pngButton = button("media-btn-png", S.tipSavePng, "icon-download", () => {
+      if (pngButton.getAttribute("aria-disabled") !== "true") handlers.onSavePng(key, pngButton);
+    });
+    pngButton.setAttribute("aria-haspopup", "dialog");
+    pngButton.setAttribute("aria-expanded", "false");
+    actions.append(pngButton);
+  }
   actions.append(actualButton, expandButton);
   return { actions, actualButton, expandButton };
 }

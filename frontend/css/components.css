@@ -304,10 +304,12 @@
   background: var(--accent-subtle);
 }
 
-/* --- ファイルツリーのフィルターの枚（DSP-115, UI-033, IMP-271） ---
-   位置（left / top）は treefilter.js がボタンから求める（右端をボタンの右端に・ボタンの下 4px）。ツリーと一緒に
-   スクロールしない。**トランジションなし**（DSP-050。検索バーと同じ）。状態画面より上、ダイアログより下（DSP-015） */
-.treefilter {
+/* --- ファイルツリーのフィルターの枚（DSP-115, UI-033, IMP-271）と並べ替えの枚（DSP-116, UI-034, IMP-272。4.116.0） ---
+   位置（left / top）は treefilter.js / treesort.js がボタンから求める（右端をボタンの右端に・ボタンの下 4px）。ツリーと
+   一緒にスクロールしない。**トランジションなし**（DSP-050。検索バーと同じ）。状態画面より上、ダイアログより下（DSP-015）。
+   **並べ替えの枚の外観はフィルターの枚と同じ**（DSP-116。同じ層。同時には開かない） */
+.treefilter,
+.treesort {
   position: fixed;
   z-index: var(--z-treefilter);
   box-sizing: border-box;
@@ -320,13 +322,15 @@
   box-shadow: var(--shadow-overlay);
 }
 
-.treefilter-head {
+.treefilter-head,
+.treesort-head {
   display: flex;
   align-items: center;
   height: var(--pane-btn-size);
 }
 
-.treefilter-title {
+.treefilter-title,
+.treesort-title {
   flex: 1;
   font-size: 13px;
   font-weight: 600;
@@ -362,6 +366,195 @@
    （UI-033。--fg-subtle にしない） */
 .treefilter-option > input:disabled + span {
   color: var(--fg-muted);
+}
+
+/* 並べ替えの基準のラジオボタン（DSP-116）。1 つずつ行に並べ、**各行の高さ 28px**（保存の枚と同じ）・行の間 4px・
+   ラジオボタンと文言の間 6px・文言は 13px。ラジオボタンの見た目はエンジンの既定に委ね、色だけフィルターの
+   チェックボックスと同じにする（DSP-115） */
+.treesort-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.treesort-option > input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent-emphasis);
+}
+
+/* 向きのボタン（DSP-116）。基準の下に 8px 空けて 2 つを横に並べる（間隔 4px）。アイコン 16px と文言 13px を 6px
+   空けて並べ、高さ 28px・padding 0 8px・枠 1px・角丸 6px。状態表現は DSP-101（.tb-btn と同じ形）で、
+   **選んでいる向き（aria-pressed="true"）はトグル ON**（背景 --accent-subtle、アイコンと文言 --accent-fg） */
+.treesort-dirs {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.treesort-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-default);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--motion-hover) ease;
+}
+
+.treesort-dir:hover {
+  background: var(--neutral-muted);
+}
+
+.treesort-dir:active {
+  background: var(--neutral-muted-strong);
+}
+
+/* :hover より後に置く（.pane-btn[aria-expanded="true"] と同じ理由） */
+.treesort-dir[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent-subtle);
+}
+
+/* --- 図の保存の枚（DSP-174, UI-058, IMP-254。4.116.0） ---
+   外観はフィルターの枚（DSP-115）と同じ。**本文から開いたら #viewer の中、拡大画面から開いたら #expand-view の中に
+   置く**（pngpanel.js が移す）。位置（--pngpanel-left / --pngpanel-top）は pngpanel.js が器の内容の座標で求め、
+   本文のスクロールでは求め直さない（#viewer の中にあり、ボタンと一緒に流れる）。幅は器の内容の幅 − 16px まで
+   （#viewer は横にスクロールしない）。本文から開いたときは 50（DSP-015）、拡大画面の中では操作バーと舞台より手前。
+   **トランジションなし**（DSP-050） */
+.pngpanel {
+  position: absolute;
+  left: var(--pngpanel-left, 8px);
+  top: var(--pngpanel-top, 8px);
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 16px));
+  padding: var(--space-2) 12px;
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.pngpanel-head {
+  display: flex;
+  align-items: center;
+  height: var(--pane-btn-size);
+}
+
+.pngpanel-title {
+  flex: 1;
+  font-weight: 600;
+  line-height: var(--pane-btn-size);
+}
+
+/* 閉じるボタンは保存の途中は disabled（DSP-101 の「無効」） */
+.pngpanel-close:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* 3 つの組（Scale / Colors / Background）を 1 組 1 行に（行の高さ 28px・行の間 4px）。左に組の名前（幅 88px・
+   --fg-muted）、右にラジオボタンを横に並べる（ラジオボタンと文言の間 6px・選択肢の間 12px）。**中身の幅が足りなければ
+   ラジオボタンの行を折り返す**（約 256px が要る） */
+.pngpanel-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: var(--space-1);
+}
+
+.pngpanel-group-name {
+  flex: none;
+  width: 88px;
+  margin-right: -12px;
+  color: var(--fg-muted);
+}
+
+.pngpanel-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+}
+
+/* ラジオボタンの見た目はエンジンの既定に委ね、色だけフィルターのチェックボックスと同じにする（DSP-115） */
+.pngpanel-option > input {
+  margin: 0;
+  accent-color: var(--accent-emphasis);
+}
+
+/* 作れない倍率（DSP-174）。ラジオボタンは disabled（エンジンの既定の淡色）、文言は --fg-subtle（DSP-101 の「無効」） */
+.pngpanel-option > input:disabled + span {
+  color: var(--fg-subtle);
+}
+
+/* 1x でも作れない図の注意の行（12px・--attention-fg。UI-058） */
+.pngpanel-note {
+  margin: var(--space-2) 0 0;
+  font-size: 12px;
+  color: var(--attention-fg);
+}
+
+/* 下の行: 項目の下に 8px 空けて、左に出来上がりの画素数、右に Save... */
+.pngpanel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.pngpanel-size {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Save... は文字のボタン。状態表現は DSP-101 とし、**「通常」と「無効」の地だけを --canvas-subtle に上書きする**
+   （DSP-174）。押せないとき（1x でも作れない図・保存の途中）は aria-disabled（disabled にしない——フォーカスが body へ
+   落ちる。IMP-254） */
+.pngpanel-save {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--canvas-subtle);
+  color: var(--fg-default);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--motion-hover) ease;
+}
+
+.pngpanel-save:hover {
+  background: var(--neutral-muted);
+}
+
+.pngpanel-save:active {
+  background: var(--neutral-muted-strong);
+}
+
+.pngpanel-save[aria-disabled="true"],
+.pngpanel-save[aria-disabled="true"]:hover {
+  color: var(--fg-subtle);
+  background: var(--canvas-subtle);
+  cursor: default;
 }
 
 /* --- ファイルツリー（DSP-112, DSP-330） --- */
@@ -1277,6 +1470,18 @@
 /* 範囲の端（10 % / 1000 %）。**disabled 属性ではなく aria-disabled で選ぶ**——disabled にすると
    フォーカス中のボタンからフォーカスが外れる（IMP-253）。見た目は DSP-101 の無効と同じ */
 .expand-bar .tb-btn[aria-disabled="true"] {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* PNG 保存（DSP-173。4.116.0。図のときだけ）。`+` との間は 12px（gap の 4px に 8px を足す）。保存の枚を開いている間は
+   トグル ON（.tb-btn[aria-expanded="true"]）、**保存の途中（#app.is-png-saving。IMP-254）は枚を開いていても「無効」を優先する** */
+.expand-bar .expand-png {
+  margin-left: var(--space-2);
+}
+
+#app.is-png-saving .expand-bar .expand-png {
   color: var(--fg-subtle);
   background: transparent;
   cursor: default;

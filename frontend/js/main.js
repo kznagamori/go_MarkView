@@ -18,6 +18,8 @@ import { initFileTree, loadTreeRoot } from "./filetree.js";
 import { initTreeMenu, runTreeAction, treeMenuItems } from "./treemenu.js";
 import { browseEditor, closeEditorDialog, openEditorsForTree, openInEditor, showEditorDialog } from "./editorflow.js";
 import { closeTreeFilter, initTreeFilter, isTreeFilterFocused, isTreeFilterOpen } from "./treefilter.js";
+import { closeTreeSort, initTreeSort, isTreeSortFocused, isTreeSortOpen } from "./treesort.js";
+import { closeSheets } from "./sheets.js";
 import {
   enterStateScreen,
   followLink,
@@ -34,38 +36,18 @@ import { initOutline } from "./outline.js";
 import { focusViewer, initViewer } from "./viewer.js";
 import { initSearch, openSearch, closeSearch, isSearchOpen, jump } from "./search.js";
 import { initShortcuts } from "./shortcuts.js";
-import {
-  initOverlay,
-  showAbout,
-  hideAbout,
-  isAboutOpen,
-  hideEditors,
-  isEditorsOpen,
-} from "./overlay.js";
+import { initOverlay, showAbout, hideAbout, isAboutOpen, hideEditors, isEditorsOpen } from "./overlay.js";
 import { initDnd } from "./dnd.js";
-import {
-  closeExpand,
-  initExpand,
-  isExpandOpen,
-  onAllDiagramsSettled,
-  onImagesNumbered,
-  onTargetSettled,
-  openExpand,
-} from "./expand.js";
-import { initMedia } from "./media.js";
+import { closeExpand, isExpandOpen } from "./expand.js";
+import { andPlace, initPngWiring } from "./pngwire.js";
+import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
 import { closeContextMenu, closeSubmenu, initContextMenu } from "./contextmenu.js";
 import { COLORS, applyColor, canFormat, initFormat, selectionState, toggleStrike } from "./format.js";
 import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
-import {
-  initEditMode,
-  leaveEditMode,
-  redoEdit,
-  toggleEditMode,
-  undoEdit,
-} from "./editmode.js";
+import { initEditMode, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
 import { notifyError, updateStatus } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
@@ -80,6 +62,10 @@ import { $ } from "./util.js";
 // 返す。undo / redo は編集モードでなければ false を返し、既定の動作を止めない（IMP-263）。**入力欄では
 // shortcuts.js が素通しする**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
 // shortcuts.js が扱う**（IMP-244, IMP-249, IMP-253）。
+//
+// 行番号・Front Matter・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
+const toggleLines = andPlace(toggleLineNumbers);
+const toggleFront = andPlace(toggleFrontMatter);
 const SHORTCUT_HANDLERS = guardAll({
   open: () => openViaDialog(),
   reload: () => reloadCurrent(),
@@ -92,9 +78,9 @@ const SHORTCUT_HANDLERS = guardAll({
   close: () => closeTop(),
   back: () => goBack(),
   forward: () => goForward(),
-  zoomIn: () => stepZoom(1),
-  zoomOut: () => stepZoom(-1),
-  zoomReset: () => setZoom(100),
+  zoomIn: andPlace(() => stepZoom(1)),
+  zoomOut: andPlace(() => stepZoom(-1)),
+  zoomReset: andPlace(() => setZoom(100)),
   about: () => showAboutDialog(),
   edit: () => showEditorDialog(),
   quit: () => api.quit(),
@@ -102,8 +88,8 @@ const SHORTCUT_HANDLERS = guardAll({
   undo: () => undoEdit(),
   redo: () => redoEdit(),
   strike: () => toggleStrike(),
-  lineNumbers: () => toggleLineNumbers(), // 4.116.0。編集欄が開いていても拒まない（IMP-244）
-  frontMatter: () => toggleFrontMatter(),
+  lineNumbers: toggleLines, // 4.116.0。編集欄が開いていても拒まない（IMP-244）
+  frontMatter: toggleFront,
 });
 
 // ダイアログ表示中に**既定の動作を奪ってはならない**割り当て（UI-103）。
@@ -184,16 +170,17 @@ async function boot() {
     onTheme: toggleTheme,
     onOutline: () => togglePane("outline"),
     onFileTree: toggleFileTree,
-    onLineNumbers: toggleLineNumbers,
-    onFrontMatter: toggleFrontMatter,
+    onLineNumbers: toggleLines,
+    onFrontMatter: toggleFront,
     onEdit: showEditorDialog,
     onEditMode: () => toggleEditMode(),
     onAbout: showAboutDialog,
   });
   initTooltip();
   initFileTree({ onOpen: openFromTree });
-  // ツリーのフィルターの枚（IMP-271）。文言の拡張子は Go の定義から（FR-037）。上で写したフィルターの値を使う
+  // ツリーのフィルターの枚（IMP-271）と並べ替えの枚（IMP-272）。文言の拡張子は Go の定義から（FR-037）。上で写した値を使う
   initTreeFilter(init.extensions, { focusViewer });
+  initTreeSort({ focusViewer });
   initOutline();
   initViewer({ onFollow: followLink });
   initPanes();
@@ -205,19 +192,16 @@ async function boot() {
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });
   initDnd();
-  // 図と画像のボタンから拡大画面を開き、対象の準備と数を拡大画面へ知らせる（IMP-228, IMP-253）。
-  // 拡大画面を開くときはフィルターの枚を閉じる（同時に開かない。IMP-271）
-  const onExpand = (target, key, opener) => {
-    closeTreeFilter(false);
-    openExpand(target, key, opener);
-  };
-  initMedia({ onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled });
-  initExpand({ focusViewer });
+  // 図と画像のボタン・拡大画面・図の保存の枚（IMP-228, IMP-253, IMP-254。配線は pngwire.js）。上限は Go の定数（IMP-185）
+  const limits = { maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide };
+  initPngWiring({ api, notify: notifyError, focusViewer, isDialogOpen, isExpandOpen, limits });
   initTableSort({ closeSearch });
   // 編集モード（IMP-260〜IMP-263）。書き込みの失敗はステータス領域に出す（DSP-321）
   initEditMode({ api, notify: notifyError, focusViewer });
   // 編集欄の共通の部品（IMP-264）とセルの編集欄（IMP-262）。控えたものは届いたときと同じ処理で当てる
-  initBlockEdit({ api, notify: notifyError, focusViewer, isModalOpen: () => isDialogOpen() || isExpandOpen(), isTreeFilterFocused, applyHeld });
+  const isTreeSheetFocused = () => isTreeFilterFocused() || isTreeSortFocused();
+  const isSheetFocused = () => isTreeSheetFocused() || isPngPanelFocused();
+  initBlockEdit({ api, notify: notifyError, focusViewer, isModalOpen: () => isDialogOpen() || isExpandOpen(), isSheetFocused, applyHeld });
   initCellEdit({ api, notify: notifyError, focusViewer });
   initCodeEdit({ api, notify: notifyError, focusViewer });
   // 選んだ文字の修飾（IMP-265）。ツールバーのボタンと選択の監視
@@ -226,7 +210,7 @@ async function boot() {
   // Copy link address・execCommand が効かなかったときの代わりの経路・Paste の読み取りだけ（AR-062）。
   // セルの編集欄から開いてメニューの外を押したら、フォーカスが外れたものとして取り消す（IMP-262）。
   // ファイルツリーの右クリックメニュー（IMP-270）。項目と実行は treemenu.js、器と開閉は contextmenu.js
-  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction, isTreeFilterFocused, focusViewer });
+  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction, isTreeSheetFocused, focusViewer });
   initContextMenu({
     copyText: api.copyToClipboard,
     readClipboard: api.readClipboard,
@@ -334,14 +318,22 @@ async function applyTreeAction(dto) {
 // 失われ、表示中の文書までの経路だけが開き直される（revealCurrent。DSP-331）。
 // FR-035 は展開状態の保持を求めていない。
 async function toggleFileTree() {
-  // 隠したらフィルターの枚も閉じる。枚の中のフォーカスは本文ペインへ（IMP-271）
+  // 隠したらツリーの枚（フィルター・並べ替え）も閉じる。枚の中のフォーカスは本文ペインへ（IMP-271, IMP-272）
   if (!togglePane("filetree")) {
-    closeTreeFilter(false);
+    closeSheets(["treefilter", "treesort"]);
     return;
   }
 
   await loadTreeRoot(state.treeRoot);
 }
+
+// ESC_SHEETS は Esc の (5) で数える枚（IMP-244）。開いているか・中にフォーカスがあるか・利用者が閉じる関数。
+// **保存の途中の図の保存の枚は数えない**（閉じず、検索バーへ進む。UI-090。4.116.0）。拡大画面から開いた枚は (2)
+const ESC_SHEETS = [
+  { open: isTreeFilterOpen, focused: isTreeFilterFocused, close: closeTreeFilter },
+  { open: isTreeSortOpen, focused: isTreeSortFocused, close: closeTreeSort },
+  { open: () => isPngPanelOpen() && !isPngPanelFromExpand() && !isPngSaving(), focused: isPngPanelFocused, close: closePngPanel },
+];
 
 // closeTop は Esc の受け口（UI-090）。**上に重なっているものから閉じる。**
 //
@@ -350,9 +342,11 @@ async function toggleFileTree() {
 // stopPropagation の有無で順序が入れ替わる。閉じるものがなければ false を返す。
 //
 //   (1) 右クリックメニュー
-//   (2) 拡大画面・情報ダイアログ・エディタ選択ダイアログ
-//   (3) 編集欄にフォーカスがあれば取り消して、本文ペインへフォーカスを戻す
-//   (4) フィルターの枚と検索バーのうち、フォーカスのある方。どちらにも無ければ枚を先に（4.73.0。IMP-271）
+//   (2) 拡大画面から開いた図の保存の枚（保存の途中なら何もしない）
+//   (3) 拡大画面・情報ダイアログ・エディタ選択ダイアログ
+//   (4) 編集欄にフォーカスがあれば取り消して、本文ペインへフォーカスを戻す
+//   (5) 枚（フィルター・並べ替え・本文から開いた図の保存）と検索バーのうち、フォーカスのある方。どちらにも無ければ
+//       枚を先に（4.73.0。IMP-271。並べ替えの枚と保存の枚は 4.116.0）
 //
 // **2 つのダイアログは同時に開かない**（IMP-252）ため、どちらを先に見ても
 // 結果は変わらない。開いていないほうは false を返して素通りする。
@@ -360,18 +354,22 @@ function closeTop() {
   // (1) サブメニューが開いていればサブメニューだけ。それ以外は開く前のフォーカスへ戻す（IMP-249）
   if (closeSubmenu() || closeContextMenu()) return true;
 
-  // (2) 拡大画面は情報ダイアログ・エディタ選択ダイアログと同時に開かない（IMP-251, IMP-253）
+  // (2) 拡大画面から開いた図の保存の枚。**保存の途中なら何もせずに戻る**（拡大画面も閉じない。UI-090, IMP-254）
+  if (isPngPanelFromExpand()) return isPngSaving() || closePngPanel(true);
+
+  // (3) 拡大画面は情報ダイアログ・エディタ選択ダイアログと同時に開かない（IMP-251, IMP-253）
   if (closeExpand()) return true;
   if (hideAbout()) return true;
   if (hideEditors()) return true;
 
-  // (3) 編集欄（セル・コードブロック）にフォーカスがあれば、取り消して本文ペインへ戻す（IMP-262, IMP-264, UI-055）。
+  // (4) 編集欄（セル・コードブロック）にフォーカスがあれば、取り消して本文ペインへ戻す（IMP-262, IMP-264, UI-055）。
   //     **フォーカスが無ければ取り消さない**（4.73.0）——検索バーを閉じるつもりの Esc で入力を捨てない
   if (cancelEditBox()) return true;
 
-  // (4) 利用者が閉じるので、枚はボタンへフォーカスを戻す（IMP-271）
+  // (5) 利用者が閉じるので、枚は開いたボタンへフォーカスを戻す（IMP-271, IMP-272）。排他により開いている枚は多くて 1 つ
   const searchFocused = isSearchOpen() && $("searchbar").contains(document.activeElement);
-  if (isTreeFilterOpen() && (isTreeFilterFocused() || !searchFocused)) return closeTreeFilter(true);
+  const sheet = ESC_SHEETS.find((entry) => entry.open());
+  if (sheet && (sheet.focused() || !searchFocused)) return sheet.close(true);
   if (!isSearchOpen()) return false;
 
   closeSearch();
@@ -388,7 +386,7 @@ async function showAboutDialog() {
   // **応答を待つ間に拡大画面が開いていれば出さない**（IMP-251）。同じ層（DSP-015）で #expand-view が
   // #overlay より後ろにあるため、出すと拡大画面の下に隠れる。
   if (isExpandOpen()) return;
-  closeTreeFilter(false); // 同時に開かない（IMP-271）
+  closeSheets(["treefilter", "treesort", "pngpanel"]); // 同時に開かない（IMP-254, IMP-271, IMP-272）
   showAbout(about);
 }
 

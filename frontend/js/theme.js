@@ -14,6 +14,7 @@ import { state, saveConfig } from "./state.js";
 import { setTip } from "./toolbar.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
 import { requestLineNumbers } from "./linenumbers.js";
+import { closePngPanel, isPngSaving } from "./pngpanel.js";
 import { $ } from "./util.js";
 
 // applyTheme はテーマを画面へ反映する。値は "light" | "dark"。
@@ -57,6 +58,10 @@ export function toggleTheme() {
   // 設定にはテーマを書かず、OS 設定への追従を残す（IMP-303）。
   state.themeExplicit = true;
   saveConfig();
+
+  // 図の保存の枚を閉じる（色の初めの値は表示中のテーマで、図も描き直される）。**保存の途中なら閉じない**（作り始めた
+  // 画像のまま。UI-058, FR-123, IMP-254。4.116.0）
+  if (!isPngSaving()) closePngPanel(false);
 
   // Mermaid と PlantUML は配色を自前で持つため引き直す（IMP-231, IMP-243, DSP-370）。
   // **await しない。** 描画を待って画面全体の切り替えを遅らせない。

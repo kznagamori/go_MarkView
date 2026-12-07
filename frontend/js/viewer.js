@@ -13,6 +13,7 @@ import { S, warningText } from "./strings.js";
 import { hideStateScreen, isAboutOpen, isEditorsOpen } from "./overlay.js";
 import { isExpandOpen } from "./expand.js";
 import { isTreeFilterFocused } from "./treefilter.js";
+import { isTreeSortFocused } from "./treesort.js";
 import { closeContextMenu } from "./contextmenu.js";
 import { applyEditMode, isEditableBlock, isEditableCell } from "./editmode.js";
 import { restoreSelection } from "./format.js";
@@ -27,6 +28,7 @@ import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.j
 import { attachSortButtons, captureSort, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
+import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
 import { updateStatus, showMessage } from "./status.js";
 import { $, findInDocument, linkHref, openAncestorDetails } from "./util.js";
 
@@ -133,6 +135,9 @@ export function renderDocument(doc) {
   closeContextMenu();
   const kept = doc.sameDocument ? captureRedraw(markdown) : null;
   if (!doc.sameDocument) leaveDocument();
+  //     図の保存の枚は、同じ文書の再描画なら閉じる。**保存の途中なら閉じない**（作り始めた画像のまま。UI-058, IMP-254）。
+  //     文書の切り替えでは leaveDocument が閉じ、保存の途中なら取りやめる
+  else if (!isPngSaving()) closePngPanel(false);
 
   // 0b. 状態を新しい文書へ移す（IMP-250）。以降の照合は新しい鍵で行う（IMP-260）。
   //     **この位置から動かさない**——F5 や更新検知では鍵が変わる（IMP-102）。
@@ -242,7 +247,9 @@ export function renderDocument(doc) {
   attachLineNumbers(markdown);
 
   // 11. 本文ペインへフォーカスを移す（UI-051, IMP-220）。**ただし同じ文書で、控えたチェックボックスと
-  //     同じ順番のものがあれば、そこへ移す**（FR-014, UI-051 の例外）。
+  //     同じ順番のものがあれば、そこへ移す**（FR-014, UI-051 の例外）。保存の途中の枚の中から移すときは、移す前に
+  //     控えさせる（保存が終わった時点でまだ本文ペインにあれば、開いたボタンへ戻す。IMP-254 の手順 7。4.117.0）
+  onRenderTookFocus();
   if (!focusKeptCheckbox(markdown, kept)) focusViewer();
 }
 
@@ -324,14 +331,15 @@ export function focusViewer() {
 }
 
 // isFocusHeldElsewhere は、本文へフォーカスを移してはならない画面（ダイアログ・拡大画面）が開いて
-// いるか、ツリーのフィルターの枚の中にフォーカスがあるかを返す（IMP-220 の手順 11 の条件 2, UI-051）。
+// いるか、ツリーのフィルターの枚・並べ替えの枚の中にフォーカスがあるかを返す（IMP-220 の手順 11 の条件 2, UI-051。
+// 並べ替えの枚は 4.116.0）。**図の保存の枚は数えない**（手順 0a で閉じる。保存の途中の枚は操作できない。UI-051）。
 //
 // **枚は「開いている」ではなく「中にフォーカスがある」で判定する**（BUG-039）。枚は再描画と文書の切り替えでも
 // 開いたまま残る（DSP-352）。開いているだけで奪わないと、枚を開いたままツリーから開いた文書で PageUp / PageDown が
 // 効かない（BUG-007 と同じ症状。IMP-248）。**別の文書へ切り替わっても、枚の中のフォーカスは残す**（利用者の判断）。
-// 枚を自動で閉じる経路（closeTreeFilter(false)）は、閉じてからここを通るため当たらない。
+// 枚を自動で閉じる経路（closeTreeFilter(false) / closeTreeSort(false)）は、閉じてからここを通るため当たらない。
 function isFocusHeldElsewhere() {
-  return isAboutOpen() || isEditorsOpen() || isExpandOpen() || isTreeFilterFocused();
+  return isAboutOpen() || isEditorsOpen() || isExpandOpen() || isTreeFilterFocused() || isTreeSortFocused();
 }
 
 // applyScroll は ScrollDTO の mode に従って位置を決める（IMP-302）。

@@ -40,6 +40,17 @@ export const S = {
   tipFilterDiagrams: "Diagrams / 図 (PlantUML, Mermaid)",
   tipFilterImages: "Images / 画像",
 
+  // ファイルツリーの並べ替えのボタンと選択肢も英日併記（UI-024, UI-034。4.116.0）。ボタンはいまの並び順を示す。
+  // key は sortName / sortCreated / sortModified、dir は sortAsc / sortDesc
+  tipTreeSort: (key, dir) => `Sort / 並べ替え (${key}, ${dir})`,
+  sortAsc: "ascending",
+  sortDesc: "descending",
+  tipSortName: "Name / 名前",
+  tipSortCreated: "Date created / 作成日時",
+  tipSortModified: "Date modified / 更新日時",
+  tipSortAscending: "Ascending / 昇順",
+  tipSortDescending: "Descending / 降順",
+
   // それ以外はすべて英語（UI-024）
   paneFiles: "Files",
   paneOutline: "Outline",
@@ -73,6 +84,37 @@ export const S = {
   // パスの項目は絶対パスと相対パスの 2 つ（FR-036, UI-032。4.101.0）。どちらのパスかを項目名で分かるようにする
   menuCopyAbsolutePath: "Copy absolute path",
   menuCopyRelativePath: "Copy relative path",
+
+  // ファイルツリーの並べ替えの枚と、項目のツールチップ（UI-034。4.116.0）。t はローカルの時刻の YYYY-MM-DD HH:mm
+  // （util.js の formatMinute。IMP-247）。**Created: の後は空白 2 つ**（2 行の日時の頭をそろえる。UI-034）
+  sortTitle: "Sort by",
+  sortName: "Name",
+  sortCreated: "Date created",
+  sortModified: "Date modified",
+  sortAscending: "Ascending",
+  sortDescending: "Descending",
+  treeCreated: (t) => `Created:  ${t}`,
+  treeModified: (t) => `Modified: ${t}`,
+  treeCreatedUnknown: "Created:  not available",
+  treeModifiedUnknown: "Modified: not available", // UI-034（4.116.0。利用者の判断）
+
+  // 図の PNG 保存（UI-053, UI-058, UI-060, UI-104。4.116.0）。英語だけ（UI-024）。画素数は 3 桁ごとに区切る（UI-058）
+  tipSavePng: "Save as PNG", // 本文の図のボタン。拡大画面は expandbar.js のキーの表から `Save as PNG (S)` に組み立てる
+  pngTitle: "Save as PNG", // 枚の見出しと aria-label
+  pngScale: "Scale",
+  pngScaleValue: (n) => `${n}x`,
+  pngColors: "Colors",
+  pngLight: "Light",
+  pngDark: "Dark",
+  pngBackground: "Background",
+  pngFill: "Fill",
+  pngTransparent: "Transparent",
+  pngSave: "Save...",
+  pngSize: (w, h) => `${w.toLocaleString("en-US")} × ${h.toLocaleString("en-US")} px`,
+  pngTooLargeAt: (n, w, h) => `Too large at ${n}x (${w.toLocaleString("en-US")} × ${h.toLocaleString("en-US")} px).`,
+  pngTooLarge: "Too large to save as PNG.",
+  pngPreparing: "Preparing the PNG...", // 情報。保存ダイアログを出すまで消さない（UI-060）
+  pngSaved: (name) => `Saved ${name}`, // 情報（UI-060）
 
   // 図のファイル（FR-025, FR-026。4.75.0）。図が 1 つも無いとき、noDiagrams を見てフロントエンドが出す
   noDiagrams: "No diagrams found.",
@@ -220,6 +262,13 @@ export const S = {
   warnRemovedEditing: (p) => `File was deleted: ${p}. Edit mode ends when you close the edit.`, // removed-editing（FR-110）
   warnEncodingEditing: "Some characters were replaced. Edit mode ends when you close the edit.", // encoding-editing（FR-110）
   warnEncoding: "Some characters were replaced.",
+  // 図の PNG 保存（IMP-315。4.116.0）。いずれもエラー（UI-060）。name はベース名（Go はパスを返さない。FR-123）
+  errPngCreate: "Cannot save the PNG: the image could not be created.", // png-create（フロントエンドだけで決める。IMP-255）
+  errPngInvalid: "Cannot save the PNG: the image is not valid.",
+  errPngExists: (name) => `Cannot save the PNG: ${name} already exists.`,
+  errPngPermission: (name) => `Cannot save the PNG: cannot write to ${name}.`,
+  errPngSameFile: (name) => `Cannot save the PNG: ${name} is the open document.`,
+  errPngFailed: "Cannot save the PNG: the file could not be written.",
 };
 
 // IMP-315 の Kind と上の定義を 1 対 1 で対応させる表。
@@ -251,6 +300,13 @@ const statusText = {
   "edit-removed": () => S.warnEditRemoved,
   "removed-editing": (e) => S.warnRemovedEditing(e.path),
   "encoding-editing": () => S.warnEncodingEditing,
+  // 図の PNG 保存（IMP-315。4.116.0）。png-create だけはフロントエンドが作る（IMP-254）
+  "png-create": () => S.errPngCreate,
+  "png-invalid": () => S.errPngInvalid,
+  "png-exists": (e) => S.errPngExists(e.path),
+  "png-permission": (e) => S.errPngPermission(e.path),
+  "png-same-file": (e) => S.errPngSameFile(e.path),
+  "png-failed": () => S.errPngFailed,
 };
 
 // WARNING_KINDS は警告の色（DSP-151）で出す種別（IMP-315 の「ステータス（警告）」。UI-060。4.75.0。

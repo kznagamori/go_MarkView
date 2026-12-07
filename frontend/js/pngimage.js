@@ -1,0 +1,125 @@
+// pngimage.js — 図を PNG にする（FR-123, IMP-255）。
+//
+// **import の制約**（IMP-200）: 自前のモジュールは lazy.js（保存のための描き直し。IMP-231, IMP-233）・media.js
+// （naturalSize。IMP-228）・state.js・util.js だけにする。mediabuttons.js / expand.js / expandbar.js と viewer.js /
+// main.js / navigate.js / docswitch.js を import しない。import するのは pngpanel.js（IMP-254）。
+//
+// **data URL で読む**（FR-123 の NOTE）。blob URL（URL.createObjectURL）と createImageBitmap を使わない——Mermaid の
+// HTML のラベル（foreignObject）を含む SVG を blob URL で読むと、W1（WebView2）でも WebKitGTK でも canvas が汚れて
+// toBlob が拒まれる。data URL なら両方とも画面のとおりに（日本語のラベルも）描ける（実現性検討の試作）。**拒まれた
+// ときに HTML のラベルを使わない設定で描き直して試す経路は持たない**（利用者の判断）。
+//
+// **大きさの上限はここで確かめない**——呼び出し側（IMP-254）が開くときと選ぶたびに確かめ、Go が保存の前にもう一度
+// 確かめる（IMP-185, IMP-197）。**上限の数を JavaScript に書き写さない。** 作った文字列は保持しない。
+
+import { renderMermaidImage, renderPlantUMLImage } from "./lazy.js";
+import { naturalSize } from "./media.js";
+import { state } from "./state.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
+
+// pngSize は倍率 scale の出来上がりの画素数（{ width, height }）を返す（IMP-255）。IMP-228 の naturalSize × 倍率を
+// Math.round で整数にしたもの。保存の枚（IMP-254）が倍率ごとの大きさと上限の判定に使う。
+export function pngSize(svg, scale) {
+  const size = naturalSize(svg);
+  return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) };
+}
+
+// makePng は図の svg から PNG の base64（data: の接頭辞なし）を作る（IMP-255 の手順 1〜6）。作れなければ例外を投げる。
+//
+// options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml', source }。source は鍵の合う
+// ブロックの原文（ownSource。色を変えて描き直すときだけ使う）。
+export async function makePng(svg, options) {
+  // 1. 使う SVG: 色が表示中のテーマと同じなら画面の図（描き直さない）。違えば保存の色で描き直す（本文には入れない）
+  const used = options.colors === state.theme ? svg : await redraw(options);
+
+  // 2. 複製して（表示中の図を変えない）、本来の大きさ × 倍率を width / height に書く（ベクタのまま目的の大きさで描かせる）
+  const size = pngSize(used, options.scale);
+  if (!(size.width > 0 && size.height > 0)) throw new Error("The diagram has no size.");
+  const natural = naturalSize(used);
+  const copy = used.cloneNode(true);
+  if (!copy.getAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${natural.width} ${natural.height}`);
+  copy.setAttribute("width", `${size.width}px`);
+  copy.setAttribute("height", `${size.height}px`);
+  // ルートの style（Mermaid の max-width、PlantUML の大きさと地の色）を外す。地は 4 で塗る
+  copy.removeAttribute("style");
+  if (!copy.hasAttribute("xmlns")) copy.setAttributeNS(XMLNS_NS, "xmlns", SVG_NS);
+
+  // 3. data URL で読む
+  const text = new XMLSerializer().serializeToString(copy);
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+  await img.decode();
+
+  // 4. canvas に描く。Fill なら先に、選んだ色のテーマの --canvas-default で塗る（値を書き写さない。DSP-010）
+  //
+  // **canvas は CPU で描かせる**（willReadFrequently: true。利用者の判断。4.126.0）。GPU の canvas は、W1（WebView2）の
+  // 実機で WebView2 の GPU のプロセスが画像の大きさの十数倍のメモリを取った——2,800 万画素の 1x で MarkView 全体が
+  // 2.3 GB を超えた（CPU の canvas では 631 MB。6,100 万画素でも 955 MB で、増えたのは画像の大きさほど。NFR-020 の
+  // 例外の範囲）。保存は 1 回描いて PNG にするだけで GPU の得が無く、時間も変わらなかった（90.6.5 の PNG の上限の行。2026-12-07）。
+  // **外さない**——ヘッドレスの Edge（DOM 検査。--disable-gpu）はもともと CPU で描くため、外しても検査の結果が
+  // 変わらず、実機でしか気づけない（DOM 検査は引数を見る）。本文の表示とスクロールは今までどおり GPU を使う
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  try {
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("The canvas is not available.");
+    if (!options.transparent) {
+      context.fillStyle = canvasColor(options.colors);
+      context.fillRect(0, 0, size.width, size.height);
+    }
+    context.drawImage(img, 0, 0, size.width, size.height);
+
+    // 5. PNG にする（null や SecurityError は作れなかったとする）
+    const blob = await new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob(resolve, "image/png");
+      } catch (error) {
+        reject(error);
+      }
+    });
+    if (!blob) throw new Error("The image could not be encoded.");
+
+    // 6. base64 にする（data:image/png;base64, を除く）
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    const comma = url.indexOf(",");
+    if (comma < 0) throw new Error("The image could not be read.");
+    return url.slice(comma + 1);
+  } finally {
+    // 手放す（大きな canvas はメモリを多く使う）
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+// redraw は保存の色で描き直した svg の要素を返す（IMP-255 の手順 1・2）。Mermaid は SVG の文字列を DOMParser の
+// text/html で読む（image/svg+xml で読むと、ラベルの中の &nbsp; などの HTML の実体参照で失敗しうる）。
+async function redraw(options) {
+  if (options.kind === "plantuml") return renderPlantUMLImage(options.source || "", options.colors === "dark");
+
+  const text = await renderMermaidImage(options.source || "", options.colors);
+  const svg = new DOMParser().parseFromString(text, "text/html").querySelector("svg");
+  if (!svg) throw new Error("Mermaid did not return an SVG.");
+  return svg;
+}
+
+// canvasColor は選んだ色のテーマの --canvas-default を返す（DSP-010）。**#app の外**に置いた見本の要素（hidden）で
+// 読む——#app の中に置くと、#app の data-theme を継承して選んだ色と違う値になりうる（DSP-011）。
+function canvasColor(colors) {
+  const sample = document.createElement("div");
+  sample.hidden = true;
+  sample.dataset.theme = colors === "dark" ? "dark" : "light";
+  document.body.appendChild(sample);
+  try {
+    return getComputedStyle(sample).getPropertyValue("--canvas-default").trim() || "transparent";
+  } finally {
+    sample.remove();
+  }
+}

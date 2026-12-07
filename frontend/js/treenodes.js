@@ -7,7 +7,7 @@
 // `ul.tree-children`。**名前はパスから作らず、Go 側が返した name を表示する**（IMP-300）。
 
 import { S } from "./strings.js";
-import { icon } from "./util.js";
+import { formatMinute, icon } from "./util.js";
 
 // ファイルのアイコンは種類ごとに分ける（UI-030, DSP-112。4.75.0）。種類は Go が決めた TreeNodeDTO.kind であり、
 // 名前の拡張子から決めない（IMP-300）。知らない種類は Markdown と同じアイコン
@@ -40,6 +40,7 @@ function createItem(node, depth) {
   const row = document.createElement("div");
   row.className = "tree-row";
   row.style.setProperty("--depth", String(depth));
+  row.title = times(node);
 
   if (node.isDir) {
     item.setAttribute("aria-expanded", "false");
@@ -62,6 +63,18 @@ function createItem(node, depth) {
   }
 
   return item;
+}
+
+// times は項目のツールチップ（作成日時と更新日時の 2 行）を作る（FR-038, UI-030, UI-034, IMP-247, DSP-112）。
+//
+// **title 属性で出す**（OS が描くツールチップ）——2 行であり、1 行で折り返さない DSP-102 のツールチップには載せない。
+// **.tree-row に付ける**（li に付けると、その中の … and N more の行が親の日時を出す）。日時は Unix ミリ秒
+// （TreeNodeDTO。IMP-304）で、0 は「取れない」。並び順に関わらず、ファイルにもディレクトリにも付ける。
+function times(node) {
+  const created = node.created > 0 ? S.treeCreated(formatMinute(node.created)) : S.treeCreatedUnknown;
+  const modified = node.modified > 0 ? S.treeModified(formatMinute(node.modified)) : S.treeModifiedUnknown;
+
+  return `${created}\n${modified}`;
 }
 
 // createMore は省略された件数を末尾に出す（FR-032, DSP-112）。
