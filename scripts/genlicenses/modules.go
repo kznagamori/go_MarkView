@@ -107,7 +107,7 @@ func listDeps(goos, tags string) ([]string, error) {
 //
 // 主たるライセンスに続けて、同じディレクトリにある NOTICE・PATENTS・
 // 副次的なライセンスも併記する。**Apache-2.0 は NOTICE の再頒布を求めており**
-// （gopkg.in/yaml.v2）、golang.org/x/* の PATENTS も許諾の一部である。
+// （go.yaml.in/yaml/v3）、golang.org/x/* の PATENTS も許諾の一部である。
 // 主たる 1 つだけを載せると、条件を満たさないまま配布することになる。
 func readLicense(dir string) (string, error) {
 	var primary string

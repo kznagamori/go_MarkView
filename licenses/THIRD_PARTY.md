@@ -27,7 +27,7 @@ the bundled assets are the JavaScript, CSS, font and icon files shipped inside t
 | github.com/yuin/goldmark | v1.8.5 | MIT |
 | github.com/yuin/goldmark-emoji | v1.0.6 | MIT |
 | github.com/yuin/goldmark-highlighting/v2 | v2.0.0-20230729083705-37449abec8cc | MIT |
-| go.yaml.in/yaml/v3 | v3.0.6 | Apache-2.0 |
+| go.yaml.in/yaml/v3 | v3.0.6 | MIT AND Apache-2.0 |
 | golang.org/x/net | v0.62.0 | BSD-3-Clause |
 | golang.org/x/sys | v0.49.0 | BSD-3-Clause |
 | golang.org/x/text | v0.44.0 | BSD-3-Clause |
@@ -469,7 +469,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-### go.yaml.in/yaml/v3 v3.0.6 (Apache-2.0)
+### go.yaml.in/yaml/v3 v3.0.6 (MIT AND Apache-2.0)
 
 
 This project is covered by two different licenses: MIT and Apache.

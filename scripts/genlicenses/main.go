@@ -202,30 +202,55 @@ func readVendors() ([]vendorEntry, error) {
 
 // detect はライセンス全文から種別を判定する。
 //
+// **当たった種別をすべて " AND " でつなぐ**（BR-040。4.127.0）。1 つのモジュールが複数の
+// ライセンスで成り立つことがあり（go.yaml.in/yaml/v3 は libyaml から移したファイルが MIT、
+// 残りが Apache-2.0）、最初に当たった 1 つだけを返すと、一覧の種別が全文と食い違う。
+// **MPL-2.0 の全文は GPL を副次のライセンスとして名指しするため、MPL-2.0 に当たったときは
+// GPL を数えない。**
+//
 // 判定できない場合は "see text below" とし、**推測で名前を付けない。**
 // 全文は必ず載るため、種別が空でも FR-101 は満たせる。
 func detect(text string) string {
 	t := strings.ToLower(text)
-
-	switch {
-	case strings.Contains(t, "apache license") && strings.Contains(t, "version 2.0"):
-		return "Apache-2.0"
-	case strings.Contains(t, "mozilla public license") && strings.Contains(t, "version 2.0"):
-		return "MPL-2.0"
-	case strings.Contains(t, "gnu general public license"):
-		return "GPL"
-	case strings.Contains(t, "redistribution and use in source and binary forms"):
-		if strings.Contains(t, "neither the name") {
-			return "BSD-3-Clause"
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if !strings.Contains(t, w) {
+				return false
+			}
 		}
-		return "BSD-2-Clause"
-	case strings.Contains(t, "permission to use, copy, modify, and") && strings.Contains(t, "distribute this software"):
-		return "ISC"
-	case strings.Contains(t, "permission is hereby granted, free of charge"):
-		return "MIT"
+		return true
 	}
 
-	return "see text below"
+	var kinds []string
+	if has("permission is hereby granted, free of charge") {
+		kinds = append(kinds, "MIT")
+	}
+	if has("permission to use, copy, modify, and", "distribute this software") {
+		kinds = append(kinds, "ISC")
+	}
+	if has("redistribution and use in source and binary forms") {
+		if has("neither the name") {
+			kinds = append(kinds, "BSD-3-Clause")
+		} else {
+			kinds = append(kinds, "BSD-2-Clause")
+		}
+	}
+	if has("apache license", "version 2.0") {
+		kinds = append(kinds, "Apache-2.0")
+	}
+	mpl := has("mozilla public license", "version 2.0")
+	if mpl {
+		kinds = append(kinds, "MPL-2.0")
+	}
+	if !mpl && has("gnu general public license") {
+		kinds = append(kinds, "GPL")
+	}
+
+	if len(kinds) == 0 {
+		return "see text below"
+	}
+
+	return strings.Join(kinds, " AND ")
 }
 
 // normalize は改行を LF へ揃え、末尾の空白行を落とす。
