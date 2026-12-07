@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -59,7 +61,11 @@ var pngFilters = []runtime.FileFilter{{DisplayName: "PNG image", Pattern: "*.png
 // png:dialog は運ぶ docSeq でフロントエンドが見分ける（IMP-320）。
 //
 // 入口で recover する（IMP-022）。回復したパニックは png-failed（IMP-310, IMP-315）。
+//
+// **どの終わり方でも、結果を返し終えた後に Go が使い終えたメモリを OS へ返す**（releaseAfterSave。NFR-020 の
+// 例外の「保存を終えたら元に戻ること」。利用者の判断。4.126.0）。
 func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string) (res SavePNGResultDTO) {
+	defer releaseAfterSave()
 	defer recoverPNG(&res)
 
 	// 1. 画像を作った文書をまだ表示しているか。違えば知らせずに取りやめる。
@@ -226,6 +232,23 @@ func (a *App) writePNG(path string, added bool, png []byte) error {
 		return document.Replace(path, png)
 	}
 	return document.Create(path, png)
+}
+
+// pngReleaseDelay は、SaveDiagramPNG が戻ってから、Go が使い終えたメモリを OS へ返すまでの間（releaseAfterSave）。
+const pngReleaseDelay = time.Second
+
+// releaseAfterSave は、SaveDiagramPNG が結果を返し終えた後に、Go が使い終えたメモリを OS へ返す
+// （debug.FreeOSMemory。GC を走らせてから返す。NFR-020 の例外。利用者の判断。4.126.0）。
+//
+// 受け取った base64（6,200 万画素の図で約 5 MB）と復号したバイト列は、保存を終えると Go のゴミになるが、手元で
+// 何もしていない間は GC が走らず、W1 で 110 秒たっても 36 MB がヒープに残り、MarkView のプロセスは 60 → 127 MB の
+// まま戻らなかった（90.6.5 の PNG の上限の行の実測。2026-12-07）。**戻る前ではなく、少し後に呼ぶ**——Wails が引数の文字列と
+// メッセージを手放すのは、バインドメソッドが戻って応答を送った後である。間を置いて別のゴルーチンで呼ぶため、
+// 結果を返すのは遅れない。保存が続いても、そのたびに呼ぶだけで害は無い。
+// 残る約 29 MB は Go のヒープの外（WebView2 からメッセージを受けたときのネイティブのメモリと見立てる）で、Go からは
+// 返せない（NFR-020 の例外に書く）。
+func releaseAfterSave() {
+	time.AfterFunc(pngReleaseDelay, debug.FreeOSMemory)
 }
 
 // recoverPNG は、SaveDiagramPNG で回復したパニックを png-failed として返す（IMP-022, IMP-310, IMP-315）。
