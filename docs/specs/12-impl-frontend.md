@@ -62,6 +62,8 @@ frontend/
 │   ├── expandbar.js        拡大画面の操作バーとキーの表（IMP-253。4.91.0）
 │   ├── pngpanel.js         図の保存の枚と保存の流れ（IMP-254。4.116.0）
 │   ├── pngimage.js         図を PNG にする（IMP-255。4.116.0）
+│   ├── pngparts.js         図の保存の枚の中身の組み立てとラジオボタンの読み方（状態を持たない。IMP-254。4.126.0）
+│   ├── pngwire.js          図と画像のボタン・拡大画面・保存の枚の配線（IMP-228, IMP-253, IMP-254。4.126.0）
 │   ├── sheets.js           枚と右クリックメニューの排他の登録簿（IMP-254, IMP-271, IMP-272。4.116.0）
 │   ├── editmode.js         編集モード・チェックボックス・取り消し・修飾の群（#tb-format）の出し入れ（IMP-260, IMP-261, IMP-263, IMP-202。4.105.0 で toolbar.js の行から移した）
 │   ├── blockedit.js        編集欄の共通の部品（開いている間の拒む・保留・確定の待ち・開き直し。IMP-264。4.75.0）
@@ -92,9 +94,9 @@ frontend/
   - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
   - **`frontmatter.js` は、自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`linenumbers.js`・`toolbar.js`（`setTip`。`theme.js` と同じ）だけを import する**（IMP-268）。検索を閉じる処理は `deps.closeSearch` で受ける（IMP-229 と同じ）。
   - **`treesort.js` は `viewer.js` と `treefilter.js` を import しない**（IMP-272）。フィルターの枚との排他は `sheets.js`、本文ペインへのフォーカスは `deps.focusViewer` で受ける（`treefilter.js` と同じ形）。`viewer.js`（IMP-220 の手順 11）と `main.js` が `treesort.js` を import する。
-  - **`pngpanel.js` は、PNG 保存のボタンを持つ側（`media.js` / `mediabuttons.js` / `expand.js` / `expandbar.js`）と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-254）。ボタンが押されたときは、`main.js` が `deps` で `togglePngPanel` へつなぐ（IMP-228 / IMP-253 の import の制約を崩さない）。**ダイアログ（情報・エディタ選択）と拡大画面が開いているかは `deps.isDialogOpen` / `deps.isExpandOpen` で受ける**（`overlay.js` と `expand.js` を import しない。IMP-254 の手順 7。4.117.0）。**`pngpanel.js` を import するのは** `viewer.js`（IMP-220 の手順 0a と 11）・`docswitch.js`（IMP-250）・`theme.js`（IMP-243）・`codeedit.js`（IMP-264）・`shortcuts.js`（IMP-244 の `Esc` の (2) と (5)）・`main.js` である（配線を下の逃がし先の `pngwire.js` へ移したら、それも。4.117.0 で `pngimage.js` の項目から移し、`shortcuts.js` を足した）。
+  - **`pngpanel.js` は、PNG 保存のボタンを持つ側（`media.js` / `mediabuttons.js` / `expand.js` / `expandbar.js`）と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-254）。ボタンが押されたときは、`main.js` が `deps` で `togglePngPanel` へつなぐ（IMP-228 / IMP-253 の import の制約を崩さない）。**ダイアログ（情報・エディタ選択）と拡大画面が開いているかは `deps.isDialogOpen` / `deps.isExpandOpen` で受ける**（`overlay.js` と `expand.js` を import しない。IMP-254 の手順 7。4.117.0）。**`pngpanel.js` を import するのは** `viewer.js`（IMP-220 の手順 0a と 11）・`docswitch.js`（IMP-250）・`theme.js`（IMP-243）・`codeedit.js`（IMP-264）・`main.js`（IMP-244 の `Esc` の (2) と (5)。**振り分けは v1.0.0 から `main.js` の `closeTop` にあり、`shortcuts.js` は `close` の割り当てを呼ぶだけで `pngpanel.js` を import しない**。4.126.0 で実装に合わせた）・`pngwire.js`（下の逃がし先）である（4.117.0 で `pngimage.js` の項目から移した）。**拡大画面から開いた枚の間に `S` だけを扱うのは `expand.js` の `handleExpandKey`**（`deps.isPngPanelFromExpand()` を見る。方向キーは扱わずに返す。IMP-253。4.126.0）。**`pngparts.js`（枚の中身の組み立てとラジオボタンの読み方。状態を持たない）は、自前のモジュールのうち `strings.js` と `util.js` だけを import し、`pngpanel.js` が import する**（`pngpanel.js` が 400 行を超えたため分けた。`menuparts.js` と同じ形。4.126.0）。
   - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
-  - **400 行の目安を超えそうなモジュールの逃がし先**（Claude の案。実装で行数を見て決めてよい）: `main.js`（389 行）に足す枚と PNG 保存の配線（`sheets.js` への登録・`png:dialog` の購読・`media.js` と `expand.js` へ渡す `deps`・切り替えの後の `placePngPanel()`）は、新しいモジュール `pngwire.js`（`main.js` から `initPngWiring(deps)` を 1 回呼ぶ。`main.js` を import しない）へ逃がす。`search.js`（400 行）の走査から外す要素の判定（`hidden` の中・UI の文言の要素）は、自前の他のモジュールを import しない `searchscope.js` へ逃がす。`contextmenu.js`（395 行）は、`willOpen('menu')` の呼び出しと開く前の控えを 1 つの関数にまとめ、収まらなければ控えと当て直し（`Range` と入力欄の選択）を `menuparts.js` と同じく状態を持たない別のモジュールへ逃がす。
+  - **400 行の目安を超えそうなモジュールの逃がし先**（Claude の案。実装で行数を見て決めてよい）: `main.js`（389 行）に足す枚と PNG 保存の配線（`sheets.js` への登録・`png:dialog` の購読・`media.js` と `expand.js` へ渡す `deps`・切り替えの後の `placePngPanel()`）は、新しいモジュール `pngwire.js`（`main.js` から `initPngWiring(deps)` を 1 回呼ぶ。`main.js` を import しない）へ逃がす（**実装では**、`pngwire.js` はこれに加えて `initMedia` / `initExpand` の呼び出しと、拡大画面を開く入口（開く前に枚を閉じる）も持ち、切り替えの後の `placePngPanel()` は `andPlace(fn)`（`fn` の後に `placePngPanel()` を呼ぶ関数を返す）として `main.js` へ渡す。4.126.0）。`search.js`（400 行）の走査から外す要素の判定（`hidden` の中・UI の文言の要素）は、自前の他のモジュールを import しない `searchscope.js` へ逃がす。`contextmenu.js`（395 行）は、`willOpen('menu')` の呼び出しと開く前の控えを 1 つの関数にまとめ、収まらなければ控えと当て直し（`Range` と入力欄の選択）を `menuparts.js` と同じく状態を持たない別のモジュールへ逃がす。
 
 ### IMP-201: モジュール方式 **MUST**
 
@@ -726,7 +728,7 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
 - **保存できる図には、PNG 保存のボタン `<button class="media-btn media-btn-png" aria-haspopup="dialog" aria-expanded="false">`（`icon-download`。`data-tip` と `aria-label` は `S.tipSavePng`。`aria-expanded` は枚の開閉に合わせる。IMP-254, IMP-295）を、原寸表示のボタンの左に置く**（FR-123, UI-053, DSP-124。4.116.0）。`.media-actions` の中の並びは、左から「編集」（編集モードの間。IMP-264）「PNG 保存」「原寸表示」「拡大画面」となる（右から「コピー」「拡大画面」「原寸表示」「PNG 保存」「編集」。UI-053）。
   - **保存できる図**は、描き終えた Mermaid 図と PlantUML 図（**PlantUML のエラー図を含む**）とし、`onDiagramSettled` で描けたときに付ける。描いている間・描けなかった図（`.mermaid-error` / `.plantuml-error`）・取り込み指令で拒んだ図（`data-puml-error`）には付けない（FR-123。拡大画面の対象と同じ。FR-120）。**原寸表示のボタンを出さない図（本文の幅に収まる図）にも出す**（UI-053）。テーマの描き直しではボタンを作り直さない（上の「描き直しでは、図のボタンを作り直さない」）。
   - 押したら `deps.onSavePng(key, block, button)` を呼ぶ（`main.js` が IMP-254 の `togglePngPanel` へつなぐ。**`media.js` と `mediabuttons.js` は `pngpanel.js` を import しない**。IMP-200）。**保存の途中は押しても何もしない**（`togglePngPanel` が戻る。淡色は `#app` の `is-png-saving` で表す。IMP-254, DSP-124）。
-  - **テーマの描き直しの間**（ブロックに `is-redrawing` が付き、`svg` が無い。IMP-231, DSP-370）は、PNG 保存のボタンに `aria-disabled="true"` を与え、押しても何もしない（FR-123 の「描画を待っている図は対象にしない」。4.116.0）。付けるのは描き直しの高さを固定する `drawing.js` の `holdHeight`（ブロックの中の `.media-btn-png`）、外すのは `onDiagramSettled`（描けたとき）とする。見た目は DSP-124。`togglePngPanel` も `svg` が無ければ何もしない（IMP-254）。
+  - **テーマの描き直しの間**（ブロックに `is-redrawing` が付き、`svg` が無い。IMP-231, DSP-370）は、PNG 保存のボタンに `aria-disabled="true"` を与え、押しても何もしない（FR-123 の「描画を待っている図は対象にしない」。4.116.0）。付けるのは描き直しの高さを固定する `drawing.js` の `holdHeight`（ブロックの中の `.media-btn-png`）、外すのは `onDiagramSettled`（描けたとき）とする（**保存の途中は外さず**、保存を終えたときに IMP-254 の手順 7 が、描き直しの途中でないボタンをすべて戻す。4.126.0）。見た目は DSP-124。`togglePngPanel` も `svg` が無ければ何もしない（IMP-254）。
   - 図の編集欄を開いている間は、右上のボタン（`.media-actions`）ごと隠れる（DSP-128）ため、その図の PNG 保存は始められない（FR-123）。**ダブルクリックで編集を始めない**（`.media-actions` の中のボタン。IMP-264, FR-145）。
   - 画像（埋め込み画像・画像ファイル）には付けない（FR-123）。
 - 画像は、**読み込みに成功した時点で**次の形に包む。成功の判定は `load`、または配線時の `img.complete` で `img.decode()` が解決したときとする（IMP-226 と同じく、配線時に済んでいるものを拾う。4.75.0 で `naturalWidth > 0` から改めた）。**失敗した画像は包まない。**
@@ -996,6 +998,8 @@ puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark
 
 > [!IMPORTANT]
 > **描画は逐次行う。** Graphviz を要する図は 1 枚 400〜700 ms かかる（NFR-011）。**完了検知の監視対象が図の数だけ同時に存在する状態を作らない**。逐次であれば、図と図の間では操作が効く（処理系は図 1 枚の計算の間メインスレッドを止める。NFR-012 の例外。4.95.0 までは「コルーチンで細切れに実行するため UI は固まらない（最大停止 4 ms）」としていた。BUG-030）。
+>
+> **順番待ち（`puml.js` の約束の鎖。本文の図 1 枚ずつと、保存のための描き直し）では、順番が来た時点で描画の世代が今のものか・原文が本文にあるかを確かめてから描き、描かせている器が文書から外れたら完了を待たずに終える**（`waitForPlantUML` の `"gone"`。器そのものが外れたことは `MutationObserver` では分からないため、100 ms ごとに `isConnected` を見る。器だけが外れたときは理由を書かない。4.126.0。P43 の独立したレビュー）。`plantuml.js` は描き終えたときに出力先を `getElementById` で探し、無ければ何も書かない——描いている途中の文書の切り替え・テーマの切り替え（描きかけの器を外す）で外れた器はタイムアウト（10 秒）まで何も起きず、順番待ちの後ろの図（次の文書・描き直し・保存のための描き直し）をその間止めた。
 
 ## 12.5 操作（IMP-240 系）
 
@@ -1645,7 +1649,7 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 
 - **図を開いているときだけ**、操作バーの `+` と閉じるボタンの間に PNG 保存のボタン（`button.expand-png`。`aria-haspopup="dialog"` と、枚の開閉に合わせた `aria-expanded`。`icon-download`。ツールチップと `aria-label` は `S.tipSavePng` にキーの表の `S` を足した `Save as PNG (S)`。IMP-247）を出す（UI-104。画像（埋め込み画像・画像ファイル）では `hidden`。DSP-173）。図かどうかは開いた鍵（IMP-228 の `mermaid:<n>` / `plantuml:<n>`）で決める。キーの表（`expandbar.js`）に `save`（`s` / `Shift+s`。表記は `S`）を足す。
 - ボタンと `S` は `deps.onSavePng(key, target, button)` を呼ぶ（`main.js` が IMP-254 の `togglePngPanel` へ、拡大画面から開いたものとしてつなぐ。`button` は `expand-png`）。**`main.js` は `source.block` を、本文に残っている `.media-actions[data-media-key="<key>"]` の `closest('.code-block')` で求める**（拡大画面へ移しているのは `svg` だけで、ブロックとボタンの器は本文に残る。IMP-228。鍵からブロックを返す関数を `media.js` に置いてもよい）。図でなければ `S` は何もしない（`false` を返す）。**`expand.js` と `expandbar.js` は `pngpanel.js` を import しない**（IMP-200）。
-- **拡大画面から開いた保存の枚を開いている間**（`deps.isPngPanelFromExpand()`）は、ホイール・ドラッグと、操作バーの PNG 保存以外のボタンを働かせない（押しても何もしない）。本文から開いた枚が残っていても拡大画面の操作は止めない（判定を「保存の枚が開いているか」にしない）。キーは IMP-244 が `S` だけをここへ渡す（UI-058, UI-104）。`#expand-view` の `Tab` の巡回は、枚の中（`#pngpanel`）からのキーを扱わない（枚が自分の中で巡らせる。IMP-254）。
+- **拡大画面から開いた保存の枚を開いている間**（`deps.isPngPanelFromExpand()`）は、ホイール・ドラッグと、操作バーの PNG 保存以外のボタンを働かせない（押しても何もしない）。**押してもフォーカスを移さない**（操作バーの `mousedown` の既定の動作を止める。PNG 保存のボタンは枚を閉じる入口なので止めない。移すと `Tab` が枚ではなく操作バーを巡る。UI-104。4.126.0。P43 の独立したレビュー）。本文から開いた枚が残っていても拡大画面の操作は止めない（判定を「保存の枚が開いているか」にしない）。キーは IMP-244 が `S` だけをここへ渡す（UI-058, UI-104）。`#expand-view` の `Tab` の巡回は、枚の中（`#pngpanel`）からのキーを扱わない（枚が自分の中で巡らせる。IMP-254）。
 - **閉じるときは、先に拡大画面から開いた保存の枚を閉じる**（`closeExpand` の初めに `deps.onClosing()`。`main.js` が IMP-254 の `closePngPanel(false)` へつなぐ。UI-058 の「拡大画面を閉じたとき」）。**保存の途中でも閉じ、保存は続ける**（枚は `#app` の直下へ戻して隠す。IMP-254）。保存の途中は、`Esc` が IMP-244 の (2) で止まり、操作バーの閉じるボタンも上のとおり働かないため、利用者の操作では閉じない——当たるのは自動で閉じるとき（同じ文書の再描画で対象が無くなった・文書の切り替え）である。**文書の切り替え（`onDocumentSwitched`）では、IMP-250 が保存を取りやめる。**
 - **開く入口で、本文から開いた保存の枚と、ツリーのフィルターの枚・並べ替えの枚を閉じる**（`sheets.js` の `closeSheets`。FR-122, UI-058。IMP-254）。保存の途中の保存の枚も閉じる（保存は続ける）。
 - 保存するのは図の全体である（拡大画面の倍率と位置に関わらない。FR-123）。IMP-255 は `target` の `svg` を複製し、本来の大きさ（`naturalSize`）から描くため、拡大画面の大きさ（`--expand-width`）の影響を受けない。
@@ -1674,7 +1678,8 @@ export function isPngPanelFromExpand()      // IMP-244 の Esc の (2)、IMP-253
 export function isPngSaving()               // 保存の途中か（画像を作り始めてから、Go の結果が届くまで。枚を閉じても続く）
 export function closePngPanel(restoreFocus) // 開いていれば閉じて true。保存の途中でも閉じる（保存は続ける。下記）
 export function leavePngPanel()             // IMP-250 の leaveDocument。保存の途中なら取りやめ、枚を閉じる
-export function onBlockEditing(block)       // IMP-264。その図の編集欄を開いたら閉じる（保存の途中でも閉じる。保存は続ける）
+export function onBlockEditing(block)       // IMP-264。その図の編集欄を開いたら閉じる（保存の途中でも閉じる。保存は続ける）。
+                                            // ブロックそのものか、ボタンの器の鍵（data-media-key）が source.key と同じなら閉じる（保存の途中の同じ文書の再描画の後、枚が持つブロックは前のもの。4.126.0）
 export function onDialogShown(docSeq)       // png:dialog（IMP-320）を受けたら呼ぶ。docSeq は Go が受け取った文書の版。今の保存の控えと同じときだけ Preparing the PNG... を消す（4.117.0）
 export function onRenderTookFocus()         // IMP-220 の手順 11 が、保存の途中の枚の中からフォーカスを本文ペインへ移す前に呼ぶ（手順 7 の控え。4.117.0）
 export function placePngPanel()             // 本文から開いた枚の位置を求め直す（行番号・Front Matter・倍率の切り替えの後に main.js が呼ぶ）
@@ -1740,7 +1745,7 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 
 - **画像を作ってから保存ダイアログを出す**（FR-123）——保存先のパスをフロントエンドへ返さないため、Go はバイト列を受け取ってからダイアログを出す。大きな図は受け渡しに数秒かかる（実現性検討の試作で 1MB あたり約 50ms。実機の Linux で 128MB に約 11 秒）。その間 `S.pngPreparing` を出し続ける。
 - **保存の途中の同じ文書の再描画とテーマの切り替えでは、枚も保存も続ける**（UI-058。作り始めた画像のまま。FR-123）。開いたボタンが再描画で作り直されて DOM から外れても、枚は外れる前の位置に残す（Claude の案）。
-- 保存の途中に描き終えた図の PNG 保存のボタン（IMP-228）には `aria-disabled` が付かないが、`#app` の `is-png-saving` で淡色になり、押しても `togglePngPanel` が何もしない。
+- 保存の途中に描き終えた図の PNG 保存のボタン（IMP-228）は、`#app` の `is-png-saving` で淡色になり、押しても `togglePngPanel` が何もしない（描き直しの間に付けた `aria-disabled` は、保存の途中は外さない）。**手順 7 で保存の途中を解くときは、手順 1 で付けたものに加えて、描き直しの途中でない本文の PNG 保存のボタンの `aria-disabled` をすべて外す**——付けたものだけを外すと、保存を始めたときに描き直しの途中だったボタンが、保存の途中に描き終えても淡色のまま残る（本文の PNG 保存のボタンに `aria-disabled` を付けるのは、描き直し（IMP-228）と保存の 2 つだけ。4.126.0。P43 の独立したレビュー）。
 - **保存の途中の `Esc`**: 拡大画面から開いた枚なら何もしない（IMP-244 の (2)）。本文から開いた枚は閉じず、振り分けではこの枚を数えない（IMP-244 の (5)。利用者の判断。4.116.0。UI-090）。保存ダイアログを出している間は、OS のダイアログがウィンドウを塞ぐ。
 - **編集モードの間も保存できる**（FR-123。表示中のファイルを書き換えない。FR-140 の表の「保ったまま」）。
 - 多重起動: 倍率と背景の保存は自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
@@ -1761,11 +1766,12 @@ export async function makePng(svg, options)  // options: { scale, colors: 'light
 | 1 | **使う SVG を決める**: `colors` が `state.theme` と同じなら表示中の `svg`（描き直さない。画面の図のとおり。FR-123）。違えば、Mermaid は `lazy.js` の `renderMermaidImage(source, colors)`、PlantUML は `renderPlantUMLImage(source, colors === 'dark')` で描き直した SVG（IMP-231, IMP-233。本文には入れない。FR-120 の「再描画を行わない」は保存には当てはめない） |
 | 2 | **複製する**（`cloneNode(true)`。**表示中の図を変えない**）。**Mermaid の描き直した SVG の文字列は、`DOMParser` の `text/html` で読み、`svg` の要素を取り出す**（`image/svg+xml` で読むと、ラベルの中の `&nbsp;` などの HTML の実体参照で失敗しうる。書き出しは 3 の `XMLSerializer` が XML として行う）。PlantUML は描き直した要素を受ける（IMP-233）。使う SVG の本来の大きさ（IMP-228 の `naturalSize`）× 倍率を `width` / `height` 属性に px で書き、`viewBox` が無ければ本来の大きさで足す（ベクタのまま目的の大きさで描かせる。拡大してもぼやけない）。ルートの `style` 属性を外す（Mermaid の `max-width`、PlantUML の大きさと地の色の指定。地は 4 で塗る）。`xmlns` が無ければ足す |
 | 3 | `XMLSerializer` で文字列にし、**data URL**（`data:image/svg+xml;charset=utf-8,` ＋ `encodeURIComponent(文字列)`）で `new Image()` に読み、`await img.decode()` |
-| 4 | `canvas`（幅と高さは 2 の大きさ）を作る。`Fill`（`transparent` が偽）なら先に地の色で塗る。**地の色は、選んだ色のテーマの `--canvas-default`（DSP-010）**——`#app` の外に置いた見本の要素（`hidden`。`data-theme` に `light` / `dark`）の `getComputedStyle(見本).getPropertyValue('--canvas-default')` を読む（値を JavaScript に書き写さない。`#app` の中に置くと、`#app` の `data-theme` を継承して選んだ色と違う値になりうる。DSP-011）。続けて `drawImage(img, 0, 0, w, h)` |
+| 4 | `canvas`（幅と高さは 2 の大きさ）を作る。`Fill`（`transparent` が偽）なら先に地の色で塗る。**地の色は、選んだ色のテーマの `--canvas-default`（DSP-010）**——`#app` の外に置いた見本の要素（`hidden`。`data-theme` に `light` / `dark`）の `getComputedStyle(見本).getPropertyValue('--canvas-default')` を読む（値を JavaScript に書き写さない。`#app` の中に置くと、`#app` の `data-theme` を継承して選んだ色と違う値になりうる。DSP-011）。続けて `drawImage(img, 0, 0, w, h)`。**canvas は `getContext('2d', { willReadFrequently: true })` で作り、CPU で描かせる**（4.126.0。利用者の判断。下の注記） |
 | 5 | `canvas.toBlob(…, 'image/png')`。`null` か例外（`SecurityError` を含む）なら、作れなかったとして例外を投げる（呼び出し側は `png-create`。IMP-315） |
 | 6 | `FileReader.readAsDataURL(blob)` の結果から `data:image/png;base64,` を除いた文字列を返す。canvas の幅と高さを 0 にして手放す |
 
 - **blob URL（`URL.createObjectURL`）で読まない。`createImageBitmap` も使わない**（FR-123 の NOTE）。Mermaid の HTML のラベル（`foreignObject`）を含む SVG を blob URL で読むと、W1（WebView2）でも WebKitGTK でも canvas が汚れて `toBlob` が拒まれる。data URL なら両方とも画面のとおりに（日本語のラベルも）描ける（実現性検討の試作。2026-12-06）。**拒まれたときに HTML のラベルを使わない設定で描き直して試す経路は持たない**（利用者の判断）。
+- **PNG を作る canvas を GPU で描かせない**（手順 4 の `willReadFrequently: true`。4.126.0。利用者の判断）。W1（WebView2）の実機で、GPU の canvas は WebView2 の GPU のプロセスに画像の大きさの十数倍のメモリを取らせた——2,800 万画素の `1x` で MarkView 全体が 2.3 GB を超えた（CPU の canvas では 631 MB。6,209 万画素でも山は 1 GB 以下で、増えたのは画像の大きさほど）。WebKitGTK（CI のランナー）でも、既定の canvas は作るたびにメモリが増えて戻らなかった（CPU の canvas は作る間だけ増えて戻る）。かかる時間はどちらも変わらない。保存は 1 回描いて PNG にするだけで、GPU の得が無い。**DOM 検査のヘッドレスの Edge（`--disable-gpu`）はもともと CPU で描くため、外しても振る舞いでは気づけない**（90.6.5 の PNG の上限の行）。本文の表示とスクロールは今までどおり GPU を使う。
 - **画素数は、使う SVG（描き直したならその SVG）の本来の大きさから求める**。枚に出した画素数（表示中の図から求めた。IMP-254）とわずかに違いうるが、枚の表示は直さない（上限は Go が確かめ直す。IMP-185, IMP-197。Claude の案）。
 - 大きさの上限は、呼び出し側（IMP-254）が開くときと選ぶたびに確かめる。ここでは確かめ直さない。
 - **PNG に出ないもの**（FR-123）: Mermaid のラベルの中の数式（KaTeX の CSS とフォントが SVG の外にある）と、図が参照する外部の画像（画像として読んだ SVG は外のものを読まない）。図そのものが地の矩形を描くもの（PlantUML の `skinparam backgroundColor` など）は、`Transparent` でもその色が残る（Claude の案）。いずれも利用者向け文書の「困ったとき」に書く（NFR-071）。
@@ -2232,7 +2238,7 @@ export function closeTreeFilter(restoreFocus) // Esc・閉じるボタン・ボ�
 - **開閉**: `#btn-treefilter` で開閉する（`aria-expanded`。押された見た目は DSP-115 がこれで選ぶ）。**利用者が閉じるのは `Esc`（IMP-244 の (5)）・閉じるボタン・フィルターボタンだけとし、外のクリックでは閉じない**（UI-033）。**自動で閉じる**: ファイルツリーペインを隠したとき（IMP-240）、拡大画面・情報ウィンドウ・エディタ選択ウィンドウを開いたとき（それぞれを開く入口で `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel'])` を呼ぶ。IMP-254。4.116.0 で `closeTreeFilter(false)` から改めた）、**並べ替えの枚（IMP-272）と図の保存の枚（IMP-254）を開いたとき**（同時に開かない。`sheets.js` の `willOpen`。UI-033。4.116.0）。**開くときは `willOpen('treefilter')` を呼び、並べ替えの枚と保存の枚を閉じる**（後から開いた方を残す。初期化で `registerSheet('treefilter', closeTreeFilter)` を登録する）。検索バー・右クリックメニューとは同時に開ける。
 - **フォーカス**: 開いたら `Diagrams` のチェックボックスへ移し、利用者が閉じたら `#btn-treefilter` へ戻す（UI-033）。**自動で閉じたときは、枚の中にフォーカスがあれば本文ペインへ移す**（`deps.focusViewer()`。4.93.0）。ダイアログ・拡大画面を開く入口では枚を閉じてから開くため、移ったフォーカスはすぐ開いたものへ移り、結果は「開いたものへ移る」と同じになる。ファイルツリーペインを隠して閉じたときは、開いたものが無いため本文ペインに残る（4.76.0）。並べ替えの枚・図の保存の枚を開いて閉じたときも、移ったフォーカスはすぐ開いた枚の中へ移る（4.116.0。UI-033 の「閉じさせた側へ移る」）。`treefilter.js` は `viewer.js` を import しない（循環しうる。IMP-220 の `deps.focusViewer` と同じ渡し方）。**`Tab` は枚の中に閉じ込めない**（モーダルではない。FR-110）。
 - **切り替え**（FR-037）: チェックボックスの `change` で `state.treeShowDiagrams` / `state.treeShowImages` を書き換え、**`await saveConfig()`（IMP-210）の後で、ツリーを展開の状態・強調・スクロール位置を保って読み直す**（`filetree.js` の `reloadTreeKeepingState()`。FR-035 の 5 番目の契機）。ボタンのツールチップ（`S.tipFilter`）も書き換える（IMP-247）。
-  - `reloadTreeKeepingState()` は、展開している `li` の `data-path` の集合と `.pane-body` の `scrollTop` を控えて `loadTreeRoot` で組み直し、控えたディレクトリを上から順に展開し直してから、スクロール位置を戻す。**隠した種類だけを含むディレクトリは一覧から無くなり、展開し直さない。** 強調は `state.doc ?? state.target` から付け直す（IMP-250）。**表示中のファイルの種類を隠したら、強調する行は無くなる**（FR-031, FR-052。ステータス領域のパスは変えない）。**読み直しには世代の番号を持たせ、`ReadDir` の応答が届いた時点で番号が今のものでなければ捨てる**（フィルターと並べ替え（IMP-272）を続けて切り替えたとき、古い応答で組み直さない。4.116.0）。
+  - `reloadTreeKeepingState()` は、展開している `li` の `data-path` の集合と `.pane-body` の `scrollTop` を控えて `loadTreeRoot` で組み直し、控えたディレクトリを上から順に展開し直してから、スクロール位置を戻す。**隠した種類だけを含むディレクトリは一覧から無くなり、展開し直さない。** 強調は `state.doc ?? state.target` から付け直す（IMP-250）。**表示中のファイルの種類を隠したら、強調する行は無くなる**（FR-031, FR-052。ステータス領域のパスは変えない）。**読み直しには世代の番号を持たせ、`ReadDir` の応答が届いた時点で番号が今のものでなければ捨てる**（フィルターと並べ替え（IMP-272）を続けて切り替えたとき、古い応答で組み直さない。4.116.0）。**`loadTreeRoot`（ツリールートの読み込み）も同じ番号を進め、自分の応答も同じく確かめる**（読み込みの途中に並べ替え・フィルターを選ぶと読み直しの応答が先に届き、読み込みの古い応答で行を二重に足していた。v1.2.0-rc.1 のフィルターから。4.126.0。P43 の独立したレビュー）。**読み直しの途中で次の読み直しが始まったら、最初に控えた展開とスクロール位置を引き継ぐ**（途中のツリーは組み直しの最中で、展開し直す前のディレクトリが閉じて見える。4.126.0 で実装に合わせた）。
 - **編集欄が開いていても使える**（FR-140 の表の「保ったまま」）。ツリーのペインが非表示の間は開けない（ボタンが見えない）。
 - **多重起動**: 切り替えは自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
 
