@@ -103,6 +103,17 @@ type App struct {
 	// （IMP-314）。任意のサイズのファイルを無条件に開く経路を作らない。
 	pendingConfirm string
 
+	// pendingScroll は、確認画面を出した操作が求めていた位置（FR-016, IMP-190, IMP-192。4.132.0）。
+	//
+	// アンカー付きのリンクなら anchor、履歴の移動なら restore、それ以外は top。**Open anyway は確認画面を出した操作の
+	// 続き**であり、その描画の Scroll に使う（v1.2.0-rc.5 までは、確認画面を挟むとどれも先頭になっていた）。Mode が
+	// 空なら控えは無い。
+	//
+	// **pendingConfirm と一緒に立てるが、捨てる時点は違う。** 捨てるのは画面が確認画面でなくなったとき（文書を表示
+	// した・別の種類の状態画面になった）だけ。表示を変えない失敗では残す——確認画面はそのまま出ており、F5 で出し
+	// 直せる（IMP-314）。
+	pendingScroll ScrollDTO
+
 	// pendingEditor は BrowseEditor で選ばれた「確定前の候補」（IMP-310）。
 	//
 	// OpenInEditor("custom") が受け付ける対象をこの 1 つに限定するために

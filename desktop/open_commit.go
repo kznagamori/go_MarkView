@@ -13,7 +13,7 @@ import (
 // 本ファイルは、文書を開く共通処理（IMP-192。open.go）の結果を App の状態へ反映する部分を持つ。
 // open.go が 400 行の目安（IMP-011）を超えたため分けた。
 //
-// **target・showing・currentConfirmed・docSeq・ツリールート・履歴・確認待ちを書き換えるのはここだけである**
+// **target・showing・currentConfirmed・docSeq・ツリールート・履歴・確認待ちと控えた位置を書き換えるのはここだけである**
 // （IMP-190, IMP-192）。1 つの錠（mu）の内側にまとめ、「文書は差し替わったが対象はまだ前のもの」と
 // いう中間状態を作らない。
 
@@ -37,6 +37,9 @@ type openCommit struct {
 //	状態画面を出した    その対象     偽       偽                  外す（BUG-012）           1 増やす
 //	表示を変えない失敗  変えない     変えない 変えない            変えない                  変えない
 //
+// **控えた位置（pendingScroll。FR-016。4.132.0）もここで使い、捨てる。** 確認画面で控え（commitState）、文書を表示
+// したら使って捨て、別の種類の状態画面でも捨てる。**表示を変えない失敗では残す**（確認画面はそのまま出ている）。
+//
 // **docSeq（文書の版。IMP-190, IMP-192。4.116.0）もここで決める。** 状態画面へは、同じファイルの再描画から
 // 移ったときも増やす（図の PNG 保存はそこで取りやめる。FR-123）。回復したパニック（openPanicked）も
 // outcomeState としてここを通るため増える（保存の途中の PNG を書かせない。IMP-310）。
@@ -56,6 +59,8 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 			a.docSeq++
 		}
 		view.docSeq = a.docSeq
+		view.scroll = scrollFor(req, a.pendingScroll)
+		a.pendingScroll = ScrollDTO{}
 		c.dto, moved, pushed = a.commitOpen(doc, req, view)
 
 	case outcomeState:
@@ -77,6 +82,7 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 	default:
 		// 表示を変えない失敗。確認待ちを捨てるだけで、ツリールートも履歴も動かない（FR-110）。
 		// 残したままにすると、確認画面を閉じたあとの操作で OpenConfirmed が通ってしまう（IMP-314）。
+		// **控えた位置（pendingScroll）は捨てない**——画面は確認画面のままで、F5 で出し直せる（FR-016）。
 		a.pendingConfirm = ""
 		c.err = err
 	}
@@ -141,7 +147,8 @@ func (a *App) commitOpen(doc *document.Document, req openRequest, view documentV
 //     だけ移しており、起動時の引数（IMP-193）とで結果が違っていた。Open anyway（openFromConfirm）は
 //     確認のときに移し済みであり、二重に動かさない（IMP-314）。
 //
-// 確認待ちのパス（pendingConfirm）は確認画面のときだけ立て、ほかの状態画面では捨てる（IMP-314）。
+// 確認待ちのパス（pendingConfirm）と、求めていた位置（pendingScroll）は確認画面のときだけ立て、ほかの状態画面では
+// 捨てる（IMP-314, FR-016）。別の確認画面になったら、新しい指示で上書きする。
 //
 // **current は差し替えない。** まだその文書を表示していない。監視は呼び出し元（commit と
 // switchWatch）が外す——描画を始めていないファイルは FR-014 の対象外であり、前の文書は
@@ -154,8 +161,10 @@ func (a *App) commitState(req openRequest, err error, target string) (moved, pus
 	if errors.As(err, &sizeErr) && errors.Is(sizeErr.Err, document.ErrNeedsConfirm) {
 		a.pendingConfirm = sizeErr.Path
 		a.pendingSource = req.src
+		a.pendingScroll = scrollToHold(req, a.pendingScroll)
 	} else {
 		a.pendingConfirm = ""
+		a.pendingScroll = ScrollDTO{}
 	}
 
 	if target == "" {

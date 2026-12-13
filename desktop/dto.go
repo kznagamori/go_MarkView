@@ -206,7 +206,7 @@ type DocumentDTO struct {
 type documentView struct {
 	displayPath string    // session.DisplayPath（UI-060）
 	outsideTree bool      // 同上（FR-052）
-	scroll      ScrollDTO // 経路で決まる（IMP-192）
+	scroll      ScrollDTO // 経路と、確認画面で控えた位置で決まる（commit が決める。IMP-192, FR-016）
 
 	sameDocument bool   // session.SameFile かつ直前が文書の表示（IMP-192）
 	trigger      string // triggerOpen など

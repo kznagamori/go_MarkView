@@ -159,8 +159,7 @@ func (a *App) openOutcome(req openRequest) (*DocumentDTO, openOutcome, error) {
 		view.sameDocument = sameDocument(before, doc)
 		a.edit.Loaded(doc, view.sameDocument)
 
-		// 返す値は Loaded の**後の**値とする（IMP-192）。
-		view.scroll = scrollFor(req)
+		// 返す値は Loaded の**後の**値とする（IMP-192）。スクロールの指示は commit が決める（pendingScroll）。
 		view.editable = a.edit.CanStart(doc, true)
 		view.editMode = a.edit.On()
 		view.editSeq = a.edit.Seq()

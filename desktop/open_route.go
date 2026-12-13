@@ -70,7 +70,15 @@ func pushesHistory(src openSource) bool {
 //
 // スクロールの扱いは経路に依存するため Go 側が決め、フロントエンドに経路を
 // 意識させない。
-func scrollFor(req openRequest) ScrollDTO {
+//
+// pending は、確認画面を出した操作が求めていた位置（App.pendingScroll。Mode が空なら控えは無い。FR-016）。
+// **確認画面の Open anyway と、確認画面の間の再読み込みだけが使う**——どちらも、確認画面を出した操作の続きである。
+// 控えがあるのは確認画面の間だけなので、表示中の文書の再読み込みでは使われない。
+func scrollFor(req openRequest, pending ScrollDTO) ScrollDTO {
+	if pending.Mode != "" && (req.src == openFromConfirm || req.src == openFromReload) {
+		return pending
+	}
+
 	switch req.src {
 	case openFromHistory:
 		// 記録された位置を復元する（FR-051）。アンカーで開いた文書でも、
@@ -88,4 +96,16 @@ func scrollFor(req openRequest) ScrollDTO {
 		}
 		return ScrollDTO{Mode: scrollTop}
 	}
+}
+
+// scrollToHold は、確認画面を出したときに控える位置を決める（FR-016, IMP-192）。求め方は scrollFor と同じ。
+//
+// **表示していた文書が読み直しで 10 MB を超えたときは、先頭とする。** keep（フロントエンドが現在位置を保つ）は、
+// 確認画面を挟んだ後では意味を持たない。
+func scrollToHold(req openRequest, pending ScrollDTO) ScrollDTO {
+	scroll := scrollFor(req, pending)
+	if scroll.Mode == scrollKeep {
+		return ScrollDTO{Mode: scrollTop}
+	}
+	return scroll
 }
