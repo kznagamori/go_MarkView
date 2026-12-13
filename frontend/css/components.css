@@ -703,6 +703,7 @@
   position: relative;
   margin: var(--md-16) 0;
 
+  color: var(--fg-default); /* 引用（--fg-muted）の中でも本文の色にする（DSP-250。BUG-069） */
   background: var(--canvas-subtle);
   border-radius: var(--radius-block);
 

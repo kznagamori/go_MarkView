@@ -223,8 +223,8 @@ function wrapImage(img) {
   outer.className = "media-image";
   // 生 HTML の img の align（left / right）は器へ写し、器が回り込む（IMP-228, DSP-121, DSP-124。BUG-041）。包むと img の
   // 回り込みは inline-block の器の中に閉じ、本文に効かない。center は写さない（img 単体では寄らない）。値は読むだけで、
-  // img の属性は書き換えない（値の形は IMP-116 が left / center / right に縛る）
-  const align = img.getAttribute("align");
+  // img の属性は書き換えない（値の形は IMP-116 が left / center / right に縛る。大文字も通すので、小文字にして比べる）
+  const align = (img.getAttribute("align") || "").toLowerCase();
   if (align === "left" || align === "right") outer.classList.add(`is-align-${align}`);
   const frame = document.createElement("span");
   frame.className = "media-frame";

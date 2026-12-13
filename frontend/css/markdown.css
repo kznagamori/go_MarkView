@@ -242,20 +242,20 @@
    **goldmark は .task-list-item クラスを付けない。** 同梱物はそのクラスを
    前提にしているため、チェックボックスを直接持つ項目を :has() で拾う。 */
 
-.markdown-body li:has(> input[type="checkbox"]) {
+/* 2 つ目は、**項目の間を空行で分けた形**（BUG-069）。チェックボックスは項目の中の段落に入り、直接の子ではなくなる。
+   拾わないと、行頭の黒丸や番号がチェックボックスに重なる。 */
+.markdown-body li:has(> input[type="checkbox"]),
+.markdown-body li:has(> p:first-of-type > input[type="checkbox"]:first-child) {
   list-style-type: none;
 }
 
 .markdown-body input[type="checkbox"] {
-  /* 負の左マージンでマーカーの位置まで引き出す（GitHub と同じ）。
-
-     **左だけ本文基準にする。** input は文字サイズを継承せず、Chromium の
-     既定（13.33px）が基準になるため、同梱物の -1.4em は実測 -18.67px に
-     なる。em のままだと本文が倍率で広がってもここだけ動かず、ずれていく
-     （DSP-021）。18.67 / 16 = 1.1667 を本文 1 文字ぶんに掛け、100 % では
-     GitHub と同じ位置に、倍率を上げると一緒に広がるようにする。
-     右と下は 2〜3px であり、ずれても目に見えないため em のままとする。 */
-  margin: 0 0.2em 0.25em calc(var(--md-em) * -1.1667);
+  /* 負の左マージンでマーカーの位置まで引き出す（GitHub と同じ。100 % で -22.4px）。**文字の大きさを本文から継いでから
+     em で書く**——input は文字の大きさを継がず、ブラウザの既定（13.33px）が基準になる。継げば倍率にも追随する
+     （DSP-021。手本の `input { font: inherit }` を見落とし、-18.7px になっていた。BUG-069）。 */
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0 0.2em 0.25em -1.4em;
   vertical-align: middle;
   /* 読み取り専用であることを見た目でも示す（MD-022）。ファイルを書き換えない */
   cursor: default;
@@ -284,8 +284,19 @@
   border-left: 0.25em solid var(--color-border-default);
 }
 
-.markdown-body dd {
+/* --- 定義リスト（生 HTML の dl。DSP-121。BUG-069） --- */
+
+.markdown-body dl dt {
+  margin-top: var(--md-16);
+  font-style: italic;
+  font-weight: 600;
+}
+
+/* 左のマージンは 0（上の引用と同じ理由）。字下げはパディングで付ける */
+.markdown-body dl dd {
   margin-left: 0;
+  margin-bottom: var(--md-16);
+  padding: 0 var(--md-16);
 }
 
 /* 引用の中も行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.116.0 / 4.117.0） */
@@ -331,6 +342,25 @@
   border-radius: 0;
 }
 
+/* 生 HTML の pre（Go 側の器 .code-block に包まれていないもの）も、コードブロックと同じ体裁にする（DSP-121, DSP-250。
+   BUG-069）。**Front Matter の原文（DSP-131）は自分の体裁を持つので除く**。コピーのボタンは置かない */
+.markdown-body > pre,
+.markdown-body :not(.code-block) > pre:not(.front-matter-source pre) {
+  padding: var(--md-16);
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 85%;
+  line-height: var(--line-height-code);
+  color: var(--color-fg-default);
+  background-color: var(--color-canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
+/* タブは 4 文字分（DSP-250, MD-032。GitHub と同じ。ブラウザの既定は 8）。編集欄（DSP-128）とも同じになる */
+.markdown-body pre {
+  tab-size: 4;
+}
+
 /* --- 生 HTML のインライン要素（MD-072, DSP-121） ---
 
    MD-072 が許可する要素のうち、ブラウザ既定のままでは GitHub と
@@ -344,6 +374,28 @@
 
 .markdown-body small {
   font-size: 90%;
+}
+
+.markdown-body samp {
+  font-family: var(--font-mono);
+  font-size: 85%;
+}
+
+/* 上付き・下付き（脚注の参照も）。**行の高さを 0 にして、行の間を広げない**（DSP-121。BUG-069） */
+.markdown-body sub,
+.markdown-body sup {
+  position: relative;
+  font-size: 75%;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+.markdown-body sub {
+  bottom: -0.25em;
+}
+
+.markdown-body sup {
+  top: -0.5em;
 }
 
 .markdown-body abbr[title] {
@@ -431,6 +483,7 @@
   overflow: auto;
   border-spacing: 0;
   border-collapse: collapse;
+  font-variant: tabular-nums; /* 数字の幅をそろえる（DSP-122。BUG-069） */
 }
 
 .markdown-body table th,
