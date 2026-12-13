@@ -46,11 +46,12 @@ type refVisitor struct {
 	// code は文書の中で index 番目のフェンス付きのコードブロック（図と数式を除く）を受け取る
 	// （IMP-120。4.75.0）。字下げ形式のコードブロックは数えない。
 	code func(n *ast.FencedCodeBlock, index int)
-	// mermaid / plantuml は文書の中で index 番目の図のブロックを受け取る（描画に失敗するもの・
+	// mermaid / plantuml / wavedrom は文書の中で index 番目の図のブロックを受け取る（描画に失敗するもの・
 	// 取り込み指令で拒んだものも数える。FR-120 の「同じ対象」）。**図の番号も walkRefs で振る**
 	// （4.75.0。図も書き換えの対象になったため。FR-145）。
 	mermaid  func(n *mermaidBlock, index int)
 	plantuml func(n *plantUMLBlock, index int)
+	wavedrom func(n *waveDromBlock, index int)
 	// text は文書の中で index 番目の修飾できるブロックを受け取る（IMP-120。4.75.0）。渡すのは
 	// 目印を書く要素のノードである: Paragraph・Heading と、最初の子が TextBlock の ListItem
 	// （TextBlock は要素を出さないため li に書く。2 つ目以降の TextBlock は数えない）。
@@ -69,7 +70,7 @@ type refVisitor struct {
 // 現れず、番号にも入らない（UT-217 ケース 2）。コードブロックの中の `- [ ] x` も
 // ノードにならない。
 func walkRefs(doc ast.Node, v refVisitor) {
-	tasks, tables, codes, mermaids, plantumls, texts := 0, 0, 0, 0, 0, 0
+	tasks, tables, codes, mermaids, plantumls, wavedroms, texts := 0, 0, 0, 0, 0, 0, 0
 
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -82,7 +83,7 @@ func walkRefs(doc ast.Node, v refVisitor) {
 
 		switch node := n.(type) {
 		case *ast.FencedCodeBlock:
-			// 図（mermaidBlock / plantUMLBlock）と数式（mathBlock）は、目印の変換より前に
+			// 図（mermaidBlock / plantUMLBlock / waveDromBlock）と数式（mathBlock）は、目印の変換より前に
 			// 専用のノードへ差し替わっている。残ったものがコードブロックである。
 			if v.code != nil {
 				v.code(node, codes)
@@ -100,6 +101,12 @@ func walkRefs(doc ast.Node, v refVisitor) {
 				v.plantuml(node, plantumls)
 			}
 			plantumls++
+
+		case *waveDromBlock:
+			if v.wavedrom != nil {
+				v.wavedrom(node, wavedroms)
+			}
+			wavedroms++
 
 		case *ast.Paragraph, *ast.Heading:
 			if v.text != nil {
@@ -217,11 +224,15 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 			}
 		},
 		mermaid: func(n *mermaidBlock, index int) {
-			n.ref = diagramRef(key, "mermaid", index)
+			n.ref = diagramRef(key, diagramMermaid, index)
 			n.locked = n.fence != nil && fenceLocation(n.fence, source, pc, 0).Locked
 		},
 		plantuml: func(n *plantUMLBlock, index int) {
 			n.ref = diagramRef(key, "plantuml", index)
+			n.locked = n.fence != nil && fenceLocation(n.fence, source, pc, 0).Locked
+		},
+		wavedrom: func(n *waveDromBlock, index int) {
+			n.ref = diagramRef(key, diagramWaveDrom, index)
 			n.locked = n.fence != nil && fenceLocation(n.fence, source, pc, 0).Locked
 		},
 		text: func(n ast.Node, index int) {

@@ -52,7 +52,7 @@ type Locations struct {
 	Codes     []FenceLocation // code:<n>（4.75.0）
 	Mermaids  []FenceLocation // mermaid:<n>
 	PlantUMLs []FenceLocation // plantuml:<n>
-	WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）。TODO(v1.2.0): Locate がまだ埋めない
+	WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）
 	Texts     int             // 修飾できるブロックの数（text:<n>。位置は IMP-123 が求める）
 	Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124）
 }
@@ -87,6 +87,7 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 	locs = Locations{
 		Tasks: []Span{}, Tables: []TableLocation{},
 		Codes: []FenceLocation{}, Mermaids: []FenceLocation{}, PlantUMLs: []FenceLocation{},
+		WaveDroms: []FenceLocation{},
 	}
 	fence := func(fc *ast.FencedCodeBlock) FenceLocation {
 		if fc == nil {
@@ -103,6 +104,9 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 		},
 		plantuml: func(n *plantUMLBlock, _ int) {
 			locs.PlantUMLs = append(locs.PlantUMLs, fence(n.fence))
+		},
+		wavedrom: func(n *waveDromBlock, _ int) {
+			locs.WaveDroms = append(locs.WaveDroms, fence(n.fence))
 		},
 		text: func(ast.Node, int) {
 			locs.Texts++

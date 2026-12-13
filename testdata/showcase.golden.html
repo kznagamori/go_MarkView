@@ -364,22 +364,35 @@ Renderer --&gt; Result
 </div>
 <h2 id="user-content-wavedrommd-088" data-line="0123456789abcdef:380">WaveDrom（MD-088）</h2>
 <p data-line="0123456789abcdef:382">波形・ビットの配置・論理回路の 3 つの図です。GitHub は WaveDrom に対応しておらず、コードのまま表示します。</p>
-<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:7" data-line="0123456789abcdef:385"><pre><code><span class="line"><span class="cl">{ signal: [
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-line="0123456789abcdef:385" data-source="{ signal: [
+  { name: &#34;clk&#34;, wave: &#34;p.....&#34; },
+  { name: &#34;data&#34;, wave: &#34;x345x.&#34;, data: [&#34;D0&#34;, &#34;D1&#34;, &#34;D2&#34;] },
+  { name: &#34;valid&#34;, wave: &#34;01..0.&#34; }
+] }">
+<pre class="wavedrom-source"><span class="line"><span class="cl">{ signal: [
 </span></span><span class="line"><span class="cl">  { name: &#34;clk&#34;, wave: &#34;p.....&#34; },
 </span></span><span class="line"><span class="cl">  { name: &#34;data&#34;, wave: &#34;x345x.&#34;, data: [&#34;D0&#34;, &#34;D1&#34;, &#34;D2&#34;] },
 </span></span><span class="line"><span class="cl">  { name: &#34;valid&#34;, wave: &#34;01..0.&#34; }
-</span></span><span class="line"><span class="cl">] }
-</span></span></code></pre></div>
-<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:8" data-line="0123456789abcdef:393"><pre><code><span class="line"><span class="cl">{ reg: [
+</span></span><span class="line"><span class="cl">] }</span></span></pre>
+</div>
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:1" data-line="0123456789abcdef:393" data-source="{ reg: [
+  { bits: 7, name: &#34;opcode&#34; },
+  { bits: 5, name: &#34;rd&#34; },
+  { bits: 4, name: &#34;func&#34; }
+] }">
+<pre class="wavedrom-source"><span class="line"><span class="cl">{ reg: [
 </span></span><span class="line"><span class="cl">  { bits: 7, name: &#34;opcode&#34; },
 </span></span><span class="line"><span class="cl">  { bits: 5, name: &#34;rd&#34; },
 </span></span><span class="line"><span class="cl">  { bits: 4, name: &#34;func&#34; }
-</span></span><span class="line"><span class="cl">] }
-</span></span></code></pre></div>
-<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:9" data-line="0123456789abcdef:401"><pre><code><span class="line"><span class="cl">{ assign: [
+</span></span><span class="line"><span class="cl">] }</span></span></pre>
+</div>
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:2" data-line="0123456789abcdef:401" data-source="{ assign: [
+  [&#34;out&#34;, [&#34;|&#34;, [&#34;&amp;&#34;, &#34;a&#34;, &#34;b&#34;], &#34;c&#34;]]
+] }">
+<pre class="wavedrom-source"><span class="line"><span class="cl">{ assign: [
 </span></span><span class="line"><span class="cl">  [&#34;out&#34;, [&#34;|&#34;, [&#34;&amp;&#34;, &#34;a&#34;, &#34;b&#34;], &#34;c&#34;]]
-</span></span><span class="line"><span class="cl">] }
-</span></span></code></pre></div>
+</span></span><span class="line"><span class="cl">] }</span></span></pre>
+</div>
 <div class="footnotes" role="doc-endnotes">
 <hr>
 <ol>

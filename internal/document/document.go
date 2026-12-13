@@ -50,7 +50,7 @@ type Document struct {
 	Headings      []renderer.Heading // アウトライン（FR-040）
 	LineCount     int                // 総行数（UI-060 の表示に使う）
 	NeedsMermaid  bool               // Mermaid の遅延ロード判定（AR-021）
-	NeedsWaveDrom bool               // WaveDrom の遅延ロード判定（AR-021, MD-090。4.131.0）。TODO(v1.2.0): Load がまだ埋めない
+	NeedsWaveDrom bool               // WaveDrom の遅延ロード判定（AR-021, MD-090。4.131.0）
 	NeedsKaTeX    bool               // KaTeX の遅延ロード判定（AR-021）
 	NeedsPlantUML bool               // PlantUML の遅延ロード判定（AR-021, MD-085）
 	Warnings      []Warning          // 描画は継続するが利用者に伝える事象
@@ -213,6 +213,7 @@ func Load(r *renderer.Renderer, path string, opts LoadOptions) (*Document, error
 		Headings:      res.Headings,
 		LineCount:     CountLines(text),
 		NeedsMermaid:  res.NeedsMermaid,
+		NeedsWaveDrom: res.NeedsWaveDrom,
 		NeedsKaTeX:    res.NeedsKaTeX,
 		NeedsPlantUML: res.NeedsPlantUML,
 		Digest:        digest,
@@ -239,6 +240,8 @@ func render(r *renderer.Renderer, kind mdfile.Kind, text []byte, opts renderer.O
 		return r.RenderPlantUMLFile(text, opts)
 	case mdfile.KindMermaid:
 		return r.RenderMermaidFile(text, opts)
+	case mdfile.KindWaveDrom:
+		return r.RenderWaveDromFile(text, opts)
 	default:
 		return r.Render(text, opts)
 	}

@@ -8,7 +8,7 @@ const (
 	KindMarkdown Kind = "markdown" // FR-010
 	KindPlantUML Kind = "plantuml" // FR-025
 	KindMermaid  Kind = "mermaid"  // FR-026
-	KindWaveDrom Kind = "wavedrom" // FR-151（4.131.0）。TODO(v1.2.0): KindOf ほかの判定がまだ返さない
+	KindWaveDrom Kind = "wavedrom" // FR-151
 	KindImage    Kind = "image"    // FR-027
 )
 
@@ -21,10 +21,10 @@ var PlantUMLExtensions = []string{".puml", ".pu", ".wsd", ".plantuml"}
 // MermaidExtensions は図のファイル（Mermaid）の拡張子（FR-026）。
 var MermaidExtensions = []string{".mmd", ".mermaid"}
 
-// WaveDromExtensions は図のファイル（WaveDrom）の拡張子（FR-151。4.131.0）。
+// WaveDromExtensions は図のファイル（WaveDrom）の拡張子（FR-151）。
 //
-// TODO(v1.2.0): `.wavedrom`（IMP-105）。テストの先行実装で置いた宣言で、一覧は空のままにしてある。
-var WaveDromExtensions []string
+// **`.json` と `.json5` は含めない。** WaveDrom でない JSON のほうがはるかに多い（FR-151）。
+var WaveDromExtensions = []string{".wavedrom"}
 
 // ImageType は画像の拡張子と、配信するときの Content-Type（FR-022, IMP-161, IMP-162）。
 type ImageType struct {
@@ -66,6 +66,8 @@ func KindOf(path string) Kind {
 		return KindPlantUML
 	case contains(MermaidExtensions, ext):
 		return KindMermaid
+	case contains(WaveDromExtensions, ext):
+		return KindWaveDrom
 	}
 
 	if _, ok := imageContentType(ext); ok {
@@ -75,11 +77,14 @@ func KindOf(path string) Kind {
 	return KindNone
 }
 
-// IsDiagram は図のファイル（PlantUML か Mermaid。1.7）かを返す。
+// IsDiagram は図のファイル（PlantUML・Mermaid・WaveDrom。1.7）かを返す。
 func IsDiagram(path string) bool {
-	k := KindOf(path)
-
-	return k == KindPlantUML || k == KindMermaid
+	switch KindOf(path) {
+	case KindPlantUML, KindMermaid, KindWaveDrom:
+		return true
+	default:
+		return false
+	}
 }
 
 // IsImage は画像ファイル（1.7）かを返す。
@@ -92,9 +97,7 @@ func IsImage(path string) bool {
 // **IsOpenable との違いは画像だけである。** 画像はエディタで開かない（FR-027, FR-090）。
 // エディタで開けるかの判断にだけ使う。
 func IsText(path string) bool {
-	k := KindOf(path)
-
-	return k == KindMarkdown || k == KindPlantUML || k == KindMermaid
+	return IsMarkdown(path) || IsDiagram(path)
 }
 
 // IsOpenable は開けるファイル（文字のファイルと画像。1.7）かを返す。

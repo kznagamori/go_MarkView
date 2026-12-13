@@ -2,16 +2,12 @@ package renderer
 
 import (
 	"bytes"
-	"errors"
 )
-
-// errNotImplemented は 4.131.0 のスタブが返すエラー。実装で消す。
-var errNotImplemented = errors.New("not implemented (v1.2.0)")
 
 // RenderMermaidFile はファイル全体を 1 つの図のブロックへ変換する（IMP-127, FR-026, MD-087）。
 //
 //   - **ファイル全体を 1 つの図とし**、Markdown の中の Mermaid のブロック（IMP-115）と同じ形の
-//     div.code-block を 1 つだけ出す（writeMermaidBlock を共有する）。NeedsMermaid を立てる
+//     div.code-block を 1 つだけ出す（writeDiagramBlock を共有する）。NeedsMermaid を立てる
 //   - **data-source は、先頭の空行（空白とタブだけの行）を除いたもの**（MD-087 の 2）。処理系は先頭に
 //     空行があると Front Matter を読まない。除くのは表示のときだけで、ファイルは変えない（書き換えの
 //     編集欄にはファイル全体を出す。IMP-122）
@@ -21,7 +17,20 @@ var errNotImplemented = errors.New("not implemented (v1.2.0)")
 //   - **Go 側は Mermaid の構文を解かない**（AR-031）。図が 2 つある・MultiMarkdown の文書である、など
 //     は処理系が構文エラーとして示す（FR-023, FR-026）
 //   - 出力は IMP-116 のサニタイズを通す。パニックは recover してエラーとして返す（IMP-022）
-func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (result Result, err error) {
+func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (Result, error) {
+	return r.renderDiagramFile(diagramMermaid, source, opts)
+}
+
+// RenderWaveDromFile はファイル全体を 1 つの WaveDrom の図のブロックへ変換する（IMP-127, FR-151, MD-091。
+// 4.131.0）。RenderMermaidFile の mermaid を wavedrom と読み替えた同じ処理とし、NeedsWaveDrom を立てる。
+// **WaveJSON は解かず、正しいかも見ない**（AR-031）。読めない理由はフロントエンドが出す（MD-088）。
+func (r *Renderer) RenderWaveDromFile(source []byte, opts Options) (Result, error) {
+	return r.renderDiagramFile(diagramWaveDrom, source, opts)
+}
+
+// renderDiagramFile は 1 ファイル 1 図のファイルの変換の本体（IMP-127）。kind は diagramMermaid か
+// diagramWaveDrom。規則は RenderMermaidFile のコメントのとおり。
+func (r *Renderer) renderDiagramFile(kind string, source []byte, opts Options) (result Result, err error) {
 	defer recoverRender(&result, &err)
 
 	body := trimLeadingBlankLines(source)
@@ -30,24 +39,22 @@ func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (result Result
 	}
 
 	// 行番号の目印は、先頭の空行を除いた最初の行（data-source と原文の 1 行目。IMP-129。4.116.0）。
-	// Front Matter の器は作らない（Mermaid ファイルの Front Matter は図の設定。IMP-125, MD-087）。
+	// Front Matter の器は作らない（Mermaid ファイルの Front Matter は図の設定で、WaveDrom ファイルには無い。
+	// IMP-125, MD-087）。
 	line := lineMarkValue(opts.RefKey, newLineIndex(source).Line(len(source)-len(body)))
 
 	var b bytes.Buffer
-	writeMermaidBlock(&b, body, diagramRef(opts.RefKey, "mermaid", 0), line, false)
+	writeDiagramBlock(&b, kind, body, diagramRef(opts.RefKey, kind, 0), line, false)
 
 	// 生 HTML は無い（自分で組み立てた）ため、サニタイズの後の走査は省く。
 	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
 
-	return Result{HTML: string(sanitized), Headings: []Heading{}, NeedsMermaid: true}, nil
-}
-
-// RenderWaveDromFile はファイル全体を 1 つの WaveDrom の図のブロックへ変換する（IMP-127, FR-151, MD-091。
-// 4.131.0）。RenderMermaidFile の mermaid を wavedrom と読み替えた同じ処理とする。**WaveJSON は解かない**（AR-031）。
-//
-// TODO(v1.2.0): 未実装（テストの先行実装で置いたスタブ）。
-func (r *Renderer) RenderWaveDromFile(source []byte, opts Options) (Result, error) {
-	return Result{Headings: []Heading{}}, errNotImplemented
+	return Result{
+		HTML:          string(sanitized),
+		Headings:      []Heading{},
+		NeedsMermaid:  kind == diagramMermaid,
+		NeedsWaveDrom: kind == diagramWaveDrom,
+	}, nil
 }
 
 // trimLeadingBlankLines は、先頭の空白とタブだけの行（空の行を含む）を除いた残りを返す（MD-087 の 2）。

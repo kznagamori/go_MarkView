@@ -15,7 +15,7 @@ import (
 
 // Show はツリーに表示する種類（FR-037）。Markdown は常に表示する（外せない）。
 type Show struct {
-	Diagrams bool // 図のファイル（PlantUML・Mermaid）
+	Diagrams bool // 図のファイル（PlantUML・Mermaid・WaveDrom）
 	Images   bool // 画像ファイル
 }
 
@@ -24,7 +24,7 @@ func (s Show) Includes(k mdfile.Kind) bool {
 	switch k {
 	case mdfile.KindMarkdown:
 		return true
-	case mdfile.KindPlantUML, mdfile.KindMermaid:
+	case mdfile.KindPlantUML, mdfile.KindMermaid, mdfile.KindWaveDrom:
 		return s.Diagrams
 	case mdfile.KindImage:
 		return s.Images

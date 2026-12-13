@@ -7,9 +7,10 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// editdiagram.go は図のファイル（PlantUML ファイル・Mermaid ファイル）の書き換え（IMP-122 の
-// 「PlantUML ファイルの図」「Mermaid ファイル」）を持つ。入口の CodeSource / PlanCode と Markdown の中の
-// ブロックは editcode.go にある。
+// editdiagram.go は図のファイル（PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル）の書き換え（IMP-122 の
+// 「PlantUML ファイルの図」「Mermaid ファイルと WaveDrom ファイル」）を持つ。入口の CodeSource / PlanCode と
+// Markdown の中のブロックは editcode.go にある。
+
 // findDiagram は PlantUML ファイルの ref の図を求める（IMP-122 の「PlantUML ファイルの図」、IMP-126）。
 // 切り分けは正規化後のテキストで行い、位置は m で生バイト列へ戻す。
 func findDiagram(raw []byte, ref Ref) (text []byte, m rawMap, d renderer.Diagram, err error) {
@@ -83,28 +84,38 @@ func keepsDiagrams(text, raw []byte, ref Ref, p Patch, content string) bool {
 	return true
 }
 
-// mermaidFile は Mermaid ファイルの、書き換える範囲（ファイル全体。先頭の BOM を除く）を返す
-// （IMP-122 の「Mermaid ファイル」）。目印は mermaid:0 だけ。
-func mermaidFile(raw []byte, ref Ref) (text []byte, m rawMap, err error) {
+// wholeFile は 1 ファイル 1 図のファイル（Mermaid ファイルと WaveDrom ファイル）の、書き換える範囲（ファイル全体。
+// 先頭の BOM を除く）を返す（IMP-122）。受け付ける目印は、その種類（want）の 0 番だけ——`mermaid:0` か
+// `wavedrom:0` で、種類を取り違えたものと 1 番以上は ErrRefNotFound。
+func wholeFile(raw []byte, ref Ref, want RefKind) (text []byte, m rawMap, err error) {
 	text, m, err = mapRaw(raw)
 	if err != nil {
 		return nil, rawMap{}, err
 	}
-	if ref.Kind != RefMermaid || ref.Index != 0 {
+	if ref.Kind != want || ref.Index != 0 {
 		return nil, rawMap{}, ErrRefNotFound
 	}
 	return text, m, nil
 }
 
-// planMermaidFile は Mermaid ファイルの Patch を組み立てる。
+// wholeFileSource は編集欄の初期値（ファイル全体を LF にそろえたもの）を返す。
+func wholeFileSource(raw []byte, ref Ref, want RefKind) (string, error) {
+	text, _, err := wholeFile(raw, ref, want)
+	if err != nil {
+		return "", err
+	}
+	return string(text), nil
+}
+
+// planWholeFile は 1 ファイル 1 図のファイルの Patch を組み立てる。
 //
 //   - 書き換える範囲はファイル全体（先頭の BOM を除く）。入力の改行はファイルの最初の改行コード
 //     （無ければ LF）にそろえる
-//   - **確かめ**: 入力が空白だけなら ErrRejected（図が無くなる。MD-087 の 3）。空白だけかの判定は描画
-//     （renderer の RenderMermaidFile が NoDiagrams にする規則。各行が半角空白とタブだけ）と同じにする。
-//     **Mermaid の構文は解かない**（AR-031）
-func planMermaidFile(raw []byte, ref Ref, input string) (Patch, bool, error) {
-	text, m, err := mermaidFile(raw, ref)
+//   - **確かめ**: 入力が空白だけなら ErrRejected（図が無くなる。MD-087 の 3, MD-091 の 3）。空白だけかの判定は
+//     描画（renderer の renderDiagramFile が NoDiagrams にする規則。各行が半角空白とタブだけ）と同じにする。
+//     **Mermaid の構文も WaveJSON も解かない**（AR-031）
+func planWholeFile(raw []byte, ref Ref, want RefKind, input string) (Patch, bool, error) {
+	text, m, err := wholeFile(raw, ref, want)
 	if err != nil {
 		return Patch{}, false, err
 	}

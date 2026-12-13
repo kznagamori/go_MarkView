@@ -37,11 +37,11 @@ type Result struct {
 	HTML          string
 	Headings      []Heading
 	NeedsMermaid  bool
-	NeedsWaveDrom bool // AR-021, MD-090（4.131.0）。TODO(v1.2.0): まだ誰も立てない（IMP-115, IMP-127）
+	NeedsWaveDrom bool // AR-021, MD-090（4.131.0）。IMP-115 と IMP-127 が立てる
 	NeedsKaTeX    bool
 	NeedsPlantUML bool // AR-021, MD-085。IMP-119 が立てる
 	// NoDiagrams は、図のファイルで図が 1 つも無いことを示す（IMP-126, IMP-127。FR-025, FR-026）。
-	// 図のファイルの変換（RenderPlantUMLFile / RenderMermaidFile）が立てる。`No diagrams found.` の文言はフロントエンドが出す（IMP-290）。
+	// 図のファイルの変換（RenderPlantUMLFile / RenderMermaidFile / RenderWaveDromFile）が立てる。`No diagrams found.` の文言はフロントエンドが出す（IMP-290）。
 	NoDiagrams bool
 }
 
@@ -105,10 +105,12 @@ func New() *Renderer {
 
 				plantUMLExtension{}, // PlantUML ブロックの取り出し（IMP-119, MD-083）
 
+				waveDromExtension{}, // WaveDrom ブロックの取り出し（IMP-115, MD-088。4.131.0）
+
 				refExtension{},   // 編集・並べ替え・リンクの目印（IMP-120）
 				fenceExtension{}, // 囲いの行の位置を構文木に残す（IMP-111, IMP-121）
 
-				// ハイライトは Mermaid・PlantUML・数式の後に置く。いずれも先に
+				// ハイライトは Mermaid・PlantUML・WaveDrom・数式の後に置く。いずれも先に
 				// 専用ノードへ差し替わり、chroma には渡らない（IMP-114, IMP-115, IMP-119）。
 				newHighlighting(),
 			),
@@ -194,6 +196,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	needsKaTeX, _ := pc.Get(needsKaTeXKey).(bool)
 	needsMermaid, _ := pc.Get(needsMermaidKey).(bool)
 	needsPlantUML, _ := pc.Get(needsPlantUMLKey).(bool)
+	needsWaveDrom, _ := pc.Get(needsWaveDromKey).(bool)
 	// 値が無い（変換器が走らなかった）ときは真とみなし、後処理を省かない。
 	hasRawHTML, ok := pc.Get(hasRawHTMLKey).(bool)
 	if !ok {
@@ -229,6 +232,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		NeedsKaTeX:    needsKaTeX,
 		NeedsMermaid:  needsMermaid,
 		NeedsPlantUML: needsPlantUML,
+		NeedsWaveDrom: needsWaveDrom,
 	}, nil
 }
 

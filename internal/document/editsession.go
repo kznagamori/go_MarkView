@@ -322,7 +322,7 @@ func refFits(op OpKind, ref RefKind) bool {
 	case OpCell:
 		return ref == RefCell
 	case OpCode:
-		return ref == RefCode || ref == RefMermaid || ref == RefPlantUML
+		return ref == RefCode || ref == RefMermaid || ref == RefPlantUML || ref == RefWaveDrom
 	case OpFormat:
 		return ref == RefText || ref == RefCell
 	}

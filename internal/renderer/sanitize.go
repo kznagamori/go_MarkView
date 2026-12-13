@@ -51,6 +51,7 @@ var ownClasses = []string{
 	"math-block",
 	"mermaid-source",
 	"plantuml-source",
+	"wavedrom-source",
 
 	// goldmark の脚注拡張が出すクラス（MD-050）。
 	"footnotes",
@@ -109,13 +110,13 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("id").Matching(regexp.MustCompile(`^\S+$`)).
 		OnElements("h1", "h2", "h3", "h4", "h5", "h6", "li", "sup", "div")
 
-	// Mermaid・PlantUML の描画とコピーボタンが使う（IMP-115, IMP-119）。
+	// Mermaid・PlantUML・WaveDrom の描画とコピーボタンが使う（IMP-115, IMP-119）。
 	//
 	// **data-puml-error を落としてはならない。** これが消えると、取り込み指令で
 	// 拒んだブロックが描画対象と区別できなくなり、フロントエンドが外部を取りに
 	// 行く図を処理系へ渡してしまう（MD-084, NFR-032）。
 	p.AllowAttrs("data-lang", "data-mermaid", "data-source",
-		"data-plantuml", "data-puml-error").OnElements("div")
+		"data-plantuml", "data-puml-error", "data-wavedrom").OnElements("div")
 
 	// Front Matter の器（IMP-125。4.116.0）。種類は yaml / toml、読めないときの行は数か空文字。
 	// **hidden は許可しない**——表と原文を隠すのはフロントエンドであり（IMP-268）、許すと書き手が生 HTML で
@@ -201,11 +202,11 @@ var (
 // （document.ParseRef も同じ形に揃える。UT-108 ケース 5）。
 //
 // 要素と種類の組み合わせを縛る（UT-209 のケース 31・32）: div はコードブロックと図
-// （code / mermaid / plantuml。v1.2.0 で code を足した）と Front Matter の器（frontmatter。番号を持たない。
-// 4.116.0）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印（data-line）は 1 以上の行（IMP-129）。
+// （code / mermaid / plantuml / wavedrom。v1.2.0 で code と wavedrom を足した）と Front Matter の器
+// （frontmatter。番号を持たない。4.116.0）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印（data-line）は 1 以上の行（IMP-129）。
 var (
 	editRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:(?:task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`)
-	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml):[0-9]+|frontmatter)$`)
+	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):[0-9]+|frontmatter)$`)
 	textRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:text:[0-9]+$`)
 	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
 	lineRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:[1-9][0-9]*$`)

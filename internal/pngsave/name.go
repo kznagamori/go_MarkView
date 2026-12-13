@@ -7,29 +7,29 @@ import (
 	"strings"
 )
 
-// ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml"）かを返す（IMP-186）。
+// ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml" / "wavedrom"）かを返す（IMP-186）。
 // **kind を名前に入れる前に、必ずこれで確かめる**（境界で受け取った文字列をそのままファイル名に入れない。
 // IMP-300, NFR-030）。
 func ValidKind(kind string) bool {
-	return kind == "mermaid" || kind == "plantuml"
+	return kind == "mermaid" || kind == "plantuml" || kind == "wavedrom"
 }
 
 // DefaultName は保存ダイアログの初めのファイル名を返す（IMP-186, FR-123）。
 // docName は表示中の文書のファイル名（ベース名）。number は目印の番号（0 起点）。
-// mermaidFile は表示中の文書が Mermaid ファイル（FR-026）か。
+// singleDiagram は表示中の文書が 1 ファイル 1 図のファイル（Mermaid ファイル FR-026・WaveDrom ファイル FR-151）か。
 //
-// `<文書名>-<kind>-<number+1>.png` を返し、Mermaid ファイルでは `<文書名>.png` を返す。
+// `<文書名>-<kind>-<number+1>.png` を返し、1 ファイル 1 図のファイルでは `<文書名>.png` を返す。
 // 拡張子として除くのは最後の `.` から後ろだけとし、`.` で始まり他に `.` の無い名前は除かない。
 //
 // 文書名はファイルシステムに実在する名前であり、ファイル名に使えない文字を含まないため、置き換えない。
 // kind は呼び出し側が ValidKind で確かめてから渡す（IMP-197）。
-func DefaultName(docName, kind string, number int, mermaidFile bool) string {
+func DefaultName(docName, kind string, number int, singleDiagram bool) string {
 	base := docName
 	// i が 0（`.notes`）なら除かない。-1（`README`）も除かない。
 	if i := strings.LastIndexByte(base, '.'); i > 0 {
 		base = base[:i]
 	}
-	if mermaidFile {
+	if singleDiagram {
 		return base + ".png"
 	}
 	return base + "-" + kind + "-" + strconv.Itoa(number+1) + ".png"

@@ -93,7 +93,7 @@ func linePos(n ast.Node) (int, bool) {
 		return v.Pos(), v.Pos() >= 0
 	case *ast.ListItem, *ast.ThematicBreak, *extast.TableHeader, *extast.TableRow, *alert:
 		return n.Pos(), n.Pos() >= 0
-	case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *mermaidBlock, *plantUMLBlock:
+	case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *mermaidBlock, *plantUMLBlock, *waveDromBlock:
 		return firstLine(n)
 	case *mathBlock:
 		return v.start, v.start >= 0

@@ -11,7 +11,7 @@ import (
 
 // editcode.go はコードブロックと図の書き換え（IMP-122。4.75.0）を持つ。**位置は renderer が求め**
 // （Locate の FenceLocation と SplitPlantUML。IMP-121, IMP-126）、ここは生バイト列への対応・Patch の
-// 組み立て・確かめだけを行う（IMP-106 と同じ分け方）。図のファイル（PlantUML・Mermaid）の書き換えは
+// 組み立て・確かめだけを行う（IMP-106 と同じ分け方）。図のファイル（PlantUML・Mermaid・WaveDrom）の書き換えは
 // editdiagram.go にある（400 行の目安。IMP-011）。
 
 // CodeSource は ref のコードブロック・図の、書き換える範囲のソースを返す（編集欄の初期値。FR-145）。
@@ -20,7 +20,7 @@ import (
 //   - Markdown: 中身の各行を LF でつないだもの。**最後の行の改行を含めない**（書き戻すときに各行の後ろに
 //     改行を付けるため。含めると、何も変えずに確定しただけで空の行が増える。UT-118 のケース 1・3）
 //   - PlantUML ファイル: 図の Span の中身（@start… の行から @end… の行の改行の手前まで）
-//   - Mermaid ファイル: ファイル全体（先頭の BOM を除き、末尾の改行を含む）
+//   - Mermaid ファイルと WaveDrom ファイル: ファイル全体（先頭の BOM を除き、末尾の改行を含む）
 func CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref) (string, error) {
 	if err := checkBlockRef(ref); err != nil {
 		return "", err
@@ -40,11 +40,9 @@ func CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref) (st
 		}
 		return string(text[d.Span.Start:d.Span.Stop]), nil
 	case mdfile.KindMermaid:
-		text, _, err := mermaidFile(raw, ref)
-		if err != nil {
-			return "", err
-		}
-		return string(text), nil
+		return wholeFileSource(raw, ref, RefMermaid)
+	case mdfile.KindWaveDrom:
+		return wholeFileSource(raw, ref, RefWaveDrom)
 	default:
 		// 画像ファイルは書き換える対象を持たない（FR-027）。
 		return "", ErrNotEditable
@@ -66,7 +64,9 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 	case mdfile.KindPlantUML:
 		return planDiagram(raw, ref, text)
 	case mdfile.KindMermaid:
-		return planMermaidFile(raw, ref, text)
+		return planWholeFile(raw, ref, RefMermaid, text)
+	case mdfile.KindWaveDrom:
+		return planWholeFile(raw, ref, RefWaveDrom, text)
 	default:
 		return Patch{}, false, ErrNotEditable
 	}
@@ -77,7 +77,7 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 // ErrRefNotFound にする（UT-119 のケース 11・21）。
 func checkBlockRef(ref Ref) error {
 	switch ref.Kind {
-	case RefCode, RefMermaid, RefPlantUML:
+	case RefCode, RefMermaid, RefPlantUML, RefWaveDrom:
 		return nil
 	}
 	return ErrBadRef
@@ -146,6 +146,8 @@ func fencesOf(locs renderer.Locations, kind RefKind) []renderer.FenceLocation {
 		return locs.Mermaids
 	case RefPlantUML:
 		return locs.PlantUMLs
+	case RefWaveDrom:
+		return locs.WaveDroms
 	default:
 		return locs.Codes
 	}
@@ -269,7 +271,7 @@ func keepsFences(r *renderer.Renderer, raw []byte, t fenceTarget, ref Ref, p Pat
 		return false
 	}
 
-	for _, kind := range []RefKind{RefCode, RefMermaid, RefPlantUML} {
+	for _, kind := range []RefKind{RefCode, RefMermaid, RefPlantUML, RefWaveDrom} {
 		before, after := fencesOf(t.locs, kind), fencesOf(got, kind)
 		for i := range before {
 			want := fenceContent(t.text, before[i])
@@ -310,7 +312,7 @@ func relocate(r *renderer.Renderer, raw []byte, p Patch) (text []byte, locs rend
 func sameStructure(a, b renderer.Locations) bool {
 	if !reflect.DeepEqual(a.Blocks, b.Blocks) || len(a.Tasks) != len(b.Tasks) || a.Texts != b.Texts ||
 		len(a.Codes) != len(b.Codes) || len(a.Mermaids) != len(b.Mermaids) || len(a.PlantUMLs) != len(b.PlantUMLs) ||
-		len(a.Tables) != len(b.Tables) {
+		len(a.WaveDroms) != len(b.WaveDroms) || len(a.Tables) != len(b.Tables) {
 		return false
 	}
 	for i := range a.Tables {

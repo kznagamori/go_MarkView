@@ -24,7 +24,7 @@ const (
 	RefCode                    // フェンス付きのコードブロック（FR-145。4.75.0）
 	RefMermaid                 // Mermaid のブロックと Mermaid ファイル（FR-145）
 	RefPlantUML                // PlantUML のブロックと PlantUML ファイルの図（FR-145）
-	RefWaveDrom                // WaveDrom のブロックと WaveDrom ファイル（FR-145。4.131.0）。TODO(v1.2.0): まだどこも使わない
+	RefWaveDrom                // WaveDrom のブロックと WaveDrom ファイル（FR-145。4.131.0）
 	RefText                    // 修飾できるブロック（FR-146, FR-147）
 )
 
@@ -33,7 +33,7 @@ type Ref struct {
 	Key  string // 描画の鍵（Document.RefKey と照合する）
 	Kind RefKind
 	// Index は、RefTask なら文書の中で何番目のタスクか（0 起点）、RefCell なら何番目の表か、
-	// RefCode / RefMermaid / RefPlantUML / RefText ならその種類の中で何番目か。
+	// RefCode / RefMermaid / RefPlantUML / RefWaveDrom / RefText ならその種類の中で何番目か。
 	Index int
 	Row   int // RefCell: 行（0 が見出し行、1 以降が本体の行。ソース上の順）
 	Col   int // RefCell: 列（0 起点）
@@ -57,20 +57,22 @@ var (
 // **サニタイズが通す形（IMP-116 の editRefPattern）と揃える。** 鍵は小文字の 16 進
 // 16 文字、数は符号なしの 10 進数だけを受け付ける。`strconv.Atoi` だけで解くと
 // `+3` を受け付けてしまう（UT-108 ケース 5）。表の目印（`table:<t>`）は書き込みの対象では
-// ないため、ここでは形に含めない。コードブロックと図（`code` / `mermaid` / `plantuml`）と
-// 修飾（`text`）は v1.2.0 で書き換えの対象になった（FR-145〜FR-147。UT-108 ケース 10）。
-var refPattern = regexp.MustCompile(`^([0-9a-f]{16}):(?:task:([0-9]+)|cell:([0-9]+):([0-9]+):([0-9]+)|(code|mermaid|plantuml|text):([0-9]+))$`)
+// ないため、ここでは形に含めない。コードブロックと図（`code` / `mermaid` / `plantuml` /
+// `wavedrom`）と修飾（`text`）は v1.2.0 で書き換えの対象になった（FR-145〜FR-147。UT-108 ケース 10）。
+var refPattern = regexp.MustCompile(`^([0-9a-f]{16}):(?:task:([0-9]+)|cell:([0-9]+):([0-9]+):([0-9]+)|(code|mermaid|plantuml|wavedrom|text):([0-9]+))$`)
 
 // blockKinds は番号を 1 つだけ持つ目印の種類の名前と RefKind（IMP-120 の値の形）。
 var blockKinds = map[string]RefKind{
 	"code":     RefCode,
 	"mermaid":  RefMermaid,
 	"plantuml": RefPlantUML,
+	"wavedrom": RefWaveDrom,
 	"text":     RefText,
 }
 
 // ParseRef は data-ref 属性の値（IMP-120）を解く。形が違えば ErrBadRef。
-// 書き込みの対象（task / cell / code / mermaid / plantuml / text）以外の目印（table。IMP-120）も ErrBadRef とする。
+// 書き込みの対象（task / cell / code / mermaid / plantuml / wavedrom / text）以外の目印（table と、Front Matter の
+// 器の frontmatter。IMP-120）も ErrBadRef とする。
 // 数は IMP-116 の正規表現と同じ形（符号なしの 10 進数）だけを受け付け、int に収まらなければ ErrBadRef。
 func ParseRef(s string) (Ref, error) {
 	m := refPattern.FindStringSubmatch(s)
