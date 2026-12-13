@@ -8,11 +8,12 @@
 // 文書で実機の Linux が 1 回あたり約 2 秒止まった（実現性検討の試作）。見張りは IntersectionObserver、置くのは
 // requestAnimationFrame の 1 フレームに 1 回で、位置をまとめて読んでから番号へまとめて書く。
 //
-// **自前のモジュールのうち state.js・refs.js・util.js だけを import する**（IMP-200）。本文の後処理・表の並べ替え・
+// **自前のモジュールのうち state.js・refs.js・readpos.js・util.js だけを import する**（IMP-200）。本文の後処理・表の並べ替え・
 // 編集欄・Front Matter・テーマ・倍率など多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
 
 import { saveConfig, state } from "./state.js";
-import { isOwnRef, lineOf, ownFrontMatter } from "./refs.js";
+import { isOwnRef, lineOf } from "./refs.js";
+import { keepReadingPosition } from "./readpos.js";
 import { $ } from "./util.js";
 
 const MATCH_PX = 1; // 同じ高さとみなす差（UI-056。小さいほうを出す）
@@ -83,36 +84,11 @@ export function requestLineNumbers() {
   });
 }
 
-// keepReadingPosition は change() の前後で、見ていた本文の位置を保つ（FR-028, FR-029 の SHOULD。IMP-268 も使う）。
-//
-// #markdown の直下の要素のうち（Front Matter の器を除く。切り替えで器そのものの高さが変わる）、下端が本文ペインの
-// 上端より下にあるいちばん上のものの、本文ペインの上端からのずれを保つ。**先頭にいれば先頭のまま**（出した Front
-// Matter の表が上へ押し出されて見えなくならないように）。
-export function keepReadingPosition(change) {
-  const viewer = $("viewer");
-  const markdown = $("markdown");
-  if (viewer.scrollTop === 0) {
-    change();
-    viewer.scrollTop = 0;
-    return;
-  }
-
-  const top = viewer.getBoundingClientRect().top;
-  const box = ownFrontMatter(markdown);
-  let anchor = null;
-  let offset = 0;
-  for (const child of markdown.children) {
-    if (child === box || child.classList.contains("line-mark")) continue;
-    const rect = child.getBoundingClientRect();
-    if (rect.bottom > top) {
-      anchor = child;
-      offset = rect.top - top;
-      break;
-    }
-  }
-
-  change();
-  if (anchor && anchor.isConnected) viewer.scrollTop += anchor.getBoundingClientRect().top - top - offset;
+// remeasureLineColumn は、表示倍率を変えたときに、列の幅をその場で測り直す（IMP-242）。**次のフレームに残さない**——
+// 本文の左の余白が列の幅で決まるとき（DSP-130）、読んでいた位置を合わせた後に本文が折り返し直して、またずれる。
+export function remeasureLineColumn() {
+  const column = $("linenumbers");
+  if (!column.hidden) measure(column);
 }
 
 // syncButton は #btn-linenumbers の押下状態を合わせる（UI-021。淡色にしない）。

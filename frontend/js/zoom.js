@@ -6,7 +6,8 @@
 import { isExpandOpen } from "./expand.js";
 import { state } from "./state.js";
 import { updateStatus } from "./status.js";
-import { requestLineNumbers } from "./linenumbers.js";
+import { remeasureLineColumn, requestLineNumbers } from "./linenumbers.js";
+import { keepReadingPosition } from "./readpos.js";
 import { $ } from "./util.js";
 
 // 倍率の範囲と刻み（FR-081）。**このモジュールだけが持つ。**
@@ -24,12 +25,21 @@ const STEP = 10;
 // **公開しない。** 操作の入口を setZoom / stepZoom に限ることを、モジュールの
 // 外から呼べないことで保証する。倍率は復元しないため（UI-111）、丸めを経ない
 // 反映を外部から行う理由がない。
+//
+// **読んでいた所を動かさない**（FR-081, DSP-350。4.132.0）。--zoom の書き換えと列の幅の測り直しをまとめて渡す。
+// 文書が無い・状態画面のときは保つ位置が無いので、書き換えだけを行う（状態画面にも、次に開いた文書にも効く）。
 function applyZoom(zoom) {
   state.zoom = zoom;
-  $("markdown").style.setProperty("--zoom", String(zoom));
-  // 行番号の列にも同じ値を入れる（IMP-242, IMP-267。4.116.0）。列は #markdown の外にあって継承しないが、番号の文字は
-  // 本文の倍率に従う（UI-056）。列の幅を測り直すため置き直しを頼む（位置は ResizeObserver でも置き直る）
-  $("linenumbers").style.setProperty("--zoom", String(zoom));
+  const write = () => {
+    $("markdown").style.setProperty("--zoom", String(zoom));
+    // 行番号の列にも同じ値を入れる（IMP-242, IMP-267。4.116.0）。列は #markdown の外にあって継承しないが、番号の文字は
+    // 本文の倍率に従う（UI-056）
+    $("linenumbers").style.setProperty("--zoom", String(zoom));
+    remeasureLineColumn();
+  };
+
+  if (state.doc) keepReadingPosition(write, { proportional: true });
+  else write();
   requestLineNumbers();
 }
 

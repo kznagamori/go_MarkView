@@ -11,7 +11,8 @@ import { saveConfig, state } from "./state.js";
 import { ownFrontMatter } from "./refs.js";
 import { S } from "./strings.js";
 import { $ } from "./util.js";
-import { keepReadingPosition, requestLineNumbers } from "./linenumbers.js";
+import { requestLineNumbers } from "./linenumbers.js";
+import { keepReadingPosition } from "./readpos.js";
 import { setTip } from "./toolbar.js";
 
 // NEXT は押すたびに巡る順（非表示 → 表 → 原文 → 非表示。FR-029）。知らない値は非表示とみなす。
