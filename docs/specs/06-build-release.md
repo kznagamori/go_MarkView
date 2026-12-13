@@ -304,7 +304,7 @@ go run ./scripts/vendorupdate -dir <path>  # 別の場所へ出して確かめ�
 | 事項 | 決めたこと |
 | --- | --- |
 | 取得元 | npm レジストリの tarball（`registry.npmjs.org`）。`latest` の dist-tag を引くため、**プレリリース版は定義上現れない** |
-| 取り出すもの | Mermaid は `dist/mermaid.min.js` と `LICENSE`。KaTeX は `dist/katex.min.js` / `dist/katex.min.css` / `dist/fonts/` 一式と `LICENSE`。**PlantUML は `plantuml.js` / `viz-global.js` と `LICENSE`**（`emoji.js` と `openiconic.js` は取らない。AR-020）。**WaveDrom は `wavedrom.unpkg.min.js`・スキン 5 つ（`skins/` の `dark` / `narrow` / `narrower` / `narrowerer` / `lowkey`。標準のスキンは本体に入っている）と `LICENSE`、JSON5 は `dist/index.min.js` と `LICENSE.md`**（4.131.0） |
+| 取り出すもの | Mermaid は `dist/mermaid.min.js` と `LICENSE`。KaTeX は `dist/katex.min.js` / `dist/katex.min.css` / `dist/fonts/` 一式と `LICENSE`。**PlantUML は `plantuml.js` / `viz-global.js` と `LICENSE`**（`emoji.js` と `openiconic.js` は取らない。AR-020）。**WaveDrom は `wavedrom.unpkg.min.js`・スキン 5 つ（`skins/` の `dark` / `narrow` / `narrower` / `narrowerer` / `lowkey`。標準のスキンは本体に入っている）と `LICENSE`、JSON5 は `dist/index.min.js` と `LICENSE.md`**（4.131.0）。**`wavedrom` の `package.json` は、照合（表の 4）のために中身を読むだけで、`frontend/vendor/` に置かない**——置くと実行ファイルに埋め込まれる（AR-020。4.139.0） |
 | 欠落の扱い | 要るものが 1 つでも tarball に無ければ**失敗**とする。版が上がって配置が変わったことに気づかないまま、欠けた資産で配布するのが最悪の結末である |
 | 一部だけの更新 | **しない。** 5 つのうち 1 つでも取れなければどれも更新しない（4.130.0 までは 3 つ）。半端に新しい組み合わせを作らず、リリースノートに書く内容も「更新した / しない」の 2 通りで済む |
 | 置き換え方 | 一時ディレクトリへ取得し、**全部そろってから**置き換える。置く前に既存を消す（版によってフォントの構成が変わりうるため） |

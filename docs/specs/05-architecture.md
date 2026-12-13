@@ -210,7 +210,7 @@ go_MarkView/
 | WaveDrom（`wavedrom.unpkg.min.js` とスキン 5 つ。4.131.0） | 約 0.31 MB（102,570 バイト + 227,000 バイト。3.11.1） | WaveDrom の図（MD-088） |
 | JSON5（`index.min.js`。4.131.0） | 約 0.03 MB（31,631 バイト。2.2.3） | WaveJSON の読み取り（MD-089） |
 | ライセンス全文 | 200 KB 未満 | 情報ウィンドウ（FR-101）。**`viz-global.js` が同梱する 3 件と、WaveDrom・JSON5 が同梱するもの（4.131.0）はバンドルに入っていないため別に持つ**（BR-042） |
-| `vendor.json`（資産の記録） | 2 KB 未満 | 情報ウィンドウの `Bundled` 行（UI-100）と、ライセンス一覧の生成（BR-040） |
+| `vendor.json`（資産の記録） | 約 3 KB（13 件。4.139.0 で、WaveDrom と JSON5 を足した実物に合わせた。それまでは 2 KB 未満） | 情報ウィンドウの `Bundled` 行（UI-100）と、ライセンス一覧の生成（BR-040） |
 
 - **概算サイズは `v1.2.0-rc.2` の実物の値である**（2026-11-29 に、タグの木で測定。Mermaid 12.3.0・KaTeX 0.19.1・PlantUML 1.2026.10。単位は 2 進接頭辞。[README](README.md) の「単位の表記」）。`mermaid.min.js` は 5,537,838 バイト、`plantuml.js` と `viz-global.js` は合わせて 4,683,894 バイト（4.47 MiB）である。**アプリ UI は当初の見込み（100 KB 未満）を大きく超えている**が、実行ファイル全体（NFR-021）に対しては小さく、目標を変える理由にはならない。Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 は BR-043 で更新されるため、値は版によって変わる——**Mermaid は 12.0.0（`v1.1.0-rc.1`）で約 3.4 MB から 5 MB を超えた。**（4.105.0 で更新した。4.104.0 までは v1.0.0 の値（2026-09-14 に測定。アプリ UI 約 210 KB、`mermaid.min.js` 約 3.4 MB、`plantuml.js` 約 3.7 MB）を載せていた）
 - Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の実ファイルはリポジトリで管理し、ビルド時に取得しない。バージョンの決定と更新の運用は BR-042・BR-043 に従う。
