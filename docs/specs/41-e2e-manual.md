@@ -942,6 +942,7 @@ flowchart TD
   15. ツリールートの名前の行を右クリックして `Set parent as tree root` を選ぶ操作を、ファイルシステムの根（W1 はドライブの根、L1 は `/`）に着くまで繰り返し、根でもう一度右クリックする
   16. L1 のみ: MarkView を終了し、`xdg-open` が見つからない状態で起動し直して（`env PATH=/nonexistent <MarkView の絶対パス> testdata/e2e &`。前景で起動すると端末が塞がる。E2E-206）、ファイルツリーの `testdata/e2e/docs` を右クリックし、`Open in file manager` を選ぶ
   17. ツリールートを `testdata/e2e` にした状態にする（L1 で手順 16 を行った後は、MarkView を終了して `MarkView testdata/e2e` で起動し直す。W1 は手順 15 の後に、`MarkView testdata/e2e` で起動し直す）。ファイルツリーで `testdata/e2e/docs` を展開して `testdata/e2e/docs/design.md` を開き、ツリーの `testdata/e2e/docs` を右クリックして `Set as tree root` を選ぶ。続けて、ツリールートの名前の行（`docs`）を右クリックして `Set parent as tree root` を選び、ツリーとステータス領域を見る
+  18. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/table.md` で起動し直す（ツリールートは `testdata/e2e/generated/edit`）。ファイルツリーを表示し、編集モードにして、`apple` のセルをダブルクリックして編集欄を開いたままにする。ターミナルで `testdata/e2e/generated/edit/table.md` の末尾に 1 行書き足し（W1 の PowerShell: `Add-Content testdata/e2e/generated/edit/table.md "x"`、L1: `echo x >> testdata/e2e/generated/edit/table.md`）、3 秒待つ。ツリールートの名前の行を右クリックして `Set parent as tree root` を選んでから、編集欄をクリックして `Esc` を押す
 - **確認内容**:
   1. 手順 1 で、`Open` / `Open in editor...` / `Open containing folder`、区切り線、`Copy absolute path` / `Copy relative path` のメニューが右クリックした位置に出る（UI-032。区切り線は 2 つのパスの項目の上の 1 本だけ。4.103.0）。項目名は英語で、先頭の語だけを大文字で始めている（UI-024, UI-032）
   2. **手順 1 で、右クリックしただけでは `testdata/e2e/docs/design.md` が開かず、ツリーの強調も `testdata/e2e/README.md` から動かない。`Esc` でメニューが閉じ、フォーカスが開く前の位置へ戻る**（FR-036, UI-032）
@@ -970,6 +971,9 @@ flowchart TD
   25. 手順 9 の `Set parent as tree root` の後、ステータス領域から `(outside tree)` が消えている（FR-052。4.133.0）
   26. **手順 14 の `Set as tree root` の後、`testdata/e2e/generated/edit` が開き、表示中の `testdata/e2e/generated/edit/table.md` の行が強調されている**（表示中の文書の途中のフォルダをツリールートにしても、経路を開いて強調する。FR-030, FR-036。4.134.0。BUG-068）
   27. 手順 14 の `Set as tree root` の後、ステータス領域の左が、ツリールート `testdata/e2e/generated` からの `testdata/e2e/generated/edit/table.md` の相対パス（W1 では `edit\table.md`、L1 では `edit/table.md`）になる（FR-052。4.134.0。BUG-068）
+  28. **手順 18 で編集欄を閉じた後、ステータス領域の左が、ツリールート `testdata/e2e/generated` からの `testdata/e2e/generated/edit/table.md` の相対パス（W1 では `edit\table.md`、L1 では `edit/table.md`）である**（`table.md` だけになっていたら NG。FR-030, FR-140。4.141.0。[BUG-073](../bugs/2026-12-14-bug-073-held-update-tree-root.md)）
+  29. 手順 18 で編集欄を閉じた後、ツリーで `testdata/e2e/generated/edit/table.md` の行が強調されている（FR-030。4.141.0。BUG-073）
+  30. 手順 18 で編集欄を閉じた後、書き足した `x` が本文に出ている（控えた外部の更新が当たっている。FR-140。4.141.0）
 
 > [!IMPORTANT]
 > **確認内容 2 と 4 が要である。** 2 は「右クリックしただけで開いてしまう」実装を捕まえる（FR-036）。4 は、エディタへ渡すのが**ツリーで選んだファイル**であって画面に出ている文書ではないことを見る——取り違えるとエラーも出ずに別のファイルが開く（E2E-345 と同じ形）。
@@ -1286,6 +1290,7 @@ flowchart TD
   5. `notes.txt を既定のアプリケーションで開く` と `取り込み用の断片を開く` のリンクをクリックする
   6. `存在しない画像を開く` のリンクをクリックする
   7. `docs フォルダを開く` のリンクをクリックする。確かめたら、開いたファイルマネージャのウィンドウを閉じる
+  8. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/abslink.md` で起動し直す（絶対パスで書いたリンクが 2 つある。E2E-012）。ファイルツリーを表示し、`絶対パスで開く` のリンクをクリックして、ツリーを見る。`Alt+←` で戻り、`無い絶対パスを開く` のリンクをクリックする
 - **確認内容**:
   1. 外部 URL が**既定のブラウザ**で開く。MarkView のウィンドウ内で遷移しない
   2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`）、ステータス領域の左が W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`（ツリールート `testdata/e2e` からの相対パス）になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
@@ -1295,6 +1300,9 @@ flowchart TD
   6. **手順 6 で、表示は `testdata/e2e/README.md` のままで、ステータス領域に `Link target not found:` で始まり `nosuch.png`（リンク先の `testdata/e2e/docs/img/nosuch.png`。存在しない）を含むメッセージが出る**（画像へのリンクの先が無い。FR-053, FR-110。4.80.0）
   7. **手順 7 で、OS のファイルマネージャが `testdata/e2e/docs` を開く**（ディレクトリへのリンク。FR-050, NFR-035。v1.0.0 からの振る舞いで、4.132.0 で書いた。手順は 4.133.0）
   8. 手順 7 で、MarkView の表示（`testdata/e2e/README.md`）もツリールート（`testdata/e2e`）も変わらない（FR-050。4.133.0）
+  9. **手順 8 の `絶対パスで開く` で、`testdata/e2e/generated/edit/table.md` が開く**（W1 では、ドライブ文字で始まるリンクである。**何も起きなかったら NG**。FR-050。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)）
+  10. 手順 8 で `testdata/e2e/generated/edit/table.md` が開いたとき、ツリーでその行が強調されている（FR-050, DSP-330。4.141.0。BUG-074）
+  11. 手順 8 の `無い絶対パスを開く` で、ステータス領域に `Link target not found:` と、書かれたとおりの絶対パス（W1 では `C:/` のようにドライブ文字から始まる）が出る（**ドライブ文字の前に `/` が付いていたら NG**。FR-050, FR-110。4.141.0。BUG-074）
 
 > [!NOTE]
 > **手順 3 は L1 だけで行う。** W1 の委譲（`rundll32.exe`）は起動そのものが失敗しないため、この経路を作れない。W1 では確認内容 4 を「対象外」とし、備考に残す。
@@ -1839,11 +1847,14 @@ flowchart TD
   1. `MarkView nosuch.md` を実行する
   2. `MarkView /nonexistent/dir` を実行する
   3. `MarkView testdata/e2e/notes.txt` を実行し、ファイルツリーを表示する
+  4. OS が受け付けない名前を引数にして起動する（W1 の PowerShell: `MarkView *.md`（展開されずに渡る）、L1: `MarkView testdata/e2e/README.md/x.md`）
 - **確認内容**:
   1. ウィンドウが開く（起動が失敗しない）
   2. エラーがステータス領域に英語で表示される
   3. モーダルダイアログが出ない
   4. **手順 3 で、ツリールートが `testdata/e2e` になり（ツリールートの名前の行に `e2e`）、本文は操作案内で（`testdata/e2e/README.md` は表示しない）、ステータス領域に `Not a supported file:` で始まるメッセージが出る**（開けないファイルの引数。FR-012）
+  5. **手順 4 で、本文が操作案内になる**（`Open a file` ほか。**`Failed to render this document.` の画面が出たら NG**。FR-012, IMP-193。4.141.0。[BUG-072](../bugs/2026-12-14-bug-072-startup-unusable-path.md)）
+  6. 手順 4 で、ステータス領域に `Cannot access:` で始まり、引数の名前（W1 は `*.md`、L1 は `x.md`）を含むメッセージが出る（FR-012, FR-110。4.141.0）
 
 ### E2E-322: 大きなファイル
 - **環境**: W1
@@ -1866,6 +1877,7 @@ flowchart TD
   12. ツリーから `testdata/e2e/generated/README.md` を開き、ツリーから `testdata/e2e/generated/large-12mb.md` を開いて、確認画面で `Open anyway` を押す
   13. ツリーから `testdata/e2e/generated/README.md` を開き、本文の `large-12mb.md の第 500 節を開く` のリンク（`testdata/e2e/generated/large-12mb.md` の見出し `第 500 節`）をクリックする。確認画面が出たら `F5` を押し（確認画面のまま）、`Open anyway` を押す
   14. MarkView を終了して `MarkView testdata/e2e/generated/large-12mb.md` で起動し、確認画面とアウトラインを見てから `Open anyway` を押す
+  15. ターミナル（PowerShell）で、`testdata/e2e/generated/README.md` をほかのプログラムが排他で開いた状態にする（`$f = [IO.File]::Open((Resolve-Path testdata/e2e/generated/README.md).Path, 'Open', 'Read', 'None')`）。ツリーから `testdata/e2e/generated/README.md` を開いて画面を見たら、`$f.Close()` で閉じる
 - **確認内容**:
   1. 手順 1 で確認画面が出て、ファイル名とサイズが表示される
   2. **モーダルダイアログではなく本文ペインに表示される**
@@ -1887,6 +1899,7 @@ flowchart TD
   18. 手順 14 で、起動した直後に `testdata/e2e/generated/large-12mb.md` の確認画面が出る（FR-012, FR-016。4.134.0）
   19. **手順 14 の確認画面の間、アウトラインペインに `No headings` と出る**（空欄なら NG。起動時に状態画面で始まる経路。FR-040, UI-052。4.134.0。BUG-066）
   20. 手順 14 の `Open anyway` の後、文書の先頭が表示される（FR-016。4.134.0）
+  21. **手順 15 で、`Failed to render this document.` の下に、開けない理由が出る**（ほかのプログラムが使っている旨。文は Go と OS のもので、パスを含む。UI-052, DSP-181。4.141.0。[BUG-071](../bugs/2026-12-14-bug-071-render-error-detail.md)）。**同じ `Failed to render this document.` が 2 行並んでいたら NG**
 
 > [!IMPORTANT]
 > **確認内容 4・5 は v1.0.0 では NG になる**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。タイトルだけが対象へ変わり、ステータス領域は前の文書のパスのまま残っていた。**タイトルだけを見て OK にしない。**

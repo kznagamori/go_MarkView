@@ -95,6 +95,7 @@ because it is being used by another process.
 | --- | --- |
 | `desktop/errors.go` | 上のとおり |
 | IMP-250 / IMP-315 | 4.132.0 で書いた「v1.0.0 からの実物」を改め、この画面になる失敗に「分類できない読み込みの失敗」を足す |
+| E2E-322 | ファイルを排他で開いておき、この画面の理由の行を見る（4.141.0） |
 
 ---
 
@@ -114,6 +115,8 @@ because it is being used by another process.
 
 2. MarkView で `w.md` を開く。`Failed to render this document.` の下に、開けない理由が出ること
 3. `$f.Close()` で閉じて、MarkView で `F5` を押す。文書が表示されること
+
+手動テストでは、E2E-322 の手順 15 と確認内容 21 が 1・2 を見る（4.141.0）。
 
 ---
 

@@ -436,7 +436,7 @@ flowchart TD
 - **図のファイルと画像ファイルへのリンクも MarkView で開く**（FR-050, FR-053。4.73.0）。v1.1.0 は画像へのリンクを `opener.OpenFile` で OS の既定のビューアへ渡していた。**`.iuml` は開けるファイルに入らず**、`opener.OpenFile` へ渡る（FR-025）。
 - **ディレクトリへのリンク（`./docs/`）も `opener.OpenFile` へ渡り、OS の既定のファイルマネージャが開く**（FR-050, NFR-035。v1.0.0 からの振る舞いを 4.132.0 で書いた。利用者の判断）。分類は拡張子で行う（`mdfile.IsOpenable`）ため、`x.md` のような名前のディレクトリは開けるファイルとして扱われ、読み込みで `not-supported` になる（IMP-102）。
 - 基準ディレクトリは**表示中の文書のディレクトリ**であり、ツリールートではない（AR-042）。相対パスの解決規則は画像（IMP-118）と同一のものを使う。別々に書くと、`[x](./a.png)` が開くファイルと `![x](./a.png)` が表示するファイルが食い違いうる。
-- **Windows のドライブレターをスキームと取り違えない。** `net/url` は `C:/docs/a.md` のスキームを `c` と解釈する。1 文字のスキームは存在しないため、これはローカルパスとして扱う。
+- **Windows のドライブレターをスキームと取り違えない。** `net/url` は `C:/docs/a.md` のスキームを `c` と解釈する。1 文字のスキームは存在しないため、これはローカルパスとして扱う。**Markdown のリンクでは、ドライブ文字の前に `/` を付けた形（`/C:/docs/a.md`）で届く**（IMP-120。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)）。**初めに `renderer.WrittenHref` でその `/` を除き**、以後の判定も、見つからないときの知らせ（`link-not-found` の `Path`。IMP-315）も、書かれたとおりの形で行う。`v1.2.0-rc.5` までは、サニタイズが `href` を落としており、ここへ届かなかった。
 - **OS への委譲の失敗は `kind: error`、`Error.Kind` は `open-failed` とする**（IMP-315）。`opener.ErrUnsupportedScheme`・`opener.ErrNotFound`・プロセスを起動できない（Linux で `xdg-open` が無いなど）のいずれも同じである。**文書を開く経路の分類（`not-found` / `render-error`）を使い回さない**——分類できないエラーを `render-error` に落とすと、フロントエンドは状態画面を出して本文が消える（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)。FR-050 と FR-110 はステータス領域への通知を求める）。v1.0.0 はこの形だった。エディタの失敗を `newEditorErrorDTO` で分けているのと同じ考え方である（IMP-315）。
 - **`opener` が受け付けないスキームは `kind: error` とする**（IMP-170, NFR-030）。FR-050 は「`mailto:` 等のその他スキームは OS の既定ハンドラに委譲する」と定めるが、委譲してよいのは `http` / `https` / `mailto` に限る。文書は任意の第三者から受け取りうるため、`javascript:` や `file:` を OS へ渡さないことを優先する。
 
@@ -492,7 +492,7 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 | Go のエラー | `Kind` | 表示先 | 文言（英語） |
 | --- | --- | --- | --- |
 | `document.ErrNotFound` | `not-found` | ステータス | `File not found: <path>` |
-| `document.ErrPermission`、**ツリーの操作の検査が権限の失敗を返した**（FR-036。IMP-196。4.81.0 で書き足した）、**ツリールートにするディレクトリを読めない**（`filetree.CanRead` の失敗のうち、下の `not-found` に当たらないものすべて。FR-039。IMP-196。4.131.0） | `permission` | ステータス | `Cannot access: <path>` |
+| `document.ErrPermission`、**ツリーの操作の検査が権限の失敗を返した**（FR-036。IMP-196。4.81.0 で書き足した）、**ツリールートにするディレクトリを読めない**（`filetree.CanRead` の失敗のうち、下の `not-found` に当たらないものすべて。FR-039。IMP-196。4.131.0）、**起動時の引数のパスを確かめられない**（`os.Stat` の失敗のうち、`fs.ErrNotExist` でないものすべて。FR-012。IMP-193。4.141.0） | `permission` | ステータス | `Cannot access: <path>` |
 | `document.ErrNotSupported` | `not-supported` | ステータス | `Not a supported file: <path>`（4.75.0。v1.1.0 の `not-markdown` / `Not a Markdown file: <path>`） |
 | `document.ErrNeedsConfirm` | `needs-confirm` | 状態画面 | `This file is large.` ほか（UI-052） |
 | `document.ErrTooLarge` | `too-large` | 状態画面 | `<size>` / `Maximum size is <limit>.`（DSP-181） |
