@@ -790,11 +790,12 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
 **「縮小表示中」の判定**（FR-120）
 
 ```js
-export function naturalSize(target)  // img は naturalWidth / naturalHeight（固有の大きさを持たない画像なら下記）。svg は下記
+export function naturalSize(target)  // img は、画面に置いていない画像で測った大きさ（下記。固有の大きさを持たない画像も下記）。svg は下記
 function isReduced(target)           // naturalSize(target).width > target.getBoundingClientRect().width + 0.5
 ```
 
 - **SVG の本来の幅と高さ**は、`width` / `height` 属性が px の数値（単位の無い数値を含む）ならその値、そうでなければ `viewBox` の幅と高さとする。Mermaid は `width="100%"` と `style="max-width: <幅>px"` を出し、PlantUML は `width` を px で出す。**`getBBox` を使わない**——描画の内容の外接矩形であり、図の大きさではない。
+- **画像（`img`）の本来の大きさは、画面に置いていない画像で測る**（4.138.0。[BUG-070](../bugs/2026-12-14-bug-070-svg-image-natural-size-webkitgtk.md)）。**L1 の WebKitGTK は、縮めて出した SVG の画像の `naturalWidth` / `naturalHeight` に、表示中の大きさを返す**（2.52.6。W1 と、L1 の PNG は本来の大きさ）。そのまま使うと、縮小表示中とみなされずにボタンが出ず、拡大画面の `1:1` も表示中の大きさになる（4.137.0 までの形）。画像を包むときに `new Image()` に同じ `src` を読ませ、その `naturalWidth` / `naturalHeight` を要素ごとに控える（`WeakMap`。同じ要素の本来の大きさは変わらない）。**SVG かどうかで分けない**（URL の形では見分けられず、ほかの画像でも同じ値になる）。読んだばかりの同じ URL なので `complete` がすぐに真になり、もう一度通信はしない。真でなければ `decode()` を待ってから控え、ボタンを決め直す（待つ間は本文の画像の値を使う）。**ステータス領域の寸法（下記）と、WaveDrom の図（`width` / `height` 属性。上記）は変えない。**
 - **固有の大きさを持たない img は、本文で描いている大きさ（`getBoundingClientRect`）を本来の大きさとみなす**（4.76.0）。**「固有の大きさを持たない」の見分けは、上の「ボタンの組み立て」の `is-fluid` と同じ判定とする**（`naturalWidth` が 0 か、器の中で幅 0 に縮んだもの）。`naturalWidth` / `naturalHeight` のまま使うと、画像ファイル（拡大画面のボタンを常に出す。FR-027）を拡大画面で開いたとき、中身の大きさが 0 になる（DSP-173）。**`naturalWidth` が 0 かどうかだけで見分けない**——Chromium（W1）は大きさを持たない SVG にも 300 を返し、拡大画面の `1:1` と `Fit` の基準が 300 × 150 になる（ステータス領域の寸法と同じ理由。下記。IMP-253）。4.105.0 で改めた（それまでは「img の `naturalWidth` が 0 なら」としていた。[BUG-038](../bugs/2026-11-30-bug-038-expand-nosize-svg.md)）。
 - 判定は次の契機でやり直す（`requestAnimationFrame` で 1 フレームにまとめる。NFR-012）。**決めずに残した大きさを持たない画像の見分けと、小さい画像のボタンの置き場所も、同じ契機でやり直す**（4.91.0）。
   - `#markdown` の幅の変化（`ResizeObserver`。ウィンドウとペインの幅。FR-120）
