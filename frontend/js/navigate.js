@@ -11,6 +11,7 @@ import { holdIfEditing, refuseIfEditing } from "./blockedit.js";
 import * as api from "./api.js";
 import { leaveDocument } from "./docswitch.js";
 import { loadTreeRoot, revealCurrent } from "./filetree.js";
+import { observeHeadings, renderOutline } from "./outline.js";
 import { showStateScreen } from "./overlay.js";
 import { state } from "./state.js";
 import { updateStatus, notifyError } from "./status.js";
@@ -59,7 +60,8 @@ export function showError(error) {
 // 移っており（IMP-192）、ステータスに出すだけでは画面が前の文書のまま残る。
 //
 // 順序は IMP-250 のとおり: leaveDocument → state.doc を空にして state.target を入れる → 状態画面を
-// 出す → ステータスとツリーの強調を合わせる。**状態画面の間のステータスの左とツリーの強調は、画面の
+// 出す → アウトラインを空にする（No headings。UI-052。v1.2.0-rc.5 までは前の文書の見出しが残っていた。BUG-066）→
+// ステータスとツリーの強調を合わせる。**状態画面の間のステータスの左とツリーの強調は、画面の
 // 対象（state.target）から決める**（DSP-302）。v1.0.0 は state.doc を残しており、前の文書のパスと
 // 強調が残っていた（BUG-012）。
 //
@@ -71,6 +73,8 @@ export function enterStateScreen(kind, error) {
   state.target = screenTarget(kind, error);
 
   showStateScreen(kind, withConfirm(error));
+  renderOutline([]);
+  observeHeadings($("markdown"), []);
   updateStatus();
   revealCurrent();
 }
