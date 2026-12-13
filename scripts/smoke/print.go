@@ -35,7 +35,7 @@ func printVersions(frontendDir string) {
 	}
 
 	// **最上位の資産だけを出す**（BR-042, IMP-181 の Bundled と同じ絞り方）。
-	// 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）は版を持たないことが
+	// 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat や、WaveDrom の onml など）は版を持たないことが
 	// あり、"Graphviz " のように名前だけが並んでログが読みにくくなる。
 	parts := make([]string, 0, len(entries))
 	for _, entry := range entries {

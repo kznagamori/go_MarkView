@@ -49,5 +49,66 @@
     "source": "https://raw.githubusercontent.com/libexpat/libexpat/master/expat/COPYING",
     "fetched": "2026-09-03",
     "bundledIn": "PlantUML"
+  },
+  {
+    "name": "WaveDrom",
+    "version": "3.11.1",
+    "spdx": "MIT",
+    "license": "wavedrom/LICENSE",
+    "source": "https://registry.npmjs.org/wavedrom/-/wavedrom-3.11.1.tgz",
+    "fetched": "2026-12-13"
+  },
+  {
+    "name": "onml",
+    "version": "",
+    "spdx": "MIT",
+    "license": "wavedrom/licenses/onml-MIT.txt",
+    "source": "https://registry.npmjs.org/onml/-/onml-2.5.0.tgz",
+    "fetched": "2026-12-13",
+    "bundledIn": "WaveDrom"
+  },
+  {
+    "name": "tspan",
+    "version": "",
+    "spdx": "MIT",
+    "license": "wavedrom/licenses/tspan-MIT.txt",
+    "source": "https://registry.npmjs.org/tspan/-/tspan-0.4.0.tgz",
+    "fetched": "2026-12-13",
+    "bundledIn": "WaveDrom"
+  },
+  {
+    "name": "logidrom",
+    "version": "",
+    "spdx": "MIT",
+    "license": "wavedrom/licenses/logidrom-MIT.txt",
+    "source": "https://registry.npmjs.org/logidrom/-/logidrom-1.3.0.tgz",
+    "fetched": "2026-12-13",
+    "bundledIn": "WaveDrom"
+  },
+  {
+    "name": "bit-field",
+    "version": "",
+    "spdx": "MIT",
+    "license": "wavedrom/licenses/bit-field-MIT.txt",
+    "source": "https://registry.npmjs.org/bit-field/-/bit-field-1.12.0.tgz",
+    "fetched": "2026-12-13",
+    "bundledIn": "WaveDrom"
+  },
+  {
+    "name": "JSON5",
+    "version": "2.2.3",
+    "spdx": "MIT",
+    "license": "json5/LICENSE.md",
+    "source": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",
+    "fetched": "2026-12-13"
+  },
+  {
+    "name": "core-js",
+    "version": "2.6.5",
+    "spdx": "MIT",
+    "license": "json5/licenses/core-js-MIT.txt",
+    "source": "https://registry.npmjs.org/core-js/-/core-js-2.6.5.tgz",
+    "fetched": "2026-12-13",
+    "bundledIn": "JSON5"
   }
 ]

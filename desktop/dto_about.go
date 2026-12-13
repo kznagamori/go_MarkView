@@ -46,7 +46,7 @@ func newAboutDTO(licenses, webviewVersion string) AboutDTO {
 		Environment: buildinfo.Environment(webviewVersion),
 
 		// **Bundled() を入れる。Vendors() の全体ではない**（IMP-306, IMP-181）。
-		// 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）は Bundled 行に
+		// 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat や、WaveDrom の onml など）は Bundled 行に
 		// 出さず、Licenses の中に全文として現れる（UI-100, FR-101）。
 		Vendors:  buildinfo.Bundled(),
 		Licenses: licenses,
