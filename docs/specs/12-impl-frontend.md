@@ -33,10 +33,12 @@ frontend/
 │   ├── treefilter.js       ファイルツリーのフィルターの枚（IMP-271。4.75.0）
 │   ├── treesort.js         ファイルツリーの並べ替えの枚（IMP-272。4.116.0）
 │   ├── treeup.js           ツリールートを 1 つ上へ移すボタンと Alt+↑（IMP-273。4.131.0）
+│   ├── treeroot.js         ツリールートが変わったことの画面への反映（IMP-270, IMP-319。4.142.0 で main.js から分けた）
 │   ├── outline.js          アウトラインペイン
 │   ├── viewer.js           本文の挿入と後処理の順序・リンク・スクロール・フォーカス・再描画で引き継ぐ状態
 │   ├── decorate.js         本文の飾り付け（Alerts のアイコン・読み込みに失敗した画像・見出しのアンカー。IMP-225〜IMP-227）
 │   ├── linenumbers.js      行番号の列（IMP-267。4.116.0）
+│   ├── readpos.js          見ていた本文の位置を保つ（IMP-267 の keepReadingPosition。4.142.0 で linenumbers.js から分けた）
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
 │   ├── copy.js             コードブロックのコピー
@@ -59,6 +61,7 @@ frontend/
 │   ├── editorflow.js       エディタで開く流れ（一覧を Go から得て出す・Browse・Open・閉じたときの控えの破棄。IMP-252, IMP-270。4.93.0）
 │   ├── media.js            図と画像のボタン・原寸表示（IMP-228）
 │   ├── mediabuttons.js     図と画像のボタンの組み立てと、小さい画像のボタンの置き場所（IMP-228。4.91.0）
+│   ├── mediasize.js        図と画像の本来の大きさ（IMP-228 の naturalSize。4.142.0 で media.js から分けた）
 │   ├── tablesort.js        表の表示上の並べ替え（IMP-229）
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
@@ -96,12 +99,16 @@ frontend/
 - **`lazy.js` は `puml.js` の `ensurePlantUML` / `drawPlantUML` / `redrawPlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054）、`viewer.js` / `docswitch.js` / `expand.js` は `dismissDiagramTooltip`（IMP-231。4.130.0））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
-  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`lazy.js`・`tablesort.js`・`frontmatter.js` だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカスは `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
+  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js` だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカスは `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
+- **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
+  - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
+  - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` が使う。
+  - **`mediasize.js` は自前の他のモジュールを import しない**。`media.js` が `naturalSize` を再 export し、`expand.js` と `pngimage.js` は今どおり `media.js` から使う。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
-  - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
-  - **`frontmatter.js` は、自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`linenumbers.js`・`toolbar.js`（`setTip`。`theme.js` と同じ）だけを import する**（IMP-268）。検索を閉じる処理は `deps.closeSearch` で受ける（IMP-229 と同じ）。
+  - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`readpos.js`（4.142.0）・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
+  - **`frontmatter.js` は、自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`toolbar.js`（`setTip`。`theme.js` と同じ）だけを import する**（IMP-268）。検索を閉じる処理は `deps.closeSearch` で受ける（IMP-229 と同じ）。
   - **`treesort.js` は `viewer.js` と `treefilter.js` を import しない**（IMP-272）。フィルターの枚との排他は `sheets.js`、本文ペインへのフォーカスは `deps.focusViewer` で受ける（`treefilter.js` と同じ形）。`viewer.js`（IMP-220 の手順 11）と `main.js` が `treesort.js` を import する。
   - **`pngpanel.js` は、PNG 保存のボタンを持つ側（`media.js` / `mediabuttons.js` / `expand.js` / `expandbar.js`）と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-254）。ボタンが押されたときは、`main.js` が `deps` で `togglePngPanel` へつなぐ（IMP-228 / IMP-253 の import の制約を崩さない）。**ダイアログ（情報・エディタ選択）と拡大画面が開いているかは `deps.isDialogOpen` / `deps.isExpandOpen` で受ける**（`overlay.js` と `expand.js` を import しない。IMP-254 の手順 7。4.117.0）。**`pngpanel.js` を import するのは** `viewer.js`（IMP-220 の手順 0a と 11）・`docswitch.js`（IMP-250）・`theme.js`（IMP-243）・`codeedit.js`（IMP-264）・`main.js`（IMP-244 の `Esc` の (2) と (5)。**振り分けは v1.0.0 から `main.js` の `closeTop` にあり、`shortcuts.js` は `close` の割り当てを呼ぶだけで `pngpanel.js` を import しない**。4.126.0 で実装に合わせた）・`pngwire.js`（下の逃がし先）である（4.117.0 で `pngimage.js` の項目から移した）。**拡大画面から開いた枚の間に `S` だけを扱うのは `expand.js` の `handleExpandKey`**（`deps.isPngPanelFromExpand()` を見る。方向キーは扱わずに返す。IMP-253。4.126.0）。**`pngparts.js`（枚の中身の組み立てとラジオボタンの読み方。状態を持たない）は、自前のモジュールのうち `strings.js` と `util.js` だけを import し、`pngpanel.js` が import する**（`pngpanel.js` が 400 行を超えたため分けた。`menuparts.js` と同じ形。4.126.0）。
   - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
@@ -735,7 +742,7 @@ export function onAllDiagramsSettled()       // その文書の図の知らせ�
 export function captureMedia()               // 手順 0a。{ key → 原寸表示か } を返す
 export function restoreMedia(snapshot)       // 手順 6b と onDiagramSettled で当て直す
 export function clearMedia()                 // 状態を空にする。IMP-250 の leaveDocument が呼ぶ
-export function naturalSize(target)          // 本来の大きさ { width, height }（下記）。IMP-253 も使う
+export function naturalSize(target)          // 本来の大きさ { width, height }（下記）。IMP-253 も使う。中身は mediasize.js（再 export。4.142.0）
 ```
 
 **対象と、状態の鍵**（FR-120 の「同じ対象」）
@@ -795,7 +802,7 @@ function isReduced(target)           // naturalSize(target).width > target.getBo
 ```
 
 - **SVG の本来の幅と高さ**は、`width` / `height` 属性が px の数値（単位の無い数値を含む）ならその値、そうでなければ `viewBox` の幅と高さとする。Mermaid は `width="100%"` と `style="max-width: <幅>px"` を出し、PlantUML は `width` を px で出す。**`getBBox` を使わない**——描画の内容の外接矩形であり、図の大きさではない。
-- **画像（`img`）の本来の大きさは、画面に置いていない画像で測る**（4.138.0。[BUG-070](../bugs/2026-12-14-bug-070-svg-image-natural-size-webkitgtk.md)）。**L1 の WebKitGTK は、縮めて出した SVG の画像の `naturalWidth` / `naturalHeight` に、表示中の大きさを返す**（2.52.6。W1 と、L1 の PNG は本来の大きさ）。そのまま使うと、縮小表示中とみなされずにボタンが出ず、拡大画面の `1:1` も表示中の大きさになる（4.137.0 までの形）。画像を包むときに `new Image()` に同じ `src` を読ませ、その `naturalWidth` / `naturalHeight` を要素ごとに控える（`WeakMap`。同じ要素の本来の大きさは変わらない）。**SVG かどうかで分けない**（URL の形では見分けられず、ほかの画像でも同じ値になる）。読んだばかりの同じ URL なので `complete` がすぐに真になり、もう一度通信はしない。真でなければ `decode()` を待ってから控え、ボタンを決め直す（待つ間は本文の画像の値を使う）。**ステータス領域の寸法（下記）と、WaveDrom の図（`width` / `height` 属性。上記）は変えない。**
+- **画像（`img`）の本来の大きさは、画面に置いていない画像で測る**（4.138.0。[BUG-070](../bugs/2026-12-14-bug-070-svg-image-natural-size-webkitgtk.md)）。**L1 の WebKitGTK は、縮めて出した SVG の画像の `naturalWidth` / `naturalHeight` に、表示中の大きさを返す**（2.52.6。W1 と、L1 の PNG は本来の大きさ）。そのまま使うと、縮小表示中とみなされずにボタンが出ず、拡大画面の `1:1` も表示中の大きさになる（4.137.0 までの形）。画像を包むときに `new Image()` に同じ `src` を読ませ、その `naturalWidth` / `naturalHeight` を要素ごとに控える（`WeakMap`。同じ要素の本来の大きさは変わらない）。**SVG かどうかで分けない**（URL の形では見分けられず、ほかの画像でも同じ値になる）。読んだばかりの同じ URL なので `complete` がすぐに真になり、もう一度通信はしない。真でなければ `decode()` を待ってから控え、ボタンを決め直す（待つ間は本文の画像の値を使う）。**ステータス領域の寸法（下記）にも、この値を使う**（4.142.0。4.138.0 は「縮む前に読むので正しい」として変えないとしていたが、L1 では読む時点で縮んだ大きさになることがあり、1600 × 300 の SVG のファイルで `916 × 171 px` と出た）。WaveDrom の図（`width` / `height` 属性。上記）は変えない。
 - **固有の大きさを持たない img は、本文で描いている大きさ（`getBoundingClientRect`）を本来の大きさとみなす**（4.76.0）。**「固有の大きさを持たない」の見分けは、上の「ボタンの組み立て」の `is-fluid` と同じ判定とする**（`naturalWidth` が 0 か、器の中で幅 0 に縮んだもの）。`naturalWidth` / `naturalHeight` のまま使うと、画像ファイル（拡大画面のボタンを常に出す。FR-027）を拡大画面で開いたとき、中身の大きさが 0 になる（DSP-173）。**`naturalWidth` が 0 かどうかだけで見分けない**——Chromium（W1）は大きさを持たない SVG にも 300 を返し、拡大画面の `1:1` と `Fit` の基準が 300 × 150 になる（ステータス領域の寸法と同じ理由。下記。IMP-253）。4.105.0 で改めた（それまでは「img の `naturalWidth` が 0 なら」としていた。[BUG-038](../bugs/2026-11-30-bug-038-expand-nosize-svg.md)）。
 - 判定は次の契機でやり直す（`requestAnimationFrame` で 1 フレームにまとめる。NFR-012）。**決めずに残した大きさを持たない画像の見分けと、小さい画像のボタンの置き場所も、同じ契機でやり直す**（4.91.0）。
   - `#markdown` の幅の変化（`ResizeObserver`。ウィンドウとペインの幅。FR-120）
@@ -803,7 +810,7 @@ function isReduced(target)           // naturalSize(target).width > target.getBo
   - `<details>` の `toggle`（閉じた中の要素は幅を持たないことがある）
 - **拡大画面へ移している対象（`.media-frame` の中に無い対象）は判定し直さない**（IMP-253）。拡大画面での大きさで決めると、閉じたときにフォーカスを戻すボタンが隠れうる。
 - ボタンの表示は `hidden` 属性で切り替える（IMP-202）。**原寸表示のボタン**は「縮小表示中 **または** 原寸表示中」に出し、**拡大画面のボタン**は図なら常に、画像なら原寸表示のボタンと同じ条件で出す（FR-120 の表）。**画像ファイル（`state.doc.kind === 'image'`）の画像は、読み込みに成功していれば拡大画面のボタンを常に出す**（FR-027。4.75.0）。**判断は `state.doc.kind` で行い、`.image-file` の有無で行わない**（IMP-128）。
-- **画像ファイルの画像が読み込まれたら、`status.js` に本来の寸法（`naturalWidth` / `naturalHeight`）を渡し、ステータス領域の右端に出す**（UI-060, DSP-150。4.75.0。`status.js` の `setImageSize(width, height)`。**寸法はどの文書のものかと一緒に持ち**、文書を差し替えると残らない）。**固有の大きさを持たない SVG**（上の見分けで `is-fluid` にしたもの。**`naturalWidth` が 0 かどうかでは決めない**——Chromium は 300 と返し、W1 で `300 × 150 px` が出る。4.91.0。BUG-029）と、読み込みに失敗した画像（IMP-226）では寸法を出さない（大きさだけ）。
+- **画像ファイルの画像が読み込まれたら、`status.js` に本来の寸法（上の `naturalSize`。4.142.0）を渡し、ステータス領域の右端に出す**（UI-060, DSP-150。4.75.0。`status.js` の `setImageSize(width, height)`。**寸法はどの文書のものかと一緒に持ち**、文書を差し替えると残らない）。**固有の大きさを持たない SVG**（上の見分けで `is-fluid` にしたもの。**`naturalWidth` が 0 かどうかでは決めない**——Chromium は 300 と返し、W1 で `300 × 150 px` が出る。4.91.0。BUG-029）と、読み込みに失敗した画像（IMP-226）では寸法を出さない（大きさだけ）。
 - **編集モードの間は、コードブロックと図に編集のボタン（`media-btn-edit`）も置く**（UI-053。IMP-264）。図では `.media-actions` の先頭（左端）に入れ、コードブロックでは `.media-actions` を作って編集のボタンだけを入れる。**付けるのも外すのも IMP-264 が行う**（このモジュールは場所を用意するだけにする）。**図の器は、IMP-264 が先に作っていればそれを使い**（同じ `data-media-key`。描画を待つ間と描けなかった図にも編集のボタンを置くため）、PNG 保存（4.116.0）・原寸表示・拡大画面のボタンを編集のボタンの右に足す（4.76.0）。
 
 **原寸表示**（FR-121）
@@ -975,7 +982,7 @@ const GITHUB_DIAGRAM = {
 - 描画対象は `.code-block[data-mermaid] pre.mermaid-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。`mermaid.render` に渡す id は `mermaid-svg-<n>` とする（IMP-233 の 2 と同じ連番。`user-content-` で始めない。AR-053）。
 - **ノードのツールチップ（`click` の説明）は、Mermaid が `body` の末尾に置く 1 つの要素（`div.mermaidTooltip`）で出す。** 同梱資産は改変できない（BR-042）ため、次の 2 つを MarkView の側で行う（4.130.0）。
   - **初めの位置を CSS で決める**（`.mermaidTooltip { top: 0; left: 0; }`。DSP-270。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）。Mermaid は `position: absolute` だけを与えて位置を決めないため、要素は `#app` のすぐ下に置かれ、ページが 6px 高くなる。出すときは Mermaid が `left` / `top` を書き込む。
-  - **図を画面から取り除く・動かす前に、出ているツールチップを消す**（`dismissDiagramTooltip(root)`。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）。消す処理は Mermaid がノードの `mouseout` に付けており、ノードが無くなると届かない。Mermaid は出しているノードに `hover` のクラスを付けるので、`root` の中の `g.hover` を探して `mouseout`（`bubbles: true`）を送る。呼ぶのは 4 か所——`renderDocument` の手順 0a（文書の切り替えと再描画。IMP-220）、状態画面で `#markdown` を空にする前（IMP-250）、拡大画面の図を本文へ戻す前（IMP-253）、**`redrawMermaid` が描いた図を原文へ戻す前**（テーマと `GitHub view` の切り替え。キーで切り替えると、ノードに乗せたまま図が入れ替わる。IMP-243, IMP-269）。**要素（`.mermaidTooltip`）そのものは削除しない**——画面に残っている図が古い要素を持ち続け、その後ツールチップが出なくなる。
+  - **図を画面から取り除く・動かす前に、出ているツールチップを消す**（`dismissDiagramTooltip(root)`。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）。消す処理は Mermaid がノードの `mouseout` に付けており、ノードが無くなると届かない。Mermaid は出しているノードに `hover` のクラスを付けるので、`root` の中の `g.hover` を探して `mouseout`（`bubbles: true`）を送る。呼ぶのは 5 か所——`renderDocument` の手順 0a（文書の切り替えと再描画。IMP-220）、状態画面で `#markdown` を空にする前（IMP-250）、**図を拡大画面へ移す前**（ノードに乗せたまま、キーで拡大画面を開いたとき。IMP-253。4.142.0）、拡大画面の図を本文へ戻す前（IMP-253）、**`redrawMermaid` が描いた図を原文へ戻す前**（テーマと `GitHub view` の切り替え。キーで切り替えると、ノードに乗せたまま図が入れ替わる。IMP-243, IMP-269）。**要素（`.mermaidTooltip`）そのものは削除しない**——画面に残っている図が古い要素を持ち続け、その後ツールチップが出なくなる。
 
   ```js
   // js/lazy.js
@@ -1152,7 +1159,7 @@ export function applyResponsive()    // ウィンドウ幅に応じた一時的�
 > | 4 | ツリーの右クリックメニューか「上へ」（4.131.0）でツリールートを変えたとき（4.73.0） | IMP-270 / IMP-273（`SetTreeRoot` / `SetTreeRootUp` の戻り値で `loadTreeRoot`。1 つ上へ移したときは、開いていたディレクトリを保つ） |
 > | 5 | ツリーのフィルターを切り替えたとき（4.73.0） | IMP-271（展開の状態・強調・スクロール位置を保って読み直す `reloadTreeKeepingState`） |
 > | 6 | ツリーの並び順を変えたとき（4.114.0。FR-038） | IMP-272（フィルターと同じく、展開の状態・強調・スクロール位置を保って読み直す `reloadTreeKeepingState`。4.116.0） |
-> | （FR-035 の外） | **ツリールートがダイアログ・ドロップで変わったとき**（FR-030） | `main.js` の `tree:root-changed` の購読（IMP-319。表示用パスを差し替えてから `loadTreeRoot`。4.130.0 で書き足した） |
+> | （FR-035 の外） | **ツリールートがダイアログ・ドロップで変わったとき**（FR-030） | `tree:root-changed` の購読（IMP-319。`treeroot.js` の `applyTreeRoot`。表示用パスを差し替えてから `loadTreeRoot`。4.130.0 で書き足した） |
 >
 > **1 と 2 の担当がどの ID にも無かったため、実装されないまま通過した**（[調査報告](../bugs/2026-09-04-bug-002-filetree-reload-on-show.md)）。**箇条書きが複数ある要求では、90 章の対応表の 1 行が「全部見た」に見える。** 項目ごとに担当があるかを確かめる。
 - 幅の下限は 160 px、上限はウィンドウ幅の 40 %（IMP-153 の補足）。ドラッグ中に毎回クランプする。
@@ -1256,7 +1263,7 @@ export function initZoom()         // Ctrl + ホイールを配線する
 
 - 適用は `#markdown` の CSS カスタムプロパティ `--zoom` を更新することで行い、`font-size` を `calc(16px * var(--zoom) / 100)` として与える（DSP-021）。**行番号の列（`#linenumbers`。IMP-267）にも同じ値の `--zoom` を入れる**（4.116.0）——列は `#markdown` の外にあって継承しないが、番号の文字は本文の倍率に従う（UI-056, DSP-130）。倍率を変えたら、列の幅（`--line-col-width`）を `remeasureLineColumn()` でその場で測り直し（4.132.0。下の項目）、`requestLineNumbers()` で番号の置き直しを頼む（番号の位置は IMP-267 の `ResizeObserver` でも置き直る）。
 - ツールバー・サイドペイン・ステータスには適用しない（FR-081）。
-- **倍率を変える前後で、見ていた本文の位置を保つ**（FR-081, DSP-350。4.132.0。利用者の判断）: `applyZoom` は、**2 つの `--zoom` の書き換えと、行番号の列の幅の測り直し（`remeasureLineColumn()`）をまとめて**、`linenumbers.js` の `keepReadingPosition(change, { proportional: true })`（IMP-267）に渡して行う。**列の幅を次のフレームに残さない**——本文の左の余白が列の幅で決まるとき（DSP-130）、位置を合わせた後に本文が折り返し直して、またずれる（IMP-220 の手順 0c と同じ理由）。番号の置き直し（`requestLineNumbers()`）は、その後でよい。文書の先頭にいたときは先頭のままになる。**ペインの操作の相対位置（IMP-240）は使わない**——倍率に追随しない図と画像（DSP-021）がある文書では、相対位置だと読んでいた所がずれる。`Ctrl` + ホイールで続けて変えたときは、1 段ごとに基準を取り直す。**文書が無い・状態画面のときは、位置を保つ処理だけを飛ばす**（`--zoom` はいつもどおり書き換える。状態画面にも、次に開いた文書にも効く。UI-052）。
+- **倍率を変える前後で、見ていた本文の位置を保つ**（FR-081, DSP-350。4.132.0。利用者の判断）: `applyZoom` は、**2 つの `--zoom` の書き換えと、行番号の列の幅の測り直し（`remeasureLineColumn()`）をまとめて**、`readpos.js`（4.142.0）の `keepReadingPosition(change, { proportional: true })`（IMP-267）に渡して行う。**列の幅を次のフレームに残さない**——本文の左の余白が列の幅で決まるとき（DSP-130）、位置を合わせた後に本文が折り返し直して、またずれる（IMP-220 の手順 0c と同じ理由）。番号の置き直し（`requestLineNumbers()`）は、その後でよい。文書の先頭にいたときは先頭のままになる。**ペインの操作の相対位置（IMP-240）は使わない**——倍率に追随しない図と画像（DSP-021）がある文書では、相対位置だと読んでいた所がずれる。`Ctrl` + ホイールで続けて変えたときは、1 段ごとに基準を取り直す。**文書が無い・状態画面のときは、位置を保つ処理だけを飛ばす**（`--zoom` はいつもどおり書き換える。状態画面にも、次に開いた文書にも効く。UI-052）。
 - `Ctrl` + ホイールは `wheel` イベントで `ctrlKey` を見て処理し、`preventDefault()` でブラウザ既定のズームを抑止する。リスナは `window` に置く。本文の外（ペインやツールバーの上）でも WebView 既定の拡大が起きてはならない（AR-060）。
 - **拡大画面（IMP-253）を開いている間は、本文の倍率を変えない。** `preventDefault()` だけを行って戻る。`Ctrl` + ホイールと `Ctrl` + `+` / `-` / `0` は拡大画面の倍率を変える（UI-104）。判定は `expand.js` の `isExpandOpen()` を使う。
 - **範囲（50〜300）と刻み（10）はこのモジュールが持つ。** 倍率は保存されないため、`config` パッケージ側に対応する定数を置かない（IMP-153）。
@@ -1689,7 +1696,7 @@ export function leaveDocument()   // 文書の切り替えと状態画面への�
 - **状態画面を出すのは `navigate.js` の `enterStateScreen` だけとする**（`OpenResultDTO` / `LinkResultDTO` / イベントの `ErrorDTO` と、起動時。起動時は `main.js` がこれを呼ぶ）。順序は、`leaveDocument()` → `state.doc = null` と `state.target` の設定 → `showStateScreen(kind, params)` → `updateStatus()` とする。
 - **状態画面の間も、ステータス領域の左に対象のファイルのパスを出す**（FR-016, UI-060, DSP-302）。`state.target` に `ErrorDTO` の `path` / `displayPath` / `outsideTree` / `targetKind`（IMP-307。`targetKind` は 4.76.0）を入れ、`status.js` の `updateStatus()` は **`state.doc ?? state.target`** のパスを出す（ツリー外なら絶対パスと `(outside tree)`。DSP-150）。**右の文字コード・行数は出さない**（描画していない）。`welcome` では `state.target` を `null` にする。**ツリーの強調（`filetree.js` の選択状態と、対象までの経路を開く処理。DSP-330）も同じく `state.doc ?? state.target` から決める**（DSP-302 の「対象ファイル」。ツリー外なら強調しない）。**v1.0.0 の `updateStatus()` とツリーの `markSelected` は `state.doc` しか見ておらず、状態画面の間も前の文書のパスと強調が残っていた**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。
 - **状態画面を出したら、アウトラインを空にして `No headings` を出し、見出しの見張りも外す**（UI-052, FR-040。4.130.0。[BUG-066](../bugs/2026-12-13-bug-066-outline-on-state-screen.md)）。`navigate.js` の `enterStateScreen` が、`showStateScreen` の後に `outline.js` の `renderOutline([])` と `observeHeadings(#markdown, [])` を呼ぶ（その後でステータス領域とツリーの強調を合わせる）。**4 つの状態（`welcome` を含む）と、起動時に状態画面で始まる場合**（`main.js` も同じ入口を通る）**のすべてに当たる。** `outline.js` は `strings.js` と `util.js` だけを import するため、循環しない。**v1.0.0 から、UI-052 の要求がどの IMP にも割り当てられておらず、前の文書の見出しが残っていた。**
-- `confirm-large` の `Open anyway` の押下で `api.openConfirmed(path)` を呼ぶ（IMP-310, IMP-314）。**呼ぶ前に、ボタンを `disabled` にして文言を `S.rendering`（`Rendering...`）に変える**（処理中であることを示す。二度押しも防ぐ。FR-016, UI-052, DSP-181。4.81.0。利用者の判断）。本文が出れば状態画面ごと消え、別の状態画面になれば描き直される。**応答で何も変わらなかったとき（`OpenResultDTO` の `document` も `error` も空。確認待ちでなかった等。IMP-314）は、元の文言に戻して押せるようにする。** **呼び出しそのものが失敗した（`Promise` が拒否された）ときも元に戻す。** `disabled` にするとフォーカスが外れるため、戻したらフォーカスもボタンへ戻す。画面を差し替えたかは、`navigate.js` の `openConfirmed` が真偽で返す（4.130.0。[BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md)——`v1.2.0-rc.5` までは文言だけが用意され、使う処理も淡色の見た目も無かった）。
+- `confirm-large` の `Open anyway` の押下で `api.openConfirmed(path)` を呼ぶ（IMP-310, IMP-314）。**呼ぶ前に、ボタンを `disabled` にして文言を `S.rendering`（`Rendering...`）に変える**（処理中であることを示す。二度押しも防ぐ。FR-016, UI-052, DSP-181。4.81.0。利用者の判断）。本文が出れば状態画面ごと消え、別の状態画面になれば描き直される。**応答で何も変わらなかったとき（`OpenResultDTO` の `document` も `error` も空。確認待ちでなかった等。IMP-314）は、元の文言に戻して押せるようにする。** **理由をステータス領域に出すだけの失敗（待つ間にファイルが消えた等）で確認画面が残ったときも、呼び出しそのものが失敗した（`Promise` が拒否された）ときも元に戻す。** `disabled` にするとフォーカスが外れるため、戻したらフォーカスもボタンへ戻す（**ほかへ移っていれば奪わない**。もう一度押すと外側の本文ペインへ落ちるので、ボタンを含む要素にあるときは戻す。4.142.0）。画面を差し替えたかは、`navigate.js` の `openConfirmed` が真偽で返す（4.130.0。[BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md)——`v1.2.0-rc.5` までは文言だけが用意され、使う処理も淡色の見た目も無かった）。
 - **`render-error` では、`params.message`（失敗の内容）を副テキストに `textContent` で出す**（UI-052, DSP-181, IMP-315）。**Go 側は、`v1.2.0-rc.5` まで 1 行目と同じ定型文を渡しており、同じ文が 2 行並んでいた**（4.140.0 で直した。[BUG-071](../bugs/2026-12-14-bug-071-render-error-detail.md)。4.132.0 は、Go 側を見ずに「v1.0.0 からの実物」と書いていた）。空なら出さない。
 - **`welcome` の文言は、開くファイルの種類を名指ししない**（`S.welcomeTitle` / `S.welcomeHintDrop`。UI-052。4.75.0）。
 - 文言は `strings.js` から取得する。
@@ -1803,7 +1810,7 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 
 - 開いたら、操作バーの最初のボタンへ `focus({ preventScroll: true })` する。`Tab` / `Shift+Tab` は操作バーの中だけを巡る（IMP-251 のフォーカストラップと同じ形）。
 - `handleExpandKey` は UI-104 の表のキーを扱う。**`Esc` は扱わない**（閉じるのは IMP-244 の振り分けの (3)。IMP-244 は `Esc` を先に振り分けてから、残りのキーをここへ渡す）。**`Enter` / `Space` はフォーカスしているボタンの既定の実行に任せる**（`false` を返す。IMP-251 と同じ理由）。
-- **要素を戻す前に `dismissDiagramTooltip(#expand-view)` を呼ぶ**（IMP-231。4.130.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)。差し替えで古い要素を捨てるときも同じ）。
+- **要素を戻す前に `dismissDiagramTooltip` を呼ぶ**（移していた図に対して。IMP-231。4.130.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)。差し替えで古い要素を捨てるときも同じ）。**本文から移す前にも呼ぶ**（4.142.0）。
 - 閉じたら、要素を戻してから、**`opener` がまだ DOM にあればそこへ、無ければ同じ鍵のボタン（IMP-228）へ、それも無ければ `deps.focusViewer()` で本文ペインへ**フォーカスを戻す（FR-122）。
   - **`opener` と同じ鍵のボタンへは `focus({ preventScroll: true })` で戻す。** 再描画の後のボタンは画面の外にありうるため、`focus()` だけでは本文がスクロールして、FR-122 の「本文のスクロール位置を開く前のまま保つ」と DSP-350 に反する。
   - **閉じた状態にしてから戻す**（`focusViewer` は拡大画面の表示中は何もしない。IMP-220）。
@@ -2261,10 +2268,10 @@ export function rangeAt(block, start, end)    // 見える文字の符号位置 
 
 ### IMP-267: 行番号の列 **MUST**
 
-FR-028 / UI-056 / DSP-130 を実装する（4.116.0）。配置は `js/linenumbers.js`。番号のもとになる目印（`data-line="<鍵>:<行>"`）は Go が付ける（IMP-129）。**行を数えるのは Go であり、ここでは目印の位置に番号を置くだけ**とする（AR-031。フロントエンドは原文の行を数えない）。
+FR-028 / UI-056 / DSP-130 を実装する（4.116.0）。配置は `js/linenumbers.js`（見ていた位置を保つ `keepReadingPosition` だけは `js/readpos.js`。4.142.0）。番号のもとになる目印（`data-line="<鍵>:<行>"`）は Go が付ける（IMP-129）。**行を数えるのは Go であり、ここでは目印の位置に番号を置くだけ**とする（AR-031。フロントエンドは原文の行を数えない）。
 
 ```js
-// js/linenumbers.js — 自前のモジュールのうち state.js・refs.js・util.js だけを import する（IMP-200）
+// js/linenumbers.js — 自前のモジュールのうち state.js・refs.js・readpos.js・util.js だけを import する（IMP-200）
 export function initLineNumbers()            // #btn-linenumbers の aria-pressed を state.lineNumbers に合わせ、見張りを用意する（IMP-211）
 export function toggleLineNumbers()          // ボタンと Ctrl+Shift+L の共通の入口（IMP-244）
 export function prepareLineNumbers(doc)      // IMP-220 の手順 0c。列を出すか・桁・列の幅を当てる（本文を差し替える前。4.125.0）
@@ -2272,6 +2279,8 @@ export function attachLineNumbers(root)      // IMP-220 の手順 10a。差し�
 export function clearLineNumbers()           // IMP-250 の leaveDocument。列を空にして隠す
 export function requestLineNumbers()         // 置き直しを頼む（次のフレームで 1 回にまとめる）
 export function remeasureLineColumn()        // 列を出していて、前に測った倍率と違えば、列の幅をその場で測り直す（IMP-242。4.132.0）
+
+// js/readpos.js（4.142.0）
 export function keepReadingPosition(change, options)  // options: { proportional }（表示倍率だけが真を渡す。下記。4.132.0）。change() の前後で、見ていた本文の位置を保つ（IMP-268, IMP-269 と、IMP-242 の倍率（4.132.0）も使う）。change が Promise を返せば、それが終わるまで保つ（4.131.0）
 ```
 
@@ -2319,7 +2328,8 @@ export function keepReadingPosition(change, options)  // options: { proportional
 **見ていた位置を保つ**（FR-028, FR-029 の SHOULD と、FR-072・FR-081 の決まり。Claude の案）
 
 - `keepReadingPosition(change)`: `change()` の前に、`#markdown` の直下の要素のうち（Front Matter の器を除く）、下端が本文ペインの上端より下にあるいちばん上のものと、その上端の本文ペインの上端からのずれを控える。`change()` の後に同じずれになるよう `#viewer.scrollTop` を足し引きする。**Front Matter の器を除くのは**、Front Matter の切り替えで器そのものの高さが変わるためである（器より下の本文を動かさない）。
-  - **4.131.0 で、基準をより内側に取る**（`GitHub view` では行の高さが変わり、長いリストの途中を読んでいると、リストの上端を保つだけではずれる）: 見つけた要素から、上端にかかっている子のブロック（`li`・`p`・引用の中のブロックなど）を順にたどり、いちばん内側のものを基準にする。**表・コードブロック・図のブロック・画像の器の中には入らない**（行の並びと中身が入れ替わる）。
+  - **4.131.0 で、基準をより内側に取る**（`GitHub view` では行の高さが変わり、長いリストの途中を読んでいると、リストの上端を保つだけではずれる）: 見つけた要素から、上端にかかっている子のブロック（`li`・`p`・引用の中のブロックなど）を順にたどり、いちばん内側のものを基準にする。**表・コードブロック・図のブロック・画像の器の中には入らない**（行の並びと中身が入れ替わる）。**上端が 2 つのブロックの間の余白にあるときは、後ろのブロックを基準にする。前に文字しか無ければ（入れ子のリストを持つ項目の、初めの文字の行）、その項目のままとする**（4.142.0）。
+  - **書く `scrollTop` は整数に丸める**（4.142.0）。WebKitGTK は端数を切り捨てるため、そのままでは、倍率を続けて変えるたびに同じ向きへずれていく（L1 で、10 段上げて 10 段戻すと 8px ずれた）。
   - **`change` が `Promise` を返したら、それが終わるまで、`#markdown` の大きさが変わるたびに同じずれへ戻す**（`ResizeObserver`。図の描き直しは後から終わり、上にある図の高さが変わる）。**その間に利用者がスクロールしたら（自分が書いた `scrollTop` と違う値になったら）やめる。**
   - **`proportional` が真（表示倍率）で、基準の要素の上端が本文ペインの上端より上にあるとき（ブロックの途中を読んでいるとき）は、ずれの px ではなく、要素の高さに対する割合を保つ**（FR-081。4.132.0）。倍率ではブロックの中身も一緒に拡大されるため、px のずれに戻すと、長いコードブロックの途中では読んでいた行が大きく動く（200 行目で 110 % にすると約 400px）。倍率に追随しない図と画像（DSP-021）は高さが変わらないので、割合でも同じ所になる。ほかの切り替えでは、要素の中身の高さがほとんど変わらないので px のままとする。
 - ペインの開閉の位置の保ち方（IMP-240 の相対位置）とは別に持つ。
@@ -2439,7 +2449,7 @@ export function runTreeAction(action, place)
 - **キーボード**（UI-031, UI-032）: ツリーの項目にフォーカスがあるときの `Shift+F10` / アプリケーションキーは、IMP-249 がフォーカスのある項目の下に開く（`li` の矩形ではなく `.tree-row` の矩形を使う。展開中の `li` は配下の木全体を含む）。
 - **結果の反映**（`Set parent as tree root` では、知らせと反映も IMP-273 の `goUp()` が行う）:
   - `TreeActionDTO.error` があれば `notify`（`not-found` / `permission` / `open-failed` / `clipboard`。IMP-315。`permission` は 4.81.0 で書き足した。IMP-196）。
-  - **`root` が空でなければ、`deps.applyTreeAction(dto)` を呼ぶ**（`main.js` が配線する）。**次の順に行う**（4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）: ① `state.treeRoot` を新しいルートにする。② **`state.doc` か `state.target` の表示用パスを `displayPath` / `outsideTree` で差し替え**、`updateStatus()` でステータス領域を合わせる（FR-052）。③ ツリーを読み直す（`loadTreeRoot`。FR-035 の 4 番目の契機。IMP-240）。**②を③より先に行う**——`loadTreeRoot` は最後に `revealCurrent` を呼び、表示用パスから表示中の文書までの経路を開いて強調する（DSP-331）。逆にすると、古い相対パスで経路を探して開かず、直下に同じ名前の別のファイルがあればそちらへスクロールし、ツリーの外だった文書が中に入っても強調しない（4.129.0 までの手順はこの順だった）。**表示中の文書・履歴・編集モードは変えない**（FR-030）。**`Set as tree root` で、メニューを開いた項目が組み直しで消えたら（フォーカスが `body` に落ちる）、組み直したツリーの `tabindex="0"` の項目（IMP-248）へ `focus({ preventScroll: true })` で移す**（4.76.0。DSP-330）。
+  - **`root` が空でなければ、`deps.applyTreeAction(dto)` を呼ぶ**（`treeroot.js`。`main.js` が配線する）。**次の順に行う**（4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）: ① `state.treeRoot` を新しいルートにする。② **`state.doc` か `state.target` の表示用パスを `displayPath` / `outsideTree` で差し替え**、`updateStatus()` でステータス領域を合わせる（FR-052）。③ ツリーを読み直す（`loadTreeRoot`。FR-035 の 4 番目の契機。IMP-240）。**②を③より先に行う**——`loadTreeRoot` は最後に `revealCurrent` を呼び、表示用パスから表示中の文書までの経路を開いて強調する（DSP-331）。逆にすると、古い相対パスで経路を探して開かず、直下に同じ名前の別のファイルがあればそちらへスクロールし、ツリーの外だった文書が中に入っても強調しない（4.129.0 までの手順はこの順だった）。**表示中の文書・履歴・編集モードは変えない**（FR-030）。**`Set as tree root` で、メニューを開いた項目が組み直しで消えたら（フォーカスが `body` に落ちる）、組み直したツリーの `tabindex="0"` の項目（IMP-248）へ `focus({ preventScroll: true })` で移す**（4.76.0。DSP-330）。
   - `Copy absolute path` と `Copy relative path` の成功は知らせない（UI-060）。**相対パスはフロントエンドで求めない**——`data-path` とツリールートから組み立てられても、Go 側（`CopyTreeRelativePath`。IMP-196）に任せる（IMP-300 の 2。ステータス領域と同じ算出にするため。4.101.0）。
 - **閉じる契機は IMP-249 と同じ**とし、**ツリーのスクロール（`.pane-body` の `scroll`）でも閉じる**（UI-032）。IMP-249 の `scroll` の購読（キャプチャ）に `.pane-body` を含める。
 - **ツリーの項目とツリールートの名前の行の外（ペインの余白・見出しの行・フィルターの枚・並べ替えの枚）では出さない**（UI-032, IMP-249 の場所の表）。
@@ -2516,7 +2526,7 @@ export function openPaths()                        // 開いている項目の d
 | 4 | `await deps.applyTreeAction(dto, { up: true })`（下記） |
 | 5 | 途中の印を下ろす。フォーカスは動かさない（ツリーの項目にあったときの扱いは下記） |
 
-**`applyTreeAction(dto, { up: true })`**（`main.js`。IMP-270 の手順に足す。**右クリックメニューの `Set parent as tree root` もこの形で呼ぶ**。FR-036, FR-039）
+**`applyTreeAction(dto, { up: true })`**（`treeroot.js`（4.142.0）。IMP-270 の手順に足す。**右クリックメニューの `Set parent as tree root` もこの形で呼ぶ**。FR-036, FR-039）
 
 - 変える前に、**開いているディレクトリのパス（`openPaths()`）と、いまのツリールートのパス**を控え、`loadTreeRoot(root, { keepOpen: [元のツリールート, …控えたパス], anchor: 元のツリールート })` に渡す。順序は IMP-270 と同じ（表示用パスの差し替えが先）。
 - **`loadTreeRoot` は、新しい一覧と、`keepOpen` のディレクトリの中身をすべて受け取ってから、ツリーの DOM を 1 回で差し替える**（待つ間は今のツリーを見せておく。FR-039）。`keepOpen` は上から順に展開し、一覧に出ないもの（隠すディレクトリなど）は飛ばす。読めなかった子も飛ばす（通知しない）。

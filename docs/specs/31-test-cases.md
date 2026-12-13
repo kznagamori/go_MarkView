@@ -933,7 +933,7 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 16 | 8 と同じディレクトリで、生 HTML の `<img src="a.png">` と画像の記法の `![](a.png)` を並べた文書 | どちらの `src` も、末尾が `?v=3b9aca00-3` の同じ値（**版も同じ規則で付く。Go が書き換えた画像の記法の URL を、生 HTML の走査がもう一度書き換えない**） |
 | 17 | 生 HTML の `<img src="C:/img/a.png" alt="a">`（ドライブ文字で始まる絶対パス）/ `<img src="my image.png" alt="b">`（空白を含む相対パス）と、百分率エンコードした `<img src="my%20image.png">`、画像の記法の `![a](C:/img/a.png)` | 前の 2 つは `img` が `alt` だけで残り、**`src` が無い**（書き換えない。**BUG-033 の制限**）。3 つ目は書き換わり、`/docs/my image.png` を指す。画像の記法は `src` が `/__local/` で始まる（落ちない。指す先は OS で違い、Windows では `C:/img/a.png`） |
 | 18 | 段落の中の `<textarea>![](a.png)</textarea>` / `<xmp>![](a.png)</xmp>`（中身を文字として読む要素の中の画像の記法。4.108.0） | どちらも `img` 要素は無く（画像にはならない。v1.0.0 から同じ）、本文の文字に `<img src="…" alt="">` が出る。**その `src` の値は `/__local/` で始まり、`localurl.Decode` で `/docs/a.png` に戻る**（ほかの文字を含まない）。**同じ入力を 2 回変換して、出力が同じバイト列**（変換ごとに変わる値を本文に持ち込まない。IMP-118） |
-| 19 | `ResolveRef` に `c:/docs/a.md` / `c:\docs\a.md`（**Windows だけ**） | どちらも `C:\docs\a.md`（ドライブ文字を大文字にそろえる。ほかの部分の大文字と小文字は変えない。4.141.0。BUG-074） |
+| 19 | `ResolveRef` に `c:/docs/a.md` / `c:\docs\a.md`（**Windows だけ**） | どちらも `C:\docs\a.md`（ドライブ文字を大文字にそろえる。ほかの部分の大文字と小文字は変えない。4.141.0。BUG-074）。**相対パスの `b.md` を `c:\docs` を基準に解決すると、`c:\docs\b.md` のまま**（基準の綴りを変えない。4.142.0） |
 | 20 | `WrittenHref` に `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/docs/a.md` / `/C` / `C:/docs/a.md` / `./a.md` / 空文字 | 初めの 2 つだけ先頭の `/` が除かれ、ほかは変わらない（4.141.0。BUG-074） |
 
 > [!IMPORTANT]
