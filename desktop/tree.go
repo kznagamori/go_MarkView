@@ -299,8 +299,7 @@ func treeSortOf(key string, desc bool) filetree.Sort {
 //
 // **表示中の文書・表示履歴・編集モード・監視・target は変えない**（文書の切り替えではない。FR-030）。
 // 比較は session.SamePath で行い、同じなら何もしない（setTreeRoot）。戻り値に新しいルートと、
-// **画面の対象の表示用パス**（session.DisplayPath(新しいルート, target)。FR-052）を載せる。
-// **パスをフロントエンドで相対化させない**（IMP-300 の 2）。ツリールートは保存しない（NFR-042）。
+// **画面の対象の表示用パス**（treeRootDTO。FR-052）を載せる。ツリールートは保存しない（NFR-042）。
 func (a *App) moveTreeRoot(root string) TreeActionDTO {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -309,11 +308,19 @@ func (a *App) moveTreeRoot(root string) TreeActionDTO {
 		return TreeActionDTO{}
 	}
 
-	res := TreeActionDTO{Root: a.treeRoot}
+	moved := a.treeRootDTO()
+	return TreeActionDTO{Root: moved.Root, DisplayPath: moved.DisplayPath, OutsideTree: moved.OutsideTree}
+}
+
+// treeRootDTO は、いまのツリールートと、画面の対象（target）をそこから見た表示用パスを返す（IMP-319, IMP-317。
+// FR-052）。ツリールートを変えた直後に、**同じ錠の内側で**呼ぶ（tree:root-changed と TreeActionDTO が使う）。
+// **パスをフロントエンドで相対化させない**（IMP-300 の 2）。**呼び出し側は mu を保持していること。**
+func (a *App) treeRootDTO() TreeRootDTO {
+	dto := TreeRootDTO{Root: a.treeRoot, Path: a.target}
 	if a.target != "" {
-		res.DisplayPath, res.OutsideTree = session.DisplayPath(a.treeRoot, a.target)
+		dto.DisplayPath, dto.OutsideTree = session.DisplayPath(a.treeRoot, a.target)
 	}
-	return res
+	return dto
 }
 
 // parentOf はディレクトリの親を返す。根（filepath.Dir が自分自身を返す）と空文字では ok が偽

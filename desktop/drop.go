@@ -28,13 +28,15 @@ func (a *App) onFileDrop(paths []string) {
 
 	root := dropRoot(paths)
 	if root != "" {
+		// 表示用パスも運ぶ。README の無いディレクトリでは、この後に文書のイベントが続かない（IMP-313, IMP-319。
+		// BUG-068）。
 		a.mu.Lock()
 		changed := a.setTreeRoot(root)
-		newRoot := a.treeRoot
+		moved := a.treeRootDTO()
 		a.mu.Unlock()
 
 		if changed {
-			a.emit(eventTreeRootChanged, newRoot)
+			a.emit(eventTreeRootChanged, moved)
 		}
 	}
 

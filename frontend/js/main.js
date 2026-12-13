@@ -258,9 +258,16 @@ function subscribe() {
     notifyError(error);
   });
 
-  api.on(api.EVENT.treeRootChanged, async (root) => {
-    state.treeRoot = root;
-    await loadTreeRoot(root);
+  // ツリールートが変わった（TreeRootDTO。IMP-319）。**表示用パスを先に差し替える**——ツリーの強調と経路は、この値から
+  // 決まる（BUG-068）。path が違えば触らない（届くまでに切り替わった文書は、新しい値を持っている）
+  api.on(api.EVENT.treeRootChanged, async (dto) => {
+    state.treeRoot = dto.root;
+    const shown = state.doc ?? state.target;
+    if (shown && shown.path === dto.path) {
+      Object.assign(shown, { displayPath: dto.displayPath, outsideTree: dto.outsideTree });
+      updateStatus();
+    }
+    await loadTreeRoot(dto.root);
   });
 
   // 状態画面の種別は、編集欄が開いていれば控える（IMP-264）。**ドロップを Go が拒んだ edit-busy**（IMP-245）は、

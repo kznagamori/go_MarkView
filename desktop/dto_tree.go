@@ -2,7 +2,7 @@ package desktop
 
 import "github.com/kznagamori/go_MarkView/internal/filetree"
 
-// 本ファイルはファイルツリーの操作と履歴の境界の型を定める（IMP-304, IMP-317, IMP-323）。
+// 本ファイルはファイルツリーの操作と履歴の境界の型を定める（IMP-304, IMP-317, IMP-319, IMP-323）。
 // dto.go が 400 行の目安（IMP-011）を超えるため分けた。ツリーの操作のバインドメソッドは
 // tree.go（IMP-196）、戻る・進むと history:changed の送出は history.go（IMP-191, IMP-323）にある。
 
@@ -65,14 +65,29 @@ func newTreeNodeDTOs(nodes []filetree.Node) []TreeNodeDTO {
 //
 // **すべて空なら「何もしなかった」**（IMP-135 の ErrNotInTree など）。
 //
-// Root が空でなければ、フロントエンドはツリーを新しいルートで読み直し、ステータス領域の
-// パス（DisplayPath / OutsideTree）を差し替える（FR-030, FR-052。IMP-270）。表示中の文書・
-// 履歴・編集モードは変わっていない。**表示用パスは Go 側が求める**（IMP-300 の 2）。
+// Root が空でなければ、フロントエンドは表示用パス（DisplayPath / OutsideTree）を差し替えてから、ツリーを
+// 新しいルートで読み直す（FR-030, FR-052。IMP-270）。**表示用パスは、ステータス領域だけでなく、ツリーの強調と
+// 経路の展開にも使われる**（BUG-068）。表示中の文書・履歴・編集モードは変わっていない。**表示用パスは Go 側が
+// 求める**（IMP-300 の 2）。**Error があるとき Root は空であり、ツリールートは変わっていない**（IMP-196）。
 type TreeActionDTO struct {
 	Root        string    `json:"root"`        // ツリールートを変えたときの新しいルート。変えなければ空
 	DisplayPath string    `json:"displayPath"` // 同上のとき、画面の対象の表示用パス（FR-052）。対象が無ければ空
 	OutsideTree bool      `json:"outsideTree"` // 同上のとき、画面の対象がツリールートの外か
 	Error       *ErrorDTO `json:"error"`       // not-found / permission / open-failed / clipboard（IMP-315）
+}
+
+// TreeRootDTO は、変わったツリールートと、画面の対象を新しいツリールートから見た表示用パス（IMP-319。
+// FR-030, FR-052。4.130.0）。tree:root-changed のペイロードである（IMP-320）。
+//
+// **v1.2.0-rc.5 まではツリールートの文字列だけを送っていた。** README の無いディレクトリのドロップでは、後に
+// 文書のイベントが続かず（IMP-313）、前のツリールートからの相対パスが画面に残った（BUG-068）。
+// **フロントエンドは、Path が画面の対象と同じときだけ表示用パスを差し替える**——文書を開く経路でも届くため、
+// 届くまでに別の文書へ切り替わっていれば触らない。
+type TreeRootDTO struct {
+	Root        string `json:"root"`        // 新しいツリールート（絶対パス）
+	Path        string `json:"path"`        // 画面の対象（App.target）の絶対パス。無ければ空
+	DisplayPath string `json:"displayPath"` // Path の、新しいツリールートからの表示用パス（session.DisplayPath。IMP-191）
+	OutsideTree bool   `json:"outsideTree"` // Path がツリールートの外か
 }
 
 // HistoryDTO は戻れるか・進めるか（FR-051, IMP-323）。

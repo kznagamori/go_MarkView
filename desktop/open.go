@@ -181,8 +181,8 @@ func (a *App) openOutcome(req openRequest) (*DocumentDTO, openOutcome, error) {
 	if outcome != outcomeKept {
 		a.setWindowTitle(filepath.Base(target))
 	}
-	if c.newRoot != "" {
-		a.emit(eventTreeRootChanged, c.newRoot)
+	if c.newRoot != nil {
+		a.emit(eventTreeRootChanged, *c.newRoot)
 	}
 	// 履歴に積んだら、錠を解いた後で送る（IMP-192, IMP-323）。値は commit が mu の内側で読んだもの。
 	if c.history != nil {

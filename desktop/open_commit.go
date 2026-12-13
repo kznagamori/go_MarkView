@@ -21,7 +21,7 @@ import (
 type openCommit struct {
 	dto     *DocumentDTO
 	err     error
-	newRoot string           // ツリールートが変わったときだけ非空（FR-030）
+	newRoot *TreeRootDTO     // ツリールートが変わったときだけ非 nil（FR-030, IMP-319）。送出は錠の外で行う
 	watcher *watcher.Watcher // 監視の切り替えは mu の外で行う（IMP-140）
 	history *HistoryDTO      // 履歴に積んだときだけ非 nil。送出は錠の外で行う（IMP-323）
 }
@@ -45,7 +45,7 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 	defer a.mu.Unlock()
 
 	c := openCommit{watcher: a.watcher}
-	pushed := false
+	moved, pushed := false, false
 
 	switch outcome {
 	case outcomeShown:
@@ -56,14 +56,14 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 			a.docSeq++
 		}
 		view.docSeq = a.docSeq
-		c.dto, c.newRoot, pushed = a.commitOpen(doc, req, view)
+		c.dto, moved, pushed = a.commitOpen(doc, req, view)
 
 	case outcomeState:
 		a.target = target
 		a.showing = false
 		a.currentConfirmed = false
 		a.docSeq++
-		c.newRoot, pushed = a.commitState(req, err, target)
+		moved, pushed = a.commitState(req, err, target)
 
 		// ツリールートは状態画面でツリーを移した後の値を使う（IMP-192）。対象が分からないのは
 		// 回復したパニックだけであり（openPanicked）、表示用パスも空にする。
@@ -81,6 +81,12 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 		c.err = err
 	}
 
+	// ツリールートを移したら、送る値を同じ錠の内側で求める（IMP-319）。画面の対象は、上で新しいものにしてある。
+	if moved {
+		root := a.treeRootDTO()
+		c.newRoot = &root
+	}
+
 	// 履歴に積んだら、送る値を同じ錠の内側で読む（IMP-323）。送出は呼び出し元が錠の外で行う。
 	if pushed {
 		h := a.nextHistoryDTO()
@@ -92,12 +98,13 @@ func (a *App) commit(req openRequest, doc *document.Document, err error, outcome
 
 // commitOpen は読み込んだ文書を状態へ反映し、DTO を組み立てる（IMP-192）。
 //
-// **呼び出し側は mu を保持していること。** pushed は履歴に積んだか（history:changed を送る。IMP-323）。
-func (a *App) commitOpen(doc *document.Document, req openRequest, view documentView) (dto *DocumentDTO, newRoot string, pushed bool) {
+// **呼び出し側は mu を保持していること。** moved はツリールートを移したか（tree:root-changed を送る。IMP-319）、
+// pushed は履歴に積んだか（history:changed を送る。IMP-323）。
+func (a *App) commitOpen(doc *document.Document, req openRequest, view documentView) (dto *DocumentDTO, moved, pushed bool) {
 	// ツリールートは、ファイルの出どころが利用者の明示的な指定である経路
 	// でのみ変える（FR-030）。
-	if changesTreeRoot(req.src) && a.setTreeRoot(filepath.Dir(doc.Path)) {
-		newRoot = a.treeRoot
+	if changesTreeRoot(req.src) {
+		moved = a.setTreeRoot(filepath.Dir(doc.Path))
 	}
 
 	if pushesHistory(req.src) {
@@ -115,7 +122,7 @@ func (a *App) commitOpen(doc *document.Document, req openRequest, view documentV
 	// 古い値が残る（IMP-025）。
 	view.displayPath, view.outsideTree = session.DisplayPath(a.treeRoot, doc.Path)
 
-	return newDocumentDTO(doc, view), newRoot, pushed
+	return newDocumentDTO(doc, view), moved, pushed
 }
 
 // commitState は状態画面（confirm-large / too-large / render-error）を出したときの反映を行う
@@ -141,8 +148,8 @@ func (a *App) commitOpen(doc *document.Document, req openRequest, view documentV
 // 表示対象ではなくなっている。**対象が分からない（回復したパニック。openPanicked）ときは何も
 // 動かさない。**
 //
-// **呼び出し側は mu を保持していること。** pushed は履歴に積んだか（history:changed を送る。IMP-323）。
-func (a *App) commitState(req openRequest, err error, target string) (newRoot string, pushed bool) {
+// **呼び出し側は mu を保持していること。** moved と pushed は commitOpen と同じ。
+func (a *App) commitState(req openRequest, err error, target string) (moved, pushed bool) {
 	var sizeErr *document.SizeError
 	if errors.As(err, &sizeErr) && errors.Is(sizeErr.Err, document.ErrNeedsConfirm) {
 		a.pendingConfirm = sizeErr.Path
@@ -152,16 +159,16 @@ func (a *App) commitState(req openRequest, err error, target string) (newRoot st
 	}
 
 	if target == "" {
-		return "", false
+		return false, false
 	}
 
-	if changesTreeRoot(req.src) && a.setTreeRoot(filepath.Dir(target)) {
-		newRoot = a.treeRoot
+	if changesTreeRoot(req.src) {
+		moved = a.setTreeRoot(filepath.Dir(target))
 	}
 	if pushesHistory(req.src) {
 		a.history.Push(session.Entry{Path: target, Anchor: req.anchor})
 		pushed = true
 	}
 
-	return newRoot, pushed
+	return moved, pushed
 }

@@ -19,13 +19,13 @@ import (
 //
 // 一方向の通知であり、フロントエンドは起動時に 1 度だけ購読する（IMP-322）。
 const (
-	eventDocumentOpened  = "document:opened"  // 呼び出し以外で表示対象が変わった（FR-011）
-	eventDocumentChanged = "document:changed" // 表示中ファイルの更新を検知した（FR-014）
-	eventDocumentRemoved = "document:removed" // 表示中ファイルが削除された（FR-014）
-	eventTreeRootChanged = "tree:root-changed"
-	eventHistoryChanged  = "history:changed" // 表示履歴が変わった（積む・戻る・進む・取り除く。FR-051, IMP-323）
-	eventError           = "error"           // 非同期処理で発生したエラー（FR-110）
-	eventPNGDialog       = "png:dialog"      // 図の PNG 保存の保存ダイアログを出す直前（受け取った docSeq を運ぶ。FR-123, IMP-197）
+	eventDocumentOpened  = "document:opened"   // 呼び出し以外で表示対象が変わった（FR-011）
+	eventDocumentChanged = "document:changed"  // 表示中ファイルの更新を検知した（FR-014）
+	eventDocumentRemoved = "document:removed"  // 表示中ファイルが削除された（FR-014）
+	eventTreeRootChanged = "tree:root-changed" // ツリールートが変わった（ダイアログ・ドロップ。TreeRootDTO を運ぶ。IMP-319）
+	eventHistoryChanged  = "history:changed"   // 表示履歴が変わった（積む・戻る・進む・取り除く。FR-051, IMP-323）
+	eventError           = "error"             // 非同期処理で発生したエラー（FR-110）
+	eventPNGDialog       = "png:dialog"        // 図の PNG 保存の保存ダイアログを出す直前（受け取った docSeq を運ぶ。FR-123, IMP-197）
 )
 
 // App は Wails にバインドする唯一の型である（IMP-190）。判断を伴うロジックを置かない（desktop.go）。
