@@ -25,13 +25,16 @@ const PANE_MAX_RATIO = 0.4;
 // ウィンドウの大きさを Go 側に控えさせる間隔（IMP-246 の目安。BUG-032）。
 const NOTE_INTERVAL_MS = 200;
 
+let deps = { focusViewer() {} };
 let outlineSuppressed = false;
 let responsiveFrame = 0;
 let noteTimer = 0;
 let notePending = false;
 
-// initPanes はペインの見出しの文字を入れ、リサイザとウィンドウ幅の追随を配線する（IMP-211）。
-export function initPanes() {
+// initPanes はペインの見出しの文字を入れ、リサイザとウィンドウ幅の追随を配線する（IMP-211）。given: { focusViewer }。
+export function initPanes(given) {
+  deps = { ...deps, ...given };
+
   // 見出しの文字（UI-030, DSP-111）。index.html には書かず、strings.js から与える（IMP-202, IMP-290）。
   // **v1.0.0 から、どこからも入れておらず、見出しの行が空のまま出ていた**（文言だけが strings.js にあった）。
   $("pane-filetree").querySelector(".pane-title").textContent = S.paneFiles;
@@ -180,8 +183,15 @@ function refresh() {
 //
 // shown は実際に見えるか、pressed は利用者の意思。**抑制中は両者が食い違う。**
 // ボタンは ON のままにする（UI-021, UI-026, DSP-311）。
+//
+// **隠すペインの中にフォーカスがあれば、隠す前に本文ペインへ移す**（UI-051。4.132.0）。隠した後ではフォーカスが body へ
+// 落ち、PageUp / PageDown と Tab の起点が失われる。**契機ごとに書かず、hidden を書くここで行う**——ショートカット・
+// ボタン・幅の不足（UI-026）のすべてに効く。
 function applyPane(name, shown, pressed) {
-  $(`pane-${name}`).hidden = !shown;
+  const pane = $(`pane-${name}`);
+  if (!shown && pane.contains(document.activeElement)) deps.focusViewer();
+
+  pane.hidden = !shown;
   $(`resizer-${name}`).hidden = !shown;
   $(`btn-${name}`).setAttribute("aria-pressed", String(pressed));
 }

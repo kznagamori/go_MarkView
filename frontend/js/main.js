@@ -184,7 +184,7 @@ async function boot() {
   initTreeSort({ focusViewer });
   initOutline();
   initViewer({ onFollow: followLink });
-  initPanes();
+  initPanes({ focusViewer });
   initSearch();
   // 行番号の列と Front Matter の切り替え（IMP-267, IMP-268。4.116.0）。押下状態とツールチップを写した値に合わせる
   initLineNumbers();
