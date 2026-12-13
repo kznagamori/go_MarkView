@@ -271,7 +271,7 @@ export function initToolbar(deps) { /* … */ }
     （2026-09-03 に実機で発生。当たり判定を `elementFromPoint` で確認した）。
 - **`html, body` の `overflow: hidden` だけでは、画面の枠は守れない**（UI-050。4.130.0。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）。`overflow: hidden` が止めるのは利用者のスクロールだけで、**`scrollIntoView()` などのスクリプトからのスクロールは止めない。** 同梱資産が `body` の末尾へ足した要素でページがウィンドウより高くなると、末尾近くの見出しへ移ったときに、本文ペインで足りない分をページ全体が動いて補い、ツールバーの上端が欠けたまま戻らない。次の 2 つで防ぐ。
   - **`#app` の外に足される要素を、ページの高さに数えさせない**（Mermaid のツールチップは IMP-231）。**資産を更新したら、描画スモークで枠からのはみ出しを確かめる**（BR-054）。
-  - **`body` を `position: relative; overflow: clip` とする**（`html` は `overflow: hidden` のまま）。`clip` はスクリプトからのスクロールも止める。**WebKitGTK で効くことは、実装の時点で L1 で確かめる**（1 つ目だけでも症状は出なくなる）。
+  - **`body` を `position: relative; overflow: clip` とする**（`html` は `overflow: hidden` のまま）。`clip` はスクリプトからのスクロールも止める。**WebKitGTK（L1。2.52.6）でも効くことを確かめた**（4.137.0。末尾の見出しへ移っても、スクリプトで直に動かしても、枠が動かない。付けない形では 6px ずれる。1 つ目だけでも症状は出なくなる）。
 - **`#state-screen` は `#viewer` の中に残す。** `inset: 0` で本文領域を覆う必要があり、
   状態画面を出すときは本文を空にする（IMP-250）ためスクロールが起きない。**同じ絶対配置でも
   条件が違う。**
@@ -748,7 +748,7 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
 | 画像 | `#markdown img`（`span.img-broken` へ置き換わる前の順。**WaveDrom の図の `img`（`.wavedrom-rendered` の中）は数えない**。4.131.0） | `image:<n>` | `innerHTML` の直後に `img` を走査した順。**読み込みに失敗したものも数える** |
 
 - **番号は描画の成否を見る前に振る**（FR-120）。画像は `numberImages`（IMP-220 の手順 5a）が、手順 6（IMP-226）で置き換わる前に `data-media-index` 属性として振る。図は鍵の合う同じ種類のブロックを DOM の順に数える。**目印の番号を読まない**——鍵を読むのは `refs.js` だけであり（IMP-260）、Go 側は図のブロックに描画される順（DOM の順。脚注の中のものは末尾。BUG-027）で番号を振る（IMP-120）ため、両者は一致する（IMP-229 の表の番号、IMP-220 の手順 0a のチェックボックスと同じ求め方）。**1 つ壊れただけで後ろがすべて「別の対象」にならないようにする。**
-- **WaveDrom の図は `img` だが、画像ではなく図として扱う**（FR-120, FR-123。4.131.0。IMP-234）。器（`.wavedrom-rendered`）に `media-frame` を足し、ボタンは `.code-block` に置く（`.media-image` では包まない）。拡大画面のボタンと PNG 保存のボタンを常に出す。**図を「`.code-block` の中の `svg`」と決め打ちしている所（拡大画面への受け渡し・PNG 保存・縮小表示中の判定・本来の大きさ）を、種類ごとの選択子 1 つにまとめる**（`mediabuttons.js` の `diagramTarget(block)`。Mermaid と PlantUML は `svg`、WaveDrom は `img` を返す）。本来の大きさは `naturalWidth` / `naturalHeight`（SVG は必ず `width` / `height` を持つ。IMP-234）。**画像の読み込みの失敗（IMP-226）・画像の番号・市松模様・埋め込み画像の数え上げの対象にしない。**
+- **WaveDrom の図は `img` だが、画像ではなく図として扱う**（FR-120, FR-123。4.131.0。IMP-234）。器（`.wavedrom-rendered`）に `media-frame` を足し、ボタンは `.code-block` に置く（`.media-image` では包まない）。拡大画面のボタンと PNG 保存のボタンを常に出す。**図を「`.code-block` の中の `svg`」と決め打ちしている所（拡大画面への受け渡し・PNG 保存・縮小表示中の判定・本来の大きさ）を、種類ごとの選択子 1 つにまとめる**（`mediabuttons.js` の `diagramTarget(block)`。Mermaid と PlantUML は `svg`、WaveDrom は `img` を返す）。**本来の大きさは、`img` の `width` / `height` 属性（IMP-234 が図の大きさを書く）から読み、`naturalWidth` / `naturalHeight` を使わない**（4.137.0）——L1 の WebKitGTK は、縮めて出した SVG の画像の `naturalWidth` に**表示中の幅**を返す（2.52.6 で測った。幅 3,300 px の図を 916 px に縮めると 916。W1 は 3,300）。そのまま使うと、L1 でだけ縮小表示中とみなされず、原寸表示のボタンが出ない。**画像の読み込みの失敗（IMP-226）・画像の番号・市松模様・埋め込み画像の数え上げの対象にしない。**
 - **鍵の合わない図のブロック（生 HTML で書いたもの）は対象にしない。** ボタンを付けず、拡大画面の対象にも数えない（NFR-030。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。そもそも描画されない（IMP-230）。
 - **対象の準備が済んだら、成否とともに拡大画面へ知らせる**（`deps.onTargetSettled(key, target)`。IMP-253）。図は `onDiagramSettled` の中で、画像は包んだ時点（成功）と `onImageBroken(span)` が呼ばれた時点（失敗。`target` は `null`）で知らせる。
 - **対象の数も拡大画面へ知らせる。** 画像は `numberImages` の中で `deps.onImagesNumbered(数)` を、図は `onAllDiagramsSettled` を受けたときに `deps.onAllDiagramsSettled()` を呼ぶ（同じ鍵の対象が文書に無いと分かる時点。IMP-253）。
@@ -1079,7 +1079,8 @@ export function sourceElement(block)                       // 原文の pre を�
 
 // js/waveskin.js
 export function diagramKind(value)                         // 'signal' | 'reg' | 'assign' | null
-export function exceedsLimits(value, kind)                 // MD-088 の上限を超えるか
+export function exceedsLimits(value, kind)                 // 描く前の見積もりが MD-088 の上限を超えるか。**見積もりに使った数を value に書き戻す**（4.137.0）
+export function exceedsDrawn(tree)                          // できた図の木（renderAny の戻り値）の幅・高さ・要素の数が上限を超えるか（4.137.0）
 export function skinFor(shape, theme, skins)               // 形とテーマからスキンを作る（色の置き換え）
 export function recolor(tree, theme, canvas)               // できた図の木の、地・下敷き・矢印の色を直す。canvas は下敷きの色（null なら塗らない）
 ```
@@ -1090,16 +1091,21 @@ export function recolor(tree, theme, canvas)               // できた図の木
 
 | # | 処理 | 失敗したとき |
 | --- | --- | --- |
-| 1 | `JSON5.parse(source)` で読む | `S.waveSyntax(文言)`（解析器の `message` から先頭の `JSON5: ` を除いたもの） |
+| 1 | 原文が 1,000,000 文字を超えないことを確かめ（超えたら `S.waveTooLarge`。4.137.0）、`JSON5.parse(source)` で読む | `S.waveSyntax(文言)`（解析器の `message` から先頭の `JSON5: ` を除いたもの） |
 | 2 | `diagramKind` で種類を決める（`signal` / `assign` / `reg` の配列があり、空でない。`signal` は入れ子のグループの中まで見て、信号が 1 つも無ければ空とみなす） | `S.waveKind` |
-| 3 | `exceedsLimits` で大きさを見積もる | `S.waveTooLarge` |
+| 3 | `exceedsLimits` で大きさを見積もる（数を値へ書き戻す） | `S.waveTooLarge`。例外（深すぎる入れ子など）なら `S.waveFailed` |
 | 4 | `config.skin` を決める（形は原文、明暗はテーマ。MD-088）。波形なら、全角を含む信号の名前の幅を測って渡す（下記） | — |
-| 5 | `wavedrom.renderAny(0, value, skins, false, false)` で図の木を作り、`recolor` で色を直し、`wavedrom.onml.stringify` で SVG の文字列にする | 例外なら `S.waveFailed` |
+| 5 | `wavedrom.renderAny(0, value, skins, false, false)` で図の木を作り、**`exceedsDrawn` でできた図の大きさを確かめ**（4.137.0）、`recolor` で色を直し、`wavedrom.onml.stringify` で SVG の文字列にする | 上限を超えたら `S.waveTooLarge`、例外なら `S.waveFailed` |
 
 - **`WaveDrom.ProcessAll`・`eva`・`RenderWaveForm`・`EditorRefresh` を呼ばない**（MD-089）。`eva` は原文を `new Function` で実行し、ほかの 3 つはそれを呼ぶか、本文の DOM を直接書き換える。**使うのは `renderAny` と `onml.stringify` の 2 つだけとし、呼び出しを `wave.js` の 1 か所に閉じ込める。**
-- **出し方**: `<div class="wavedrom-rendered media-frame"><img alt="WaveDrom diagram" src="data:image/svg+xml;charset=utf-8,…"></div>` を作り（`alt` は `S.waveAlt`。IMP-290）、`await img.decode()` の後で原文の `pre` と入れ替える（Mermaid と同じ。描き終えるまで原文を見せる）。**SVG の文字列を `innerHTML`・`DOMParser` などで画面の DOM に入れない**（MD-089, IMP-220）。`decode()` に失敗したら `S.waveFailed`。
+- **出し方**: `<div class="wavedrom-rendered media-frame"><img alt="WaveDrom diagram" width="…" height="…" src="data:image/svg+xml;charset=utf-8,…"></div>` を作り（`alt` は `S.waveAlt`。IMP-290。**`width` / `height` には、できた図の幅と高さを書く**——本来の大きさをここから読む（IMP-228）。表示の大きさは CSS の `max-width: 100%; height: auto` で決まり、変わらない。4.137.0）、`await img.decode()` の後で原文の `pre` と入れ替える（Mermaid と同じ。描き終えるまで原文を見せる）。**SVG の文字列を `innerHTML`・`DOMParser` などで画面の DOM に入れない**（MD-089, IMP-220）。`decode()` に失敗したら `S.waveFailed`。
 - **描けなければ、原文を残し、理由の行（`p.wavedrom-error`）を前に添える**（Mermaid の `.mermaid-error` と同じ形。DSP-274）。
-- **大きさの見積もり**（MD-088 の表）: **数の読み方を WaveDrom とそろえる**——`Number(値)` で読み（文字列の `"1e6"` も数）、読めなければ WaveDrom の既定値（`period` は 1、`hscale` は 1、`lanes` は 1、`hspace` は 800、`vspace` は 80）とする。`hscale` は WaveDrom と同じく 1〜100 に丸め、**`period` は 1 以上、`bits` は 0 以上、`lanes` は 1 以上に丸めてから足す**（負の値で合計を小さくさせない。MD-088）。**波形の幅は「信号ごとの部品の数 × 20 px」（標準の形の 1 つの幅）の最大、高さは「信号の数 × 30 px」、ビットの配置の幅は `hspace`、高さは `vspace` × `lanes` と見積もる。論理回路の節は、`assign` の配列の要素を、入れ子の配列とその中の要素まで 1 つずつ数える**（試作の数え方。4.133.0 で書き足した。判定は UT-825 の `checkWaveLimits`）。**比べるときは「上限以下である」を条件にする**（`Infinity` と `NaN` をすり抜けさせない。JSON5 は `Infinity` を数として読む）。
+- **大きさの見積もり**（MD-088 の表。4.137.0 で、W1 と L1 で測り、乱数で作った原文を 16,000 通りあまり通して書き直した）:
+  - **数を読み、読んだ数を `value` に書き戻してから見積もる。** 数と文字列だけを `Number(値)` で読み（文字列の `"1e6"` も数）、ほかの値（配列・真偽値など）と読めない値は既定の値（`period`・`hscale`・`lanes` は 1、`phase`・`bits` は 0、`hspace` は 800、`fontsize` は 14）とする。書き戻すのは、信号の `period`・`phase`、`config` の `hscale`・`hbounds`（2 つの数でなければ消す）、欄の `bits`（負の値は 0）、`config` の `bits`（1 未満なら消す）・`lanes`・`hspace`・`vspace`・`fontsize` である。**書き戻さずに渡すと、WaveDrom が別の数として読む**——`bits` が文字列だと足さずにつなげ、`config.bits` は欄の合計を上書きする（どちらも短い原文で画面が固まった）。**書き戻しても、ふつうの図の SVG は 1 文字も変わらない**（検証用データと WaveDrom の説明の例の 36 枚で確かめた）。
+  - `hscale` は WaveDrom と同じく 1〜100 に丸め、**`period` は 1 以上、`lanes` は 1 以上に丸めてから足す**（負の値で合計を小さくさせない。MD-088。`period` の丸めは見積もりだけ）。**信号ごとの部品の数は、`wave`・`over`・`under`・`node` のうち最も長い文字列の長さ × 2 × `period` × `hscale`** とし、合計に `phase` × 2 ＋ `hbounds` の始まり × 2（負なら 0）を足す——WaveDrom は、隠れる部品を 1 つずつ取り除くループを回し、`phase: 1000000000` でメモリを使い続ける。`over` と `under` は長さの 2 乗で遅くなる。
+  - **波形の幅は「信号ごとの部品の数 × 20 px」（標準の形の 1 つの幅）の最大、高さは「信号の数 × 30 px」、ビットの配置の幅は `hspace`、高さは `vspace`（無ければ（`attr` の数の最大 ＋ 4）× `fontsize`）× `lanes` と見積もる。** ビットの配置のビット数は、`config.bits` があればそれと、欄の合計の大きい方とする。**ラベルの数**（MD-088）は、欄ごとに、またがる段の数 × ラベルの重みの合計とする。**論理回路の節は、`assign` の配列の要素を、入れ子の配列とその中の要素まで 1 つずつ数える**（試作の数え方。4.133.0 で書き足した。判定は UT-825 の `checkWaveLimits`）。**比べるときは「上限以下である」を条件にする**（`Infinity` と `NaN` をすり抜けさせない。JSON5 は `Infinity` を数として読む）。
+  - **信号と節は、再帰ではなく積み上げ（配列のスタック）でたどる**（4.137.0。入れ子が数千段の原文で、見積もりそのものがスタックを使い切る）。
+- **できた図の確かめ**（`exceedsDrawn`。4.137.0）: 図の木の一番外の `width` / `height` が 100,000 以下であることと、木の要素（配列）の数が 40,000 以下であることを見る。**見積もりに入らないもの——矢印の本数・信号の名前の長さ・上線の数——をここで止める。** 図の木を作るところまでは軽く（L1 でも 0.5 秒以内）、時間がかかるのは `img` に入れた後である。
 - **スキン**（MD-088, DSP-274）: 標準の形を Dark で描くときは、WaveDrom の `dark` をそのまま使う（形は標準と同じ）。ほかの 4 つの形を Dark で描くときは、スキンの `style` の中の**色の値**を、Light → Dark の対応表で置き換える。**クラスの番号（`.s1` など）で対応を取らない**——`dark` と `narrowerer` は番号が 1 つずれており、白地に白文字のマスができる（試作で起きた）。置き換えの表は `waveskin.js` に持つ。**あわせて、`dark` スキンの文字と見出しの規則（`.s` + 番号の形でないもの——`text`・`.h1`〜・`.info` など）を、置き換えた `style` の後ろに足す**——ほかの形のスキンは文字の色を指定しておらず、足さないと信号の名前が黒いまま残る。`reg` と `assign` は、テーマに合わせて標準か `dark` を使う。**スキンの出どころは 2 つある**: 標準（`default`）は `window.wavedrom.waveSkin`、同梱した 5 つは各ファイルが足す `window.WaveSkin` である。2 つを合わせたものを `skins` として渡す。
 - **色の直し**（`recolor`）: 地の矩形は塗らない（`fill: none`）。矢印の上の文字の下敷きは、テーマの `--canvas-default` の値で塗る。Dark の矢印の線と先を DSP-274 の色にする。**下敷きの色は、`wave.js` が IMP-255 と同じく見本の要素の計算後の値から読み、引数で渡す**（値を JavaScript に書き写さない。`waveskin.js` は DOM に触れない）。PNG 保存の `Transparent` では `null` を渡し、塗らない。
 - **全角の信号の名前**（MD-088）: 名前が文字列で、ASCII の外の文字を含み、`<` を含まないときだけ、`canvas` の `measureText`（WaveDrom のスキンの文字と同じ書体と大きさ）で幅を測り、`['tspan', { textWidth: 幅 }, 名前]` に相当する形で渡す（WaveDrom が幅として読む値）。`<` を含む名前は WaveDrom の書式なので触らない。
@@ -2143,7 +2149,8 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 - **キー**（`textarea` の `keydown`。IME の変換中（`isComposing` か `keyCode` 229）は何もしない）:
   - `Ctrl+Enter`: 確定する（`preventDefault()` と `stopPropagation()`）。
   - `Enter`: 改行（既定の動作）。**検索の移動へ回さない**（`stopPropagation()`。IMP-244）。
-  - `Tab` / `Shift+Tab`: 字下げを入れる / 外す（`preventDefault()`）。選択が無ければカーソル位置にタブ文字を入れる（`Shift+Tab` は行の先頭のタブ文字を 1 つ除く）。**選択が複数行にかかれば、選択にかかる各行の先頭にタブ文字を足す / 先頭のタブ文字を 1 つ除く。** **変更は `util.js` の `replaceInInput(input, start, end, text)` で行い、その後で選択を整える**——範囲を `setSelectionRange` で選んでから `document.execCommand('insertText', false, text)`（`text` が空なら `'delete'`）を呼ぶ。**複数行の字下げは、かかる行の全体を、変えた後の文字列で 1 回だけ置き換える**（行ごとに呼ぶと、取り消しが行の数だけに分かれる）。貼り付け（IMP-249 の `Paste` と IMP-262 のセル）も同じ関数を使う（FR-144, FR-145。4.130.0。[BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md) の 5.3）。`input` イベントは `execCommand` が発火する。**4.129.0 までの `setRangeText` は取り消しの履歴に載らず、Chromium ではそれより前の入力の履歴も使えなくなる**（「`textarea` の中の取り消しが効く形」と書いていたが、どちらのエンジンでも効かなかった）。`execCommand` が `false` を返したときだけ `setRangeText` に落とし、`input` イベントを自分で出す。**L1 で `insertText` の後の取り消しが効くことは、実装の時点で確かめる。** **`Tab` で編集欄の外へ出る手段は持たない**（確定か取り消しで閉じる。FR-145）。
+  - `Tab` / `Shift+Tab`: 字下げを入れる / 外す（`preventDefault()`）。選択が無ければカーソル位置にタブ文字を入れる（`Shift+Tab` は行の先頭のタブ文字を 1 つ除く）。**選択が複数行にかかれば、選択にかかる各行の先頭にタブ文字を足す / 先頭のタブ文字を 1 つ除く。** **変更は `util.js` の `replaceInInput(input, start, end, text)` で行い、その後で選択を整える**——範囲を `setSelectionRange` で選んでから、`text` が空なら `document.execCommand('delete')`、**改行を含まなければ `execCommand('insertText', false, text)`、改行を含めば `execCommand('insertHTML', false, html)`** を呼ぶ（改行を含む形は 4.137.0。下の項）。**複数行の字下げは、かかる行の全体を、変えた後の文字列で 1 回だけ置き換える**（行ごとに呼ぶと、取り消しが行の数だけに分かれる）。貼り付け（IMP-249 の `Paste` と IMP-262 のセル）も同じ関数を使う（FR-144, FR-145。4.130.0。[BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md) の 5.3）。`input` イベントは `execCommand` が発火する。**4.129.0 までの `setRangeText` は取り消しの履歴に載らず、Chromium ではそれより前の入力の履歴も使えなくなる**（「`textarea` の中の取り消しが効く形」と書いていたが、どちらのエンジンでも効かなかった）。`execCommand` が `false` を返したときだけ `setRangeText` に落とし、`input` イベントを自分で出す。**字下げと貼り付けが W1 / L1 とも取り消しの 1 手になることを確かめた**（4.137.0。直前に打った文字は別の 1 手になり、やり直しも効く）。 **`Tab` で編集欄の外へ出る手段は持たない**（確定か取り消しで閉じる。FR-145）。
+  - **改行を含む文字列を `insertText` で入れない**（4.137.0）。どちらのエンジンも行の区切りごとに編集と配置の計算をやり直し、`input` も行ごとに 2 回出す。**L1 では、全体が 1,000 行のブロックの 10 行を字下げするだけで 1.7 秒、200 行で 31 秒、画面が止まった**（W1 は 10 ms と 0.24 秒）。`insertHTML` なら 1 回の編集で済み、L1 でも 0.2〜0.3 秒、取り消しも 1 手のままである。渡す HTML は、**`&`・`<`・`>` をすべて実体参照に替えた文字列を `<span style="white-space:pre">` で包んだもの**とし、**文字列が改行で終わるときは改行を 1 つ足す**（どちらのエンジンも末尾の改行を 1 つ落とす）。`textarea` に入るのは文字だけで、要素は入らない。入れた後の `value` が目当ての文字列と違ったら、`execCommand('undo')` で戻してから `setRangeText` に落とす。乱数で作った 1,500 通り（空行・連続する空白・実体参照の形の文字・絵文字）で、W1 / L1 とも目当ての文字列になり、1 回で戻ることを確かめた。
   - `Esc` はここで扱わない（IMP-244 の (4)）。`Ctrl+Z` / `Ctrl+Y` も扱わない（IMP-244 が `textarea` の中の取り消しを実行する。4.130.0）。`Tab` の判定は `isTabKey`（IMP-244）で行う。
 - **貼り付け**は既定の動作に任せる（改行をそのまま入れる。FR-145）。右クリックメニューの `Paste` も改行を残す（IMP-249）。
 - **フォーカスが外れても何もしない**（開いたまま。FR-145）。ウィンドウがフォーカスを取り戻したときの扱いは IMP-262 と同じ。
@@ -2197,7 +2204,7 @@ export function clearFormatState()      // leaveDocument（IMP-250）から。�
 - **ツールバーに着く前に通る所で解かれた選択も、控えを残す**（上の (2)。UI-021。4.134.0。利用者の判断）。画面の並びはツールバー・ファイルツリー・本文の順なので、ツリーを表示していれば `Shift+Tab` は必ずツリーの項目を、選んだ所より前に見出しやリンクがあればそのアンカー（IMP-227）やリンクを先に通り、WebKit はそこで選択を解く。4.133.0 までの「フォーカスがツールバーの外なら捨てる」では、BUG-053 の直しがほとんど効かない（rc.5 の L1 の手動テストでも、見出しの後ろの段落では先に見出しのリンクへ移っていた）。
   - **直前の操作は、`document` のキャプチャの `keydown` と `pointerdown` で控える**（`isTabKey`（IMP-244）なら「キーでの移動」、ほかのキーと押下ならそうでない）。`selectionchange` は、どちらの後にも遅れて届く。**選択が空でない（`Ctrl+A` などで選び直した）ときは (2) に当てはめず、捨てる**——当てはめると、新しい選択の代わりに古い選択が戻る。**本文ペイン（`#viewer`）の中の `pointerdown` では、その時点の選択が空なら控えを捨てる**（選択がもう空なので `selectionchange` が届かないことがある。捨てないと、ツリーを通った後に本文を押してから戻ったときに、古い選択が戻る）。
   - ツールバーの外では、控えを使えるかの判定（`canFormat()`）に使わない。通る間はボタンが淡色になるが、ツールバーの `focusin` で当て直した時点で押せるようになる（ツールバーの右端の `?` はいつもフォーカスを受ける）。
-  - **L1 での動きはまだ確かめていない。実装の初めに確かめ、成り立たなければ、4.133.0 までの制限に戻して利用者に知らせる**（90.6.5）。
+  - **L1（WebKitGTK 2.52.6）で成り立つことを確かめた**（4.137.0。試作を当て、本物のドラッグとキーの入力で、見出しのアンカー・リンク・ツリー・並べ替えとフィルターのボタンを通ってから、取り消し線と文字色のボタンで選択が戻って実行でき、表のセルでも同じであること。本文を押した後・`Ctrl+A` の後・文書を切り替えた後には、古い選択が戻らないこと）。
 - 右クリックメニューと色の一覧（IMP-249）は、開く前に `Range` を控え、実行の直前に当て直す（BUG-019 と同じ）。
 
 **見た目を先に変える**（NFR-012, DSP-321）
