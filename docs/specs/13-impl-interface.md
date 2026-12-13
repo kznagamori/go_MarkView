@@ -496,7 +496,7 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 | `document.ErrNotSupported` | `not-supported` | ステータス | `Not a supported file: <path>`（4.75.0。v1.1.0 の `not-markdown` / `Not a Markdown file: <path>`） |
 | `document.ErrNeedsConfirm` | `needs-confirm` | 状態画面 | `This file is large.` ほか（UI-052） |
 | `document.ErrTooLarge` | `too-large` | 状態画面 | `<size>` / `Maximum size is <limit>.`（DSP-181） |
-| 変換エラー・パニック回復 | `render-error` | 状態画面 | `Failed to render this document.` |
+| 変換エラー・パニック回復、**分類できない読み込みの失敗**（ほかのプログラムがファイルを排他で開いているなど。v1.0.0 からの実物を 4.140.0 で書いた） | `render-error` | 状態画面 | `Failed to render this document.` と、その下に失敗の内容（`Message`。下記） |
 | リンク先が見つからない（FR-050） | `link-not-found` | ステータス | `Link target not found: <href>` |
 | リンク先を OS へ委譲できない（`opener.ErrUnsupportedScheme` / `opener.ErrNotFound` / 起動の失敗。FR-050。IMP-312）、**ファイルマネージャを起動できない**（`opener.ErrNotDir` を含む。FR-036。IMP-196） | `open-failed` | ステータス | `Cannot open: <href または path>` |
 | **ツリーで選んだものが既に無い**（`filetree.ErrMissing`。FR-036。4.75.0）、**ツリールートにするディレクトリが無い・ディレクトリでない**（`filetree.CanRead` の `fs.ErrNotExist` / `filetree.ErrNotDir`。FR-039。IMP-196。4.131.0） | `not-found` | ステータス | `File not found: <path>` |
@@ -533,7 +533,7 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 
 - 文言の組み立てはフロントエンドで行う。Go 側は `Kind` と要素（パス・サイズ）を渡す。これにより、文言の定義が `strings.js` の 1 箇所に集約される（IMP-290）。
 - **`Kind` は戻り値の DTO に載せて渡す**（IMP-308, IMP-305）。Go の `error` として返すとメッセージ文字列しか渡らず、`Kind` も `Size` / `Limit` も失われる。
-- `ErrorDTO.Message` には Go 側が組み立てた英語文言も入れる。フロントエンドが未知の `Kind` を受け取った場合のフォールバックとして用いる。**例外として、`render-error` では、この `Message`（変換エラーの内容）を状態画面の副テキストに出す**（UI-052, DSP-181。IMP-250。v1.0.0 からの実物を 4.132.0 で書いた）。
+- `ErrorDTO.Message` には Go 側が組み立てた英語文言も入れる。フロントエンドが未知の `Kind` を受け取った場合のフォールバックとして用いる。**例外として、`render-error` では、この `Message` を状態画面の副テキストに出す**（UI-052, DSP-181。IMP-250）。**そのため `render-error` の `Message` には、定型文ではなく失敗の内容（Go のエラー値の文。先頭の `<パス>: ` は除く）を入れる**（4.140.0。[BUG-071](../bugs/2026-12-14-bug-071-render-error-detail.md)。`v1.2.0-rc.5` までは `Failed to render this document.` を入れており、同じ文が 2 行並んで、理由が画面に出なかった）。
 
 ### IMP-316: 編集モードの DTO **MUST**
 
