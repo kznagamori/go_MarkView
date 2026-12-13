@@ -16,6 +16,7 @@ import { initZoom, setZoom, stepZoom } from "./zoom.js";
 import { applyPanes, initPanes, togglePane } from "./panes.js";
 import { initFileTree, loadTreeRoot } from "./filetree.js";
 import { initTreeMenu, runTreeAction, treeMenuItems } from "./treemenu.js";
+import { applyTreeAction, applyTreeRoot, refreshHeldPath } from "./treeroot.js";
 import { browseEditor, closeEditorDialog, openEditorsForTree, openInEditor, showEditorDialog } from "./editorflow.js";
 import { closeTreeFilter, initTreeFilter, isTreeFilterFocused, isTreeFilterOpen } from "./treefilter.js";
 import { closeTreeSort, initTreeSort, isTreeSortFocused, isTreeSortOpen } from "./treesort.js";
@@ -48,7 +49,7 @@ import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
 import { initEditMode, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
-import { notifyError, updateStatus } from "./status.js";
+import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { $ } from "./util.js";
@@ -258,17 +259,8 @@ function subscribe() {
     notifyError(error);
   });
 
-  // ツリールートが変わった（TreeRootDTO。IMP-319）。**表示用パスを先に差し替える**——ツリーの強調と経路は、この値から
-  // 決まる（BUG-068）。path が違えば触らない（届くまでに切り替わった文書は、新しい値を持っている）
-  api.on(api.EVENT.treeRootChanged, async (dto) => {
-    state.treeRoot = dto.root;
-    const shown = state.doc ?? state.target;
-    if (shown && shown.path === dto.path) {
-      Object.assign(shown, { displayPath: dto.displayPath, outsideTree: dto.outsideTree });
-      updateStatus();
-    }
-    await loadTreeRoot(dto.root);
-  });
+  // ダイアログとドロップでツリールートが変わった（TreeRootDTO。IMP-319）
+  api.on(api.EVENT.treeRootChanged, applyTreeRoot);
 
   // 状態画面の種別は、編集欄が開いていれば控える（IMP-264）。**ドロップを Go が拒んだ edit-busy**（IMP-245）は、
   // 編集欄が開いていれば押して拒んだときと同じく警告を出し、フォーカスを編集欄へ戻す（ダイアログ・拡大画面の
@@ -284,31 +276,13 @@ function subscribe() {
 
 // applyHeld は、編集欄を閉じた時点で控えたものを当てる（IMP-264）。**届いたときと同じ処理へ渡す**——再描画は
 // showDocument、状態画面は showError、削除は編集モードを終える（知らせは控えたときに removed-editing で出した）。
+// 控えている間にツリールートが変わっていることがあるので、表示用パスを今の値にしてから当てる（BUG-073）。
 function applyHeld(item) {
+  refreshHeldPath(item.doc ?? item.error);
+
   if (item.type === "doc") showDocument(item.doc);
   else if (item.type === "state") showError(item.error);
   else if (item.type === "removed") leaveEditMode();
-}
-
-// applyTreeAction はツリーの右クリックメニューでツリールートを変えた結果（TreeActionDTO）を反映する（FR-030, IMP-270）。
-// ツリーを新しいルートで読み直し（FR-035 の 4 番目の契機）、ステータス領域のパスを差し替える（FR-052。表示用パスは
-// Go が求める）。**表示中の文書・履歴・編集モードは変えない。** メニューを開いた項目が組み直しで消えて
-// フォーカスが body に落ちたら、組み直したツリーの着地点（tabindex="0"。IMP-248）へ移す（DSP-330）。
-async function applyTreeAction(dto) {
-  state.treeRoot = dto.root;
-  await loadTreeRoot(dto.root);
-
-  const shown = state.doc ?? state.target;
-  if (shown) {
-    shown.displayPath = dto.displayPath;
-    shown.outsideTree = dto.outsideTree;
-  }
-  updateStatus();
-
-  if (!document.activeElement || document.activeElement === document.body) {
-    const landing = $("tree").querySelector('li.tree-item[tabindex="0"]');
-    if (landing) landing.focus({ preventScroll: true });
-  }
 }
 
 // toggleFileTree はツリーペインを開閉し、**表示になったらツリーを読み直す**
