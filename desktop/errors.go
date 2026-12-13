@@ -282,6 +282,20 @@ func newTreeCheckErrorDTO(path string, err error) *ErrorDTO {
 	}
 }
 
+// newTreeRootErrorDTO は、ツリールートにするディレクトリを読めなかったこと（filetree.CanRead の失敗）を ErrorDTO へ
+// 写す（IMP-196, IMP-315。FR-039。4.131.0）。dir は移ろうとしたディレクトリ。
+//
+//	fs.ErrNotExist・filetree.ErrNotDir → not-found（無い・ディレクトリでない）
+//	それ以外（権限が無い・入出力の誤り）  → permission（**どの失敗でも理由を出す**。FR-039）
+//
+// 分類できない失敗を render-error に落とさないのは newTreeCheckErrorDTO と同じ理由（ステータスに出す操作である）。
+func newTreeRootErrorDTO(dir string, err error) *ErrorDTO {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, filetree.ErrNotDir) {
+		return &ErrorDTO{Kind: errKindNotFound, Message: fmt.Sprintf("File not found: %s", dir), Path: dir}
+	}
+	return &ErrorDTO{Kind: errKindPermission, Message: fmt.Sprintf("Cannot access: %s", dir), Path: dir}
+}
+
 // newPNGErrorDTO は図の PNG 保存（IMP-197）の失敗を ErrorDTO へ写す（IMP-315, IMP-318。FR-123。4.116.0）。
 // name は保存先のベース名（決まる前の失敗では空）。
 //

@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 
 	"github.com/kznagamori/go_MarkView/internal/applog"
@@ -96,8 +95,9 @@ func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
 
 // SetTreeRoot はツリーのディレクトリをツリールートにする（IMP-310, IMP-196, FR-030, FR-036）。
 //
-// 検査は WantDir（**ツリールートそのものは受け付けない**）。変えた結果は戻り値で返し、
-// **tree:root-changed は送らない**（呼び出したフロントエンドが戻り値で更新する。AR-061）。
+// 検査は WantDir（**ツリールートそのものは受け付けない**）。読めなければ変えずに理由を返す（changeTreeRoot）。
+// 変えた結果は戻り値で返し、**tree:root-changed は送らない**（呼び出したフロントエンドが戻り値で更新する。
+// AR-061）。
 func (a *App) SetTreeRoot(path string) (res TreeActionDTO) {
 	defer recoverTreeAction(&res)
 
@@ -106,15 +106,16 @@ func (a *App) SetTreeRoot(path string) (res TreeActionDTO) {
 		return TreeActionDTO{Error: newTreeCheckErrorDTO(path, err)}
 	}
 
-	return a.moveTreeRoot(checked)
+	return a.changeTreeRoot(checked)
 }
 
-// SetTreeRootUp はツリールートの親をツリールートにする（IMP-310, IMP-196, FR-036 の
+// SetTreeRootUp はツリールートの親をツリールートにする（IMP-310, IMP-196, FR-039 の「上へ」, FR-036 の
 // Set parent as tree root）。
 //
-// **パスを受け取らない。** いまのツリールートの親を Go 側で求める。**ファイルシステムの根とドライブの
-// 根（filepath.Dir が自分自身を返す）では何もしない**（メニューの項目は淡色。UI-032）。親が存在しない・
-// ディレクトリでないときも何もしない。
+// **パスを受け取らない。** いまのツリールートの親を Go 側で求める。**ファイルシステムの根・ドライブの根・共有の
+// 根（filepath.Dir が自分自身を返す）では何もしない**（メニューの項目とボタンは淡色。UI-032, UI-035）。親が
+// 無い・読めないときは、ツリールートを変えずに理由を返す（changeTreeRoot。v1.2.0-rc.5 までは、無いと黙って何も
+// せず、読めないと空のツリーになった）。
 func (a *App) SetTreeRootUp() (res TreeActionDTO) {
 	defer recoverTreeAction(&res)
 
@@ -122,17 +123,14 @@ func (a *App) SetTreeRootUp() (res TreeActionDTO) {
 	if !ok {
 		return TreeActionDTO{}
 	}
-	if info, err := os.Stat(parent); err != nil || !info.IsDir() {
-		return TreeActionDTO{}
-	}
 
-	return a.moveTreeRoot(parent)
+	return a.changeTreeRoot(parent)
 }
 
 // CanSetTreeRootUp は、ツリールートに親があるか（根でないか）を返す（IMP-310, IMP-196, UI-032）。
 //
-// メニューの Set parent as tree root の淡色に使う（IMP-270）。**フロントエンドはパスから根かどうかを
-// 判断しない**（IMP-300 の 2）。
+// メニューの Set parent as tree root と「上へ」のボタンの淡色に使う（UI-035。IMP-270, IMP-273）。
+// **フロントエンドはパスから根かどうかを判断しない**（IMP-300 の 2）。
 func (a *App) CanSetTreeRootUp() (ok bool) {
 	defer recoverQuiet()
 
@@ -293,6 +291,19 @@ func treeShowOf(diagrams, images bool) filetree.Show {
 // config.Normalize が name に丸め、filetree も名前として扱う。
 func treeSortOf(key string, desc bool) filetree.Sort {
 	return filetree.Sort{Key: key, Desc: desc}
+}
+
+// changeTreeRoot は、dir を読めることを確かめてから、ツリールートを dir へ変える（IMP-196, FR-039。4.131.0）。
+// SetTreeRoot と SetTreeRootUp が使う。
+//
+// **確かめる前に変えない。** 先に変えると、読めないディレクトリではツリーが空になる。ファイルシステムに触れるため、
+// mu の外で確かめる。失敗したらツリールートは変わらず、理由を Error に入れて返す（Root は空）。
+func (a *App) changeTreeRoot(dir string) TreeActionDTO {
+	if err := filetree.CanRead(dir); err != nil {
+		return TreeActionDTO{Error: newTreeRootErrorDTO(dir, err)}
+	}
+
+	return a.moveTreeRoot(dir)
 }
 
 // moveTreeRoot はツリールートを root へ変え、TreeActionDTO を返す（IMP-196, FR-030）。
