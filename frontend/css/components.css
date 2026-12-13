@@ -828,6 +828,14 @@
   border-radius: 0;
 }
 
+/* ノードのツールチップ（click の説明）。Mermaid が body の末尾に 1 つだけ置く。見た目は Mermaid のまま、**初めの位置
+   だけを決める**（DSP-270, IMP-231。BUG-057）——位置の指定が無いと #app の下に置かれ、ページが 6px 高くなる。出すときは
+   Mermaid が left / top を書き込む */
+.mermaidTooltip {
+  top: 0;
+  left: 0;
+}
+
 .mermaid-rendered {
   text-align: center; /* 本文幅の中央（DSP-270） */
 }

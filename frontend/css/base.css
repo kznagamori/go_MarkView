@@ -19,6 +19,14 @@ body {
   overflow: hidden;
 }
 
+/* **overflow: hidden が止めるのは利用者のスクロールだけで、スクリプトからのスクロール（scrollIntoView）は止めない。**
+   同梱資産が body の末尾へ足した要素でページが窓より高くなると、末尾近くの見出しへ移ったときに枠ごと動き、ツールバーの
+   上端が欠けたまま戻らない。clip はスクリプトからのスクロールも止める（IMP-202。BUG-057） */
+body {
+  position: relative;
+  overflow: clip;
+}
+
 /*
   **body に色を持たせない**（DSP-011）。テーマの切り替えは
   #app の data-theme 属性だけで行うため（IMP-243）、#app より上の
