@@ -52,6 +52,7 @@ type Locations struct {
 	Codes     []FenceLocation // code:<n>（4.75.0）
 	Mermaids  []FenceLocation // mermaid:<n>
 	PlantUMLs []FenceLocation // plantuml:<n>
+	WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）。TODO(v1.2.0): Locate がまだ埋めない
 	Texts     int             // 修飾できるブロックの数（text:<n>。位置は IMP-123 が求める）
 	Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124）
 }

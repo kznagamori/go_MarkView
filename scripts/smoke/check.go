@@ -47,9 +47,12 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	drawn.Mermaid = gfmBlocks(smokeRefLayout, got.Mermaid)
 	drawn.PlantUML = gfmBlocks(smokeRefLayout, got.PlantUML)
 
+	wave := got.Wave
+	wave.Light, wave.Dark = gfmWaves(smokeRefLayout, wave.Light), gfmWaves(smokeRefLayout, wave.Dark)
+
 	failures := checkCommon(got)
 	failures = append(failures, checkMermaid(drawn)...)
-	failures = append(failures, checkMermaidLook(drawn.Mermaid)...)
+	failures = append(failures, checkMermaidLook(drawn.Mermaid, defaultLook)...)
 	failures = append(failures, checkPlantUML(drawn)...)
 	failures = append(failures, checkMath(rendered, got)...)
 	failures = append(failures, checkBrokenImages(countImages(rendered.HTML), got)...)
@@ -57,6 +60,11 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkTableSort(got.Sort)...)
 
 	failures = append(failures, checkRefMatching(smokeRefLayout, got.Refs)...)
+
+	// 4.133.0 の検査（wave.go / wavelimits.go / overflow.go）。
+	failures = append(failures, checkWaveDrom(wave)...)
+	failures = append(failures, checkWaveLimits(got.WaveLimits)...)
+	failures = append(failures, checkPageOverflow(got.Overflow)...)
 
 	return append(failures, checkVisibleText(visible, got.Visible)...)
 }
@@ -90,47 +98,6 @@ func checkMermaid(got report) []string {
 			// 大きさのない SVG は「描けた」とは言えない。
 			failures = append(failures, fmt.Sprintf("%s: SVG の寸法が %d×%d", kind, block.Width, block.Height))
 		}
-	}
-
-	return failures
-}
-
-// checkMermaidLook は Mermaid の図が IMP-231 の look で描かれたかを検査する
-// （DSP-270, E2E-109 の 11, UT-816。BUG-021）。**空なら合格。**
-//
-// **描けていないブロックは数えない**（checkMermaid が落とす）。同じ原因を 2 度数えない。
-// **data-look を持たない図は look を見ずに通す**——classic のシーケンス図は data-look を出さない
-// （11.17.2 / 12.0.0 で実測）。**ただし、描けた図のどれも data-look を持たなければ落とす。**
-// 何も見ずに通ることになるためである（処理系が属性の名前を変えたときにここへ来る）。
-// **影は look と別に見る。** classic は影を付けない（DSP-270）。
-func checkMermaidLook(blocks []diagramBlock) []string {
-	var failures []string
-
-	drawn, seen := 0, false
-
-	for _, block := range blocks {
-		if block.SVG != 1 || block.Error != "" {
-			continue
-		}
-		drawn++
-
-		if len(block.Looks) > 0 {
-			seen = true
-		}
-
-		for _, look := range block.Looks {
-			if look != mermaidLook {
-				failures = append(failures, fmt.Sprintf("%s: look が %s（%s を期待。IMP-231, BUG-021）", block.Head, look, mermaidLook))
-			}
-		}
-
-		if block.Filtered > 0 {
-			failures = append(failures, fmt.Sprintf("%s: 影（filter）の付いた要素が %d 個（DSP-270, BUG-021）", block.Head, block.Filtered))
-		}
-	}
-
-	if drawn > 0 && !seen {
-		failures = append(failures, "data-look を持つ Mermaid の図が 1 つも無い（look の検査が何も見ていない）")
 	}
 
 	return failures
@@ -228,6 +195,12 @@ func checkBrokenImages(htmlImages int, got report) []string {
 	readable := 0
 
 	for _, img := range got.Images.Imgs {
+		// **図の器の中の img は画像ではない**（WaveDrom は img で出す。IMP-234, IMP-228。UT-811 のケース 14）。数えると、
+		// WaveDrom が描けたとたんに「img が残っている」で落ちる。
+		if img.InDiagram {
+			continue
+		}
+
 		switch {
 		case img.Alt == noSizeImageAlt:
 			// **固有の大きさを持たない SVG は naturalWidth で判定しない**（0 になりうる。IMP-226。

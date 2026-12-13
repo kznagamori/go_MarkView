@@ -11,7 +11,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/localurl"
 )
 
-// 本ファイルは、生 HTML の画像と寄せの指定を検証する（UT-209 のケース 37〜39、UT-210 のケース 12〜18。
+// 本ファイルは、生 HTML の画像と寄せの指定を検証する（UT-209 のケース 37〜39・46・52、UT-210 のケース 12〜18。
 // 4.105.0。BUG-033 / BUG-041）。
 
 // renderBase は baseDir を渡して変換し、出力の HTML を返す。
@@ -37,7 +37,7 @@ func onlyImg(t *testing.T, html string) element {
 }
 
 // TestRender_Sanitize_Align は、生 HTML の align を値を限って通すことを検証する
-// （UT-209 のケース 37〜39。根拠: MD-072, MD-024 / IMP-116, IMP-111。BUG-041）。
+// （UT-209 のケース 37〜39・46・52。根拠: MD-072, MD-024 / IMP-116, IMP-111。BUG-041。46・52 は 4.133.0）。
 //
 // **ケース 37 と 38・39 も両方向である。** 37 だけなら「align をどの要素にも通す」実装が通り、値を絞らないと
 // 寄せ以外の指定まで通る。38・39 だけなら v1.0.0〜v1.2.0-rc.2 の「th / td だけ」の実装が通り、README で
@@ -57,10 +57,18 @@ func TestRender_Sanitize_Align(t *testing.T) {
 		{"37 img の left", `<img src="a.png" align="left">`, "img", "left"},
 		{"37 table の center", `<table align="center"><tr><td>x</td></tr></table>`, "table", "center"},
 
-		// ケース 38: 一覧に無い値は落ちる（要素は残る）。
+		// ケース 52: tr / thead / tbody / tfoot でも残る（`v1.2.0-rc.5` までは表のセルと table だけ。4.133.0）。
+		{"52 tr の center", `<table><tbody><tr align="center"><td>x</td></tr></tbody></table>`, "tr", "center"},
+		{"52 thead の center", `<table><thead align="center"><tr><th>x</th></tr></thead></table>`, "thead", "center"},
+		{"52 tbody の center", `<table><tbody align="center"><tr><td>x</td></tr></tbody></table>`, "tbody", "center"},
+		{"52 tfoot の center", `<table><tfoot align="center"><tr><td>x</td></tr></tfoot></table>`, "tfoot", "center"},
+
+		// ケース 38: 一覧に無い値は落ちる（要素は残る）。前後に空白のある値も通さない（4.134.0）。
 		{"38 p の middle", `<p align="middle">x</p>`, "p", ""},
 		{"38 div の justify", `<div align="justify">x</div>`, "div", ""},
 		{"38 img の top", `<img src="a.png" align="top">`, "img", ""},
+		{"38 p の centre", `<p align="centre">x</p>`, "p", ""},
+		{"38 p の空白の付いた center", `<p align=" center">x</p>`, "p", ""},
 	}
 
 	for _, tt := range tests {
@@ -77,6 +85,25 @@ func TestRender_Sanitize_Align(t *testing.T) {
 				t.Errorf("%s の align=%q が残っている（値は left / center / right だけ）\n出力: %s", tt.tag, got, html)
 			case tt.want != "" && got != tt.want:
 				t.Errorf("%s の align = %q（有無 %v）, want %q\n出力: %s", tt.tag, got, ok, tt.want, html)
+			}
+		})
+	}
+
+	// ケース 46: 値の大文字と小文字を区別しない（GitHub と同じ。`v1.2.0-rc.5` までは小文字だけを通した。
+	// 4.133.0）。残ることだけを見る——値を小文字に直すかは仕様が決めていない。
+	for _, tt := range []struct{ name, in, tag, want string }{
+		{"46 p の CENTER", `<p align="CENTER">x</p>`, "p", "center"},
+		{"46 td の Right", `<table><tr><td align="Right">x</td></tr></table>`, "td", "right"},
+		{"46 img の LEFT", `<img src="a.png" align="LEFT">`, "img", "left"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			html := render(t, tt.in)
+			els := byTag(scanElements(t, html), tt.tag)
+			if len(els) != 1 {
+				t.Fatalf("%s が %d 個, want 1\n出力: %s", tt.tag, len(els), html)
+			}
+			if got, ok := els[0].Attr("align"); !strings.EqualFold(got, tt.want) {
+				t.Errorf("%s の align = %q（有無 %v）, want %q（大文字小文字は問わない）\n出力: %s", tt.tag, got, ok, tt.want, html)
 			}
 		})
 	}

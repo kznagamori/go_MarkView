@@ -1,4 +1,4 @@
-// smoke は同梱した資産（Mermaid / KaTeX）が実際に描画できることを確かめる
+// smoke は同梱した資産（Mermaid / KaTeX / PlantUML / WaveDrom）が実際に描画できることを確かめる
 // （BR-054, E2E-109）。
 //
 //	go run ./scripts/smoke
@@ -12,9 +12,9 @@
 //
 // 進め方は次のとおり。
 //
-//  1. testdata/smoke.md を **本番の renderer** で HTML にする（**実行のたびに作った
+//  1. testdata/smoke.md などの検証用文書（passes.go）を **本番の renderer** で HTML にする（**実行のたびに作った
 //     目印の鍵を渡す**。IMP-102, IMP-110）
-//  2. frontend/ を 127.0.0.1 で配り、そこへ本文を差し込んだページを足す
+//  2. frontend/ を 127.0.0.1 で配り、**本番の index.html** に本文を差し込んだページを足す
 //  3. ヘッドレスブラウザでそのページを開く
 //  4. ページが **本番の lazy.js** で描画し、**本番の tablesort.js と refs.js** を
 //     呼んで、事実を POST で返す
@@ -27,8 +27,10 @@
 // **修飾の目印も付けて変換する**（TextRefs。IMP-110, BR-054）。
 // `v1.1.0-rc.2` の後に、Mermaid の図の見た目（look と影。MD-080, DSP-270。UT-816。BUG-021）を
 // 足した。**どれも assets 部（testdata/smoke.md）でだけ判定する。**
+// 4.133.0 の仕様で、WaveDrom（UT-825）・GitHub view の切り替え（UT-826。Mermaid の look を表示ごとに見る。UT-816）・
+// PlantUML の処理系の動き（UT-827）・画面の枠からのはみ出し（UT-828）・見出しの多い文書の速さ（UT-829）を足した。
 //
-// 60 秒で打ち切る（BR-054）。無限ループやハングは「失敗」ではなく「終わらない」
+// 1 部ごとに 60 秒で打ち切る（BR-054）。無限ループやハングは「失敗」ではなく「終わらない」
 // という形で現れるため、待ち時間そのものを合否に含める。
 package main
 
@@ -42,7 +44,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -69,18 +70,10 @@ var mermaidKinds = []string{
 // 文書の id の検査は何も見ないまま通る。flowchart と区別するため `graph` で書く。
 const mermaidLabelKind = "graph LR"
 
-// mermaidLook は IMP-231 が Mermaid に渡す look の値（DSP-270, UT-816。BUG-021）。
-//
-// **人が書いたリテラルにする**（UT-031）。lazy.js から読み取らない——読み取ると、lazy.js から
-// 指定が消えたときに検査も一緒に空になる。**値は GitHub の描画に合わせる**（MD-080）。GitHub が
-// neo に切り替えたら、lazy.js と一緒にここを変え、影の検査（checkMermaidLook）も見直す。
-const mermaidLook = "classic"
-
 // plantUMLKinds は BR-054 が挙げる 2 種類。**両方を見る。**
 //
-// Graphviz を要する図（class）と要さない図（sequence）を分けているのは、
-// viz-global.js の読み込みに失敗しても **要さない図だけは描けてしまう**
-// ためである（IMP-233 の 4）。片方だけを見ると、この壊れ方を見落とす。
+// **要さない図（sequence）が描けても、Graphviz が動いているとは言えない**（BR-054）。
+// class が描けて初めて、viz-global.js が効いていることが分かる。
 //
 // 判定は data-source の 1 行目の前方一致で行う。検証用文書は図に名前を
 // 付けており（@startuml sequence）、種別をそこで見分ける。
@@ -137,17 +130,6 @@ var (
 // 80,000 は Windows の実測だけで決めており、Linux の CI で落ちた）。
 const nearLimitMinHeight = 60000
 
-// pass は 1 部ぶんの検証。**文書ごとに問いが違うため、検査も分ける。**
-//
-//	assets  同梱資産が描けるか（BR-054）
-//	limits  描けないものが理由とともに示されるか（E2E-012, MD-083, MD-084）
-type pass struct {
-	name   string
-	doc    string
-	verify func(renderer.Result, string) error
-	check  func(renderer.Result, goVisible, report) []string
-}
-
 // safeBuffer はブラウザの標準エラーを受ける。別のゴルーチンが書くため保護する。
 type safeBuffer struct {
 	mu  sync.Mutex
@@ -179,6 +161,8 @@ func run() error {
 	docPath := flag.String("doc", filepath.Join("testdata", "smoke.md"), "同梱資産の検証用 Markdown")
 	limitsPath := flag.String("limits", filepath.Join("testdata", "e2e", "plantuml-limits.md"),
 		"PlantUML の制限の検証用 Markdown（E2E-012）")
+	pngPath := flag.String("png", filepath.Join("testdata", "e2e", "png.md"),
+		"図の PNG 保存の検証用 Markdown（エラー図の例。UT-827, E2E-012）")
 	frontendDir := flag.String("frontend", "frontend", "配信するフロントエンドのディレクトリ")
 	browserPath := flag.String("browser", "", "使用するブラウザ（未指定なら自動で探す）")
 	timeout := flag.Duration("timeout", 60*time.Second, "1 部あたりの打ち切り時間（BR-054）")
@@ -200,14 +184,9 @@ func run() error {
 		return err
 	}
 
-	passes := []pass{
-		{name: "assets", doc: *docPath, verify: verifyAssetsDoc, check: checkAssets},
-		{name: "limits", doc: *limitsPath, verify: verifyLimitsDoc, check: checkLimits},
-	}
-
 	total := 0
 
-	for _, p := range passes {
+	for _, p := range smokePasses(*docPath, *limitsPath, *pngPath) {
 		count, err := runPass(p, *frontendDir, browser, refKey, *timeout)
 		if err != nil {
 			return err
@@ -235,23 +214,45 @@ func newRefKey() (string, error) {
 
 // pageConfig はページが最初に受け取る値（/_config）。**期待値は渡さない。**
 type pageConfig struct {
+	Mode      string          `json:"mode"` // 部の名前（passes.go）
 	RefKey    string          `json:"refKey"`
 	SortCases []sortCaseInput `json:"sortCases"`
+
+	// WaveLimits は見積もりに渡す WaveJSON の原文（UT-825）、Headings は本文の見出し（outline.js に渡す。UT-829）。
+	WaveLimits []string      `json:"waveLimits"`
+	Headings   []pageHeading `json:"headings"`
+}
+
+// pageHeading は見出し 1 つ（HeadingDTO。IMP-302）。
+type pageHeading struct {
+	Level int    `json:"level"`
+	ID    string `json:"id"`
+	Text  string `json:"text"`
+}
+
+// pageHeadings は変換結果の見出しを、ページへ渡す形にする。
+func pageHeadings(rendered renderer.Result) []pageHeading {
+	headings := make([]pageHeading, len(rendered.Headings))
+	for i, h := range rendered.Headings {
+		headings[i] = pageHeading{Level: h.Level, ID: h.ID, Text: h.Text}
+	}
+
+	return headings
 }
 
 // runPass は 1 部ぶんを走らせ、失敗の件数を返す。
 func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration) (int, error) {
-	fmt.Printf("\n== %s : %s\n", p.name, p.doc)
+	fmt.Printf("\n== %s : %s\n", p.mode, p.doc)
 
-	source, err := os.ReadFile(p.doc)
+	source, baseDir, err := p.load()
 	if err != nil {
-		return 0, fmt.Errorf("検証用文書を読めない: %w", err)
+		return 0, err
 	}
 
 	// **修飾の目印も付けて描く**（TextRefs。IMP-110, BR-054）。目印の照合（code / text）と見える文字の
 	// 照合が、修飾できるブロックの目印を要る。
 	r := renderer.New()
-	rendered, err := r.Render(source, renderer.Options{BaseDir: filepath.Dir(p.doc), RefKey: refKey, TextRefs: true})
+	rendered, err := r.Render(source, renderer.Options{BaseDir: baseDir, RefKey: refKey, TextRefs: true})
 	if err != nil {
 		return 0, fmt.Errorf("検証用文書を変換できない: %w", err)
 	}
@@ -266,7 +267,9 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 		return 0, err
 	}
 
-	config, err := json.Marshal(pageConfig{RefKey: refKey, SortCases: sortCaseInputs()})
+	config, err := json.Marshal(pageConfig{
+		Mode: p.mode, RefKey: refKey, SortCases: sortCaseInputs(), WaveLimits: waveLimitInputs(), Headings: pageHeadings(rendered),
+	})
 	if err != nil {
 		return 0, fmt.Errorf("ページへ渡す値を組み立てられない: %w", err)
 	}
@@ -288,44 +291,10 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 		return 0, err
 	}
 
-	failures := p.check(rendered, visible, got)
-	printResult(got, failures, p.name == "assets")
+	failures := judge(p, rendered, visible, got)
+	printResult(got, failures, p.mode)
 
 	return len(failures), nil
-}
-
-// verifyAssetsDoc は同梱資産の検証用文書が要件を満たすかを見る。
-func verifyAssetsDoc(rendered renderer.Result, path string) error {
-	if !rendered.NeedsMermaid || !rendered.NeedsKaTeX {
-		return fmt.Errorf("%s に Mermaid（%t）と数式（%t）の両方が必要", path, rendered.NeedsMermaid, rendered.NeedsKaTeX)
-	}
-
-	if got := countImages(rendered.HTML); got != smokeImageCount {
-		return fmt.Errorf("%s の画像が %d 枚（%d 枚を期待。IMP-226 の検査に要る）", path, got, smokeImageCount)
-	}
-
-	if !strings.Contains(rendered.HTML, `alt="`+brokenImageAlt+`"`) {
-		return fmt.Errorf("%s に代替テキスト %q の画像が見つからない（IMP-226 の検査に要る）", path, brokenImageAlt)
-	}
-
-	return nil
-}
-
-// verifyLimitsDoc は PlantUML の制限の検証用文書が要件を満たすかを見る。
-func verifyLimitsDoc(rendered renderer.Result, path string) error {
-	if !rendered.NeedsPlantUML {
-		return fmt.Errorf("%s に PlantUML のブロックが必要", path)
-	}
-
-	if got := strings.Count(rendered.HTML, `data-puml-error=`); got != len(limitsRejected) {
-		return fmt.Errorf("%s の拒否ブロックが %d 件（%d 件を期待。MD-084, IMP-119）", path, got, len(limitsRejected))
-	}
-
-	return nil
-}
-
-func countImages(html string) int {
-	return strings.Count(html, "<img ")
 }
 
 // collect はブラウザを起動し、ページからの結果を待つ。

@@ -272,7 +272,7 @@ func TestRender_Sanitize_Input(t *testing.T) {
 }
 
 // TestRender_Sanitize_Markers は、目印の属性を値の形と要素で縛って通すことを
-// 検証する（UT-209 ケース 17〜19・21・22。根拠: NFR-030 / IMP-116, IMP-120）。
+// 検証する（UT-209 ケース 17〜19・21・22・56。根拠: NFR-030, FR-150 / IMP-116, IMP-120）。
 //
 // **ケース 21 と 22 は対で意味を持つ。** 21 を欠くと図のブロックの目印を落とす
 // 実装で図が 1 つも描かれず、22 を欠くとどの要素にも図の目印を通す実装が通る。
@@ -309,6 +309,14 @@ func TestRender_Sanitize_Markers(t *testing.T) {
 		{"ケース22_divのmermaid:x", `<div data-ref="0123456789abcdef:mermaid:x">x</div>`, "div", "data-ref", ""},
 		{"ケース22_divのmermaid:", `<div data-ref="0123456789abcdef:mermaid:">x</div>`, "div", "data-ref", ""},
 		{"ケース22_spanのplantuml", `<span data-ref="0123456789abcdef:plantuml:0">x</span>`, "span", "data-ref", ""},
+
+		// UT-209 ケース 56: WaveDrom のブロックの目印（ケース 21・22 と同じ。FR-150。4.133.0）。欠くと、
+		// WaveDrom のブロックの目印を落とす実装で図が 1 つも描かれない。
+		{"ケース56_divのwavedrom", `<div data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0">x</div>`, "div", "data-ref", "0123456789abcdef:wavedrom:0"},
+		{"ケース56_divのdata-wavedrom", `<div data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0">x</div>`, "div", "data-wavedrom", "1"},
+		{"ケース56_preのclass", `<pre class="wavedrom-source">x</pre>`, "pre", "class", "wavedrom-source"},
+		{"ケース56_spanのwavedrom", `<span data-ref="0123456789abcdef:wavedrom:0">x</span>`, "span", "data-ref", ""},
+		{"ケース56_divのwavedrom:x", `<div data-ref="0123456789abcdef:wavedrom:x">x</div>`, "div", "data-ref", ""},
 	}
 
 	for _, tt := range tests {

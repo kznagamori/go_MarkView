@@ -80,7 +80,7 @@ const textRefDoc = "# 見出し\n\n" +
 	"[^1]: 脚注の段落\n"
 
 // TestRender_RefMarkers_V120 は v1.2.0 の目印（code: / text: と、すべての目印を描画される順に
-// 振ること）を検証する（UT-217 のケース 22〜30。根拠: FR-145, FR-146, UI-053, FR-141, FR-142 /
+// 振ること）を検証する（UT-217 のケース 22〜30・33。根拠: FR-145, FR-146, FR-150, UI-053, FR-141, FR-142 /
 // IMP-115, IMP-119, IMP-120, IMP-121。BUG-027）。
 func TestRender_RefMarkers_V120(t *testing.T) {
 	// ケース 22: フェンス付きのコードブロックは図と別に数える。数式と字下げ形式には付かず、
@@ -88,6 +88,7 @@ func TestRender_RefMarkers_V120(t *testing.T) {
 	t.Run("ケース22_コードブロックの番号", func(t *testing.T) {
 		const src = "```go\nx := 1\n```\n\n" +
 			"```mermaid\ngraph TD\n```\n\n" +
+			"```wavedrom\n{ signal: [] }\n```\n\n" + // 4.133.0
 			"```math\na+b\n```\n\n" +
 			"para\n\n    indented\n\n" +
 			"```py\nprint(1)\n```\n\n" +
@@ -95,9 +96,9 @@ func TestRender_RefMarkers_V120(t *testing.T) {
 		res, els := renderWithKey(t, src, testRefKey)
 
 		blocks := withClass(byTag(els, "div"), "code-block")
-		// go・mermaid・字下げ形式・py・~~~ の 5 つ（数式は math-block）。
-		wantCount(t, "div.code-block", blocks, 5, res.HTML)
-		for i, want := range []string{"code:0", "mermaid:0", "", "code:1", "code:2"} {
+		// go・mermaid・wavedrom・字下げ形式・py・~~~ の 6 つ（数式は math-block）。
+		wantCount(t, "div.code-block", blocks, 6, res.HTML)
+		for i, want := range []string{"code:0", "mermaid:0", "wavedrom:0", "", "code:1", "code:2"} {
 			if want == "" {
 				wantNoAttr(t, "字下げ形式のコードブロック", blocks[i], "data-ref", res.HTML)
 				continue
@@ -107,8 +108,9 @@ func TestRender_RefMarkers_V120(t *testing.T) {
 	})
 
 	// ケース 23: 前置きが行ごとに違うブロックと、タブの途中から始まる行を持つブロック
-	// （UT-118 のケース 20 の 2 つ）と、前置きが行ごとに違う Mermaid のブロックに data-locked="1"。
-	// 前置きのそろったブロックには付かない（UI-053 の淡色の編集ボタン。IMP-115）。
+	// （UT-118 のケース 20 の 2 つ）と、前置きが行ごとに違う Mermaid・PlantUML・WaveDrom のブロックに
+	// data-locked="1"（**目印を付けるコードが図の種類ごとに分かれているため、3 つとも見る**。後の 2 つは
+	// 4.134.0）。前置きのそろったブロックには付かない（UI-053 の淡色の編集ボタン。IMP-115）。
 	t.Run("ケース23_data-locked", func(t *testing.T) {
 		tests := []struct {
 			name   string
@@ -118,6 +120,8 @@ func TestRender_RefMarkers_V120(t *testing.T) {
 			{"前置きが行ごとに違う", "> ```\n> a\n>b\n> ```\n", true},
 			{"タブの途中から始まる行", "1. ```\n\tz\n   ```\n", true},
 			{"前置きが行ごとに違うMermaid", "> ```mermaid\n> graph TD\n>A-->B\n> ```\n", true},
+			{"前置きが行ごとに違うPlantUML", "> ```plantuml\n> @startuml\n>A -> B\n> @enduml\n> ```\n", true},
+			{"前置きが行ごとに違うWaveDrom", "> ```wavedrom\n> { signal: [\n>] }\n> ```\n", true},
 			{"前置きのそろった引用の中", "> ```\n> a\n> ```\n", false},
 			{"最上位", "```\na\n```\n", false},
 		}
@@ -260,6 +264,21 @@ func TestRender_RefMarkers_V120(t *testing.T) {
 		res, els := renderOpts(t, textRefDoc, Options{TextRefs: true})
 		for _, e := range els {
 			wantNoAttr(t, "<"+e.Tag+">", e, "data-ref", res.HTML)
+		}
+	})
+
+	// ケース 33: WaveDrom もほかの図と別に数える。言語指定の大文字と小文字は区別しない（FR-150。4.133.0）。
+	t.Run("ケース33_WaveDromの番号", func(t *testing.T) {
+		const src = "```wavedrom\n{ signal: [] }\n```\n\n" +
+			"```mermaid\ngraph TD\n```\n\n" +
+			"```WaveDrom\n{ reg: [] }\n```\n\n" +
+			"```plantuml\n@startuml\nA -> B\n@enduml\n```\n"
+		res, els := renderWithKey(t, src, testRefKey)
+
+		blocks := withClass(byTag(els, "div"), "code-block")
+		wantCount(t, "div.code-block", blocks, 4, res.HTML)
+		for i, want := range []string{"wavedrom:0", "mermaid:0", "wavedrom:1", "plantuml:0"} {
+			wantAttr(t, "ブロック "+want, blocks[i], "data-ref", ref(want), res.HTML)
 		}
 	})
 

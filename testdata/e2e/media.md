@@ -30,10 +30,12 @@ flowchart LR
 ## 3. PlantUML の構文エラー
 
 PlantUML は構文エラーでもエラーを描いた図を返します（FR-024）。**図として扱い、拡大画面のボタンが出ます**（FR-120）。
+`Syntax Error?` の文字のあるエラー図です。原文は `png.md` の 3 節と同じにしてあります（BUG-056）。
 
 ```plantuml
 @startuml
-Alice ->
+Alice -> Bob : hello
+this line is not plantuml
 @enduml
 ```
 

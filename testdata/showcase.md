@@ -63,6 +63,16 @@ Setext 形式のレベル 2
 - [ ] 未完了のタスク
 - [ ] チェックボックスは読み取り専用
 
+項目の間を空行で分けたタスクリストです。行頭の黒丸や番号は出ません。
+
+- [ ] 空行で分けたタスク
+
+- [x] 空行で分けた完了したタスク
+
+1. [ ] 番号付きの、空行で分けたタスク
+
+2. [ ] 番号付きの 2 つ目のタスク
+
 用語
 : 定義リストは CommonMark の範囲外のため、対応しません。
 
@@ -156,6 +166,15 @@ def greet(name: str) -> None:
 
 インラインコードは `fmt.Println("x")` のように書きます（MD-033）。
 バッククォートを含む場合は `` ` `` のように囲みを増やします。
+
+引用の中のコードブロックです。文字の色は、引用の外のコードブロックと同じです。
+
+> 引用の文字は薄い色です。
+>
+> ```
+> 引用の中のコードブロック
+> 言語は指定していません
+> ```
 
 ## GitHub Alerts（MD-040）
 
@@ -256,6 +275,57 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 <tbody><tr><td>a</td><td>b</td></tr></tbody>
 </table>
 
+セルを結合した表です（`colspan` と `rowspan`）。
+
+<table>
+<thead>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+</thead>
+<tbody>
+<tr><td rowspan="2">りんご</td><td>10</td><td>20</td></tr>
+<tr><td colspan="2">2 列を結合したセル</td></tr>
+</tbody>
+</table>
+
+列の幅（`width`）と、文字の上下の位置（`valign`）と、大文字で書いた寄せ（`align="CENTER"`）を指定した表です。
+
+<table>
+<thead>
+<tr><th width="160">幅を指定した列</th><th>上</th><th>下</th><th>横の位置</th></tr>
+</thead>
+<tbody>
+<tr><td>1 行目<br>2 行目<br>3 行目</td><td valign="top">top</td><td valign="bottom">bottom</td><td>上の行の長い文字です。下の行の短い文字の寄せが分かります</td></tr>
+<tr><td>a</td><td>b</td><td>c</td><td align="CENTER">中央</td></tr>
+<tr><td>a</td><td>b</td><td>c</td><td>下の行の長い文字です。上の行の短い文字の寄せが分かります</td></tr>
+</tbody>
+</table>
+
+<img src="images/sample.png" align="RIGHT" width="64"> 画像を右に寄せた見本です。画像は右の端に出て、この段落の文字は画像の左側に回り込みます。回り込んでいることが分かるように、画像の高さよりも長い文章にしてあります。広い画面でも 3 行以上になる長さです。画像の下まで文章が続くと、そこから先の行は、また本文の幅いっぱいに並びます。属性の値は大文字で書いてありますが、小文字で書いたときと同じように扱われます。GitHub でも、同じ位置に画像が出て、同じように文字が回り込みます。
+
+上付きと下付きの文字を含む行の上下の間隔は、同じ段落のほかの行と変わりません。この段落は、広い画面でも 3 行以上になる長さにしてあります。水の分子は H<sub>2</sub>O、面積の単位は m<sup>2</sup>、二酸化炭素は CO<sub>2</sub>、注の番号は<sup>1</sup> のように書きます。これらの文字のある行だけが上下に広がって見えないことを、前の行と後ろの行の間隔と見比べて確かめてください。文字の大きさと位置は周りの文字と違っても、行の高さは、この段落の最初の行から最後の行まで、どの行でも同じです。
+
+<pre>
+生 HTML の pre で書いたコード
+    字下げも改行もそのまま出ます
+</pre>
+
+<dl>
+<dt>用語</dt>
+<dd>用語の説明です。生 HTML の dl と dt と dd で書きます。</dd>
+<dt>もう 1 つの用語</dt>
+<dd>もう 1 つの説明です。</dd>
+</dl>
+
+プログラムの出力は <samp>Build succeeded.</samp> のように書きます。
+
+GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文字</small>、<cite>引用元の題名</cite>、<time>2026-12-13</time>。
+
+<figure>
+図の代わりの文字です。
+<figcaption>図の説明（figcaption）です。</figcaption>
+</figure>
+
 <script>alert('このスクリプトは除去されます')</script>
 
 <div class="attacker-defined" style="color: red" onclick="alert(1)">
@@ -305,4 +375,30 @@ class Result {
 }
 Renderer --> Result
 @enduml
+```
+
+## WaveDrom（MD-088）
+
+波形・ビットの配置・論理回路の 3 つの図です。GitHub は WaveDrom に対応しておらず、コードのまま表示します。
+
+```wavedrom
+{ signal: [
+  { name: "clk", wave: "p....." },
+  { name: "data", wave: "x345x.", data: ["D0", "D1", "D2"] },
+  { name: "valid", wave: "01..0." }
+] }
+```
+
+```wavedrom
+{ reg: [
+  { bits: 7, name: "opcode" },
+  { bits: 5, name: "rd" },
+  { bits: 4, name: "func" }
+] }
+```
+
+```wavedrom
+{ assign: [
+  ["out", ["|", ["&", "a", "b"], "c"]]
+] }
 ```

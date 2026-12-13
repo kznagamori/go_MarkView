@@ -29,16 +29,18 @@ const (
 // allOrigins は、種類ごとの一覧が必ず含む由来（UT-815 のケース 9）。gfm-none は、それを持つ種類にだけある。
 var allOrigins = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// refKinds は isOwnRef の種類（IMP-260）。ページはどの要素にも 8 種類すべてで呼ぶ。
+// refKinds は isOwnRef の種類（IMP-260）。ページはどの要素にも 9 種類すべてで呼ぶ。
 // **code と text は v1.2.0 で書き換えの対象になった**（FR-145, FR-146。4.77.0。UT-815 のケース 19〜24）。
 // **frontmatter は Front Matter の器**（FR-029, IMP-125。4.118.0。UT-815 のケース 24・29〜31）——コードブロックと
-// 図と器は同じ div であり、種類でしか分けられない。
-var refKinds = []string{"task", "table", "cell", "mermaid", "plantuml", "code", "text", "frontmatter"}
+// 図と器は同じ div であり、種類でしか分けられない。**wavedrom は WaveDrom のブロック**（FR-150, IMP-115。4.133.0。
+// UT-815 のケース 33〜35）。
+var refKinds = []string{"task", "table", "cell", "mermaid", "plantuml", "wavedrom", "code", "text", "frontmatter"}
 
 // 図のブロックの種類（blockSpec.Kind）。code は data-source だけを持つコードブロック。
 const (
 	blockMermaid  = "mermaid"
 	blockPlantUML = "plantuml"
+	blockWaveDrom = "wavedrom"
 	blockCode     = "code"
 )
 
@@ -52,6 +54,10 @@ type linkSpec struct {
 type blockSpec struct {
 	Origin string
 	Kind   string
+
+	// Undrawable は、**描けないことが決まっている** GFM のブロック（式で書いた WaveDrom・上限を超える WaveDrom・取り込み
+	// 指令で拒んだ PlantUML。4.133.0）。目印は合い、原文も返るが、図の器ができないのが正しい。
+	Undrawable bool
 }
 
 // refLayout は検証用文書の中の要素の並び（種類ごとの出現順）。
@@ -109,13 +115,13 @@ type linkElement struct {
 	Target *string `json:"target"` // ownLinkTarget の結果。null なら nil
 }
 
-// blockElement は図のブロック 1 つの事実（data-mermaid / data-plantuml /
+// blockElement は図のブロック 1 つの事実（data-mermaid / data-plantuml / data-wavedrom /
 // data-puml-error / data-source のどれかを持つ div.code-block）。
 type blockElement struct {
 	Own        map[string]bool `json:"own"`
 	Source     *string         `json:"source"`     // ownSource の結果。null なら nil
 	DataSource string          `json:"dataSource"` // data-source 属性の値
-	Rendered   bool            `json:"rendered"`   // 図の器（.mermaid-rendered / .plantuml-rendered）ができたか
+	Rendered   bool            `json:"rendered"`   // 図の器（.mermaid-rendered / .plantuml-rendered / .wavedrom-rendered）ができたか
 }
 
 // failureSet は同じ問題の要素をまとめて 1 行にする。**要素ごとに 1 行を並べると、
@@ -332,8 +338,11 @@ func checkBlock(set *failureSet, spec blockSpec, block blockElement, index int) 
 		set.add("目印の照合: GFM の図のブロックで ownSource が data-source と違う文字列を返した", index)
 	}
 
-	if !block.Rendered {
+	switch {
+	case !block.Rendered && !spec.Undrawable:
 		set.add("目印の照合: GFM の図のブロックに図の器ができていない", index)
+	case block.Rendered && spec.Undrawable:
+		set.add("目印の照合: 描けないことが決まっているブロックに図の器ができた（FR-024, FR-150）", index)
 	}
 }
 
@@ -360,7 +369,7 @@ func containsString(list []string, want string) bool {
 //
 // **既存の検査（Mermaid 7 種・PlantUML 2 種）を、偽装したブロックで数え違えない
 // ためにある。** 偽装したブロックも data-mermaid / data-plantuml を持つため、
-// ページはそれらも同じ一覧に入れて返す。
+// ページはそれらも同じ一覧に入れて返す。WaveDrom は wave.go の gfmWaves。
 func gfmBlocks(layout refLayout, blocks []diagramBlock) []diagramBlock {
 	var out []diagramBlock
 

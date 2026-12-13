@@ -105,9 +105,11 @@ func TestLocate_Fences(t *testing.T) {
 	// ケース 8: 字下げ形式と数式は数えない。図は種類ごと。
 	t.Run("8 種類ごとに数える", func(t *testing.T) {
 		locs := locate(t, "```go\nx\n```\n\npara\n\n    indented\n\n```math\na+b\n```\n\n"+
-			"```mermaid\ngraph TD\n```\n\n```plantuml\n@startuml\nA -> B\n@enduml\n```\n\n```py\ny\n```\n")
-		if len(locs.Codes) != 2 || len(locs.Mermaids) != 1 || len(locs.PlantUMLs) != 1 {
-			t.Fatalf("Codes / Mermaids / PlantUMLs = %d / %d / %d, want 2 / 1 / 1", len(locs.Codes), len(locs.Mermaids), len(locs.PlantUMLs))
+			"```mermaid\ngraph TD\n```\n\n```plantuml\n@startuml\nA -> B\n@enduml\n```\n\n"+
+			"```wavedrom\n{ signal: [] }\n```\n\n```py\ny\n```\n") // wavedrom は 4.133.0
+		if len(locs.Codes) != 2 || len(locs.Mermaids) != 1 || len(locs.PlantUMLs) != 1 || len(locs.WaveDroms) != 1 {
+			t.Fatalf("Codes / Mermaids / PlantUMLs / WaveDroms = %d / %d / %d / %d, want 2 / 1 / 1 / 1",
+				len(locs.Codes), len(locs.Mermaids), len(locs.PlantUMLs), len(locs.WaveDroms))
 		}
 		if locs.Codes[0].Info != "go" || locs.Codes[1].Info != "py" {
 			t.Errorf("Codes の Info = %q / %q, want go / py", locs.Codes[0].Info, locs.Codes[1].Info)
@@ -181,18 +183,20 @@ func TestLocate_Fences(t *testing.T) {
 }
 
 // TestLocate_FencesShareCounting は、Render の目印と Locate の番号が同じブロックを指すことを
-// 検証する（UT-222 のケース 10・11・18。根拠: FR-145, FR-146 / IMP-120, IMP-121）。
+// 検証する（UT-222 のケース 10・11・18。根拠: FR-145, FR-146, FR-150 / IMP-120, IMP-121）。
 //
 // UT-218 のケース 1 と同じ考え方である。IMP-120 と IMP-121 が同じ数え方（walkRefs）を共有する。
 func TestLocate_FencesShareCounting(t *testing.T) {
-	// ケース 10: コードブロック 2 つ・Mermaid 2 つ・PlantUML 1 つ。TextRefs の真偽の両方で突き合わせる。
-	const src = "```go\nc0\n```\n\n```mermaid\ngraph A\n```\n\npara\n\n" +
-		"```plantuml\n@startuml\nP\n@enduml\n```\n\n```py\nc1\n```\n\n```mermaid\ngraph B\n```\n"
+	// ケース 10: コードブロック 2 つ・Mermaid 2 つ・PlantUML 1 つ・WaveDrom 2 つ（4.133.0）。TextRefs の真偽の
+	// 両方で突き合わせる。
+	const src = "```go\nc0\n```\n\n```mermaid\ngraph A\n```\n\npara\n\n```wavedrom\n{ signal: [] }\n```\n\n" +
+		"```plantuml\n@startuml\nP\n@enduml\n```\n\n```py\nc1\n```\n\n```wavedrom\n{ reg: [] }\n```\n\n```mermaid\ngraph B\n```\n"
 	locs := locate(t, src)
-	if len(locs.Codes) != 2 || len(locs.Mermaids) != 2 || len(locs.PlantUMLs) != 1 {
-		t.Fatalf("Codes / Mermaids / PlantUMLs = %d / %d / %d, want 2 / 2 / 1", len(locs.Codes), len(locs.Mermaids), len(locs.PlantUMLs))
+	if len(locs.Codes) != 2 || len(locs.Mermaids) != 2 || len(locs.PlantUMLs) != 1 || len(locs.WaveDroms) != 2 {
+		t.Fatalf("Codes / Mermaids / PlantUMLs / WaveDroms = %d / %d / %d / %d, want 2 / 2 / 1 / 2",
+			len(locs.Codes), len(locs.Mermaids), len(locs.PlantUMLs), len(locs.WaveDroms))
 	}
-	byKind := map[string][]FenceLocation{"code": locs.Codes, "mermaid": locs.Mermaids, "plantuml": locs.PlantUMLs}
+	byKind := map[string][]FenceLocation{"code": locs.Codes, "mermaid": locs.Mermaids, "plantuml": locs.PlantUMLs, "wavedrom": locs.WaveDroms}
 
 	for _, textRefs := range []bool{false, true} {
 		name := "10 TextRefs=偽"
@@ -202,7 +206,7 @@ func TestLocate_FencesShareCounting(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			res, els := renderOpts(t, src, Options{RefKey: testRefKey, TextRefs: textRefs})
 			blocks := withClass(byTag(els, "div"), "code-block")
-			wantCount(t, "div.code-block", blocks, 5, res.HTML)
+			wantCount(t, "div.code-block", blocks, 7, res.HTML)
 			for _, b := range blocks {
 				v, ok := b.Attr("data-ref")
 				if !ok {
@@ -294,7 +298,12 @@ func TestLocate_Blocks(t *testing.T) {
 func TestLocate_FencesDoNotCrash(t *testing.T) {
 	for _, tt := range robustInputs() {
 		t.Run(tt.name, func(t *testing.T) {
-			withinLimit(t, func() { _, _ = New().Locate([]byte(tt.in)) })
+			// panic は recover がエラーに変える（IMP-022）ため、エラーが返らないことも見る（4.135.0）。
+			var err error
+			withinLimit(t, func() { _, err = New().Locate([]byte(tt.in)) })
+			if err != nil {
+				t.Errorf("Locate がエラーを返した: %v", err)
+			}
 		})
 	}
 }

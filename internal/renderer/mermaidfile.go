@@ -1,6 +1,12 @@
 package renderer
 
-import "bytes"
+import (
+	"bytes"
+	"errors"
+)
+
+// errNotImplemented は 4.131.0 のスタブが返すエラー。実装で消す。
+var errNotImplemented = errors.New("not implemented (v1.2.0)")
 
 // RenderMermaidFile はファイル全体を 1 つの図のブロックへ変換する（IMP-127, FR-026, MD-087）。
 //
@@ -34,6 +40,14 @@ func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (result Result
 	sanitized := sanitizeAfter(r.policy.SanitizeBytes(b.Bytes()), false, rawImages{})
 
 	return Result{HTML: string(sanitized), Headings: []Heading{}, NeedsMermaid: true}, nil
+}
+
+// RenderWaveDromFile はファイル全体を 1 つの WaveDrom の図のブロックへ変換する（IMP-127, FR-151, MD-091。
+// 4.131.0）。RenderMermaidFile の mermaid を wavedrom と読み替えた同じ処理とする。**WaveJSON は解かない**（AR-031）。
+//
+// TODO(v1.2.0): 未実装（テストの先行実装で置いたスタブ）。
+func (r *Renderer) RenderWaveDromFile(source []byte, opts Options) (Result, error) {
+	return Result{Headings: []Heading{}}, errNotImplemented
 }
 
 // trimLeadingBlankLines は、先頭の空白とタブだけの行（空の行を含む）を除いた残りを返す（MD-087 の 2）。

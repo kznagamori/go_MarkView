@@ -30,6 +30,11 @@ func rawImg() imageInfo {
 	return imageInfo{Alt: rawHTMLImageAlt, Complete: true, NaturalWidth: 1600}
 }
 
+// waveImg は WaveDrom の図の img 1 枚ぶんの結果を作る（図の器 .wavedrom-rendered の中。UT-811 のケース 14）。
+func waveImg() imageInfo {
+	return imageInfo{Alt: "WaveDrom diagram", Complete: true, NaturalWidth: 400, InDiagram: true}
+}
+
 // brokenSpan は置き換え後の要素 1 つぶんの結果を作る。
 func brokenSpan(text string) brokenInfo {
 	return brokenInfo{TagName: "SPAN", ClassName: "img-broken", Text: text}
@@ -159,6 +164,28 @@ func TestCheckBrokenImages(t *testing.T) {
 				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
 			},
 			want: []string{"読めるはずの画像が読めていない", rawHTMLImageAlt},
+		},
+		{
+			// UT-811 ケース 14: WaveDrom の図は img で出る（IMP-234）。**図であって画像ではない**（過検出の検査。4.134.0）。
+			name: "WaveDrom の図の img が 4 枚あっても合格する",
+			images: imageReport{
+				Imported: true,
+				Imgs: []imageInfo{
+					okImg(), noSizeImg(), rawImg(),
+					waveImg(), waveImg(), waveImg(), waveImg(),
+				},
+				Broken: []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
+			},
+		},
+		{
+			// UT-811 ケース 14 の裏: 除くのは図の器の中の img だけ。代替テキストが同じでも、器の外にあれば画像である。
+			name: "図の器の外の img は、代替テキストが同じでも落ちる",
+			images: imageReport{
+				Imported: true,
+				Imgs:     []imageInfo{okImg(), noSizeImg(), rawImg(), {Alt: "WaveDrom diagram", Complete: true, NaturalWidth: 400}},
+				Broken:   []brokenInfo{brokenSpan(brokenImageAlt), brokenSpan("")},
+			},
+			want: []string{"img が残っている: alt=\"WaveDrom diagram\""},
 		},
 		{
 			name:   "viewer.js を読めないときは、それだけを報告する",

@@ -85,8 +85,8 @@ func TestRenderImageFile(t *testing.T) {
 		if len(res.Headings) != 0 || res.Headings == nil {
 			t.Errorf("Headings = %#v, want 空スライス", res.Headings)
 		}
-		if res.NeedsMermaid || res.NeedsKaTeX || res.NeedsPlantUML {
-			t.Errorf("Needs* = %v / %v / %v, want すべて false", res.NeedsMermaid, res.NeedsKaTeX, res.NeedsPlantUML)
+		if res.NeedsMermaid || res.NeedsKaTeX || res.NeedsPlantUML || res.NeedsWaveDrom {
+			t.Errorf("Needs* = %v / %v / %v / %v, want すべて false", res.NeedsMermaid, res.NeedsKaTeX, res.NeedsPlantUML, res.NeedsWaveDrom)
 		}
 		if strings.Contains(res.HTML, "data-ref") {
 			t.Errorf("data-ref がある\n出力: %s", res.HTML)

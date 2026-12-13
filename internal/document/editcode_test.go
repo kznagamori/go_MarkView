@@ -67,7 +67,8 @@ func checkStructure(t *testing.T, r *renderer.Renderer, raw []byte, kind RefKind
 	}
 	if len(before.Tasks) != len(got.Tasks) || len(before.Tables) != len(got.Tables) ||
 		len(before.Codes) != len(got.Codes) || len(before.Mermaids) != len(got.Mermaids) ||
-		len(before.PlantUMLs) != len(got.PlantUMLs) || before.Texts != got.Texts {
+		len(before.PlantUMLs) != len(got.PlantUMLs) || len(before.WaveDroms) != len(got.WaveDroms) ||
+		before.Texts != got.Texts {
 		t.Errorf("ブロックの数が変わった: %+v → %+v", before, got)
 	}
 	fences := func(l renderer.Locations) []renderer.FenceLocation {
@@ -76,6 +77,8 @@ func checkStructure(t *testing.T, r *renderer.Renderer, raw []byte, kind RefKind
 			return l.Mermaids
 		case RefPlantUML:
 			return l.PlantUMLs
+		case RefWaveDrom:
+			return l.WaveDroms
 		default:
 			return l.Codes
 		}
@@ -170,7 +173,7 @@ func TestCodeSource_Markdown(t *testing.T) {
 }
 
 // TestPlanCode_Markdown は Markdown の中のブロックの書き換えを検証する
-// （UT-118。根拠: FR-021, FR-143, FR-145 / IMP-106, IMP-121, IMP-122）。
+// （UT-118。根拠: FR-021, FR-143, FR-145, FR-150 / IMP-106, IMP-121, IMP-122）。
 //
 // **ケース 3 と 4 は対で意味を持つ。** 編集欄の値に最後の改行を含める実装では、何も変えずに Save
 // しただけで空の行が増え（3 で落ちる）、入力の末尾の改行を捨てる実装では利用者の空の行が消える
@@ -195,6 +198,14 @@ func TestPlanCode_Markdown(t *testing.T) {
 	t.Run("18 図は種類ごとに数える", func(t *testing.T) {
 		if _, _, err := plan("```mermaid\ngraph TD\n```\n", RefCode, 0, "x"); !errors.Is(err, ErrRefNotFound) {
 			t.Errorf("code:0 のエラー = %v, want ErrRefNotFound", err)
+		}
+	})
+	// WaveDrom のブロックは、コードブロックともほかの図とも別に数える（FR-145, FR-150。4.133.0）。
+	t.Run("32 WaveDromは別に数える", func(t *testing.T) {
+		for _, kind := range []RefKind{RefCode, RefMermaid} {
+			if _, _, err := plan("```wavedrom\n{ signal: [] }\n```\n", kind, 0, "x"); !errors.Is(err, ErrRefNotFound) {
+				t.Errorf("種類 %d の 0 番目のエラー = %v, want ErrRefNotFound", kind, err)
+			}
 		}
 	})
 	t.Run("20 前置きが行ごとに違うブロック", func(t *testing.T) {
@@ -255,6 +266,7 @@ func TestPlanCode_Markdown(t *testing.T) {
 		{"29 最上位でタブを含む並び", codeBasic, RefCode, "\t```", Patch{0, []byte("```go\na\nb\n```"), []byte("````go\n\t```\n````")}, true},
 		{"30 リストの中の空のブロック", "- ```\n  ```\n", RefCode, "x", Patch{6, nil, []byte("  x\n")}, true},
 		{"31 中身の1行目が空の行の引用の中", "> ```\n>\n> a\n> ```\n", RefCode, "\nb", Patch{6, []byte(">\n> a\n"), []byte(">\n> b\n")}, true},
+		{"32 WaveDromのブロック", "```wavedrom\n{ signal: [] }\n```\n", RefWaveDrom, "{ reg: [] }", Patch{12, []byte("{ signal: [] }\n"), []byte("{ reg: [] }\n")}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -273,8 +285,24 @@ const plantUMLFile = "@startuml a\nA -> B\n@enduml\n\n@startuml b\nC -> D\n@endu
 // diagram1 は plantUMLFile の図 1 のソース（@end… の行の改行を含まない）。
 const diagram1 = "@startuml b\nC -> D\n@enduml"
 
+// waveDromFile は UT-119 のケース 28〜30 の WaveDrom ファイル（先頭に空行がある。FR-151。4.133.0）。
+const waveDromFile = "\n{ signal: [] }\n"
+
+// wrongWaveDromRefs は UT-119 のケース 30 の、どれも ErrRefNotFound になる組（種類の違う目印と範囲外の番号）。
+var wrongWaveDromRefs = []struct {
+	src  string
+	kind mdfile.Kind
+	ref  Ref
+}{
+	{waveDromFile, mdfile.KindWaveDrom, codeRef(RefWaveDrom, 1)},
+	{waveDromFile, mdfile.KindWaveDrom, codeRef(RefMermaid, 0)},
+	{waveDromFile, mdfile.KindWaveDrom, codeRef(RefCode, 0)},
+	{"graph TD\n", mdfile.KindMermaid, codeRef(RefWaveDrom, 0)},
+	{plantUMLFile, mdfile.KindPlantUML, codeRef(RefWaveDrom, 0)},
+}
+
 // TestCodeSource_DiagramFiles は図のファイルの編集欄の値を検証する
-// （UT-119 のケース 1・7・9・10・13・17・21・22。根拠: FR-025, FR-026, FR-145, MD-086, MD-087 / IMP-122, IMP-126）。
+// （UT-119 のケース 1・7・9・10・13・17・21・22・28・30。根拠: FR-025, FR-026, FR-145, FR-151, MD-086, MD-087, MD-091 / IMP-122, IMP-126）。
 func TestCodeSource_DiagramFiles(t *testing.T) {
 	r := renderer.New()
 
@@ -293,6 +321,13 @@ func TestCodeSource_DiagramFiles(t *testing.T) {
 			}
 		}
 	})
+	t.Run("30 WaveDromの範囲外と種類違い", func(t *testing.T) {
+		for _, tt := range wrongWaveDromRefs {
+			if _, err := CodeSource(r, []byte(tt.src), tt.kind, tt.ref); !errors.Is(err, ErrRefNotFound) {
+				t.Errorf("CodeSource(%s のファイル, %+v) のエラー = %v, want ErrRefNotFound", tt.kind, tt.ref, err)
+			}
+		}
+	})
 	t.Run("22 不正なUTF-8", func(t *testing.T) {
 		for _, bad := range invalidUTF8 {
 			if _, err := CodeSource(r, []byte("@startuml\nA"+bad+"\n@enduml\n"), mdfile.KindPlantUML, codeRef(RefPlantUML, 0)); !errors.Is(err, ErrNotEditable) {
@@ -300,6 +335,9 @@ func TestCodeSource_DiagramFiles(t *testing.T) {
 			}
 			if _, err := CodeSource(r, []byte("graph TD\nA"+bad+"\n"), mdfile.KindMermaid, codeRef(RefMermaid, 0)); !errors.Is(err, ErrNotEditable) {
 				t.Errorf("Mermaid のエラー = %v, want ErrNotEditable", err)
+			}
+			if _, err := CodeSource(r, []byte("{ a: "+bad+" }\n"), mdfile.KindWaveDrom, codeRef(RefWaveDrom, 0)); !errors.Is(err, ErrNotEditable) {
+				t.Errorf("WaveDrom のエラー = %v, want ErrNotEditable", err)
 			}
 		}
 	})
@@ -317,6 +355,7 @@ func TestCodeSource_DiagramFiles(t *testing.T) {
 		{"10 @endの無い図はファイルの終わりまで", "@startuml\nA -> B\n", mdfile.KindPlantUML, codeRef(RefPlantUML, 0), "@startuml\nA -> B\n"},
 		{"13 Mermaidファイルの全体", "graph TD\r\nA-->B\r\n", mdfile.KindMermaid, codeRef(RefMermaid, 0), "graph TD\nA-->B\n"},
 		{"17 先頭の空行も含む", "\n\ngraph TD\n", mdfile.KindMermaid, codeRef(RefMermaid, 0), "\n\ngraph TD\n"},
+		{"28 WaveDromファイルの全体", waveDromFile, mdfile.KindWaveDrom, codeRef(RefWaveDrom, 0), "\n{ signal: [] }\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -329,7 +368,7 @@ func TestCodeSource_DiagramFiles(t *testing.T) {
 }
 
 // TestPlanCode_DiagramFiles は図のファイルの書き換えを検証する
-// （UT-119。根拠: FR-025, FR-026, FR-143, FR-145, MD-086, MD-087 / IMP-122, IMP-126）。
+// （UT-119。根拠: FR-025, FR-026, FR-143, FR-145, FR-151, MD-086, MD-087, MD-091 / IMP-122, IMP-126）。
 //
 // **ケース 4 が、PlantUML ファイルで書き込む内容を確かめる理由そのものである**（FR-145）。
 // @enduml を消すと 2 つの図が 1 つにつながり、図 1 の目印が消える。
@@ -340,6 +379,9 @@ func TestPlanCode_DiagramFiles(t *testing.T) {
 	}
 	mmd := func(src, text string) (Patch, bool, error) {
 		return PlanCode(r, []byte(src), mdfile.KindMermaid, codeRef(RefMermaid, 0), text)
+	}
+	wave := func(src, text string) (Patch, bool, error) {
+		return PlanCode(r, []byte(src), mdfile.KindWaveDrom, codeRef(RefWaveDrom, 0), text)
 	}
 
 	// 拒む・書かないケースを先に置く（UT-013）。
@@ -389,6 +431,18 @@ func TestPlanCode_DiagramFiles(t *testing.T) {
 			}
 		}
 	})
+	t.Run("29 WaveDromファイルの図が無くなる", func(t *testing.T) {
+		if _, _, err := wave(waveDromFile, " \n"); !errors.Is(err, ErrRejected) {
+			t.Errorf("エラー = %v, want ErrRejected（MD-091 の 3）", err)
+		}
+	})
+	t.Run("30 WaveDromの範囲外と種類違い", func(t *testing.T) {
+		for _, tt := range wrongWaveDromRefs {
+			if _, _, err := PlanCode(r, []byte(tt.src), tt.kind, tt.ref, "x"); !errors.Is(err, ErrRefNotFound) {
+				t.Errorf("PlanCode(%s のファイル, %+v) のエラー = %v, want ErrRefNotFound", tt.kind, tt.ref, err)
+			}
+		}
+	})
 	t.Run("22 不正なUTF-8", func(t *testing.T) {
 		for _, bad := range invalidUTF8 {
 			if _, _, err := puml("@startuml\nA"+bad+"\n@enduml\n", 0, "@startuml\nB\n@enduml"); !errors.Is(err, ErrNotEditable) {
@@ -396,6 +450,9 @@ func TestPlanCode_DiagramFiles(t *testing.T) {
 			}
 			if _, _, err := mmd("graph TD\nA"+bad+"\n", "graph LR\n"); !errors.Is(err, ErrNotEditable) {
 				t.Errorf("Mermaid のエラー = %v, want ErrNotEditable", err)
+			}
+			if _, _, err := wave("{ a: "+bad+" }\n", "{ signal: [] }\n"); !errors.Is(err, ErrNotEditable) {
+				t.Errorf("WaveDrom のエラー = %v, want ErrNotEditable", err)
 			}
 		}
 	})
@@ -437,6 +494,11 @@ func TestPlanCode_DiagramFiles(t *testing.T) {
 		{"27 最後に改行の無いファイルで同じこと", func() (Patch, bool, error) {
 			return puml(strings.TrimSuffix(plantUMLFile, "\n"), 1, "@startuml b\nC -> E")
 		}, Patch{28, []byte(diagram1), []byte("@startuml b\nC -> E")}},
+		{"28 WaveDromファイルの全体", func() (Patch, bool, error) { return wave(waveDromFile, "\n{ reg: [] }\n") },
+			Patch{0, []byte("\n{ signal: [] }\n"), []byte("\n{ reg: [] }\n")}},
+		// Go 側は WaveJSON を解かない。JSON5 として読めない中身も書き込み、誤りは描画のときに示す（AR-031, FR-150）。
+		{"29 JSON5として読めない中身も書き込む", func() (Patch, bool, error) { return wave(waveDromFile, "{ signal: [") },
+			Patch{0, []byte("\n{ signal: [] }\n"), []byte("{ signal: [")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

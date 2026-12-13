@@ -89,8 +89,8 @@ func wantLineMarks(t *testing.T, res Result, els []element, want []lineMark) {
 func spanLinesIn(n *html.Node) int { return len(domByClass(n, "span", "line")) }
 
 // TestRender_LineMarkers は行番号の目印を検証する
-// （UT-230 のケース 1〜21。根拠: FR-028, NFR-030, AR-031 / IMP-129, IMP-111, IMP-112, IMP-113, IMP-115,
-// IMP-119, IMP-125, IMP-126, IMP-127, IMP-128。4.118.0〜4.120.0）。
+// （UT-230 のケース 1〜22。根拠: FR-028, NFR-030, AR-031, FR-150, FR-151 / IMP-129, IMP-111, IMP-112, IMP-113,
+// IMP-115, IMP-119, IMP-125, IMP-126, IMP-127, IMP-128。4.118.0〜4.120.0。WaveDrom は 4.133.0）。
 //
 // 鍵は testRefKey とし、期待の行は data-line の値の : の後ろを書く。入力は正規化後の LF のテキストである
 // （BOM と CRLF / CR の数え方は UT-101 と UT-103 が見る）。**付かないことを確かめるケースを先に書く**
@@ -197,6 +197,7 @@ func TestRender_LineMarkers(t *testing.T) {
 	}{
 		{"Mermaid", "```mermaid\ngraph TD\nA-->B\n```", "code-block", 2, 2},
 		{"PlantUML", "```plantuml\n@startuml\na -> b\n@enduml\n```", "code-block", 2, 3},
+		{"WaveDrom", "```wavedrom\n{ signal: [\n] }\n```", "code-block", 2, 2},
 		{"math のフェンス", "```math\na\n```", "math-block", 2, -1},
 		{"$$ の囲い", "$$\na\n$$", "math-block", 2, -1},
 		{"1 行の $$a$$", "$$a$$", "math-block", 1, -1},
@@ -382,6 +383,22 @@ func TestRender_LineMarkers(t *testing.T) {
 	t.Run("21 文字の無い見出し", func(t *testing.T) {
 		res, els := renderLines(t, "a\n\n#\n\nb")
 		wantLineMarks(t, res, els, []lineMark{{"p", 1}, {"h1", 3}, {"p", 5}})
+	})
+
+	// ケース 22: WaveDrom ファイルは先頭の空行を除いた最初の行。空白だけのファイルには付けない（Mermaid ファイルの
+	// ケース 16 と同じ処理。FR-151。4.133.0）。
+	t.Run("22 WaveDromファイル", func(t *testing.T) {
+		res, els := renderWaveDromFile(t, "\n{ signal: [\n] }", Options{RefKey: testRefKey})
+		wantLineMarks(t, res, els, []lineMark{{"div.code-block", 2}})
+		if blocks := domByClass(parseDOM(t, res.HTML), "div", "code-block"); len(blocks) != 1 || spanLinesIn(blocks[0]) != 2 {
+			t.Errorf("原文の span.line の数が 2 ではない\n出力: %s", res.HTML)
+		}
+	})
+	t.Run("22 空白だけのWaveDromファイル", func(t *testing.T) {
+		res, _ := renderWaveDromFile(t, " \n\t\n", Options{RefKey: testRefKey})
+		if strings.Contains(res.HTML, "data-line") || strings.Contains(res.HTML, "line-mark") {
+			t.Errorf("空白だけのファイルに行の目印がある\n出力: %s", res.HTML)
+		}
 	})
 }
 

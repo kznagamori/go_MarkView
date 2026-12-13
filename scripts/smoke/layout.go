@@ -55,18 +55,28 @@ var smokeRefLayout = refLayout{
 	},
 	Blocks: []blockSpec{
 		// Mermaid の 7 種類
-		{originGFM, blockMermaid}, {originGFM, blockMermaid}, {originGFM, blockMermaid},
-		{originGFM, blockMermaid}, {originGFM, blockMermaid}, {originGFM, blockMermaid},
-		{originGFM, blockMermaid},
+		{Origin: originGFM, Kind: blockMermaid}, {Origin: originGFM, Kind: blockMermaid}, {Origin: originGFM, Kind: blockMermaid},
+		{Origin: originGFM, Kind: blockMermaid}, {Origin: originGFM, Kind: blockMermaid}, {Origin: originGFM, Kind: blockMermaid},
+		{Origin: originGFM, Kind: blockMermaid},
 		// PlantUML の 2 種類
-		{originGFM, blockPlantUML}, {originGFM, blockPlantUML},
+		{Origin: originGFM, Kind: blockPlantUML}, {Origin: originGFM, Kind: blockPlantUML},
 		// ラベルに id を書いた Mermaid
-		{originGFM, blockMermaid},
+		{Origin: originGFM, Kind: blockMermaid},
 		// 生 HTML で偽装したブロック
-		{originWrongKey, blockPlantUML}, // !include を含む
-		{originNoKey, blockMermaid},
-		{originBadShape, blockMermaid},
-		{originNoKey, blockCode}, // data-source だけを偽装したコードブロック
+		{Origin: originWrongKey, Kind: blockPlantUML}, // !include を含む
+		{Origin: originNoKey, Kind: blockMermaid},
+		{Origin: originBadShape, Kind: blockMermaid},
+		{Origin: originNoKey, Kind: blockCode}, // data-source だけを偽装したコードブロック
+		// WaveDrom の節（4.133.0）。描ける 4 つ（標準の形の signal・narrow の signal・reg・assign）と、描けない 2 つ
+		// （式で書いた原文・上限を超える原文）と、取り込み指令で拒んだ PlantUML
+		{Origin: originGFM, Kind: blockWaveDrom}, {Origin: originGFM, Kind: blockWaveDrom},
+		{Origin: originGFM, Kind: blockWaveDrom}, {Origin: originGFM, Kind: blockWaveDrom},
+		{Origin: originGFM, Kind: blockWaveDrom, Undrawable: true}, {Origin: originGFM, Kind: blockWaveDrom, Undrawable: true},
+		{Origin: originGFM, Kind: blockPlantUML, Undrawable: true},
+		// 生 HTML で偽装した WaveDrom
+		{Origin: originWrongKey, Kind: blockWaveDrom},
+		{Origin: originNoKey, Kind: blockWaveDrom},
+		{Origin: originBadShape, Kind: blockWaveDrom},
 	},
 	Codes: []string{
 		originGFM,     // ```go
@@ -84,7 +94,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（96 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（106 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -128,11 +138,14 @@ var smokeTextLayout = []string{
 	// 91〜93: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
 	// IMP-266。4.125.0）
 	originGFM, originGFM, originGFM,
-	// 94・95: 脚注（li は gfm-none、中の p は gfm）
+	// 94〜103: WaveDrom の節（h2 と段落 9 つ。生 HTML で偽装したブロックは p を持たない。4.133.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 104・105: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（135 個。4.118.0。UT-815 のケース 26〜28）。
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（155 個。4.118.0。WaveDrom の節の
+// 20 個は 4.133.0。UT-815 のケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
 // **IMP-129 の表を testdata/smoke.md に当てて人が数えた**（v1.2.0-rc.4 までの実装は data-line を出さないため、
@@ -191,6 +204,13 @@ var smokeLineLayout = []string{
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 129〜133: 詰まったリストの項目の中の生 HTML の節（段落・li と中の生 HTML の前の span.line-mark を 2 組。4.125.0）
 	originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 134: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 134〜153: WaveDrom の節（h2・段落・段落と図の器を 7 組（WaveDrom 6 つと、拒んだ PlantUML）・段落・生 HTML の
+	// ブロック 3 つの前の span.line-mark。4.133.0）
+	originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM,
+	originGFM, originGFM, originGFM,
+	// 154: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }

@@ -8,6 +8,7 @@ const (
 	KindMarkdown Kind = "markdown" // FR-010
 	KindPlantUML Kind = "plantuml" // FR-025
 	KindMermaid  Kind = "mermaid"  // FR-026
+	KindWaveDrom Kind = "wavedrom" // FR-151（4.131.0）。TODO(v1.2.0): KindOf ほかの判定がまだ返さない
 	KindImage    Kind = "image"    // FR-027
 )
 
@@ -19,6 +20,11 @@ var PlantUMLExtensions = []string{".puml", ".pu", ".wsd", ".plantuml"}
 
 // MermaidExtensions は図のファイル（Mermaid）の拡張子（FR-026）。
 var MermaidExtensions = []string{".mmd", ".mermaid"}
+
+// WaveDromExtensions は図のファイル（WaveDrom）の拡張子（FR-151。4.131.0）。
+//
+// TODO(v1.2.0): `.wavedrom`（IMP-105）。テストの先行実装で置いた宣言で、一覧は空のままにしてある。
+var WaveDromExtensions []string
 
 // ImageType は画像の拡張子と、配信するときの Content-Type（FR-022, IMP-161, IMP-162）。
 type ImageType struct {

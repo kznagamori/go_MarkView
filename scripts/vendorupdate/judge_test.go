@@ -157,3 +157,177 @@ func TestCollate(t *testing.T) {
 		}
 	})
 }
+
+// bundledFixture は、WaveDrom と JSON5 の中のものの照合の入力を作る。
+type bundledFixture struct {
+	results []result
+	src     bundledSources
+	entries []entry
+}
+
+// okBundled は正しい組み合わせ（UT-818 のケース 10・13 の通る側）を返す。
+//
+// dependencies は wavedrom 3.11.1、script は json5 2.2.3 の dist/index.min.js の、該当する部分の形である。
+func okBundled() bundledFixture {
+	return bundledFixture{
+		results: []result{
+			{name: "Mermaid", before: "12.4.1", after: "12.4.1", spdx: "MIT"},
+			{name: "WaveDrom", before: "3.11.0", after: "3.11.1", spdx: "MIT"},
+			{name: "JSON5", before: "2.2.2", after: "2.2.3", spdx: "MIT"},
+		},
+		src: bundledSources{
+			waveDromPackage: []byte(`{"name": "wavedrom", "version": "3.11.1", "dependencies": {"onml": "^2.1.0", "json5": "^2.2.3", "tspan": "^0.4.0", "logidrom": "^0.3.1", "bit-field": "^1.9.0"}}`),
+			json5Script:     []byte(`(function(u){var D=u.exports={version:"2.6.5"};"number"==typeof t})(0),(x).push({version:e.version,mode:"global",copyright:"© 2019 Denis Pushkarev (zloirock.ru)"})`),
+		},
+		entries: []entry{
+			{Name: "WaveDrom", Version: "3.11.0", SPDX: "MIT", License: "wavedrom/LICENSE"},
+			{Name: "onml", SPDX: "MIT", License: "wavedrom/licenses/onml-MIT.txt", BundledIn: "WaveDrom"},
+			{Name: "tspan", SPDX: "MIT", License: "wavedrom/licenses/tspan-MIT.txt", BundledIn: "WaveDrom"},
+			{Name: "logidrom", SPDX: "MIT", License: "wavedrom/licenses/logidrom-MIT.txt", BundledIn: "WaveDrom"},
+			{Name: "bit-field", SPDX: "MIT", License: "wavedrom/licenses/bit-field-MIT.txt", BundledIn: "WaveDrom"},
+			{Name: "JSON5", Version: "2.2.2", SPDX: "MIT", License: "json5/LICENSE.md"},
+			{Name: "core-js", Version: "2.6.5", SPDX: "MIT", License: "json5/licenses/core-js-MIT.txt", BundledIn: "JSON5"},
+		},
+	}
+}
+
+// TestCollateBundled は WaveDrom と JSON5 の中のものの照合を検証する
+// （UT-818 のケース 10〜14。根拠: BR-042, BR-043 の表の 4, NFR-051）。
+//
+// **止めるケース（11・13）と、正しい組み合わせで止めないケース（10・12・14）の両方を置く。** 特に 10 は、
+// dependencies をそのまま比べる実装が、毎回リリースを止めることを捕まえる。
+func TestCollateBundled(t *testing.T) {
+	// replace は、取得した中身の一部を書き換える。
+	replace := func(data []byte, old, new string) []byte {
+		t.Helper()
+		if !strings.Contains(string(data), old) {
+			t.Fatalf("書き換える所 %q が無い", old)
+		}
+		return []byte(strings.Replace(string(data), old, new, 1))
+	}
+
+	tests := []struct {
+		name    string
+		mutate  func(f *bundledFixture)
+		wantErr string // エラーに含まれるべき断片。空なら通ることを期待
+	}{
+		{
+			name: "11 dependenciesにlodashが増えている",
+			mutate: func(f *bundledFixture) {
+				f.src.waveDromPackage = replace(f.src.waveDromPackage, `"onml": "^2.1.0"`, `"onml": "^2.1.0", "lodash": "^4.17.21"`)
+			},
+			wantErr: "lodash",
+		},
+		{
+			name: "11 dependenciesからbit-fieldが消えている",
+			mutate: func(f *bundledFixture) {
+				f.src.waveDromPackage = replace(f.src.waveDromPackage, `, "bit-field": "^1.9.0"`, "")
+			},
+			wantErr: "wavedrom の dependencies と vendor.json の同梱物が食い違う",
+		},
+		{
+			name: "11 dependenciesのbit-fieldがlodashに入れ替わっている（数は同じ）",
+			mutate: func(f *bundledFixture) {
+				f.src.waveDromPackage = replace(f.src.waveDromPackage, `"bit-field": "^1.9.0"`, `"lodash": "^4.17.21"`)
+			},
+			wantErr: "lodash",
+		},
+		{
+			name: "11 dependenciesを読み取れず、記録も無い（0件どうしで一致して通らない）",
+			mutate: func(f *bundledFixture) {
+				f.src.waveDromPackage = []byte(`{"name": "wavedrom"}`)
+				f.entries = f.entries[5:] // JSON5 と core-js だけ
+			},
+			wantErr: "wavedrom の dependencies と vendor.json の同梱物が食い違う",
+		},
+		{
+			name:    "11 package.jsonを渡し忘れた",
+			mutate:  func(f *bundledFixture) { f.src.waveDromPackage = nil },
+			wantErr: "package.json を読めない",
+		},
+		{
+			name: "13 core-jsの版が違う",
+			mutate: func(f *bundledFixture) {
+				f.src.json5Script = replace(f.src.json5Script, `version:"2.6.5"`, `version:"3.40.0"`)
+			},
+			wantErr: "core-js（2.6.5）",
+		},
+		{
+			name:    "13 core-jsの版を記録していない",
+			mutate:  func(f *bundledFixture) { f.entries[6].Version = "" },
+			wantErr: "core-js（-）",
+		},
+		{
+			name: "13 著作権表示が無い",
+			mutate: func(f *bundledFixture) {
+				f.src.json5Script = replace(f.src.json5Script, "Denis Pushkarev", "Someone Else")
+			},
+			wantErr: "Denis Pushkarev",
+		},
+		{
+			name:    "13 core-jsの記録が無い",
+			mutate:  func(f *bundledFixture) { f.entries = f.entries[:6] },
+			wantErr: "JSON5 の同梱物の記録",
+		},
+		{name: "10・13 正しい組み合わせは通る（json5は数えない）", mutate: func(*bundledFixture) {}},
+		{
+			name: "12 devDependenciesは数えない",
+			mutate: func(f *bundledFixture) {
+				f.src.waveDromPackage = replace(f.src.waveDromPackage, `"dependencies"`, `"devDependencies": {"eslint": "^9.0.0", "browserify": "^17.0.0"}, "dependencies"`)
+			},
+		},
+		{
+			name: "14 どちらも更新していない（Mermaidだけを更新した）",
+			mutate: func(f *bundledFixture) {
+				f.results = []result{
+					{name: "Mermaid", before: "12.4.1", after: "12.5.0"},
+					{name: "WaveDrom", before: "3.11.1", after: "3.11.1"},
+					{name: "JSON5", before: "2.2.3", after: "2.2.3"},
+				}
+				f.src = bundledSources{}
+			},
+		},
+		{
+			name: "14 取得する資産にWaveDromもJSON5も無い",
+			mutate: func(f *bundledFixture) {
+				f.results = []result{{name: "Mermaid", before: "12.4.1", after: "12.5.0"}}
+				f.src = bundledSources{}
+			},
+		},
+		{
+			name: "14 WaveDromだけを更新した（JSON5は見ない）",
+			mutate: func(f *bundledFixture) {
+				f.results[2].after = f.results[2].before
+				f.src.json5Script = nil
+			},
+		},
+		{
+			name: "14 JSON5だけを更新した（WaveDromは見ない）",
+			mutate: func(f *bundledFixture) {
+				f.results[1].after = f.results[1].before
+				f.src.waveDromPackage = nil
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := okBundled()
+			tt.mutate(&f)
+
+			err := collateBundled(f.results, f.src, f.entries)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Errorf("collateBundled がエラーを返した（リリースを止めた）: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("collateBundled がエラーを返さなかった（notice-mismatch を期待）")
+			}
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("collateBundled のエラー = %q, want %q を含む", err, tt.wantErr)
+			}
+		})
+	}
+}

@@ -66,6 +66,8 @@ func TestDefault(t *testing.T) {
 		{"PNG の背景は塗る", d.PNGTransparent, false},
 		{"ツリーは名前で並べる", d.TreeSortKey, "name"},
 		{"ツリーは昇順", d.TreeSortDesc, false},
+		// FR-072, UI-110（IMP-151。UT-502 のケース 9 の値。4.133.0）
+		{"GitHub view は切", d.GitHubView, false},
 	}
 
 	for _, tt := range tests {
@@ -98,7 +100,7 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	// UI-110 に追加したときだけである。** editor は 4.6.0 で加わった
 	// （UI-116。実行ファイルの絶対パスであり、閲覧の痕跡ではない。NFR-042）。
 	//
-	// UT-505 ケース 8: キーの集合が次の 16 個と一致する（4.118.0）。**図の PNG 保存の色・保存した
+	// UT-505 ケース 8: キーの集合が次の 17 個と一致する（4.118.0。gitHubView は 4.133.0）。**図の PNG 保存の色・保存した
 	// ディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**（FR-123, FR-038, UI-111, NFR-042。IMP-150）。
 	want := map[string]bool{
 		"theme":          true,
@@ -112,9 +114,11 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 		"lineNumbers": true, "frontMatter": true,
 		"pngScale": true, "pngTransparent": true,
 		"treeSortKey": true, "treeSortDesc": true,
+		// GitHub と同じ見た目（FR-072。4.131.0）
+		"gitHubView": true,
 	}
-	if len(want) != 16 {
-		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 16 個", len(want))
+	if len(want) != 17 {
+		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 17 個", len(want))
 	}
 
 	for k := range m {
@@ -235,6 +239,7 @@ func TestLoad_Fallback(t *testing.T) {
 			}
 			// UT-502 ケース 8: Default() の 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038 の既定。IMP-151）
 			checkNewDefaults(t, got)
+			checkGitHubViewOff(t, got) // UT-502 ケース 9
 		})
 	}
 
@@ -274,7 +279,8 @@ func TestLoad_Fallback(t *testing.T) {
 		if got != Default() {
 			t.Errorf("Load() = %+v, want %+v", got, Default())
 		}
-		checkNewDefaults(t, got) // UT-502 ケース 8
+		checkNewDefaults(t, got)   // UT-502 ケース 8
+		checkGitHubViewOff(t, got) // UT-502 ケース 9
 	})
 }
 
@@ -288,6 +294,15 @@ func checkNewDefaults(t *testing.T, c Config) {
 		t.Errorf("6 項目 = (lineNumbers %v, frontMatter %q, pngScale %d, pngTransparent %v, treeSortKey %q, treeSortDesc %v), "+
 			"want (false, \"hidden\", 2, false, \"name\", false)",
 			c.LineNumbers, c.FrontMatter, c.PNGScale, c.PNGTransparent, c.TreeSortKey, c.TreeSortDesc)
+	}
+}
+
+// checkGitHubViewOff は、GitHub と同じ見た目が既定の「切」であることを確かめる（UT-502 のケース 9、UT-503 の
+// ケース 9。FR-072 の既定。IMP-151。4.133.0）。
+func checkGitHubViewOff(t *testing.T, c Config) {
+	t.Helper()
+	if c.GitHubView {
+		t.Error("gitHubView = true, want false")
 	}
 }
 
@@ -393,6 +408,30 @@ func TestLoad_Partial(t *testing.T) {
 					c.TreeSortKey != "modified" || !c.TreeSortDesc {
 					t.Errorf("6 項目 = (%v, %q, %d, %v, %q, %v), want 書いた値の (true, \"source\", 4, true, \"modified\", true)",
 						c.LineNumbers, c.FrontMatter, c.PNGScale, c.PNGTransparent, c.TreeSortKey, c.TreeSortDesc)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 9: v1.2.0-rc.5 の設定ファイル（gitHubView のキーが無い。FR-072。4.133.0）
+			name: "v1.2.0-rc.5 の設定ファイル",
+			content: `{"theme":"dark","outlineVisible":true,"fileTreeVisible":true,"outlineWidth":240,"fileTreeWidth":300,"windowWidth":1280,"windowHeight":860,"editor":"","treeShowDiagrams":true,"treeShowImages":false,` +
+				`"lineNumbers":true,"frontMatter":"source","pngScale":3,"pngTransparent":false,"treeSortKey":"modified","treeSortDesc":true}`,
+			check: func(t *testing.T, c Config) {
+				checkGitHubViewOff(t, c)
+				if c.Theme != "dark" || c.FrontMatter != "source" || !c.LineNumbers || c.PNGScale != 3 || c.TreeSortKey != "modified" || c.FileTreeWidth != 300 {
+					t.Errorf("他の項目 = (%q, %q, %v, %d, %q, %d), want 書いた値の (dark, source, true, 3, modified, 300)",
+						c.Theme, c.FrontMatter, c.LineNumbers, c.PNGScale, c.TreeSortKey, c.FileTreeWidth)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 10: GitHub view を入れていても、保存している Front Matter の見せ方は変えない
+			// （表で見せるのは画面であり、設定ではない。FR-029, FR-072。4.133.0）
+			name:    "gitHubView が true",
+			content: `{"gitHubView":true,"frontMatter":"hidden"}`,
+			check: func(t *testing.T, c Config) {
+				if !c.GitHubView || c.FrontMatter != "hidden" {
+					t.Errorf("gitHubView / frontMatter = %v / %q, want true / hidden", c.GitHubView, c.FrontMatter)
 				}
 			},
 		},
@@ -534,6 +573,7 @@ func TestNormalize(t *testing.T) {
 		{"LineNumbers が true", with(d, func(c *Config) { c.LineNumbers = true }), with(d, func(c *Config) { c.LineNumbers = true })},
 		{"PNGTransparent が true", with(d, func(c *Config) { c.PNGTransparent = true }), with(d, func(c *Config) { c.PNGTransparent = true })},
 		{"TreeSortDesc が true", with(d, func(c *Config) { c.TreeSortDesc = true }), with(d, func(c *Config) { c.TreeSortDesc = true })},
+		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })}, // 4.133.0
 	}
 
 	for _, tt := range tests {

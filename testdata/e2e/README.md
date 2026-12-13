@@ -22,24 +22,27 @@
 | `diagrams/flow.mmd` | 先頭に空行のある Front Matter と、`click` を定義したノードの Mermaid ファイル（E2E-392） |
 | `diagrams/two.mmd` | 図が 2 つ書かれた Mermaid ファイル。構文エラーの表示になる（E2E-392） |
 | `diagrams/blank.mermaid` | 中身が空白だけの Mermaid ファイル。`No diagrams found.` だけが出る（E2E-392） |
+| `diagrams/bus.wavedrom` | 先頭に空行のある、波形の WaveDrom ファイル（E2E-432） |
+| `diagrams/blank.wavedrom` | 中身が空白だけの WaveDrom ファイル。`No diagrams found.` だけが出る（E2E-432） |
 | `images/alpha.png` | 右半分が透明な 240 x 120 の画像。画像ファイルとして開くと市松模様が見える（E2E-393） |
 | `images/nosize.svg` | `width` / `height` を持たない SVG。本文の幅いっぱいに出る（E2E-236, E2E-393） |
 | `images/broken.png` | 拡張子は `.png` だが画像でないファイル。壊れた画像の表示になる（E2E-393） |
 | `outside/external.md` | ツリールート外への遷移先（FR-052, E2E-265） |
 | `broken/invalid-utf8.md` | 不正な UTF-8 を含む（FR-021, E2E-323） |
-| `plantuml-limits.md` | PlantUML の描けないもの（E2E-240） |
+| `plantuml-limits.md` | PlantUML の描けないものと、対照の描ける図 3 つ（E2E-240） |
 | `mermaid.md` | Mermaid 図と、`click` を定義したノード（E2E-234） |
+| `wavedrom.md` | WaveDrom 図と、描けない原文（G23。E2E-431, E2E-433） |
 | `media.md` | 図と画像の原寸表示と拡大画面（G15。E2E-351〜E2E-354） |
 | `tables.md` | 表の並べ替え（G16。E2E-361, E2E-362） |
 | `contextmenu.md` | 右クリックメニューとリンク先のコピー（G17。E2E-371, E2E-372） |
 | `id-collision.md` | 文書の id と画面の id の衝突（E2E-327） |
 | `markers.md` | 生 HTML で偽装した図とコードブロックの目印（E2E-328） |
 | `lines.md` | 行番号（G21。E2E-411, E2E-412） |
-| `frontmatter/` | Front Matter の表と原文、読めないときと区切りの規則（G21。E2E-413, E2E-414） |
+| `frontmatter/` | Front Matter の表と原文、別名を使った YAML、読めないときと区切りの規則（G21。E2E-413, E2E-414） |
 | `png.md` | 図の PNG 保存（G22。E2E-421〜E2E-425）。**ケースは `go run ./scripts/gentestdata -edit` が `generated/edit/work/` へ写したものを開く** |
 | `node_modules/` `vendor/` `.hidden/` | **ツリーに出てはいけない**ディレクトリ（FR-031, E2E-241） |
 | `notes.txt` | 開けないファイル。**ツリーに出てはいけない**（FR-031）。リンクでは既定のアプリケーションで開く（E2E-264） |
-| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存の検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22 ほか。E2E-206）。コミットしない |
+| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存と、`GitHub view` の間の操作の検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22〜G24 ほか。E2E-206）。コミットしない |
 
 `testdata/showcase.md`（BR-053）は**複製しません**。記法の網羅はあちらが担い、
 ここは「ファイルとディレクトリの関係」を確かめるためのものです。
@@ -47,14 +50,14 @@
 ## 生成が要るもの
 
 12 MB / 60 MB のファイル（E2E-322）と、極端に深い入れ子・巨大な表（E2E-323）、
-描き終えるまで時間のかかる PlantUML（E2E-271）、約 1 MB の文書（E2E-381）、
+描き終えるまで時間のかかる PlantUML（E2E-271）、約 1 MB の文書（E2E-381）、節の長い文書（E2E-253）、
 大きな画像と画素の多い画像（`large-12mb.png` / `large-60mb.png` / `huge-pixels.png`。E2E-395）、
 ファイルツリーの並べ替えの `sort/` と `many/`（作成日時と更新日時を決めて作る。E2E-249）は
 リポジトリに含めません。検証の直前に作ります。
 
 ```bash
 go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る
-go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、ファイルを書き換える手順の前）
+go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前）
 go run ./scripts/gentestdata -clean   # 消す
 ```
 
@@ -65,7 +68,7 @@ go run ./scripts/gentestdata -clean   # 消す
 
 - ディレクトリが**先**、ファイルが**後**に並ぶ。ファイルは種類で分けずに名前の順に並ぶ
 - `node_modules` `vendor` `.hidden` は**出ない**
-- `diagrams` は**出る**。その下に図のファイルが 6 つ並ぶ（`part.iuml` は開けるファイルではないため**出ない**）
+- `diagrams` は**出る**。その下に図のファイルが 8 つ並ぶ（`part.iuml` は開けるファイルではないため**出ない**）
 - `notes.txt` も**出ない**（開けるファイルではないため）
 - 画像は**出ない**。画像だけのディレクトリ（`docs/img` と `images`）は**ディレクトリごと出ない**。
   フィルターで画像を入れると現れる（E2E-248）
@@ -165,9 +168,10 @@ README でよく使う、生 HTML の `<img>` で書いた画像です。**相�
 
 ### 図のファイルへのリンク
 
-PlantUML ファイルも MarkView で開きます（FR-050, FR-025, E2E-394）。
+図のファイルも MarkView で開きます（FR-050, FR-025, FR-151, E2E-394, E2E-432）。
 
 - [PlantUML ファイルを開く](./diagrams/multi.puml)
+- [WaveDrom ファイルを開く](./diagrams/bus.wavedrom)
 
 ### 開けないファイルへのリンク
 
@@ -176,6 +180,12 @@ MarkView で開けないファイルへのリンクは、OS の既定のアプ�
 
 - [notes.txt を既定のアプリケーションで開く](./notes.txt)
 - [取り込み用の断片を開く](./diagrams/part.iuml)
+
+### フォルダへのリンク
+
+フォルダを指すリンクは、OS のファイルマネージャで開きます。**MarkView の表示もツリールートも変わりません**（FR-050, E2E-264）。
+
+- [docs フォルダを開く](./docs/)
 
 ### 外部リンク
 
@@ -224,7 +234,7 @@ MarkView は Markdown の**閲覧に特化した**軽量デスクトップアプ
 ### 段落 2
 
 変換とシンタックスハイライトは Go 側で行います（AR-031）。
-フロントエンドで実行するのは Mermaid・KaTeX・PlantUML だけです。
+フロントエンドで実行するのは Mermaid・KaTeX・PlantUML・WaveDrom だけです。
 
 ### 段落 3
 
@@ -243,5 +253,6 @@ MarkView は Markdown の**閲覧に特化した**軽量デスクトップアプ
 
 ### 段落 6
 
-ここが文書の末尾です。ここまでスクロールしたとき、アウトラインの
-「段落 6」が現在位置として強調されているはずです（FR-042）。
+ここが文書の末尾です。ここまでスクロールしたときにアウトラインで強調されるのは、
+本文ペインの**上から 15 % の線より上にある最後の見出し**です（FR-042）。
+どの見出しになるかはウィンドウの高さで変わり、**いちばん下の見出しとは限りません**。

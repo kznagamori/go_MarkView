@@ -7,8 +7,8 @@ owner: {name: markview, role: test}
 # 描画スモークテスト用の文書（BR-054）
 
 このファイルは **`scripts/smoke` が読み込む検証用の文書**です。人が読むためのものではなく、
-Mermaid の 7 種類の図、PlantUML の 2 種類の図、KaTeX の 3 通りの数式が「実際に描画できるか」を
-機械的に確かめるために、最小限の内容だけを並べています。
+Mermaid の 7 種類の図、PlantUML の 2 種類の図、WaveDrom の 3 種類の図、KaTeX の 3 通りの数式が
+「実際に描画できるか」を機械的に確かめるために、最小限の内容だけを並べています。
 
 `showcase.md`（BR-053）と分けているのは、あちらが **GitHub と並べて目視比較する**ための文書
 （MD-002）であり、Mermaid を 2 種類しか含まないためです。BR-054 が求める 7 種類を足すと
@@ -21,7 +21,7 @@ Mermaid の 7 種類の図、PlantUML の 2 種類の図、KaTeX の 3 通りの
 > [!IMPORTANT]
 > **数式に色を指定する記法（`\color` など）を書かないこと。** KaTeX は解釈できない
 > コマンドを `errorColor` で着色して描き切るため、`scripts/smoke` は「出力に色が付いていたら
-> 失敗」と判定します（`harness.js` の `KATEX_FAILURE`）。自分で色を付けると区別できなくなります。
+> 失敗」と判定します（`collect.js` の `KATEX_FAILURE`）。自分で色を付けると区別できなくなります。
 
 ## Mermaid（MD-080）
 
@@ -121,9 +121,9 @@ pie title Sources
 
 > [!IMPORTANT]
 > **2 種類とも減らさないこと。** Graphviz を要する図（class）と要さない図
-> （sequence）を分けているのは、`viz-global.js` の読み込みに失敗しても
-> **要さない図だけは描けてしまう**ためです（IMP-233 の 4）。片方だけでは
-> この壊れ方を見落とします。
+> （sequence）を分けているのは、**要さない図が描けても、Graphviz が動いている
+> とは言えない**ためです（BR-054）。class が描けて初めて、`viz-global.js` が
+> 効いていることが分かります。
 
 ### sequence（Graphviz を要さない）
 
@@ -382,5 +382,75 @@ fmt.Println("smoke")
   <div>項目の中の生 HTML</div>
 - *強調* を含む項目の文字
   <div>もう 1 つの生 HTML</div>
+
+## WaveDrom（BR-054, UT-815, UT-825, UT-826）
+
+WaveDrom の 3 種類の図（波形 `signal`・ビットの配置 `reg`・論理回路 `assign`）と、`narrow` の形の波形が描けることと、描けない原文が理由の表示になることを、Light と Dark の両方で確かめます。`scripts/smoke` は、図を**原文の書き出しと中の語**（`skin: "narrow"` / `smokeWaveProbe` / `period: 1000000`）で見分けます（`wave.go` の `waveBlockName`）。変えるときは両方を直してください。
+
+標準の形の波形（`3`〜`9` のデータのマスと、先のある線 `a~>b` と先の無い線 `c~d` の両方を持つ。WaveDrom は先の無い線だけを別の青で描く）:
+
+```wavedrom
+{ signal: [
+  { name: "clk", wave: "p.......", node: "..a....." },
+  { name: "bus", wave: "x3456789", data: ["a", "b", "c", "d", "e", "f", "g"], node: "....b..." },
+  { name: "ack", wave: "0..1..0.", node: "...c..d." },
+], edge: ["a~>b go", "c~d"] }
+```
+
+`narrow` の形の波形（Dark での色の置き換えの表を通るのは、標準でない形だけである）:
+
+```wavedrom
+{ signal: [
+  { name: "clk", wave: "p.......", node: "..a....." },
+  { name: "bus", wave: "x3456789", data: ["a", "b", "c", "d", "e", "f", "g"], node: "....b..." },
+  { name: "ack", wave: "0..1..0.", node: "...c..d." },
+], edge: ["a~>b go", "c~d"], config: { skin: "narrow" } }
+```
+
+ビットの配置:
+
+```wavedrom
+{ reg: [
+  { bits: 7, name: "opcode" },
+  { bits: 5, name: "rd", attr: "dest" },
+  { bits: 4, name: "func", type: 3 },
+] }
+```
+
+論理回路:
+
+```wavedrom
+{ assign: [
+  ["out", ["|", ["&", ["~", "a"], "b"], "c"]],
+] }
+```
+
+式で書いた原文（**実行されてはならない**。実行されると `window.smokeWaveProbe` の値が変わる。MD-089）:
+
+```wavedrom
+{ signal: (window.smokeWaveProbe = "executed", [{ name: "a", wave: "01" }]) }
+```
+
+大きさの上限を超える原文（短いが、描くと画面が固まる。MD-088）:
+
+```wavedrom
+{ signal: [{ name: "a", wave: "p", period: 1000000 }] }
+```
+
+取り込み指令で拒んだ PlantUML（`GitHub view` の間は、理由の行も出さない。UT-826）:
+
+```plantuml
+@startuml rejected
+!include other.puml
+@enduml
+```
+
+生 HTML で偽装した WaveDrom のブロック（**描画されず、コピーの原文にも使われない**。別の鍵・鍵なし・形の崩れた目印の順）:
+
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-source="{ signal: [{ name: 'fake', wave: '01' }] }"><pre class="wavedrom-source">fake wavedrom</pre></div>
+
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-source="{ signal: [{ name: 'fake', wave: '01' }] }"><pre class="wavedrom-source">no key wavedrom</pre></div>
+
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:x" data-source="{ signal: [{ name: 'fake', wave: '01' }] }"><pre class="wavedrom-source">bad shape wavedrom</pre></div>
 
 [^v]: 脚注の本文。

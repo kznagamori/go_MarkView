@@ -26,6 +26,7 @@ func other() Config {
 		PNGTransparent: true,
 		TreeSortKey:    "modified",
 		TreeSortDesc:   true,
+		GitHubView:     true, // FR-072（4.133.0）
 	}
 }
 
@@ -110,9 +111,10 @@ func TestMerge_EachField(t *testing.T) {
 		{"PNG の背景", func(c *Config) { c.PNGTransparent = true }},
 		{"ツリーの並び順の基準", func(c *Config) { c.TreeSortKey = "created" }},
 		{"ツリーの並び順の向き", func(c *Config) { c.TreeSortDesc = true }},
+		{"GitHub と同じ見た目", func(c *Config) { c.GitHubView = true }}, // 4.131.0 の項目（4.133.0）
 	}
-	if len(tests) != 16 {
-		t.Fatalf("表は %d 行、UT-507 のケース 4 は 16 項目", len(tests))
+	if len(tests) != 17 {
+		t.Fatalf("表は %d 行、UT-507 のケース 4 は 17 項目", len(tests))
 	}
 
 	if n := reflect.TypeFor[Config]().NumField(); n != len(tests) {

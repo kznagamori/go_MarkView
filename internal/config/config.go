@@ -71,6 +71,11 @@ type Config struct {
 	LineNumbers bool   `json:"lineNumbers"` // 既定 false
 	FrontMatter string `json:"frontMatter"` // "hidden" | "table" | "source"。既定 "hidden"
 
+	// GitHub と同じ見た目（FR-072。IMP-150。4.131.0）。FrontMatter は、この値で変えない。
+	// `v1.2.0-rc.5` までの設定ファイルには無く、既定値で始まる。真偽値なので Normalize の対象にしない
+	// （IMP-151, IMP-153）。TODO(v1.2.0): UpdateConfig（IMP-303）がまだ受け取らない
+	GitHubView bool `json:"gitHubView"` // 既定 false
+
 	// 図の PNG 保存（FR-123。4.116.0）。色（Light / Dark）・保存した場所・ファイル名は持たない
 	// （UI-111, NFR-042）
 	PNGScale       int  `json:"pngScale"`       // 1〜4。既定 2

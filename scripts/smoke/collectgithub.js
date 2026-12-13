@@ -1,0 +1,150 @@
+// collectgithub.js — 描画スモークテストのページ側で、GitHub view の切り替えの事実を集める
+// （BR-054, E2E-109 の 15, UT-826。FR-072, MD-003, MD-090, NFR-013, IMP-230, IMP-269, DSP-024。4.133.0）。
+//
+// **ここでも判定しない。** 本番の githubview.js（initGitHubView / toggleGitHubView）と lazy.js（drawDiagrams）を呼び、
+// 入れる・切るを 2 回ずつ行った 4 つの時点の見え方を返す。**入れた状態から始める**——描かない図のために資産を読んで
+// いないことは、図を一度も描いていないページでしか確かめられない。
+
+import { collectMermaid } from "./_smoke_collect.js";
+
+const message = (error) => (error && error.message ? error.message : String(error));
+
+// 描画が落ち着くのを待つ上限。PlantUML と WaveDrom の資産の読み込みと、4 枚ほどの図を描く時間に余裕を取る。
+// **部の打ち切り（60 秒）より短くする**——超えたら、そのときの見え方を集めて返す（何が終わらなかったかが分かる）。
+const SETTLE_LIMIT_MS = 12000;
+const SETTLE_STEP_MS = 100;
+const SETTLE_STEPS = 3; // 続けてこの回数そろえば、落ち着いたとみなす
+
+export async function collectGitHub({ lazy, refs, state, tablesort }, root, blocks, report) {
+  let view = null;
+  try {
+    view = await import("./js/githubview.js");
+  } catch (error) {
+    report.github.error = message(error);
+    return;
+  }
+
+  if (typeof view.initGitHubView !== "function" || typeof view.toggleGitHubView !== "function") {
+    report.github.error = "githubview.js に initGitHubView / toggleGitHubView がない（IMP-269 が未実装）";
+    return;
+  }
+
+  report.github.imported = true;
+
+  // 並べ替えのボタン（renderDocument の手順 6c）。切り替えが隠す・外す対象である（FR-130, DSP-024）。
+  if (tablesort && typeof tablesort.initTableSort === "function" && typeof tablesort.attachSortButtons === "function") {
+    tablesort.initTableSort({ closeSearch() {} });
+    tablesort.attachSortButtons(root);
+  }
+
+  // **入れた状態で始める**（起動時に保存値を写した形。IMP-211）。渡すのは IMP-269 の deps の、何もしない代役である。
+  state.gitHubView = true;
+  view.initGitHubView({
+    closeSearch() {},
+    closePngPanel() {},
+    isPngSaving: () => false,
+    refuseIfEditing: () => false,
+    updateFormatButtons() {},
+    focusViewer() {},
+  });
+
+  // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
+  await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
+  report.github.stages.push(await collectStage(refs, state, root, blocks));
+
+  // 切る → 入れる → 切る。**入り口はボタンと Ctrl+Shift+G が呼ぶものと同じ関数である。** 描き直しは待たずに始まるので、
+  // 見え方が落ち着くのを待ってから集める。
+  for (let turn = 0; turn < 3; turn += 1) {
+    view.toggleGitHubView();
+    report.github.stages.push(await collectStage(refs, state, root, blocks));
+  }
+}
+
+async function collectStage(refs, state, root, blocks) {
+  const settled = await settle(refs, state, root);
+  const mermaid = { mermaid: [] };
+  collectMermaid(root, blocks, mermaid);
+
+  return {
+    on: state.gitHubView === true,
+    settled,
+    blocks: collectSources(root, blocks),
+    math: collectMathSides(root),
+    mermaid: mermaid.mermaid,
+    resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+  };
+}
+
+// settle は図の描画が落ち着くのを待つ。固定の時間では待たない（UT-037 と同じ理由）。
+//
+// 落ち着いたとは、描き直しの印（is-redrawing）と描きかけの器（data-pending）が無く、鍵の合う Mermaid がすべて図か
+// 理由を持ち、切っている間は PlantUML と WaveDrom もすべて図か理由を持つことをいう。**鍵の合わないブロックは待たない**
+// （描かれないのが正しい）。
+async function settle(refs, state, root) {
+  const limit = performance.now() + SETTLE_LIMIT_MS;
+  let steps = 0;
+
+  while (performance.now() < limit) {
+    steps = isSettled(refs, state, root) ? steps + 1 : 0;
+    if (steps >= SETTLE_STEPS) return true;
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_STEP_MS));
+  }
+  return false;
+}
+
+function isSettled(refs, state, root) {
+  if (root.querySelector(".is-redrawing, [data-pending]")) return false;
+
+  const done = (kind) =>
+    [...root.querySelectorAll(`.code-block[data-${kind}]`)]
+      .filter((block) => refs.isOwnRef(block, kind))
+      .every((block) => block.querySelector(`.${kind}-rendered svg, .${kind}-rendered img, .${kind}-error`) !== null);
+
+  return done("mermaid") && (state.gitHubView || (done("plantuml") && done("wavedrom")));
+}
+
+// isShown は要素が見えているかを、計算後の大きさで返す（hidden・display: none・大きさ 0 を区別しない）。
+function isShown(element) {
+  if (!element) return false;
+  const box = element.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+const countShown = (block, selector) => [...block.querySelectorAll(selector)].filter(isShown).length;
+
+// collectSources は PlantUML と WaveDrom のブロックごとに、見えている原文と図の器の数と、理由の行が見えているかを返す。
+//
+// **Go 側が拒んだ PlantUML（data-puml-error）も含める**——data-plantuml を持たないが、理由の行は GitHub view の間は
+// 出さない（IMP-230, IMP-269）。
+function collectSources(root, blocks) {
+  return [
+    ...root.querySelectorAll(
+      ".code-block[data-plantuml], .code-block[data-puml-error], .code-block[data-wavedrom]",
+    ),
+  ].map((block) => {
+    const kind = block.hasAttribute("data-wavedrom") ? "wavedrom" : "plantuml";
+    return {
+      block: blocks.indexOf(block),
+      kind,
+      sources: countShown(block, `pre.${kind}-source`),
+      figures: countShown(block, `.${kind}-rendered`),
+      reason: countShown(block, `.${kind}-error`) > 0,
+    };
+  });
+}
+
+// collectMathSides は数式ごとに、MathML の側と HTML の側の計算後の大きさを返す（DSP-024, DSP-271）。
+function collectMathSides(root) {
+  const size = (element) => (element ? element.getBoundingClientRect() : { width: 0, height: 0 });
+
+  return [...root.querySelectorAll(".math-inline, .math-block")].map((element) => {
+    const mathml = size(element.querySelector(".katex-mathml"));
+    const html = size(element.querySelector(".katex-html"));
+    return {
+      mathmlWidth: mathml.width,
+      mathmlHeight: mathml.height,
+      htmlWidth: html.width,
+      htmlHeight: html.height,
+    };
+  });
+}

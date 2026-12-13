@@ -320,7 +320,7 @@ func TestLoad_Errors(t *testing.T) {
 
 	writeFile(t, dir, "a.txt", "x")
 	writeFile(t, dir, "a.iuml", "x")
-	for _, name := range []string{"docs", "x.md", "x.puml", "x.mmd", "x.png"} {
+	for _, name := range []string{"docs", "x.md", "x.puml", "x.mmd", "x.wavedrom", "x.png"} {
 		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -350,6 +350,7 @@ func TestLoad_Errors(t *testing.T) {
 		{"5 x.mdのディレクトリ", filepath.Join(dir, "x.md"), ErrNotSupported},
 		{"5 x.pumlのディレクトリ", filepath.Join(dir, "x.puml"), ErrNotSupported},
 		{"5 x.mmdのディレクトリ", filepath.Join(dir, "x.mmd"), ErrNotSupported},
+		{"5 x.wavedromのディレクトリ", filepath.Join(dir, "x.wavedrom"), ErrNotSupported}, // FR-151（4.133.0）
 
 		// UT-106 ケース 6: 画像も 5 と同じ（4.77.0 までは ErrNotFound としていた）
 		{"6 x.pngのディレクトリ", filepath.Join(dir, "x.png"), ErrNotSupported},

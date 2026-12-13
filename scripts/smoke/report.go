@@ -15,6 +15,7 @@ type report struct {
 	ElapsedMS        int            `json:"elapsedMs"`
 	UserAgent        string         `json:"userAgent"`
 	Fatal            string         `json:"fatal"`
+	LoadError        string         `json:"loadError"` // 本番の lazy.js を読めなかった理由（judge。UT-819 のケース 19）
 
 	// v1.1.0 で足した検査（BR-054, E2E-109 の 8〜10）。
 	IDs  idReport   `json:"ids"`
@@ -23,6 +24,14 @@ type report struct {
 
 	// v1.2.0 で足した検査（BR-054, E2E-109 の 12。UT-817）。
 	Visible visibleReport `json:"visible"`
+
+	// 4.133.0 の検査（E2E-109 の 14〜18。UT-825〜UT-829）。**部ごとに、集めるものだけが入る**（passes.go）。
+	Wave       waveReport      `json:"wave"`       // assets 部
+	WaveLimits waveLimitReport `json:"waveLimits"` // assets 部
+	Overflow   overflowReport  `json:"overflow"`   // assets 部
+	GitHub     githubReport    `json:"github"`     // github 部
+	Engine     engineReport    `json:"engine"`     // engine 部
+	Speed      speedReport     `json:"speed"`      // headings 部
 }
 
 // imageReport は読み込みに失敗した画像の扱い（IMP-226, DSP-123）。
@@ -39,6 +48,7 @@ type imageInfo struct {
 	ClassName    string `json:"className"`
 	Complete     bool   `json:"complete"`
 	NaturalWidth int    `json:"naturalWidth"`
+	InDiagram    bool   `json:"inDiagram"` // 図の器（.wavedrom-rendered）の中か（IMP-228。UT-811 のケース 14）
 }
 
 type brokenInfo struct {

@@ -232,3 +232,21 @@ func TestCheckMath(t *testing.T) {
 		wantFailures(t, checkMath(mathHTML(3, 2), report{Math: mathResult{Total: 5, KaTeX: 5}}), 0, "")
 	})
 }
+
+// TestJudge_LoadError は、本番の lazy.js を読めなかったときに、それだけを 1 件で報告することを検証する（UT-819 の
+// ケース 19。4.135.0）。**どの部でも同じである**——描く前に止まっており、残りの検査を並べると原因が埋もれる。
+func TestJudge_LoadError(t *testing.T) {
+	got := report{LoadError: "Unexpected token '}'"}
+
+	for _, p := range smokePasses("smoke.md", "plantuml-limits.md", "png.md") {
+		t.Run(p.mode, func(t *testing.T) {
+			wantFailures(t, judge(p, renderer.Result{}, goVisible{}, got), 1, "lazy.js を読めない")
+		})
+	}
+
+	// 読めていれば、部の判定がそのまま動く（常に 0 件を返していない）。
+	t.Run("読めているとき", func(t *testing.T) {
+		p := pass{check: func(renderer.Result, goVisible, report) []string { return []string{"部の判定"} }}
+		wantFailures(t, judge(p, renderer.Result{}, goVisible{}, report{}), 1, "部の判定")
+	})
+}

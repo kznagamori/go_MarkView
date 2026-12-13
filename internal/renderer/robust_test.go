@@ -176,9 +176,9 @@ func TestRecoverRender_NoPanic(t *testing.T) {
 }
 
 // TestRender_LazyLoadFlags は遅延ロードのフラグの組み合わせを検証する
-// （UT-212。根拠: AR-021, NFR-013 / IMP-113, IMP-115）。
+// （UT-212。根拠: AR-021, NFR-013, MD-061, MD-082, MD-085, MD-090 / IMP-113, IMP-115, IMP-119。WaveDrom は 4.133.0）。
 //
-// **誤って true になると遅延ロードの効果が失われる。** ケース 1 と 5 が要。
+// **誤って true になると遅延ロードの効果が失われる。** ケース 1・6〜8・10・11 が要。
 func TestRender_LazyLoadFlags(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -186,33 +186,44 @@ func TestRender_LazyLoadFlags(t *testing.T) {
 		wantMermaid  bool
 		wantKaTeX    bool
 		wantPlantUML bool
+		wantWaveDrom bool
 	}{
-		// UT-212 ケース 1・6・7・8: 立ってはいけない場合
-		{"プレーンな Markdown", "# H\n\npara と `code`", false, false, false},
-		{"コードブロック内の mermaid という文字列", "```go\nmermaid := 1\n```", false, false, false},
-		{"コードブロック内の plantuml という文字列", "```go\nplantuml := 1\n```", false, false, false},
-		{"本文中の mermaid という語", "mermaid と katex の話", false, false, false},
-		{"本文中の plantuml という語", "plantuml と puml の話", false, false, false},
-		{"通貨表記", "$100 と $200", false, false, false},
+		// UT-212 ケース 1・6・7・8・10・11: 立ってはいけない場合
+		{"プレーンな Markdown", "# H\n\npara と `code`", false, false, false, false},
+		{"コードブロック内の mermaid という文字列", "```go\nmermaid := 1\n```", false, false, false, false},
+		{"コードブロック内の plantuml という文字列", "```go\nplantuml := 1\n```", false, false, false, false},
+		{"本文中の mermaid という語", "mermaid と katex の話", false, false, false, false},
+		{"本文中の plantuml という語", "plantuml と puml の話", false, false, false, false},
+		{"通貨表記", "$100 と $200", false, false, false, false},
+		// UT-212 ケース 10: 言語指定が wavedrom でなければ対象外（別名の wavejson も。MD-088）
+		{"コードブロック内の wavedrom という文字列", "```go\nwavedrom := 1\n```", false, false, false, false},
+		{"wavejson のブロックだけ", "```wavejson\n{ signal: [] }\n```", false, false, false, false},
 		// UT-212 ケース 8: 生 HTML で書いた図のブロックを数えない（NFR-013, BUG-014）
 		{
 			"生 HTML で書いた PlantUML のブロック",
 			`<div class="code-block" data-plantuml="1" data-source="@startuml&#10;a -> b&#10;@enduml"><pre class="plantuml-source"></pre></div>`,
-			false, false, false,
+			false, false, false, false,
+		},
+		// UT-212 ケース 11: ケース 8 と同じ（4.133.0）
+		{
+			"生 HTML で書いた WaveDrom のブロック",
+			`<div class="code-block" data-wavedrom="1" data-source="{ signal: [] }"><pre class="wavedrom-source"></pre></div>`,
+			false, false, false, false,
 		},
 
-		// UT-212 ケース 2〜5
-		{"Mermaid のみ", "```mermaid\ngraph TD\n```", true, false, false},
-		{"数式のみ", "$a+b$", false, true, false},
-		{"ブロック数式のみ", "$$a+b$$", false, true, false},
-		{"math コードブロックのみ", "```math\na+b\n```", false, true, false},
-		{"PlantUML のみ", "```plantuml\n@startuml\n@enduml\n```", false, false, true},
-		{"puml のみ", "```puml\n@startuml\n@enduml\n```", false, false, true},
-		{"Mermaid と数式", "```mermaid\ngraph TD\n```\n\n$a+b$", true, true, false},
+		// UT-212 ケース 2〜5・9
+		{"Mermaid のみ", "```mermaid\ngraph TD\n```", true, false, false, false},
+		{"数式のみ", "$a+b$", false, true, false, false},
+		{"ブロック数式のみ", "$$a+b$$", false, true, false, false},
+		{"math コードブロックのみ", "```math\na+b\n```", false, true, false, false},
+		{"PlantUML のみ", "```plantuml\n@startuml\n@enduml\n```", false, false, true, false},
+		{"puml のみ", "```puml\n@startuml\n@enduml\n```", false, false, true, false},
+		{"WaveDrom のみ", "```wavedrom\n{ signal: [] }\n```", false, false, false, true},
+		{"Mermaid と数式", "```mermaid\ngraph TD\n```\n\n$a+b$", true, true, false, false},
 		{
-			"3 つとも",
-			"```mermaid\ngraph TD\n```\n\n$a+b$\n\n```plantuml\n@startuml\n@enduml\n```",
-			true, true, true,
+			"4 つとも",
+			"```mermaid\ngraph TD\n```\n\n$a+b$\n\n```plantuml\n@startuml\n@enduml\n```\n\n```wavedrom\n{ signal: [] }\n```",
+			true, true, true, true,
 		},
 	}
 
@@ -230,6 +241,9 @@ func TestRender_LazyLoadFlags(t *testing.T) {
 			}
 			if res.NeedsPlantUML != tt.wantPlantUML {
 				t.Errorf("NeedsPlantUML = %v, want %v", res.NeedsPlantUML, tt.wantPlantUML)
+			}
+			if res.NeedsWaveDrom != tt.wantWaveDrom {
+				t.Errorf("NeedsWaveDrom = %v, want %v", res.NeedsWaveDrom, tt.wantWaveDrom)
 			}
 		})
 	}

@@ -37,6 +37,7 @@ type Result struct {
 	HTML          string
 	Headings      []Heading
 	NeedsMermaid  bool
+	NeedsWaveDrom bool // AR-021, MD-090（4.131.0）。TODO(v1.2.0): まだ誰も立てない（IMP-115, IMP-127）
 	NeedsKaTeX    bool
 	NeedsPlantUML bool // AR-021, MD-085。IMP-119 が立てる
 	// NoDiagrams は、図のファイルで図が 1 つも無いことを示す（IMP-126, IMP-127。FR-025, FR-026）。

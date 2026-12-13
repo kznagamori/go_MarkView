@@ -65,14 +65,14 @@ func TestCheckRefMatching_Marks(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Lines = r.Lines[:len(r.Lines)-1]
 			},
-			want: []string{"行の目印（data-line を持つ要素）が 134 個（一覧は 135 個"},
+			want: []string{"行の目印（data-line を持つ要素）が 154 個（一覧は 155 個"},
 		},
 		{
 			name: "9 行の目印が 1 つも無ければ落ちる（v1.2.0-rc.4 までの実装）",
 			mutate: func(t *testing.T, r *refReport) {
 				r.Lines = nil
 			},
-			want: []string{"行の目印（data-line を持つ要素）が 0 個（一覧は 135 個"},
+			want: []string{"行の目印（data-line を持つ要素）が 0 個（一覧は 155 個"},
 		},
 		{
 			name: "9 行の目印の一覧に raw-wrong-key が無ければ落ちる",
@@ -269,13 +269,31 @@ func TestSmokeMarksLayout(t *testing.T) {
 	}{
 		{"表", smokeRefLayout.Tables, 8},
 		{"セル", smokeRefLayout.Cells, 31},
-		{"修飾できるブロック", smokeRefLayout.Texts, 96},
-		{"行の目印", smokeRefLayout.Lines, 135},
+		{"修飾できるブロック", smokeRefLayout.Texts, 106},
+		{"行の目印", smokeRefLayout.Lines, 155},
 		{"Front Matter の器", smokeRefLayout.FrontMatters, 4},
 	} {
 		if len(tt.origins) != tt.want {
 			t.Errorf("%sの一覧が %d 個（%d 個を期待）", tt.name, len(tt.origins), tt.want)
 		}
+	}
+
+	// WaveDrom の GFM のブロックは 6 つで、描けないことが決まっているものはそのうち 2 つ（UT-815 のケース 33。4.133.0）。
+	// **描けない印を付けすぎると、描けなくなったことを見逃す。**
+	waves, undrawable := 0, 0
+
+	for _, spec := range smokeRefLayout.Blocks {
+		if spec.Origin == originGFM && spec.Kind == blockWaveDrom {
+			waves++
+
+			if spec.Undrawable {
+				undrawable++
+			}
+		}
+	}
+
+	if waves != 6 || undrawable != 2 {
+		t.Errorf("GFM の WaveDrom のブロックが %d 個（うち描けないもの %d 個）。6 個と 2 個を期待", waves, undrawable)
 	}
 
 	// Go の器は 1 つだけで、本文の先頭にある（ownFrontMatter の本文の判定の前提）。

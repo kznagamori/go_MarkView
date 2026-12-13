@@ -196,6 +196,23 @@ func TestRender_RefMarkers_Absent(t *testing.T) {
 		wantNoAttr(t, "生 HTML の図のブロック", blocks[0], "data-ref", res.HTML)
 		wantAttr(t, "GFM の PlantUML のブロック", blocks[1], "data-ref", ref("plantuml:0"), res.HTML)
 	})
+
+	// ケース 19 の WaveDrom（FR-150。4.133.0）。
+	t.Run("ケース19_生HTMLのWaveDromのブロックに無く番号にも入らない", func(t *testing.T) {
+		const src = "<div class=\"code-block\" data-wavedrom=\"1\" data-source=\"{ signal: [] }\">\n" +
+			"<pre class=\"wavedrom-source\">raw</pre>\n" +
+			"</div>\n\n" +
+			"```wavedrom\n{ signal: [] }\n```"
+		res, els := renderWithKey(t, src, testRefKey)
+
+		blocks := withClass(byTag(els, "div"), "code-block")
+		wantCount(t, "div.code-block", blocks, 2, res.HTML)
+		if _, ok := blocks[0].Attr("data-lang"); ok {
+			t.Fatalf("1 つ目の div.code-block が生 HTML のものではない\n出力: %s", res.HTML)
+		}
+		wantNoAttr(t, "生 HTML の図のブロック", blocks[0], "data-ref", res.HTML)
+		wantAttr(t, "GFM の WaveDrom のブロック", blocks[1], "data-ref", ref("wavedrom:0"), res.HTML)
+	})
 }
 
 // TestRender_RefMarkers_Present は、GFM の要素に文書の出現順の目印が付くことを

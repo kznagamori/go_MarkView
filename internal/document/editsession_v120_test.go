@@ -10,8 +10,8 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// codeDoc は UT-115 のケース 21・22・24 で使う、コードブロックと図を含む Markdown。
-const codeDoc = "```go\nx\n```\n\n```mermaid\ngraph TD\n```\n\n```plantuml\n@startuml\nA -> B\n@enduml\n```\n\n段落\n\n- [ ] a\n\n| h1 | h2 |\n| --- | --- |\n| 1 | 2 |\n"
+// codeDoc は UT-115 のケース 21・22・24 で使う、コードブロックと図を含む Markdown（WaveDrom は 4.133.0）。
+const codeDoc = "```go\nx\n```\n\n```mermaid\ngraph TD\n```\n\n```plantuml\n@startuml\nA -> B\n@enduml\n```\n\n```wavedrom\n{ signal: [] }\n```\n\n段落\n\n- [ ] a\n\n| h1 | h2 |\n| --- | --- |\n| 1 | 2 |\n"
 
 // startedFile は name のファイルを content で作って読み、編集モードを始めたセッションを返す。
 func startedFile(t *testing.T, r *renderer.Renderer, name, content string, opts LoadOptions) (*EditSession, *Document, string) {
@@ -53,7 +53,7 @@ func planCommit(t *testing.T, s *EditSession, r *renderer.Renderer, path string,
 }
 
 // TestEditSession_StartKinds は開けるファイルの種類ごとの開始の可否を検証する
-// （UT-114 のケース 21。根拠: FR-027, FR-140, FR-145 / IMP-100, IMP-109）。
+// （UT-114 のケース 21。根拠: FR-027, FR-140, FR-145, FR-151 / IMP-100, IMP-109）。
 func TestEditSession_StartKinds(t *testing.T) {
 	r := renderer.New()
 	dir := t.TempDir()
@@ -70,10 +70,11 @@ func TestEditSession_StartKinds(t *testing.T) {
 		}
 	})
 
-	// PlantUML ファイル・Mermaid ファイルは始められる（図の書き換え。FR-145）。
+	// PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル（4.133.0）は始められる（図の書き換え。FR-145）。
 	for _, f := range []struct{ name, content string }{
 		{"a.puml", "@startuml\nA -> B\n@enduml\n"},
 		{"a.mmd", "graph TD\nA-->B\n"},
+		{"a.wavedrom", "{ signal: [] }\n"},
 	} {
 		t.Run("21 "+f.name, func(t *testing.T) {
 			doc, err := Load(r, writeFile(t, dir, f.name, f.content), LoadOptions{})
@@ -89,7 +90,7 @@ func TestEditSession_StartKinds(t *testing.T) {
 }
 
 // TestEditSession_CheckV120 は v1.2.0 の指示と目印の種類の対応を検証する
-// （UT-115 のケース 21〜25。根拠: FR-145, FR-146, NFR-030 / IMP-109 の 2）。
+// （UT-115 のケース 21〜25。根拠: FR-145, FR-146, FR-150, FR-151, NFR-030 / IMP-109 の 2）。
 func TestEditSession_CheckV120(t *testing.T) {
 	r := renderer.New()
 
@@ -139,21 +140,24 @@ func TestEditSession_CheckV120(t *testing.T) {
 			}
 		}
 	})
-	t.Run("25 Kindが図のファイル", func(t *testing.T) {
-		s, md, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{TextRefs: true})
-		// Load した PlantUML ファイルは TextRefs が常に偽であり、Kind の確かめを見分けられない
-		// ため、Document を直接組み立てる（4.78.0）。
-		doc := &Document{Path: md.Path, Kind: mdfile.KindPlantUML, TextRefs: true, RefKey: md.RefKey, Digest: md.Digest}
-		op := Op{Kind: OpFormat, Ref: doc.RefKey + ":text:0", Format: FormatOp{Start: 0, End: 1, Visible: "段落", Style: FormatStyle{Strike: true}}}
-		if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
-			t.Errorf("Check のエラー = %v, want ErrStale", err)
-		}
-	})
+	// WaveDrom ファイルも同じ（4.133.0）。
+	for _, kind := range []mdfile.Kind{mdfile.KindPlantUML, mdfile.KindWaveDrom} {
+		t.Run("25 Kindが"+string(kind), func(t *testing.T) {
+			s, md, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{TextRefs: true})
+			// Load した図のファイルは TextRefs が常に偽であり、Kind の確かめを見分けられない
+			// ため、Document を直接組み立てる（4.78.0）。
+			doc := &Document{Path: md.Path, Kind: kind, TextRefs: true, RefKey: md.RefKey, Digest: md.Digest}
+			op := Op{Kind: OpFormat, Ref: doc.RefKey + ":text:0", Format: FormatOp{Start: 0, End: 1, Visible: "段落", Style: FormatStyle{Strike: true}}}
+			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+				t.Errorf("Check のエラー = %v, want ErrStale", err)
+			}
+		})
+	}
 
-	// ケース 21: OpCode に鍵の合う code: / mermaid: / plantuml: の目印。
+	// ケース 21: OpCode に鍵の合う code: / mermaid: / plantuml: / wavedrom:（4.133.0）の目印。
 	t.Run("21 OpCodeの目印", func(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{})
-		for _, ref := range []string{":code:0", ":mermaid:0", ":plantuml:0"} {
+		for _, ref := range []string{":code:0", ":mermaid:0", ":plantuml:0", ":wavedrom:0"} {
 			if err := s.Check(doc, true, Op{Kind: OpCode, Ref: doc.RefKey + ref, Text: "y"}); err != nil {
 				t.Errorf("Check(%s) のエラー = %v, want nil", ref, err)
 			}
@@ -173,7 +177,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 }
 
 // TestEditSession_PlanV120 は v1.2.0 の書き込みの判断を検証する
-// （UT-115 のケース 26〜31。根拠: FR-143, FR-144, FR-145, FR-146, FR-110 / IMP-109 の 5）。
+// （UT-115 のケース 26〜31。根拠: FR-143, FR-144, FR-145, FR-146, FR-151, FR-110 / IMP-109 の 5）。
 //
 // **ケース 26 と 27 は対で意味を持つ**——26 だけなら「どれも写さない」実装が、27 だけなら
 // 「どれも ErrStale に写す」実装が通る（4.77.0）。黙って戻すと、確定した入力が通知も無く消える。
@@ -239,6 +243,12 @@ func TestEditSession_PlanV120(t *testing.T) {
 	t.Run("28 PlantUMLファイルにmermaidの目印", func(t *testing.T) {
 		s, doc, p := startedFile(t, r, "a.puml", "@startuml\nA -> B\n@enduml\n", LoadOptions{})
 		if _, _, _, err := plan(t, s, p, mdfile.KindPlantUML, Op{Kind: OpCode, Ref: doc.RefKey + ":mermaid:0", Text: "graph TD"}); !errors.Is(err, ErrStale) {
+			t.Errorf("Plan のエラー = %v, want ErrStale", err)
+		}
+	})
+	t.Run("28 WaveDromファイルにmermaidの目印", func(t *testing.T) { // FR-151（4.133.0）
+		s, doc, p := startedFile(t, r, "a.wavedrom", "{ signal: [] }\n", LoadOptions{})
+		if _, _, _, err := plan(t, s, p, mdfile.KindWaveDrom, Op{Kind: OpCode, Ref: doc.RefKey + ":mermaid:0", Text: "graph TD"}); !errors.Is(err, ErrStale) {
 			t.Errorf("Plan のエラー = %v, want ErrStale", err)
 		}
 	})

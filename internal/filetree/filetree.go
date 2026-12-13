@@ -19,6 +19,22 @@ const MaxEntriesPerDir = 1000
 // ErrOutsideRoot は対象がツリールートの外にあることを示す（IMP-131）。
 var ErrOutsideRoot = errors.New("target is outside the tree root")
 
+// ErrNotDir は、ツリールートにしようとしたものがディレクトリでないことを示す（IMP-131, FR-039。4.131.0）。
+var ErrNotDir = errors.New("not a directory")
+
+// errNotImplemented は 4.131.0 のスタブが返すエラー。実装で消す。
+var errNotImplemented = errors.New("not implemented (v1.2.0)")
+
+// CanRead は dir をツリールートにできるかを確かめる（FR-039。IMP-131。4.131.0）。
+// ディレクトリであり、開いて項目を 1 件読めれば nil（空のディレクトリも nil）。全部は読まない。
+// 無ければ fs.ErrNotExist、権限が無ければ fs.ErrPermission をラップして返し、ディレクトリでなければ ErrNotDir を返す。
+// ほかの失敗（入出力の誤りなど）も、元のエラーをラップして返す。
+//
+// TODO(v1.2.0): 未実装（テストの先行実装で置いたスタブ）。
+func CanRead(dir string) error {
+	return errNotImplemented
+}
+
 // excludedDirs は既定で表示しないディレクトリ（FR-031, IMP-132）。
 var excludedDirs = map[string]bool{
 	"node_modules": true,

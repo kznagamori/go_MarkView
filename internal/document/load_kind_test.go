@@ -116,8 +116,8 @@ func TestLoad_Image(t *testing.T) {
 		if doc.RefKey != "" || doc.Editable() || doc.LineCount != 0 || doc.Size != 10 {
 			t.Errorf("RefKey / Editable / LineCount / Size = %q / %v / %d / %d, want 空 / false / 0 / 10", doc.RefKey, doc.Editable(), doc.LineCount, doc.Size)
 		}
-		if len(doc.Headings) != 0 || doc.NeedsMermaid || doc.NeedsKaTeX || doc.NeedsPlantUML {
-			t.Errorf("Headings / Needs* = %v / %v %v %v, want 空 / すべて false", doc.Headings, doc.NeedsMermaid, doc.NeedsKaTeX, doc.NeedsPlantUML)
+		if len(doc.Headings) != 0 || doc.NeedsMermaid || doc.NeedsKaTeX || doc.NeedsPlantUML || doc.NeedsWaveDrom {
+			t.Errorf("Headings / Needs* = %v / %v %v %v %v, want 空 / すべて false", doc.Headings, doc.NeedsMermaid, doc.NeedsKaTeX, doc.NeedsPlantUML, doc.NeedsWaveDrom)
 		}
 	})
 
@@ -172,8 +172,33 @@ func TestLoad_Image(t *testing.T) {
 	})
 }
 
+// wantOwnRefs は doc.HTML に、doc の鍵の目印（"plantuml:0" など）がどれもあることを確かめる。
+func wantOwnRefs(t *testing.T, doc *Document, refs ...string) {
+	t.Helper()
+
+	for _, ref := range refs {
+		if want := `data-ref="` + doc.RefKey + ":" + ref + `"`; !strings.Contains(doc.HTML, want) {
+			t.Errorf("HTML に %s が無い\nHTML: %s", want, doc.HTML)
+		}
+	}
+}
+
+// hasEncodingWarning は doc.Warnings に WarnInvalidEncoding があるかを返す。
+func hasEncodingWarning(doc *Document) bool {
+	for _, w := range doc.Warnings {
+		if w.Kind == WarnInvalidEncoding {
+			return true
+		}
+	}
+	return false
+}
+
 // TestLoad_Diagrams は図のファイルの読み込みを検証する
-// （UT-117 のケース 11〜14。根拠: FR-025, FR-026, FR-021, FR-140 / IMP-100, IMP-102）。
+// （UT-117 のケース 11〜16。根拠: FR-025, FR-026, FR-151, FR-021, FR-140 / IMP-100, IMP-102）。
+//
+// **ケース 11・13・15 の鍵の照合も、呼び出し側を見る**（4.134.0）。Load が図のファイルの変換へ鍵を渡し
+// 忘れると、画面は鍵の合うブロックだけを描く（IMP-260）ため、図のファイルで図が 1 つも出ない。RefKey が
+// 16 文字であることと、ブロックがあることだけを見ていると、それが緑になる。
 func TestLoad_Diagrams(t *testing.T) {
 	r := renderer.New()
 	dir := t.TempDir()
@@ -194,12 +219,15 @@ func TestLoad_Diagrams(t *testing.T) {
 		if !refKeyPattern.MatchString(doc.RefKey) || !doc.Editable() || doc.NoDiagrams {
 			t.Errorf("RefKey / Editable / NoDiagrams = %q / %v / %v, want 16 進 16 文字 / true / false", doc.RefKey, doc.Editable(), doc.NoDiagrams)
 		}
+		wantOwnRefs(t, doc, "plantuml:0", "plantuml:1") // 4.134.0
 	})
 
-	// ケース 12: 図の無い b.puml / 空白だけの c.mmd は NoDiagrams（renderer の結果を写す）。
+	// ケース 12: 図の無い b.puml / 空白だけの c.mmd / 空白だけの d.wavedrom（4.133.0）は NoDiagrams
+	// （renderer の結果を写す）。
 	for _, f := range []struct{ name, content string }{
 		{"b.puml", "Alice -> Bob\n"},
 		{"c.mmd", " \n\t\n"},
+		{"d.wavedrom", " \n\t\n"},
 	} {
 		t.Run("12 図の無い"+f.name, func(t *testing.T) {
 			doc := mustLoad(t, r, writeFile(t, dir, f.name, f.content), LoadOptions{})
@@ -221,6 +249,7 @@ func TestLoad_Diagrams(t *testing.T) {
 		if len(doc.Headings) != 0 || !doc.Editable() {
 			t.Errorf("Headings / Editable = %v / %v, want 空 / true", doc.Headings, doc.Editable())
 		}
+		wantOwnRefs(t, doc, "mermaid:0") // 4.134.0
 	})
 
 	// ケース 14: 不正なバイト列を含む a.puml は編集できない（Markdown と同じ。FR-021, FR-025）。
@@ -230,11 +259,37 @@ func TestLoad_Diagrams(t *testing.T) {
 		if doc.Editable() {
 			t.Error("Editable が真")
 		}
-		found := false
-		for _, w := range doc.Warnings {
-			found = found || w.Kind == WarnInvalidEncoding
+		if !hasEncodingWarning(doc) {
+			t.Errorf("Warnings = %+v, want WarnInvalidEncoding を含む", doc.Warnings)
 		}
-		if !found {
+	})
+
+	// ケース 15: 図が 1 つの a.wavedrom（FR-151。4.133.0。鍵は 4.134.0）。
+	const bus = `{ signal: [{ name: "a", wave: "01" }] }`
+	t.Run("15 WaveDromファイル", func(t *testing.T) {
+		doc := mustLoad(t, r, writeFile(t, dir, "a.wavedrom", bus), LoadOptions{})
+		if doc.Kind != mdfile.KindWaveDrom {
+			t.Errorf("Kind = %q, want %q", doc.Kind, mdfile.KindWaveDrom)
+		}
+		if n := strings.Count(doc.HTML, `data-wavedrom="1"`); n != 1 {
+			t.Errorf("data-wavedrom のブロックが %d 個, want 1\nHTML: %s", n, doc.HTML)
+		}
+		if len(doc.Headings) != 0 || !doc.NeedsWaveDrom || doc.NeedsMermaid {
+			t.Errorf("Headings / NeedsWaveDrom / NeedsMermaid = %v / %v / %v, want 空 / true / false", doc.Headings, doc.NeedsWaveDrom, doc.NeedsMermaid)
+		}
+		if !refKeyPattern.MatchString(doc.RefKey) || !doc.Editable() || doc.NoDiagrams {
+			t.Errorf("RefKey / Editable / NoDiagrams = %q / %v / %v, want 16 進 16 文字 / true / false", doc.RefKey, doc.Editable(), doc.NoDiagrams)
+		}
+		wantOwnRefs(t, doc, "wavedrom:0")
+	})
+
+	// ケース 16: 不正なバイトを含む WaveDrom ファイルも編集できない（ケース 14 と同じ規則。FR-021。4.133.0）。
+	t.Run("16 不正なバイト列のWaveDrom", func(t *testing.T) {
+		doc := mustLoad(t, r, writeBytes(t, dir, "b.wavedrom", append([]byte(bus), 0xFF)), LoadOptions{})
+		if doc.Editable() {
+			t.Error("Editable が真")
+		}
+		if !hasEncodingWarning(doc) {
 			t.Errorf("Warnings = %+v, want WarnInvalidEncoding を含む", doc.Warnings)
 		}
 	})
@@ -279,6 +334,7 @@ func TestLoad_TextRefs(t *testing.T) {
 	for _, f := range []struct{ name, content string }{
 		{"a.puml", "@startuml\nA -> B\n@enduml\n"},
 		{"a.mmd", "graph TD\nA-->B\n"},
+		{"a.wavedrom", "{ signal: [] }\n"}, // 4.133.0
 	} {
 		t.Run("14 "+f.name, func(t *testing.T) {
 			doc := mustLoad(t, r, writeFile(t, dir, f.name, f.content), LoadOptions{TextRefs: true})

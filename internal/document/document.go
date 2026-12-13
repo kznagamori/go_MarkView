@@ -50,6 +50,7 @@ type Document struct {
 	Headings      []renderer.Heading // アウトライン（FR-040）
 	LineCount     int                // 総行数（UI-060 の表示に使う）
 	NeedsMermaid  bool               // Mermaid の遅延ロード判定（AR-021）
+	NeedsWaveDrom bool               // WaveDrom の遅延ロード判定（AR-021, MD-090。4.131.0）。TODO(v1.2.0): Load がまだ埋めない
 	NeedsKaTeX    bool               // KaTeX の遅延ロード判定（AR-021）
 	NeedsPlantUML bool               // PlantUML の遅延ロード判定（AR-021, MD-085）
 	Warnings      []Warning          // 描画は継続するが利用者に伝える事象

@@ -86,7 +86,47 @@ func printV110(got report) {
 	}
 }
 
-func printResult(got report, failures []string, v110 bool) {
+// printV133 は 4.133.0 で足した検査の事実を短く出す（BR-054 の 14〜18）。**部ごとに、集めたものだけを出す。**
+func printV133(got report, mode string) {
+	switch mode {
+	case modeAssets:
+		fmt.Printf("  wave     imported=%t light=%d dark=%d probe=%q %s\n",
+			got.Wave.Imported, len(got.Wave.Light), len(got.Wave.Dark), got.Wave.Probe, got.Wave.Error)
+
+		for _, block := range gfmWaves(smokeRefLayout, got.Wave.Dark) {
+			fmt.Printf("           dark %-10s img=%d %d×%d text=%s %s\n", waveBlockName(block.Source), block.Images,
+				block.Width, block.Height, block.Colors.Text, block.Error)
+		}
+
+		fmt.Printf("  limits   imported=%t results=%d %s\n",
+			got.WaveLimits.Imported, len(got.WaveLimits.Results), got.WaveLimits.Error)
+		fmt.Printf("  frame    html %d×%d in %d×%d, body %d×%d in %d×%d\n",
+			got.Overflow.HTML.ScrollWidth, got.Overflow.HTML.ScrollHeight, got.Overflow.HTML.ClientWidth,
+			got.Overflow.HTML.ClientHeight, got.Overflow.Body.ScrollWidth, got.Overflow.Body.ScrollHeight,
+			got.Overflow.Body.ClientWidth, got.Overflow.Body.ClientHeight)
+
+	case modeEngine:
+		for i, res := range got.Engine.Results {
+			name := "?"
+			if i < len(engineExamples) {
+				name = engineExamples[i].Name
+			}
+
+			fmt.Printf("  engine   svg=%d syntaxError=%t %s  %s\n",
+				res.SVG, strings.Contains(strings.ReplaceAll(res.Text, " ", " "), engineErrorWord), name, res.Error)
+		}
+
+	case modeGitHub:
+		fmt.Printf("  github   imported=%t stages=%d %s\n", got.GitHub.Imported, len(got.GitHub.Stages), got.GitHub.Error)
+
+	case modeHeadings:
+		fmt.Printf("  speed    headings=%d items=%d current=%d render=%.0f observe=%.0f sync=%.0f ms %s\n",
+			got.Speed.Headings, got.Speed.Items, got.Speed.Current, got.Speed.RenderMS, got.Speed.ObserveMS,
+			got.Speed.SyncMS, got.Speed.Error)
+	}
+}
+
+func printResult(got report, failures []string, mode string) {
 	fmt.Printf("engine  : %s\n", got.UserAgent)
 	fmt.Printf("elapsed : %d ms\n\n", got.ElapsedMS)
 
@@ -111,9 +151,11 @@ func printResult(got report, failures []string, v110 bool) {
 		fmt.Printf("  katex    %d / %d rendered\n", got.Math.KaTeX, got.Math.Total)
 	}
 
-	if v110 {
+	if mode == modeAssets {
 		printV110(got)
 	}
+
+	printV133(got, mode)
 
 	if len(got.Images.Imgs) > 0 || len(got.Images.Broken) > 0 {
 		fmt.Printf("  images   img=%d broken=%d legacy=%d\n", len(got.Images.Imgs), len(got.Images.Broken), got.Images.Legacy)

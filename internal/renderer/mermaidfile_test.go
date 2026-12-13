@@ -44,8 +44,9 @@ func TestRenderMermaidFile(t *testing.T) {
 		wantAttr(t, "図", blocks[0], "data-mermaid", "1", res.HTML)
 		wantAttr(t, "図", blocks[0], "data-ref", ref("mermaid:0"), res.HTML)
 		wantAttr(t, "図", blocks[0], "data-source", src, res.HTML)
-		if !res.NeedsMermaid || res.NoDiagrams || len(res.Headings) != 0 {
-			t.Errorf("NeedsMermaid / NoDiagrams / Headings = %v / %v / %v, want true / false / 空", res.NeedsMermaid, res.NoDiagrams, res.Headings)
+		if !res.NeedsMermaid || res.NeedsWaveDrom || res.NoDiagrams || len(res.Headings) != 0 {
+			t.Errorf("NeedsMermaid / NeedsWaveDrom / NoDiagrams / Headings = %v / %v / %v / %v, want true / false / false / 空",
+				res.NeedsMermaid, res.NeedsWaveDrom, res.NoDiagrams, res.Headings)
 		}
 		if res.Headings == nil {
 			t.Error("Headings が nil。空スライスを返す規約（UT-203 ケース 5）に反する")
@@ -128,7 +129,12 @@ func TestRenderMermaidFile(t *testing.T) {
 	// ケース 8: UT-213 の異常入力で panic しない。
 	for _, tt := range robustInputs() {
 		t.Run("8 "+tt.name, func(t *testing.T) {
-			withinLimit(t, func() { _, _ = New().RenderMermaidFile([]byte(tt.in), opts) })
+			// panic は recover がエラーに変える（IMP-022）ため、エラーが返らないことも見る（4.135.0）。
+			var err error
+			withinLimit(t, func() { _, err = New().RenderMermaidFile([]byte(tt.in), opts) })
+			if err != nil {
+				t.Errorf("RenderMermaidFile がエラーを返した: %v", err)
+			}
 		})
 	}
 }

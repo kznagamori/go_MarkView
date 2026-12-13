@@ -134,7 +134,7 @@ func TestVendors(t *testing.T) {
 }
 
 // TestBundled は Bundled 行に出す資産の絞り込みを検証する
-// （UT-801 ケース 5〜7。根拠: BR-042, UI-100 / IMP-181）。
+// （UT-801 ケース 5〜7・11。根拠: BR-042, UI-100 / IMP-181）。
 //
 // 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）は bundledIn を持ち、
 // Bundled 行には出さない。**記録からは外さない**——ライセンス表示（FR-101）に
@@ -178,6 +178,41 @@ func TestBundled(t *testing.T) {
 			}
 			if got[i].BundledIn != "" {
 				t.Errorf("%d 件目に bundledIn が入っている: %+v", i, got[i])
+			}
+		}
+	})
+
+	// UT-801 ケース 11: WaveDrom と JSON5 も最上位の資産で、Bundled 行に出る。中に含まれるもの（WaveDrom の 4 件と
+	// JSON5 の core-js）は出さないが、記録には残す（BR-042, UI-100。4.133.0）。
+	t.Run("WaveDrom と JSON5 を含む 13 件", func(t *testing.T) {
+		setVendorJSON(t, `[
+			{"name":"Mermaid","version":"12.4.1","spdx":"MIT","license":"mermaid/LICENSE"},
+			{"name":"KaTeX","version":"0.19.1","spdx":"MIT","license":"katex/LICENSE"},
+			{"name":"PlantUML","version":"1.2026.10","spdx":"MIT","license":"plantuml/LICENSE"},
+			{"name":"Viz.js","version":"3.24.0","spdx":"MIT","license":"plantuml/licenses/viz-js-MIT.txt","bundledIn":"PlantUML"},
+			{"name":"Graphviz","version":"","spdx":"EPL-2.0","license":"plantuml/licenses/graphviz-EPL-2.0.txt","bundledIn":"PlantUML"},
+			{"name":"Expat","version":"","spdx":"MIT","license":"plantuml/licenses/expat-MIT.txt","bundledIn":"PlantUML"},
+			{"name":"WaveDrom","version":"3.5.0","spdx":"MIT","license":"wavedrom/LICENSE"},
+			{"name":"onml","version":"","spdx":"MIT","license":"wavedrom/licenses/onml.txt","bundledIn":"WaveDrom"},
+			{"name":"tspan","version":"","spdx":"MIT","license":"wavedrom/licenses/tspan.txt","bundledIn":"WaveDrom"},
+			{"name":"logidrom","version":"","spdx":"MIT","license":"wavedrom/licenses/logidrom.txt","bundledIn":"WaveDrom"},
+			{"name":"bit-field","version":"","spdx":"MIT","license":"wavedrom/licenses/bit-field.txt","bundledIn":"WaveDrom"},
+			{"name":"JSON5","version":"2.2.3","spdx":"MIT","license":"json5/LICENSE.md"},
+			{"name":"core-js","version":"2.6.5","spdx":"MIT","license":"json5/licenses/core-js.txt","bundledIn":"JSON5"}
+		]`)
+
+		if got := Vendors(); len(got) != 13 {
+			t.Errorf("Vendors の件数 = %d, want 13（記録は絞り込まない）", len(got))
+		}
+
+		got := Bundled()
+		want := []string{"Mermaid", "KaTeX", "PlantUML", "WaveDrom", "JSON5"}
+		if len(got) != len(want) {
+			t.Fatalf("Bundled の件数 = %d, want %d（%+v）", len(got), len(want), got)
+		}
+		for i, name := range want {
+			if got[i].Name != name {
+				t.Errorf("%d 件目 = %q, want %q（書かれた順）", i, got[i].Name, name)
 			}
 		}
 	})

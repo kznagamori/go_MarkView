@@ -56,6 +56,15 @@ const goldenRefKey = "0123456789abcdef"
 // （` ```nosuchlanguage `・字下げ形式・先頭の Front Matter は前からある）ため、ゴールデンはテストの先行実装では
 // 更新していない。**実装で差分がこの 3 種類だけであることを読んでから更新する。** showcase.md に行を
 // 足す・消すと、その後ろのすべての data-line の値が変わる（足した行の数だけ一様にずれているかを分けて読む）。
+//
+// **4.130.0〜4.132.0 の実装（`v1.2.0-rc.5` の次の rc）では、既にある入力の出力は変わらない**（UT-214。4.133.0）。
+// 足りなかった見本（空行で分けたタスク・引用の中のコードブロック・生 HTML の <pre> / <dl> / <samp>・途中の行の
+// <sup> と <sub>・表の属性・大文字の align・GitHub が体裁を付けない要素・WaveDrom のブロック 3 つ）は、テストの
+// 先行実装で showcase.md に足し、直す前の実装の出力のまま更新した。**実装で出力が変わるのは 2 種類だけである**:
+// 生 HTML の表の属性（colspan / rowspan / valign / width / align）と <img align="RIGHT"> の align が残ること
+// （MD-072）と、最後の 3 つのコードブロック（code:7〜code:9）が WaveDrom のブロック（data-wavedrom="1"・
+// wavedrom:0〜2・pre.wavedrom-source）になること（IMP-115）。**差分がこれだけであることを読んでから更新する。**
+// 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 
@@ -103,6 +112,9 @@ func TestRender_GoldenExpectations(t *testing.T) {
 	if !res.NeedsPlantUML {
 		t.Error("showcase.md に PlantUML が含まれていない（MD-083）")
 	}
+	if !res.NeedsWaveDrom {
+		t.Error("showcase.md に WaveDrom が含まれていない、または図として扱われていない（MD-088）")
+	}
 	if len(res.Headings) < 10 {
 		t.Errorf("見出しが %d 件しかない（MD-020, FR-040）", len(res.Headings))
 	}
@@ -121,9 +133,12 @@ func TestRender_GoldenExpectations(t *testing.T) {
 		"math-inline", "math-block",
 		"data-mermaid", "mermaid-source",
 		"data-plantuml", "plantuml-source",
+		"data-wavedrom", "wavedrom-source", // FR-150（4.133.0）
 		"code-block", "chroma",
 		"footnote-ref", "footnotes",
 		"<table>", "<del>", "<kbd>", "<details>",
+		"<samp>", "<dl>", "<small>", "<figcaption>",
+		`colspan="2"`, `rowspan="2"`, `valign="top"`, // 生 HTML の表の属性（MD-072。4.133.0）
 		`type="checkbox"`,
 		"/__local/",
 	} {

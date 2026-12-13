@@ -11,13 +11,12 @@
 // **ここでは判定しない。** どの要素が GFM の由来かも、何を処理系の id とみなすかも、
 // Go 側（scripts/smoke の ids.go / tablesort.go / refs.go）が決める。
 //
+// **部（BR-054。passes.go）ごとに 1 ページを開き、Go が渡す mode で分ける**（4.133.0）。どの部も、枠は本番の
+// index.html そのものである（server.go の buildPage）。
+//
 // 結果は DOM へ書かず、Go 側へ POST で返す。描画は非同期であり、
 // ヘッドレスブラウザの --dump-dom は「いつ終わったか」を知らないため、
 // 終わった側から知らせるほうが待ち時間の推測を持ち込まずに済む。
-
-// **名前空間として読む。** 個別の名前で import すると、未実装の関数が 1 つ
-// あるだけでモジュールの読み込みごと失敗し、他の検査まで巻き添えになる。
-import * as lazy from "./js/lazy.js";
 
 // **本番の state.js を使う。** refs.js は state.doc.refKey で鍵を照合する
 // （IMP-260）。同じ URL のモジュールは 1 つしか作られないため、ここで入れた値を
@@ -43,10 +42,26 @@ import {
 // 行番号の目印と Front Matter の器（BR-054, UT-815 のケース 26〜31。4.118.0）。collect.js が 400 行の目安に近いため分けた。
 import { collectMarks } from "./_smoke_marks.js";
 
-// **viewer.js は動的に読む。** 静的 import にすると、モジュールの連結に
+// 4.133.0 の検査（WaveDrom・GitHub view・処理系の動き・画面の枠・速さ。UT-825〜UT-829）。
+import { collectEngine, collectOverflow, collectSpeed } from "./_smoke_misc.js";
+import { collectGitHub } from "./_smoke_github.js";
+import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
+
+// **本番のモジュールは動的に読む。** 静的 import にすると、モジュールの連結に
 // 失敗したときにページごと死に、結果が POST されず「終わらない」形の失敗に
 // なる。ここで捕まえれば、何が読めなかったかを Go 側へ返せる。
 //
+// **lazy.js を読めなければ、どの部も描けない**（puml.js・wave.js・waveskin.js のどれかが壊れても、ここに来る。
+// IMP-230 の再 export）。理由だけを返し、Go 側は 1 件だけ報告する（passes.go の judge。UT-819 のケース 19）。
+// **名前空間として受ける**——個別の名前で読むと、未実装の関数が 1 つあるだけで読み込みごと失敗する。
+let lazy = null;
+let loadError = "";
+try {
+  lazy = await import("./js/lazy.js");
+} catch (error) {
+  loadError = error && error.message ? error.message : String(error);
+}
+
 // **本番の markBrokenImages をそのまま呼ぶ**（IMP-226）。写しを持つと、
 // 実装が変わったときに写しだけが古くなり、検査の意味が失われる。
 let markBrokenImages = null;
@@ -86,37 +101,10 @@ try {
 
 const started = performance.now();
 
-// 描画中に起きた異常を貯める（BR-054 の「JavaScript のエラーが発生しない」）。
-const errors = [];
-const consoleErrors = [];
-
-// **キャプチャフェーズで拾う。** 資産の読み込み失敗（script / link の
-// error）はバブルしないため、これを付けないと取りこぼす。
-window.addEventListener(
-  "error",
-  (event) => {
-    const target = event.target;
-    if (target && target !== window && target.tagName) {
-      errors.push("resource: " + target.tagName + " " + (target.src || target.href || ""));
-      return;
-    }
-    errors.push("error: " + (event.message || String(event.error)));
-  },
-  true,
-);
-
-window.addEventListener("unhandledrejection", (event) => {
-  const reason = event.reason;
-  errors.push("rejection: " + (reason && reason.message ? reason.message : String(reason)));
-});
-
-// Mermaid は解析に失敗しても例外を投げずに console.error へ流すことがある。
-// 握りつぶさず記録する。合否の判断は Go 側で行う。
-const passThrough = console.error.bind(console);
-console.error = (...args) => {
-  consoleErrors.push(args.map(describe).join(" "));
-  passThrough(...args);
-};
+// 描画中に起きた異常（BR-054 の「JavaScript のエラーが発生しない」）。**貯めるのは early.js**——<head> の先頭で
+// 登録しないと、ここに来るまでに起きた読み込みの失敗を取りこぼす。
+const errors = window.smokeErrors;
+const consoleErrors = window.smokeConsole;
 
 main();
 
@@ -127,8 +115,10 @@ async function main() {
   const config = await (await fetch("_config")).json();
 
   // renderDocument（IMP-220）と同じく、描画の前に文書を state へ置く。
-  // 鍵の合う図だけを描く lazy.js（IMP-230）も、この値を読む。
-  state.doc = { refKey: config.refKey };
+  // 鍵の合う図だけを描く lazy.js（IMP-230）も、この値を読む。**種類も置く**——GitHub view が図を描かないのは
+  // Markdown の文書だけである（FR-072, IMP-230）。is-markdown は IMP-220 の手順 1a が付けるクラス（DSP-024）。
+  state.doc = { refKey: config.refKey, kind: "markdown", needsMermaid: true };
+  root.classList.add("is-markdown");
 
   const report = {
     mermaid: [],
@@ -141,6 +131,7 @@ async function main() {
     elapsedMs: 0,
     userAgent: navigator.userAgent,
     fatal: "",
+    loadError,
     ids: { elements: [], headings: [], plantumlDone: false },
     sort: { imported: false, error: tablesortError, results: [] },
     refs: {
@@ -162,7 +153,36 @@ async function main() {
       frontMatterBody: -1,
     },
     visible: { imported: false, error: visibleError, blocks: [] },
+    // 4.133.0 の検査。部ごとに、集めるものだけが入る。
+    wave: { imported: false, error: "", probeBefore: probeIsClean(), probe: "", light: [], dark: [] },
+    waveLimits: { imported: false, error: "", results: [] },
+    overflow: { drawn: false, html: {}, body: {} },
+    github: { imported: false, error: "", stages: [] },
+    engine: { imported: false, results: [] },
+    speed: { imported: false, error: "", headings: 0, items: 0, current: 0, renderMs: 0, observeMs: 0, syncMs: 0 },
   };
+
+  try {
+    if (!lazy) report.loadError = loadError;
+    else if (config.mode === "engine") await collectEngine(lazy, root, report);
+    else if (config.mode === "github") await collectGitHub({ lazy, refs, state, tablesort }, root, diagramBlocks(root), report);
+    else if (config.mode === "headings") await collectSpeed(root, config.headings || [], report);
+    else await drawDocument(root, config, report);
+  } catch (error) {
+    report.fatal = error && error.message ? error.message : String(error);
+  }
+
+  report.elapsedMs = Math.round(performance.now() - started);
+
+  await fetch("_result", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(report),
+  });
+}
+
+// drawDocument は文書を既定の表示で描き、事実を集める（assets 部と limits 部）。
+async function drawDocument(root, config, report) {
 
   // KaTeX は描画すると要素の中身を置き換えるため、原文を先に控える。
   const mathSources = [...root.querySelectorAll(".math-inline, .math-block")].map(
@@ -192,6 +212,14 @@ async function main() {
       // **id はこの後に集める。** plantuml.js はログを出すたびに #status を
       // 書き換えるため、描画の前に見ると衝突していても通る（BR-054, UT-813）。
       report.ids.plantumlDone = true;
+    }
+
+    // WaveDrom（FR-150, IMP-234。4.133.0）。**無ければ、その検査だけを失敗 1 件にする**（UT-825 のケース 13）。
+    if (hasWaveDrom(lazy)) {
+      report.wave.imported = true;
+      await lazy.drawWaveDrom(root);
+    } else {
+      report.wave.error = "lazy.js に ensureWaveDrom / drawWaveDrom / redrawWaveDrom がない（IMP-234 が未実装）";
     }
   } catch (error) {
     report.fatal = error && error.message ? error.message : String(error);
@@ -227,22 +255,18 @@ async function main() {
   // （画面で利用者が選ぶのはこの DOM である）。
   collectVisible(visible, refs, root, config.refKey, report);
 
-  report.elapsedMs = Math.round(performance.now() - started);
+  // **ここから下は、上の事実を集め終えてから行う**——WaveDrom を Dark で描き直すと、本文の図が変わる（UT-825）。
+  if (config.mode === "assets") {
+    if (report.wave.imported) {
+      report.wave.light = collectWave(root, blocks);
+      report.wave.dark = await collectWaveDark(lazy, state, root, blocks);
+      fillWaveProbe(report);
+      await collectWaveLimits(lazy, config.waveLimits || [], report);
+    } else {
+      report.waveLimits.error = report.wave.error;
+    }
 
-  await fetch("_result", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(report),
-  });
-}
-
-function describe(value) {
-  if (value instanceof Error) return value.message;
-  if (typeof value === "string") return value;
-
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
+    // 図と数式をすべて描き終えた後の、画面の枠（UT-828）。
+    collectOverflow(report);
   }
 }

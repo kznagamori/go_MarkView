@@ -35,3 +35,8 @@ testdata/e2e/broken/invalid-utf8.md -text
 # **行末の空白は検証用データの中身である。** git diff --check が空白の誤りとして報告しないようにする
 # （4.119.0。テストの先行実装で足した）。
 testdata/e2e/frontmatter/inner-dash.md -whitespace
+
+# 中身が空白と改行だけの図のファイル（E2E-012 の diagrams/blank.mermaid と diagrams/blank.wavedrom。MD-087 の 3,
+# MD-091 の 3）。**空白が検証用データの中身である。** 上と同じ理由（blank.wavedrom は 4.133.0）。
+testdata/e2e/diagrams/blank.mermaid -whitespace
+testdata/e2e/diagrams/blank.wavedrom -whitespace

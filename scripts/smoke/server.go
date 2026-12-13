@@ -5,11 +5,11 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"mime"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed harness.html harness.js collect.js collectmarks.js stub-app.js stub-runtime.js
+//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -29,7 +29,7 @@ var assets embed.FS
 // 配れば本番の WebView と同じ経路になり、相対パス（vendor/ 以下）の解決も
 // index.html と揃う。
 type server struct {
-	page   []byte       // 変換済みの本文を埋めた harness.html
+	page   []byte       // 変換済みの本文を埋めた本番の index.html（buildPage）
 	config []byte       // ページが最初に受け取る値（pageConfig の JSON）
 	files  http.Handler // frontend/ のファイル
 	result chan report  // ページから返ってきた結果
@@ -53,24 +53,53 @@ func newServer(frontendDir, body string, config []byte) (*server, error) {
 		}
 	}
 
-	tpl, err := template.ParseFS(assets, "harness.html")
+	index, err := os.ReadFile(filepath.Join(frontendDir, "index.html"))
 	if err != nil {
-		return nil, fmt.Errorf("検証用ページを読めない: %w", err)
+		return nil, fmt.Errorf("本番の index.html を読めない: %w", err)
 	}
 
-	var page strings.Builder
-	// 本文は renderer がサニタイズ済みで返したもの（IMP-116）。
-	if err := tpl.Execute(&page, struct{ Body template.HTML }{template.HTML(body)}); err != nil {
-		return nil, fmt.Errorf("検証用ページを組み立てられない: %w", err)
+	page, err := buildPage(string(index), body)
+	if err != nil {
+		return nil, err
 	}
 
 	return &server{
-		page:   []byte(page.String()),
+		page:   []byte(page),
 		config: config,
 		files:  http.FileServer(http.Dir(frontendDir)),
 		// 1 つ分の余裕を持たせ、受け取り側が待つ前に届いても取りこぼさない。
 		result: make(chan report, 1),
 	}, nil
+}
+
+// 本番の index.html で置き換える 3 か所（IMP-202）。
+const (
+	pageHeadMark   = `<head>`
+	pageBodyMark   = `<article id="markdown" class="markdown-body"></article>`
+	pageScriptMark = `<script type="module" src="js/main.js"></script>`
+)
+
+// buildPage は本番の index.html から検証用のページを組み立てる（BR-054。4.135.0）。
+//
+// **枠の HTML と CSS を写して持たない。** 写すと、本番の枠が変わったときに検査だけが古い枠を見続け、画面の枠からの
+// はみ出し（UT-828。BUG-057）を見逃す。違うのは 3 か所だけである: 本文に変換済みの HTML を入れることと、main.js の
+// 代わりに検証のスクリプト（harness.js）を読むことと、異常を貯めるスクリプト（early.js）を先頭で読むこと。
+// **main.js は読まない**——起動の手順は Go の応答を待つ。
+//
+// 本文は renderer がサニタイズ済みで返したもの（IMP-116）。置き換える場所がちょうど 1 つでなければ失敗にする
+// （index.html の書き方が変わったことに、空のページのまま気づかないことを防ぐ）。
+func buildPage(index, body string) (string, error) {
+	for _, mark := range []string{pageHeadMark, pageBodyMark, pageScriptMark} {
+		if n := strings.Count(index, mark); n != 1 {
+			return "", fmt.Errorf("index.html に %s が %d か所ある（1 か所を期待。scripts/smoke の buildPage を直す）", mark, n)
+		}
+	}
+
+	page := strings.Replace(index, pageScriptMark, `<script type="module" src="_smoke.js"></script>`, 1)
+	page = strings.Replace(page, pageHeadMark, pageHeadMark+`<script src="_smoke_early.js"></script>`, 1)
+	article := strings.TrimSuffix(pageBodyMark, "</article>") + body + "</article>"
+
+	return strings.Replace(page, pageBodyMark, article, 1), nil
 }
 
 // start は 127.0.0.1 の空きポートで待ち受け、検証用ページの URL を返す。
@@ -101,6 +130,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		return
 
+	case "/_smoke_early.js":
+		// 起きた異常を、ほかの何よりも先に貯め始める（4.135.0）。
+		s.serveAsset(w, "early.js")
+
+		return
+
 	case "/_smoke_collect.js":
 		s.serveAsset(w, "collect.js")
 
@@ -112,8 +147,26 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		return
 
+	case "/_smoke_wave.js":
+		// WaveDrom の描画と大きさの見積もり（UT-825。4.133.0）。
+		s.serveAsset(w, "collectwave.js")
+
+		return
+
+	case "/_smoke_github.js":
+		// GitHub view の切り替え（UT-826。4.133.0）。
+		s.serveAsset(w, "collectgithub.js")
+
+		return
+
+	case "/_smoke_misc.js":
+		// 処理系の動き・画面の枠・見出しの多い文書の速さ（UT-827〜UT-829。4.133.0）。
+		s.serveAsset(w, "collectmisc.js")
+
+		return
+
 	case "/_config":
-		// 目印の鍵と、並べ替えの比較に渡す入力（BR-054）。**期待値は渡さない。**
+		// 部の名前・目印の鍵と、本番の関数に渡す入力（pageConfig。BR-054）。**期待値は渡さない。**
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(s.config) //nolint:errcheck
 

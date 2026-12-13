@@ -6,7 +6,7 @@ import (
 )
 
 // TestKindOf は開けるファイルの種類の判定を検証する
-// （UT-105 のケース 1〜11。根拠: FR-010, FR-025, FR-026, FR-027, FR-031 / IMP-105）。
+// （UT-105 のケース 1〜11・17。根拠: FR-010, FR-025, FR-026, FR-027, FR-031, FR-151 / IMP-105）。
 //
 // 開けないものを先に置く（UT-013）。
 func TestKindOf(t *testing.T) {
@@ -23,6 +23,11 @@ func TestKindOf(t *testing.T) {
 		{"2 .go", "a.go", KindNone},
 		{"2 .uml", "a.uml", KindNone},
 		{"2 .tif", "a.tif", KindNone},
+		// WaveDrom の中身は JSON5 だが、`.json` と `.json5` は開けるファイルにしない——図かどうかを拡張子から
+		// 判断できない（FR-151。4.133.0）。`.wave` のような別名も持たない。
+		{"2 .json", "a.json", KindNone},
+		{"2 .json5", "a.json5", KindNone},
+		{"2 .wave", "a.wave", KindNone},
 
 		// ケース 3: 拡張子が無く、名前が拡張子の文字。
 		{"3 md", "md", KindNone},
@@ -32,6 +37,7 @@ func TestKindOf(t *testing.T) {
 		{"4 .md", ".md", KindNone},
 		{"4 .puml", ".puml", KindNone},
 		{"4 .png", ".png", KindNone},
+		{"4 .wavedrom", ".wavedrom", KindNone}, // 4.133.0
 		{"4 docs/.md", "docs/.md", KindNone},
 
 		// ケース 5: 末尾の拡張子で判定する。
@@ -76,6 +82,11 @@ func TestKindOf(t *testing.T) {
 		{"11 a.txt.md", "a.txt.md", KindMarkdown},
 		{"11 docs/specs/README.md", "docs/specs/README.md", KindMarkdown},
 		{"11 a.b/c.png", "a.b/c.png", KindImage},
+
+		// ケース 17: WaveDrom（大文字小文字を区別せず、最後の拡張子だけを見る。FR-151。4.133.0）。
+		{"17 .wavedrom", "bus.wavedrom", KindWaveDrom},
+		{"17 BUS.WAVEDROM", "BUS.WAVEDROM", KindWaveDrom},
+		{"17 a.json.wavedrom", "a.json.wavedrom", KindWaveDrom},
 	}
 
 	for _, tt := range tests {
@@ -124,7 +135,7 @@ func TestIsMarkdown(t *testing.T) {
 	}
 }
 
-// TestPredicates は 5 つの判定の組み合わせを検証する（UT-105 のケース 12。根拠: FR-027, FR-090, NFR-035 / IMP-105）。
+// TestPredicates は 5 つの判定の組み合わせを検証する（UT-105 のケース 12。根拠: FR-027, FR-090, FR-151, NFR-035 / IMP-105）。
 //
 // IsText と IsOpenable の違いは画像だけである。画像はエディタで開かない（FR-027, FR-090）。
 // Markdown と図だけで試すと、取り違えが見えない。
@@ -137,6 +148,7 @@ func TestPredicates(t *testing.T) {
 		{"a.md", flags{markdown: true, text: true, openable: true}},
 		{"a.puml", flags{diagram: true, text: true, openable: true}},
 		{"a.mmd", flags{diagram: true, text: true, openable: true}},
+		{"a.wavedrom", flags{diagram: true, text: true, openable: true}}, // FR-151（4.133.0）
 		{"a.png", flags{image: true, openable: true}},
 		{"a.txt", flags{}},
 	}
@@ -190,7 +202,7 @@ func TestImageContentType(t *testing.T) {
 	}
 }
 
-// TestExtensionOrder は拡張子の一覧の並びを検証する（UT-105 のケース 14。根拠: FR-037, FR-010 / IMP-105, IMP-303, IMP-310）。
+// TestExtensionOrder は拡張子の一覧の並びを検証する（UT-105 のケース 14。根拠: FR-037, FR-010, FR-151 / IMP-105, IMP-303, IMP-310）。
 //
 // ファイルツリーのフィルターの文言とファイル選択ダイアログの絞り込みは、この順で組み立てる。
 // 期待値は FR-037 の表の並びから人が書いた（UT-031）。
@@ -208,6 +220,7 @@ func TestExtensionOrder(t *testing.T) {
 		{"Extensions", Extensions, []string{".md", ".markdown", ".mdown", ".mkd"}},
 		{"PlantUMLExtensions", PlantUMLExtensions, []string{".puml", ".pu", ".wsd", ".plantuml"}},
 		{"MermaidExtensions", MermaidExtensions, []string{".mmd", ".mermaid"}},
+		{"WaveDromExtensions", WaveDromExtensions, []string{".wavedrom"}}, // 4.133.0
 		{"ImageTypes", images, []string{".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".bmp", ".ico"}},
 	}
 

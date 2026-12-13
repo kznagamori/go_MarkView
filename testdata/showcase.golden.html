@@ -54,29 +54,46 @@
 <li data-line="0123456789abcdef:63"><input disabled="" type="checkbox" data-ref="0123456789abcdef:task:1"> 未完了のタスク</li>
 <li data-line="0123456789abcdef:64"><input disabled="" type="checkbox" data-ref="0123456789abcdef:task:2"> チェックボックスは読み取り専用</li>
 </ul>
-<p data-line="0123456789abcdef:66">用語
-: 定義リストは CommonMark の範囲外のため、対応しません。</p>
-<h2 id="user-content-引用md-023" data-line="0123456789abcdef:69">引用（MD-023）</h2>
-<blockquote>
-<p data-line="0123456789abcdef:71">引用です。</p>
-<p data-line="0123456789abcdef:73">段落を分けた引用。</p>
-</blockquote>
-<blockquote>
-<p data-line="0123456789abcdef:75">引用の中の入れ子</p>
-<blockquote>
-<p data-line="0123456789abcdef:77">さらに内側の引用</p>
-</blockquote>
-</blockquote>
-<blockquote>
-<p data-line="0123456789abcdef:79">引用の中のリスト</p>
+<p data-line="0123456789abcdef:66">項目の間を空行で分けたタスクリストです。行頭の黒丸や番号は出ません。</p>
 <ul>
-<li data-line="0123456789abcdef:81">項目 1</li>
-<li data-line="0123456789abcdef:82">項目 2</li>
+<li data-line="0123456789abcdef:68">
+<p data-line="0123456789abcdef:68"><input disabled="" type="checkbox" data-ref="0123456789abcdef:task:3"> 空行で分けたタスク</p>
+</li>
+<li data-line="0123456789abcdef:70">
+<p data-line="0123456789abcdef:70"><input checked="" disabled="" type="checkbox" data-ref="0123456789abcdef:task:4"> 空行で分けた完了したタスク</p>
+</li>
+</ul>
+<ol>
+<li data-line="0123456789abcdef:72">
+<p data-line="0123456789abcdef:72"><input disabled="" type="checkbox" data-ref="0123456789abcdef:task:5"> 番号付きの、空行で分けたタスク</p>
+</li>
+<li data-line="0123456789abcdef:74">
+<p data-line="0123456789abcdef:74"><input disabled="" type="checkbox" data-ref="0123456789abcdef:task:6"> 番号付きの 2 つ目のタスク</p>
+</li>
+</ol>
+<p data-line="0123456789abcdef:76">用語
+: 定義リストは CommonMark の範囲外のため、対応しません。</p>
+<h2 id="user-content-引用md-023" data-line="0123456789abcdef:79">引用（MD-023）</h2>
+<blockquote>
+<p data-line="0123456789abcdef:81">引用です。</p>
+<p data-line="0123456789abcdef:83">段落を分けた引用。</p>
+</blockquote>
+<blockquote>
+<p data-line="0123456789abcdef:85">引用の中の入れ子</p>
+<blockquote>
+<p data-line="0123456789abcdef:87">さらに内側の引用</p>
+</blockquote>
+</blockquote>
+<blockquote>
+<p data-line="0123456789abcdef:89">引用の中のリスト</p>
+<ul>
+<li data-line="0123456789abcdef:91">項目 1</li>
+<li data-line="0123456789abcdef:92">項目 2</li>
 </ul>
 </blockquote>
-<h2 id="user-content-表md-024" data-line="0123456789abcdef:84">表（MD-024）</h2>
+<h2 id="user-content-表md-024" data-line="0123456789abcdef:94">表（MD-024）</h2>
 <table data-ref="0123456789abcdef:table:0">
-<thead data-line="0123456789abcdef:86">
+<thead data-line="0123456789abcdef:96">
 <tr>
 <th align="left" data-ref="0123456789abcdef:cell:0:0:0">左寄せ</th>
 <th align="center" data-ref="0123456789abcdef:cell:0:0:1">中央寄せ</th>
@@ -85,19 +102,19 @@
 </tr>
 </thead>
 <tbody>
-<tr data-line="0123456789abcdef:88">
+<tr data-line="0123456789abcdef:98">
 <td align="left" data-ref="0123456789abcdef:cell:0:1:0">a</td>
 <td align="center" data-ref="0123456789abcdef:cell:0:1:1">b</td>
 <td align="right" data-ref="0123456789abcdef:cell:0:1:2">c</td>
 <td data-ref="0123456789abcdef:cell:0:1:3">d</td>
 </tr>
-<tr data-line="0123456789abcdef:89">
+<tr data-line="0123456789abcdef:99">
 <td align="left" data-ref="0123456789abcdef:cell:0:2:0"><code>code</code></td>
 <td align="center" data-ref="0123456789abcdef:cell:0:2:1"><strong>強調</strong></td>
 <td align="right" data-ref="0123456789abcdef:cell:0:2:2"><a href="https://example.com" data-link="0123456789abcdef:https://example.com">リンク</a></td>
 <td data-ref="0123456789abcdef:cell:0:2:3">100</td>
 </tr>
-<tr data-line="0123456789abcdef:90">
+<tr data-line="0123456789abcdef:100">
 <td align="left" data-ref="0123456789abcdef:cell:0:3:0">セル内の |</td>
 <td align="center" data-ref="0123456789abcdef:cell:0:3:1"><del>打消し</del></td>
 <td align="right" data-ref="0123456789abcdef:cell:0:3:2"><em>斜体</em></td>
@@ -105,25 +122,25 @@
 </tr>
 </tbody>
 </table>
-<h2 id="user-content-水平線段落改行md-025" data-line="0123456789abcdef:92">水平線・段落・改行（MD-025）</h2>
-<p data-line="0123456789abcdef:94">段落は空行で区切ります。</p>
-<p data-line="0123456789abcdef:96">行末に空白を 2 つ置くと<br>
+<h2 id="user-content-水平線段落改行md-025" data-line="0123456789abcdef:102">水平線・段落・改行（MD-025）</h2>
+<p data-line="0123456789abcdef:104">段落は空行で区切ります。</p>
+<p data-line="0123456789abcdef:106">行末に空白を 2 つ置くと<br>
 その位置で改行します。</p>
-<p data-line="0123456789abcdef:99">バックスラッシュでも<br>
+<p data-line="0123456789abcdef:109">バックスラッシュでも<br>
 改行できます。</p>
-<hr data-line="0123456789abcdef:102">
-<hr data-line="0123456789abcdef:104">
-<h2 id="user-content-折りたたみmd-026" data-line="0123456789abcdef:106">折りたたみ（MD-026）</h2>
-<span class="line-mark" data-line="0123456789abcdef:108"></span><details>
+<hr data-line="0123456789abcdef:112">
+<hr data-line="0123456789abcdef:114">
+<h2 id="user-content-折りたたみmd-026" data-line="0123456789abcdef:116">折りたたみ（MD-026）</h2>
+<span class="line-mark" data-line="0123456789abcdef:118"></span><details>
 <summary>クリックで開く</summary>
-<p data-line="0123456789abcdef:111">折りたたみの中にも Markdown を書けます。</p>
+<p data-line="0123456789abcdef:121">折りたたみの中にも Markdown を書けます。</p>
 <ul>
-<li data-line="0123456789abcdef:113">項目 1</li>
-<li data-line="0123456789abcdef:114">項目 2</li>
+<li data-line="0123456789abcdef:123">項目 1</li>
+<li data-line="0123456789abcdef:124">項目 2</li>
 </ul>
-<span class="line-mark" data-line="0123456789abcdef:116"></span></details>
-<h2 id="user-content-コードブロックmd-030-md-031-md-032" data-line="0123456789abcdef:118">コードブロック（MD-030, MD-031, MD-032）</h2>
-<div class="code-block" data-lang="go" data-ref="0123456789abcdef:code:0" data-line="0123456789abcdef:121"><pre class="chroma"><code><span class="line"><span class="cl"><span class="kn">package</span> <span class="nx">main</span>
+<span class="line-mark" data-line="0123456789abcdef:126"></span></details>
+<h2 id="user-content-コードブロックmd-030-md-031-md-032" data-line="0123456789abcdef:128">コードブロック（MD-030, MD-031, MD-032）</h2>
+<div class="code-block" data-lang="go" data-ref="0123456789abcdef:code:0" data-line="0123456789abcdef:131"><pre class="chroma"><code><span class="line"><span class="cl"><span class="kn">package</span> <span class="nx">main</span>
 </span></span><span class="line"><span class="cl">
 </span></span><span class="line"><span class="cl"><span class="kn">import</span> <span class="s">&#34;fmt&#34;</span>
 </span></span><span class="line"><span class="cl">
@@ -131,111 +148,158 @@
 </span></span><span class="line"><span class="cl">	<span class="nx">fmt</span><span class="p">.</span><span class="nf">Println</span><span class="p">(</span><span class="s">&#34;hello&#34;</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="p">}</span>
 </span></span></code></pre></div>
-<div class="code-block" data-lang="python" data-ref="0123456789abcdef:code:1" data-line="0123456789abcdef:131"><pre class="chroma"><code><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">greet</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<div class="code-block" data-lang="python" data-ref="0123456789abcdef:code:1" data-line="0123456789abcdef:141"><pre class="chroma"><code><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">greet</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span></span><span class="line"><span class="cl">    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&#34;hello, </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&#34;</span><span class="p">)</span>
 </span></span></code></pre></div>
-<div class="code-block" data-lang="diff" data-ref="0123456789abcdef:code:2" data-line="0123456789abcdef:136"><pre class="chroma"><code><span class="line"><span class="cl"><span class="gd">- 削除された行
+<div class="code-block" data-lang="diff" data-ref="0123456789abcdef:code:2" data-line="0123456789abcdef:146"><pre class="chroma"><code><span class="line"><span class="cl"><span class="gd">- 削除された行
 </span></span></span><span class="line"><span class="cl"><span class="gd"></span><span class="gi">+ 追加された行
 </span></span></span><span class="line"><span class="cl"><span class="gi"></span>  変わらない行
 </span></span></code></pre></div>
-<div class="code-block" data-ref="0123456789abcdef:code:3" data-line="0123456789abcdef:142"><pre><code><span class="line"><span class="cl">言語指定のないコードブロック
+<div class="code-block" data-ref="0123456789abcdef:code:3" data-line="0123456789abcdef:152"><pre><code><span class="line"><span class="cl">言語指定のないコードブロック
 </span></span><span class="line"><span class="cl">ハイライトは適用されません
 </span></span></code></pre></div>
-<div class="code-block" data-lang="nosuchlanguage" data-ref="0123456789abcdef:code:4" data-line="0123456789abcdef:147"><pre><code><span class="line"><span class="cl">未知の言語もエラーにせず、ハイライトなしで表示します
+<div class="code-block" data-lang="nosuchlanguage" data-ref="0123456789abcdef:code:4" data-line="0123456789abcdef:157"><pre><code><span class="line"><span class="cl">未知の言語もエラーにせず、ハイライトなしで表示します
 </span></span></code></pre></div>
-<div class="code-block" data-line="0123456789abcdef:150"><pre><code><span class="line"><span class="cl">インデント形式のコードブロック
+<div class="code-block" data-line="0123456789abcdef:160"><pre><code><span class="line"><span class="cl">インデント形式のコードブロック
 </span></span><span class="line"><span class="cl">4 スペースで始めます
 </span></span></code></pre></div>
-<div class="code-block" data-ref="0123456789abcdef:code:5" data-line="0123456789abcdef:154"><pre><code><span class="line"><span class="cl">チルダ 3 つのフェンスも使えます
+<div class="code-block" data-ref="0123456789abcdef:code:5" data-line="0123456789abcdef:164"><pre><code><span class="line"><span class="cl">チルダ 3 つのフェンスも使えます
 </span></span></code></pre></div>
-<p data-line="0123456789abcdef:157">インラインコードは <code>fmt.Println(&#34;x&#34;)</code> のように書きます（MD-033）。
+<p data-line="0123456789abcdef:167">インラインコードは <code>fmt.Println(&#34;x&#34;)</code> のように書きます（MD-033）。
 バッククォートを含む場合は <code>`</code> のように囲みを増やします。</p>
-<h2 id="user-content-github-alertsmd-040" data-line="0123456789abcdef:160">GitHub Alerts（MD-040）</h2>
-<div class="markdown-alert markdown-alert-note" data-line="0123456789abcdef:162">
+<p data-line="0123456789abcdef:170">引用の中のコードブロックです。文字の色は、引用の外のコードブロックと同じです。</p>
+<blockquote>
+<p data-line="0123456789abcdef:172">引用の文字は薄い色です。</p>
+<div class="code-block" data-ref="0123456789abcdef:code:6" data-line="0123456789abcdef:175"><pre><code><span class="line"><span class="cl">引用の中のコードブロック
+</span></span><span class="line"><span class="cl">言語は指定していません
+</span></span></code></pre></div>
+</blockquote>
+<h2 id="user-content-github-alertsmd-040" data-line="0123456789abcdef:179">GitHub Alerts（MD-040）</h2>
+<div class="markdown-alert markdown-alert-note" data-line="0123456789abcdef:181">
 <p class="markdown-alert-title">Note</p>
-<p data-line="0123456789abcdef:163">補足情報です。</p>
+<p data-line="0123456789abcdef:182">補足情報です。</p>
 </div>
-<div class="markdown-alert markdown-alert-tip" data-line="0123456789abcdef:165">
+<div class="markdown-alert markdown-alert-tip" data-line="0123456789abcdef:184">
 <p class="markdown-alert-title">Tip</p>
-<p data-line="0123456789abcdef:166">知っていると役立つ情報です。</p>
+<p data-line="0123456789abcdef:185">知っていると役立つ情報です。</p>
 </div>
-<div class="markdown-alert markdown-alert-important" data-line="0123456789abcdef:168">
+<div class="markdown-alert markdown-alert-important" data-line="0123456789abcdef:187">
 <p class="markdown-alert-title">Important</p>
-<p data-line="0123456789abcdef:169">見落とすと困る情報です。</p>
+<p data-line="0123456789abcdef:188">見落とすと困る情報です。</p>
 </div>
-<div class="markdown-alert markdown-alert-warning" data-line="0123456789abcdef:171">
+<div class="markdown-alert markdown-alert-warning" data-line="0123456789abcdef:190">
 <p class="markdown-alert-title">Warning</p>
-<p data-line="0123456789abcdef:172">注意が必要な情報です。</p>
+<p data-line="0123456789abcdef:191">注意が必要な情報です。</p>
 </div>
-<div class="markdown-alert markdown-alert-caution" data-line="0123456789abcdef:174">
+<div class="markdown-alert markdown-alert-caution" data-line="0123456789abcdef:193">
 <p class="markdown-alert-title">Caution</p>
-<p data-line="0123456789abcdef:175">危険を伴う情報です。</p>
+<p data-line="0123456789abcdef:194">危険を伴う情報です。</p>
 </div>
 <blockquote>
-<p data-line="0123456789abcdef:177">[!SOMETHING]
+<p data-line="0123456789abcdef:196">[!SOMETHING]
 種別として認識できない場合は、通常の引用として描画します。</p>
 </blockquote>
-<p data-line="0123456789abcdef:180">リストの項目や引用の中に書いた Alert は、GitHub と同じく通常の引用として描画します（入れ子にできません）。</p>
+<p data-line="0123456789abcdef:199">リストの項目や引用の中に書いた Alert は、GitHub と同じく通常の引用として描画します（入れ子にできません）。</p>
 <ul>
-<li data-line="0123456789abcdef:182">
+<li data-line="0123456789abcdef:201">
 <blockquote>
-<p data-line="0123456789abcdef:182">[!NOTE]
+<p data-line="0123456789abcdef:201">[!NOTE]
 リストの項目の中の引用です。</p>
 </blockquote>
 </li>
 </ul>
 <blockquote>
 <blockquote>
-<p data-line="0123456789abcdef:185">[!WARNING]
+<p data-line="0123456789abcdef:204">[!WARNING]
 引用の中の引用です。</p>
 </blockquote>
 </blockquote>
-<h2 id="user-content-脚注md-050" data-line="0123456789abcdef:188">脚注（MD-050）</h2>
-<p data-line="0123456789abcdef:190">脚注への参照です<sup id="user-content-fnref:1"><a href="#user-content-fn:1" class="footnote-ref" role="doc-noteref">1</a></sup>。もう 1 つ<sup id="user-content-fnref:2"><a href="#user-content-fn:2" class="footnote-ref" role="doc-noteref">2</a></sup>。</p>
-<h2 id="user-content-絵文字md-051" data-line="0123456789abcdef:195">絵文字（MD-051）</h2>
-<p data-line="0123456789abcdef:197">ショートコードは ✨ 🚀 ⚠️ のように書きます。
+<h2 id="user-content-脚注md-050" data-line="0123456789abcdef:207">脚注（MD-050）</h2>
+<p data-line="0123456789abcdef:209">脚注への参照です<sup id="user-content-fnref:1"><a href="#user-content-fn:1" class="footnote-ref" role="doc-noteref">1</a></sup>。もう 1 つ<sup id="user-content-fnref:2"><a href="#user-content-fn:2" class="footnote-ref" role="doc-noteref">2</a></sup>。</p>
+<h2 id="user-content-絵文字md-051" data-line="0123456789abcdef:214">絵文字（MD-051）</h2>
+<p data-line="0123456789abcdef:216">ショートコードは ✨ 🚀 ⚠️ のように書きます。
 絵文字そのもの 🎉 も表示できます。</p>
-<h2 id="user-content-数式md-060" data-line="0123456789abcdef:200">数式（MD-060）</h2>
-<p data-line="0123456789abcdef:202">インライン数式は <span class="math-inline">E = mc^2</span> のように書きます。
+<h2 id="user-content-数式md-060" data-line="0123456789abcdef:219">数式（MD-060）</h2>
+<p data-line="0123456789abcdef:221">インライン数式は <span class="math-inline">E = mc^2</span> のように書きます。
 下付き文字を含む <span class="math-inline">x_1 + x_2 = y</span> も、強調として解釈されません。</p>
-<p data-line="0123456789abcdef:205">通貨表記の $100 と $200 は数式になりません。</p>
-<p data-line="0123456789abcdef:207">ブロック数式:</p>
-<div class="math-block" data-line="0123456789abcdef:209">\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}</div>
-<p data-line="0123456789abcdef:211">コードブロック形式のブロック数式:</p>
-<div class="math-block" data-line="0123456789abcdef:214">\sum_{i=1}^{n} i = \frac{n(n+1)}{2}</div>
-<h2 id="user-content-リンクmd-070" data-line="0123456789abcdef:217">リンク（MD-070）</h2>
+<p data-line="0123456789abcdef:224">通貨表記の $100 と $200 は数式になりません。</p>
+<p data-line="0123456789abcdef:226">ブロック数式:</p>
+<div class="math-block" data-line="0123456789abcdef:228">\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}</div>
+<p data-line="0123456789abcdef:230">コードブロック形式のブロック数式:</p>
+<div class="math-block" data-line="0123456789abcdef:233">\sum_{i=1}^{n} i = \frac{n(n+1)}{2}</div>
+<h2 id="user-content-リンクmd-070" data-line="0123456789abcdef:236">リンク（MD-070）</h2>
 <ul>
-<li data-line="0123456789abcdef:219">インラインリンク: <a href="https://github.com" data-link="0123456789abcdef:https://github.com">GitHub</a></li>
-<li data-line="0123456789abcdef:220">タイトル付き: <a href="https://github.com" title="GitHub のトップページ" data-link="0123456789abcdef:https://github.com">GitHub</a></li>
-<li data-line="0123456789abcdef:221">参照リンク: <a href="https://example.com" title="参照リンクの定義" data-link="0123456789abcdef:https://example.com">参照形式</a></li>
-<li data-line="0123456789abcdef:222">自動リンク: <a href="https://example.com" data-link="0123456789abcdef:https://example.com">https://example.com</a></li>
-<li data-line="0123456789abcdef:223">山括弧の自動リンク: <a href="https://example.com" data-link="0123456789abcdef:https://example.com">https://example.com</a></li>
-<li data-line="0123456789abcdef:224">メールアドレス: <a href="mailto:someone@example.com" data-link="0123456789abcdef:someone@example.com">someone@example.com</a></li>
-<li data-line="0123456789abcdef:225">相対リンク: <a href="./other.md" data-link="0123456789abcdef:./other.md">同じディレクトリの文書</a></li>
-<li data-line="0123456789abcdef:226">アンカーリンク: <a href="#foo_bar-baz" data-link="0123456789abcdef:#foo_bar-baz">foo_bar-baz の節へ</a></li>
+<li data-line="0123456789abcdef:238">インラインリンク: <a href="https://github.com" data-link="0123456789abcdef:https://github.com">GitHub</a></li>
+<li data-line="0123456789abcdef:239">タイトル付き: <a href="https://github.com" title="GitHub のトップページ" data-link="0123456789abcdef:https://github.com">GitHub</a></li>
+<li data-line="0123456789abcdef:240">参照リンク: <a href="https://example.com" title="参照リンクの定義" data-link="0123456789abcdef:https://example.com">参照形式</a></li>
+<li data-line="0123456789abcdef:241">自動リンク: <a href="https://example.com" data-link="0123456789abcdef:https://example.com">https://example.com</a></li>
+<li data-line="0123456789abcdef:242">山括弧の自動リンク: <a href="https://example.com" data-link="0123456789abcdef:https://example.com">https://example.com</a></li>
+<li data-line="0123456789abcdef:243">メールアドレス: <a href="mailto:someone@example.com" data-link="0123456789abcdef:someone@example.com">someone@example.com</a></li>
+<li data-line="0123456789abcdef:244">相対リンク: <a href="./other.md" data-link="0123456789abcdef:./other.md">同じディレクトリの文書</a></li>
+<li data-line="0123456789abcdef:245">アンカーリンク: <a href="#foo_bar-baz" data-link="0123456789abcdef:#foo_bar-baz">foo_bar-baz の節へ</a></li>
 </ul>
-<h2 id="user-content-画像md-071" data-line="0123456789abcdef:230">画像（MD-071）</h2>
-<p data-line="0123456789abcdef:232">ローカル画像（1x1 の透明 PNG のため、ほぼ見えません）:</p>
-<p data-line="0123456789abcdef:234"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" alt="ローカル画像"></p>
-<p data-line="0123456789abcdef:236">リモート画像（存在しない URL のため、代替テキストが表示されます）:</p>
-<p data-line="0123456789abcdef:238"><img src="https://example.com/nosuch.png" alt="リモート画像の代替テキスト"></p>
-<p data-line="0123456789abcdef:240">画像をリンクで囲んだもの:</p>
-<p data-line="0123456789abcdef:242"><a href="https://example.com" data-link="0123456789abcdef:https://example.com"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" alt="リンクされた画像"></a></p>
-<h2 id="user-content-生-htmlmd-072" data-line="0123456789abcdef:244">生 HTML（MD-072）</h2>
-<p data-line="0123456789abcdef:246">キーボード操作は <kbd>Ctrl</kbd> + <kbd>C</kbd> のように書きます。</p>
-<p data-line="0123456789abcdef:248">化学式 H<sub>2</sub>O、指数 x<sup>2</sup>、<mark>ハイライト</mark>、<ins>挿入</ins>、<abbr title="HyperText Markup Language">HTML</abbr>。</p>
-<p data-line="0123456789abcdef:250">取り消し線は <strike>strike</strike>・<s>s</s>・<del>del</del> のタグでも書けます。</p>
-<p data-line="0123456789abcdef:252">文字色は <span class="md-color-red">赤</span>・<span class="md-color-orange">橙</span>・<span class="md-color-yellow">黄</span>・<span class="md-color-green">緑</span>・<span class="md-color-blue">青</span>・<span class="md-color-purple">紫</span>・<span class="md-color-gray">灰</span> の 7 色です（GitHub は <code>style</code> を落とすため、色が付きません）。</p>
-<span class="line-mark" data-line="0123456789abcdef:254"></span><table>
+<h2 id="user-content-画像md-071" data-line="0123456789abcdef:249">画像（MD-071）</h2>
+<p data-line="0123456789abcdef:251">ローカル画像（1x1 の透明 PNG のため、ほぼ見えません）:</p>
+<p data-line="0123456789abcdef:253"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" alt="ローカル画像"></p>
+<p data-line="0123456789abcdef:255">リモート画像（存在しない URL のため、代替テキストが表示されます）:</p>
+<p data-line="0123456789abcdef:257"><img src="https://example.com/nosuch.png" alt="リモート画像の代替テキスト"></p>
+<p data-line="0123456789abcdef:259">画像をリンクで囲んだもの:</p>
+<p data-line="0123456789abcdef:261"><a href="https://example.com" data-link="0123456789abcdef:https://example.com"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" alt="リンクされた画像"></a></p>
+<h2 id="user-content-生-htmlmd-072" data-line="0123456789abcdef:263">生 HTML（MD-072）</h2>
+<p data-line="0123456789abcdef:265">キーボード操作は <kbd>Ctrl</kbd> + <kbd>C</kbd> のように書きます。</p>
+<p data-line="0123456789abcdef:267">化学式 H<sub>2</sub>O、指数 x<sup>2</sup>、<mark>ハイライト</mark>、<ins>挿入</ins>、<abbr title="HyperText Markup Language">HTML</abbr>。</p>
+<p data-line="0123456789abcdef:269">取り消し線は <strike>strike</strike>・<s>s</s>・<del>del</del> のタグでも書けます。</p>
+<p data-line="0123456789abcdef:271">文字色は <span class="md-color-red">赤</span>・<span class="md-color-orange">橙</span>・<span class="md-color-yellow">黄</span>・<span class="md-color-green">緑</span>・<span class="md-color-blue">青</span>・<span class="md-color-purple">紫</span>・<span class="md-color-gray">灰</span> の 7 色です（GitHub は <code>style</code> を落とすため、色が付きません）。</p>
+<span class="line-mark" data-line="0123456789abcdef:273"></span><table>
 <thead><tr><th>生 HTML の表</th><th>2 列目</th></tr></thead>
 <tbody><tr><td>a</td><td>b</td></tr></tbody>
 </table>
-<span class="line-mark" data-line="0123456789abcdef:259"></span>
-<span class="line-mark" data-line="0123456789abcdef:261"></span><div>
+<p data-line="0123456789abcdef:278">セルを結合した表です（<code>colspan</code> と <code>rowspan</code>）。</p>
+<span class="line-mark" data-line="0123456789abcdef:280"></span><table>
+<thead>
+<tr><th>品名</th><th>数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+</thead>
+<tbody>
+<tr><td>りんご</td><td>10</td><td>20</td></tr>
+<tr><td>2 列を結合したセル</td></tr>
+</tbody>
+</table>
+<p data-line="0123456789abcdef:291">列の幅（<code>width</code>）と、文字の上下の位置（<code>valign</code>）と、大文字で書いた寄せ（<code>align=&#34;CENTER&#34;</code>）を指定した表です。</p>
+<span class="line-mark" data-line="0123456789abcdef:293"></span><table>
+<thead>
+<tr><th>幅を指定した列</th><th>上</th><th>下</th><th>横の位置</th></tr>
+</thead>
+<tbody>
+<tr><td>1 行目<br>2 行目<br>3 行目</td><td>top</td><td>bottom</td><td>上の行の長い文字です。下の行の短い文字の寄せが分かります</td></tr>
+<tr><td>a</td><td>b</td><td>c</td><td>中央</td></tr>
+<tr><td>a</td><td>b</td><td>c</td><td>下の行の長い文字です。上の行の短い文字の寄せが分かります</td></tr>
+</tbody>
+</table>
+<p data-line="0123456789abcdef:304"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="64"> 画像を右に寄せた見本です。画像は右の端に出て、この段落の文字は画像の左側に回り込みます。回り込んでいることが分かるように、画像の高さよりも長い文章にしてあります。広い画面でも 3 行以上になる長さです。画像の下まで文章が続くと、そこから先の行は、また本文の幅いっぱいに並びます。属性の値は大文字で書いてありますが、小文字で書いたときと同じように扱われます。GitHub でも、同じ位置に画像が出て、同じように文字が回り込みます。</p>
+<p data-line="0123456789abcdef:306">上付きと下付きの文字を含む行の上下の間隔は、同じ段落のほかの行と変わりません。この段落は、広い画面でも 3 行以上になる長さにしてあります。水の分子は H<sub>2</sub>O、面積の単位は m<sup>2</sup>、二酸化炭素は CO<sub>2</sub>、注の番号は<sup>1</sup> のように書きます。これらの文字のある行だけが上下に広がって見えないことを、前の行と後ろの行の間隔と見比べて確かめてください。文字の大きさと位置は周りの文字と違っても、行の高さは、この段落の最初の行から最後の行まで、どの行でも同じです。</p>
+<span class="line-mark" data-line="0123456789abcdef:308"></span><pre>
+生 HTML の pre で書いたコード
+    字下げも改行もそのまま出ます
+</pre>
+<span class="line-mark" data-line="0123456789abcdef:313"></span><dl>
+<dt>用語</dt>
+<dd>用語の説明です。生 HTML の dl と dt と dd で書きます。</dd>
+<dt>もう 1 つの用語</dt>
+<dd>もう 1 つの説明です。</dd>
+</dl>
+<p data-line="0123456789abcdef:320">プログラムの出力は <samp>Build succeeded.</samp> のように書きます。</p>
+<p data-line="0123456789abcdef:322">GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文字</small>、<cite>引用元の題名</cite>、<time>2026-12-13</time>。</p>
+<span class="line-mark" data-line="0123456789abcdef:324"></span><figure>
+図の代わりの文字です。
+<figcaption>図の説明（figcaption）です。</figcaption>
+</figure>
+<span class="line-mark" data-line="0123456789abcdef:329"></span>
+<span class="line-mark" data-line="0123456789abcdef:331"></span><div>
 許可されていないクラス・style 属性・イベントハンドラは除去されます。
 </div>
-<h2 id="user-content-mermaidmd-080" data-line="0123456789abcdef:265">Mermaid（MD-080）</h2>
-<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:0" data-line="0123456789abcdef:268" data-source="flowchart TD
+<h2 id="user-content-mermaidmd-080" data-line="0123456789abcdef:335">Mermaid（MD-080）</h2>
+<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:0" data-line="0123456789abcdef:338" data-source="flowchart TD
     A[&#34;開く&#34;] --&gt; B{&#34;Markdown か&#34;}
     B --&gt;|Yes| C[&#34;変換して表示&#34;]
     B --&gt;|No| D[&#34;既定のアプリへ委譲&#34;]">
@@ -244,7 +308,7 @@
 </span></span><span class="line"><span class="cl">    B --&gt;|Yes| C[&#34;変換して表示&#34;]
 </span></span><span class="line"><span class="cl">    B --&gt;|No| D[&#34;既定のアプリへ委譲&#34;]</span></span></pre>
 </div>
-<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:1" data-line="0123456789abcdef:275" data-source="sequenceDiagram
+<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:1" data-line="0123456789abcdef:345" data-source="sequenceDiagram
     利用者-&gt;&gt;MarkView: ファイルを開く
     MarkView-&gt;&gt;renderer: 変換を依頼
     renderer--&gt;&gt;MarkView: HTML
@@ -255,8 +319,8 @@
 </span></span><span class="line"><span class="cl">    renderer--&gt;&gt;MarkView: HTML
 </span></span><span class="line"><span class="cl">    MarkView--&gt;&gt;利用者: 表示</span></span></pre>
 </div>
-<h2 id="user-content-plantumlmd-083" data-line="0123456789abcdef:282">PlantUML（MD-083）</h2>
-<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-line="0123456789abcdef:285" data-source="@startuml
+<h2 id="user-content-plantumlmd-083" data-line="0123456789abcdef:352">PlantUML（MD-083）</h2>
+<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-line="0123456789abcdef:355" data-source="@startuml
 participant 利用者
 participant MarkView
 participant renderer
@@ -275,7 +339,7 @@ MarkView --&gt; 利用者 : 表示
 </span></span><span class="line"><span class="cl">MarkView --&gt; 利用者 : 表示
 </span></span><span class="line"><span class="cl">@enduml</span></span></pre>
 </div>
-<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:1" data-line="0123456789abcdef:297" data-source="@startuml
+<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:1" data-line="0123456789abcdef:367" data-source="@startuml
 class Renderer {
   +Render(source, baseDir) : Result
 }
@@ -298,14 +362,32 @@ Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">@enduml</span></span></pre>
 </div>
+<h2 id="user-content-wavedrommd-088" data-line="0123456789abcdef:380">WaveDrom（MD-088）</h2>
+<p data-line="0123456789abcdef:382">波形・ビットの配置・論理回路の 3 つの図です。GitHub は WaveDrom に対応しておらず、コードのまま表示します。</p>
+<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:7" data-line="0123456789abcdef:385"><pre><code><span class="line"><span class="cl">{ signal: [
+</span></span><span class="line"><span class="cl">  { name: &#34;clk&#34;, wave: &#34;p.....&#34; },
+</span></span><span class="line"><span class="cl">  { name: &#34;data&#34;, wave: &#34;x345x.&#34;, data: [&#34;D0&#34;, &#34;D1&#34;, &#34;D2&#34;] },
+</span></span><span class="line"><span class="cl">  { name: &#34;valid&#34;, wave: &#34;01..0.&#34; }
+</span></span><span class="line"><span class="cl">] }
+</span></span></code></pre></div>
+<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:8" data-line="0123456789abcdef:393"><pre><code><span class="line"><span class="cl">{ reg: [
+</span></span><span class="line"><span class="cl">  { bits: 7, name: &#34;opcode&#34; },
+</span></span><span class="line"><span class="cl">  { bits: 5, name: &#34;rd&#34; },
+</span></span><span class="line"><span class="cl">  { bits: 4, name: &#34;func&#34; }
+</span></span><span class="line"><span class="cl">] }
+</span></span></code></pre></div>
+<div class="code-block" data-lang="wavedrom" data-ref="0123456789abcdef:code:9" data-line="0123456789abcdef:401"><pre><code><span class="line"><span class="cl">{ assign: [
+</span></span><span class="line"><span class="cl">  [&#34;out&#34;, [&#34;|&#34;, [&#34;&amp;&#34;, &#34;a&#34;, &#34;b&#34;], &#34;c&#34;]]
+</span></span><span class="line"><span class="cl">] }
+</span></span></code></pre></div>
 <div class="footnotes" role="doc-endnotes">
 <hr>
 <ol>
 <li id="user-content-fn:1">
-<p data-line="0123456789abcdef:192">1 つ目の脚注。 <a href="#user-content-fnref:1" class="footnote-backref" role="doc-backlink">↩</a></p>
+<p data-line="0123456789abcdef:211">1 つ目の脚注。 <a href="#user-content-fnref:1" class="footnote-backref" role="doc-backlink">↩</a></p>
 </li>
 <li id="user-content-fn:2">
-<p data-line="0123456789abcdef:193">名前付きの脚注。<strong>強調</strong>も使えます。 <a href="#user-content-fnref:2" class="footnote-backref" role="doc-backlink">↩</a></p>
+<p data-line="0123456789abcdef:212">名前付きの脚注。<strong>強調</strong>も使えます。 <a href="#user-content-fnref:2" class="footnote-backref" role="doc-backlink">↩</a></p>
 </li>
 </ol>
 </div>

@@ -28,11 +28,13 @@ func checkStartup(result *report, exe, data string, alive time.Duration) {
 		{1, "引数なしで起動", nil},
 		{3, "README.md を指定して起動", []string{"README.md"}},
 		{4, "docs/ を指定して起動", []string{"docs"}},
-		// ケース 7・8: 図と画像のファイルを読み込む経路を、手動テストの走らない LA（arm64）も含めて
-		// 配布物で通す（FR-025, FR-027。4.80.0。利用者の判断）。見るのは起動して落ちないことだけで、
-		// 描けたかどうかは手動テスト（G19）が見る。
+		// ケース 7・8・9: 図と画像のファイルを読み込む経路を、手動テストの走らない LA（arm64）も含めて
+		// 配布物で通す（FR-025, FR-027。4.80.0。利用者の判断。WaveDrom ファイルは FR-151。4.133.0）。見るのは起動して
+		// 落ちないことだけで、描けたかどうかは手動テスト（G19・G23）が見る。**開けないファイルとして扱う実装でも通る**
+		// ——種類の判定は UT-105 が見る。
 		{7, "diagrams/multi.puml を指定して起動", []string{filepath.Join("diagrams", "multi.puml")}},
 		{8, "images/alpha.png を指定して起動", []string{filepath.Join("images", "alpha.png")}},
+		{9, "diagrams/bus.wavedrom を指定して起動", []string{filepath.Join("diagrams", "bus.wavedrom")}},
 	}
 
 	// ケース 6 は起動の前後を比べる必要があるため、先に現状を控える。
@@ -41,6 +43,14 @@ func checkStartup(result *report, exe, data string, alive time.Duration) {
 	var stderrs []string
 
 	for i, c := range cases {
+		// **渡すものが検証用データにあることを先に確かめる**（4.134.0）。無いパスを渡しても MarkView は起動して
+		// 生存する（E2E-105 のケース 1）ため、データが消えても合格のままになる。
+		if missing := missingArg(data, c.args); missing != "" {
+			result.fail("E2E-104", c.number, c.name, "検証用データに %s が無い", missing)
+
+			continue
+		}
+
 		got := launch(exe, data, alive, c.args...)
 
 		result.verify("E2E-104", c.number, c.name, got.alive, got.detail)
@@ -80,6 +90,18 @@ func checkStartup(result *report, exe, data string, alive time.Duration) {
 		emptyOr(ours, fmt.Sprintf("自前のログ 0 行 / OS 側 %d 行", othersCount), "自前のログ: "))
 
 	checkWebviewDataPath(result, exe, before)
+}
+
+// missingArg は、検証用データのディレクトリ（起動するときのカレントディレクトリ）から見て無い引数を返す。すべて
+// あれば空文字。
+func missingArg(data string, args []string) string {
+	for _, arg := range args {
+		if _, err := os.Stat(filepath.Join(data, arg)); err != nil {
+			return arg
+		}
+	}
+
+	return ""
 }
 
 // webviewDataState は %APPDATA%\<実行ファイル名>\EBWebView の状態（E2E-104 ケース 6）。

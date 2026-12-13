@@ -108,7 +108,7 @@ export function collectRejectedPlantUML(root, all, report) {
 export function diagramBlocks(root) {
   return [
     ...root.querySelectorAll(
-      "div.code-block[data-mermaid], div.code-block[data-plantuml], div.code-block[data-puml-error], div.code-block[data-source]",
+      "div.code-block[data-mermaid], div.code-block[data-plantuml], div.code-block[data-puml-error], div.code-block[data-wavedrom], div.code-block[data-source]",
     ),
   ];
 }
@@ -123,7 +123,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // 判定（何を処理系の id とみなすか）は Go 側が行う。
 export function collectIds(root, report) {
   for (const element of root.querySelectorAll("[id]")) {
-    const holder = element.closest(".mermaid-rendered, .plantuml-rendered");
+    const holder = element.closest(".mermaid-rendered, .plantuml-rendered, .wavedrom-rendered");
     const svg = element.closest("svg");
 
     let namespace = element.namespaceURI || "";
@@ -131,7 +131,7 @@ export function collectIds(root, report) {
     else if (namespace === SVG_NS) namespace = "svg";
 
     let diagram = "";
-    if (holder) diagram = holder.classList.contains("mermaid-rendered") ? "mermaid" : "plantuml";
+    if (holder) diagram = ["mermaid", "plantuml", "wavedrom"].find((kind) => holder.classList.contains(`${kind}-rendered`));
 
     report.ids.elements.push({
       id: element.getAttribute("id"),
@@ -181,19 +181,25 @@ export function collectSort(tablesort, cases, report) {
   }
 }
 
-// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 8 種類すべてで呼ぶ。
+// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 9 種類すべてで呼ぶ。
 // code と text は v1.2.0 で書き換えの対象になった（FR-145, FR-146。UT-815 のケース 19〜24）。
 // frontmatter は Front Matter の器（FR-029, IMP-125。4.118.0。UT-815 のケース 24・29〜31）——コードブロックと
-// 図と器は同じ div であり、種類でしか分けられない。collectmarks.js も使う。
-export const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml", "code", "text", "frontmatter"];
+// 図と器は同じ div であり、種類でしか分けられない。wavedrom は WaveDrom のブロック（FR-150。4.133.0。UT-815 の
+// ケース 33〜35）。collectmarks.js も使う。
+export const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml", "wavedrom", "code", "text", "frontmatter"];
 
 // TEXT_SELECTOR は修飾できるブロックになりうる要素（IMP-120 の p / h1〜h6 / li）。
 const TEXT_SELECTOR = "p, h1, h2, h3, h4, h5, h6, li";
 
 // outsideDiagram は、要素が図の SVG と図の器の中に無いことを返す。**図の器と svg の子孫は集めない**——
 // Mermaid のラベルの <p> の数は資産の版で変わり、出現順のリテラルが資産の更新のたびに崩れる（UT-815。4.78.0）。
+// **図を描けなかった理由の行（p.wavedrom-error など）も集めない**——画面が添えたものであり、文書の要素ではない
+// （4.135.0。描けないブロックを検証用文書に足したため）。
 // collectmarks.js も使う（行の目印と Front Matter の器。4.118.0）。
-export const outsideDiagram =(element) => !element.closest("svg, .mermaid-rendered, .plantuml-rendered");
+export const outsideDiagram = (element) =>
+  !element.closest(
+    "svg, .mermaid-rendered, .plantuml-rendered, .wavedrom-rendered, .mermaid-error, .plantuml-error, .wavedrom-error",
+  );
 
 // collectRefs は本番の refs.js の照合結果を、要素の種類ごとに文書の順で集める（UT-815）。
 //
@@ -243,7 +249,7 @@ export function collectRefs(refs, root, blocks, report) {
       source: typeof source === "string" ? source : null,
       dataSource: block.getAttribute("data-source") || "",
       // 本番の lazy.js が描画した後に見る（IMP-230）。
-      rendered: block.querySelector(".mermaid-rendered, .plantuml-rendered") !== null,
+      rendered: block.querySelector(".mermaid-rendered, .plantuml-rendered, .wavedrom-rendered") !== null,
     };
   });
 
@@ -321,6 +327,8 @@ export function collectImages(root, report) {
     className: img.className,
     complete: img.complete,
     naturalWidth: img.naturalWidth,
+    // WaveDrom の図は img で出る（IMP-234）。**図であって画像ではない**——除くのは Go 側（UT-811 のケース 14）。
+    inDiagram: img.closest(".wavedrom-rendered") !== null,
   }));
 
   report.images.broken = [...root.querySelectorAll(".img-broken")].map((el) => ({

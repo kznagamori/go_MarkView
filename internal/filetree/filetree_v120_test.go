@@ -39,7 +39,7 @@ func byName(nodes []Node, name string) (Node, bool) {
 	return Node{}, false
 }
 
-// TestReadDir_Kinds は要素の種類を検証する（UT-301 のケース 10〜12。根拠: FR-031, FR-037, UI-030 /
+// TestReadDir_Kinds は要素の種類を検証する（UT-301 のケース 10〜12・14。根拠: FR-031, FR-037, FR-151, UI-030 /
 // IMP-130, IMP-131, IMP-135）。
 func TestReadDir_Kinds(t *testing.T) {
 	// ケース 10: 種類ごとのアイコンの材料。ディレクトリの Kind は空文字。
@@ -59,6 +59,23 @@ func TestReadDir_Kinds(t *testing.T) {
 			if n.Kind != kind {
 				t.Errorf("%s の Kind = %q, want %q", name, n.Kind, kind)
 			}
+		}
+	})
+
+	// ケース 14: WaveDrom ファイルは図のファイルであり、.json は開けるファイルではない（FR-151, FR-037。4.133.0）。
+	t.Run("14 WaveDromファイル", func(t *testing.T) {
+		root := mkTree(t, "bus.wavedrom", "BUS2.WaveDrom", "data.json", "data.json5")
+		nodes := readDir(t, root)
+		if len(nodes) != 2 {
+			t.Errorf("結果 = %v, want bus.wavedrom と BUS2.WaveDrom だけ", names(nodes))
+		}
+		for _, name := range []string{"bus.wavedrom", "BUS2.WaveDrom"} {
+			if n, ok := byName(nodes, name); !ok || n.Kind != mdfile.KindWaveDrom {
+				t.Errorf("%s の Kind = %q（有無 %v）, want %q", name, n.Kind, ok, "wavedrom")
+			}
+		}
+		if got := names(readDirShow(t, root, Show{Diagrams: false})); len(got) != 0 {
+			t.Errorf("図を隠しても出た: %v", got)
 		}
 	})
 
@@ -131,7 +148,7 @@ func TestReadDir_TruncationAfterFilter(t *testing.T) {
 	}
 }
 
-// TestShow は表示する種類を検証する（UT-307。根拠: FR-031, FR-037 / IMP-133, IMP-134）。
+// TestShow は表示する種類を検証する（UT-307。根拠: FR-031, FR-037, FR-151 / IMP-133, IMP-134）。
 //
 // **絞り込みを Go 側で行う理由を、ケース 5〜7 が支える**（IMP-134）。フロントエンドは読み込んで
 // いないディレクトリの中身を知らないため、画像しか無いディレクトリを隠せない。
@@ -155,7 +172,7 @@ func TestShow(t *testing.T) {
 	})
 	t.Run("3 図はDiagramsに従う", func(t *testing.T) {
 		for _, s := range all {
-			for _, k := range []mdfile.Kind{mdfile.KindPlantUML, mdfile.KindMermaid} {
+			for _, k := range []mdfile.Kind{mdfile.KindPlantUML, mdfile.KindMermaid, mdfile.KindWaveDrom} {
 				if got := s.Includes(k); got != s.Diagrams {
 					t.Errorf("%+v.Includes(%q) = %v, want %v", s, k, got, s.Diagrams)
 				}
@@ -180,6 +197,7 @@ func TestShow(t *testing.T) {
 	}{
 		{"5 画像だけのサブディレクトリ", []string{"a.md", "imgs/a.png"}, "imgs", Show{Diagrams: true}, Show{Images: true}},
 		{"6 図だけのサブディレクトリ", []string{"a.md", "diag/a.mmd"}, "diag", Show{Images: true}, Show{Diagrams: true}},
+		{"6 WaveDromだけのサブディレクトリ", []string{"a.md", "wave/a.wavedrom"}, "wave", Show{Images: true}, Show{Diagrams: true}}, // 4.133.0
 		{"7 1階層下にだけ画像", []string{"a.md", "x/y/a.png"}, "x", Show{Diagrams: true}, Show{Images: true}},
 	}
 	for _, tt := range tests {

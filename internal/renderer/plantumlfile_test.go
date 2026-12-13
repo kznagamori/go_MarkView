@@ -284,7 +284,12 @@ func TestRenderPlantUMLFile(t *testing.T) {
 	// ケース 11: UT-213 の異常入力で panic しない。
 	for _, tt := range robustInputs() {
 		t.Run("11 "+tt.name, func(t *testing.T) {
-			withinLimit(t, func() { _, _ = New().RenderPlantUMLFile([]byte(tt.in), opts) })
+			// panic は recover がエラーに変える（IMP-022）ため、エラーが返らないことも見る（4.135.0）。
+			var err error
+			withinLimit(t, func() { _, err = New().RenderPlantUMLFile([]byte(tt.in), opts) })
+			if err != nil {
+				t.Errorf("RenderPlantUMLFile がエラーを返した: %v", err)
+			}
 		})
 	}
 }

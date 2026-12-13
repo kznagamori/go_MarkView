@@ -196,6 +196,12 @@ func run() error {
 	// **告知を照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
 	// リポジトリの状態は変わらない。
 	current, err = collate(*dir, filepath.Join(staging, plantUMLDir, "viz-global.js"), current)
+	if err == nil {
+		// TODO(v1.2.0): assets に WaveDrom と JSON5 を足すときに、取得した中身（wavedrom の package.json と
+		// json5 の dist/index.min.js）を渡す（BR-042, BR-043 の表の 4）。**いまは 2 つを取得しないため、
+		// 何も照合せずに通る。** 足したまま空を渡し続けると、照合に失敗して中止になる（素通りしない）。
+		err = collateBundled(results, bundledSources{}, current)
+	}
 	if err != nil {
 		fmt.Println("\n告知と記録が食い違う。リリースを中止する（BR-043）")
 		fmt.Println(" ", err)

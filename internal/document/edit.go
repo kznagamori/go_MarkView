@@ -24,6 +24,7 @@ const (
 	RefCode                    // フェンス付きのコードブロック（FR-145。4.75.0）
 	RefMermaid                 // Mermaid のブロックと Mermaid ファイル（FR-145）
 	RefPlantUML                // PlantUML のブロックと PlantUML ファイルの図（FR-145）
+	RefWaveDrom                // WaveDrom のブロックと WaveDrom ファイル（FR-145。4.131.0）。TODO(v1.2.0): まだどこも使わない
 	RefText                    // 修飾できるブロック（FR-146, FR-147）
 )
 

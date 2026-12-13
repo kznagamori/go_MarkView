@@ -1,7 +1,7 @@
-// Mermaid の図の見た目（look）の判定に対するテスト（UT-816。BUG-021）。
+// Mermaid の図の見た目（look）の判定に対するテスト（UT-816。BUG-021・BUG-047）。
 //
-// **期待値は人が書いたリテラルにする**（UT-031）。look の値は mermaidLook を使わずに書く——
-// mermaidLook を書き換えたときに、このテストも一緒に通ってしまわないようにする。
+// **期待値は人が書いたリテラルにする**（UT-031）。look の値は defaultLook / githubLook の中身を
+// 使わずに書く——書き換えたときに、このテストも一緒に通ってしまわないようにする。
 package main
 
 import (
@@ -30,7 +30,7 @@ func lookOK() []diagramBlock {
 	}
 }
 
-// TestCheckMermaidLook は look と影の判定を検証する（UT-816）。
+// TestCheckMermaidLook は既定の表示の look と影の判定を検証する（UT-816 のケース 1〜9）。
 func TestCheckMermaidLook(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -118,7 +118,7 @@ func TestCheckMermaidLook(t *testing.T) {
 				blocks = tt.mutate(blocks)
 			}
 
-			got := checkMermaidLook(blocks)
+			got := checkMermaidLook(blocks, defaultLook)
 
 			if len(tt.want) == 0 {
 				if len(got) != 0 {
@@ -137,6 +137,88 @@ func TestCheckMermaidLook(t *testing.T) {
 					t.Errorf("失敗に %q が含まれない:\n%s", fragment, joined)
 				}
 			}
+		})
+	}
+}
+
+// githubLookOK は GitHub view の look（neo）で描けたときの結果を作る。**影の付く図と付かない図が混ざる。**
+func githubLookOK() []diagramBlock {
+	return []diagramBlock{
+		lookBlock("flowchart TD", 4, "neo"),
+		lookBlock("sequenceDiagram", 6, "neo"),
+		lookBlock("classDiagram", 2, "neo"),
+		lookBlock("erDiagram", 0, "neo"),
+	}
+}
+
+// TestCheckMermaidLook_GitHubView は GitHub view の look と影の判定を検証する（UT-816 のケース 10〜14。FR-072,
+// DSP-024。4.133.0）。**2 つの表示を別々に見る**——片方だけなら、片方の設定がもう片方に漏れる実装が通る。
+func TestCheckMermaidLook_GitHubView(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func([]diagramBlock) []diagramBlock
+		want   []string
+	}{
+		{
+			name: "11 どの図も classic で影が無ければ落ちる（設定を切り替えても見た目が変わっていない。BUG-047）",
+			mutate: func([]diagramBlock) []diagramBlock {
+				return []diagramBlock{lookBlock("flowchart TD", 0, "classic"), lookBlock("classDiagram", 0, "classic")}
+			},
+			want: []string{"flowchart TD: look が classic", "classDiagram: look が classic", "影（filter）の付いた要素が 1 つも無い"},
+		},
+		{
+			name: "12 look は neo だが影の要素が 0 なら落ちる（同梱資産の neo が影を付けなくなった）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				for i := range b {
+					b[i].Filtered = 0
+				}
+				return b
+			},
+			want: []string{"影（filter）の付いた要素が 1 つも無い"},
+		},
+		{
+			name: "13 1 つの図に neo と classic が混ざれば落ちる",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[0] = lookBlock("flowchart TD", 4, "neo", "classic")
+				return b
+			},
+			want: []string{"flowchart TD: look が classic"},
+		},
+		{
+			name: "13 どの図も data-look を持たなければ落ちる",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				for i := range b {
+					b[i].Looks = nil
+				}
+				return b
+			},
+			want: []string{"data-look を持つ Mermaid の図が 1 つも無い"},
+		},
+		{
+			name: "10 data-look を持つ図がすべて neo で、影の要素が 1 つ以上あれば合格する",
+		},
+		{
+			name: "14 data-look を持たない図が混ざっても合格する（過検出の検査）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				return append(b, lookBlock("gantt", 0), lookBlock("pie title Sources", 0))
+			},
+		},
+		{
+			name: "図が 1 つも描けていなければ、影の欠如では落とさない（checkMermaid が落とす。ケース 9 と同じ）",
+			mutate: func([]diagramBlock) []diagramBlock {
+				return []diagramBlock{{Head: "flowchart TD", SVG: 0}}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			blocks := githubLookOK()
+			if tt.mutate != nil {
+				blocks = tt.mutate(blocks)
+			}
+
+			expectExactly(t, checkMermaidLook(blocks, githubLook), tt.want)
 		})
 	}
 }

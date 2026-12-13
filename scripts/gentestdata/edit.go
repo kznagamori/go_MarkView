@@ -1,7 +1,7 @@
 package main
 
-// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20・G22 と、ファイルを書き換える手順を
-// 持つケース。E2E-206）。
+// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20・G22 と、G23・G24 の一部と、ファイルを
+// 書き換える手順やダイアログの初めの場所を見る手順を持つケース。E2E-206）。
 //
 // **ディレクトリそのものは消さず、中身だけを作り直す。** MarkView が generated/edit/ の中の文書を
 // 表示したまま -edit を実行する手順がある（E2E-381 の手順 10、E2E-386 の手順 6）。ディレクトリごと
@@ -10,11 +10,13 @@ package main
 // **消す前に、ファイルの属性とディレクトリの権限を戻す。** readonly.md と png/readonly.png は読み取り専用で
 // 作り、E2E-386 の手順 9 は locked/ の書き込みの権限を落とす。戻さないと 2 回目の -edit が消せない。
 //
-// **サブディレクトリ（work/・history/・bytes/・locked/・png/）も、-edit のたびに消して作り直す**（clearDir。
-// E2E-012。png/ は 4.119.0）。図の PNG 保存のケースが work/ と png/ に保存した PNG と、残った一時ファイルも消える。
+// **サブディレクトリ（work/・history/・bytes/・locked/・png/・gone/）も、-edit のたびに消して作り直す**（clearDir。
+// E2E-012。png/ は 4.119.0、gone/ は 4.133.0）。図の PNG 保存のケースが work/ と png/ に保存した PNG と、残った
+// 一時ファイルも消える。**フォルダを指すリンク（linkdir・worklink）は、リンクだけを消して作り直す**——指す先
+// （history/・work/）の中身をたどって消さない（editlinks.go。4.133.0・4.134.0）。
 //
-// **generated/edit/ に README.md を置かない。** E2E-381 は、このディレクトリを引数に起動したときに
-// 操作案内が出ることを使う（FR-013）。
+// **generated/edit/ に README.md を置かない。** E2E-381・E2E-214・E2E-341・E2E-345 は、このディレクトリを引数に
+// 起動したときに操作案内が出ることを使う（FR-013）。E2E-224 は、ドロップしても表示が変わらないことを使う（FR-011）。
 
 import (
 	"errors"
@@ -64,6 +66,16 @@ func editFiles() ([]editFile, error) {
 		// E2E-383 / E2E-384: 脚注の中のタスクと表（BUG-027。editbugs.go）
 		{path: "footnote-task.md", content: footnoteTaskMD},
 		{path: "footnote-table.md", content: footnoteTableMD},
+
+		// G23: WaveDrom の書き換え（E2E-432, E2E-433。bus.wavedrom は CRLF。editwave.go。4.133.0）
+		{path: "wave.md", content: waveMD},
+		{path: "bus.wavedrom", content: withNewlines(busWaveDrom, "\r\n", false, true)},
+
+		// G24: `GitHub view` の間の操作（E2E-441, E2E-442。editgithub.go。4.133.0）
+		{path: "github-view.md", content: githubViewMD()},
+
+		// E2E-324: フォルダごと消す文書（BUG-067。editlinks.go。4.133.0）
+		{path: "gone/doc.md", content: goneMD},
 	}
 
 	// E2E-262: 見出しの無い 1 行の文書を 4 つ（BUG-023。editbugs.go）
@@ -112,6 +124,10 @@ func editFiles() ([]editFile, error) {
 		// E2E-383 の手順 9・10 と E2E-384 の手順 20 をした後の内容（人が書いたリテラル。editbugs.go）
 		editFile{path: "expected/footnote-task.md", content: footnoteTaskExpected},
 		editFile{path: "expected/footnote-table.md", content: footnoteTableExpected},
+
+		// E2E-433 の手順 5〜7 と手順 9 をした後の内容（人が書いたリテラル。editwave.go。4.133.0）
+		editFile{path: "expected/wave.md", content: waveExpected},
+		editFile{path: "expected/bus.wavedrom", content: withNewlines(busWaveDromExpected, "\r\n", false, true)},
 	)
 
 	// 権限ビットとシンボリックリンクは Linux で作ったときだけ置く（E2E-385 の手順 6〜8）。
@@ -174,6 +190,11 @@ func generateEdit(dir string) error {
 		}
 	}
 
+	// フォルダを指すリンク（E2E-221, E2E-424。W1 はジャンクション。editlinks.go）。**指す先を作り終えてから作る。**
+	if err := makeDirLinks(dir); err != nil {
+		return err
+	}
+
 	fmt.Printf("\n生成先: %s\n", dir)
 
 	return nil
@@ -222,8 +243,17 @@ func clearDir(dir string) error {
 }
 
 // removeAll は、読み取り専用のファイルと書き込めなくしたディレクトリを戻してから path を消す。
+//
+// **中のリンクを、ほかのものより先に、リンクだけ消す**（removeLinks）。フォルダを指すリンク（linkdir・worklink）を
+// 残したまま消し始めると、リンクの先の中身まで消しかねない（E2E-012）。
 func removeAll(path string) error {
+	// 権限を戻すのが先——書き込めなくしたディレクトリ（locked/）の中は、戻すまで消せない。makeWritable はリンクを
+	// たどらず、リンクそのものの属性も変えない。
 	if err := makeWritable(path); err != nil {
+		return err
+	}
+
+	if err := removeLinks(path); err != nil {
 		return err
 	}
 
@@ -237,8 +267,8 @@ func removeAll(path string) error {
 // makeWritable は root 以下のディレクトリを 0755、ファイルを 0644 に戻す。root が無ければ何もしない。
 //
 // **ディレクトリは中を読む前に戻す**（WalkDir は中を読む前にディレクトリそのものを渡す）。読めなく
-// なっていても戻してから降りられる。**シンボリックリンクはたどらない**——リンク先の実体は、同じ木の
-// 中にあれば、そちらを通るときに戻す。
+// なっていても戻してから降りられる。**リンク（シンボリックリンクとジャンクション）はたどらない**——リンク先の
+// 実体は、同じ木の中にあれば、そちらを通るときに戻す。
 func makeWritable(root string) error {
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -249,7 +279,7 @@ func makeWritable(root string) error {
 		}
 
 		switch {
-		case d.Type()&fs.ModeSymlink != 0:
+		case isLink(d):
 			return nil
 		case d.IsDir():
 			return os.Chmod(path, 0o755)

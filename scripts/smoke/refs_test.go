@@ -83,7 +83,8 @@ func refsOK(layout refLayout) refReport {
 		block := blockElement{Own: ownIf(spec.Origin, spec.Kind), DataSource: "@startuml x\n@enduml"}
 		if spec.Origin == originGFM {
 			source := block.DataSource
-			block.Source, block.Rendered = &source, true
+			// 描けないことが決まっているブロックは、目印と原文は合うが、図の器だけが無い（UT-815 のケース 33）。
+			block.Source, block.Rendered = &source, !spec.Undrawable
 		}
 
 		r.Blocks = append(r.Blocks, block)
@@ -148,6 +149,21 @@ func blockIndex(t *testing.T, origin, kind string) int {
 	}
 
 	t.Fatalf("図のブロックの一覧に %s / %s が無い", origin, kind)
+
+	return -1
+}
+
+// undrawableIndex は、描けないことが決まっているブロックのうち、種類が kind の最初の位置を返す。
+func undrawableIndex(t *testing.T, kind string) int {
+	t.Helper()
+
+	for i, spec := range smokeRefLayout.Blocks {
+		if spec.Undrawable && spec.Kind == kind {
+			return i
+		}
+	}
+
+	t.Fatalf("図のブロックの一覧に、描けない %s が無い", kind)
 
 	return -1
 }
@@ -445,6 +461,64 @@ func TestCheckRefMatching(t *testing.T) {
 			},
 			want: []string{"ownSource が data-source と違う文字列を返した"},
 		},
+		// 33（合格）は、refsOK が smokeRefLayout から作る「1」の状態が兼ねる: GFM の WaveDrom のブロックは照合と原文が
+		// 合い、描ける 4 つに図の器があり、描けない 2 つと拒んだ PlantUML には無い。生 HTML のブロックはどれも偽と null。
+		{
+			name: "33 描ける GFM の WaveDrom のブロックに図の器が無ければ落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockWaveDrom)].Rendered = false
+			},
+			want: []string{"GFM の図のブロックに図の器ができていない"},
+		},
+		{
+			name: "33 描けないことが決まっている WaveDrom のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockWaveDrom)].Rendered = true
+			},
+			want: []string{"描けないことが決まっているブロックに図の器ができた"},
+		},
+		{
+			name: "33 取り込み指令で拒んだ PlantUML のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockPlantUML)].Rendered = true
+			},
+			want: []string{"描けないことが決まっているブロックに図の器ができた"},
+		},
+		{
+			name: "33 描けない GFM の WaveDrom のブロックで ownSource が null なら落ちる（コピーができない）",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockWaveDrom)].Source = nil
+			},
+			want: []string{"GFM の図のブロックで ownSource が null を返した"},
+		},
+		{
+			name: "34 生 HTML で偽装した WaveDrom のブロックが真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originWrongKey, blockWaveDrom)].Own["wavedrom"] = true
+			},
+			want: []string{"生 HTML の図のブロック（raw-wrong-key）で isOwnRef(wavedrom) が真"},
+		},
+		{
+			name: "34 生 HTML で偽装した WaveDrom のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originBadShape, blockWaveDrom)].Rendered = true
+			},
+			want: []string{"生 HTML で偽装したブロック（raw-bad-shape）に図の器ができた"},
+		},
+		{
+			name: "35 wavedrom の目印を mermaid として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockWaveDrom)].Own["mermaid"] = true
+			},
+			want: []string{"種類の違う isOwnRef(mermaid) が真"},
+		},
+		{
+			name: "35 mermaid の目印を wavedrom として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockMermaid)].Own["wavedrom"] = true
+			},
+			want: []string{"種類の違う isOwnRef(wavedrom) が真"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -504,9 +578,9 @@ func TestSmokeRefLayout(t *testing.T) {
 // 一覧に無い位置（-1 や範囲外）のブロックは GFM とみなさない。
 func TestGFMBlocks(t *testing.T) {
 	layout := refLayout{Blocks: []blockSpec{
-		{originGFM, blockMermaid},
-		{originNoKey, blockMermaid},
-		{originGFM, blockPlantUML},
+		{Origin: originGFM, Kind: blockMermaid},
+		{Origin: originNoKey, Kind: blockMermaid},
+		{Origin: originGFM, Kind: blockPlantUML},
 	}}
 
 	blocks := []diagramBlock{

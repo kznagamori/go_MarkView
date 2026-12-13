@@ -6,32 +6,32 @@ import (
 	"testing"
 )
 
-// TestValidKind は、保存できる図の種類を検証する（UT-822 のケース 1・2。根拠: FR-123, NFR-030 / IMP-186）。
+// TestValidKind は、保存できる図の種類を検証する（UT-822 のケース 1・2。根拠: FR-123, FR-150, NFR-030 / IMP-186）。
 //
 // **境界で受け取った文字列をそのままファイル名に入れない**（NFR-030, IMP-300）。偽のケースを先に書く（UT-013）。
 func TestValidKind(t *testing.T) {
-	for _, k := range []string{"", "image", "../x", "mermaid/../x", "mermaid "} {
+	for _, k := range []string{"", "image", "../x", "mermaid/../x", "mermaid ", "WaveDrom", "wavejson"} { // 後の 2 つは 4.133.0
 		if ValidKind(k) {
 			t.Errorf("ValidKind(%q) = true, want false", k)
 		}
 	}
-	for _, k := range []string{"mermaid", "plantuml"} {
+	for _, k := range []string{"mermaid", "plantuml", "wavedrom"} { // wavedrom は 4.133.0
 		if !ValidKind(k) {
 			t.Errorf("ValidKind(%q) = false, want true", k)
 		}
 	}
 }
 
-// TestDefaultName は、保存ダイアログの初めの名前を検証する（UT-822 のケース 3〜6。根拠: FR-123 / IMP-186）。
+// TestDefaultName は、保存ダイアログの初めの名前を検証する（UT-822 のケース 3〜6・11。根拠: FR-123, FR-151 / IMP-186）。
 //
 // **番号は 0 起点で受け取り、1 起点で書く**（FR-123 の例 `design-mermaid-2.png`）。
 func TestDefaultName(t *testing.T) {
 	tests := []struct {
-		name        string
-		doc, kind   string
-		number      int
-		mermaidFile bool
-		want        string
+		name          string
+		doc, kind     string
+		number        int
+		singleDiagram bool // 表示中の文書が 1 ファイル 1 図のファイルか（Mermaid ファイル・WaveDrom ファイル）
+		want          string
 	}{
 		{"3 2 つ目の Mermaid の図", "design.md", "mermaid", 1, false, "design-mermaid-2.png"},
 		{"4 1 つ目の PlantUML の図", "design.md", "plantuml", 0, false, "design-plantuml-1.png"},
@@ -39,17 +39,20 @@ func TestDefaultName(t *testing.T) {
 		{"6 最後の . から後ろだけを除く", "a.b.md", "mermaid", 0, false, "a.b-mermaid-1.png"},
 		{"6 . で始まり他に . の無い名前は除かない", ".notes", "plantuml", 2, false, ".notes-plantuml-3.png"},
 		{"6 拡張子の無い名前", "README", "mermaid", 0, false, "README-mermaid-1.png"},
+		// WaveDrom ファイルも 1 ファイル 1 図のファイルであり、文書名だけ（Mermaid ファイルと同じ。4.133.0）。
+		{"11 WaveDrom ファイルは文書名だけ", "bus.wavedrom", "wavedrom", 0, true, "bus.png"},
+		{"11 2 つ目の WaveDrom の図", "design.md", "wavedrom", 1, false, "design-wavedrom-2.png"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := DefaultName(tt.doc, tt.kind, tt.number, tt.mermaidFile); got != tt.want {
-				t.Errorf("DefaultName(%q, %q, %d, %v) = %q, want %q", tt.doc, tt.kind, tt.number, tt.mermaidFile, got, tt.want)
+			if got := DefaultName(tt.doc, tt.kind, tt.number, tt.singleDiagram); got != tt.want {
+				t.Errorf("DefaultName(%q, %q, %d, %v) = %q, want %q", tt.doc, tt.kind, tt.number, tt.singleDiagram, got, tt.want)
 			}
 		})
 	}
 }
 
-// TestEnsureExt は、.png を足すかを検証する（UT-822 のケース 7〜10。根拠: FR-123 / IMP-186）。
+// TestEnsureExt は、.png を足すかを検証する（UT-822 のケース 7〜10・12。根拠: FR-123, FR-151 / IMP-186）。
 //
 // パスは OS の区切り文字で書く（Windows は `C:\d\notes.md`、Linux は `/d/notes.md`）。どちらもリテラルで持つ（UT-031）。
 // **パスの最後の要素だけを見る**（ケース 9）。**文書を PNG で上書きしない**（ケース 7。FR-123）。
@@ -67,6 +70,8 @@ func TestEnsureExt(t *testing.T) {
 		{"9 ディレクトリの名前が .png で終わる", "/d/x.png/a", `C:\d\x.png\a`, "/d/x.png/a.png", `C:\d\x.png\a.png`, true},
 		{"9 .png の後ろに拡張子", "/d/a.png.txt", `C:\d\a.png.txt`, "/d/a.png.txt.png", `C:\d\a.png.txt.png`, true},
 		{"10 拡張子の無い名前", "/d/a", `C:\d\a`, "/d/a.png", `C:\d\a.png`, true},
+		// 開いている WaveDrom ファイルを PNG で上書きしない（4.133.0）。
+		{"12 WaveDrom ファイルの名前", "/d/bus.wavedrom", `C:\d\bus.wavedrom`, "/d/bus.wavedrom.png", `C:\d\bus.wavedrom.png`, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

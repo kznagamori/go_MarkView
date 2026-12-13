@@ -113,10 +113,17 @@ jobs:
       # （BR-042, BR-043, IMP-202）。
       #
       # **毎回走らせる。** 衝突は資産の更新でも index.html の編集でも生まれる。
-      # 描画スモークテスト（BR-054）は index.html を配らないため、この検査の
-      # 代わりにならない。
+      # 描画スモークテスト（BR-054）は本番の index.html を枠に使うが、id の衝突は
+      # 判定しないため、この検査の代わりにならない。
       - name: DOM id collision
         run: go run ./scripts/domids
+
+      # 使われていない UI 文言（BUG-044）と、Tab キーの判定の場所（BUG-052）（BR-052,
+      # IMP-290, IMP-244）。判定は UT-830。
+      #
+      # **毎回走らせる。** frontend/js/ を文字として読むだけで、ブラウザを起動しない。
+      - name: UI strings and Tab key checks
+        run: go run ./scripts/jscheck
 
       - name: Build (linux/amd64)
         run: wails build -platform linux/amd64 -tags webkit2_41 -ldflags "-s -w" -o MarkView
@@ -125,7 +132,7 @@ jobs:
       #
       # **描画に関わるパスが変わったときだけ実行する**（BR-052）。同梱資産を
       # 更新しても Go 側のテストは何も見ないため、この検査だけが「更新した
-      # Mermaid / KaTeX を今のコードで描けるか」に答える。逆に Go だけを直した
+      # 資産を今のコードで描けるか」に答える。逆に Go だけを直した
       # PR では結果が変わらず、毎回ブラウザを起動するのは待ち時間の無駄になる。
       - name: Detect render-related changes
         id: render
@@ -151,11 +158,12 @@ jobs:
           # 直した PR でスモークが走らない。
           #   - frontend/js/ は全体。スモークが動的に読む viewer.js / lazy.js / tablesort.js / refs.js は
           #     他のモジュールを import しており、どれか 1 つが壊れても読み込みが失敗する
-          #   - CSS はスモークのページ（scripts/smoke/harness.html）が読む 2 つ
+          #   - CSS と index.html はスモークのページの枠（scripts/smoke は本番の index.html に本文を差し込む。
+          #     枠からのはみ出しと GitHub view の検査が当てにする。chroma.css は色だけなので含めない）
           #   - internal/ は renderer とその依存（go list -deps ./scripts/smoke で確かめる）
           #   - testdata/e2e/docs/img/sample.png と testdata/e2e/images/nosize.svg は testdata/smoke.md の
           #     「読める画像」（SVG は固有の大きさを持たない画像。v1.2.0。消すと画像の検査が落ちる）
-          paths="frontend/vendor/ frontend/js/ frontend/css/tokens.css frontend/css/markdown.css internal/renderer/ internal/localurl/ internal/applog/ scripts/smoke/ testdata/smoke.md testdata/e2e/plantuml-limits.md testdata/e2e/docs/img/sample.png testdata/e2e/images/nosize.svg go.mod go.sum"
+          paths="frontend/vendor/ frontend/js/ frontend/index.html frontend/css/tokens.css frontend/css/base.css frontend/css/components.css frontend/css/markdown.css frontend/css/github.css internal/renderer/ internal/localurl/ internal/applog/ scripts/smoke/ testdata/smoke.md testdata/e2e/plantuml-limits.md testdata/e2e/png.md testdata/e2e/docs/img/sample.png testdata/e2e/images/nosize.svg go.mod go.sum"
           if git diff --quiet "$base" "$head" -- $paths; then
             echo "描画に関わる変更なし"
             echo "changed=false" >> "$GITHUB_OUTPUT"

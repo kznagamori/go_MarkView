@@ -160,7 +160,7 @@ func TestPlanTask_RawOffsets(t *testing.T) {
 }
 
 // TestParseRef は目印の値の解読を検証する
-// （UT-108。根拠: FR-141, FR-142, NFR-030 / IMP-106, IMP-120）。
+// （UT-108。根拠: FR-141, FR-142, FR-145, FR-146, FR-147, FR-150, NFR-030 / IMP-106, IMP-120）。
 func TestParseRef(t *testing.T) {
 	t.Run("1: タスク", func(t *testing.T) {
 		got, err := ParseRef(testKey + ":task:3")
@@ -193,6 +193,7 @@ func TestParseRef(t *testing.T) {
 		{testKey + ":mermaid:2", Ref{Key: testKey, Kind: RefMermaid, Index: 2}},
 		{testKey + ":plantuml:1", Ref{Key: testKey, Kind: RefPlantUML, Index: 1}},
 		{testKey + ":text:4", Ref{Key: testKey, Kind: RefText, Index: 4}},
+		{testKey + ":wavedrom:3", Ref{Key: testKey, Kind: RefWaveDrom, Index: 3}}, // FR-150（4.133.0）
 	} {
 		t.Run("10: "+tt.in, func(t *testing.T) {
 			got, err := ParseRef(tt.in)
