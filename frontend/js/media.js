@@ -11,9 +11,12 @@
 // 渡す deps で知らせる。
 
 import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, placeImageButtons } from "./mediabuttons.js";
+import { measureImage, naturalSize } from "./mediasize.js";
 import { state } from "./state.js";
 import { setImageSize } from "./status.js";
 import { $ } from "./util.js";
+
+export { naturalSize } from "./mediasize.js"; // 拡大画面と PNG 保存も使う（IMP-253, IMP-255）
 
 // 画像の番号の属性（IMP-228 の手順 5a）。読み込みに失敗した画像の span へも写る（IMP-226）。
 const INDEX_ATTR = "data-media-index";
@@ -177,33 +180,6 @@ export function clearMedia() {
   imageCount = 0;
 }
 
-// naturalSize は対象の本来の大きさ（論理ピクセル。{ width, height }）を返す（IMP-228, IMP-253）。
-//
-// img は naturalWidth / naturalHeight。**固有の大きさを持たない画像（width / height の無い SVG）なら本文で描いている
-// 大きさ**とする（4.76.0。0 のままだと画像ファイルの拡大画面で中身の大きさが 0 になる。DSP-173）。**見分けは
-// classifyImage の is-fluid と同じ**（naturalWidth が 0 か、器の中で幅 0 に縮んだもの。器の印を見る）——naturalWidth
-// が 0 かだけで決めると、Chromium（W1）は 300 を返し、拡大画面の 1:1 と Fit の基準が 300 × 150 になる（BUG-038。
-// 4.105.0）。拡大画面は本文から外す前に測る（器の中にある。expand.js の moveIn）。is-fluid を決めずに残した画像
-// （閉じた <details> の中）は naturalWidth のまま。svg は width / height 属性が
-// px の数値ならその値、そうでなければ viewBox の幅と高さ（Mermaid は `width="100%"` と `max-width`、PlantUML は
-// 数値を出す）。**getBBox を使わない**——描画の内容の外接矩形であり、図の大きさではない。
-export function naturalSize(target) {
-  if (target instanceof HTMLImageElement) {
-    const outer = target.closest(".media-image");
-    const fluid = outer !== null && outer.classList.contains("is-fluid");
-    if (target.naturalWidth > 0 && !fluid) return { width: target.naturalWidth, height: target.naturalHeight };
-    const rect = target.getBoundingClientRect();
-    return { width: rect.width, height: rect.height };
-  }
-
-  const box = target.viewBox && target.viewBox.baseVal;
-  const length = (name, fallback) => {
-    const value = (target.getAttribute(name) || "").trim();
-    return /^\d+(\.\d+)?(px)?$/.test(value) ? parseFloat(value) : fallback;
-  };
-  return { width: length("width", box ? box.width : 0), height: length("height", box ? box.height : 0) };
-}
-
 // isReduced は対象が縮小表示中か（本来の幅が本文での表示幅を超えているか）を返す（FR-120）。
 function isReduced(target) {
   return naturalSize(target).width > target.getBoundingClientRect().width + TOLERANCE;
@@ -235,13 +211,25 @@ function wrapImage(img) {
   outer.append(frame, buttons.actions);
 
   const entry = { key, kind: "image", outer, frame, target: img, fluid: null, ...buttons };
+  // 本来の大きさは、画面に置いていない画像で測る（BUG-070）。後から分かったら、ボタンと原寸表示の幅を決め直す
+  measureImage(img, () => {
+    if (actual.has(key)) setActual(entry, true);
+    scheduleUpdate();
+    showFileSize(entry);
+  });
   classifyImage(entry);
   settle(entry);
+  showFileSize(entry);
+}
 
-  // 画像ファイルの画像なら、本来の寸法をステータス領域へ（UI-060, DSP-150）。**固有の大きさを持たない画像では
-  // 出さない**（大きさだけ。BUG-029——Chromium はその naturalWidth を 300 と返す）。判断は state.doc.kind で行う
-  // （.image-file を見ない。IMP-128）。画像ファイルの画像は閉じた <details> の中に無いため、ここで決まっている
-  if (isImageFile() && entry.fluid === false) setImageSize(img.naturalWidth, img.naturalHeight);
+// showFileSize は、画像ファイルの画像の本来の寸法をステータス領域へ出す（UI-060, DSP-150）。**固有の大きさを持たない
+// 画像では出さない**（大きさだけ。BUG-029——Chromium はその naturalWidth を 300 と返す）。判断は state.doc.kind で行う
+// （.image-file を見ない。IMP-128）。画像ファイルの画像は閉じた <details> の中に無いため、fluid は決まっている。
+// **naturalWidth をそのまま使わない**（L1 は、縮めて出した SVG で表示中の大きさを返す。BUG-070）。
+function showFileSize(entry) {
+  if (!isImageFile() || entry.fluid !== false || !entry.frame.isConnected) return;
+  const size = naturalSize(entry.target);
+  setImageSize(size.width, size.height);
 }
 
 // classifyImage は、固有の大きさを持たない画像（width / height の無い SVG）を見分け、器を本文の幅いっぱいに
