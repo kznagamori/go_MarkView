@@ -2,7 +2,7 @@ module github.com/kznagamori/go_MarkView
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/alecthomas/chroma/v2 v2.14.0
