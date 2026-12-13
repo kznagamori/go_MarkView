@@ -257,26 +257,26 @@
 <p data-line="0123456789abcdef:278">セルを結合した表です（<code>colspan</code> と <code>rowspan</code>）。</p>
 <span class="line-mark" data-line="0123456789abcdef:280"></span><table>
 <thead>
-<tr><th>品名</th><th>数量</th></tr>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
 <tr><th>1 月</th><th>2 月</th></tr>
 </thead>
 <tbody>
-<tr><td>りんご</td><td>10</td><td>20</td></tr>
-<tr><td>2 列を結合したセル</td></tr>
+<tr><td rowspan="2">りんご</td><td>10</td><td>20</td></tr>
+<tr><td colspan="2">2 列を結合したセル</td></tr>
 </tbody>
 </table>
 <p data-line="0123456789abcdef:291">列の幅（<code>width</code>）と、文字の上下の位置（<code>valign</code>）と、大文字で書いた寄せ（<code>align=&#34;CENTER&#34;</code>）を指定した表です。</p>
 <span class="line-mark" data-line="0123456789abcdef:293"></span><table>
 <thead>
-<tr><th>幅を指定した列</th><th>上</th><th>下</th><th>横の位置</th></tr>
+<tr><th width="160">幅を指定した列</th><th>上</th><th>下</th><th>横の位置</th></tr>
 </thead>
 <tbody>
-<tr><td>1 行目<br>2 行目<br>3 行目</td><td>top</td><td>bottom</td><td>上の行の長い文字です。下の行の短い文字の寄せが分かります</td></tr>
-<tr><td>a</td><td>b</td><td>c</td><td>中央</td></tr>
+<tr><td>1 行目<br>2 行目<br>3 行目</td><td valign="top">top</td><td valign="bottom">bottom</td><td>上の行の長い文字です。下の行の短い文字の寄せが分かります</td></tr>
+<tr><td>a</td><td>b</td><td>c</td><td align="CENTER">中央</td></tr>
 <tr><td>a</td><td>b</td><td>c</td><td>下の行の長い文字です。上の行の短い文字の寄せが分かります</td></tr>
 </tbody>
 </table>
-<p data-line="0123456789abcdef:304"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="64"> 画像を右に寄せた見本です。画像は右の端に出て、この段落の文字は画像の左側に回り込みます。回り込んでいることが分かるように、画像の高さよりも長い文章にしてあります。広い画面でも 3 行以上になる長さです。画像の下まで文章が続くと、そこから先の行は、また本文の幅いっぱいに並びます。属性の値は大文字で書いてありますが、小文字で書いたときと同じように扱われます。GitHub でも、同じ位置に画像が出て、同じように文字が回り込みます。</p>
+<p data-line="0123456789abcdef:304"><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" align="RIGHT" width="64"> 画像を右に寄せた見本です。画像は右の端に出て、この段落の文字は画像の左側に回り込みます。回り込んでいることが分かるように、画像の高さよりも長い文章にしてあります。広い画面でも 3 行以上になる長さです。画像の下まで文章が続くと、そこから先の行は、また本文の幅いっぱいに並びます。属性の値は大文字で書いてありますが、小文字で書いたときと同じように扱われます。GitHub でも、同じ位置に画像が出て、同じように文字が回り込みます。</p>
 <p data-line="0123456789abcdef:306">上付きと下付きの文字を含む行の上下の間隔は、同じ段落のほかの行と変わりません。この段落は、広い画面でも 3 行以上になる長さにしてあります。水の分子は H<sub>2</sub>O、面積の単位は m<sup>2</sup>、二酸化炭素は CO<sub>2</sub>、注の番号は<sup>1</sup> のように書きます。これらの文字のある行だけが上下に広がって見えないことを、前の行と後ろの行の間隔と見比べて確かめてください。文字の大きさと位置は周りの文字と違っても、行の高さは、この段落の最初の行から最後の行まで、どの行でも同じです。</p>
 <span class="line-mark" data-line="0123456789abcdef:308"></span><pre>
 生 HTML の pre で書いたコード

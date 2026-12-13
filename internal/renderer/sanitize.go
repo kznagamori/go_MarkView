@@ -129,8 +129,17 @@ func Policy() *bluemonday.Policy {
 	// 生 HTML の寄せ（README でよく書かれる <p align="center"> など）にも、同じ 3 つの値だけを許す
 	// （MD-072, IMP-116。BUG-041。4.105.0）。**値を 3 つの語に絞るため、style と違い、配置や大きさを
 	// 変えて画面の要素（チェックボックス・セル）に重ねることには使えない。** 要素と値を広げない。
-	p.AllowAttrs("align").Matching(regexp.MustCompile(`^(?:left|center|right)$`)).
-		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "img", "table")
+	p.AllowAttrs("align").Matching(alignPattern).
+		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "img", "table",
+			"tr", "thead", "tbody", "tfoot")
+
+	// 表の属性は GitHub が通すものにそろえる（MD-072 の表。4.131.0）。**GFM の表には付かない**（Go が出す
+	// のは align だけ）ため、並べ替え（FR-130）とセルの編集（FR-142）の「1 つのセルは 1 行 1 列」は崩れない。
+	p.AllowAttrs("colspan").Matching(colspanPattern).OnElements("th", "td")
+	p.AllowAttrs("rowspan").Matching(rowspanPattern).OnElements("th", "td")
+	p.AllowAttrs("valign").Matching(valignPattern).
+		OnElements("th", "td", "tr", "thead", "tbody", "tfoot")
+	p.AllowAttrs("width", "height").Matching(tableSizePattern).OnElements("table", "th", "td")
 
 	// タスクリスト（MD-022）のチェックボックス。**MD-072 の許可要素には input が
 	// 含まれていない**が、含めないとタスクリストが描画されない。読み取り専用の
@@ -177,6 +186,16 @@ func Policy() *bluemonday.Policy {
 
 	return p
 }
+
+// 生 HTML の寄せと表の属性の値（MD-072 の表, IMP-116。4.131.0）。**値の範囲を絞るのは、極端な値で表の
+// 組み立てを重くさせないためでもある。** 寄せの語は大文字と小文字を区別しない（GitHub と同じ）。
+var (
+	alignPattern     = regexp.MustCompile(`(?i)^(?:left|center|right)$`)
+	valignPattern    = regexp.MustCompile(`(?i)^(?:top|middle|bottom|baseline)$`)
+	colspanPattern   = regexp.MustCompile(`^(?:1000|[1-9][0-9]{0,2})$`) // 1〜1000
+	rowspanPattern   = regexp.MustCompile(`^[0-9]{1,5}$`)               // 0（その区画の終わりまで）〜99999
+	tableSizePattern = regexp.MustCompile(`^[0-9]{1,4}%?$`)             // img の width / height は数字だけ
+)
 
 // 目印の値の形（IMP-116, IMP-120）。数は符号なしの 10 進数だけを受け付ける
 // （document.ParseRef も同じ形に揃える。UT-108 ケース 5）。
