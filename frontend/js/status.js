@@ -10,6 +10,11 @@ import { $, clear } from "./util.js";
 // 一時メッセージの表示時間（DSP-151）。
 const MESSAGE_MS = 5000;
 
+// LRM は見えない「左から右」の印（DSP-150。BUG-048）。パスの行は、先頭を省略するために右から左で描く
+// （components.css の .status-path-text）。**挟まないと、英字より前にある / や数字が「右から左」の並びに入り、末尾に
+// 回って見える。** <bdi> や unicode-bidi: isolate は、WebKitGTK で長いパスの省略記号が文字に重なるため使わない。
+const LRM = "\u200E";
+
 let messageTimer = 0;
 
 // imageSize は画像ファイルの本来の寸法（{ doc, width, height }。UI-060, DSP-150, IMP-228）。読み込みを待って
@@ -57,7 +62,7 @@ export function updateStatus() {
 
   const text = document.createElement("span");
   text.className = "status-path-text";
-  text.textContent = shown.displayPath;
+  text.textContent = `${LRM}${shown.displayPath}${LRM}`; // 印を入れるのは見える文字だけ。title には入れない
   path.appendChild(text);
 
   if (shown.outsideTree) {

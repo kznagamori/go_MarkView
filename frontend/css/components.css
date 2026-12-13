@@ -83,10 +83,13 @@
 /* **先頭を省略する**（DSP-150）。末尾のファイル名が識別に最も重要。
 
    direction: rtl にすると、行が溢れる側が左になり、省略記号も左へ付く。
-   パスは英数字と区切り記号だけで構成され、区切りは前後を英数字に挟まれる
-   ため、文字の並び自体は左から右のまま保たれる。 */
+   文字の並びを左から右に保つのは、status.js がパスを挟む見えない印（LRM）である（BUG-048）。
+
+   **字間の詰め（カーニング）を切る。** WebKitGTK は省略記号の位置を詰める前の幅で決めるため、仮名の字間を詰める
+   フォントでは、省略記号が文字に重なる（L1 の長い日本語のパス）。 */
 .status-path-text {
   direction: rtl;
+  font-kerning: none;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
