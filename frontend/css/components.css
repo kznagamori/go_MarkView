@@ -126,19 +126,21 @@
   background: var(--canvas-subtle);
 }
 
+/* パスの上に重ねて出すため、**種別の色は不透明な地の上に重ねる**（DSP-151。BUG-058）。Dark の警告とエラーの色は
+   半透明（DSP-010）で、そのまま背景にすると下のパスが透けて読めない。3 つの種別とも同じ形にする */
 .status-message[data-level="error"] {
   color: var(--danger-fg);
-  background: var(--danger-subtle);
+  background: linear-gradient(var(--danger-subtle), var(--danger-subtle)) var(--canvas-subtle);
 }
 
 .status-message[data-level="warning"] {
   color: var(--attention-fg);
-  background: var(--attention-subtle);
+  background: linear-gradient(var(--attention-subtle), var(--attention-subtle)) var(--canvas-subtle);
 }
 
 .status-message[data-level="info"] {
   color: var(--accent-fg);
-  background: var(--accent-subtle);
+  background: linear-gradient(var(--accent-subtle), var(--accent-subtle)) var(--canvas-subtle);
 }
 
 /* --- 状態画面（DSP-180, DSP-181） --- */
