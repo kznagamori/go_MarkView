@@ -156,7 +156,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 | 構成が変わったことの検出 | **更新のたびに、取得した `wavedrom` の `package.json` の `dependencies` の名前から `json5` を除いたものが、記録した 4 つと過不足なく一致することを確かめる**（BR-043 の表）。告知を持たないため、ここで見る。**`json5` を除くのは、コマンドライン版だけが使い、`wavedrom.unpkg.min.js` には入っていないためである**（3.11.1 の `dependencies` は `onml`・`json5`・`tspan`・`logidrom`・`bit-field` の 5 つ。配布物の中身も見て確かめた）。**JSON5 は、`index.min.js` の中の `core-js` の版の文字列（`version:"2.6.5"`）と著作権表示（`Denis Pushkarev`）が記録と一致することを確かめる** |
 
 > [!IMPORTANT]
-> **ライセンス全文がバンドルの中に入っていない。** `viz-global.js` の先頭にあるのは「含んでいる」という短い告知だけで、`Permission is hereby granted` も `Eclipse Public License` も現れない。**Mermaid や KaTeX のように tarball から `LICENSE` を取り出すことができないのはこの 3 件だけである。**
+> **ライセンス全文がバンドルの中に入っていない。** `viz-global.js` の先頭にあるのは「含んでいる」という短い告知だけで、`Permission is hereby granted` も `Eclipse Public License` も現れない。**Mermaid や KaTeX のように tarball から `LICENSE` を取り出すことができないのは、この 3 件と、WaveDrom・JSON5 の中のもの（上の表。4.131.0）である。**
 > だからこそ、**告知とリポジトリの記録が一致していることを機械で確かめる**（BR-043）。
 >
 > **版が空であることを理由に記録から外さない。** 再頒布の条件は**名称・ライセンス種別・全文**の 3 つで満たせる（NFR-051）。版は「どれを取ってきたか」を人が追うための情報であって、条件ではない。
@@ -177,7 +177,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 開発時の更新手順は以下とする。
 
 1. 開発者がローカルで対象バージョンを取得し、`frontend/vendor/` に配置する。
-2. **PlantUML を更新した場合は、`viz-global.js` の告知を照合する**（BR-043 の表）。同梱物が入れ替わっていれば、`plantuml/licenses/` の全文と `vendor.json` の記録もあわせて直す。
+2. **PlantUML を更新した場合は、`viz-global.js` の告知を照合する**（BR-043 の表）。同梱物が入れ替わっていれば、`plantuml/licenses/` の全文と `vendor.json` の記録もあわせて直す。**WaveDrom か JSON5 を更新した場合は、同じ表の 4 を照合し、入れ替わっていれば `wavedrom/licenses/` か `json5/licenses/` の全文と記録を直す**（4.131.0）。
 3. `vendor.json` を更新する。**版だけでなく `spdx` と `license` も見る。**
 4. ライセンス生成（BR-040）を実行する。
 5. **決め打ち id の検査**（`go run ./scripts/domids`）と描画スモークテスト（BR-054）をローカルで実行し、表示を確認する。
@@ -267,7 +267,7 @@ go run ./scripts/domids   # 交差があれば終了コード 1。どのファ�
 **取得に成功した場合**の処理順序は以下とする。
 
 1. 最新安定版を取得し、`frontend/vendor/` を更新する。
-2. **`viz-global.js` の告知を照合する**（上記の表）。**表の 1・2 に当たったらここで止め、リリースを中止する。**
+2. **同梱物の構成を照合する**（上記の表。`viz-global.js` の告知と、WaveDrom・JSON5 の中のもの）。**表の 1・2・4 に当たったらここで止め、リリースを中止する。**
 3. `vendor.json` を更新する。**取得したライセンス種別と Viz.js の版もここで書き戻す。**
 4. ライセンス情報（BR-040）を再生成する。
 5. **決め打ち id の検査（上記）と描画スモークテスト（BR-054）を実行する。**
@@ -308,7 +308,7 @@ go run ./scripts/vendorupdate -dir <path>  # 別の場所へ出して確かめ�
 | 欠落の扱い | 要るものが 1 つでも tarball に無ければ**失敗**とする。版が上がって配置が変わったことに気づかないまま、欠けた資産で配布するのが最悪の結末である |
 | 一部だけの更新 | **しない。** 5 つのうち 1 つでも取れなければどれも更新しない（4.130.0 までは 3 つ）。半端に新しい組み合わせを作らず、リリースノートに書く内容も「更新した / しない」の 2 通りで済む |
 | 置き換え方 | 一時ディレクトリへ取得し、**全部そろってから**置き換える。置く前に既存を消す（版によってフォントの構成が変わりうるため） |
-| 告知の照合 | **`viz-global.js` の先頭を読み、`vendor.json` の `bundledIn` の一覧・著作権表示・Viz.js の版と突き合わせる**（上記）。PlantUML を取得したときだけ行う |
+| 告知の照合 | **`viz-global.js` の先頭を読み、`vendor.json` の `bundledIn` の一覧・著作権表示・Viz.js の版と突き合わせる**（上記）。PlantUML を取得したときだけ行う。**WaveDrom・JSON5 の中のものの照合（表の 4。4.131.0）は、そのどちらかを取得したときに行う** |
 | 決め打ち id の検査 | **`scripts/vendorupdate` は行わない。** 資産を置き換えた後にワークフローが `scripts/domids` を実行する（上記）。**資産の更新の有無によらず CI でも毎回走る**（BR-052） |
 | 失敗時の終了コード | **0。** 取得の失敗でリリースを中止しないため、呼び出し側が判断できるよう `updated` と `reason`（`updated` / `already-latest` / `fetch-failed` / **`license-rejected`** / **`notice-mismatch`**）を返す。**後ろの 2 つは中止を意味する**（取得の失敗とは扱いが違う。`release.yml` が `vendor-update` ジョブを失敗させる）。**決め打ち id の衝突は別の工程で判定する**ため、ここには現れない |
 
@@ -352,7 +352,7 @@ GitHub Actions により、`v` で始まるタグの push を契機として自�
 flowchart TD
     T["git push --tags"] --> V["vendor-update<br/>ubuntu-latest<br/>（どちらのタグでも通る）"]
     V --> P{"タグの種類"}
-    P -->|"v1.0.0-rc.1<br/>プレリリース"| F{"Mermaid / KaTeX / PlantUML / WaveDrom<br/>最新版の取得"}
+    P -->|"v1.0.0-rc.1<br/>プレリリース"| F{"Mermaid / KaTeX / PlantUML<br/>WaveDrom / JSON5<br/>最新版の取得"}
     P -->|"v1.0.0<br/>本リリース"| SKIP["資産の更新をスキップ<br/>(BR-043)"]
     F -->|"取得に失敗 / 既に最新"| K["コミット済みの版で継続<br/>リリースノートに記録"]
     F -->|"許容しないライセンス / 告知の食い違い<br/>(license-rejected / notice-mismatch)"| X["リリース中止<br/>リポジトリは変更しない"]
@@ -496,7 +496,7 @@ Release の本文には少なくとも以下を含める。
 | **画面の枠からのはみ出し**（4.130.0。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)） | Mermaid・PlantUML・WaveDrom（4.131.0）・KaTeX を描き終えた後に、**ページの高さと幅がウィンドウを超えていないこと**（`html` と `body` の中身の大きさが表示領域に収まる）。同梱資産は渡した要素の外（`body` の末尾）にも要素を足すため、資産の更新で増えたときに気づけるようにする。**検査のページの枠は、本番の `base.css` と `index.html` と同じ組み立てにし、`components.css`（図の体裁と、Mermaid のツールチップの位置。DSP-270）も読む** |
 | **見出しの多い文書の速さ**（4.130.0。[BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md)） | **見出しが 1,000 個ある文書で、本番の `outline.js` のアウトラインの組み立て・監視の登録・末尾での現在位置の判定を呼び、合わせて 1 秒以内に終わること**（AR-051）。ランナーの速さの違いに埋もれないよう、上限は正しい実装の数十倍に取る（直す前は約 2.5 秒 × 2、直した形は数 ms） |
 | 共通 | 描画中に JavaScript のエラーが発生しないこと |
-| 共通 | **2 部（assets / limits）のそれぞれ**が 60 秒以内に完了すること（無限ループ・ハングの検出。`scripts/smoke` の `-timeout` は 1 部あたりの打ち切り時間。4.104.0 で実物に合わせた） |
+| 共通 | **部（いまは assets / limits の 2 部）のそれぞれ**が 60 秒以内に完了すること（無限ループ・ハングの検出。`scripts/smoke` の `-timeout` は 1 部あたりの打ち切り時間。4.104.0 で実物に合わせた） |
 
 - 検証は CI 上でヘッドレスブラウザを用いて実行してよい。**この依存は CI 内に閉じたものであり、配布物にも開発ホストの前提（BR-001）にも影響しない。**
 - 1 つでも失敗した場合、そのリリースは中止する（BR-043）。
@@ -512,7 +512,7 @@ go run ./scripts/smoke -browser "C:\Program Files\Google\Chrome\Application\chro
 
 | 事項 | 決めたこと |
 | --- | --- |
-| 検証用文書 | **2 つを順に描く。** `testdata/smoke.md`（同梱資産と画像（**生 HTML の `<img>` に相対パスで書いた画像を含む**。4.106.0）、**`Status` の見出し、ラベルに `id` を書いた Mermaid の図、GFM の表とタスクとリンク、生 HTML で書いた偽の目印、生 HTML で偽装した PlantUML / Mermaid のブロック（別の鍵・鍵なし・形の崩れた目印）と `data-source` を偽装したコードブロック**、**v1.2.0 のフェンス付きのコードブロックと、生 HTML で偽装したコードブロック（`code`）と修飾の目印（`text`）、見える文字の数え方（IMP-123 の表）の各行を含む段落と、詰まったリストの項目の中の生 HTML のブロック**（行の目印を飛ばして手前の改行を数えないこと。IMP-266。4.125.0）、**先頭の Front Matter と、生 HTML で書いた偽の Front Matter の器・別の鍵の `data-line`**（4.118.0））と `testdata/e2e/plantuml-limits.md`（PlantUML の制限。E2E-012）。**`showcase.md` とは共用しない**。**サニタイズで中身ごと消える生 HTML（`<script>` など）は入れない**（見える文字の照合が設計どおりに食い違う。IMP-123） |
+| 検証用文書 | **主に次の 2 つを順に描く**（ほかに使うものは末尾に書く）。 `testdata/smoke.md`（同梱資産と画像（**生 HTML の `<img>` に相対パスで書いた画像を含む**。4.106.0）、**`Status` の見出し、ラベルに `id` を書いた Mermaid の図、GFM の表とタスクとリンク、生 HTML で書いた偽の目印、生 HTML で偽装した PlantUML / Mermaid のブロック（別の鍵・鍵なし・形の崩れた目印）と `data-source` を偽装したコードブロック**、**v1.2.0 のフェンス付きのコードブロックと、生 HTML で偽装したコードブロック（`code`）と修飾の目印（`text`）、見える文字の数え方（IMP-123 の表）の各行を含む段落と、詰まったリストの項目の中の生 HTML のブロック**（行の目印を飛ばして手前の改行を数えないこと。IMP-266。4.125.0）、**先頭の Front Matter と、生 HTML で書いた偽の Front Matter の器・別の鍵の `data-line`**（4.118.0））と `testdata/e2e/plantuml-limits.md`（PlantUML の制限。E2E-012）。**`showcase.md` とは共用しない**。**サニタイズで中身ごと消える生 HTML（`<script>` など）は入れない**（見える文字の照合が設計どおりに食い違う。IMP-123）。**4.131.0 の WaveDrom の見本（3 種類・式で書いた原文・上限を超える原文）と、生 HTML で装った WaveDrom のブロックは `smoke.md` に足す。** **ほかに、上の表の検査のうち 2 つの文書に無い入力として、`testdata/e2e/png.md` の PNG 保存用のエラー図と `@enduml` の無い図などの決めた例（PlantUML の処理系の動き）、実行のたびに作る見出し 1,000 個の文書（見出しの多い文書の速さ）を使う**（4.130.0 の検査。4.132.0 で書き足した）。どの部で描くかは実装で決める |
 | 変換 | 本番の `renderer` を呼ぶ。フロントエンドへ渡る HTML と同じものを描かせる。**目印の鍵は、アプリと同じく実行のたびに作って渡す**（IMP-102, IMP-110）。生 HTML の偽の目印は、その鍵を知らずに書いたものとして照合される。**修飾の目印（`text`）も付けて描く**（`TextRefs`。IMP-110） |
 | 描画 | 本番の `frontend/js/lazy.js` と `frontend/js/viewer.js` を呼ぶ。**描画コードの写しを持たない。** `viewer.js` は**動的に読む**——連結に失敗したときにページごと死ぬと、結果が返らず「終わらない」形の失敗になる。**表の並べ替えと目印の照合と見える文字の照合は、本番の `tablesort.js` と `refs.js` と `visible.js` を同じく動的に読んで呼ぶ**（`visible.js` は 4.77.0 で書き足した。IMP-266）。**偽装した図のブロックが描画されないことは、`lazy.js` で描画した結果（SVG が生成されないこと）で見る** |
 | 配信 | `frontend/` を `127.0.0.1` の空きポートで配る。**`file://` を使わない**（ES モジュールが読み込めないため） |

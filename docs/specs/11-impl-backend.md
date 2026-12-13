@@ -132,7 +132,6 @@ type WarningKind int
 
 const (
     WarnInvalidEncoding WarningKind = iota // 不正な UTF-8 を置換した（FR-021）
-    WarnTruncatedTree                      // ツリーの件数上限に達した（FR-032）
 )
 ```
 
@@ -457,7 +456,7 @@ func (l *EditLog) Redo() (p Patch, ok bool)
 func (l *EditLog) CommitRedo(after [sha256.Size]byte)
 ```
 
-- **履歴に文書全体の写しを持たない。** `Patch` は書き換えた箇所の前後の文字列だけを持ち、内容の一致は要約で確かめる（FR-144, NFR-020）。50 MB の文書でも、1 回の記録は書き換えた範囲の大きさで済む——チェックボックスとセルは数文字、修飾は最初の変更から最後の変更まで、**コードブロックはそのブロックの大きさ、Mermaid ファイルはファイル全体**である（FR-144 の例外。IMP-122, IMP-124。4.76.0）。
+- **履歴に文書全体の写しを持たない。** `Patch` は書き換えた箇所の前後の文字列だけを持ち、内容の一致は要約で確かめる（FR-144, NFR-020）。50 MB の文書でも、1 回の記録は書き換えた範囲の大きさで済む——チェックボックスとセルは数文字、修飾は最初の変更から最後の変更まで、**コードブロックはそのブロックの大きさ、Mermaid ファイルと WaveDrom ファイルはファイル全体**である（FR-144 の例外。IMP-122, IMP-124。4.76.0）。
 - **「取り出す」と「確定する」を分ける。** 書き込みに失敗した取り消しで履歴が動くと、次の `Ctrl+Z` が 1 つ先を取り消してしまう。
 - `Undo` が返す `Patch` を適用できるのは、ファイルの内容が `Known()` と一致しているときだけである。**位置（`Offset`）は直前の書き込みの後の内容に対するもの**であり、他者の変更の上に適用すると別の箇所を壊す。一致を確かめるのは呼び出し側（IMP-109 の `Plan`）である。
 
@@ -653,20 +652,20 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 
 **PlantUML ファイルの図**（FR-025, MD-086）
 
-- `renderer.SplitPlantUML`（IMP-126）で図に分け、`plantuml:<n>` の図の `Span` を書き換える範囲とする。**`@start…` と `@end…` の行も編集欄に出し、書き換えられる**（図の名前を直せるように。FR-145）。前置きは無い。**`plantuml:` 以外の目印（`code:` / `mermaid:`）と、番号が図の数以上の目印は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 11）。
+- `renderer.SplitPlantUML`（IMP-126）で図に分け、`plantuml:<n>` の図の `Span` を書き換える範囲とする。**`@start…` と `@end…` の行も編集欄に出し、書き換えられる**（図の名前を直せるように。FR-145）。前置きは無い。**`plantuml:` 以外の目印（`code:` / `mermaid:` / `wavedrom:`）と、番号が図の数以上の目印は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 11）。
 - 入力の改行は、ファイルの最初の改行コード（無ければ LF）にそろえる。
 - **図の範囲が `@end…` の行の改行の手前で終わるとき（`Closed` が真）は、入力の末尾の改行をすべて除いて書く**（4.77.0。利用者の判断）。図の外に空行を足さず、下の確かめで拒まない。`@end…` の無い図（範囲がファイルの終わりまで）は、入力をそのまま書く。
 - **確かめ**: 書き込んだ内容を `SplitPlantUML` で分け直し、**図の数が変わらない**こと（`@enduml` を消して 2 つの図がつながる、などを拒む）、書き換えた図の原文が書いた内容（上で末尾の改行を除いたもの）と一致すること（**比べるときは両方の末尾の改行を除く**——`@end…` を足す・消す書き込みでは、書いた後の図の範囲が改行の手前で終わるかが変わり、最後に `Enter` を押したかどうかで拒まれる。4.78.0。UT-119 のケース 26・27）、他の図の原文が変わらないことを確かめる。違えば `ErrRejected`。
 
 **Mermaid ファイル**（FR-026, MD-087）**と WaveDrom ファイル**（FR-151, MD-091。4.131.0。下の `mermaid:0` を `wavedrom:0` と読み替え、同じ処理を使う。**WaveJSON も解かない**）
 
-- 書き換える範囲はファイル全体（先頭の BOM を除く）であり、位置を求めない。編集欄には先頭の空行も含めて出す（MD-087 の 2。描画のときだけ除く）。**受け付ける目印は `mermaid:0` だけであり、それ以外（`mermaid:1` / `plantuml:` / `code:`）は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 21）。
+- 書き換える範囲はファイル全体（先頭の BOM を除く）であり、位置を求めない。編集欄には先頭の空行も含めて出す（MD-087 の 2。描画のときだけ除く）。**受け付ける目印は `mermaid:0` だけであり、それ以外（`mermaid:1` / `plantuml:` / `wavedrom:` / `code:`）は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 21）。
 - 入力の改行は、ファイルの最初の改行コード（無ければ LF）にそろえる。
 - **確かめ**: 入力が空白だけなら `ErrRejected`（図が無くなる。MD-087 の 3）。**Mermaid の構文は解かない**（AR-031）。構文の誤りは描画のときに処理系が示す（FR-023）。
 
 - **図のファイルも、IMP-106 の 1 と同じく正規化して位置の対応表を作り、不正なバイト列があれば `ErrNotEditable` とする**（4.77.0 で明記した。PlantUML ファイルの切り分け（IMP-126）は正規化後のテキストで行い、BOM と CR の分を生バイト列の位置へ戻す）。FR-140 はこの文書で編集モードを始めさせないが、書き込みの直前に読み直した内容で改めて確かめる（Markdown と同じ）。
 
-- **取り消しの記録は、書き換えた範囲の前後の文字列になる**（IMP-108 の `Patch`）。コードブロックと図の書き換えでは、1 回の記録がそのブロックの大きさになり、**Mermaid ファイルではファイル全体になる**（FR-144 の例外。NFR-020。上限は設けない）。
+- **取り消しの記録は、書き換えた範囲の前後の文字列になる**（IMP-108 の `Patch`）。コードブロックと図の書き換えでは、1 回の記録がそのブロックの大きさになり、**Mermaid ファイルと WaveDrom ファイルではファイル全体になる**（FR-144 の例外。NFR-020。上限は設けない）。
 - 書き込みの指示は IMP-109 の `Check` と `Plan` を通る（鍵の照合と、把握している内容との一致）。
 
 ### IMP-124: 修飾の書き込み **MUST**
@@ -1477,7 +1476,7 @@ func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (Result, erro
 
 1. 行頭の空白・タブを除いた後ろが `@start<種類>` で始まる行で図が始まる（大文字小文字を区別しない。`<種類>` は英字と数字の並び）。同じ `<種類>` の `@end<種類>` で始まる行で終わる。**図の中に別の `@start…` があっても、その図の `@end…` まで図とする。**
 2. 図の外の行は無視する。
-3. `@end…` が無いまま終わった図は、ファイルの終わりまでを 1 つの図とする（`Closed` が偽。MD-086 の 4。描けるかは処理系次第で、シーケンス図は描けない表示になる。MD-083）。
+3. `@end…` が無いまま終わった図は、ファイルの終わりまでを 1 つの図とする（`Closed` が偽。MD-086 の 4。図になるかどうかは処理系の版で変わる。MD-083, BR-054）。
 4. **見出し**: `@start…` の後ろの名前（`@startuml name` の空白の後ろ、`@startuml(id=name)` の `id` の値。前後の空白を除く）→ 図の中の最初の `title <文字>` の行（行頭の空白を除き、大文字小文字を区別しない。複数行の `title` … `end title` の形は使わない）→ `Diagram <n>`（n は 1 起点の図の番号）。
 
 **出力**（図ごとに、見出しと図のブロックを上から並べる）
@@ -1572,7 +1571,7 @@ func (ix lineIndex) Line(pos int) int
 | `TableHeader` | **`thead`** | 見出しの行。**goldmark（v1.8.5 の `renderTableHeader`）は見出しの行の `tr` に属性を書かず、`thead` に書く**ため、見出しの行の目印は `thead` に付ける（4.116.0 で読んで確かめた） |
 | `TableRow` | `tr` | その行（区切りの行には付かない）。**表を並べ替えると `tr` ごと動き、番号も一緒に動く**（FR-130） |
 | `FencedCodeBlock` / `CodeBlock`（字下げ形式）（図と数式を除く） | 器の `div.code-block` | **中身の 1 行目**（`Lines()` の最初の区間の頭）。中の `span.line`（IMP-115）に、上から順に 1 ずつ足した行が当たる。**中身の空行も `span.line` で包まれ、番号が出る**（FR-028。4.116.0。利用者の判断）。中身の行が無ければ付けない |
-| Mermaid・PlantUML・WaveDrom の図のブロック（IMP-115, IMP-119） | 器の `div.code-block` | **中身の 1 行目**（囲いの次の行。FR-028）。描く前と描けなかった間に見えている原文（`pre.mermaid-source` / `pre.plantuml-source`）の `span.line` に、上から順に当たる |
+| Mermaid・PlantUML・WaveDrom の図のブロック（IMP-115, IMP-119） | 器の `div.code-block` | **中身の 1 行目**（囲いの次の行。FR-028）。描く前と描けなかった間と、`GitHub view` でコードのまま見せている間に見えている原文（`pre.mermaid-source` / `pre.plantuml-source` / `pre.wavedrom-source`）の `span.line` に、上から順に当たる |
 | 数式のブロック（IMP-113） | `div.math-block` | **中身の 1 行目** |
 | Alert（IMP-112） | `div.markdown-alert` | 引用の最初の行（`> [!NOTE]` の行。Alert の見出しの位置に出る。FR-028 の表に 4.117.0 で書き足した。利用者の判断） |
 | `HTMLBlock`（生 HTML のブロック） | **直前に置く `<span class="line-mark" data-line="…"></span>`** | ブロックの最初の行 |
@@ -1635,6 +1634,7 @@ func PathTo(root, target string) ([]string, error)
 // CanRead は dir をツリールートにできるかを確かめる（FR-039。4.131.0）。
 // ディレクトリであり、開いて項目を 1 件読めれば nil（空のディレクトリも nil）。全部は読まない。
 // 無ければ fs.ErrNotExist、権限が無ければ fs.ErrPermission をラップして返し、ディレクトリでなければ ErrNotDir を返す。
+// ほかの失敗（入出力の誤りなど）も、元のエラーをラップして返す。
 var ErrNotDir = errors.New("not a directory")
 
 func CanRead(dir string) error
@@ -2106,7 +2106,7 @@ var (
 // OpenURL は既定ブラウザで URL を開く。http/https/mailto のみ受け付ける。
 func OpenURL(rawurl string) error
 
-// OpenFile は既定のアプリケーションでファイルを開く（FR-050 の「その他のファイル」）。
+// OpenFile は既定のアプリケーションでファイルを開く（FR-050 の「その他のファイル」と「ディレクトリ」。後者ではファイルマネージャが開く）。
 func OpenFile(path string) error
 ```
 
@@ -2115,7 +2115,7 @@ func OpenFile(path string) error
 | 経路 | 関数 | 契機 |
 | --- | --- | --- |
 | 既定のブラウザ | `OpenURL` | 本文中の `http` / `https` / `mailto` のリンク（FR-050） |
-| 既定のアプリケーション | `OpenFile` | 本文中の、**開けないファイル**へのリンク（FR-050。`.iuml` を含む）。**画像へのリンクは 4.73.0 から MarkView で開き、ここを通らない**（FR-053） |
+| 既定のアプリケーション | `OpenFile` | 本文中の、**開けないファイル**へのリンク（FR-050。`.iuml` を含む）。**画像へのリンクは 4.73.0 から MarkView で開き、ここを通らない**（FR-053）。**ディレクトリへのリンクを含む**（既定のファイルマネージャが開く。v1.0.0 からの振る舞いを 4.132.0 で書いた） |
 | 既定のファイルマネージャ | `OpenDir`（IMP-173） | ファイルツリーの右クリックメニュー（FR-036）。**ディレクトリだけ** |
 | 利用者が選んだエディタ | `OpenWith`（IMP-171） | エディタで開く（FR-090, FR-036） |
 
@@ -2490,6 +2490,11 @@ type App struct {
     // 対象をこの 1 つに限定するために保持する（IMP-314）。
     pendingConfirm string
 
+    // pendingScroll は、確認画面を出した操作が求めていた位置（FR-016。4.132.0）。アンカー付きのリンクなら anchor、
+    // 履歴の移動なら restore、それ以外は top。Open anyway の描画の Scroll に使う（IMP-192）。Mode が空なら
+    // 控えは無い。pendingConfirm と一緒に立てるが、捨てる時点は違う（画面が確認画面でなくなったとき。IMP-192）
+    pendingScroll ScrollDTO
+
     // pendingEditor は BrowseEditor で選ばれた「確定前の候補」（IMP-310）。
     // 実行ファイルの絶対パスであり、フロントエンドへ渡さない（IMP-309, NFR-035）。
     pendingEditor string
@@ -2687,8 +2692,8 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 | `openFromDialog` / `openFromDrop` / `openFromArgs` | 親ディレクトリへ変更 | 積む | 先頭 |
 | `openFromTree` / `openFromLink` | **変更しない**（FR-030, FR-052） | 積む | 先頭（アンカー指定時はその位置） |
 | `openFromHistory` | 変更しない | 積まない | `restore`: 記録された位置を復元 |
-| `openFromReload` | 変更しない | **積まない**（FR-051） | `keep`: 現在位置を維持 |
-| `openFromConfirm` | **変更しない**（確認時に変更済み） | **積まない**（確認時に積み済み） | 先頭 |
+| `openFromReload` | 変更しない | **積まない**（FR-051） | `keep`: 現在位置を維持（**確認画面を読み直して描画できたときは、控えた指示 `pendingScroll`**。4.132.0） |
+| `openFromConfirm` | **変更しない**（確認時に変更済み） | **積まない**（確認時に積み済み） | **確認画面を出した時点で控えた指示**（`pendingScroll`。アンカーの位置・記録された位置・先頭のどれか。FR-016。4.132.0。それまでは常に先頭） |
 
 ツリールート・履歴・スクロールについては、この表以外の差異を持ち込まない。分岐が増えると FR-030 の不変条件（リンク遷移でツリールートが動かない）を壊しやすくなる。`trigger` による違い（同じ内容なら送らない、鍵の引き継ぎ、同意の引き継ぎ）は、下の規則だけで定める。
 
@@ -2698,6 +2703,7 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 - **Wails の呼び出し（`tree:root-changed` の送出）もロックの外で行う。** ツリールートが変わったかどうかはロックの内側で判定し、送出は解いた後に行う。
 - ツリールートが変わるのは `filepath.Dir` を取った結果が現在の値と異なる場合に限る。比較は `session.SamePath` で行う（IMP-191）。
 - 確認待ちのパス（`pendingConfirm`）はこの処理の中でのみ更新する。`ErrNeedsConfirm` で立て、**開けたときと、確認以外の失敗のときに消す**（IMP-314）。残したままにすると、確認画面を閉じたあとの操作で開けてしまう。
+- **`pendingConfirm` を立てるときに、その経路のスクロールの指示（上の表の「スクロール」の列）を `pendingScroll` に控える**（FR-016。4.132.0）。`Open anyway` は、確認画面を出した操作の続きだからである。**捨てるのは、画面が確認画面でなくなったとき（文書を表示した・別の種類の状態画面になった）だけとする。** 別の確認画面になったら、新しい指示で上書きする。**表示を変えない失敗では `pendingConfirm` だけを捨て、控えは残す**——確認画面はそのまま出ており、`F5` で出し直せる（IMP-314）。**`openFromReload` のときは、控えがあればそれを使い**（画面が確認画面だった。再び確認画面になれば控えを残し、ファイルが 10 MB 以下になって描画できたら `keep` の代わりに控えを使う）、無ければ、確認画面になったときの控えを先頭とする（描画していた文書が 10 MB を超えた場合）。履歴の項目のスクロール位置は、状態画面の間は書き換わらない（フロントエンドが `SetScrollTop` を呼ばない。IMP-311）。
 - **画面の対象（`target`。IMP-190）もこの処理の中でのみ更新する。** 規則はウィンドウタイトル（UI-013）とまったく同じで、**画面の対象が変わったときだけ**書き換える。
 
 | 結果 | `target` |
@@ -2707,6 +2713,8 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 | 表示を変えない失敗（`not-found` / `permission` / `not-supported`） | **変えない。** FR-110 が「直前の内容を維持」と定めており、画面の対象も変わっていない |
 
   **判定はタイトル更新と同じ条件で行い、2 か所に分けて書かない。** 片方だけ直すと、タイトルと「エディタで開く」の対象が食い違う。
+
+  **ウィンドウタイトル（UI-013）は Go 側が変える**（4.132.0 で担当を書いた。それまでは、どの節にも書かれていなかった）。`target` を書き換えたとき（上の表の 1 行目と 2 行目）に、`runtime.WindowSetTitle` へ `<target のベース名> - MarkView` を渡す。**`target` を空にしたとき（対象の分からない回復したパニック。IMP-310）は `MarkView` だけを渡す。**呼ぶのは `mu` の外、`ioMu` の内側とする。**初めの値は `wails.Run` に渡すタイトル（`MarkView`）であり、`target` が空のまま変わらなければそのまま残る**（文書未表示）。**フロントエンドでは変えない**——Wails v2 は、`document.title` をウィンドウのタイトルへ写さない。
 - **`showing` と監視も、`target` と同じ 3 つの結果で決める。**
 
   | 結果 | `showing` | 監視（`watcher`） | `currentConfirmed` |
@@ -2879,9 +2887,9 @@ Windows: &windows.Options{
 | 10 MB 超（`ErrNeedsConfirm`） | `"confirm-large"` | null（`Error` にパスとサイズ） |
 | 50 MB 超（`ErrTooLarge`） | `"too-large"` | null（同上） |
 | 変換に失敗した | `"render-error"` | null（`Error` に内容） |
-| 存在しない・読めないパス、**開けない種類のファイル**（FR-012。ツリールートは、存在しない・読めないパスなら**カレントディレクトリ**（親ディレクトリも存在するとは限らない）、開けない種類のファイルならその親ディレクトリ。4.105.0 で実物（`session.ResolveStartup`）に合わせた。それまでは、どちらも親ディレクトリと書いていた）を指定された | `"welcome"` | null（加えてエラーをステータス表示。`not-found` / `permission` / `not-supported`） |
+| 存在しない・読めないパス、**開けない種類のファイル**（FR-012。ツリールートは、**`os.Stat` が失敗したパス**（存在しない・途中のディレクトリを読めない）なら**カレントディレクトリ**（親ディレクトリも存在するとは限らない）、**`os.Stat` が通るファイル**（読む権限が無い・開けない種類）ならその親ディレクトリ。4.105.0 で実物（`session.ResolveStartup`）に合わせた。それまでは、どちらも親ディレクトリと書いていた）を指定された | `"welcome"` | null（加えてエラーをステータス表示。`not-found` / `permission` / `not-supported`） |
 
-`confirm-large` で起動した場合、`pendingConfirm`（IMP-190）にそのパスを設定し、`OpenConfirmed` を受け付けられる状態にする。
+`confirm-large` で起動した場合、`pendingConfirm`（IMP-190）にそのパスを、`pendingScroll` に先頭を設定し、`OpenConfirmed` を受け付けられる状態にする。
 
 **`StateKind` が `welcome` 以外のとき、`target`（IMP-190）にもそのパスを設定する。** 起動直後に「エディタで開く」を押せる状態にするためであり、規則は IMP-192 と同一である（`showing` は偽、監視は張らない、`Error.DisplayPath` / `OutsideTree` / `TargetKind` を入れる）。`welcome` のときは空のままとする。
 
@@ -2996,7 +3004,7 @@ FR-140〜FR-147 を実装する。**バインドメソッドの入口は `deskto
 
 **編集欄が開いている間の操作**（FR-140 の表。4.75.0）
 
-- **拒む・保留するの判断はフロントエンドが行う**（IMP-264）。編集欄はフロントエンドにしか無い。**拒む操作は Go を呼ばない**（文書の切り替え・再読み込み・他の書き込み・編集モードの終了・表の並べ替え）。
+- **拒む・保留するの判断はフロントエンドが行う**（IMP-264）。編集欄はフロントエンドにしか無い。**拒む操作は Go を呼ばない**（文書の切り替え・同じファイルの開き直し・再読み込み・他の書き込み・編集モードの終了・表の並べ替え・`GitHub view` の切り替え）。
 - **例外はドロップである。** Linux ではドロップが JavaScript を通らずに Go へ届く（IMP-313）ため、フロントエンドは止められない。**フロントエンドは編集欄を開いたら `SetEditBoxOpen(true)`、閉じたら `false` を呼び（IMP-310）、Go 側は `editBoxOpen`（IMP-190）が真の間に届いたドロップを開かずに拒む**（`error` イベントで `edit-busy` を送る。FR-140）。この値は書き込みの判断には使わない。
 - **外部の更新による再描画の保留も、フロントエンドが行う。** Go 側は今どおり読み直して `document:changed` を送り、取り消し履歴を扱う（IMP-109 の `Loaded`）。フロントエンドは、届いた描画を画面へ当てずに控える（IMP-264, IMP-321）。保留の間の確定は、フロントエンドが Go へ送らずに拒む（`edit-held`）。送っても、鍵が新しくなっているため Go 側は `Stale` で拒む（FR-143）——**安全は Go 側の照合が保ち、フロントエンドの判断は知らせ方を決める。**
 
@@ -3016,7 +3024,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | `OpenContainingFolder(path)` | `WantOpenable` | `opener.OpenDir(filepath.Dir(path))` | `TreeActionDTO` |
 | `SetTreeRoot(path)` | `WantDir`（ツリールートそのものは受け付けない） | ツリールートを変える（下記） | `TreeActionDTO` |
 | `SetTreeRootUp()` | **パスを受け取らない。** いまのツリールートの親を Go 側で求める | 同上 | `TreeActionDTO` |
-| `CanSetTreeRootUp()` | パスを受け取らない | いまのツリールートに親があるか（根でないか）を返す。メニューの `Set parent as tree root` の淡色に使う（UI-032。IMP-270） | `bool` |
+| `CanSetTreeRootUp()` | パスを受け取らない | いまのツリールートに親があるか（根でないか）を返す。メニューの `Set parent as tree root` と「上へ」のボタンの淡色に使う（UI-032, UI-035。IMP-270, IMP-273） | `bool` |
 | `CopyTreePath(path)` | `WantAny`。ツリールートそのものも可 | 絶対パスをクリップボードへ（`CopyToClipboard` と同じ経路。AR-062）。メニューの `Copy absolute path` | `TreeActionDTO` |
 | `CopyTreeRelativePath(path)` | `WantAny`。**ツリールートそのものは受け付けない**（ツリールートの名前の行には項目が無い。UI-032） | `session.DisplayPath(ツリールート, path)`（IMP-191）で求めたツリールートからの相対パスをクリップボードへ（同じ経路）。メニューの `Copy relative path`（4.101.0） | `TreeActionDTO` |
 
@@ -3026,12 +3034,12 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 - **`ReadDir` も検査を通す。** 展開は読むだけで何も起動しないが、ツリーに出していないディレクトリ（`.git` など）の中身をフロントエンドへ返さない（FR-036。利用者の判断。実現性検討の表の 69）。
 - **`OpenContainingFolder` は、ファイルの親ディレクトリを開く。** 親はツリールートそのものでもよい（FR-036）。ファイルを選んだ状態にはしない（IMP-173）。
 - **ファイルマネージャの起動の失敗**（`opener.ErrNotFound` / `opener.ErrNotDir` / 起動できない）は `open-failed`（IMP-315）としてステータスに出す。
-- **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060 の「情報を出すのはエディタの起動だけ」）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
+- **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060。情報を出すのは、エディタの起動と、図の PNG の保存とその準備の途中だけである）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
 - **`CopyTreeRelativePath` は、ツリールートを `mu` の内側で 1 回だけ読み、検査と相対化の両方にその値を使う**（4.101.0）。別々に読むと、間にツリールートが変わったとき、検査を通したのと違うルートから相対化する。**相対化はフロントエンドで行わない**（IMP-300 の 2）。`DisplayPath` が `outside` を返したら（検査を通ったパスでは起きない）何もしない——絶対パスをコピーしない。
 - **ツリールートを変える**（`SetTreeRoot` / `SetTreeRootUp`。FR-030）:
   - **戻り値の表示用パスは、ステータス領域だけでなく、ツリーの強調と経路の展開にも使われる**（IMP-270, IMP-317。4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）。
   - `SetTreeRootUp` は `filepath.Dir(treeRoot)` を新しいルートとする。**ファイルシステムの根・ドライブの根・共有の根（`filepath.Dir` が自分自身を返す）では何もしない**（メニューの項目とボタンは淡色。UI-032, UI-035）。
-  - **新しいルートを読めることを、`App.treeRoot` を変える前に確かめる**（FR-039。4.131.0。`SetTreeRoot` にも当てる）。`filetree.CanRead(dir)` が、ディレクトリを開いて 1 件だけ列挙してみる（全部は読まない。下の一覧の読み込みと二重にしないため）。**失敗したらツリールートを変えず**、無い・ディレクトリでないなら `not-found`、権限が無いなら `permission` を `TreeActionDTO.Error` に入れて返す（`Root` は空のまま）。**4.130.0 までは先に変えており、読めないディレクトリへ上がるとツリーが空になり、親が無いときは黙って何もしなかった。**
+  - **新しいルートを読めることを、`App.treeRoot` を変える前に確かめる**（FR-039。4.131.0。`SetTreeRoot` にも当てる）。`filetree.CanRead(dir)` が、ディレクトリを開いて 1 件だけ列挙してみる（全部は読まない。下の一覧の読み込みと二重にしないため）。**失敗したらツリールートを変えず**、無い（`fs.ErrNotExist`）・ディレクトリでない（`filetree.ErrNotDir`）なら `not-found`、**それ以外の失敗（権限が無い・入出力の誤りなど）はすべて `permission`** を `TreeActionDTO.Error` に入れて返す（`Root` は空のまま。上の `Check` の失敗の扱いと同じ形。FR-039 の「理由を出す」を、どの失敗でも満たす。4.132.0 で書き分けた）。**4.130.0 までは先に変えており、読めないディレクトリへ上がるとツリーが空になり、親が無いときは黙って何もしなかった。**
   - **表示中の文書・表示履歴・編集モード・監視・`target` は変えない**（文書の切り替えではない。FR-030）。ツリールートの比較は `session.SamePath`（IMP-191）で行い、同じなら何もしない。
   - 戻り値の `TreeActionDTO` に、新しいルートと、**画面の対象の表示用パス**（`session.DisplayPath(新しいルート, target)`。FR-052）を載せる。フロントエンドはツリーを読み直し、ステータス領域のパスを差し替える（IMP-270）。**パスを自分で相対化しない**（IMP-300 の 2）。
   - **`tree:root-changed` は送らない。** 呼び出したフロントエンドが戻り値で更新する（AR-061）。

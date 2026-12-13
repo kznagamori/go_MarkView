@@ -306,6 +306,7 @@ var (
     ErrOutsideRoot = errors.New("target is outside the tree root")  // PathTo（IMP-131）。表示中の文書がツリー外（FR-052）
     ErrNotInTree   = errors.New("path is not shown in the tree")    // 何もしない
     ErrMissing     = errors.New("path no longer exists")            // not-found
+    ErrNotDir      = errors.New("not a directory")                  // CanRead（IMP-131。FR-039。4.131.0）。not-found（opener.ErrNotDir は open-failed）
 )
 
 // internal/opener（IMP-170, IMP-171）
@@ -461,12 +462,12 @@ GUI に依存しない層にユニットテストを用意する（NFR-070）。
 
 | パッケージ | 主なテスト対象 | 対応要求 |
 | --- | --- | --- |
-| `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表、**ファイルとして扱えるかの判定（`NotFile`。`ModeIrregular` をファイルとみなす。BUG-034。4.105.0）** | FR-010, FR-025, FR-026, FR-027, FR-031, FR-143 |
+| `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表、**ファイルとして扱えるかの判定（`NotFile`。`ModeIrregular` をファイルとみなす。BUG-034。4.105.0）**、**`.wavedrom`（4.131.0）** | FR-010, FR-025, FR-026, FR-027, FR-031, FR-143, FR-151 |
 | `localurl` | `/__local/` URL の組み立てと解読（**逆変換の対**。UT-808）、画像の版（`Version`。IMP-118） | AR-040, FR-014 |
 | `document` | BOM・改行コード・不正 UTF-8 の処理、サイズ判定、読み込みエラーの分類、**書き換え位置と生バイト列の対応・`Patch`・置き換え・取り消し履歴・編集モードの状態と判断（`EditSession`。IMP-109）・鍵の引き継ぎの条件（IMP-102）**、**コードブロックと図の書き換え（`PlanCode`。IMP-122）・修飾（`PlanFormat`。IMP-124）・画像ファイルの読み込み（中身を読まない。IMP-102）**（4.76.0）、**新しいファイルの作成（`Create`。既にあれば `ErrExists`。IMP-107。4.116.0）** | FR-021, FR-016, FR-110, FR-140〜FR-147, FR-027, FR-123, NFR-030 |
 | `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・**WaveDrom 抽出**（4.131.0）・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）**、**Front Matter の区切りと表と原文・読めないときと上限（IMP-125）、行番号の目印（IMP-129）**（4.116.0。4.117.0 で書き足した）、**表の属性（MD-072）**（4.131.0） | MD-020〜MD-091, FR-022, FR-025〜FR-027, FR-028, FR-029, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
-| `filetree` | フィルタ規則、除外ディレクトリ、並び順（**名前・作成日時・更新日時と向き。IMP-137。4.116.0**）、件数上限、**表示する種類（IMP-134）・ツリーの操作の検査（IMP-135）**（4.76.0）、**日時の取得（IMP-136。4.116.0）** | FR-031, FR-032, FR-036, FR-037, FR-038, NFR-030, NFR-035 |
-| `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0）、**行番号・Front Matter・PNG の倍率と背景・ツリーの並び順の既定値と丸め（4.116.0）** | UI-112, UI-113, FR-037, FR-028, FR-029, FR-038, FR-123 |
+| `filetree` | フィルタ規則、除外ディレクトリ、並び順（**名前・作成日時・更新日時と向き。IMP-137。4.116.0**）、件数上限、**表示する種類（IMP-134）・ツリーの操作の検査（IMP-135）**（4.76.0）、**日時の取得（IMP-136。4.116.0）**、**ツリールートにできるかの確かめ（`CanRead`。IMP-131。4.131.0）** | FR-031, FR-032, FR-036, FR-037, FR-038, FR-039, NFR-030, NFR-035 |
+| `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0）、**行番号・Front Matter・PNG の倍率と背景・ツリーの並び順の既定値と丸め（4.116.0）**、**`GitHub view` の既定値（4.131.0）** | UI-112, UI-113, FR-037, FR-028, FR-029, FR-038, FR-123, FR-072 |
 | `watcher` | デバウンス、削除とリネームの区別、監視対象の切り替え、**実体のディレクトリの監視（IMP-141）** | FR-014, AR-070 |
 | `assetsrv` | 拡張子の許可・拒否、パス正規化、ヘッダ、配信してよいファイルか（`mdfile.NotFile`。BUG-034。4.105.0） | AR-041, NFR-031 |
 | `opener` | 引数の組み立てと起動前の検査（実際の起動は行わない） | FR-050, FR-036, FR-090 |

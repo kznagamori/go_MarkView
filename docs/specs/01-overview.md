@@ -77,7 +77,7 @@ CSS・JavaScript・フォント・アイコンといった描画資産はすべ�
 - GitHub Alerts（`> [!NOTE]` 等）の装飾
 - Light / Dark 両テーマの配色
 
-**例外として、既定の表示では、次のものが GitHub と見え方が違うことを受け入れる**（4.73.0。利用者の判断。Front Matter は 4.114.0、PlantUML と WaveDrom は 4.131.0 で書き足した）。`GitHub view` での扱いは MD-003 にある。最初の 2 つは編集モードで付けた修飾（[FR-146](02-functional.md), [FR-147](02-functional.md)）に関わるものであり、読み手が文書の構造を取り違えることはない。
+**例外として、既定の表示では、次のものが GitHub と見え方が違うことを受け入れる**（4.73.0。利用者の判断。Front Matter は 4.114.0、PlantUML と WaveDrom は 4.131.0 で書き足した）。`GitHub view` での扱いは MD-003 にある。文字色と、`www.` で始まる裸の URL の 2 つは、編集モードで付けた修飾（[FR-146](02-functional.md), [FR-147](02-functional.md)）に関わるものであり、読み手が文書の構造を取り違えることはない。
 
 - **文字色**（FR-147）。GitHub はサニタイズで `style` 属性を取り除くため、色は付かず文字だけが残る。
 - **PlantUML と WaveDrom の図**（[FR-024](02-functional.md), [FR-150](02-functional.md)）。GitHub は図にせず、コードブロックのまま出す。

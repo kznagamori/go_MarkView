@@ -17,7 +17,7 @@
 
 - バインドメソッドは Go の慣習どおり大文字始まり。Wails は JavaScript 側で先頭小文字に変換する。
 - DTO は `desktop/dto*.go`（IMP-011）に定義し、`json` タグで JavaScript 側のフィールド名（キャメルケース）を明示する。
-- 時刻は RFC 3339 の文字列、パスは絶対パスの文字列とする（パスの例外: `png-exists` / `png-permission` / `png-same-file` の `ErrorDTO.Path` はベース名。IMP-315。4.116.0）。**ただし、ツリーの項目の日時（`TreeNodeDTO` の `created` / `modified`。IMP-304）は Unix ミリ秒の整数とする**（4.116.0。Claude の案）——フロントエンドはローカル時刻に書き直すだけで（UI-034）、作成日時を取れないことを 0 で表すため（`filetree.Node` と同じ値。IMP-130, IMP-136）。
+- 時刻は RFC 3339 の文字列、パスは絶対パスの文字列とする（パスの例外: `png-exists` / `png-permission` / `png-same-file` の `ErrorDTO.Path` はベース名、`link-not-found` と、リンクの経路の `open-failed` の `ErrorDTO.Path` はリンクの生値。IMP-315。4.116.0）。**ただし、ツリーの項目の日時（`TreeNodeDTO` の `created` / `modified`。IMP-304）は Unix ミリ秒の整数とする**（4.116.0。Claude の案）——フロントエンドはローカル時刻に書き直すだけで（UI-034）、作成日時を取れないことを 0 で表すため（`filetree.Node` と同じ値。IMP-130, IMP-136）。
 - `null` を返しうるフィールドはポインタ型とし、その旨を本文書に記す。
 
 ## 13.2 データ型（IMP-302 系）
@@ -28,7 +28,7 @@
 type DocumentDTO struct {
     Path          string             `json:"path"`          // 絶対パス
     DisplayPath   string             `json:"displayPath"`   // ステータス表示用（UI-060）
-    Name          string             `json:"name"`          // ベース名（UI-013 のタイトル）
+    Name          string             `json:"name"`          // ベース名（画面の中の表示に使う。**ウィンドウタイトルは Go 側が変える**。UI-013, IMP-192）
     OutsideTree   bool               `json:"outsideTree"`   // FR-052
     HTML          string             `json:"html"`          // サニタイズ済み（IMP-116）
     Headings      []renderer.Heading `json:"headings"`      // FR-040
@@ -71,6 +71,7 @@ type ScrollDTO struct {
 | `top` | 文書の先頭へ | ファイルを開く、ツリー選択、リンク遷移（アンカーなし） |
 | `anchor` | `Anchor` の見出しがペイン上端付近に来る位置へ | アンカー付きリンク |
 | `restore` | `Top` の値へ復元する | 履歴移動（FR-051） |
+| （上の 3 つのどれか） | 確認画面を出した時点で控えた指示（`pendingScroll`）をそのまま渡す | 確認画面の `Open anyway` と、確認画面の間の `F5` でそのまま描画できたとき（FR-016, IMP-192, IMP-314。4.132.0） |
 | `keep` | **フロントエンドが現在の位置をそのまま保つ**。`Top` は使わない | 再読み込み、更新の自動検知（FR-014, FR-015） |
 
 `restore` と `keep` を分けているのは、位置の出どころが異なるためである。`restore` は Go 側が履歴に記録した値を渡すのに対し、`keep` はフロントエンドが持っている現在位置を使う。両者を 1 つのモードで表そうとすると「`Top` に 0 を入れて現在位置を維持させる」といった約束が必要になり、意味が読み取れなくなる。
@@ -94,9 +95,9 @@ type ScrollDTO struct {
 | `RefKey` | 目印（`data-ref` / `data-link`。**図のブロックの `data-ref` を含む**）の値がこの鍵で始まるものだけを本物として扱う（IMP-120, IMP-260）。図の描画とコピーする原文の選択も、鍵の合うブロックに限る（NFR-030） |
 | `Editable` | 偽なら編集モードのボタンを淡色にする（UI-021） |
 | `EditMode` | ボタンの押下状態と本文の装飾に写す（IMP-260）。**フロントエンドが独自に保持している値より、こちらを優先する** |
-| `Kind` | **文書の種類による違いは、これだけで決める**（4.75.0）。画像ファイルの表示（市松模様・拡大画面のボタンを常に出す・ステータスの寸法と大きさ・エディタで開くを淡色。IMP-228, IMP-202, DSP-129, DSP-150）、図のファイルの `No diagrams found.`（IMP-220）。**`class="image-file"` の有無で判断しない**——生 HTML でも同じ `class` を書ける（IMP-128） |
+| `Kind` | **文書の種類による違いは、これだけで決める**（4.75.0）。画像ファイルの表示（市松模様・拡大画面のボタンを常に出す・ステータスの寸法と大きさ・エディタで開くを淡色。IMP-228, IMP-202, DSP-129, DSP-150）、図のファイルの `No diagrams found.`（IMP-220）、**`GitHub view` の体裁を当てて PlantUML と WaveDrom を描かない文書か（Markdown だけ。IMP-220 の手順 1a, IMP-230, IMP-269。4.131.0）、行番号の列を出すか（IMP-267）**。**`class="image-file"` の有無で判断しない**——生 HTML でも同じ `class` を書ける（IMP-128） |
 | `FileSize` | 画像ファイルのステータス領域の右端に出す（UI-060。書き方は DSP-150）。他の種類では使わない |
-| `NoDiagrams` | 真なら、本文の先頭に `No diagrams found.` を出す（FR-025, FR-026。IMP-220） |
+| `NoDiagrams` | 真なら、本文の先頭に `No diagrams found.` を出す（FR-025, FR-026, FR-151。IMP-220） |
 | `TextRefs` | **真のときだけ修飾の操作を使える**（IMP-265）。編集モードを始めた直後は、目印付きの描き直し（IMP-195）が届くまで偽である |
 | `EditSeq` | **`Editable` / `EditMode` を写すかどうかの判断にだけ使う。** フロントエンドがそれまでに受け取った版（`DocumentDTO.EditSeq` と `EditModeDTO.Seq` の大きいほう）より小さければ、`Editable` / `EditMode` を写さない（本文の再描画はする。IMP-260）。**イベントとバインドメソッドの戻り値は到着順が決まっていない**ため、`SetEditMode` の結果の後に、それより前に作られた `document:changed` が届きうる |
 | `DocSeq`（4.116.0） | **図の PNG 保存（FR-123）の途中に文書が切り替わったかを見分けるためにだけ使う**（IMP-254, IMP-197）。保存を始めたときの値を `SaveDiagramPNG` に渡し（IMP-310）、Go 側が `App.docSeq` と比べて、違えば書かずに取りやめる。**`png:dialog` も受け取った値を運び、フロントエンドは今の保存の知らせかを見分ける**（IMP-320。4.117.0。利用者の判断）。**`RefKey` で代えない**——同じ文書の再描画でも変わるため、続けるべき保存（FR-123 の「同じ文書の再描画では続ける」）まで取りやめてしまう。**状態画面へ移ったときも Go 側の値は増える**（`DocumentDTO` は届かないが、画面の対象が変わる。IMP-192）。フロントエンドは届いた値を `state.doc.docSeq` に持ち（`state` に別の値を足さない。IMP-210）、状態画面へ移ったら保存を自分でも取りやめる（IMP-254 の `leavePngPanel`）。比べるのは等しいかどうかだけで、大小は見ない。**同じ文書の再描画で状態画面へ移ったときも増える**——図が無くなるので保存を取りやめる（FR-123, UI-058 に 4.116.0 で書き足した。利用者の判断） |
@@ -178,7 +179,7 @@ type ExtensionsDTO struct {
 - **行番号と Front Matter の見せ方と `GitHub view`（FR-072。4.131.0）は、Go 側の変換を変えない**（目印と器は常に出す。IMP-302, IMP-129, IMP-125）。Go 側は保存するだけである。
 - **PNG 保存の倍率と背景は、保存の枚で選んだその場で送る**（UI-058, IMP-254）。色（`Light` / `Dark`）は送らない（保存しない。UI-111）。
 
-**`PNGMaxPixels` / `PNGMaxSide` は、図の保存の枚で作れない倍率を淡色にするためにある**（UI-058, IMP-254。4.116.0）。**値の正は Go の `pngsave`（IMP-185）であり、フロントエンドに数を書き写さない**——Go 側は受け取った画像を同じ値で確かめる（IMP-197）ため、2 か所に書くと、枚では選べたのに保存で `png-invalid` になる食い違いが起きうる。`MaxPixels` の値は実装の初めに W1 と CI のランナー（Linux）で測って決める（FR-123, IMP-185。目安は 2^26。4.124.0 で「実機の Linux」から改めた——4.122.0 の直し漏れ）。設定ではないため `ConfigDTO` に置かない。
+**`PNGMaxPixels` / `PNGMaxSide` は、図の保存の枚で作れない倍率を淡色にするためにある**（UI-058, IMP-254。4.116.0）。**値の正は Go の `pngsave`（IMP-185）であり、フロントエンドに数を書き写さない**——Go 側は受け取った画像を同じ値で確かめる（IMP-197）ため、2 か所に書くと、枚では選べたのに保存で `png-invalid` になる食い違いが起きうる。`MaxPixels` の値は 2^26 である（4.126.0 で、W1 と CI のランナー（Linux）で測って決めた。FR-123, IMP-185）。設定ではないため `ConfigDTO` に置かない。
 
 **`Extensions` は、フィルターの文言の拡張子の並びを `mdfile` の定義から渡すためにある**（FR-037 の「2 か所に書かない」）。文言の枠（`Markdown (` … `)`）は `strings.js` に置き（IMP-290）、拡張子の並びは書かない。拡張子を足したときに、文言だけが古くならない。
 
@@ -240,7 +241,7 @@ type AboutDTO struct {
 }
 ```
 
-- **`Vendors` には `buildinfo.Bundled()` の結果を入れる**（IMP-181）。`Vendors()` の全体ではない。同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）は `Bundled` 行に出さず、`Licenses` の中に全文として現れる（UI-100）。
+- **`Vendors` には `buildinfo.Bundled()` の結果を入れる**（IMP-181）。`Vendors()` の全体ではない。同梱物の中に含まれるもの（Viz.js / Graphviz / Expat と、WaveDrom・JSON5 の中のもの（4.131.0））は `Bundled` 行に出さず、`Licenses` の中に全文として現れる（UI-100）。
 
 ### IMP-307: ErrorDTO **MUST**
 
@@ -323,7 +324,7 @@ type EditorResultDTO struct {
 
 - 一覧を返すときは、末尾に常に **`ID` が `custom` の行**を置く。`Other...` にあたる（対象が無く一覧を空で返すときは置かない。IMP-310）。
   - まだ何も選ばれていなければ `Name` は空、`Available` は `false`。
-  - `BrowseEditor` で選ばれた後、または設定のエディタがどのプリセットとも一致しない場合は、**実行ファイル名（`filepath.Base`。パスではない）**を `Name` に入れ、`Available` を `true` にする（UI-103）。
+  - `BrowseEditor` で選ばれた後、または設定のエディタがどのプリセットとも一致しない場合は、**実行ファイル名（`filepath.Base`。パスではない）**を `Name` に入れ、`Available` を `true` にする（UI-103）。**ただし、その実行ファイルが存在するときに限る**——保存したエディタが消えていれば、まだ何も選ばれていないときと同じにする（UI-116。v1.0.0 からの実物を 4.132.0 で書いた）。
 - `Selected` が真の行は高々 1 つとする。設定にエディタが無い、または見つからない場合は**どの行も真にしない**（UI-116）。
 - `Editors` の順序は [IMP-172](11-impl-backend.md) の定義順に `custom` を足したものとし、**並べ替えない**（UI-103）。
 - **`FileName` は表示だけのためにある**（UI-103 の「項目を追加してはならない」に当たらない）。ベース名であり、パスを載せない。**`BrowseEditor` の戻り値にも、控えた対象（`editorTarget`）のベース名を載せる**（フロントエンドは戻り値で一覧全体を描き直すため、空にすると名前が消える。IMP-252。4.76.0）。`Editors` が空なら、フロントエンドはウィンドウを出さない（IMP-196 の `ErrNotInTree`）。
@@ -378,7 +379,7 @@ type EditorResultDTO struct {
 このほかに、フロントエンドから任意のパスを開く汎用メソッドを**定義しない**（IMP-300 の 3）。**ファイルツリーの操作（`OpenFromTree` / `ReadDir` / `SetTreeRoot` / `OpenInFileManager` / `OpenContainingFolder` / `CopyTreePath` / `CopyTreeRelativePath` / `ListEditorsForTree`）はパスを受け取るが、IMP-135 の検査を通ったものだけを使う**（IMP-196。4.75.0）。**エディタのメソッドも例外ではない。** 実行ファイルのパスは Go 側で生まれて Go 側で消費され、フロントエンドは識別子しか扱わない（IMP-309, NFR-035）。**図の PNG 保存（`SaveDiagramPNG`。4.116.0）はファイルを書くが、パスを受け取らない**（FR-123, NFR-030, NFR-031）。保存先は Go 側が OS の保存ダイアログで得て、フロントエンドへはベース名だけを返す（IMP-318）。初めのディレクトリとファイル名も、Go 側が画面の対象（`target`）から決める（IMP-197, IMP-186）。種類と番号はファイル名を組み立てるためだけに使い、どの図かを Go 側で確かめない（Go は描いた図を持たない）。
 
 - `BrowseEditor` は Go 側でファイル選択ダイアログを開き、**選ばれたパスを「確定前の候補」として 1 つだけ保持する。** `OpenInEditor("custom")` が用いてよいのは、**この候補か、設定に保存されたエディタ（UI-116）のどちらかだけ**とする。フロントエンドから受け取った値は使わない。任意の実行ファイルを無条件に起動する経路を作らないためであり、`OpenConfirmed` が確認待ちのパスを 1 つだけ保持するのと同じ考え方である（IMP-314）。
-- **`ListEditors` は、そのときの画面の対象（`target`）を `editorTarget` に控える**（FR-091。4.75.0。利用者の判断）。**対象が文字のファイルでなければ（画像ファイル・文書未表示）控えは空とし、一覧（`Editors`）を空で返す**（フロントエンドはウィンドウを出さない。IMP-252。`ListEditorsForTree` の `ErrNotInTree` と同じ形）。`FileName` に控えたファイルのベース名を載せる。`ListEditorsForTree` は IMP-196 の検査を通ったファイルを控える。**`CloseEditor` は控え（`editorTarget`）と確定前の候補（`pendingEditor`）を捨てる**（ウィンドウを `Cancel` / `Esc` / 外のクリックで閉じたとき。FR-036, FR-091）。**`ListEditorsForTree` も `ListEditors` と同じく確定前の候補を捨てる。**
+- **`ListEditors` は、そのときの画面の対象（`target`）を `editorTarget` に控える**（FR-091。4.75.0。利用者の判断）。**対象が文字のファイルでなければ（画像ファイル・文書未表示）控えは空とし、一覧（`Editors`）を空で返す**（フロントエンドはウィンドウを出さない。IMP-252。`ListEditorsForTree` の `ErrNotInTree` と同じ形）。`FileName` に控えたファイルのベース名を載せる。`ListEditorsForTree` は IMP-196 の検査を通ったファイルを控える。**`CloseEditor` は控え（`editorTarget`）と確定前の候補（`pendingEditor`）を捨てる**（ウィンドウを `Cancel` / 右上の閉じるボタン / `Esc` / 外のクリックで閉じたとき。FR-036, FR-091）。**`ListEditorsForTree` も `ListEditors` と同じく確定前の候補を捨てる。**
 - **`ListEditors` は確定前の候補を捨てる。** 押すたびに選択ウィンドウを出す設計であり（[UI-103](03-ui.md)）、初期選択は設定に保存されたエディタだけから決まる（[UI-116](03-ui.md)）。`Browse` したまま閉じた候補が次に開いたときも残っていると、利用者には「閉じた場合は何も保存しない」（FR-091）が破れたように見える。
 - **`OpenInEditor("custom")` は、確定前の候補が無ければ設定に保存されたエディタを使う**（UI-116）。`ListEditors` が候補を捨てる以上、候補だけを見ると**保存されたエディタは 2 回目以降けっして起動できない。** 一覧では選択済みとして出るのに `Open` が必ず `editor-failed` になる、という食い違いになる。用いてよいかどうかの判定は `EditorDTO.Available`（IMP-309）と同じ条件にする。**「一覧で選べる行」と「起動できる行」を一致させる。**
 - `OpenInEditor` が成功したとき、**そのとき初めて設定へ保存する**（UI-116）。選択しただけ、`Browse` しただけでは保存しない。
@@ -386,7 +387,7 @@ type EditorResultDTO struct {
 
 - **`GetAbout` は WebView のバージョンを取得して渡す**（[UI-100](03-ui.md), [IMP-181](11-impl-backend.md)）。空文字を固定で渡さない。取得手段と OS ごとの実装は IMP-181 が定める。**空文字は取得に失敗したときだけ**であり、そのとき `Environment` は当該区画を省く。
 - **`Reload` は画面の対象（`target`。IMP-190）を読み直す。** 状態画面の間はその対象をもう一度開く（`confirm-large` なら確認画面、`render-error` なら変換をやり直す）。**表示中の文書（`current`）を開き直さない**——状態画面を見ながら `F5` を押すと、画面に無い前の文書が表示される（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)。v1.0.0 は `current` を開き直していた）。`target` が空なら何もしない（IMP-308）。**`target` は `ioMu` を取ってから読み、同じ `ioMu` の中で `openLocked`（IMP-192）を呼ぶ**——錠の外で読むと、読み直すまでの間に別の文書を開く処理が済み、画面に無くなった古い対象を読み直す（IMP-190。`OpenConfirmed` の確認待ちも同じ。IMP-314。4.105.0 で実物に合わせて書いた）。
-- **`ReadDir` はキャッシュを持たない。** 呼ばれるたびにディスクを読む。**いつ呼び直すかを決めるのはフロントエンドである**（FR-035 の 5 契機。[IMP-240](12-impl-frontend.md)）。
+- **`ReadDir` はキャッシュを持たない。** 呼ばれるたびにディスクを読む。**いつ呼び直すかを決めるのはフロントエンドである**（FR-035 の 6 契機。[IMP-240](12-impl-frontend.md)）。
 
 - **失敗は戻り値の DTO で伝える**（IMP-308, IMP-305）。Go の `error` を返すのは `ReadDir` と `CopyToClipboard` と `ReadClipboard` だけとする。
 - **`ReadClipboard` は Wails の `runtime.ClipboardGetText` を使う**（AR-062）。WebView の `navigator.clipboard.readText` は読み取りに権限を求めるため使わない。**テキスト以外（画像など）しか入っていなければ空文字を返し、失敗にしない。**
@@ -406,6 +407,7 @@ type EditorResultDTO struct {
 
 - フロントエンドは、文書を離れる直前（リンク遷移・ツリー選択・履歴移動・再読み込み・**ファイル選択ダイアログを開く**前）に呼ぶ。**ドロップは Go が直接受け取る（IMP-313）ため、OS からのファイルのドラッグがウィンドウに入ったときに呼ぶ**（IMP-245。4.81.0。ダイアログは v1.0.0 からの実装を書き写し、ドラッグは利用者の判断で足した）。
 - スクロールのたびに呼ばない。呼び出し頻度を抑えるため、離脱時の 1 回に限る。
+- **状態画面と文書未表示の間は呼ばない**（`state.doc` が無い。v1.0.0 からの実物を 4.132.0 で書いた）。呼ぶと、履歴が指す状態画面の対象（IMP-192）の、記録してある位置が 0 で上書きされる。
 - Go 側は受け取った値を現在の履歴エントリに記録する（IMP-191）。
 
 ### IMP-312: FollowLink の判定順序 **MUST**
@@ -425,13 +427,14 @@ flowchart TD
     G -->|No| R3["kind: error<br/>(link-not-found)"]
     G -->|Yes| H{"開けるファイルか<br/>(mdfile.IsOpenable。IMP-105)"}
     H -->|"Markdown・図・画像"| I["open(openFromLink)"] --> R4["kind: document"]
-    H -->|その他| J["opener.OpenFile (FR-050)"]
+    H -->|"その他（ディレクトリを含む）"| J["opener.OpenFile (FR-050)"]
     J -->|成功| R2
     J -->|失敗| R5
 ```
 
 - `href` にアンカーが付いた Markdown（`./a.md#sec`）は、パス部分とアンカー部分を分離し、`DocumentDTO.Scroll` を `anchor` モードで返す。
 - **図のファイルと画像ファイルへのリンクも MarkView で開く**（FR-050, FR-053。4.73.0）。v1.1.0 は画像へのリンクを `opener.OpenFile` で OS の既定のビューアへ渡していた。**`.iuml` は開けるファイルに入らず**、`opener.OpenFile` へ渡る（FR-025）。
+- **ディレクトリへのリンク（`./docs/`）も `opener.OpenFile` へ渡り、OS の既定のファイルマネージャが開く**（FR-050, NFR-035。v1.0.0 からの振る舞いを 4.132.0 で書いた。利用者の判断）。分類は拡張子で行う（`mdfile.IsOpenable`）ため、`x.md` のような名前のディレクトリは開けるファイルとして扱われ、読み込みで `not-supported` になる（IMP-102）。
 - 基準ディレクトリは**表示中の文書のディレクトリ**であり、ツリールートではない（AR-042）。相対パスの解決規則は画像（IMP-118）と同一のものを使う。別々に書くと、`[x](./a.png)` が開くファイルと `![x](./a.png)` が表示するファイルが食い違いうる。
 - **Windows のドライブレターをスキームと取り違えない。** `net/url` は `C:/docs/a.md` のスキームを `c` と解釈する。1 文字のスキームは存在しないため、これはローカルパスとして扱う。
 - **OS への委譲の失敗は `kind: error`、`Error.Kind` は `open-failed` とする**（IMP-315）。`opener.ErrUnsupportedScheme`・`opener.ErrNotFound`・プロセスを起動できない（Linux で `xdg-open` が無いなど）のいずれも同じである。**文書を開く経路の分類（`not-found` / `render-error`）を使い回さない**——分類できないエラーを `render-error` に落とすと、フロントエンドは状態画面を出して本文が消える（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)。FR-050 と FR-110 はステータス領域への通知を求める）。v1.0.0 はこの形だった。エディタの失敗を `newEditorErrorDTO` で分けているのと同じ考え方である（IMP-315）。
@@ -470,7 +473,7 @@ FR-016 を実装する。**画像ファイルにも同じ規則を当てはめ�
 1. 通常の `open` が `ErrNeedsConfirm`（`*SizeError`）を返す。
 2. `desktop`（`errors.go`。IMP-315）はこれを `OpenResultDTO{Error: &ErrorDTO{Kind: "needs-confirm", Path, Size, Limit}}` に変換して返す（IMP-308）。リンクから開いた場合は `LinkResultDTO{Kind: "error", Error: ...}` となる（IMP-305）。
 3. フロントエンドは状態画面 `confirm-large` を表示する（IMP-250）。
-4. `Open anyway` の押下で `OpenConfirmed(path)` を呼ぶ。Go 側は `LoadOptions{Confirmed: true}` で再試行する。
+4. `Open anyway` の押下で `OpenConfirmed(path)` を呼ぶ。Go 側は `LoadOptions{Confirmed: true}` で再試行する。**描画の `Scroll` には、確認画面を出した時点で控えた指示（`pendingScroll`。IMP-192）を載せる**——アンカー付きのリンクならその見出し、履歴の移動なら記録した位置になる（FR-016。4.132.0）。
 
 `OpenConfirmed` は、直前に確認画面を出したパスに対してのみ有効とする。Go 側が「確認待ちのパス」を 1 つだけ保持し、それ以外のパスを渡された場合は拒否する。任意のサイズのファイルを無条件に開く経路を作らないため。**確認待ちは `ioMu` の内側で読む**（`Reload` の `target` と同じ。IMP-310）。錠の外で読むと、`Open anyway` と `Alt+←` がほぼ同時に届いたとき、戻る処理が確認待ちを消した後に、消えた確認待ちのパスを開いてしまう（画面は確認の対象を表示するのに、履歴の位置は戻った先を指す。4.89.0）。
 
@@ -489,20 +492,20 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 | Go のエラー | `Kind` | 表示先 | 文言（英語） |
 | --- | --- | --- | --- |
 | `document.ErrNotFound` | `not-found` | ステータス | `File not found: <path>` |
-| `document.ErrPermission`、**ツリーの操作の検査が権限の失敗を返した**（FR-036。IMP-196。4.81.0 で書き足した） | `permission` | ステータス | `Cannot access: <path>` |
+| `document.ErrPermission`、**ツリーの操作の検査が権限の失敗を返した**（FR-036。IMP-196。4.81.0 で書き足した）、**ツリールートにするディレクトリを読めない**（`filetree.CanRead` の失敗のうち、下の `not-found` に当たらないものすべて。FR-039。IMP-196。4.131.0） | `permission` | ステータス | `Cannot access: <path>` |
 | `document.ErrNotSupported` | `not-supported` | ステータス | `Not a supported file: <path>`（4.75.0。v1.1.0 の `not-markdown` / `Not a Markdown file: <path>`） |
 | `document.ErrNeedsConfirm` | `needs-confirm` | 状態画面 | `This file is large.` ほか（UI-052） |
 | `document.ErrTooLarge` | `too-large` | 状態画面 | `<size>` / `Maximum size is <limit>.`（DSP-181） |
 | 変換エラー・パニック回復 | `render-error` | 状態画面 | `Failed to render this document.` |
 | リンク先が見つからない（FR-050） | `link-not-found` | ステータス | `Link target not found: <href>` |
 | リンク先を OS へ委譲できない（`opener.ErrUnsupportedScheme` / `opener.ErrNotFound` / 起動の失敗。FR-050。IMP-312）、**ファイルマネージャを起動できない**（`opener.ErrNotDir` を含む。FR-036。IMP-196） | `open-failed` | ステータス | `Cannot open: <href または path>` |
-| **ツリーで選んだものが既に無い**（`filetree.ErrMissing`。FR-036。4.75.0） | `not-found` | ステータス | `File not found: <path>` |
+| **ツリーで選んだものが既に無い**（`filetree.ErrMissing`。FR-036。4.75.0）、**ツリールートにするディレクトリが無い・ディレクトリでない**（`filetree.CanRead` の `fs.ErrNotExist` / `filetree.ErrNotDir`。FR-039。IMP-196。4.131.0） | `not-found` | ステータス | `File not found: <path>` |
 | ファイルのダイアログ（選択と、図の PNG 保存の保存ダイアログ）を開けない（FR-010, FR-091, FR-123。4.130.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)） | `dialog-failed` | ステータス | `Cannot open the file dialog.` |
 | クリップボード失敗 | `clipboard` | ステータス | `Failed to copy.` |
 | 監視対象が削除された | `removed` | ステータス | `File was deleted: <path>` |
 | エディタを起動できない | `editor-failed` | ステータス | `Failed to start the editor.` |
 | `opener.ErrSelf` | `editor-self` | ステータス | `MarkView cannot be used as an editor.` |
-| 不正な文字コードを置換 | `encoding` | ステータス | `Some characters were replaced.` |
+| 不正な文字コードを置換（FR-021。`ErrorDTO` ではなく `DocumentDTO.Warnings` で届き、IMP-220 の手順 10 が出す） | `encoding` | ステータス（警告） | `Some characters were replaced.` |
 | 書き込む前にファイルが変更されていた（FR-143） | `edit-conflict` | ステータス | `The file changed on disk and was not saved.` |
 | 書き込めない（`document.ErrPermission` ほか、不正なバイト列・位置の食い違いの `document.ErrNotEditable`。FR-143） | `edit-failed` | ステータス | `Failed to save: <path>` |
 | **書き込む内容の確かめで拒んだ**（`document.ErrRejected`。セル・コードブロック・図。FR-143。4.75.0。v1.1.0 のセルは `edit-failed` だった） | `edit-rejected` | ステータス（警告） | `This change would alter the document structure and was not saved.` |
@@ -526,11 +529,11 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 - **「警告」と書いた種別は、DSP-151 の警告の色で出す**（UI-060。4.75.0。利用者の判断）。拒んだ知らせはすべて警告とし、情報を出す場面（エディタの起動の成功と、4.116.0 で足した図の PNG の保存とその準備の途中。UI-060）を増やさない。**`edit-held` / `edit-removed` / `removed-editing` / `encoding-editing` は Go 側では作らない**——編集欄はフロントエンドにしか無い（IMP-195）。**`edit-busy` を Go が作るのは、編集欄が開いている間のドロップを拒んだときだけである**（IMP-313。Linux ではドロップが JavaScript を通らない）。文言の定義は他の種別と同じく `strings.js` に置く（IMP-290）。
 - **`open-failed` の `Path` には、リンクの経路ではリンクの生値（`href`）を、ファイルマネージャの経路では開こうとしたディレクトリの絶対パスを入れる**（4.75.0）。実行ファイルのパスは入らない（OS の既定のハンドラが起動されるため、MarkView はそれを知らない）。
 - **分類できないエラーを状態画面の種別へ落とすのは、文書を開く経路（IMP-192）だけとする。** ステータスに出る操作（リンクの委譲・エディタ・書き込み・クリップボード）は、それぞれの経路で種別を決める。
-- **図の PNG 保存の失敗（`png-*`。4.116.0）は、すべてエラーの色で出す**（UI-060, DSP-151。文言は Claude の案）。拒んだ知らせ（警告）ではなく、保存できなかったことを知らせる。**`png-create` は Go 側では作らない**（画像を作るのはフロントエンド。IMP-255）。**`png-exists` / `png-permission` / `png-same-file` の `<name>` は保存先のベース名とし、`ErrorDTO.Path` に入れる**——この 3 つに限り、`Path` は絶対パスではない（保存先のパスをフロントエンドへ渡さない。FR-123。Claude の案）。保存した知らせ `Saved <name>` と準備の途中の `Preparing the PNG...` は情報であり、この表の種別ではない（`SavePNGResultDTO.Name` と IMP-254 の手順でフロントエンドが出す。文言は IMP-290）。保存ダイアログで取り消したときと、文書が切り替わって取りやめたときは何も出さない（`Canceled`。IMP-318）。
+- **図の PNG 保存の失敗（`png-*`。4.116.0）は、すべてエラーの色で出す**（UI-060, DSP-151。文言は Claude の案）。拒んだ知らせ（警告）ではなく、保存できなかったことを知らせる。**`png-create` は Go 側では作らない**（画像を作るのはフロントエンド。IMP-255）。**`png-exists` / `png-permission` / `png-same-file` の `<name>` は保存先のベース名とし、`ErrorDTO.Path` に入れる**——保存先のパスをフロントエンドへ渡さないためである（FR-123。Claude の案）。`Path` が絶対パスでないのは、この 3 つ（ベース名）と、リンクの種別（`link-not-found` と、リンクの経路の `open-failed`。リンクの生値）だけである。保存した知らせ `Saved <name>` と準備の途中の `Preparing the PNG...` は情報であり、この表の種別ではない（`SavePNGResultDTO.Name` と IMP-254 の手順でフロントエンドが出す。文言は IMP-290）。保存ダイアログで取り消したときと、文書が切り替わって取りやめたときは何も出さない（`Canceled`。IMP-318）。
 
 - 文言の組み立てはフロントエンドで行う。Go 側は `Kind` と要素（パス・サイズ）を渡す。これにより、文言の定義が `strings.js` の 1 箇所に集約される（IMP-290）。
 - **`Kind` は戻り値の DTO に載せて渡す**（IMP-308, IMP-305）。Go の `error` として返すとメッセージ文字列しか渡らず、`Kind` も `Size` / `Limit` も失われる。
-- `ErrorDTO.Message` には Go 側が組み立てた英語文言も入れる。フロントエンドが未知の `Kind` を受け取った場合のフォールバックとして用いる。
+- `ErrorDTO.Message` には Go 側が組み立てた英語文言も入れる。フロントエンドが未知の `Kind` を受け取った場合のフォールバックとして用いる。**例外として、`render-error` では、この `Message`（変換エラーの内容）を状態画面の副テキストに出す**（UI-052, DSP-181。IMP-250。v1.0.0 からの実物を 4.132.0 で書いた）。
 
 ### IMP-316: 編集モードの DTO **MUST**
 
@@ -647,7 +650,7 @@ Go からフロントエンドへの一方向通知。`runtime.EventsEmit` で�
 | `document:opened` | `DocumentDTO` | ドロップなど、フロントエンドの呼び出し以外で表示対象が変わったとき（**起動時の文書はイベントでなく `GetInitialState` の戻り値で渡す**。IMP-211, IMP-303。4.81.0 で「引数」を外した） | FR-011 |
 | `document:changed` | `DocumentDTO` | 表示中ファイルの更新を検知して再変換したとき。**編集モードの書き込みの直後に Go 側が読み直したとき**（IMP-195 の 8）、**編集モードを始めたときの目印付きの描き直し**（IMP-195。4.75.0）と、書き込み前の不一致で読み直したとき（IMP-195 の 4） | FR-014, FR-143 |
 | `document:removed` | `ErrorDTO` | 表示中ファイルが削除されたとき（**画面が表示している文書のものに限る**。IMP-192 の「イベントの照合」）。**編集モードも同時に終える**（IMP-195） | FR-014, FR-110, FR-140 |
-| `tree:root-changed` | `TreeRootDTO`（IMP-319。4.130.0。4.129.0 までは絶対パスの `string`） | ツリールートが変わったとき（ダイアログ・ドロップで開いた結果。**起動時のツリールートは `InitialStateDTO.TreeRoot` で渡す**（4.81.0 で「引数」を外した）。**ツリーの右クリックメニューで変えたときは送らない**——戻り値の `TreeActionDTO` で伝える。IMP-196） | FR-030 |
+| `tree:root-changed` | `TreeRootDTO`（IMP-319。4.130.0。4.129.0 までは絶対パスの `string`） | ツリールートが変わったとき（ダイアログ・ドロップで開いた結果。**起動時のツリールートは `InitialStateDTO.TreeRoot` で渡す**（4.81.0 で「引数」を外した）。**ツリーの右クリックメニューと「上へ」（ボタンと `Alt+↑`。4.131.0）で変えたときは送らない**——戻り値の `TreeActionDTO` で伝える。IMP-196） | FR-030 |
 | `history:changed` | `HistoryDTO` | 表示履歴が変わったとき（積む・戻る・進む・取り除く。IMP-323。4.75.0） | FR-051 |
 | `error` | `ErrorDTO` | 非同期処理で発生したエラー。**監視のイベントによる読み直しと、編集モードの書き込みの前後の読み直し（IMP-195 の 4 と 8）・編集モードを始めたときの描き直し（IMP-195。4.76.0）に失敗したとき**を含む。**編集欄が開いている間のドロップを拒んだとき（`edit-busy`。IMP-313。4.75.0）** | FR-014, FR-016, FR-110, FR-143, FR-140 |
 | `png:dialog`（4.116.0） | `number`（`SaveDiagramPNG` が受け取った `docSeq`。4.117.0） | 図の PNG 保存で、Go 側が受け取った画像を確かめ終え、**保存ダイアログを出す直前**（IMP-197） | FR-123, UI-060 |
@@ -765,7 +768,7 @@ sequenceDiagram
         APP-->>FE: EditorResultDTO(error)
         FE->>FE: ウィンドウを閉じ、ステータスに表示 (IMP-315)
     end
-    opt Cancel / Esc / 外のクリック
+    opt Cancel / 右上の閉じるボタン / Esc / 外のクリック
         FE->>APP: CloseEditor()
         APP->>APP: editorTarget と確定前の候補を捨てる
     end
@@ -841,7 +844,7 @@ sequenceDiagram
     FE->>FE: 保存の枚を開く（倍率と背景は設定、色は表示中のテーマ。作れない倍率は淡色。IMP-254）
     U->>FE: Save...
     FE->>FE: 保存のボタンをすべて淡色・Preparing the PNG...（消えない情報。UI-060）
-    opt 色が表示中のテーマと違う
+    opt 色が表示中のテーマと違う、または WaveDrom の図
         FE->>FE: 保存のためだけに図を描き直す（本文には入れない。IMP-255）
     end
     FE->>FE: SVG を複製して data URL で読み、canvas から PNG の base64 を作る（IMP-255）
@@ -861,7 +864,10 @@ sequenceDiagram
         APP-->>FE: event png:dialog(docSeq)（IMP-320）
         FE->>FE: 今の保存の docSeq なら Preparing the PNG... を消す
         APP->>OS: 保存ダイアログ（初めは target のディレクトリ。PNG だけ）
-        alt 取り消した・閉じる間に文書が切り替わった
+        alt 保存ダイアログを出せなかった
+            APP-->>FE: SavePNGResultDTO(error: dialog-failed)
+            FE->>FE: エラー・枚を閉じる
+        else 取り消した・閉じる間に文書が切り替わった
             APP-->>FE: SavePNGResultDTO(canceled)
             FE->>FE: 何も出さない・枚を閉じる
         else 保存先を選んだ
