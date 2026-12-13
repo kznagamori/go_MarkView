@@ -35,8 +35,8 @@ type editFile struct {
 	perm     fs.FileMode // 0 でなければ、作った後にこの権限にする（umask に左右されない）
 }
 
-// editFiles は generated/edit/ に置くファイルの一覧を返す（E2E-012 の表の順）。
-func editFiles() ([]editFile, error) {
+// editFiles は generated/edit/（dir）に置くファイルの一覧を返す（E2E-012 の表の順）。
+func editFiles(dir string) ([]editFile, error) {
 	files := []editFile{
 		{path: "tasks-lf.md", content: tasksLF()},
 		{path: "table.md", content: tableMD()},
@@ -99,6 +99,13 @@ func editFiles() ([]editFile, error) {
 		return nil, err
 	}
 
+	// E2E-264: 絶対パスで書いたリンク（BUG-074。editabslink.go。4.141.0）
+	absLinks, err := absLinkMD(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	files = append(files, editFile{path: "abslink.md", content: absLinks})
 	files = append(files, swap...)
 	files = append(files, editFile{path: "png-large.md", content: pngLargeMD()})
 	files = append(files, pngs...)
@@ -144,7 +151,7 @@ func editFiles() ([]editFile, error) {
 // generateEdit は dir（generated/edit/）の中身を消して作り直す。
 func generateEdit(dir string) error {
 	// **消す前に、作るものをすべてそろえる**（写しの元が読めないときに、中身を消したまま止まらない）。
-	files, err := editFiles()
+	files, err := editFiles(dir)
 	if err != nil {
 		return err
 	}
