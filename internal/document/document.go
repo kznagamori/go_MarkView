@@ -83,7 +83,6 @@ type WarningKind int
 
 const (
 	WarnInvalidEncoding WarningKind = iota // 不正な UTF-8 を置換した（FR-021）
-	WarnTruncatedTree                      // ツリーの件数上限に達した（FR-032）
 )
 
 // Warning は FR-110 のうち「描画を継続する」事象を表す（IMP-100）。
