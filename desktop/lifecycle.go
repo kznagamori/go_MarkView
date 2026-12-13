@@ -28,7 +28,7 @@ func (a *App) onStartup(ctx context.Context) {
 	// 起動したウィンドウを画面に収めてから中央へ置く（UI-011, IMP-193。4.105.0。BUG-035）。
 	// wails.Run に渡した大きさ（初回の既定か保存した大きさ）は、画面より大きいことがある。
 	// v1.0.0〜v1.2.0-rc.2 は収めていなかった。
-	fitWindowToScreen(ctx, width, height)
+	a.fitWindowToScreen(ctx, width, height)
 
 	// ウィンドウはプライマリモニタの作業領域の中央に置く。位置は保存も
 	// 復元もしない（UI-011, UI-111）。モニタ構成が変わっても画面外に
@@ -61,9 +61,13 @@ func (a *App) onStartup(ctx context.Context) {
 // 使えるメインスレッドへの回し方が無いためそのまま呼び、L1 で落ちないことを E2E-312 の手順 9 で見る
 // （IMP-193。4.108.0）。
 //
-// 縮めた大きさは App.cfg に書かない。届いた resize から NoteWindowSize が控え、閉じるときにも読む
-// （IMP-194）。画面の API が落ちても起動は続ける（FR-111）。
-func fitWindowToScreen(ctx context.Context, width, height int) {
+// **縮めた大きさは、その場で App.cfg に控える**（IMP-193, IMP-194。4.130.0。BUG-049）。届いた resize を待たない
+// ——GNOME は、作業領域の 80 % を超える窓を開いた直後に最大化し、最大化の間は captureWindowState が大きさを
+// 読まないため、v1.2.0-rc.5 までは画面より大きい保存値が残り続けた。savedCfg は起動時の値のままなので、
+// SaveChanges が「変えた項目」として書く。縮めなければ何も変えない。
+//
+// 画面の API が落ちても起動は続ける（FR-111）。
+func (a *App) fitWindowToScreen(ctx context.Context, width, height int) {
 	defer recoverQuiet()
 
 	screens, _ := runtime.ScreenGetAll(ctx)
@@ -73,9 +77,17 @@ func fitWindowToScreen(ctx context.Context, width, height int) {
 	}
 
 	w, h := session.FitWindow(width, height, screenW, screenH)
-	if w != width || h != height {
-		runtime.WindowSetSize(ctx, w, h)
+	if w == width && h == height {
+		return
 	}
+
+	// Wails の呼び出しは錠の外で行う（IMP-192）。
+	runtime.WindowSetSize(ctx, w, h)
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.cfg.WindowWidth, a.cfg.WindowHeight = w, h
 }
 
 // baseScreenSize は、ウィンドウを収める基準の画面（プライマリ、無ければ現在の画面）の論理ピクセルの
