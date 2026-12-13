@@ -220,36 +220,57 @@ func TestCheckWaveDrom(t *testing.T) {
 	}
 }
 
-// waveLimitExpected は exceedsLimits の表の期待（UT-825。1 行に入力が複数あるものは入力ごと）。**判定の側の一覧から
+// waveLimitExpected は「上限を超えるか」の表の期待（UT-825。1 行に入力が複数あるものは入力ごと）。**判定の側の一覧から
 // 写さず、31 章の表から人が書き写す**（UT-031）。
-var waveLimitExpected = []bool{
-	false,       // 1 部品の数がちょうど 50,000
-	true,        // 2 50,002
-	true,        // 3 文字列の 1e6
-	true, false, // 4 Infinity / NaN
-	true,        // 5 負の値で打ち消す
-	false,       // 6 hscale 1,000 は 100 に丸める
-	false,       // 7 読めない period は 1
-	true,        // 8 グループの中
-	true,        // 9 幅
-	false, true, // 10 bits 4,096 / 4,097
-	true,        // 11 -5,000 と 5,000
-	false, true, // 12 lanes 512 / 513
-	false, true, // 13 hspace 100,000 / 100,001
-	false, true, // 14 節 2,000 / 2,001
-	true,        // 15 NaN の隣の巨大な信号
-	false, true, // 16 hscale 100 で 25 / 26 文字
-	false, true, // 17 信号 3,333 / 3,334 本
-	false, true, // 18 vspace 1,000 で lanes 100 / 101
-	true, // 19 負の lanes
+//
+//	draws  描く（見積もりも、できた図も上限の中）
+//	stops  描く前の見積もりで止める
+//	late   見積もりは通り、できた図で止める（4.137.0）
+var waveLimitExpected = []string{
+	"draws",          // 1 部品の数がちょうど 10,000
+	"stops",          // 2 10,002
+	"stops",          // 3 文字列の 1e6
+	"stops", "draws", // 4 Infinity / NaN
+	"stops",          // 5 負の値で打ち消す
+	"draws",          // 6 hscale 1,000 は 100 に丸める
+	"draws",          // 7 読めない period は 1
+	"stops",          // 8 グループの中
+	"stops",          // 9 幅
+	"draws", "stops", // 10 bits 4,096 / 4,097
+	"stops",          // 11 -5,000 と 5,000
+	"draws", "stops", // 12 lanes 512 / 513
+	"draws", "stops", // 13 hspace 100,000 / 100,001
+	"draws", "stops", // 14 節 2,000 / 2,001
+	"stops",         // 15 NaN の隣の巨大な信号
+	"late", "stops", // 16 hscale 100 で 25 / 26 文字
+	"draws", "stops", // 17 信号 3,333 / 3,334 本
+	"draws", "stops", // 18 vspace 1,000 で lanes 100 / 101
+	"stops",          // 19 負の lanes
+	"draws", "stops", // 20 phase 4,999 / 5,000
+	"stops", "draws", // 21 hbounds 1,000,000 から / 負の値から
+	"draws", "stops", // 22 over 2,500 / 2,501 文字
+	"stops", "draws", // 23 config.bits 1,000,000 / 32
+	"draws",          // 24 文字列の bits
+	"draws", "stops", // 25 数値の attr 2 つ / 5 つ
+	"draws", "stops", // 26 欄 4,096 / 4,097
+	"stops",         // 27 長い attr が 512 段に出る
+	"draws", "late", // 28 矢印 2,000 / 9,000 本
+	"late",  // 29 名前 100,000 文字
+	"draws", // 30 配列の period
 }
 
 // waveLimitsOK は表どおりの結果を作る。
 func waveLimitsOK() waveLimitReport {
-	r := waveLimitReport{Imported: true}
+	yes, no := true, false
+	results := map[string]waveLimitResult{
+		"draws": {Value: &no, Drawn: &no},
+		"stops": {Value: &yes}, // 見積もりで止めたら、できた図は無い
+		"late":  {Value: &no, Drawn: &yes},
+	}
 
+	r := waveLimitReport{Imported: true}
 	for _, want := range waveLimitExpected {
-		r.Results = append(r.Results, waveLimitResult{Value: &want})
+		r.Results = append(r.Results, results[want])
 	}
 
 	return r
@@ -265,38 +286,54 @@ func TestCheckWaveLimits(t *testing.T) {
 		want   []string
 	}{
 		{
-			// 入力の 2 つ目（UT-825 の表の 2。合計 50,002）
+			// 入力の 2 つ目（UT-825 の表の 2。合計 10,002）
 			name:   "2 真のはずが偽なら落ちる（すり抜けて画面が固まる）",
 			mutate: func(r *waveLimitReport) { r.Results[1].Value = &no },
-			want:   []string{"部品の数が 50,002（UT-825 の 2）: 期待 true、実際 false"},
+			want:   []string{"部品の数が 10,002（UT-825 の 2。描く前の見積もり）: 期待 true、実際 false"},
 		},
 		{
-			// 入力の 1 つ目（合計がちょうど 50,000）
+			// 入力の 1 つ目（合計がちょうど 10,000）
 			name:   "2 偽のはずが真なら落ちる（描ける図を止める）",
 			mutate: func(r *waveLimitReport) { r.Results[0].Value = &yes },
-			want:   []string{"部品の数がちょうど 50,000（UT-825 の 1）: 期待 false、実際 true"},
+			want:   []string{"部品の数がちょうど 10,000（UT-825 の 1。描く前の見積もり）: 期待 false、実際 true"},
 		},
 		{
 			name: "2 例外なら落ちる（文言を報告する）",
 			mutate: func(r *waveLimitReport) {
 				r.Results[2] = waveLimitResult{Error: "TypeError: x"}
 			},
-			want: []string{"（UT-825 の 3）: 期待 true、実際 例外: TypeError: x"},
+			want: []string{"（UT-825 の 3。描く前の見積もり）: 期待 true、実際 例外: TypeError: x"},
 		},
 		{
 			name:   "2 真偽値でなければ落ちる（undefined を偽とみなさない）",
 			mutate: func(r *waveLimitReport) { r.Results[0] = waveLimitResult{} },
-			want:   []string{"（UT-825 の 1）: 期待 false、実際 真偽値ではない"},
+			want:   []string{"（UT-825 の 1。描く前の見積もり）: 期待 false、実際 真偽値ではない"},
+		},
+		{
+			// 入力の最後から 2 つ目（UT-825 の表の 29。名前が 100,000 文字）
+			name:   "5 できた図で止めるはずが止めなければ落ちる（巨大な図が画面に出る）",
+			mutate: func(r *waveLimitReport) { r.Results[43].Drawn = &no },
+			want:   []string{"信号の名前が 100,000 文字（UT-825 の 29。できた図）: 期待 true、実際 false"},
+		},
+		{
+			name:   "5 描けるはずの図を、できた図で止めたら落ちる",
+			mutate: func(r *waveLimitReport) { r.Results[0].Drawn = &yes },
+			want:   []string{"部品の数がちょうど 10,000（UT-825 の 1。できた図）: 期待 false、実際 true"},
+		},
+		{
+			name:   "5 できた図を確かめていなければ落ちる（exceedsDrawn が真偽値を返さない）",
+			mutate: func(r *waveLimitReport) { r.Results[0].Drawn = nil },
+			want:   []string{"（UT-825 の 1。できた図）: 期待 false、実際 真偽値ではない"},
 		},
 		{
 			name:   "3 結果が 1 件足りなければ落ちる",
 			mutate: func(r *waveLimitReport) { r.Results = r.Results[:len(r.Results)-1] },
-			want:   []string{"結果が 26 件（27 件を期待"},
+			want:   []string{"結果が 44 件（45 件を期待"},
 		},
 		{
 			name:   "3 結果が 0 件なら落ちる（何も見ないまま通らない）",
 			mutate: func(r *waveLimitReport) { r.Results = nil },
-			want:   []string{"結果が 0 件（27 件を期待"},
+			want:   []string{"結果が 0 件（45 件を期待"},
 		},
 		{
 			name:   "4 waveskin.js を読めなければ、失敗は 1 件だけ",

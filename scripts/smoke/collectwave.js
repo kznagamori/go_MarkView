@@ -133,7 +133,10 @@ export function fillWaveProbe(report) {
   report.wave.probe = window[PROBE] === undefined ? "" : String(window[PROBE]);
 }
 
-// collectWaveLimits は本番の waveskin.js の exceedsLimits を、Go が渡した原文で呼ぶ（MD-088）。
+// collectWaveLimits は本番の waveskin.js の exceedsLimits と exceedsDrawn を、Go が渡した原文で呼ぶ（MD-088）。
+//
+// **見積もりを通った値は、そのまま WaveDrom に渡して図の木を作る**（IMP-234。exceedsLimits が、見積もりに使った数を値へ
+// 書き戻している）。書き戻しを忘れると、ここから返ってこない（UT-825 の表の 24）。
 //
 // 原文は **本番と同じ JSON5.parse** に通す（Infinity と NaN は JSON で渡せない）。種類は本番の diagramKind で決める。
 export async function collectWaveLimits(lazy, sources, report) {
@@ -145,13 +148,13 @@ export async function collectWaveLimits(lazy, sources, report) {
     return;
   }
 
-  if (typeof skin.exceedsLimits !== "function" || typeof skin.diagramKind !== "function") {
-    report.waveLimits.error = "waveskin.js に exceedsLimits / diagramKind がない（IMP-234 が未実装）";
+  if (["exceedsLimits", "exceedsDrawn", "diagramKind"].some((name) => typeof skin[name] !== "function")) {
+    report.waveLimits.error = "waveskin.js に exceedsLimits / exceedsDrawn / diagramKind がない（IMP-234 が未実装）";
     return;
   }
 
-  if (!(await lazy.ensureWaveDrom()) || !window.JSON5) {
-    report.waveLimits.error = "JSON5 を読み込めない";
+  if (!(await lazy.ensureWaveDrom()) || !window.JSON5 || !window.wavedrom) {
+    report.waveLimits.error = "JSON5 か WaveDrom を読み込めない";
     return;
   }
 
@@ -160,9 +163,17 @@ export async function collectWaveLimits(lazy, sources, report) {
     try {
       const value = window.JSON5.parse(source);
       const exceeds = skin.exceedsLimits(value, skin.diagramKind(value));
-      return { value: typeof exceeds === "boolean" ? exceeds : null, error: "" };
+      if (exceeds !== false) return { value: bool(exceeds), drawn: null, error: "" };
+
+      const tree = window.wavedrom.renderAny(0, value, { default: window.wavedrom.waveSkin.default }, false, false);
+      return { value: false, drawn: bool(skin.exceedsDrawn(tree)), error: "" };
     } catch (error) {
-      return { value: null, error: message(error) };
+      return { value: null, drawn: null, error: message(error) };
     }
   });
+}
+
+// bool は真偽値でなければ null にする（undefined を偽とみなさない。UT-825 の判定の 2）。
+function bool(value) {
+  return typeof value === "boolean" ? value : null;
 }
