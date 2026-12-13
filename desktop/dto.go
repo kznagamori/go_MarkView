@@ -131,7 +131,7 @@ type ScrollDTO struct {
 type DocumentDTO struct {
 	Path        string `json:"path"`        // 絶対パス（IMP-025）
 	DisplayPath string `json:"displayPath"` // ステータス表示用（UI-060）
-	Name        string `json:"name"`        // ベース名（UI-013 のタイトル）
+	Name        string `json:"name"`        // ベース名（画面の中の表示に使う。**ウィンドウタイトルは Go 側が変える**。UI-013, IMP-192）
 	OutsideTree bool   `json:"outsideTree"` // ツリー外の文書か（FR-052）
 
 	HTML      string             `json:"html"`      // サニタイズ済み（IMP-116）
@@ -142,6 +142,7 @@ type DocumentDTO struct {
 	NeedsMermaid  bool `json:"needsMermaid"`  // Mermaid の遅延ロード判定（AR-021）
 	NeedsKaTeX    bool `json:"needsKaTeX"`    // KaTeX の遅延ロード判定（AR-021）
 	NeedsPlantUML bool `json:"needsPlantUML"` // PlantUML の遅延ロード判定（AR-021, MD-085）
+	NeedsWaveDrom bool `json:"needsWaveDrom"` // WaveDrom の遅延ロード判定（AR-021, MD-090。4.131.0）
 
 	Scroll ScrollDTO `json:"scroll"` // 描画後のスクロール指示
 
@@ -171,13 +172,14 @@ type DocumentDTO struct {
 
 	// v1.2.0（FR-025〜FR-027, FR-145〜FR-147。4.75.0）。
 
-	// Kind は文書の種類（"markdown" | "plantuml" | "mermaid" | "image"。IMP-105）。**フロントエンドは
+	// Kind は文書の種類（"markdown" | "plantuml" | "mermaid" | "wavedrom" | "image"。IMP-105）。**フロントエンドは
 	// 文書の種類による違いをこれだけで決める**——class="image-file" の有無で判断しない（生 HTML でも
 	// 同じ class を書ける。IMP-128）。
 	Kind string `json:"kind"`
 	// FileSize はファイルの大きさ（バイト）。画像ファイルのステータス表示に使う（UI-060, DSP-150）。
 	FileSize int64 `json:"fileSize"`
-	// NoDiagrams は、図のファイルで図が 1 つも無いか（No diagrams found. を出す。IMP-126, IMP-127）。
+	// NoDiagrams は、図のファイルで図が 1 つも無いか（No diagrams found. を出す。FR-025, FR-026, FR-151。IMP-126,
+	// IMP-127）。
 	NoDiagrams bool `json:"noDiagrams"`
 	// TextRefs は修飾の目印（text:<n>）を付けた描画か（IMP-120）。**真のときだけ修飾の操作を使える**
 	// （IMP-265）。編集モードを始めた直後は、目印付きの描き直し（IMP-195）が届くまで偽である。
@@ -190,8 +192,8 @@ type DocumentDTO struct {
 	// （IMP-254, IMP-197）——保存を始めたときの値を SaveDiagramPNG に渡し、Go 側が App.docSeq と比べる。
 	// RefKey で代えない（同じ文書の再描画でも変わる）。比べるのは等しいかどうかだけ。
 	//
-	// 行番号と Front Matter の見せ方の設定は載せない（どちらも Go 側の変換を変えず、目印と器は常に HTML に
-	// 含める。IMP-302, IMP-129, IMP-125）。
+	// 行番号と Front Matter の見せ方と GitHub view の設定は載せない（どれも Go 側の変換を変えず、目印と器は常に
+	// HTML に含める。IMP-302, IMP-129, IMP-125）。
 	DocSeq uint64 `json:"docSeq"`
 }
 
@@ -293,6 +295,7 @@ func newDocumentDTO(doc *document.Document, v documentView) *DocumentDTO {
 		NeedsMermaid:  doc.NeedsMermaid,
 		NeedsKaTeX:    doc.NeedsKaTeX,
 		NeedsPlantUML: doc.NeedsPlantUML,
+		NeedsWaveDrom: doc.NeedsWaveDrom,
 
 		Scroll:   v.scroll,
 		Warnings: warningKinds(doc.Warnings),

@@ -14,7 +14,7 @@ type TreeNodeDTO struct {
 	Path  string `json:"path"` // 絶対パス（IMP-025）
 	IsDir bool   `json:"isDir"`
 
-	// Kind はファイルの種類（"markdown" | "plantuml" | "mermaid" | "image"）。ディレクトリは空。
+	// Kind はファイルの種類（"markdown" | "plantuml" | "mermaid" | "wavedrom" | "image"）。ディレクトリは空。
 	// フロントエンドはこれでアイコンを決める（UI-030, DSP-112）。**拡張子をフロントエンドで
 	// 判定しない**（IMP-300 の 2）。
 	Kind string `json:"kind"`

@@ -259,17 +259,18 @@ func (a *App) UpdateConfig(patch ConfigDTO) {
 	a.cfg.TreeShowDiagrams = patch.TreeShowDiagrams
 	a.cfg.TreeShowImages = patch.TreeShowImages
 
-	// v1.2.0 の追加要望の 6 つ（UI-110。4.116.0）も**すぐに App.cfg に写す**（IMP-303）。テーマと違い、
-	// 往路と復路で同じ意味であり、送り返された値をそのまま写す（変えていなければ SaveChanges が書かない。
-	// UI-115, IMP-151）。**ツリーの並び順は、以後の ReadDir がこの値で並べる**（IMP-196。フロントエンドは
-	// 送信が終わるのを待ってから ReadDir を呼ぶ。IMP-272）。行番号と Front Matter の見せ方は Go 側の変換を
-	// 変えず（IMP-302）、PNG 保存の倍率と背景は保存の枚で選んだその場で届く（IMP-254）。
+	// v1.2.0 の追加要望の 7 つ（UI-110。4.116.0 と、GitHub view の 4.131.0）も**すぐに App.cfg に写す**（IMP-303）。
+	// テーマと違い、往路と復路で同じ意味であり、送り返された値をそのまま写す（変えていなければ SaveChanges が
+	// 書かない。UI-115, IMP-151）。**ツリーの並び順は、以後の ReadDir がこの値で並べる**（IMP-196。フロントエンドは
+	// 送信が終わるのを待ってから ReadDir を呼ぶ。IMP-272）。行番号と Front Matter の見せ方と GitHub view は Go 側の
+	// 変換を変えず（IMP-302）、PNG 保存の倍率と背景は保存の枚で選んだその場で届く（IMP-254）。
 	a.cfg.LineNumbers = patch.LineNumbers
 	a.cfg.FrontMatter = patch.FrontMatter
 	a.cfg.PNGScale = patch.PNGScale
 	a.cfg.PNGTransparent = patch.PNGTransparent
 	a.cfg.TreeSortKey = patch.TreeSortKey
 	a.cfg.TreeSortDesc = patch.TreeSortDesc
+	a.cfg.GitHubView = patch.GitHubView
 
 	// 受け取った値も範囲外なら既定値へ戻す（IMP-153。知らない frontMatter は hidden、1〜4 の外の pngScale は 2、
 	// 知らない treeSortKey は name）。フロントエンドを信頼できる入力元として扱わない。
@@ -349,7 +350,7 @@ func (a *App) resolvedTheme() string {
 //
 //	Supported files  開けるファイルの 3 種類すべて（既定。先頭に置く）
 //	Markdown files   *.md;*.markdown;*.mdown;*.mkd
-//	Diagrams         PlantUML と Mermaid の拡張子
+//	Diagrams         PlantUML・Mermaid・WaveDrom の拡張子
 //	Images           画像の拡張子
 //	All files        *.*
 //

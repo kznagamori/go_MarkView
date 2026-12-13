@@ -73,7 +73,7 @@ type Config struct {
 
 	// GitHub と同じ見た目（FR-072。IMP-150。4.131.0）。FrontMatter は、この値で変えない。
 	// `v1.2.0-rc.5` までの設定ファイルには無く、既定値で始まる。真偽値なので Normalize の対象にしない
-	// （IMP-151, IMP-153）。TODO(v1.2.0): UpdateConfig（IMP-303）がまだ受け取らない
+	// （IMP-151, IMP-153）。
 	GitHubView bool `json:"gitHubView"` // 既定 false
 
 	// 図の PNG 保存（FR-123。4.116.0）。色（Light / Dark）・保存した場所・ファイル名は持たない

@@ -48,8 +48,8 @@ var pngFilters = []runtime.FileFilter{{DisplayName: "PNG image", Pattern: "*.png
 // SaveDiagramPNG は、フロントエンドが作った図の PNG を、OS の保存ダイアログで選んだ場所へ保存する
 // （IMP-310, IMP-197, FR-123, NFR-030, NFR-031）。
 //
-// docSeq は画像を作った文書の版（DocumentDTO.DocSeq）、kind は "mermaid" / "plantuml"、number は目印の
-// 番号（0 起点）、data は PNG の base64（data: の接頭辞なし）。
+// docSeq は画像を作った文書の版（DocumentDTO.DocSeq）、kind は "mermaid" / "plantuml" / "wavedrom"、number は
+// 目印の番号（0 起点）、data は PNG の base64（data: の接頭辞なし）。
 //
 // **画像を確かめてから保存ダイアログを出す**（保存先のパスをフロントエンドへ返さないため）。**画像を作った
 // 文書と画面の文書が違えば（docSeq が App.docSeq と違う、または状態画面へ移った）、書かずに Canceled を
@@ -140,7 +140,8 @@ func (a *App) pngStillShown(docSeq uint64) bool {
 // pngDestination は手順 4 を行う（IMP-197）。**手順 1 と同じことを同じ錠の中でもう一度確かめ**、target を
 // 控え、初めのディレクトリとファイル名を決める。切り替わっていれば ok は偽。
 //
-// 表示中の文書の種類（Mermaid ファイルなら `<文書名>.png`。FR-026, IMP-186）は current から読む——
+// 表示中の文書の種類（1 ファイル 1 図の Mermaid ファイルと WaveDrom ファイルなら `<文書名>.png`。FR-026, FR-151,
+// IMP-186）は current から読む——
 // showing が真なら current が画面の文書である（IMP-190）。設定は読まない（倍率と背景はフロントエンドが
 // 画像を作るときに使い終えている）。
 func (a *App) pngDestination(docSeq uint64, kind string, number int) (pngDest, bool) {
@@ -151,11 +152,12 @@ func (a *App) pngDestination(docSeq uint64, kind string, number int) (pngDest, b
 		return pngDest{}, false
 	}
 
-	mermaidFile := a.current != nil && a.current.Kind == mdfile.KindMermaid
+	single := a.current != nil &&
+		(a.current.Kind == mdfile.KindMermaid || a.current.Kind == mdfile.KindWaveDrom)
 	return pngDest{
 		target: a.target,
 		dir:    filepath.Dir(a.target),
-		name:   pngsave.DefaultName(filepath.Base(a.target), kind, number, mermaidFile),
+		name:   pngsave.DefaultName(filepath.Base(a.target), kind, number, single),
 	}, true
 }
 

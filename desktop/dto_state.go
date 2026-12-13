@@ -22,11 +22,11 @@ import (
 // ReadDir とツリーの操作の検査がその値で絞る（IMP-134, IMP-196）。
 //
 // **v1.2.0 の追加要望の 6 つ（行番号・Front Matter の見せ方・PNG 保存の倍率と背景・ツリーの並び順。
-// UI-110。4.116.0）も、往路と復路で同じ意味である**（IMP-303）。テーマと違い「このウィンドウで選んだか」を
-// 区別しない——起動したときの値をそのまま送り返しても、config.SaveChanges は変えていない項目を書かない
-// （UI-115, IMP-151）。**行番号と Front Matter の見せ方は Go 側の変換を変えない**（目印と器は常に出す。
-// IMP-302）ため、Go 側は保存するだけである。並び順は ReadDir が App.cfg から読む（引数で受け取らない。
-// IMP-196）。
+// UI-110。4.116.0）と GitHub view（FR-072。4.131.0）も、往路と復路で同じ意味である**（IMP-303）。テーマと違い
+// 「このウィンドウで選んだか」を区別しない——起動したときの値をそのまま送り返しても、config.SaveChanges は
+// 変えていない項目を書かない（UI-115, IMP-151）。**行番号と Front Matter の見せ方と GitHub view は Go 側の変換を
+// 変えない**（目印と器は常に出す。IMP-302）ため、Go 側は保存するだけである。並び順は ReadDir が App.cfg から
+// 読む（引数で受け取らない。IMP-196）。
 type ConfigDTO struct {
 	Theme           string `json:"theme"` // "light" | "dark"（解決済み。FR-071）
 	OutlineVisible  bool   `json:"outlineVisible"`
@@ -44,6 +44,7 @@ type ConfigDTO struct {
 	PNGTransparent bool   `json:"pngTransparent"` // 図の PNG 保存の背景を透明にするか（FR-123）
 	TreeSortKey    string `json:"treeSortKey"`    // "name" | "created" | "modified"（FR-038）
 	TreeSortDesc   bool   `json:"treeSortDesc"`   // ツリーの並びを降順にするか（FR-038）
+	GitHubView     bool   `json:"gitHubView"`     // GitHub と同じ見た目にするか（FR-072。4.131.0）
 }
 
 // ExtensionsDTO は開けるファイルの拡張子の並び（mdfile の定義。IMP-105, IMP-303）。
@@ -52,7 +53,7 @@ type ConfigDTO struct {
 // 書かない」）。文言の枠は strings.js に置き（IMP-290）、拡張子の並びは書かない。
 type ExtensionsDTO struct {
 	Markdown []string `json:"markdown"` // mdfile.Extensions
-	Diagrams []string `json:"diagrams"` // PlantUMLExtensions の後に MermaidExtensions
+	Diagrams []string `json:"diagrams"` // PlantUMLExtensions・MermaidExtensions・WaveDromExtensions の順
 	Images   []string `json:"images"`   // ImageTypes の Ext
 }
 
@@ -102,6 +103,7 @@ func newConfigDTO(cfg config.Config, theme string) ConfigDTO {
 		PNGTransparent: cfg.PNGTransparent,
 		TreeSortKey:    cfg.TreeSortKey,
 		TreeSortDesc:   cfg.TreeSortDesc,
+		GitHubView:     cfg.GitHubView,
 	}
 }
 
@@ -110,9 +112,11 @@ func newConfigDTO(cfg config.Config, theme string) ConfigDTO {
 // **新しいスライスへ写す。** mdfile の一覧はパッケージの変数であり、append で後ろに足すと
 // 容量しだいで元の配列を書き換えうる。並びは mdfile の定義のまま（FR-037 の文言の並び）。
 func newExtensionsDTO() ExtensionsDTO {
-	diagrams := make([]string, 0, len(mdfile.PlantUMLExtensions)+len(mdfile.MermaidExtensions))
+	diagrams := make([]string, 0,
+		len(mdfile.PlantUMLExtensions)+len(mdfile.MermaidExtensions)+len(mdfile.WaveDromExtensions))
 	diagrams = append(diagrams, mdfile.PlantUMLExtensions...)
 	diagrams = append(diagrams, mdfile.MermaidExtensions...)
+	diagrams = append(diagrams, mdfile.WaveDromExtensions...)
 
 	images := make([]string, 0, len(mdfile.ImageTypes))
 	for _, t := range mdfile.ImageTypes {
