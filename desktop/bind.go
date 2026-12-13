@@ -47,10 +47,11 @@ func (a *App) GetInitialState() InitialStateDTO {
 
 	switch {
 	case startupErr != nil:
-		// 引数のパスが存在しない・読めない。**ウィンドウは既に開いている**
-		// （FR-012）。操作案内を出したうえで、理由をステータスへ添える。
-		state.Error = newErrorDTO(a.startup.Requested, startupErr)
-		state.StateKind = stateKindFor(state.Error)
+		// 引数のパスを確かめられない（存在しない・読めない・OS が受け付けない名前）。**ウィンドウは既に
+		// 開いている**（FR-012）。**どの失敗でも操作案内（welcome）のまま**、理由をステータスへ添える。
+		// 文書を開く経路の分類（newErrorDTO）は使わない——まだ何も開いていないのに、分類できない失敗で
+		// 「描画できなかった」の画面が出る（IMP-193。4.141.0。BUG-072）。
+		state.Error = newPathErrorDTO(a.startup.Requested, startupErr)
 
 	case initial != "":
 		dto, err := a.open(openRequest{path: initial, src: openFromArgs})
@@ -74,8 +75,7 @@ func (a *App) GetInitialState() InitialStateDTO {
 	// **画面の対象（target。IMP-190）は open が設定している。** 起動時も規則は
 	// IMP-192 とまったく同じであり（IMP-193）、ここで別に設定しない。
 	//
-	// startupErr の経路だけは open を通らないが、引数のパスが見つからない・
-	// 読めないという失敗であり、stateKindFor は必ず welcome を返す。welcome
+	// startupErr の経路だけは open を通らないが、画面はいつも welcome である。welcome
 	// では対象を持たないため、空のままで正しい（IMP-193 の表）。
 	//
 	// 仮にこの前提が崩れて「状態画面なのに target が空」になっても、

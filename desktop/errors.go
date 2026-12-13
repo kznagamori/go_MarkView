@@ -135,15 +135,6 @@ func classifyError(path string, err error) (kind, message string) {
 	case errors.Is(err, errClipboard):
 		return errKindClipboard, "Failed to copy."
 
-	// 起動時のパス解決（session.ResolveStartup）は os.Stat のエラーを
-	// そのまま包んで返す（IMP-193）。document の番兵には包み直されないため、
-	// ここで拾わないと render-error に落ちて状態画面が出てしまう。
-	case errors.Is(err, fs.ErrNotExist):
-		return errKindNotFound, fmt.Sprintf("File not found: %s", path)
-
-	case errors.Is(err, fs.ErrPermission):
-		return errKindPermission, fmt.Sprintf("Cannot access: %s", path)
-
 	default:
 		// 変換エラー・回復したパニック（IMP-022）・分類できない読み込みの失敗（ほかのプログラムが排他で開いている
 		// など）がここに来る。**内容をそのまま渡す**——状態画面は `Failed to render this document.` の下にこれを出す。
@@ -287,18 +278,23 @@ func newTreeCheckErrorDTO(path string, err error) *ErrorDTO {
 	}
 }
 
-// newTreeRootErrorDTO は、ツリールートにするディレクトリを読めなかったこと（filetree.CanRead の失敗）を ErrorDTO へ
-// 写す（IMP-196, IMP-315。FR-039。4.131.0）。dir は移ろうとしたディレクトリ。
+// newPathErrorDTO は、パスを確かめられなかったことを ErrorDTO へ写す（IMP-315）。使うのは、文書を開く前に
+// パスだけを確かめる 2 か所である。
 //
-//	fs.ErrNotExist・filetree.ErrNotDir → not-found（無い・ディレクトリでない）
-//	それ以外（権限が無い・入出力の誤り）  → permission（**どの失敗でも理由を出す**。FR-039）
+//   - ツリールートにするディレクトリ（filetree.CanRead の失敗。IMP-196, FR-039。4.131.0）
+//   - 起動時の引数のパス（session.ResolveStartup の os.Stat の失敗。IMP-193, FR-012。4.141.0。BUG-072）
 //
-// 分類できない失敗を render-error に落とさないのは newTreeCheckErrorDTO と同じ理由（ステータスに出す操作である）。
-func newTreeRootErrorDTO(dir string, err error) *ErrorDTO {
+// 分け方:
+//
+//	fs.ErrNotExist・filetree.ErrNotDir               → not-found（無い・ディレクトリでない）
+//	それ以外（権限が無い・入出力の誤り・受け付けない名前） → permission（**どの失敗でも理由を出す**。FR-039, FR-012）
+//
+// 分類できない失敗を render-error に落とさないのは newTreeCheckErrorDTO と同じ理由（ステータスに出す失敗である）。
+func newPathErrorDTO(path string, err error) *ErrorDTO {
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, filetree.ErrNotDir) {
-		return &ErrorDTO{Kind: errKindNotFound, Message: fmt.Sprintf("File not found: %s", dir), Path: dir}
+		return &ErrorDTO{Kind: errKindNotFound, Message: fmt.Sprintf("File not found: %s", path), Path: path}
 	}
-	return &ErrorDTO{Kind: errKindPermission, Message: fmt.Sprintf("Cannot access: %s", dir), Path: dir}
+	return &ErrorDTO{Kind: errKindPermission, Message: fmt.Sprintf("Cannot access: %s", path), Path: path}
 }
 
 // newPNGErrorDTO は図の PNG 保存（IMP-197）の失敗を ErrorDTO へ写す（IMP-315, IMP-318。FR-123。4.116.0）。

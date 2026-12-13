@@ -300,7 +300,7 @@ func treeSortOf(key string, desc bool) filetree.Sort {
 // mu の外で確かめる。失敗したらツリールートは変わらず、理由を Error に入れて返す（Root は空）。
 func (a *App) changeTreeRoot(dir string) TreeActionDTO {
 	if err := filetree.CanRead(dir); err != nil {
-		return TreeActionDTO{Error: newTreeRootErrorDTO(dir, err)}
+		return TreeActionDTO{Error: newPathErrorDTO(dir, err)}
 	}
 
 	return a.moveTreeRoot(dir)
