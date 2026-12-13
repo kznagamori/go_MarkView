@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/document"
 	"github.com/kznagamori/go_MarkView/internal/filetree"
@@ -16,7 +17,8 @@ import (
 // **文言の組み立てはフロントエンドで行う。** Go 側は Kind と要素（パス・
 // サイズ）を渡し、フロントエンドが strings.js の文言を選ぶ（IMP-290）。
 // Message は未知の Kind を受け取ったときのフォールバックであり、UI に出る
-// 文言の正はここではない。
+// 文言の正はここではない。**例外は render-error で、Message（エラーの内容）を状態画面の副テキストに出す**
+// （UI-052, DSP-181, IMP-250）。
 
 // errPanic は回復したパニックを表す（IMP-022, FR-111）。
 //
@@ -143,8 +145,11 @@ func classifyError(path string, err error) (kind, message string) {
 		return errKindPermission, fmt.Sprintf("Cannot access: %s", path)
 
 	default:
-		// 変換エラーと回復したパニックがここに来る（IMP-022）。
-		return errKindRenderError, "Failed to render this document."
+		// 変換エラー・回復したパニック（IMP-022）・分類できない読み込みの失敗（ほかのプログラムが排他で開いている
+		// など）がここに来る。**内容をそのまま渡す**——状態画面は `Failed to render this document.` の下にこれを出す。
+		// v1.2.0-rc.5 までは同じ文を渡しており、同じ文が 2 行並ぶだけで、原因の手掛かりが画面に出なかった（BUG-071）。
+		// 先頭のパスは除く（主テキストがファイル名、ステータス領域がパスを出している）。
+		return errKindRenderError, strings.TrimPrefix(err.Error(), path+": ")
 	}
 }
 
