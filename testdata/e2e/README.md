@@ -15,6 +15,7 @@
 | `docs/img/sample.png` | ローカル画像（1600 x 300）。本文幅を超えるため縮小され、原寸表示と拡大画面のボタンが付く（E2E-236, E2E-351）。画像ファイルとしても開く（E2E-264, E2E-393） |
 | `docs/img/badge.png` | 80 x 20 の小さな画像。縮小されないため、ボタンが付かない（E2E-351） |
 | `docs/img/medium.png` | 900 x 200 の画像。初期サイズのウィンドウでは収まり、狭めると縮小される（E2E-351） |
+| `docs/img/wide.svg` | 1600 x 300 の SVG の画像。PNG と同じに縮小され、ボタンが付く（E2E-351, BUG-070） |
 | `diagrams/multi.puml` | 図が 5 つの PlantUML ファイル（E2E-391） |
 | `diagrams/no-diagram.puml` | `@start…` の行が無い PlantUML ファイル。`No diagrams found.` とソースが出る（E2E-391） |
 | `diagrams/no-end.plantuml` | `@end…` の行が無い図（E2E-391） |
