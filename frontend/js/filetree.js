@@ -63,8 +63,9 @@ export async function loadTreeRoot(root) {
     return;
   }
 
-  // 見出しの下にツリールートのディレクトリ名、ツールチップに絶対パス（UI-030）。
-  label.textContent = baseName(root);
+  // 見出しの下にツリールートのディレクトリ名、ツールチップに絶対パス（UI-030）。**名前の無いファイルシステムの根（/）
+  // では、パスそのもの**——空の行にすると、右クリックのメニューを出す場所も無くなる（BUG-063）。
+  label.textContent = baseName(root) || root;
   label.title = root;
 
   // 空文字を渡すとツリールートを読む（IMP-310）。ここでパスを組み立てない。
