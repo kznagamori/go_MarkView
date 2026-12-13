@@ -164,6 +164,16 @@ export async function drawMermaid(root, gen = startDrawing()) {
   }
 }
 
+// dismissDiagramTooltip は、root の中のノードが出している Mermaid のツールチップ（click の説明）を消す（IMP-231。
+// BUG-059）。**図を画面から取り除く・動かす前に呼ぶ。** 消す処理は Mermaid がノードの mouseout に付けており、ノードが
+// 無くなると届かず、ツールチップだけが画面に残る。Mermaid は出しているノードに hover のクラスを付ける。
+// **要素（body の末尾の .mermaidTooltip）は削除しない**——残った図が古い要素を持ち続け、二度と出なくなる。
+export function dismissDiagramTooltip(root) {
+  for (const node of root.querySelectorAll("g.hover")) {
+    node.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+  }
+}
+
 // redrawMermaid はテーマ切り替え後に引き直す（IMP-231, FR-070）。
 //
 // 描画済みの SVG を原文（ownSource。Go 側が data-source に持たせた値）から作った <pre> へ
@@ -182,6 +192,7 @@ export async function redrawMermaid(root, gen = startDrawing()) {
     if (!rendered || block.classList.contains("is-code-editing")) continue;
 
     holdHeight(block);
+    dismissDiagramTooltip(rendered);
     const pre = document.createElement("pre");
     pre.className = "mermaid-source";
     pre.textContent = ownSource(block) ?? "";
