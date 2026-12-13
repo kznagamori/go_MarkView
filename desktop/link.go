@@ -29,7 +29,12 @@ type linkRef struct {
 //
 // 判定の順序は IMP-312 が固定している。アンカー → スキーム → パス、の順で、
 // 前段で決まったものは後段を見ない。
+//
+// **初めに、ドライブ文字で始まるリンク先を書かれたとおりの形へ戻す**（renderer.WrittenHref。IMP-120。
+// 4.141.0。BUG-074）。以後の判定も、見つからないときの知らせも、その形で行う。
 func (a *App) followLink(href string) LinkResultDTO {
+	href = renderer.WrittenHref(href)
+
 	ref, err := parseLinkRef(href)
 	if err != nil {
 		return linkFailure(href, errLinkNotFound)

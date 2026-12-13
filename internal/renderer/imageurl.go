@@ -171,6 +171,7 @@ func ResolveRef(ref, baseDir string) string {
 	if decoded, err := url.PathUnescape(path); err == nil {
 		path = decoded
 	}
+	path = upperDrive(path) // 参照に書かれたドライブ文字だけ。相対パスは基準の綴りのまま（BUG-074）
 
 	// 先頭が / のパスは OS を問わず絶対として扱う。Markdown の URL は POSIX
 	// 形式で書かれるが、Windows の filepath.IsAbs はドライブレターを要求し、

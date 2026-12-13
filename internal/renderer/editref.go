@@ -271,6 +271,12 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 			}
 			// 値のエスケープは描画器（html.RenderAttributes）が行う。
 			n.SetAttributeString(attrDataLink, append([]byte(prefix), dest...))
+
+			// ドライブ文字で始まる宛先は、サニタイズを通る形で href へ出す（drivelink.go。BUG-074）。
+			// **data-link を決めた後に行う**——Copy link address は書かれたとおりの文字列を渡す（FR-063）。
+			if l, ok := n.(*ast.Link); ok {
+				l.Destination = slashDrive(l.Destination)
+			}
 		},
 	})
 }
