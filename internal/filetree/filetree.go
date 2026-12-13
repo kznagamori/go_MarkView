@@ -6,6 +6,7 @@ package filetree
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,17 +23,34 @@ var ErrOutsideRoot = errors.New("target is outside the tree root")
 // ErrNotDir は、ツリールートにしようとしたものがディレクトリでないことを示す（IMP-131, FR-039。4.131.0）。
 var ErrNotDir = errors.New("not a directory")
 
-// errNotImplemented は 4.131.0 のスタブが返すエラー。実装で消す。
-var errNotImplemented = errors.New("not implemented (v1.2.0)")
-
 // CanRead は dir をツリールートにできるかを確かめる（FR-039。IMP-131。4.131.0）。
 // ディレクトリであり、開いて項目を 1 件読めれば nil（空のディレクトリも nil）。全部は読まない。
 // 無ければ fs.ErrNotExist、権限が無ければ fs.ErrPermission をラップして返し、ディレクトリでなければ ErrNotDir を返す。
 // ほかの失敗（入出力の誤りなど）も、元のエラーをラップして返す。
 //
-// TODO(v1.2.0): 未実装（テストの先行実装で置いたスタブ）。
+// **ツリールートを変える前に呼ぶ**（先に変えると、読めない場所で空のツリーになる。FR-039）。ツリーに出す規則
+// （IMP-132）もフィルター（FR-037）も当てない——Markdown が 1 つも無いディレクトリへも移れる。
 func CanRead(dir string) error {
-	return errNotImplemented
+	// **開く前に種類を見る。** 名前付きパイプを開くと、書き手が現れるまで戻らない（Linux）。
+	info, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("cannot check the directory: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s: %w", dir, ErrNotDir)
+	}
+
+	f, err := os.Open(dir)
+	if err != nil {
+		return fmt.Errorf("cannot open the directory: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+
+	// 空のディレクトリは io.EOF を返す。読めないのではない。
+	if _, err := f.ReadDir(1); err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("cannot read the directory: %w", err)
+	}
+	return nil
 }
 
 // excludedDirs は既定で表示しないディレクトリ（FR-031, IMP-132）。
