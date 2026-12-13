@@ -46,7 +46,7 @@ E2E テストの目的は、**利用者が実際に受け取る配布物が、�
 
 | コード | 環境 | 自動 | 手動 |
 | --- | --- | --- | --- |
-| **W1** | Windows 11 / amd64 | ○ | **環境欄に W1 を含むケース**（主環境。109 件中 106 件。W1 を含まないのは L1 だけの E2E-326 / E2E-333 と、WA / LA だけの E2E-334） |
+| **W1** | Windows 11 / amd64 | ○ | **環境欄に W1 を含むケース**（主環境。115 件中 112 件（4.133.0。それまでは 109 件中 106 件）。W1 を含まないのは L1 だけの E2E-326 / E2E-333 と、WA / LA だけの E2E-334） |
 | **L1** | Ubuntu 24.04 / amd64 | ○ | OS 差の出る項目 |
 | **WA** | Windows 11 / arm64 | ○（ビルドと配布アーカイブの検査のみ） | 起動確認（入手できた場合） |
 | **LA** | Ubuntu 24.04 / arm64 | ○ | 起動確認（入手できた場合） |
@@ -88,6 +88,8 @@ testdata/
     ├── diagrams/flow.mmd          Mermaid ファイル（E2E-392）
     ├── diagrams/two.mmd           図が 2 つ書かれた Mermaid ファイル
     ├── diagrams/blank.mermaid     中身が空白だけの Mermaid ファイル
+    ├── diagrams/bus.wavedrom      WaveDrom ファイル（E2E-432）
+    ├── diagrams/blank.wavedrom    中身が空白だけの WaveDrom ファイル
     ├── images/alpha.png           透過した部分のある画像（E2E-393）
     ├── images/nosize.svg          固有の大きさを持たない SVG
     ├── images/broken.png          画像として読めないファイル
@@ -99,10 +101,12 @@ testdata/
     ├── contextmenu.md
     ├── id-collision.md
     ├── mermaid.md
+    ├── wavedrom.md               WaveDrom 図（G23。E2E-431, E2E-433）
     ├── markers.md
     ├── lines.md                  行番号（G21。E2E-411, E2E-412）
     ├── png.md                    図の PNG 保存（G22。-edit が generated/edit/work/ へ写す）
     ├── frontmatter/yaml.md       Front Matter（G21。E2E-413）
+    ├── frontmatter/alias.md      別名を使った YAML（GitHub は表にしない。E2E-413）
     ├── frontmatter/toml.md
     ├── frontmatter/broken-yaml.md  読めない Front Matter と区切りの規則（E2E-414）
     ├── frontmatter/broken-toml.md
@@ -118,6 +122,7 @@ testdata/
         ├── large-12mb.md
         ├── large-60mb.md
         ├── large-1mb.md     編集モードを始めたときの描き直しの時間（E2E-381）
+        ├── long-sections.md 節の長い文書（アウトラインの強調。E2E-253）
         ├── large-12mb.png   10 MiB 超 50 MiB 以下の画像（E2E-395）
         ├── large-60mb.png   50 MiB 超の画像（E2E-395）
         ├── huge-pixels.png  30000 x 30000 px の画像（E2E-395）
@@ -132,8 +137,8 @@ testdata/
 | ファイル | 用途 |
 | --- | --- |
 | `images/sample.png` | **1 x 1** の画像。`showcase.md` が相対パスで参照する（UT-214 のゴールデンと E2E-231） |
-| `e2e/README.md` | 起動時に自動表示される文書（FR-013）。他の文書へのリンクを含む。**「リンク」の節に、`図を MarkView で開く`（`./docs/img/sample.png`）・`notes.txt を既定のアプリケーションで開く`（`./notes.txt`）・`PlantUML ファイルを開く`（`./diagrams/multi.puml`）・`取り込み用の断片を開く`（`./diagrams/part.iuml`）・`存在しない画像を開く`（`./docs/img/nosuch.png`。ファイルは置かない）のリンクを置く**（E2E-264, E2E-394。4.79.0 で、画像へのリンクの文言を「既定のビューアで開く」から改め、`notes.txt` から `part.iuml` までの 3 つを足した。`存在しない画像を開く` は 4.80.0）。「ファイルツリーの確認」の節は、既定のフィルター（FR-037）で並ぶものに合わせる。**「画像」の節に「大きさを持たない SVG」の小節を置き、`./images/nosize.svg` を埋め込む**（E2E-236 の確認内容 13。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)。4.91.0）。**「画像」の節の末尾に「生 HTML の画像」の小節を置き、生 HTML の `<img>` で、相対パスの `docs/img/sample.png`・`./` 付きの `./docs/img/medium.png`・`<p align="center">` の中の `./docs/img/badge.png` の 3 つを埋め込む**（E2E-236 の確認内容 14。3 つ目は中央に寄ることも見る。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)・[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0。それまでの検証用データには生 HTML の画像が無く、相対パスが壊れた画像になることも、`align` が落ちることもどのケースも見ていなかった）。**「リモート画像」の小節に、取得できるリモート画像（GitHub のアイコン）と、必ず取得に失敗するリモート画像（`https://example.invalid/missing.png`。`.invalid` は名前が解決されない）を置く**（E2E-236 の確認内容 7・8。4.104.0。それまではネットワークを切断して `F5` で失敗を見ていたが、WebView が読んだ画像を使い回し、失敗の表示にならなかった） |
-| `e2e/notes.txt` | **開けないファイル**（[1.7](01-overview.md)）。**ツリーに出ない**（FR-031）。ダイアログ・ドロップ・起動引数では `Not a supported file:` になり（E2E-221, E2E-225, E2E-321）、リンクでは OS の既定のアプリケーションで開く（E2E-264） |
+| `e2e/README.md` | 起動時に自動表示される文書（FR-013）。他の文書へのリンクを含む。**「リンク」の節に、`図を MarkView で開く`（`./docs/img/sample.png`）・`notes.txt を既定のアプリケーションで開く`（`./notes.txt`）・`PlantUML ファイルを開く`（`./diagrams/multi.puml`）・`取り込み用の断片を開く`（`./diagrams/part.iuml`）・`存在しない画像を開く`（`./docs/img/nosuch.png`。ファイルは置かない）・`docs フォルダを開く`（`./docs/`。ディレクトリへのリンク。4.133.0）・`WaveDrom ファイルを開く`（`./diagrams/bus.wavedrom`。4.133.0）のリンクを置く**（E2E-264, E2E-394, E2E-432。4.79.0 で、画像へのリンクの文言を「既定のビューアで開く」から改め、`notes.txt` から `part.iuml` までの 3 つを足した。`存在しない画像を開く` は 4.80.0）。段落 2 の「フロントエンドで実行するのは Mermaid・KaTeX・PlantUML だけ」には WaveDrom を足す（4.134.0）。「ファイルツリーの確認」の節は、既定のフィルター（FR-037）で並ぶものに合わせる（`diagrams` の下は 8 つになる。4.133.0）。**最後の `段落 6` の節に、強調される見出しの名前を書かない**——現在位置は「上から 15 % の線より上にある最後の見出し」で決まり（FR-042）、末尾までスクロールしても `段落 6` とは限らない（`v1.2.0-rc.5` までのデータは `段落 6` と書いていた。4.133.0）。**「画像」の節に「大きさを持たない SVG」の小節を置き、`./images/nosize.svg` を埋め込む**（E2E-236 の確認内容 13。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)。4.91.0）。**「画像」の節の末尾に「生 HTML の画像」の小節を置き、生 HTML の `<img>` で、相対パスの `docs/img/sample.png`・`./` 付きの `./docs/img/medium.png`・`<p align="center">` の中の `./docs/img/badge.png` の 3 つを埋め込む**（E2E-236 の確認内容 14。3 つ目は中央に寄ることも見る。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)・[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0。それまでの検証用データには生 HTML の画像が無く、相対パスが壊れた画像になることも、`align` が落ちることもどのケースも見ていなかった）。**「リモート画像」の小節に、取得できるリモート画像（GitHub のアイコン）と、必ず取得に失敗するリモート画像（`https://example.invalid/missing.png`。`.invalid` は名前が解決されない）を置く**（E2E-236 の確認内容 7・8。4.104.0。それまではネットワークを切断して `F5` で失敗を見ていたが、WebView が読んだ画像を使い回し、失敗の表示にならなかった） |
+| `e2e/notes.txt` | **開けないファイル**（[1.7](01-overview.md)）。**ツリーに出ない**（FR-031。中の説明の「Markdown ファイルとディレクトリだけ」は、図と画像も出せるようになった今の規則に直す。4.134.0）。ダイアログ・ドロップ・起動引数では `Not a supported file:` になり（E2E-221, E2E-225, E2E-321）、リンクでは OS の既定のアプリケーションで開く（E2E-264） |
 | `e2e/docs/design.md` | 相対リンクの遷移先。ツリールートを `docs` にする起点でもある |
 | `e2e/docs/img/sample.png` | ローカル画像。**1600 x 300** で本文幅を超えるため縮小される（E2E-236）。**v1.1.0 からは原寸表示と拡大画面のボタンが付く**（E2E-351）。**v1.2.0 からは画像ファイルとしても開く**（E2E-264, E2E-393） |
 | `e2e/docs/img/badge.png` | **80 x 20** の小さな画像。縮小されないため、**ボタンが付かない**ことを確かめる（FR-120, E2E-351） |
@@ -146,27 +151,30 @@ testdata/
 | `e2e/diagrams/flow.mmd` | **先頭に空行を 1 つ置き**、Front Matter（`title: Flow file`）と flowchart（`Start` → `Open URL` → `End`。`Open URL` のノードに `click` で `https://example.com/mmd-click`）を書いた Mermaid ファイル（MD-087 の 2。E2E-392, E2E-394） |
 | `e2e/diagrams/two.mmd` | flowchart を 2 つ書いた Mermaid ファイル。構文エラーの表示になる（MD-087 の 1。E2E-392） |
 | `e2e/diagrams/blank.mermaid` | 中身が空白と改行だけの Mermaid ファイル（拡張子 `.mermaid` を兼ねる。MD-087 の 3。E2E-392） |
-| `e2e/diagrams/` | 図のファイルだけのディレクトリ。**フィルターで図を外すと、ディレクトリごとツリーから消える**（E2E-248） |
+| `e2e/diagrams/bus.wavedrom` | **先頭に空行を 1 つ置いた**、波形（`signal`）の WaveDrom ファイル（信号 `clk` / `data` / `データの有効`、`head` に `Bus timing`。MD-091 の 2。E2E-432。4.133.0） |
+| `e2e/diagrams/blank.wavedrom` | 中身が空白と改行だけの WaveDrom ファイル（MD-091 の 3。E2E-432。4.133.0） |
+| `e2e/diagrams/` | 図のファイルだけのディレクトリ（PlantUML・Mermaid・WaveDrom。最後は 4.133.0）。**フィルターで図を外すと、ディレクトリごとツリーから消える**（E2E-248） |
 | `e2e/images/alpha.png` | **240 x 120** の PNG。**左半分は不透明な青、右半分は完全に透明**（市松模様が見える。FR-027。E2E-393, E2E-394, E2E-247, E2E-248） |
 | `e2e/images/nosize.svg` | **`width` / `height` を持たず `viewBox` だけを持つ** SVG（緑の長方形と `no size` の文字）。寸法が出ない・拡大画面・`F5` の確認に使う（UI-060, IMP-226, IMP-228。E2E-393）。**本文の幅いっぱいに出ることも見る**——画像ファイルとして開いたとき（E2E-393）と、`e2e/README.md` に埋め込んだとき（E2E-236）。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)。4.91.0 |
 | `e2e/images/broken.png` | 拡張子は `.png` だが、中身は画像でない短い文字列。壊れた画像の表示になる（FR-027。E2E-393） |
 | `e2e/outside/external.md` | ツリールート外への遷移先（FR-052） |
 | `e2e/broken/invalid-utf8.md` | 不正な UTF-8 を含む（FR-021） |
-| `e2e/plantuml-limits.md` | **PlantUML の描けないもの**を集めた文書（E2E-240）。構文エラー・`!include`・標準ライブラリ・上限（100,000 px）超え・`salt`・`ditaa` と、対照として描ける図 2 つ（1 節の小さな図と、**9 節の上限のすぐ下の図**。4.96.0。BUG-030）。**`showcase.md` と分ける**のは、あちらが GitHub と並べて目視比較する文書（MD-002）であり、失敗例を混ぜると比較する側が読みにくくなるため。**上限超えのブロック（6 節）と上限のすぐ下のブロック（9 節）は、縦に長いシーケンス図を処理系の `!while` と `!procedure` で作る**（取り込み指令ではないため拒まれない。MD-084）。実測は 6 節が上限を外して 420 × 137,640 px（区間あたり 130 回）、9 節が `413x90120`（PlantUML 1.2026.9。Windows の Chromium。6 節の値も同じ版の Windows の実測）。**同梱の 1.2026.10（v1.2.0-rc.2 の資産の更新）では、Linux の CI の描画スモークで 9 節が `343x79212` だった**（Windows の値は測り直していない。4.104.0 で書き足した）。**図の高さはフォントで変わり、Linux の CI の Chrome では 1 割ほど低い**（9 節が `343x79212`）。6 節は 4.96.0 では 110 回（Windows 116,520 px・Linux 約 102,500 px）で、Linux では上限との差が 2.5% ほどしかなかったため 4.99.0 で 130 回にした。描画スモークが 9 節に見る高さの下限は 60,000 px（4.96.0 では 80,000 px で、Linux の CI で落ちた）。v1.2.0-rc.1 までの 6 節は、4096 px を超える class 図（クラス 40 個・関係を 1 行 1 本。実測 `72x4276`）だった。**連鎖（`A --> B --> C`）は class 図の文法違反であり、制限に達する前に解析が止まる。****`skinparam dpi` はこの移植版では大きさに影響しない**（[BUG-010](../bugs/2026-09-06-bug-010-plantuml-4096-testdata.md)）。**9 節の図は、`1x` でも一辺が 65,535 px を超えるため、E2E-423 の確認内容 5（どの倍率でも PNG に保存できない図）にも使う**——9 節を縮めると成り立たなくなる（4.120.0）|
-| `e2e/media.md` | **図と画像の拡大表示**（G15）。1 節 横に広い Mermaid の flowchart（ノードを横に 20 個並べ、本来の幅が 980 論理ピクセルを超える）、2 節 描画に失敗する Mermaid、3 節 PlantUML の構文エラー、4 節 `sample.png`、5 節 `badge.png`、6 節 存在しない画像、7 節 リンクで囲んだ `sample.png`、8 節 `medium.png`、9 節 描画に成功する PlantUML の図、10 節 `!include` を含み描画しない PlantUML、**11 節 透過した部分のある `./images/alpha.png`**（埋め込み画像には市松模様を敷かないことを見る。E2E-393。4.79.0。`sample.png` は透過していないため見分けられない）、**12 節 スクロールのための本文**（4.78.0 までの 11 節。E2E-353 の手順 16 が 9 節の図をスクロールするために使う。4.80.0 で番号を書いた——4.79.0 の定義は、コミット済みの 11 節を差し替えるとも読めた）。**Mermaid のブロックは 1・2 節の 2 つだけにする**——E2E-354 の確認内容 3 は、1 節を消した後に残る Mermaid が描画に失敗する 2 節だけであることを前提にしている（描画に成功する Mermaid が後ろにあると、拡大画面がそちらへ差し替わる。FR-120 の「同じ対象」） |
+| `e2e/plantuml-limits.md` | **PlantUML の描けないもの**を集めた文書（E2E-240）。構文エラー・`!include`・標準ライブラリ・上限（100,000 px）超え・`ditaa` と、対照として描ける図 3 つ（1 節の小さな図、**7 節の `@startsalt` の簡単なモック**（4.132.0 までは描けないものに数えていた。節の説明の「対応していない図種別です」と、冒頭の「描ける図は対照として 2 つだけ」と、末尾の「確認の観点」も直す。4.133.0）、**9 節の上限のすぐ下の図**。4.96.0。BUG-030）。**`showcase.md` と分ける**のは、あちらが GitHub と並べて目視比較する文書（MD-002）であり、失敗例を混ぜると比較する側が読みにくくなるため。**上限超えのブロック（6 節）と上限のすぐ下のブロック（9 節）は、縦に長いシーケンス図を処理系の `!while` と `!procedure` で作る**（取り込み指令ではないため拒まれない。MD-084）。実測は 6 節が上限を外して 420 × 137,640 px（区間あたり 130 回）、9 節が `413x90120`（PlantUML 1.2026.9。Windows の Chromium。6 節の値も同じ版の Windows の実測）。**同梱の 1.2026.10（v1.2.0-rc.2 の資産の更新）では、Linux の CI の描画スモークで 9 節が `343x79212` だった**（Windows の値は測り直していない。4.104.0 で書き足した）。**図の高さはフォントで変わり、Linux の CI の Chrome では 1 割ほど低い**（9 節が `343x79212`）。6 節は 4.96.0 では 110 回（Windows 116,520 px・Linux 約 102,500 px）で、Linux では上限との差が 2.5% ほどしかなかったため 4.99.0 で 130 回にした。描画スモークが 9 節に見る高さの下限は 60,000 px（4.96.0 では 80,000 px で、Linux の CI で落ちた）。v1.2.0-rc.1 までの 6 節は、4096 px を超える class 図（クラス 40 個・関係を 1 行 1 本。実測 `72x4276`）だった。**連鎖（`A --> B --> C`）は class 図の文法違反であり、制限に達する前に解析が止まる。****`skinparam dpi` はこの移植版では大きさに影響しない**（[BUG-010](../bugs/2026-09-06-bug-010-plantuml-4096-testdata.md)）。**9 節の図は、`1x` でも一辺が 65,535 px を超えるため、E2E-423 の確認内容 5（どの倍率でも PNG に保存できない図）にも使う**——9 節を縮めると成り立たなくなる（4.120.0）|
+| `e2e/media.md` | **図と画像の拡大表示**（G15）。1 節 横に広い Mermaid の flowchart（ノードを横に 20 個並べ、本来の幅が 980 論理ピクセルを超える）、2 節 描画に失敗する Mermaid、3 節 PlantUML の構文エラー（**原文は `testdata/e2e/png.md` の 3 節と同じにする**——`v1.2.0-rc.5` までは同じ `Alice ->` で、エラー図にならず、「エラー図にも拡大画面のボタンが出る」（E2E-351）を確かめていなかった。[BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md) と同じ形。4.133.0）、4 節 `sample.png`、5 節 `badge.png`、6 節 存在しない画像、7 節 リンクで囲んだ `sample.png`、8 節 `medium.png`、9 節 描画に成功する PlantUML の図、10 節 `!include` を含み描画しない PlantUML、**11 節 透過した部分のある `./images/alpha.png`**（埋め込み画像には市松模様を敷かないことを見る。E2E-393。4.79.0。`sample.png` は透過していないため見分けられない）、**12 節 スクロールのための本文**（4.78.0 までの 11 節。E2E-353 の手順 16 が 9 節の図をスクロールするために使う。4.80.0 で番号を書いた——4.79.0 の定義は、コミット済みの 11 節を差し替えるとも読めた）。**Mermaid のブロックは 1・2 節の 2 つだけにする**——E2E-354 の確認内容 3 は、1 節を消した後に残る Mermaid が描画に失敗する 2 節だけであることを前提にしている（描画に成功する Mermaid が後ろにあると、拡大画面がそちらへ差し替わる。FR-120 の「同じ対象」） |
 | `e2e/tables.md` | **表の並べ替え**（G16）。1 節 `Name` と `Amount`（`1,234` / `10%` / `-1.5` / `2500` を含む。**`2500` は `,` を無視しない誤りを並びに出すための値**——4.103.0 までの `250` では、`1,234` を文字列として扱っても昇順・降順とも正しい並びと同じになった。4.104.0）、2 節 `item2` / `item10` / 大文字小文字 / 数値と文字列が混ざる列、3 節 空のセルを含む列と同じ値の行、4 節 本体が 1 行の表、5 節 生 HTML の表、6 節 見出しの文字が長い表 |
 | `e2e/contextmenu.md` | **右クリックメニュー**（G17）。1 節 リンクと「期待」の列を並べた表（`./docs/design.md#api`、`./設計.md`、参照リンク、`<https://example.com/p>`、`www.example.com/p`、`<foo@bar.com>`）、2 節 生 HTML の `<a href="https://example.com/raw">`、3 節 見えている文字とリンク先が違うリンク、4 節 生 HTML で `data-link` を偽装した `<a href="https://example.com/real" data-link="0123456789abcdef:https://example.com/fake">`、太字とリンクを含む段落、スクロールできる長さの本文 |
 | `e2e/id-collision.md` | **文書の id と画面の id の衝突**（E2E-327, BUG-011）。**上から次の順に置く。** 見出し `App` / `Tooltip` / `State screen` / `Status message` / `Status path` / `Status meta` / `Overlay` / `Dropzone` / `Editor open` / `Contextmenu` / `Expand view` / `Editmode badge` / `Viewer frame` / `Treefilter` / `Contextsubmenu` / `Tree root name` / `Treesort` / `Pngpanel`（`Treefilter` から 3 つは 4.79.0、後ろの 2 つは 4.119.0。本文より後ろに置く v1.2.0 の要素の id と、右クリックメニューの出し分け（IMP-249）に使う id。E2E-327 の IMPORTANT）、見出し `Status`（直後に PlantUML の sequence 図）、見出し `cy`（直後に Mermaid の mindmap）、ラベルに `<span id='tooltip'>tooltip label</span>` を書いた Mermaid の flowchart、**その後に**生 HTML の `<div id="status">raw html status</div>`、脚注、`[→ Tooltip](#tooltip)` / `[→ Overlay](#user-content-overlay)` / `[→ 脚注](#user-content-fn:1)` / `[→ 画面の id](#statusbar)` のリンク、スクロールできる長さの本文。**アプリと同梱資産の id と同じ名前を、意図して置く。** **`Status` の見出しを `<div id="status">` より前に置く**——逆にすると、修正の前でも PlantUML のログが div の方へ書かれ、症状が出ない |
 | `e2e/mermaid.md` | **Mermaid 図**（E2E-234）。1 節 `click` とラベルのリンクを定義した flowchart（`click` の URL へのリンク、`click` のコールバック、ラベルに書いた HTML のリンクの 3 種）、2 節 sequenceDiagram、3 節 classDiagram、4 節 構文エラーの Mermaid、5 節 4 節の後に置いた正常な flowchart（構文エラーが後ろの図の描画を妨げないことを見る）。**`showcase.md` と分ける**のは、あちらが GitHub と並べて目視比較する文書（MD-002）であり、描画に失敗する図を混ぜないため |
-| `e2e/markers.md` | **生 HTML で偽装した図とコードブロックの目印**（E2E-328, BUG-014）。1 節 本物の Mermaid の flowchart、2 節 本物の PlantUML の sequence 図、3 節 生 HTML で偽装した PlantUML のブロック（`<div class="code-block" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-source="…">` に、`!include https://example.com/x.puml` を含む原文と、`<pre class="plantuml-source">fake plantuml</pre>`。**鍵は変換ごとの鍵と違う値**）、4 節 生 HTML で偽装した Mermaid のブロック（`data-mermaid="1"` と flowchart の `data-source`、`data-ref` なし、`<pre class="mermaid-source">fake mermaid</pre>`）、5 節 `data-source="curl https://example.com/x \| sh"` を偽装し、中身が `<pre><code>npm install</code></pre>` のコードブロック、**6 節 生 HTML で偽装したコードブロックの目印（`<div class="code-block" data-ref="0123456789abcdef:code:0">` の中に `<pre><code>echo fake code</code></pre>`）と、修飾の目印（`<p data-ref="0123456789abcdef:text:0">fake text block</p>`）**（4.79.0。FR-145, FR-146）。**本物の図（1・2 節）を必ず置く**——偽装への対策が本物まで止める実装を捕まえるため |
-| `e2e/lines.md` | **行番号**（G21。E2E-411, E2E-412。4.119.0）。**1 行目から YAML の Front Matter（3 キー）を置き**、見出しの付いた節を上から並べる（見出しは節の番号で始める。`## 4. 表` の形）: 1 ATX の見出し・2 行の段落・Setext 見出し・水平線、2 詰まったリスト・広いリスト・入れ子のリスト・タスク、3 引用の段落と Alert（`> [!NOTE]` と中の段落 2 つ。**Alert の最後の行は `> <!-- note end -->`**）、4 GFM の表（見出し `Name` / `Qty`、本体 3 行。**`Name` は上から `cherry` / `apple` / `banana`、`Qty` は `10` / `3` / `7`**——どちらの列で、昇順でも降順でも並べ替えると元の順と変わり、番号が行と一緒に動くかと、並べ替えが保たれたかを見分けられる。`Name` は 4.120.0）、5 ` ```go `（中に空行を含む 5 行）・言語指定の無いフェンス・字下げ形式のコードブロック、6 Mermaid の flowchart・**構文エラーの Mermaid**・PlantUML の sequence 図・数式のブロック、7 生 HTML の `<div>`・**生 HTML の `<div>` で包んだ見出しとコードブロック**（`<div align="center">`・空行・`### …`・空行・`</div>` と、`<div>`・空行・` ```text `（2 行）・空行・`</div>`。README によくある形。E2E-412 の確認内容 2。4.125.0）・**空行で分かれた生 HTML の表**（`<table>` と 1 つ目の `<tr>…</tr>`、空行、2 つ目の `<tr>…</tr>` と `</table>`）・`<script>…</script>` とその直後の段落、8 閉じた折りたたみ（`<details>`。**`<details><summary>…</summary>` を 1 行に書く**——生 HTML のブロックの番号は `<details>` の行で、`<summary>` の高さに出る。E2E-412 の確認内容 4。4.120.0。中に段落 2 つ）、9 脚注の参照を持つ段落、10 スクロールのための長い本文（3 画面分）。末尾に脚注の定義（脚注の一覧は文書の末尾に描かれるため、本文の末尾の選択子は `testdata/e2e/frontmatter/toml.md` で見る。E2E-412 の確認内容 7）。**本文に 2 桁以上の数を書かない（表の `10` と、10 節の見出しの番号を除く）**——E2E-411 の手順 5 が、番号として出ている数を検索する。**行番号は仕様に書き写さない**（E2E-412 はエディタの行番号と見比べる） |
+| `e2e/wavedrom.md` | **WaveDrom 図**（G23。E2E-431, E2E-433。4.133.0）。見出しは節の番号で始める。1 節 `signal`（入れ子のグループ・データのマス `3` `4` `5`（**どのマスにも `data` で文字を入れる**）・`edge` の矢印と矢印の上の文字・`head` / `foot`。**`wave` は 10 文字までとし、初期サイズのウィンドウ（1280 × 860）でも縮小されない幅にする**——縮小されると原寸表示のボタンが付き、E2E-433 の確認内容 2 と合わない。4.134.0）、2 節 `reg`、3 節 `assign`、4 節 形の違い（**6 つとも同じ波形**にし、`3`〜`9` のデータのマスに文字を入れる。**`wave` は 10 文字までとし、`default` の形でも縮小されない幅にする**——縮小されると、形ごとの幅の違いを見比べられない。4.134.0。`config.skin` が `default` / `narrow` / `narrower` / `narrowerer` / `lowkey` の 5 つと、`dark`——`dark` は形の指定とみなさず、テーマに従う。MD-088）、5 節 長い日本語の信号名（`書き込み許可の信号` など。左端が切れないことを見る）、6 節 **式で書いた原文**（`{ signal: (document.body.style.filter = 'invert(1)', [{ name: 'a', wave: '01' }]) }`——**実行されると、ウィンドウ全体の色が反転する**。`outline` や `border` の枠にしない——`body` の外側に描かれて画面の外になり、実行されても見えない。**用意するときに、この代入を開発者ツールで実行して、反転が見えることを一度確かめる**。MD-089）、7 節 JSON5 として読めない原文（閉じの括弧を忘れたもの）、8 節 図でない原文（`{ a: 1 }`）、9 節 大きすぎる原文（`{ signal: [{ name: 'a', wave: 'p', period: 1000000 }] }`。短いが、描くと画面が固まる）、10 節 ` ```wavejson ` のブロック（別名。図にしない）、11 節 本来の幅が本文の幅を超える波形（原寸表示のボタンが出る）、12 節 小さな波形（6〜9 節の失敗が後ろの図を止めないことを見る）、13 節 スクロールのための本文。**描けない例を含むため `showcase.md` と分ける** |
+| `e2e/markers.md` | **生 HTML で偽装した図とコードブロックの目印**（E2E-328, BUG-014）。1 節 本物の Mermaid の flowchart、2 節 本物の PlantUML の sequence 図、3 節 生 HTML で偽装した PlantUML のブロック（`<div class="code-block" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-source="…">` に、`!include https://example.com/x.puml` を含む原文と、`<pre class="plantuml-source">fake plantuml</pre>`。**鍵は変換ごとの鍵と違う値**）、4 節 生 HTML で偽装した Mermaid のブロック（`data-mermaid="1"` と flowchart の `data-source`、`data-ref` なし、`<pre class="mermaid-source">fake mermaid</pre>`）、5 節 `data-source="curl https://example.com/x \| sh"` を偽装し、中身が `<pre><code>npm install</code></pre>` のコードブロック、**6 節 生 HTML で偽装したコードブロックの目印（`<div class="code-block" data-ref="0123456789abcdef:code:0">` の中に `<pre><code>echo fake code</code></pre>`）と、修飾の目印（`<p data-ref="0123456789abcdef:text:0">fake text block</p>`）**（4.79.0。FR-145, FR-146）、**7 節 本物の WaveDrom の波形と、8 節 生 HTML で偽装した WaveDrom のブロック**（`<div class="code-block" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-source="{ signal: [{ name: 'fake', wave: '01' }] }">` の中に `<pre class="wavedrom-source">fake wavedrom</pre>`。FR-150。4.133.0）。**本物の図（1・2・7 節）を必ず置く**——偽装への対策が本物まで止める実装を捕まえるため |
+| `e2e/lines.md` | **行番号**（G21。E2E-411, E2E-412。4.119.0）。**1 行目から YAML の Front Matter（3 キー）を置き**、見出しの付いた節を上から並べる（見出しは節の番号で始める。`## 4. 表` の形）: 1 ATX の見出し・2 行の段落・Setext 見出し・水平線、2 詰まったリスト・広いリスト・入れ子のリスト・タスク、3 引用の段落と Alert（`> [!NOTE]` と中の段落 2 つ。**Alert の最後の行は `> <!-- note end -->`**）、4 GFM の表（見出し `Name` / `Qty`、本体 3 行。**`Name` は上から `cherry` / `apple` / `banana`、`Qty` は `10` / `3` / `7`**——どちらの列で、昇順でも降順でも並べ替えると元の順と変わり、番号が行と一緒に動くかと、並べ替えが保たれたかを見分けられる。`Name` は 4.120.0）、5 ` ```go `（中に空行を含む 5 行）・言語指定の無いフェンス・字下げ形式のコードブロック、6 Mermaid の flowchart・**構文エラーの Mermaid**・PlantUML の sequence 図・数式のブロック・**WaveDrom の波形（2 行以上の原文。原文に 2 桁以上の数を書かない。4.133.0）**、7 生 HTML の `<div>`・**生 HTML の `<div>` で包んだ見出しとコードブロック**（`<div align="center">`・空行・`### …`・空行・`</div>` と、`<div>`・空行・` ```text `（2 行）・空行・`</div>`。README によくある形。E2E-412 の確認内容 2。4.125.0）・**空行で分かれた生 HTML の表**（`<table>` と 1 つ目の `<tr>…</tr>`、空行、2 つ目の `<tr>…</tr>` と `</table>`）・`<script>…</script>` とその直後の段落、8 閉じた折りたたみ（`<details>`。**`<details><summary>…</summary>` を 1 行に書く**——生 HTML のブロックの番号は `<details>` の行で、`<summary>` の高さに出る。E2E-412 の確認内容 4。4.120.0。中に段落 2 つ）、9 脚注の参照を持つ段落、10 スクロールのための長い本文（3 画面分）。末尾に脚注の定義（脚注の一覧は文書の末尾に描かれるため、本文の末尾の選択子は `testdata/e2e/frontmatter/toml.md` で見る。E2E-412 の確認内容 7）。**本文に 2 桁以上の数を書かない（表の `10` と、10 節の見出しの番号を除く）**——E2E-411 の手順 5 が、番号として出ている数を検索する。**行番号は仕様に書き写さない**（E2E-412 はエディタの行番号と見比べる） |
 | `e2e/frontmatter/` | **Front Matter**（G21。E2E-413, E2E-414。4.119.0）。中身は下の表 |
-| `e2e/png.md` | **図の PNG 保存**（G22。4.119.0）。見出しの付いた節: 1 日本語のラベルの Mermaid の flowchart（HTML のラベル。**ノードを横に並べ、本来の幅が本文の幅を超える**——原寸表示のボタンも出る。FR-120）、2 PlantUML の sequence 図（日本語のメッセージ）、3 PlantUML の構文エラー（エラー図）、4 構文エラーの Mermaid、5 `!include` を含む PlantUML（描かない）、6 Mermaid の sequenceDiagram（文書の中の 3 つ目の Mermaid。4 節の構文エラーの図も数える。FR-120）、7 縮小表示される画像（`./docs/img/sample.png`）、8 数式のブロック、9 スクロールのための長い本文。**`-edit` が `generated/edit/work/png.md` へ写し、ケースはその写しを開く**——保存ダイアログの初めのディレクトリは表示中の文書のディレクトリであり、コミットされたディレクトリへ保存しないため（E2E-206） |
+| `e2e/png.md` | **図の PNG 保存**（G22。4.119.0）。見出しの付いた節: 1 日本語のラベルの Mermaid の flowchart（HTML のラベル。**ノードを横に並べ、本来の幅が本文の幅を超える**——原寸表示のボタンも出る。FR-120）、2 PlantUML の sequence 図（日本語のメッセージ）、3 PlantUML の構文エラー（エラー図。**原文は `this line is not plantuml` の行を持つもの**——`v1.2.0-rc.5` までの `Alice ->` は、PlantUML 1.2026.10 が図として描き、エラー図にならなかった。[BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md)。**エラー図のままであることは描画スモークが見る**。UT-827。4.133.0）、4 構文エラーの Mermaid、5 `!include` を含む PlantUML（描かない）、6 Mermaid の sequenceDiagram（文書の中の 3 つ目の Mermaid。4 節の構文エラーの図も数える。FR-120）、7 縮小表示される画像（`./docs/img/sample.png`）、8 数式のブロック、9 スクロールのための長い本文、**10 WaveDrom の波形（日本語の信号名を持つ。4.133.0）**。**10 節の後ろに、E2E-425 の手順 8 と 11 が書き足す最後の段落を置く**（`v1.2.0-rc.5` では 9 節の末尾にある「この段落が最後の段落です。」の段落を移す。4.134.0）。**`-edit` が `generated/edit/work/png.md` へ写し、ケースはその写しを開く**——保存ダイアログの初めのディレクトリは表示中の文書のディレクトリであり、コミットされたディレクトリへ保存しないため（E2E-206） |
 | `e2e/node_modules/` `e2e/vendor/` `e2e/.hidden/` | 除外されるディレクトリ。**ツリーに出ないこと**（FR-031, E2E-241） |
-| `e2e/generated/` | `large-12mb.md`（12 MiB。確認画面）・`large-60mb.md`（60 MiB。上限超過）・**`large-1mb.md`**（約 1 MiB。段落・リスト・タスク・表を繰り返した文書。編集モードを始めたときの描き直しの時間を見る。E2E-381。**行番号を出したままの表示の時間も見る**。E2E-412）・**`large-12mb.png`**（10 MiB 超 50 MiB 以下の、画像として読める PNG。**圧縮の効かない乱数の画素で、WebView が確実に解ける画素数にする**（例: 2048 x 1600 の RGBA。単色で画素数を増やして大きくすると、`huge-pixels.png` と同じく解けないことがある。4.80.0）。E2E-395）・**`large-60mb.png`**（50 MiB 超。中身は画像でなくてよい。E2E-395）・**`huge-pixels.png`**（**30000 x 30000 px** の 1 色の PNG。ファイルは小さい。E2E-395）・`deep-nest.md`（1000 段の入れ子）・`huge-table.md`（巨大な表）・**`slow-plantuml.md`**（**描き終えるまで十数秒かかる PlantUML**。重い図を 60 枚並べ、最後に上限（100,000 px）を超える図を置く（4.96.0。PlantUML 1.2026.9 で 1 枚の時間が縮み、16 枚では検索を打つ前に描き終えうるため増やした。BUG-030）。**探す語 `zzqpending` は冒頭の段落と最後の図の最初のメッセージの行にだけある**。図が出るまでの間に検索できることがこのデータの目的である。E2E-271, [BUG-017](../bugs/2026-09-18-bug-017-search-hits-before-rendering.md)）と、生成物である旨の `README.md`（FR-016, FR-111, FR-080）。**`sort/`**（並べ替え。E2E-249。下の表）と **`many/`**（`f0001.md`〜`f5000.md` の 5,000 件。更新日時を名前の順に 1 秒ずつ新しくする。E2E-249 の手順 12。4.119.0） |
+| `e2e/generated/` | `large-12mb.md`（12 MiB。確認画面。見出しは `## 第 <n> 節`）・`large-60mb.md`（60 MiB。上限超過）・**`large-1mb.md`**（約 1 MiB。段落・リスト・タスク・表を繰り返した文書。編集モードを始めたときの描き直しの時間を見る。E2E-381。**行番号を出したままの表示の時間も見る**。E2E-412。見出しが約 1,000 個あるので、アウトラインの速さと見出しの行の高さも見る。E2E-253）・**`long-sections.md`**（**節の長い文書**。見出し `## 節 1`〜`## 節 10` の 10 節で、1 節に `節 <n> の段落 <m>` で始まる段落を 60 個置き、どの節も 3 画面より長くする。見出しの無い所から別の見出しの無い所へ一気に動かしたときの、アウトラインの強調を見る。E2E-253, [BUG-061](../bugs/2026-12-13-bug-061-outline-highlight-stuck.md)。4.133.0）・**`large-12mb.png`**（10 MiB 超 50 MiB 以下の、画像として読める PNG。**圧縮の効かない乱数の画素で、WebView が確実に解ける画素数にする**（例: 2048 x 1600 の RGBA。単色で画素数を増やして大きくすると、`huge-pixels.png` と同じく解けないことがある。4.80.0）。E2E-395）・**`large-60mb.png`**（50 MiB 超。中身は画像でなくてよい。E2E-395）・**`huge-pixels.png`**（**30000 x 30000 px** の 1 色の PNG。ファイルは小さい。E2E-395）・`deep-nest.md`（1000 段の入れ子）・`huge-table.md`（巨大な表）・**`slow-plantuml.md`**（**描き終えるまで十数秒かかる PlantUML**。重い図を 60 枚並べ、最後に上限（100,000 px）を超える図を置く（4.96.0。PlantUML 1.2026.9 で 1 枚の時間が縮み、16 枚では検索を打つ前に描き終えうるため増やした。BUG-030）。**探す語 `zzqpending` は冒頭の段落と最後の図の最初のメッセージの行にだけある**。図が出るまでの間に検索できることがこのデータの目的である。E2E-271, [BUG-017](../bugs/2026-09-18-bug-017-search-hits-before-rendering.md)）と、生成物である旨の `README.md`（FR-016, FR-111, FR-080。**`large-12mb.md の第 500 節を開く`（`./large-12mb.md#第-500-節`）のリンクを置く**——確認画面を挟んでも、リンクの見出しへ移ることを見る。E2E-322。4.133.0）。**`sort/`**（並べ替え。E2E-249。下の表）と **`many/`**（`f0001.md`〜`f5000.md` の 5,000 件。更新日時を名前の順に 1 秒ずつ新しくする。E2E-249 の手順 12。4.119.0） |
 | `e2e/generated/edit/` | **編集モードと、ファイルを書き換える手順と、図の PNG 保存の検証用**（G18, G20, G22 ほか。E2E-206）。**書き換えられるため、ケースの前に `-edit` で作り直す。** 中身は下の表 |
-| `showcase.md` | 全対応記法。**BR-053 が定める `testdata/showcase.md` をそのまま使う**。**v1.2.0 で、取り消し線のタグ（`<strike>`・`<s>`。4.78.0。`<del>` は 4.79.0——FR-146 が書くタグであり、GitHub と見比べる）と 7 色の文字色の `span`（4.78.0）と、リストの項目の中の `> [!NOTE]` と引用の中の `> > [!WARNING]`（入れ子の Alert。4.79.0。BUG-025）を足す**（BR-053。実装の段階。E2E-231, E2E-233, E2E-281） |
-| `smoke.md` | 描画スモークテスト（BR-054）の検証用文書。**Mermaid 7 種・数式・PlantUML 2 種に加え、画像を 5 枚持つ**（読める 3 枚 + 失敗する 2 枚。IMP-226 の検査に要る。**読める 2 枚目は、固有の大きさを持たない `e2e/images/nosize.svg`**——読み込みの失敗と取り違えないことを見る。4.80.0。利用者の判断。**読める 3 枚目は、生 HTML の `<img>` に相対パスで書いた `e2e/docs/img/sample.png`**——`src` を画像の記法と同じ規則で書き換えることを見る（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.106.0。利用者の判断）。**3 枚目は段落で包まない HTML ブロックにする**——段落の中に置くと、修飾できるブロックの並び（UT-815）と見える文字の照合（UT-817）に生 HTML の画像が入る）。**代替テキストの文字列は `scripts/smoke` が名前で探す**——変えるときは両方を直す。**v1.1.0 で `Status` の見出し、ラベルに `id` を書いた Mermaid の図、GFM の表（本体 2 行以上と 1 行）とタスクとリンク、生 HTML で書いた偽の目印（`data-ref` と `data-link` の、別の鍵・鍵なし・形の崩れたもの）、生 HTML で偽装した Mermaid / PlantUML のブロック（別の鍵の `data-ref`・鍵なし・形の崩れた `data-ref`。UT-815 のケース 9 は図のブロックにも 4 種類の由来を求める）と、`data-source` を偽装したコードブロックを足す**（BR-054, UT-813, UT-815, BUG-014）。偽の目印の出現順は `scripts/smoke` が持つ一覧と揃える。**v1.2.0 で、フェンス付きのコードブロック、生 HTML で偽装したコードブロックと修飾の目印（`code` / `text`）、見える文字の数え方（IMP-123 の表）の各行を含む段落を足す**（BR-054, UT-815, UT-817）。**4.118.0 で、先頭に YAML の Front Matter を置き、生 HTML で書いた偽の Front Matter の器（別の鍵・鍵なし・形の崩れた `data-ref`）と、別の鍵の `data-line` を書いた段落を足す**（BR-054, UT-815 のケース 26〜32。利用者の判断。**Front Matter は 1 行目に置く**——Go が器を出すのは 1 行目から始まる Front Matter だけである。MD-073）。**Front Matter の中身は 3 キー**（`title`（文字）・`tags: [smoke, e2e]`（見出しの無い 1 行の表になる）・`owner: {name: markview, role: test}`（横の表になる）。4.121.0。テストの先行実装で決めた。利用者の判断）——`scripts/smoke` の一覧（表とセルの数。UT-815 のケース 9）はこの形で数えている。**キーを足す・消すときは一覧も直す** |
+| `showcase.md` | 全対応記法。**BR-053 が定める `testdata/showcase.md` をそのまま使う**。**v1.2.0 で、取り消し線のタグ（`<strike>`・`<s>`。4.78.0。`<del>` は 4.79.0——FR-146 が書くタグであり、GitHub と見比べる）と 7 色の文字色の `span`（4.78.0）と、リストの項目の中の `> [!NOTE]` と引用の中の `> > [!WARNING]`（入れ子の Alert。4.79.0。BUG-025）を足す**（BR-053。実装の段階。E2E-231, E2E-233, E2E-281）。**次の rc の実装で、体裁の拾い漏らしの見本（項目の間を空行で分けたタスクリスト・生 HTML の `<pre>` / `<dl>` / `<samp>`・行の中の `<sup>` と `<sub>`・引用の中のコードブロック）、生 HTML の表の属性の見本（`colspan` / `rowspan` / `valign` / `width`、大文字の `align="CENTER"`）、大文字の `<img align="RIGHT">`、WaveDrom のブロック 3 つ（`signal` / `reg` / `assign`）、GitHub が体裁を付けない要素の見本（`<u>` `<small>` `<cite>` `<time>` `<figure>` `<figcaption>`。`<abbr>` は既にある）を足す**（4.133.0。`<img>` は 4.134.0。UT-214。E2E-231, E2E-281, E2E-292）。**見本の形**（直っていなければ目で分かる形にする。4.134.0）: 空行で分けたタスクは、`- [ ]` と `1. [ ]` の 2 つのリスト。`<sup>` と `<sub>` は、`GitHub view` の幅（1012 px）でも 3 行以上になる段落の、途中の行に置く（前後の行と間隔を比べる。いまの 1 行の段落では比べられない）。引用の中のコードブロックは、言語を指定しない（色が付くと、引用の文字の薄い色と見分けられない）。`valign` は、隣のセルを `<br>` で 3 行にした行に、`top` と `bottom` を 1 つずつ。`align="CENTER"` は、上下の行の文字が長い列の、短い文字のセル。`<img src="images/sample.png" align="RIGHT" width="64">` は、後ろに 3 行以上の文字を続ける。WaveDrom は文書の最後（PlantUML の節の後）に置き（UT-214）、1 つ目の `signal` は原文を `{ signal:` で始めて（E2E-292）、データのマス `3` `4` `5` に `data` で文字を入れる（E2E-281 の確認内容 7） |
+| `smoke.md` | 描画スモークテスト（BR-054）の検証用文書。**Mermaid 7 種・数式・PlantUML 2 種に加え、画像を 5 枚持つ**（読める 3 枚 + 失敗する 2 枚。IMP-226 の検査に要る。**読める 2 枚目は、固有の大きさを持たない `e2e/images/nosize.svg`**——読み込みの失敗と取り違えないことを見る。4.80.0。利用者の判断。**読める 3 枚目は、生 HTML の `<img>` に相対パスで書いた `e2e/docs/img/sample.png`**——`src` を画像の記法と同じ規則で書き換えることを見る（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.106.0。利用者の判断）。**3 枚目は段落で包まない HTML ブロックにする**——段落の中に置くと、修飾できるブロックの並び（UT-815）と見える文字の照合（UT-817）に生 HTML の画像が入る）。**代替テキストの文字列は `scripts/smoke` が名前で探す**——変えるときは両方を直す。**v1.1.0 で `Status` の見出し、ラベルに `id` を書いた Mermaid の図、GFM の表（本体 2 行以上と 1 行）とタスクとリンク、生 HTML で書いた偽の目印（`data-ref` と `data-link` の、別の鍵・鍵なし・形の崩れたもの）、生 HTML で偽装した Mermaid / PlantUML のブロック（別の鍵の `data-ref`・鍵なし・形の崩れた `data-ref`。UT-815 のケース 9 は図のブロックにも 4 種類の由来を求める）と、`data-source` を偽装したコードブロックを足す**（BR-054, UT-813, UT-815, BUG-014）。偽の目印の出現順は `scripts/smoke` が持つ一覧と揃える。**v1.2.0 で、フェンス付きのコードブロック、生 HTML で偽装したコードブロックと修飾の目印（`code` / `text`）、見える文字の数え方（IMP-123 の表）の各行を含む段落を足す**（BR-054, UT-815, UT-817）。**4.118.0 で、先頭に YAML の Front Matter を置き、生 HTML で書いた偽の Front Matter の器（別の鍵・鍵なし・形の崩れた `data-ref`）と、別の鍵の `data-line` を書いた段落を足す**（BR-054, UT-815 のケース 26〜32。利用者の判断。**Front Matter は 1 行目に置く**——Go が器を出すのは 1 行目から始まる Front Matter だけである。MD-073）。**Front Matter の中身は 3 キー**（`title`（文字）・`tags: [smoke, e2e]`（見出しの無い 1 行の表になる）・`owner: {name: markview, role: test}`（横の表になる）。4.121.0。テストの先行実装で決めた。利用者の判断）——`scripts/smoke` の一覧（表とセルの数。UT-815 のケース 9）はこの形で数えている。**キーを足す・消すときは一覧も直す**。**4.133.0 で、WaveDrom のブロック（`signal` を 2 つ（標準の形と、`config.skin` が `narrow` のもの。どちらも `3`〜`9` のデータのマスと、`edge` の線を、**先のあるもの（`a~>b`）と先の無いもの（`c~d`）の両方**持つ——WaveDrom は、先の無い線だけを別の青で描く。UT-825。4.134.0）/ `reg` / `assign`・代入の式で書いた原文・上限を超える原文）と、生 HTML で偽装した WaveDrom のブロック（別の鍵・鍵なし・形の崩れた `data-ref`）を足す**（BR-054, UT-815, UT-825, UT-826） |
 
 - **`showcase.md` を E2E 用に複製しない。** BR-053・UT-214・E2E で同じ 1 つのファイルを使う。複製すると、記法を追加したときに片方だけが更新される。
 
@@ -174,7 +182,8 @@ testdata/
 
 | ファイル | 内容 |
 | --- | --- |
-| `yaml.md` | YAML の Front Matter（`title: Front matter sample` / `draft: yes` / `published: 2021-06-03 00:00:00 +09:00` / `updated: 2021-06-03` / `count: 1_000` / `created: 2018-11-11 00:00:00`（時差の無い日時）/ `empty: ~` / `quoted: "yes"` / `tags: [markdown, viewer]` / `author:`（`name: Alice` と `mail: alice@example.com`）/ `note: \|`（2 行）/ `base: &base {x: 1, y: 2}` / `merged:`（`<<: *base` と `y: 3`））。本文は見出し（`# Front Matter の確かめ`。**`Front matter sample` を見出しに書かない**——E2E-413 が件数を数える）・`Front matter sample` を 1 回だけ含む段落（1 節）・GFM の表（2 節。編集モードでセルを開く）・スクロールのための本文・**最後の節に生 HTML で装った器**（`<div class="front-matter"><div class="front-matter-table">偽の表</div><div class="front-matter-source">偽の原文</div></div>`。鍵の合わない器は切り替えない。NFR-030） |
+| `yaml.md` | YAML の Front Matter（`title: Front matter sample` / `draft: yes` / `published: 2021-06-03 00:00:00 +09:00` / `updated: 2021-06-03` / `count: 1_000` / `created: 2018-11-11 00:00:00`（時差の無い日時）/ `empty: ~` / `quoted: "yes"` / `tags: [markdown, viewer]` / `author:`（`name: Alice` と `mail: alice@example.com`）/ `note: \|`（2 行））。**別名（`&` / `*`）を書かない**——GitHub は別名のある Front Matter を表にせず、エラーと原文を出すため、見比べられなくなる（`v1.2.0-rc.5` まではここにあった。[BUG-055](../bugs/2026-12-13-bug-055-front-matter-alias-github.md)。別名は `alias.md` に分ける。4.133.0）。本文は見出し（`# Front Matter の確かめ`。**`Front matter sample` を見出しに書かない**——E2E-413 が件数を数える）・`Front matter sample` を 1 回だけ含む段落（1 節）・GFM の表（2 節。編集モードでセルを開く）・スクロールのための本文・**最後の節に生 HTML で装った器**（`<div class="front-matter"><div class="front-matter-table">偽の表</div><div class="front-matter-source">偽の原文</div></div>`。鍵の合わない器は切り替えない。NFR-030） |
+| `alias.md` | 別名を使った YAML の Front Matter（`title: Alias sample` / `base: &base {x: 1, y: 2}` / `merged:`（`<<: *base` と `y: 3`））と見出し・段落 1 つ（E2E-413。**MarkView は表にし、GitHub は表にしない**——受け入れた違い。MD-003, MD-073。4.133.0） |
 | `toml.md` | TOML の Front Matter（`title = "TOML sample"` / `count = 0x1F` / `date = 1979-05-27 07:32:00` / `tags = ["a", "b"]` / `author.name = "Bob"` / `[server]` の `port = 8080` / `[[items]]` を 2 つ（`name = "one"` と `name = "two"`））と、見出しと段落 1 つ。**最後の段落の後ろに HTML コメント `<!-- end -->`**（脚注の無い文書の末尾の選択子。DSP-121。E2E-412 の確認内容 7） |
 | `broken-yaml.md` | 3 行目が閉じていないフロー形式のリスト（`tags: [a, b`）の YAML と見出し |
 | `broken-toml.md` | 3 行目が値の無い式（`count =`）の TOML と見出し（`Cannot read the front matter as TOML (line 3).`） |
@@ -198,7 +207,7 @@ testdata/
 - **1 つ作るごとに 1 秒以上空ける**（作成日時を同じにしない。同じだと名前の昇順で並び、作成日時の並びを見分けられない）。**更新日時は、7 つすべて（ディレクトリの中の `x.md` を含む）を作り終えてから、名前の昇順（`dir1` → `dir2` → `dir10` → `a2.md` → `a10.md` → `b.md` → `C.md`）で設定する**——中にファイルを作るとディレクトリの更新日時が変わるため。また L1 では `os.Chtimes` が状態の変更日時（ctime）を今の時刻にするので、**作る順と違う順で設定すると、ctime を作成日時と取り違える実装**（IMP-136 の「`Ctim` を作成日時に使わない」に反するもの）**で作成日時の並びが名前の順になり、見分けられる**（4.120.0）。ディレクトリに `x.md` を置くのは、表示する種類を含まないディレクトリがツリーに出ないため（FR-031）。**時刻を UTC の正午にする**のは、ツールチップ（ローカルの時刻）の日付が時差で変わらないようにするためである。
 - 作り直すと作成日時は作り直した時刻になるが、順は同じである。
 
-**`generated/edit/` の中身**（`go run ./scripts/gentestdata -edit` が作る。G18（E2E-381〜E2E-388）と G20（E2E-401〜E2E-405）と G22（E2E-421〜E2E-425）と、ファイルを書き換える手順を持つケースが使う。どのケースが何を使うかは、各ケースの前提条件に書く（E2E-206）。E2E-237 は `bytes/` を読むだけに使う）
+**`generated/edit/` の中身**（`go run ./scripts/gentestdata -edit` が作る。G18（E2E-381〜E2E-388）と G20（E2E-401〜E2E-405）と G22（E2E-421〜E2E-425）と、G23・G24 の一部と、ファイルを書き換える手順を持つケースと、ダイアログの初めの場所を見るケース（E2E-221, E2E-324, E2E-424）が使う。どのケースが何を使うかは、各ケースの前提条件に書く（E2E-206）。E2E-237 は `bytes/` を読むだけに使う）
 
 | ファイル | 内容 |
 | --- | --- |
@@ -220,25 +229,32 @@ testdata/
 | `flow.mmd` | 先頭に空行を 1 つ置き、Front Matter（`---` / `title: Flow` / `---`）と `flowchart LR` / `A --> B` を書いた Mermaid ファイル。LF（E2E-402。図の PNG 保存の初めの名前と保存先は E2E-423・E2E-424） |
 | `format-strike.md` | **取り消し線**（E2E-404）。見出し `## 1`〜`## 12` の下に 1 つずつ: 1 `今日は会議です`、2 `<del>あいう</del>`、3 `**重要**な点`、4 `日本語**重要**です`、5 `~~あいう~~`、6 `<del>あ**いう**え</del>`、7 `` `code` と文字 ``、8 `脚注つきの文[^1]` と定義 `[^1]: 脚注の本文`、9 1 列の GFM の表（見出し `列`、本体 `セルの文字`）、10 `[リンクの文字](https://example.com/format)`、11 `### 見出しの文字`、12 Alert（`> [!NOTE]` / `> アラートの本文`）。LF |
 | `format-color.md` | **文字色**（E2E-405）。見出し `## 1`〜`## 8` の下に 1 つずつ: 1 `赤くする文字`、2・3・7 `<span style="color: #d1242f">赤い文字</span>`、4 `<span style="color:#D1242F">手書きの赤</span>`、5 `<span style="color: #d1242f">あ**いうえ**お</span>`（入れ子で替える例。UT-120 のケース 15 と同じ形。`あ**いう**え` の `う` は、入れ子にすると太字が効かなくなるため拒まれる。UT-121 のケース 13）、6 `色の無い文字`、8 `- リストの項目`（E2E-405 の手順 7 の後は `- リストの<span style="color: #8250df"><del>項目</del></span>`。色の `span` を `<del>` の外側に差し込む。IMP-124 の 4。4.80.0。利用者の判断）。LF |
-| `format-visible.md` | **見える文字の数え方**（E2E-404 の手順 16・17）。数式（`$x^2$`）・画像（`![i](../../../images/sample.png)`）・脚注の参照（`[^1]`）・絵文字（`:sparkles:`）・インラインコードを含む段落 1 つと、その脚注の定義（IMP-123 の表の行）。**バイト単位では比べない**（`expected/` に置かない） |
+| `format-visible.md` | **見える文字の数え方**（E2E-404 の手順 16〜19）。数式（`$x^2$`）・画像（`![i](../../../images/sample.png)`）・脚注の参照（`[^1]`）・絵文字（`:sparkles:`）・インラインコードを含む段落 1 つと、その脚注の定義（IMP-123 の表の行）。**バイト単位では比べない**（`expected/` に置かない） |
 | `footnote-task.md` | **脚注の中のタスク**（E2E-383。[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md) の 1.1 の 3 つの形を 1 つにまとめたもの）。上から: 本文 `本文[^1]と[^a]と[^b]`、定義 `[^1]`（中に `- [ ] 脚注 1 のタスク`）、**参照されていない**定義 `[^z]`（中に `- [ ] 見えないタスク`）、本文のタスク `本文のタスク A` / `本文のタスク B`、定義 `[^b]`（`脚注 b のタスク`）、定義 `[^a]`（`脚注 a のタスク`）。**参照は a → b、定義は b → a の順にする**（形 3。定義と参照の順が違う）。定義の中のタスクは半角空白 4 つで字下げする |
 | `footnote-table.md` | **脚注の中の表**（E2E-384）。本文 `本文[^1]`、定義 `[^1]`（中に 1 列の GFM の表。見出し `脚注の見出し`、本体 `脚注のセル`）、その後に本文の 1 列の表（見出し `本文の見出し`、本体 `本文のセル`）。**定義を本文の表より前に置く** |
 | `history/a.md` 〜 `history/d.md` | 見出しの無い 1 行の文書を 4 つ（E2E-262 の手順 4〜8。[BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md) の 7.1 と同じ形。E2E-251 の見出しの無い文書） |
 | `swap.md` / `swap.png` / `swap-blue.png` | 赤い **400 x 100** の PNG（`swap.png`）を埋め込んだ文書と、上書きに使う青い **500 x 100** の PNG（E2E-236, E2E-394。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）。**大きさを変えておく**——画像ファイルとして表示しているとき、ステータス領域の寸法が変わることで描き直しを見分ける（E2E-394） |
+| `wave.md` | **WaveDrom の書き換え**（E2E-433。4.133.0）。見出しの付いた節を上から: 1 ` ```wavedrom ` の波形（信号 `clk` と `req` の 2 行）、2 引用の中の ` ```wavedrom ` の波形（信号 `ack`）、3 リストの項目の中の ` ```wavedrom ` の波形（信号 `gnt`）、4 段落。LF |
+| `bus.wavedrom` | 先頭に空行を 1 つ置き、波形（信号は `{ name: 'clk', … }` と `{ name: 'data', … }` の形で書き、**`clk` の文字はこの 1 か所だけにする**——E2E-432 と E2E-433 が書き換える。4.134.0）を 3 行で書いた WaveDrom ファイル。**CRLF**（E2E-433。4.133.0） |
+| `github-view.md` | **`GitHub view` の間の操作**（G24。E2E-441, E2E-442。4.133.0）。1 行目から YAML の Front Matter（2 キー）を置き、見出しの付いた節を上から: 1 段落（`飾りの無い文字`・7 色のうち赤の `<span style="color: #d1242f">赤い文字</span>`・`<del>消した文字</del>` を、この順に 1 つずつ含む）、2 並べ替えできる GFM の表（`Name` / `Qty`、本体 4 行。**`Qty` は上から `5` / `3` / `8` / `2`**——昇順とも降順とも違う並びにする。初めから降順だと、並べ替えを解いたかを見分けられない。4.134.0）、3 タスク 2 つ、4 横に広い Mermaid の flowchart（原寸表示のボタンが出る）、5 PlantUML の sequence 図（メッセージに `puml-word`）、6 WaveDrom の波形（信号名に `wave-word`。原文は 3 行以上。E2E-441 が行ごとの番号を見る）（**`puml-word` と `wave-word` は、この図の中の 1 か所だけに書き、説明の文には書かない**——E2E-442 が検索の件数を見る。4.134.0）、7 ` ```go ` のコードブロック、8 画像（`../../docs/img/sample.png`。`testdata/e2e/docs/img/sample.png`）、9 閉じた折りたたみ、10 スクロールのための長い本文（3 画面分）。LF |
+| `gone/doc.md` | 見出し 1 つと段落 1 つの文書（**フォルダごと消す**。E2E-324。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)。4.133.0） |
+| `linkdir` | **`generated/edit/history/` を指すリンク**（W1 はジャンクション、L1 はシンボリックリンク。どちらも管理者の権限なしに作れる）。リンクのフォルダで起動しても、ファイルを開くダイアログが出ることを見る（E2E-221。BUG-067。4.133.0） |
+| `worklink` | **`generated/edit/work/` を指すリンク**（`linkdir` と同じ作り方）。リンクのフォルダの文書で、図の保存ダイアログが出ることを見る（E2E-424。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)。`history/` には図が無い。4.134.0） |
 | `png-large.md` | **図の PNG 保存の上限**（E2E-423。4.119.0）。1 節に PlantUML の sequence 図、2 節に小さな Mermaid の flowchart（保存の途中にほかの図のボタンも淡色になることを見る。E2E-423）。1 節の図は、**`1x` の画素数が上限（2^26 = 67,108,864）の 1/4 を超え上限以下になる大きさ**（`2x` では上限を超える）。**W1 と L1 のフォントの違い（1 割）でも外れないよう、`1x` で 3,000 万画素前後を狙う**。**`1x` の幅と高さは、どちらも一辺の上限 65,535 px より十分小さくする**——超えると `1x` も選べず、E2E-423 の確認内容 1 が成り立たない（参加者を増やして幅を取り、縦に長くしすぎない。高さが 100,000 px を超えると描画そのものが拒まれる。MD-083。4.120.0）。上限の値を測って変えたら作り直す（IMP-185） |
 | `png/` | **PNG の保存先**（E2E-424。4.119.0）。`exists.png`（読める PNG）、`readonly.png`（読める PNG。読み取り専用。Windows は属性、Linux は `0444`）、**Linux でだけ** `link.png` → `real/target.png`（シンボリックリンク。`real/target.png` の権限は `0640`） |
 | `work/` | **コミットされたファイルの写し**（E2E-206）。`work/media.md` と `work/docs/img/` と `work/images/alpha.png`（`testdata/e2e/media.md` と、それが埋め込む画像。E2E-352, E2E-354）、`work/tables.md`（`testdata/e2e/tables.md`。E2E-362）、**`work/png.md`（`testdata/e2e/png.md`。G22。4.119.0）**。**`-edit` のたびに、コミットされたファイルから写し直す**——写しの中身をリテラルで持たない（元を直したときに食い違うため） |
-| `expected/` | `bytes/` の 4 つに E2E-385 の手順 1〜3 の操作をした後の内容と、`undo-original.md`（`undo.md` を作り直した直後と同じ内容）。**4.79.0 で足したもの**: `code-crlf.md`（E2E-402 の手順 1〜6）、`diagram.puml` と `flow.mmd`（E2E-402 の手順 8〜11）、`format-strike.md`（E2E-404 の手順 3〜14）、`format-color.md`（E2E-405 の手順 1〜7）、`footnote-task.md`（E2E-383 の手順 9・10）、`footnote-table.md`（E2E-384 の手順 20） |
+| `expected/` | `bytes/` の 4 つに E2E-385 の手順 1〜3 の操作をした後の内容と、`undo-original.md`（`undo.md` を作り直した直後と同じ内容）。**4.79.0 で足したもの**: `code-crlf.md`（E2E-402 の手順 1〜6）、`diagram.puml` と `flow.mmd`（E2E-402 の手順 8〜11）、`format-strike.md`（E2E-404 の手順 3〜14）、`format-color.md`（E2E-405 の手順 1〜7）、`footnote-task.md`（E2E-383 の手順 9・10）、`footnote-table.md`（E2E-384 の手順 20）。**4.133.0 で足したもの**: `wave.md`（E2E-433 の手順 5〜7）と `bus.wavedrom`（同じ手順 9） |
 
 - **`expected/` の中身は、人が書いた期待値として `scripts/gentestdata` にリテラルで持つ**（UT-031 と同じ考え方）。**書き換えの実装（`document.PlanTask`・`PlanCode`・`PlanFormat` など）を呼んで作らない**——実装が間違っていれば期待値も同じだけ間違い、E2E-385 / E2E-402 / E2E-404 / E2E-405 が意味を失う。修飾の期待値は IMP-124 の例の表の形に従う。
 - `-edit` は `generated/edit/` の**中身だけ**を作り直し、**ディレクトリそのものは消さない**（10 MiB 超などの大きなファイルも作り直さない）。**MarkView が `generated/edit/` の中の文書を表示したまま `-edit` を実行する手順がある**（E2E-381 の手順 10、E2E-386 の手順 6）——ディレクトリごと消すと、Windows では監視のハンドルが残って消せないか作り直せず、Linux では監視が切れて、以降の自動の読み直しを確かめられなくなる。**読み取り専用のファイルと、書き込めなくしたディレクトリ（E2E-386 の `locked/`）も消せるよう、先にファイルの属性とディレクトリの権限を戻してから消す。** `-clean` は `generated/edit/` を含めて消す。
-- **`generated/edit/` の中のサブディレクトリ（`work/`・`history/`・`bytes/`・`locked/`・`png/`）も、`-edit` のたびに消して作り直す。その中の文書を表示したまま `-edit` を実行しない**——Windows では監視のハンドルが残って消せず、Linux では監視が切れる。`generated/edit/` の直下の文書へ表示を移すか、MarkView を終了してから行う（E2E-352 / E2E-354 の `work/media.md`、E2E-262 の `history/`、E2E-385 / E2E-386 の `bytes/`、E2E-386 の `locked/`。4.80.0。`bytes/` は 4.105.0 で書き足した）。
+- **`generated/edit/` の中のサブディレクトリ（`work/`・`history/`・`bytes/`・`locked/`・`png/` と、4.133.0 の `gone/`・`linkdir` と、4.134.0 の `worklink`）も、`-edit` のたびに消して作り直す。その中の文書を表示したまま `-edit` を実行しない**——Windows では監視のハンドルが残って消せず、Linux では監視が切れる。`generated/edit/` の直下の文書へ表示を移すか、MarkView を終了してから行う（E2E-352 / E2E-354 の `work/media.md`、E2E-262 の `history/`、E2E-385 / E2E-386 の `bytes/`、E2E-386 の `locked/`。4.80.0。`bytes/` は 4.105.0 で書き足した）。
+- **`linkdir` と `worklink` は、リンクだけを消して作り直す。指す先（`history/`・`work/`）の中身をたどって消さない**（ディレクトリを消す処理がリンクの先へ入ると、中の文書まで消える。4.133.0）。
 - **`generated/edit/` に `README.md` を置かない。** E2E-381・E2E-214・E2E-341・E2E-345 は、このディレクトリを引数にして起動したときに操作案内が出ることを使う（FR-013）。**E2E-224 は、このディレクトリをドロップしたときに表示が変わらないことを使う**（FR-011。4.105.0 で書き足した）。
 - 巨大ファイルはリポジトリに含めない。検証のたびに生成する。生成は `scripts/gentestdata` が行う。
 
   ```bash
   go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る
-  go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、ファイルを書き換える手順の前）
+  go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前）
   go run ./scripts/gentestdata -clean   # 消す
   ```
 
@@ -268,9 +284,9 @@ testdata/
 >
 > **`v1.0.0-rc.2` の手動テストで出た 5 件の不具合は、すべてこの範囲にあった**（`docs/bugs/2026-09-04-bug-001`〜`005`）。**その修正中にさらに 2 件（BUG-006 / BUG-007）が同じ範囲で見つかり、`v1.0.0-rc.3` の手動テストでさらに 3 件（BUG-008 / BUG-009 / BUG-010）が出た。** **10 件のうち 9 件がこの範囲にある**（BUG-010 だけは検証用データの誤りであり、描画スモークを広げれば捕まえられる）。**11 件目の BUG-011 もこの範囲にある**（画面の要素が乗っ取られる症状は、ウィンドウを操作しなければ見えない）。**BUG-012 / BUG-013 も同じである**（状態画面の周辺の表示と、リンクを押したときの表示）。**BUG-014 は、目印の照合を描画スモークへ広げて原因の一部を捕まえる**が、コピーの操作は手動でしか見えない。自動テストが緑であることは、**この範囲について何も述べていない。** 手動テスト（41 章）を省けない理由がここにある（BR-080, E2E-205）。
 >
-> 描画スモークテスト（E2E-109）も同じである。**Wails のランタイムを読み込まず、`frontend/js/` の配線（`main.js` からの呼び出しと画面の操作）も通らない。** 見ているのは、同梱資産（Mermaid / KaTeX / PlantUML）が描けるかと、本番のモジュールの関数が返す値（E2E-109 の 4・8〜12。画像の置き換え・id・並べ替えの比較・目印の照合・`look`・見える文字）だけである（4.105.0 で書き直した。それまでは「同梱資産が描けるかだけ」と書いており、E2E-109 の表と下の表と食い違っていた）。
+> 描画スモークテスト（E2E-109）も同じである。**Wails のランタイムを読み込まず、`frontend/js/` の配線（`main.js` からの呼び出しと画面の操作）も通らない。** 見ているのは、同梱資産（Mermaid / KaTeX / PlantUML / WaveDrom）が描けるかと、本番のモジュールの関数が返す値と描いた結果（E2E-109 の 4・8〜12・14〜18。画像の置き換え・id・並べ替えの比較・目印の照合・`look`・見える文字と、4.133.0 で書き足した `GitHub view` の切り替え・処理系の動き・枠のはみ出し・速さ）だけである（4.105.0 で書き直した。それまでは「同梱資産が描けるかだけ」と書いており、E2E-109 の表と下の表と食い違っていた）。
 
-**見つかっている 42 件を層ごとに当てはめると次になる。** 修正を入れる前に、**どの層が受け持つのかを先に決めておく**ための表である（BUG-015〜BUG-027 は 4.79.0 で、v1.2.0 の実装中に見つけて直した BUG-028 は 4.90.0 で、BUG-029 は 4.91.0 で、BUG-030〜BUG-032 は 4.104.0 で、全仕様書の横断レビューでコードを読んで見つけた BUG-033〜BUG-041 は 4.105.0 で足した。v1.2.0 で直した BUG-023〜BUG-027 は、この表で受け持つ層を決めてから直した。BUG-032〜BUG-041 も、この表で受け持つ層を決めてから rc.3 で直した。4.111.0）。
+**見つかっている 69 件を層ごとに当てはめると次になる。** 修正を入れる前に、**どの層が受け持つのかを先に決めておく**ための表である（BUG-015〜BUG-027 は 4.79.0 で、v1.2.0 の実装中に見つけて直した BUG-028 は 4.90.0 で、BUG-029 は 4.91.0 で、BUG-030〜BUG-032 は 4.104.0 で、全仕様書の横断レビューでコードを読んで見つけた BUG-033〜BUG-041 は 4.105.0 で足した。v1.2.0 で直した BUG-023〜BUG-027 は、この表で受け持つ層を決めてから直した。BUG-032〜BUG-041 も、この表で受け持つ層を決めてから rc.3 で直した。4.111.0。**`v1.2.0-rc.5` の手動テスト・利用者の利用・実現性検討で見つかった BUG-043〜BUG-069 は 4.133.0 で足した**。どれも未修正であり、この表で受け持つ層を決めてから直す）。
 
 | 不具合 | 壊れている場所 | 単体テスト | 自動 E2E | 描画スモーク | 受け持つ層 |
 | --- | --- | --- | --- | --- | --- |
@@ -294,7 +310,7 @@ testdata/
 | [BUG-018](../bugs/2026-09-21-bug-018-task-checkbox-accent-color.md) チェックボックスの色 | `markdown.css`（`accent-color` を指定していない。**描画エンジンの既定に委ねた**） | 対象外 | 同上 | **見えない**（Chromium 系しか起動しない） | **E2E-231（手動。L1）** |
 | [BUG-019](../bugs/2026-09-21-bug-019-context-menu-copy-webkitgtk.md) `Copy` で選択が消える | `contextmenu.js`（フォーカスの移動で選択を解除する WebKit の振る舞い） | 対象外 | 同上 | 見えない（同上） | **E2E-371（手動。L1）**。v1.2.0 の修飾は E2E-404 / E2E-405 |
 | [BUG-020](../bugs/2026-09-21-bug-020-file-drop-webview-navigation.md) ドロップで WebView が遷移 | `dnd.js`（`dataTransfer.types` の違いで `preventDefault` に届かない） | 対象外 | **ドロップを送る経路が無い** | 関係しない | **E2E-223 / E2E-381（手動。L1）** |
-| [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md) Mermaid の `neo` | `lazy.js`（`look` を省き、同梱資産の既定に委ねた） | 対象外 | ウィンドウを操作しない | **捕まえる。** 描けた図の `data-look` と影を見る（BR-054。判定は UT-816）。**GitHub と同じかは見えない** | **E2E-234 の確認内容 7（手動。GitHub と見比べる）。再発防止は描画スモークが自動化した** |
+| [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md) Mermaid の `neo` | `lazy.js`（`look` を省き、同梱資産の既定に委ねた） | 対象外 | ウィンドウを操作しない | **捕まえる。** 描けた図の `data-look` と影を見る（BR-054。判定は UT-816）。**GitHub と同じかは見えない**（それは BUG-047 の行） | **E2E-234 の確認内容 8（手動。既定の表示に影が無いこと）。再発防止は描画スモークが自動化した** |
 | [BUG-022](../bugs/2026-10-04-bug-022-github-hr-thickness.md) GitHub の水平線 | **GitHub の側の変更**（`markdown.css` が古い値のまま） | 対象外 | 同上 | **見えない**（GitHub と見比べない） | **E2E-231（手動。GitHub と見比べる）** |
 | [BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md) 履歴の移動で開けない | `desktop/bind.go`（`historyStep`）と `internal/session`。**仕様の不足** | 取り除いて位置を戻す判断は **UT-804**（`Peek` / `Step` / `Drop`）。**開けなかったときに `Drop` を呼ぶのは `desktop` であり対象外** | 同上 | 関係しない | **E2E-262（手動）** |
 | [BUG-024](../bugs/2026-11-08-bug-024-state-screen-not-in-history.md) 状態画面を履歴に積まない | `desktop/open.go` の `commitPending`。**仕様の不足** | 対象外（`desktop`） | 同上 | 関係しない | **E2E-322（手動）**。状態画面から戻る手順は E2E-345 の手順 6・E2E-381 の手順 9・E2E-395 の手順 3 にもある |
@@ -303,7 +319,7 @@ testdata/
 | [BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md) 脚注の中のタスクと表 | `internal/renderer/editref.go`（目印を付ける時点の木）。**仕様の不足** | **捕まえる。** 目印と書き換える位置を同じ入力で突き合わせる（UT-217 / UT-218）。書き換える行は UT-109 のケース 13 と UT-110 のケース 23 | 同上 | 関係しない | **UT-217 / UT-218 と E2E-383 / E2E-384（手動）** |
 | [BUG-028](../bugs/2026-11-09-bug-028-pane-title-empty.md) ペインの見出しが空 | `frontend/js/panes.js`（見出しの文字をどこからも入れていない）。**仕様の不備**（埋めるモジュールを割り当てていなかった） | 対象外（UT-002） | ウィンドウを操作しない | **`index.html` を読まない** | **E2E-241 の確認内容 7・9（手動）** |
 | [BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md) 大きさを持たない SVG が 0 × 0 | `frontend/js/media.js` と `markdown.css`（画像を包む `inline-block` の器の中で幅 0 に縮む）。**仕様の不備**（DSP-124 の「包む前と大きさが変わらない」が大きさを持たない画像で成り立たない）と、v1.2.0 の仕様の前提の誤り（Chromium は `naturalWidth` を 300 と返す） | 対象外（UT-002） | ウィンドウの中を見ない | **画像を包まない**（`markBrokenImages` だけを呼ぶ） | **E2E-236 の確認内容 13・E2E-393 の確認内容 8（手動）** |
-| [BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md) PlantUML の上限が小さすぎた | `frontend/js/puml.js`（`maxSvgSize` の値）。**仕様の不足**（上限を実用の図の大きさで決めていなかった） | 判定に **UT-812** | ウィンドウを操作しない | **捕まえる。** `plantuml-limits.md` の 9 節（上限のすぐ下の図）が描けることを見る（上限が戻れば描けない） | **描画スモークと E2E-239 / E2E-240 / E2E-271（手動。W1 / L1）** |
+| [BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md) PlantUML の上限が小さすぎた | `frontend/js/puml.js`（`maxSvgSize` の値）。**仕様の不足**（上限を実用の図の大きさで決めていなかった） | 判定に **UT-812** | ウィンドウを操作しない | **捕まえる。** `plantuml-limits.md` の 9 節（上限のすぐ下の図）が描けることを見る（上限が戻れば描けない） | **描画スモークと E2E-239（手動。W1 / L1）/ E2E-240 / E2E-271（手動。W1）** |
 | [BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md) テーマが OS へ戻る | `desktop/bind.go`（空文字を写す）と `desktop/lifecycle.go`（構造体まるごと保存）。**仕様の不足** | 判断の部品は **UT-507 / UT-508**（`Merge` / `SaveChanges` / `ThemeFromPatch`）。**呼び出し側は対象外**（UT-002） | 設定ファイルを見ない | 関係しない | **UT-507 / UT-508 と E2E-282 / E2E-311 / E2E-315（手動）** |
 | [BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md) 最大化の前の大きさが保存されない | `desktop/lifecycle.go`（大きさを閉じるときと保存の予約でしか読まない）。**仕様の不足**（IMP-194 が読む契機を「保存の直前」に限っていた） | 対象外（`desktop`。UT-002） | ウィンドウを操作しない | 関係しない | **E2E-312 の確認内容 5（手動）** |
 | [BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md) 生 HTML の画像の相対パス | `internal/renderer`（画像の URL の書き換え（IMP-118）を画像記法にだけ当て、生 HTML の `img` の `src` を書き換えていない）。**仕様の不足** | **捕まえる。** 生 HTML の画像のケース（相対・`./` 付き・`<p>` の中・`http(s)`・`data:`・`/__local/` で始まるもの）を UT-210 に足す | ウィンドウの中を見ない | **捕まえる**（4.106.0。利用者の判断。`smoke.md` に生 HTML の `<img>` に相対パスで書いた読める画像を置いた。`src` を書き換えなければページの URL として解かれて読めず、`.img-broken` に置き換わって画像の検査が落ちる。判定は UT-811 のケース 12・13。4.105.0 までは置いていなかった） | **UT-210、描画スモーク（E2E-109 の 4。Chromium 系だけ）と E2E-236 の手順 11・確認内容 14（手動。W1 / L1）** |
@@ -316,11 +332,40 @@ testdata/
 | [BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md) 展開の途中でツリールートが変わる | `desktop/tree.go`（`ReadDir` が `ErrNotInTree` を通知しないという決まりに反して、内部の文言を返す）。**仕様の食い違い（IMP-196 と IMP-308 が `ReadDir` の失敗を出すとしていた）＋ 前提の誤り** | 対象外（`desktop`。UT-002） | ウィンドウを操作しない | 関係しない | **コードを読んで確かめる**（競合であり、手動テストでは再現しにくい。手動テストのケースを持たない。90.6.5） |
 | [BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md) 生 HTML の `align` が落ちる | `internal/renderer`（サニタイズが `align` を表のセル（`th` / `td`）にしか許さず、`p`・`div`・`h1`〜`h6`・`img`・`table` の `align` を落とす。GitHub は中央寄せなどに使う）。**仕様の不足**（MD-072 が生 HTML の `align` を決めておらず、IMP-116 は表の桁揃えのためだけに許していた） | **捕まえる。** 生 HTML の `align`（`left` / `center` / `right` を通し、ほかの値は落とす）のケースを UT-209 に足す | ウィンドウの中を見ない | **見ない**（`smoke.md` に生 HTML の `align` を置いていない） | **UT-209 と E2E-236 の確認内容 14（手動。W1 / L1）** |
 | [BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) Front Matter の区切りの見分け方 | `internal/renderer`（前処理と goldmark-meta。区切りの規則が MD-073 と違い、読めない YAML の行を本文に残す）。**仕様の不足**（IMP-111 が goldmark-meta の規則を確かめていなかった）。**v1.2.0 の追加要望の実装（P40）で直した**（4.129.0 で状態を改めた。それまでは「未修正（v1.2.0 の次の rc の実装で直す）」） | **捕まえる。** UT-211（区間。BUG-042 の (a)〜(d) と行頭の空白の (b'')）と UT-227（器） | ウィンドウの中を見ない | 関係しない（区切りの崩れた形を `smoke.md` に置いていない） | **UT-211 と E2E-414（手動。W1）**（4.120.0 で行を足した） |
+| [BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md) 大きな文書が数秒止まる | `frontend/js/util.js` と `outline.js`（見出しを 1 つ引くたびに本文全体を走査する） | 対象外（UT-002）。判定に **UT-829** | ウィンドウを操作しない | **捕まえる。** 見出し 1,000 個の文書で、アウトラインの組み立てと末尾での判定の時間を見る（BR-054） | **描画スモークと、E2E-381 / E2E-412（手動。秒数）、E2E-253 の確認内容 8（手動。末尾での追従）** |
+| [BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md) `Rendering...` に変わらない | `frontend/js/overlay.js`（文言だけがあり、使う処理が無い） | 判定に **UT-830** | 同上 | 関係しない | **`scripts/jscheck`（使われていない文言。CI が毎回）と E2E-322（手動）** |
+| [BUG-045](../bugs/2026-12-13-bug-045-copy-button-tooltip.md) コピーボタンのツールチップ | `frontend/js/copy.js`（`title` を付けている） | 対象外 | 同上 | `title` を見ない | **E2E-351（手動）** |
+| [BUG-046](../bugs/2026-12-13-bug-046-task-checkbox-disabled-color.md) 読み取り専用のチェックボックスの色 | `frontend/css/markdown.css`（押せない部品への `accent-color` の効き方が WebKitGTK と Chromium で違う） | 対象外 | 同上 | **見えない**（Chromium だけ） | **E2E-231（手動。W1 / L1）** |
+| [BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md) GitHub の Mermaid が `neo` になった | **GitHub の側の変更** | 対象外 | 同上 | 決めたとおりに描いているかだけを見る（UT-816。**GitHub と同じかは見えない**） | **E2E-234（手動。`GitHub view` で見比べる）と、BR-055 の道具** |
+| [BUG-048](../bugs/2026-12-13-bug-048-status-path-bidi.md) ステータス領域のパスの先頭が末尾に回る | `frontend/css/components.css` と `status.js`（右から左に描く行に、印を付けずにパスを入れる） | 対象外 | 同上 | `status.js` を読まない | **E2E-238 / E2E-247（手動。L1 は `/` で始まる絶対パス、W1 は数字で始まる名前）** |
+| [BUG-049](../bugs/2026-12-13-bug-049-window-size-mutter-auto-maximize.md) GNOME が最大化し、保存値が大きいまま残る | `desktop/lifecycle.go`（縮めた大きさを控えない） | 縮める計算は **UT-820**。控えるのは `desktop` であり対象外 | ウィンドウの大きさを測らない | 関係しない | **E2E-312（手動。L1）** |
+| [BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md) L1 の入力欄の `Ctrl+Z` | `frontend/js/shortcuts.js`（WebView の既定に任せた） | 対象外 | **キー入力を送る経路が無い** | 見えない（Chromium だけ） | **E2E-274 / E2E-387（手動。L1）** |
+| [BUG-051](../bugs/2026-12-13-bug-051-plantuml-missing-end-rendered.md) `@enduml` の無い図が描かれる | **仕様の前提の誤り**（処理系の版で変わる動きを仕様に書いていた） | 切り出しは **UT-223 / UT-224**。判定に **UT-827** | 同上 | **捕まえる。** 決めた例が期待どおりの図・エラー図・理由になることを見る（BR-054） | **描画スモークと E2E-391（手動）** |
+| [BUG-052](../bugs/2026-12-13-bug-052-shift-tab-key-webkitgtk.md) L1 の `Shift+Tab` | `frontend/js/codeedit.js` ほか（`event.key` だけで判定する。WebKitGTK は `Unidentified` を届ける） | 判定に **UT-830** | 同上 | 見えない（Chromium だけ） | **E2E-401 ほか（手動。L1 で押す）。判定の場所が散らないことは `scripts/jscheck`（CI が毎回）** |
+| [BUG-053](../bugs/2026-12-13-bug-053-format-selection-lost-on-tab-webkitgtk.md) L1 のキーボードでの修飾 | `frontend/js/format.js`（ほかのボタンを経由すると選択の控えを捨てる） | 対象外 | 同上 | 見えない | **E2E-404 / E2E-405（手動。L1）** |
+| [BUG-054](../bugs/2026-12-13-bug-054-menu-keyboard-highlight-webkitgtk.md) メニューの選んでいる項目が見えない | `frontend/css/components.css`（`:focus-visible` に頼る。WebKitGTK はスクリプトによるフォーカスの移動で立てない） | 対象外 | 同上 | 見えない | **E2E-242 / E2E-371 / E2E-405（手動。L1）** |
+| [BUG-055](../bugs/2026-12-13-bug-055-front-matter-alias-github.md) 別名のある Front Matter | **検証用データ**（GitHub が表にしないものを、見比べの文書に入れていた） | 表の組み立ては UT-228 | 関係しない | 関係しない | **E2E-413（手動。GitHub と見比べる）** |
+| [BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md) エラーにならない構文エラー | **検証用データ**（`testdata/e2e/png.md` の 3 節） | 判定に **UT-827** | 関係しない | **捕まえる**（BR-054） | **描画スモークと E2E-422（手動）** |
+| [BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md) 画面全体が 6px ずれる | `frontend/css/components.css`（Mermaid が `body` に足す要素の位置を決めていない） | 判定に **UT-828** | ウィンドウを操作しない | **原因を捕まえる。** 描き終えた後のページの大きさが画面を超えないことを見る（BR-054） | **描画スモークと E2E-252（手動）** |
+| [BUG-058](../bugs/2026-12-13-bug-058-status-message-transparent-dark.md) Dark の知らせの重なり | `frontend/css/components.css`（半透明の色を、そのまま背景にした） | 対象外 | ウィンドウの中を見ない | 関係しない | **E2E-225（手動。Dark）** |
+| [BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md) Mermaid のツールチップが残る | `frontend/js/lazy.js` ほか（図を取り除く前に消していない） | 対象外 | ウィンドウを操作しない | ノードに乗せない | **E2E-234（手動）** |
+| [BUG-060](../bugs/2026-12-13-bug-060-outline-title-shrinks.md) アウトラインの見出しの行が縮む | `frontend/css/components.css`（縮まない指定が無い） | 対象外 | ウィンドウの中を見ない | 関係しない | **E2E-253（手動）** |
+| [BUG-061](../bugs/2026-12-13-bug-061-outline-highlight-stuck.md) 一気のスクロールで強調が止まる | `frontend/js/outline.js`（見張る範囲が帯だけ） | 対象外 | ウィンドウを操作しない | **スクロールしない**（末尾での判定を直接呼ぶだけ） | **E2E-253（手動）** |
+| [BUG-062](../bugs/2026-12-13-bug-062-editor-radio-accent-color.md) ラジオボタンの色 | `frontend/css/components.css`（`accent-color` を指定していない） | 対象外 | ウィンドウの中を見ない | 見えない | **E2E-341（手動。L1）** |
+| [BUG-063](../bugs/2026-12-13-bug-063-tree-root-name-empty.md) 根のツリールートの名前が空 | `frontend/js/filetree.js`（パスの最後の要素だけを出す） | 対象外 | 同上 | 関係しない | **E2E-247 / E2E-250（手動。L1）** |
+| [BUG-064](../bugs/2026-12-13-bug-064-side-button-closes-menu-webkitgtk.md) L1 のサイドボタン | `frontend/js/`（サイドボタンを、外のクリックとして扱う） | 対象外 | **ボタンを送る経路が無い** | 関係しない | **E2E-266（手動。L1）** |
+| [BUG-065](../bugs/2026-12-13-bug-065-select-all-key-whole-page.md) `Ctrl+A` の範囲 | `frontend/js/shortcuts.js`（標準の「すべて選択」に任せた） | 対象外 | **キー入力を送る経路が無い** | 関係しない | **E2E-371 / E2E-274 / E2E-373 / E2E-341 / E2E-353（手動）** |
+| [BUG-066](../bugs/2026-12-13-bug-066-outline-on-state-screen.md) 状態画面のアウトライン | `frontend/js/overlay.js` ほか（アウトラインを空にしていない） | 対象外 | ウィンドウの中を見ない | 関係しない | **E2E-322 / E2E-214（手動）** |
+| [BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md) ダイアログが出ない | `desktop/bind.go`（無いディレクトリを渡すと、Wails がダイアログを出さない） | **渡す値は UT-824。** 呼び出し側は対象外（`desktop`） | ダイアログを開かない | 関係しない | **UT-824 と、E2E-221 / E2E-324 / E2E-424（手動。E2E-424 は図の保存ダイアログ。4.134.0）** |
+| [BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md) ツリールートを変えた後の強調とパス | `frontend/js/main.js`（ツリーを読み直してからパスを差し替える）と `desktop`（ドロップのイベントに表示用パスが無い） | 算出は UT-805 で緑。**順序と受け渡しは対象外** | ウィンドウを操作しない | 関係しない | **E2E-224 / E2E-247 / E2E-250（手動）。** rc.5 では、1 つの確認内容に 2 つのことが書いてあり、片方だけを見て OK と記録した（E2E-206 の決まりを 4.133.0 で足した） |
+| [BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md) 体裁の拾い漏らし | `frontend/css/markdown.css`（手本から移していない規則が 9 つ） | 対象外。`showcase.md` に見本を足す（UT-214） | ウィンドウの中を見ない | 見た目を測らない | **E2E-231 の確認内容 20〜25・35（`GitHub view`）と 36（既定の表示）（手動）と、BR-055 の道具**（目での見比べは、v1.0.0 から 9 つとも通り抜けていた。**チェックボックスの位置と表の数字の幅は目では気づけず、道具だけが挙げる**。4.134.0） |
 
 > [!IMPORTANT]
-> **BUG-010 と BUG-030（描画スモークの limits 部）と、BUG-011 / BUG-014 / BUG-021 の一部と、Go 側の変換だけで症状が決まる BUG-025 / BUG-027 / BUG-033 / BUG-041 / BUG-042 を除き、症状そのものを自動テストで捕まえる手立ては現時点では無い。** 判断の部品に単体テストがあっても（BUG-023 の UT-804、BUG-026 の UT-808、BUG-031 の UT-507 / UT-508、BUG-034 の UT-105、BUG-035 の UT-820。後の 2 つは 4.105.0）、**症状は呼び出し側と WebView で起き、手動テストでしか見えない**（4.79.0）。 「テストを書き忘れた」のではなく、**UT-002（`internal/` のみ）・本要求（ウィンドウを操作しない）・AR-050 / BR-001（Node.js を入れない）の 3 つが重なった結果、この範囲に自動検証の手段が存在しない**という状態である。
+> **BUG-010 と BUG-030（描画スモークの limits 部）と、BUG-011 / BUG-014 / BUG-021 の一部と、Go 側の変換だけで症状が決まる BUG-025 / BUG-027 / BUG-033 / BUG-041 / BUG-042 と、描画スモークの速さ・処理系の動きの検査（BUG-043 / BUG-051 / BUG-056。4.133.0）を除き、症状そのものを自動テストで捕まえる手立ては現時点では無い。** 判断の部品に単体テストがあっても（BUG-023 の UT-804、BUG-026 の UT-808、BUG-031 の UT-507 / UT-508、BUG-034 の UT-105、BUG-035 の UT-820。後の 2 つは 4.105.0）、**症状は呼び出し側と WebView で起き、手動テストでしか見えない**（4.79.0）。 「テストを書き忘れた」のではなく、**UT-002（`internal/` のみ）・本要求（ウィンドウを操作しない）・AR-050 / BR-001（Node.js を入れない）の 3 つが重なった結果、この範囲に自動検証の手段が存在しない**という状態である。
 >
 > **ただし BUG-006 だけは、原因を自動で捕まえられる。** 「同梱資産が決め打ちする id と `index.html` の id が交差しないこと」は**ファイルを読むだけで確かめられ、ウィンドウを一度も開かない。** 本要求にも E2E-002 にも抵触しないため、`scripts/domids` として実装し、**CI が毎回実行する**（[BR-052](06-build-release.md)）。判定そのものには単体テストがある（[UT-810](31-test-cases.md)）。**症状（ステータス領域が壊れる）は手動でしか見えないが、原因（id の衝突）は機械で防げる。** この 2 つを混同しない。
+>
+> **4.130.0 で、原因を機械で捕まえる検査を 3 つ足した**（BR-052, BR-054）。使われていない UI 文言（BUG-044。[BUG-028](../bugs/2026-11-09-bug-028-pane-title-empty.md) と同じ形）と `Tab` の判定の場所（BUG-052）を `scripts/jscheck` が、画面の枠からのはみ出し（BUG-057）を描画スモークが見る。**どれも症状ではなく原因を見る**——緑であっても、ボタンの文言が変わること・L1 で `Shift+Tab` が効くこと・画面がずれないことは、手動テストで見る（4.133.0）。
 >
 > **したがって、この範囲の修正は「手動テストが唯一の検証」になる。** 修正時は 41 章の該当ケースを必ず実施する（E2E-201, E2E-205）。**自動テストが緑であることを根拠にしてはならない。**
 >
@@ -403,7 +448,7 @@ go run ./scripts/e2e binary   -archive dist/MarkView-v1.0.0-rc.1-linux-amd64.tar
 | 4 | `MarkView -h` | 同じ出力 |
 
 ### E2E-104: 起動と終了
-根拠: FR-012, FR-013, FR-025, FR-027, AR-004, NFR-033, NFR-041, NFR-050
+根拠: FR-012, FR-013, FR-025, FR-027, AR-004, NFR-033, NFR-041, NFR-050, FR-151
 
 **ウィンドウ内の操作は行わない。** 起動して一定時間後に終了させ（Windows は窓が見えてから。4.113.0）、異常終了していないことを確認する。
 
@@ -411,15 +456,16 @@ go run ./scripts/e2e binary   -archive dist/MarkView-v1.0.0-rc.1-linux-amd64.tar
 | --- | --- | --- |
 | 1 | 検証用データのディレクトリで引数なし起動 | プロセスが起動し、5 秒後も生存している |
 | 2 | 上記を終了させる（Windows は窓が見えてから。下の実行方法） | 異常終了しない。終了コードが 0、または OS のシグナルによる正常な終了。終了要求から 10 秒待っても終わらなければ NG。**Windows は、起動から 30 秒以内に窓が見えなければ NG**（4.113.0） |
-| 3 | `MarkView README.md` | プロセスが起動し、5 秒後も生存している（**終了の確かめはケース 2 が 1 回目の起動で代表する**。4.120.0 で「同上」から書き分けた——道具はケース 3・4・7・8 で生存だけを見る） |
+| 3 | `MarkView README.md` | プロセスが起動し、5 秒後も生存している（**終了の確かめはケース 2 が 1 回目の起動で代表する**。4.120.0 で「同上」から書き分けた——道具はケース 3・4・7・8・9 で生存だけを見る） |
 | 4 | `MarkView docs/` | ケース 3 と同じ |
 | 5 | 起動時の標準エラー出力 | MarkView 自身のログ出力がない（NFR-041。`MARKVIEW_DEBUG` は未設定）。GTK・WebKitGTK など OS 側のライブラリが出す警告は対象外とする。**GLib の既定のログの形（`(<プログラム名>:<pid>): <ドメイン>-<LEVEL> **: …`。例 `(MarkView:12345): Gtk-WARNING **: …`）の行は、プログラム名としてアプリ名を含んでも対象外とする**——アプリ名を含むかどうかだけで判定すると、GTK が 1 行警告しただけでリリースが止まる |
 | 6 | 起動の前後の `%APPDATA%\<実行ファイル名>\EBWebView`（Windows のみ） | **起動で作られも更新もされず、`%TEMP%\MarkView\webview2` がある**——WebView2 のユーザデータ領域が `%TEMP%` 配下へ寄っている（AR-004, NFR-033）。**存在の有無ではなく起動の前後の変化を見る**（開発機には修正前の残骸があることがある。前からあって触られていなければ合格。4.104.0 で実装の判定に合わせた） |
 | 7 | `MarkView diagrams/multi.puml` | プロセスが起動し、5 秒後も生存している（図のファイルを読み込む経路。FR-025。4.80.0。利用者の判断） |
 | 8 | `MarkView images/alpha.png` | 同上（画像ファイルを読み込む経路。FR-027。4.80.0） |
+| 9 | `MarkView diagrams/bus.wavedrom` | 同上（WaveDrom ファイルを読み込む経路。FR-151。4.133.0） |
 
 > [!IMPORTANT]
-> ケース 7・8 は、**図と画像のファイルを読み込む経路を、手動テストが走らないことのある LA（arm64。実機を入手できたときだけ E2E-334 を行う。E2E-010）も含めて配布物で通す**（E2E-334 は `testdata/showcase.md` しか開かない）。見るのは起動して落ちないことだけで、描けたかどうかは手動テスト（G19）が見る。
+> ケース 7・8・9 は、**図と画像のファイルを読み込む経路を、手動テストが走らないことのある LA（arm64。実機を入手できたときだけ E2E-334 を行う。E2E-010）も含めて配布物で通す**（E2E-334 は `testdata/showcase.md` しか開かない）。見るのは起動して落ちないことだけで、描けたかどうかは手動テスト（G19 と、WaveDrom は G23）が見る。**道具は、渡すファイルが検証用データにあることを先に確かめ、無ければ NG とする**（無いパスを渡しても MarkView は起動して生存する。E2E-105 のケース 1。4.134.0）。**開けないファイルとして扱う実装でも、この 3 つは通る**——種類の判定は UT-105 が見る。
 >
 > ケース 6 は、**`WebviewUserDataPath` の指定漏れ（IMP-193）を機械的に検出する唯一の手段**である。指定を落としても画面上は何も壊れず、`%APPDATA%` に数十 MB が書かれるだけなので、人が見て気づくことはまずない。
 >
@@ -503,9 +549,14 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 | 8 | **本文の id**（`smoke.md`） | **本文（`#markdown`）の中の `id` が AR-053 の表のとおりである。** 図の SVG の外では `user-content-` で始まるか、図の器の `plantuml-svg-N` である。**図の SVG の中では、XHTML 名前空間の要素（Mermaid のラベルに書いた HTML）の `id` が `user-content-` で始まる**（SVG 名前空間の要素の `id` は処理系が作るもの——`mermaid-svg-N`、シーケンス図の `actor0` など——として判定しない）。**`Status` の見出しの文字が PlantUML の描画の後も変わらない**（AR-053, BUG-011。判定は UT-813）|
 | 9 | **表の並べ替えの比較** | 本番の `tablesort.js` の `parseNumber` / `compareCells` が、UT-814 の表どおりの値を返す（FR-130）。**ファイルツリーの名前の例（UT-302 の表）も、Go と同じ順に比べる**（FR-038, BR-054。4.118.0。判定は UT-814 のケース 19・20）|
 | 10 | **目印の照合**（`smoke.md`） | 本番の `refs.js` の `isOwnRef` が鍵の合う GFM の要素と図のブロックでだけ真になり、並べ替えのボタンが 2 行以上ある GFM の表にだけ付き、`ownLinkTarget` が GFM のリンクにだけ文字列を返し、`ownSource` が鍵の合う図のブロックにだけ原文を返す。**生 HTML の偽の目印（偽装した図のブロックと、`data-source` を偽装したコードブロックを含む）は対象にならない**。**v1.2.0 のフェンス付きのコードブロック（`code`）と修飾できるブロック（`text`）も含める**。**行番号の目印は鍵の合うものだけが `lineOf` で行を返し、Front Matter の器は鍵の合うものだけを `ownFrontMatter` が返す**（4.118.0。利用者の判断。FR-028, FR-029, FR-060, FR-063, FR-130, FR-141, FR-142, FR-145, FR-146, MD-084, NFR-030, BUG-014。判定は UT-815）|
-| 11 | **Mermaid の図の見た目**（`smoke.md`） | 描けた図の `data-look` がすべて IMP-231 の値（`classic`）であり、計算値の `filter` を持つ要素（影）が無い。**`data-look` を持つ図が 1 つも無ければ失敗**（MD-080, DSP-270, [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)。判定は UT-816）。**見ているのは同梱資産が `look` の指定に従うかであり、GitHub と同じかではない**（それは E2E-234 の確認内容 7）|
+| 11 | **Mermaid の図の見た目**（`smoke.md`。**既定の表示と `GitHub view` の両方**。4.131.0） | 描けた図の `data-look` が、**既定の表示ではすべて `classic` で、計算値の `filter` を持つ要素（影）が無い。`GitHub view` ではすべて `neo` で、影のある要素がある**（IMP-231, DSP-024）。**`data-look` を持つ図が 1 つも無ければ失敗**（MD-080, DSP-270, [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)・[BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md)。判定は UT-816）。**見ているのは同梱資産が `look` の指定に従うかであり、GitHub と同じかではない**（それは E2E-234 の `GitHub view` での見比べ） |
 | 12 | **見える文字の照合**（`smoke.md`） | 修飾できるブロックのすべてについて、本番の `visible.js` が数える見えている文字と、Go 側が構文木から組み立てる見えている文字が 1 文字も違わない。**照合したブロックが `text` と `cell` の種類ごとに 0 件なら失敗**（FR-146, FR-147, BR-054。判定は UT-817）。**WebKitGTK との差は見えない**（E2E-404 の手順 16 が L1 で見る。NFR-061）|
-| 13 | **実行時間** | **2 部（assets / limits）のそれぞれ**が 60 秒以内に終わる（無限ループ・ハングの検出。BR-054。4.104.0 で BR-054 の表から書き写した） |
+| 13 | **実行時間** | **部（いまは assets / limits の 2 部）のそれぞれ**が 60 秒以内に終わる（無限ループ・ハングの検出。BR-054。4.104.0 で BR-054 の表から書き写した） |
+| 14 | **WaveDrom**（`smoke.md`。Light と Dark。4.131.0） | `signal` / `reg` / `assign` の 3 種類が、大きさを持つ `<img>`（`data:` URL）として出る。**式で書いた原文が実行されず、理由の表示になる**（MD-089）。上限を超える原文が理由の表示になり、大きさの見積もりが決めた入力で正しく答える。Dark の `signal` で、決めた色が使われ、標準の明るいマスの色と矢印のもとの色が残らない。SVG が本文に直に入らない（判定は UT-825） |
+| 15 | **`GitHub view`**（`smoke.md`。4.131.0） | PlantUML と WaveDrom のブロックが原文のままで、資産を読み込まない。数式は MathML の側が見える。**切って戻すと図が見える**（FR-072, IMP-269。判定は UT-826） |
+| 16 | **PlantUML の処理系の動き**（4.130.0） | 決めた例（構文エラー 2 つ・`@enduml` の無いシーケンス図・`@startsalt` のモック・`ditaa`・アイコンの書き方（`<&key>`）を使った図・絵文字の書き方（`<:smile:>`）を使った図）が、仕様と文書が当てにしているとおりになる（`salt` は図になる。4.133.0。アイコンと絵文字は図にならない。4.134.0）。**違っていたら、期待と一緒に仕様・文書・検証用データを直す**（BR-054。[BUG-051](../bugs/2026-12-13-bug-051-plantuml-missing-end-rendered.md)・[BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md)。判定は UT-827） |
+| 17 | **画面の枠からのはみ出し**（4.130.0） | 図と数式を描き終えた後、ページの高さと幅が画面を超えない（[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)。判定は UT-828） |
+| 18 | **見出しの多い文書の速さ**（4.130.0） | 見出し 1,000 個の文書で、アウトラインの組み立て・監視の登録・末尾での現在位置の判定が、合わせて 1 秒以内に終わる（AR-051, [BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md)。判定は UT-829） |
 
 > [!IMPORTANT]
 > **本テストは Chromium 系ブラウザでしか走らない**（BR-054 が候補をそう定めている。Windows は WebView2 と
@@ -520,7 +571,7 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 >
 > **部品の寸法（BUG-009）と `index.html` の構造は、いまも対象ではない。**前者は画像比較が要り（40.3 で禁止）、後者は `scripts/domids` が別に受け持つ。
 >
-> **8〜12 もクリックやキー入力をしない**（E2E-020）。本番のモジュールの関数を呼び、返った値を Go で判定するだけである。**ボタンを押したときの並べ替えや、編集モードでのクリック・編集欄・修飾の操作は手動テスト（G16, G18, G20）だけが見る。** **コピーボタンを押したときに何がコピーされるかは E2E-328 だけが見る**（偽装した図が描かれないことは、本番の `lazy.js` で描かせる描画スモークも見る。BR-054, UT-815）。
+> **8〜12 と 14〜18 もクリックやキー入力をしない**（E2E-020）。本番のモジュールの関数を呼び、返った値を Go で判定するだけである。**ボタンを押したときの並べ替えや、編集モードでのクリック・編集欄・修飾の操作、`GitHub view` のボタンとキー（4.133.0）は手動テスト（G16, G18, G20, G24）だけが見る。** **コピーボタンを押したときに何がコピーされるかは E2E-328 だけが見る**（偽装した図が描かれないことは、本番の `lazy.js` で描かせる描画スモークも見る。BR-054, UT-815）。
 
 ## 40.5 要求と E2E テストの対応
 
@@ -534,112 +585,112 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 
 | 要求 | E2E ケース | 備考 |
 | --- | --- | --- |
-| FR-010 | E2E-221, E2E-222, E2E-394, E2E-403 |  |
-| FR-011 | E2E-223, E2E-224, E2E-225, E2E-373, E2E-394, E2E-403 |  |
-| FR-012 | E2E-102, E2E-103, E2E-104, E2E-105, E2E-213, E2E-214, E2E-321, E2E-394 |  |
+| FR-010 | E2E-221, E2E-222, E2E-394, E2E-403, E2E-324, E2E-432 | フォルダが無い・リンクのフォルダでもダイアログが出ること（[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）は E2E-324 の確認内容 5 と E2E-221 の確認内容 8（4.133.0）。**ダイアログを出せなかったときの知らせ（`dialog-failed`）は手で作れず、見ない**（コードを読んで確かめる。4.134.0） |
+| FR-011 | E2E-223, E2E-224, E2E-225, E2E-373, E2E-394, E2E-403, E2E-432 |  |
+| FR-012 | E2E-102, E2E-103, E2E-104, E2E-105, E2E-213, E2E-214, E2E-321, E2E-394, E2E-322, E2E-326 | 読む権限の無いファイルは E2E-326（4.134.0）、大きなファイルを渡した起動は E2E-322 の手順 14（4.134.0） |
 | FR-013 | E2E-104, E2E-211, E2E-212, E2E-214 |  |
-| FR-014 | E2E-226, E2E-236, E2E-322, E2E-324, E2E-342, E2E-354, E2E-362, E2E-381, E2E-383, E2E-384, E2E-385, E2E-386, E2E-388, E2E-391, E2E-394, E2E-403, E2E-425, E2E-249 |  |
+| FR-014 | E2E-226, E2E-236, E2E-322, E2E-324, E2E-342, E2E-354, E2E-362, E2E-381, E2E-383, E2E-384, E2E-385, E2E-386, E2E-388, E2E-391, E2E-394, E2E-403, E2E-425, E2E-249, E2E-234, E2E-432 |  |
 | FR-015 | E2E-236, E2E-244, E2E-274, E2E-322, E2E-345, E2E-362, E2E-393, E2E-403 | 状態画面の間は画面の対象を読み直す（E2E-322。BUG-012） |
-| FR-016 | E2E-322, E2E-395, E2E-423 | 状態画面の間のステータス領域のパスと、前の文書の監視（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）は E2E-322 の確認内容 4・5 |
+| FR-016 | E2E-322, E2E-395, E2E-423 | 状態画面の間のステータス領域のパスと、前の文書の監視（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）は E2E-322 の確認内容 4・5。確認画面を挟んでも求めた位置へ移ることは E2E-322 の確認内容 14〜17（4.133.0。確認画面で再読み込みしたときの 17 は 4.134.0）。**確認画面の間にほかの操作に失敗したときに位置を保つことは、見ない**（コードを読んで確かめる。4.134.0） |
 | FR-020 | E2E-231 |  |
 | FR-021 | E2E-237, E2E-323, E2E-385, E2E-402, E2E-403 |  |
 | FR-022 | E2E-236, E2E-395 | 書き換えた埋め込み画像が `F5` で新しくなること（[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）は E2E-236 の確認内容 10。WebView が画像を使い回すことは手動でしか見えない。大きさを持たない SVG が本文の幅いっぱいに出ること（[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）は E2E-236 の確認内容 13（描画スモークは画像を包まないため見えない） |
 | FR-023 | E2E-234, E2E-328, E2E-392 |  |
-| FR-024 | E2E-239, E2E-240, E2E-328, E2E-334, E2E-391, E2E-422 |  |
+| FR-024 | E2E-239, E2E-240, E2E-328, E2E-334, E2E-391, E2E-422, E2E-441 |  |
 | FR-025 | E2E-104, E2E-241, E2E-264, E2E-391, E2E-402, E2E-412 | 図ごとの切り分けと見出しは E2E-391 の確認内容 1・2（切り分けずに渡すと 2 つ目以降の図が黙って消える） |
-| FR-026 | E2E-392, E2E-402, E2E-412 |  |
-| FR-027 | E2E-104, E2E-264, E2E-273, E2E-341, E2E-381, E2E-393, E2E-394, E2E-395 | 固有の大きさを持たない SVG は E2E-393 の確認内容 8（W1 / L1）。画素数の多い画像は E2E-395 |
-| FR-028 | E2E-274, E2E-311, E2E-314, E2E-315, E2E-411, E2E-412, E2E-266, E2E-313 | 番号とファイルの行の一致は、外部エディタの行番号と見比べる（E2E-412）。**W1 / L1 の両方**（NFR-061）。性能は E2E-412 の確認内容 8（W1。1 MB の文書）・9（L1）。Go の目印は UT-230。空行で分かれた生 HTML の表で番号が 1 つだけ出ることは E2E-412 の確認内容 2（4.119.0） |
-| FR-029 | E2E-274, E2E-311, E2E-314, E2E-413, E2E-414, E2E-231, E2E-266, E2E-313, E2E-412 | 表の形と値は GitHub と見比べる（E2E-413。TOML と別名の合成の差は受け入れた。MD-002）。読めないときと区切りの規則（[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）は E2E-414（4.119.0） |
-| FR-030 | E2E-213, E2E-221, E2E-224, E2E-242, E2E-247, E2E-394 |  |
-| FR-031 | E2E-241, E2E-248, E2E-394, E2E-249 |  |
-| FR-032 | E2E-243, E2E-249 |  |
+| FR-026 | E2E-392, E2E-402, E2E-412, E2E-441 |  |
+| FR-027 | E2E-104, E2E-264, E2E-273, E2E-341, E2E-381, E2E-393, E2E-394, E2E-395, E2E-441 | 固有の大きさを持たない SVG は E2E-393 の確認内容 8（W1 / L1）。画素数の多い画像は E2E-395 |
+| FR-028 | E2E-274, E2E-311, E2E-314, E2E-315, E2E-411, E2E-412, E2E-266, E2E-313, E2E-273, E2E-441 | 番号とファイルの行の一致は、外部エディタの行番号と見比べる（E2E-412）。**W1 / L1 の両方**（NFR-061）。性能は E2E-412 の確認内容 8（W1。1 MB の文書）・9（L1）。Go の目印は UT-230。空行で分かれた生 HTML の表で番号が 1 つだけ出ることは E2E-412 の確認内容 2（4.119.0） |
+| FR-029 | E2E-274, E2E-311, E2E-314, E2E-413, E2E-414, E2E-231, E2E-266, E2E-313, E2E-412, E2E-441, E2E-442 | 表の形と値は GitHub と見比べる（E2E-413。TOML と別名の合成の差は受け入れた。MD-002）。読めないときと区切りの規則（[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）は E2E-414（4.119.0） |
+| FR-030 | E2E-213, E2E-221, E2E-224, E2E-242, E2E-247, E2E-394, E2E-250, E2E-432 |  |
+| FR-031 | E2E-241, E2E-248, E2E-394, E2E-249, E2E-432 |  |
+| FR-032 | E2E-243, E2E-249, E2E-250 |  |
 | FR-033 | E2E-242, E2E-247, E2E-403 |  |
-| FR-034 | E2E-241 |  |
+| FR-034 | E2E-241, E2E-253 |  |
 | FR-035 | E2E-244, E2E-247, E2E-248, E2E-249 |  |
-| FR-036 | E2E-247, E2E-248, E2E-313 | ツリーで選んだファイルをエディタで開くこと（画面の文書と取り違えない）は E2E-247 の確認内容 4。**フィルターの枚にフォーカスがあるまま右クリックの `Open` で開いたときのフォーカス**は E2E-248 の確認内容 16（4.110.0）。**絶対パスと相対パスのコピー**（相対パスの起点がツリールートであること・OS の区切り文字・末尾に区切り文字を付けないこと・ツリールートの名前の行に相対パスが無いこと）は確認内容 7〜10（4.103.0） |
+| FR-036 | E2E-247, E2E-248, E2E-313, E2E-250 | ツリーで選んだファイルをエディタで開くこと（画面の文書と取り違えない）は E2E-247 の確認内容 4。**フィルターの枚にフォーカスがあるまま右クリックの `Open` で開いたときのフォーカス**は E2E-248 の確認内容 16（4.110.0）。**絶対パスと相対パスのコピー**（相対パスの起点がツリールートであること・OS の区切り文字・末尾に区切り文字を付けないこと・ツリールートの名前の行に相対パスが無いこと）は確認内容 7〜10（4.103.0） |
 | FR-037 | E2E-241, E2E-248, E2E-311, E2E-313, E2E-314, E2E-315, E2E-327, E2E-394, E2E-249 | 保存は E2E-311、v1.1.0 までの設定ファイルは E2E-314、多重起動は E2E-315。開く操作に効かないことは E2E-394 |
 | FR-038 | E2E-249, E2E-311, E2E-313, E2E-314, E2E-315, E2E-241 | 並びは `scripts/gentestdata` が作る日時で見る（E2E-249。`testdata/e2e/generated/sort/`）。項目のツールチップの 2 行は W1 / L1。設定は E2E-311 / E2E-313 / E2E-314 / E2E-315（4.119.0） |
-| FR-039 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| FR-040 | E2E-251, E2E-391, E2E-392, E2E-393 |  |
+| FR-039 | E2E-250, E2E-274 | ボタン・`Alt+↑`・開いたままの項目・強調・根・読めない親は E2E-250（W1 / L1）。右クリックの `Set parent as tree root` も同じ処理であり、E2E-247 の手順 17 が見る（4.133.0）。元のツリールートが一覧に出ないときは E2E-250 の確認内容 28・29（4.134.0） |
+| FR-040 | E2E-251, E2E-391, E2E-392, E2E-393, E2E-214, E2E-322, E2E-432 |  |
 | FR-041 | E2E-252, E2E-327, E2E-391 |  |
-| FR-042 | E2E-253 |  |
+| FR-042 | E2E-253 | 一気のスクロール（[BUG-061](../bugs/2026-12-13-bug-061-outline-highlight-stuck.md)）は E2E-253 の確認内容 8・11（4.133.0） |
 | FR-043 | E2E-251 |  |
-| FR-050 | E2E-234, E2E-261, E2E-263, E2E-264, E2E-327, E2E-384, E2E-392, E2E-394, E2E-401, E2E-403 | 図の中のリンクは E2E-234（BUG-015）。中ボタンでは何もしないことは E2E-264 の確認内容 5（BUG-016）。既定のアプリケーションで開けなかったときの表示（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)）は E2E-264 の確認内容 4（L1 だけで作れる。4.79.0 で開けないファイル `notes.txt` へのリンクに改めた） |
+| FR-050 | E2E-234, E2E-261, E2E-263, E2E-264, E2E-327, E2E-384, E2E-392, E2E-394, E2E-401, E2E-403, E2E-322, E2E-432 | 図の中のリンクは E2E-234（BUG-015）。中ボタンでは何もしないことは E2E-264 の確認内容 5（BUG-016）。既定のアプリケーションで開けなかったときの表示（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)）は E2E-264 の確認内容 4（L1 だけで作れる。4.79.0 で開けないファイル `notes.txt` へのリンクに改めた） |
 | FR-051 | E2E-262, E2E-264, E2E-266, E2E-322, E2E-345, E2E-381, E2E-394, E2E-395, E2E-403 | ボタンとサイドボタンは E2E-266。開けなかった項目を取り除くこと（[BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md)）は E2E-262、状態画面を積むこと（[BUG-024](../bugs/2026-11-08-bug-024-state-screen-not-in-history.md)）は E2E-322 |
-| FR-052 | E2E-247, E2E-248, E2E-265, E2E-394 |  |
+| FR-052 | E2E-247, E2E-248, E2E-265, E2E-394, E2E-224, E2E-250 | ツリールートを変えた後の強調とパス（[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）は E2E-224・E2E-247・E2E-250 で、別々の番号で見る（4.133.0） |
 | FR-053 | E2E-264, E2E-394 | 画像へのリンクを MarkView で開くこと（4.73.0。4.72.0 までは既定の画像ビューアだった）は E2E-264 の確認内容 2 |
-| FR-060 | E2E-291, E2E-292, E2E-328, E2E-391, E2E-392, E2E-413 |  |
+| FR-060 | E2E-291, E2E-292, E2E-328, E2E-391, E2E-392, E2E-413, E2E-432 |  |
 | FR-061 | E2E-240, E2E-291, E2E-328, E2E-391, E2E-392 | 描けなかった PlantUML のブロックのコピーが元のソースであることは E2E-240 の確認内容 6（4.105.0） |
-| FR-062 | E2E-293, E2E-371, E2E-411 |  |
+| FR-062 | E2E-293, E2E-371, E2E-411, E2E-274, E2E-341, E2E-353, E2E-373 | `Ctrl+A` の範囲（[BUG-065](../bugs/2026-12-13-bug-065-select-all-key-whole-page.md)）は、本文が E2E-371、ツリーにフォーカスがあるときが E2E-274、ライセンス欄が E2E-373、何も選ばない所が E2E-341 と E2E-353（4.133.0） |
 | FR-063 | E2E-247, E2E-327, E2E-353, E2E-371, E2E-372, E2E-373, E2E-384, E2E-388, E2E-401, E2E-404, E2E-405 | `Copy` が `Ctrl+C` と同じ書式で入ることは E2E-371 を W1 / L1 で見る |
-| FR-070 | E2E-281, E2E-311, E2E-315, E2E-391, E2E-392, E2E-405, E2E-412, E2E-425 | 選んだテーマが、テーマ以外の設定の変更（E2E-311）と、テーマに触れていないウィンドウの終了（E2E-315）で消えないこと（BUG-031。4.97.0） |
+| FR-070 | E2E-281, E2E-311, E2E-315, E2E-391, E2E-392, E2E-405, E2E-412, E2E-425, E2E-431, E2E-441 | 選んだテーマが、テーマ以外の設定の変更（E2E-311）と、テーマに触れていないウィンドウの終了（E2E-315）で消えないこと（BUG-031。4.97.0） |
 | FR-071 | E2E-282 |  |
-| FR-072 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| FR-080 | E2E-271, E2E-272, E2E-327, E2E-361, E2E-373, E2E-388, E2E-391, E2E-393, E2E-411, E2E-413, E2E-274 | **検索の `Enter` を入力欄と本文ペインに限ること**は E2E-271 の確認内容 20、Front Matter を探すこと・行番号を探さないことは E2E-413 の確認内容 1・2 と E2E-411 の確認内容 5（4.119.0）。 |
-| FR-081 | E2E-273, E2E-352, E2E-353, E2E-412 |  |
-| FR-090 | E2E-327, E2E-341, E2E-342, E2E-345, E2E-391, E2E-393, E2E-395 |  |
+| FR-072 | E2E-231, E2E-232, E2E-233, E2E-234, E2E-235, E2E-266, E2E-274, E2E-283, E2E-311, E2E-313, E2E-314, E2E-315, E2E-432, E2E-441, E2E-442 | 切り替えと変わるものは E2E-441、入れている間の操作と保つものは E2E-442。**GitHub と同じ見た目かは E2E-231〜E2E-235**（W1 / L1）。設定は E2E-311 / E2E-313〜E2E-315。**1 MB の文書での時間は E2E-441 の確認内容 25**（4.133.0） |
+| FR-080 | E2E-271, E2E-272, E2E-327, E2E-361, E2E-373, E2E-388, E2E-391, E2E-393, E2E-411, E2E-413, E2E-274, E2E-442 | **検索の `Enter` を入力欄と本文ペインに限ること**は E2E-271 の確認内容 20、Front Matter を探すこと・行番号を探さないことは E2E-413 の確認内容 1・2 と E2E-411 の確認内容 5（4.119.0）。 |
+| FR-081 | E2E-273, E2E-352, E2E-353, E2E-412, E2E-441 | 読んでいた所が動かないことは E2E-273 の確認内容 10〜13（4.133.0） |
+| FR-090 | E2E-327, E2E-341, E2E-342, E2E-345, E2E-391, E2E-393, E2E-395, E2E-432 |  |
 | FR-091 | E2E-247, E2E-341, E2E-342, E2E-343 |  |
 | FR-100 | E2E-301 |  |
 | FR-101 | E2E-302 |  |
-| FR-110 | E2E-221, E2E-225, E2E-240, E2E-247, E2E-262, E2E-264, E2E-321, E2E-324, E2E-326, E2E-327, E2E-344, E2E-354, E2E-386, E2E-391, E2E-392, E2E-394, E2E-402, E2E-403, E2E-404, E2E-405, E2E-424 |  |
+| FR-110 | E2E-221, E2E-225, E2E-240, E2E-247, E2E-262, E2E-264, E2E-321, E2E-324, E2E-326, E2E-327, E2E-344, E2E-354, E2E-386, E2E-391, E2E-392, E2E-394, E2E-402, E2E-403, E2E-404, E2E-405, E2E-424, E2E-250, E2E-431 |  |
 | FR-111 | E2E-105, E2E-323, E2E-395 |  |
-| FR-120 | E2E-328, E2E-351, E2E-391, E2E-392, E2E-393, E2E-422, E2E-421 |  |
-| FR-121 | E2E-283, E2E-352, E2E-388, E2E-391, E2E-393 |  |
-| FR-122 | E2E-234, E2E-239, E2E-248, E2E-327, E2E-353, E2E-354, E2E-391, E2E-392, E2E-393, E2E-401, E2E-412, E2E-425 | SVG の輪郭がぼやけないことは E2E-353 を W1 / L1 で目で見る（NFR-061）。上限のすぐ下の巨大な PlantUML の図（高さ 8〜9 万 px）を拡大画面で開けることは E2E-239 の確認内容 10（W1 / L1。4.105.0） |
-| FR-123 | E2E-311, E2E-313, E2E-314, E2E-351, E2E-421, E2E-422, E2E-423, E2E-424, E2E-425, E2E-328, E2E-353 | 保存した PNG は、MarkView で画像ファイルとして開いて大きさと透明を確かめる（G22）。**上限の値を測って変えたら、E2E-423 の確認内容と `testdata/e2e/generated/edit/png-large.md` を直す**（IMP-185）。同じ文書の再描画で状態画面へ移ったときの取りやめは手で作れず、見ない（E2E-423 の IMPORTANT。4.119.0） |
-| FR-130 | E2E-283, E2E-361, E2E-362, E2E-384, E2E-388, E2E-403, E2E-411, E2E-412, E2E-413 | 降順で空のセルを末尾に置くことは E2E-361 だけが見る（比較の関数は描画スモーク。UT-814） |
-| FR-140 | E2E-247, E2E-266, E2E-274, E2E-283, E2E-313, E2E-324, E2E-342, E2E-345, E2E-381, E2E-384, E2E-387, E2E-388, E2E-393, E2E-395, E2E-401, E2E-403, E2E-411, E2E-413, E2E-425 |  |
-| FR-141 | E2E-382, E2E-383, E2E-385, E2E-403 | 続けてクリックしても戻されないこと（E2E-383 の確認内容 5）は、書き込みの直後の鍵の引き継ぎ（`desktop`）を見る唯一の手段 |
-| FR-142 | E2E-382, E2E-384, E2E-385, E2E-386, E2E-403, E2E-413 | 脚注の中の表（[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）は E2E-384 の確認内容 20。フォーカスが外れても開いたままであること（4.73.0）は E2E-384 の確認内容 4 |
-| FR-143 | E2E-383, E2E-385, E2E-386, E2E-402, E2E-404, E2E-405 | **1 バイトも変えないこと**はバイト単位の比較で見る（E2E-385）。**外部で変更された後に書き込まないこと**は E2E-386 |
-| FR-144 | E2E-313, E2E-386, E2E-387, E2E-401, E2E-402, E2E-403, E2E-404, E2E-405 |  |
-| FR-145 | E2E-328, E2E-382, E2E-386, E2E-401, E2E-402, E2E-403, E2E-413, E2E-425 | `Tab` / `Shift+Tab` / `Ctrl+Enter` を WebView が横取りしないことは E2E-401 の確認内容 4・5 を W1 / L1 で見る |
-| FR-146 | E2E-328, E2E-403, E2E-404, E2E-405 | 見える文字の数え方が WebKitGTK でも Go 側と一致することは E2E-404 の確認内容 16 だけが見る（描画スモークは Chromium だけ。BR-054） |
-| FR-147 | E2E-231, E2E-281, E2E-327, E2E-328, E2E-405, E2E-425 | Dark で Dark の色に描くことは E2E-405 の確認内容 9 と E2E-281（W1 / L1）。GitHub で色が付かないこと（1.3.3）は E2E-231 の確認内容 17 |
-| FR-150 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| FR-151 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
+| FR-120 | E2E-328, E2E-351, E2E-391, E2E-392, E2E-393, E2E-422, E2E-421, E2E-433 |  |
+| FR-121 | E2E-283, E2E-352, E2E-388, E2E-391, E2E-393, E2E-433, E2E-442 |  |
+| FR-122 | E2E-234, E2E-239, E2E-248, E2E-327, E2E-353, E2E-354, E2E-391, E2E-392, E2E-393, E2E-401, E2E-412, E2E-425, E2E-433 | SVG の輪郭がぼやけないことは E2E-353 を W1 / L1 で目で見る（NFR-061）。上限のすぐ下の巨大な PlantUML の図（高さ 8〜9 万 px）を拡大画面で開けることは E2E-239 の確認内容 10（W1 / L1。4.105.0） |
+| FR-123 | E2E-311, E2E-313, E2E-314, E2E-351, E2E-421, E2E-422, E2E-423, E2E-424, E2E-425, E2E-328, E2E-353, E2E-433, E2E-442 | 保存した PNG は、MarkView で画像ファイルとして開いて大きさと透明を確かめる（G22）。**上限の値を測って変えたら、E2E-423 の確認内容と `testdata/e2e/generated/edit/png-large.md` を直す**（IMP-185）。同じ文書の再描画で状態画面へ移ったときの取りやめは手で作れず、見ない（E2E-423 の IMPORTANT。4.119.0）。リンクのフォルダの文書で保存ダイアログが出ること（BUG-067）は E2E-424 の確認内容 8（4.134.0） |
+| FR-130 | E2E-283, E2E-361, E2E-362, E2E-384, E2E-388, E2E-403, E2E-411, E2E-412, E2E-413, E2E-231, E2E-441, E2E-442 | 降順で空のセルを末尾に置くことは E2E-361 だけが見る（比較の関数は描画スモーク。UT-814） |
+| FR-140 | E2E-247, E2E-266, E2E-274, E2E-283, E2E-313, E2E-324, E2E-342, E2E-345, E2E-381, E2E-384, E2E-387, E2E-388, E2E-393, E2E-395, E2E-401, E2E-403, E2E-411, E2E-413, E2E-425, E2E-250, E2E-442 |  |
+| FR-141 | E2E-382, E2E-383, E2E-385, E2E-403, E2E-442 | 続けてクリックしても戻されないこと（E2E-383 の確認内容 5）は、書き込みの直後の鍵の引き継ぎ（`desktop`）を見る唯一の手段 |
+| FR-142 | E2E-382, E2E-384, E2E-385, E2E-386, E2E-403, E2E-413, E2E-442 | 脚注の中の表（[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）は E2E-384 の確認内容 20。フォーカスが外れても開いたままであること（4.73.0）は E2E-384 の確認内容 4 |
+| FR-143 | E2E-383, E2E-385, E2E-386, E2E-402, E2E-404, E2E-405, E2E-433 | **1 バイトも変えないこと**はバイト単位の比較で見る（E2E-385）。**外部で変更された後に書き込まないこと**は E2E-386 |
+| FR-144 | E2E-313, E2E-386, E2E-387, E2E-401, E2E-402, E2E-403, E2E-404, E2E-405, E2E-274, E2E-433 | 3 つの入力欄の `Ctrl+Z`（[BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md)）は E2E-387 の確認内容 4・9・10・12 と E2E-274 の確認内容 8・9・16（L1 で必ず見る。4.133.0） |
+| FR-145 | E2E-328, E2E-382, E2E-386, E2E-401, E2E-402, E2E-403, E2E-413, E2E-425, E2E-387, E2E-433, E2E-442 | `Tab` / `Shift+Tab` / `Ctrl+Enter` を WebView が横取りしないことは E2E-401 の確認内容 4・5 を W1 / L1 で見る |
+| FR-146 | E2E-328, E2E-403, E2E-404, E2E-405, E2E-442 | 見える文字の数え方が WebKitGTK でも Go 側と一致することは E2E-404 の確認内容 16 だけが見る（描画スモークは Chromium だけ。BR-054） |
+| FR-147 | E2E-231, E2E-281, E2E-327, E2E-328, E2E-405, E2E-425, E2E-441, E2E-442 | Dark で Dark の色に描くことは E2E-405 の確認内容 9 と E2E-281（W1 / L1）。GitHub で色が付かないこと（1.3.3）は E2E-231 の確認内容 17 |
+| FR-150 | E2E-281, E2E-292, E2E-325, E2E-328, E2E-412, E2E-431, E2E-433, E2E-441 | 描けること・描けない理由の 3 つ（読めない・種類が分からない・大きすぎる）・**原文が実行されないこと**は E2E-431、原寸表示・拡大画面・PNG 保存・書き換えは E2E-433、コピーは E2E-292（4.133.0）。**4 つ目の理由（描く途中の失敗・資産を読み込めない）は手で作れず、見ない**（4.134.0） |
+| FR-151 | E2E-104, E2E-241, E2E-248, E2E-412, E2E-432, E2E-433 | E2E-432。起動して落ちないことは E2E-104 のケース 9、ツリーは E2E-241、書き換えは E2E-433（4.133.0） |
 | UI-010 | E2E-241 |  |
-| UI-011 | E2E-312 |  |
+| UI-011 | E2E-312 | 小さな画面に収めることは手順 7〜9、Linux で「元に戻す」と縮めた大きさに戻ることは手順 10（4.134.0。[BUG-049](../bugs/2026-12-13-bug-049-window-size-mutter-auto-maximize.md)） |
 | UI-012 | — (VISUAL) | 高 DPI 環境が要る。入手できた環境で目視する |
-| UI-013 | E2E-211, E2E-213, E2E-214, E2E-264, E2E-393, E2E-394 |  |
-| UI-020 | E2E-221, E2E-241, E2E-266, E2E-341, E2E-381, E2E-404, E2E-405, E2E-411, E2E-413 |  |
-| UI-021 | E2E-241, E2E-262, E2E-266, E2E-341, E2E-345, E2E-381, E2E-393, E2E-395, E2E-404, E2E-405, E2E-411, E2E-413 |  |
+| UI-013 | E2E-211, E2E-213, E2E-214, E2E-264, E2E-393, E2E-394, E2E-432 |  |
+| UI-020 | E2E-221, E2E-241, E2E-266, E2E-341, E2E-381, E2E-404, E2E-405, E2E-411, E2E-413, E2E-441 |  |
+| UI-021 | E2E-241, E2E-262, E2E-266, E2E-341, E2E-345, E2E-381, E2E-393, E2E-395, E2E-404, E2E-405, E2E-411, E2E-413, E2E-441, E2E-442 | キーボードだけでの修飾は E2E-404 の確認内容 17・20・21 と E2E-405 の確認内容 11。**L1 では、途中でファイルツリー（E2E-404）と見出しのアンカー（E2E-405）を通っても選択が戻ること**を見る（4.134.0。利用者の判断） |
 | UI-022 | — (VISUAL) |  |
 | UI-023 | — (VISUAL) |  |
-| UI-024 | E2E-103, E2E-221, E2E-247, E2E-248, E2E-266, E2E-321, E2E-327, E2E-351, E2E-353, E2E-361, E2E-371, E2E-381, E2E-401, E2E-404, E2E-249, E2E-411, E2E-413, E2E-414, E2E-421 |  |
+| UI-024 | E2E-103, E2E-221, E2E-247, E2E-248, E2E-266, E2E-321, E2E-327, E2E-351, E2E-353, E2E-361, E2E-371, E2E-381, E2E-401, E2E-404, E2E-249, E2E-411, E2E-413, E2E-414, E2E-421, E2E-250, E2E-431, E2E-441 |  |
 | UI-025 | E2E-301, E2E-332 |  |
-| UI-026 | E2E-246, E2E-411 |  |
-| UI-027 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| UI-030 | E2E-241, E2E-245, E2E-248, E2E-327, E2E-249 |  |
-| UI-031 | E2E-242, E2E-247 |  |
-| UI-032 | E2E-247, E2E-248, E2E-425, E2E-249 | 枚にフォーカスがあるまま `Open` で開いたときは本文ペインへ（E2E-248 の確認内容 16。4.110.0） |
+| UI-026 | E2E-246, E2E-411, E2E-250 | 隠れるときのフォーカスは E2E-246 の確認内容 6（4.133.0） |
+| UI-027 | E2E-231, E2E-441, E2E-442 | ボタンの出し方・読んでいた所が動かないこと・本文のほかが変わらないことは E2E-441（4.133.0） |
+| UI-030 | E2E-241, E2E-245, E2E-248, E2E-327, E2E-249, E2E-247, E2E-250, E2E-432 |  |
+| UI-031 | E2E-242, E2E-247, E2E-250 |  |
+| UI-032 | E2E-247, E2E-248, E2E-425, E2E-249, E2E-250 | 枚にフォーカスがあるまま `Open` で開いたときは本文ペインへ（E2E-248 の確認内容 16。4.110.0） |
 | UI-033 | E2E-248, E2E-327, E2E-249, E2E-425 |  |
 | UI-034 | E2E-241, E2E-249, E2E-425, E2E-327 | 並べ替えの枚とボタンのツールチップは E2E-249、ツリーの見出しの行は E2E-241、他の枚との関係は E2E-425（4.119.0） |
-| UI-035 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| UI-040 | E2E-251 |  |
+| UI-035 | E2E-241, E2E-250 | E2E-250。見出しの行の並びは E2E-241（4.133.0） |
+| UI-040 | E2E-251, E2E-253 |  |
 | UI-041 | E2E-241 |  |
-| UI-050 | E2E-231, E2E-273, E2E-352 |  |
-| UI-051 | E2E-242, E2E-248, E2E-253, E2E-383, E2E-384, E2E-421, E2E-423, E2E-425, E2E-249 |  |
-| UI-052 | E2E-214, E2E-248, E2E-322, E2E-327, E2E-395, E2E-411 |  |
-| UI-053 | E2E-351, E2E-382, E2E-393, E2E-401, E2E-421 |  |
+| UI-050 | E2E-231, E2E-273, E2E-352, E2E-252 |  |
+| UI-051 | E2E-242, E2E-248, E2E-253, E2E-383, E2E-384, E2E-421, E2E-423, E2E-425, E2E-249, E2E-246, E2E-442 | ペインを隠す前のフォーカスは E2E-253 の確認内容 12 と E2E-246 の確認内容 6（4.133.0） |
+| UI-052 | E2E-214, E2E-248, E2E-322, E2E-327, E2E-395, E2E-411, E2E-442 |  |
+| UI-053 | E2E-351, E2E-382, E2E-393, E2E-401, E2E-421, E2E-433, E2E-441 |  |
 | UI-054 | E2E-361 |  |
-| UI-055 | E2E-327, E2E-381, E2E-382, E2E-384, E2E-401, E2E-403, E2E-425 |  |
+| UI-055 | E2E-327, E2E-381, E2E-382, E2E-384, E2E-401, E2E-403, E2E-425, E2E-442 |  |
 | UI-056 | E2E-411, E2E-412 | 列の位置と本文の両立（最小の幅を含む）は E2E-411、行の高さへのそろい方と置き直しは E2E-412（4.119.0） |
 | UI-057 | E2E-413, E2E-414 | 表と原文の見た目は E2E-413、読めないときの理由の文言は E2E-414（4.119.0） |
-| UI-058 | E2E-421, E2E-422, E2E-423, E2E-425, E2E-327 | 枚の中身・初めの値・フォーカスは E2E-421、作れない大きさと保存の途中は E2E-423、拡大画面から開いた枚と他の枚との関係は E2E-425（4.119.0） |
-| UI-060 | E2E-239, E2E-240, E2E-264, E2E-265, E2E-273, E2E-321, E2E-322, E2E-327, E2E-393, E2E-394, E2E-395, E2E-403, E2E-421, E2E-423, E2E-424 |  |
+| UI-058 | E2E-421, E2E-422, E2E-423, E2E-425, E2E-327, E2E-442 | 枚の中身・初めの値・フォーカスは E2E-421、作れない大きさと保存の途中は E2E-423、拡大画面から開いた枚と他の枚との関係は E2E-425（4.119.0） |
+| UI-060 | E2E-239, E2E-240, E2E-264, E2E-265, E2E-273, E2E-321, E2E-322, E2E-327, E2E-393, E2E-394, E2E-395, E2E-403, E2E-421, E2E-423, E2E-424, E2E-224, E2E-225, E2E-238, E2E-250, E2E-432, E2E-433 |  |
 | UI-070 | E2E-223, E2E-225, E2E-327 |  |
 | UI-080 | E2E-271 |  |
-| UI-085 | E2E-266, E2E-327, E2E-371, E2E-372, E2E-373, E2E-404, E2E-405, E2E-425 |  |
-| UI-100 | E2E-301, E2E-327, E2E-373, E2E-425 |  |
+| UI-085 | E2E-266, E2E-327, E2E-371, E2E-372, E2E-373, E2E-404, E2E-405, E2E-425, E2E-442 |  |
+| UI-100 | E2E-301, E2E-327, E2E-373, E2E-425, E2E-274, E2E-442 |  |
 | UI-101 | E2E-302, E2E-373 |  |
 | UI-102 | E2E-301 |  |
-| UI-103 | E2E-247, E2E-327, E2E-341, E2E-342, E2E-343, E2E-425 |  |
-| UI-104 | E2E-234, E2E-266, E2E-353, E2E-354, E2E-393, E2E-425 | 拡大画面の中の図のリンクは E2E-234 |
-| UI-090 | E2E-215, E2E-222, E2E-242, E2E-248, E2E-266, E2E-274, E2E-353, E2E-354, E2E-373, E2E-381, E2E-384, E2E-387, E2E-401, E2E-403, E2E-404, E2E-249, E2E-271, E2E-411, E2E-413, E2E-423, E2E-425 |  |
-| UI-105 | E2E-281, E2E-283, E2E-405, E2E-249, E2E-412, E2E-413, E2E-425 |  |
-| UI-110 | E2E-311, E2E-312, E2E-313, E2E-413, E2E-421, E2E-411 |  |
+| UI-103 | E2E-247, E2E-327, E2E-341, E2E-342, E2E-343, E2E-425, E2E-274 |  |
+| UI-104 | E2E-234, E2E-266, E2E-353, E2E-354, E2E-393, E2E-425, E2E-442 | 拡大画面の中の図のリンクは E2E-234 |
+| UI-090 | E2E-215, E2E-222, E2E-242, E2E-248, E2E-266, E2E-274, E2E-353, E2E-354, E2E-373, E2E-381, E2E-384, E2E-387, E2E-401, E2E-403, E2E-404, E2E-249, E2E-271, E2E-411, E2E-413, E2E-423, E2E-425, E2E-250, E2E-341, E2E-441, E2E-442 |  |
+| UI-105 | E2E-281, E2E-283, E2E-405, E2E-249, E2E-412, E2E-413, E2E-425, E2E-225, E2E-441 |  |
+| UI-110 | E2E-311, E2E-312, E2E-313, E2E-413, E2E-421, E2E-411, E2E-442 |  |
 | UI-111 | E2E-273, E2E-312, E2E-313, E2E-315, E2E-381, E2E-421 |  |
 | UI-112 | E2E-313, E2E-315 |  |
 | UI-113 | E2E-314 |  |
@@ -647,13 +698,13 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 | UI-115 | E2E-273, E2E-311, E2E-312, E2E-315, E2E-386 | 変えた項目だけを書くことは E2E-315 の確認内容 7（BUG-031。4.97.0） |
 | UI-116 | E2E-342, E2E-343, E2E-344 |  |
 | MD-001 | E2E-231 |  |
-| MD-002 | E2E-231, E2E-233, E2E-234, E2E-236, E2E-413 | E2E-234 は Mermaid の図の見た目だけを GitHub と見比べる（MD-080）。E2E-236 は生 HTML の `<p align="center">` の中の画像が GitHub と同じく中央に寄ることを見る（確認内容 14。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0） **E2E-413 は Front Matter の表を GitHub と見比べる**（TOML・別名の合成・時差の無い日時の差は受け入れた。4.119.0）。 |
-| MD-003 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
+| MD-002 | E2E-231, E2E-233, E2E-234, E2E-236, E2E-413, E2E-232 | E2E-234 は Mermaid の図の見た目だけを GitHub と見比べる（MD-080）。E2E-236 は生 HTML の `<p align="center">` の中の画像が GitHub と同じく中央に寄ることを見る（確認内容 14。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0） **E2E-413 は Front Matter の表を GitHub と見比べる**（TOML・別名の合成・時差の無い日時の差は受け入れた。4.119.0）。 |
+| MD-003 | E2E-231, E2E-232, E2E-233, E2E-234, E2E-235, E2E-413, E2E-441 | 1 つ目の表（既定の表示の決めた違い）は E2E-231 の確認内容 29〜32 と E2E-232〜E2E-234、2 つ目の表（受け入れた違い）は E2E-231 の確認内容 19 と E2E-413 の確認内容 12（4.133.0） |
 | MD-010 | E2E-237 |  |
 | MD-011 | E2E-231 |  |
 | MD-020 | E2E-231 |  |
 | MD-021 | E2E-263, E2E-327 |  |
-| MD-022 | E2E-231, E2E-383 |  |
+| MD-022 | E2E-231, E2E-383 | 読み取り専用の塗りが灰色であること（[BUG-046](../bugs/2026-12-13-bug-046-task-checkbox-disabled-color.md)）は E2E-231 の確認内容 18（W1 / L1）（4.133.0） |
 | MD-023 | E2E-231 |  |
 | MD-024 | E2E-231 |  |
 | MD-025 | E2E-231 |  |
@@ -669,20 +720,20 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 | MD-061 | — (INTERNAL) |  |
 | MD-070 | E2E-261, E2E-372 |  |
 | MD-071 | E2E-236, E2E-351 |  |
-| MD-072 | E2E-231, E2E-236, E2E-281, E2E-327, E2E-328, E2E-361, E2E-372, E2E-382, E2E-383, E2E-404, E2E-405 | 生 HTML の画像の相対パス（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)）と `align`（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)）は E2E-236 の確認内容 14（4.105.0） |
+| MD-072 | E2E-231, E2E-236, E2E-281, E2E-327, E2E-328, E2E-361, E2E-372, E2E-382, E2E-383, E2E-404, E2E-405 | 生 HTML の画像の相対パス（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)）と `align`（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)）は E2E-236 の確認内容 14（4.105.0）。表の属性と大文字の `align` は E2E-231 の確認内容 26・27・34・37（4.133.0。37 の画像は 4.134.0） |
 | MD-073 | E2E-231, E2E-385, E2E-412, E2E-413, E2E-414 |  |
-| MD-080 | E2E-234, E2E-422 | 影と枠のグラデーションの有無を GitHub と見比べる（確認内容 7。BUG-021） |
+| MD-080 | E2E-234, E2E-422, E2E-252 | `GitHub view` の影と枠のグラデーションの有無を GitHub と見比べるのは E2E-234 の確認内容 7（BUG-047）、既定の表示に影が無いことは確認内容 8（BUG-021）。ツールチップは確認内容 9〜11・13（BUG-059） |
 | MD-081 | E2E-234, E2E-392 | ウィンドウが遷移しないことは目で見る（BUG-015） |
 | MD-082 | — (INTERNAL) |  |
-| MD-083 | E2E-239, E2E-240, E2E-391, E2E-422 |  |
+| MD-083 | E2E-239, E2E-240, E2E-391, E2E-422 | `salt` が描けることは E2E-240 の確認内容 4・10。**アイコンと絵文字の書き方で図の全体が描けないことは、描画スモーク（UT-827）だけが見る**（4.134.0） |
 | MD-084 | E2E-240, E2E-328, E2E-391 |  |
 | MD-085 | E2E-239 |  |
 | MD-086 | E2E-391, E2E-402 |  |
 | MD-087 | E2E-392, E2E-402, E2E-413 |  |
-| MD-088 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| MD-089 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| MD-090 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
-| MD-091 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
+| MD-088 | E2E-431, E2E-433 | 3 種類の図・形の違い・大きさの上限は E2E-431。WaveDrom の版が変わっても描けることは描画スモーク（UT-825）（4.133.0） |
+| MD-089 | E2E-328, E2E-431 | **原文が実行されないこと**は E2E-431 の確認内容 8 と描画スモーク（UT-825 のケース 4）。生 HTML で偽装したブロックは E2E-328（4.133.0） |
+| MD-090 | — (INTERNAL) | フラグは UT-212・UT-232、`GitHub view` の間に資産を読まないことは描画スモーク（E2E-109 の 15。UT-826）（4.133.0） |
+| MD-091 | E2E-432, E2E-433 | E2E-432 の確認内容 1・3・6〜8、書き換えは E2E-433 の確認内容 15〜17（4.133.0） |
 | AR-001 | — (DESIGN) |  |
 | AR-002 | — (DESIGN) |  |
 | AR-003 | E2E-106, E2E-333 |  |
@@ -726,24 +777,24 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 | BR-052 | — (BUILD) |  |
 | BR-053 | — (BUILD) |  |
 | BR-054 | E2E-109, E2E-404 |  |
-| BR-055 | TBD | 4.131.0 で足した要求。テストの仕様を書く段階で決める（[90.6.5](90-traceability.md)） |
+| BR-055 | — (BUILD) | rc を打つ前に人が動かす道具（E2E-205 の手順 1）。違いの振り分けは UT-831（4.133.0） |
 | BR-060 | E2E-107 |  |
 | BR-070 | — (ABSENCE) |  |
 | BR-071 | — (ABSENCE) |  |
 | BR-080 | E2E-102 |  |
 | NFR-010 | — (PERF) |  |
 | NFR-011 | E2E-381, E2E-412 | 目標値は 7.1 の測定条件で計測する（PERF）。**1 MB の文書の時間は、編集モードを始めたときの目印付きの描き直しを E2E-381 の確認内容 16 で、行番号を出したままの表示を E2E-412 の確認内容 8 で見る**（4.79.0。90.6.5。E2E-412 は 4.119.0） |
-| NFR-012 | E2E-383, E2E-384, E2E-401, E2E-404, E2E-249, E2E-412, E2E-423 |  |
+| NFR-012 | E2E-383, E2E-384, E2E-401, E2E-404, E2E-249, E2E-412, E2E-423, E2E-441 |  |
 | NFR-013 | — (PERF) | 遅延ロードの効果は 7.1 の計測で見る。フラグの正しさは UT-212 |
 | NFR-020 | E2E-423 | **図の PNG 保存の準備のメモリは、NFR-020 の例外として記録するだけ**（E2E-423 の確認内容 2。WebView が落ちず MarkView が応答し続けることを見る。FR-123。4.119.0）。常時のメモリの目標は計測で見る（PERF） |
 | NFR-021 | E2E-107 |  |
 | NFR-022 | — (PERF) |  |
-| NFR-030 | E2E-231, E2E-328, E2E-372, E2E-413 | 生 HTML で偽装した図とコードブロックの目印（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）は E2E-328。コピーされる文字列の食い違いは手動でしか見えない |
-| NFR-031 | E2E-313, E2E-385, E2E-402, E2E-424 |  |
-| NFR-032 | E2E-240, E2E-325, E2E-328, E2E-391 |  |
+| NFR-030 | E2E-231, E2E-328, E2E-372, E2E-413, E2E-431 | 生 HTML で偽装した図とコードブロックの目印（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）は E2E-328。コピーされる文字列の食い違いは手動でしか見えない |
+| NFR-031 | E2E-313, E2E-385, E2E-402, E2E-424, E2E-433 |  |
+| NFR-032 | E2E-240, E2E-325, E2E-328, E2E-391, E2E-431 |  |
 | NFR-033 | E2E-104, E2E-313, E2E-385, E2E-424 |  |
 | NFR-034 | — (BUILD) |  |
-| NFR-035 | E2E-247, E2E-344, E2E-345 |  |
+| NFR-035 | E2E-247, E2E-344, E2E-345, E2E-264 |  |
 | NFR-040 | — (ABSENCE) |  |
 | NFR-041 | E2E-104 |  |
 | NFR-042 | E2E-313 |  |
@@ -751,7 +802,7 @@ BR-054 で定めた検証を E2E の一部として位置づける。内容は B
 | NFR-051 | E2E-302 |  |
 | NFR-052 | E2E-108 |  |
 | NFR-060 | E2E-334 |  |
-| NFR-061 | E2E-231, E2E-235, E2E-236, E2E-239, E2E-247, E2E-266, E2E-353, E2E-371, E2E-393, E2E-401, E2E-404, E2E-405, E2E-249, E2E-411, E2E-412, E2E-413, E2E-421, E2E-422 | 数式の描画結果は E2E-235（W1 / L1。4.105.0） **v1.2.0 の追加の 4 機能**: 番号の列と位置（E2E-411, E2E-412）、Front Matter の表と原文（E2E-413）、ツリーのツールチップの 2 行（E2E-249）、保存の枚と出来上がりの PNG（E2E-421, E2E-422。Mermaid の HTML のラベルの日本語を含む）を W1 / L1 で見る（4.119.0）。 |
+| NFR-061 | E2E-231, E2E-235, E2E-236, E2E-239, E2E-247, E2E-266, E2E-353, E2E-371, E2E-393, E2E-401, E2E-404, E2E-405, E2E-249, E2E-411, E2E-412, E2E-413, E2E-421, E2E-422, E2E-242, E2E-250, E2E-274, E2E-341, E2E-383, E2E-387, E2E-431, E2E-432, E2E-433, E2E-441, E2E-442, E2E-252, E2E-253 | 数式の描画結果は E2E-235（W1 / L1。4.105.0） **v1.2.0 の追加の 4 機能**: 番号の列と位置（E2E-411, E2E-412）、Front Matter の表と原文（E2E-413）、ツリーのツールチップの 2 行（E2E-249）、保存の枚と出来上がりの PNG（E2E-421, E2E-422。Mermaid の HTML のラベルの日本語を含む）を W1 / L1 で見る（4.119.0）。 |
 | NFR-062 | E2E-321 |  |
 | NFR-070 | — (BUILD) |  |
 | NFR-071 | — (DESIGN) |  |
