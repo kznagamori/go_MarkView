@@ -1132,7 +1132,7 @@
 .about-table {
   display: grid;
   grid-template-columns: 96px 1fr;
-  align-items: center;
+  align-items: start; /* 折り返した Bundled 行でも、ラベルを 1 行目に置く */
   gap: 0 var(--space-2);
   margin: 0;
   font-size: 13px;
@@ -1161,10 +1161,12 @@
   text-decoration: underline;
 }
 
-/* Bundled 行。項目を横に並べる（UI-100） */
+/* Bundled 行。項目を横に並べ、入りきらなければ項目の切れ目で折り返す（UI-100, DSP-171）。
+   資産が 5 つになり、最小の幅のウィンドウでは 1 行に入らない。 */
 .about-vendors {
-  display: inline-flex;
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
 }
 
 /* ライセンス欄だけがダイアログの残りを受け持つ。ここが縮むことで、
