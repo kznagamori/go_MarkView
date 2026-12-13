@@ -1,4 +1,4 @@
-// vendorupdate は同梱資産（Mermaid / KaTeX / PlantUML）を最新安定版へ更新する
+// vendorupdate は同梱資産（Mermaid / KaTeX / PlantUML / WaveDrom / JSON5）を最新安定版へ更新する
 // （BR-043 の手順 1〜3）。
 //
 //	go run ./scripts/vendorupdate                 # frontend/vendor/ を更新する
@@ -18,7 +18,7 @@
 //
 // # 一部だけ更新しない
 //
-// 3 つのうち 1 つでも取れなければ、**どれも更新しない**。半端に新しい
+// 5 つのうち 1 つでも取れなければ、**どれも更新しない**。半端に新しい
 // 組み合わせを作らないためで、リリースノート（BR-051）に書く内容も
 // 「更新した / しなかった」の 2 通りで済む。
 //
@@ -37,72 +37,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-)
-
-// asset は同梱資産 1 件の取得方法（BR-042）。
-type asset struct {
-	name string // vendor.json の name。**既存の値と一致させる**
-	pkg  string // npm のパッケージ名
-	dir  string // frontend/vendor/ の下のディレクトリ名
-
-	// files は tarball 内のパス（package/ を除く）と、置き先の対応。
-	files map[string]string
-
-	// tree は丸ごと取り出す階層。KaTeX のフォントに使う。
-	tree map[string]string
-
-	// preserve は入れ替えのときに**残す**階層（BR-042）。
-	//
-	// PlantUML の licenses/ には Viz.js / Graphviz / Expat の全文が入って
-	// おり、**自動更新はこれを取りに行かない**（人が 1 度取得してコミットする）。
-	// install は入れ替えの前にディレクトリごと消すため、ここに挙げておかないと
-	// **CI が回った瞬間に全文が消える。** NFR-051（著作権表示と全文の保持）に
-	// 直接触れる。
-	preserve []string
-}
-
-var assets = []asset{
-	{
-		name: "Mermaid",
-		pkg:  "mermaid",
-		dir:  "mermaid",
-		files: map[string]string{
-			"dist/mermaid.min.js": "mermaid.min.js",
-			"LICENSE":             "LICENSE",
-		},
-	},
-	{
-		name: "KaTeX",
-		pkg:  "katex",
-		dir:  "katex",
-		files: map[string]string{
-			"dist/katex.min.js":  "katex.min.js",
-			"dist/katex.min.css": "katex.min.css",
-			"LICENSE":            "LICENSE",
-		},
-		// **フォントを選別しない。** CSS が参照するものが 1 つでも欠けると
-		// 404 になる。合計でも 1 MB 程度に収まる。
-		tree: map[string]string{"dist/fonts/": "fonts/"},
-	},
-	{
-		name: plantUMLName,
-		pkg:  "@plantuml/core",
-		dir:  plantUMLDir,
-		// **emoji.js と openiconic.js は取らない**（AR-020）。同梱するのは
-		// 描画に要る 2 本だけである。
-		files: map[string]string{
-			"plantuml.js":   "plantuml.js",
-			"viz-global.js": "viz-global.js",
-			"LICENSE":       "LICENSE",
-		},
-		preserve: []string{"licenses"},
-	},
-}
-
-// PlantUML は告知の照合（BR-043）で名前を直に使うため、定数で持つ。
-const (
-	plantUMLName = "PlantUML"
-	plantUMLDir  = "plantuml"
 )
 
 // allowedSPDX は NFR-051 が許容するライセンス種別。
@@ -129,6 +63,9 @@ type result struct {
 	source string
 	spdx   string // npm が申告するライセンス種別（BR-043, NFR-051）
 	err    error
+
+	// read は、置かずに中身だけを読んだファイル（asset.read）。
+	read map[string][]byte
 }
 
 func main() {
@@ -193,14 +130,17 @@ func run() error {
 		return emit(false, "already-latest", results)
 	}
 
-	// **告知を照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
+	sources, err := readBundled(staging, results)
+	if err != nil {
+		// 取得できたものを読めないのは、こちらの側の問題である。
+		return err
+	}
+
+	// **告知と、WaveDrom・JSON5 の中のものを照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
 	// リポジトリの状態は変わらない。
 	current, err = collate(*dir, filepath.Join(staging, plantUMLDir, "viz-global.js"), current)
 	if err == nil {
-		// TODO(v1.2.0): assets に WaveDrom と JSON5 を足すときに、取得した中身（wavedrom の package.json と
-		// json5 の dist/index.min.js）を渡す（BR-042, BR-043 の表の 4）。**いまは 2 つを取得しないため、
-		// 何も照合せずに通る。** 足したまま空を渡し続けると、照合に失敗して中止になる（素通りしない）。
-		err = collateBundled(results, bundledSources{}, current)
+		err = collateBundled(results, sources, current)
 	}
 	if err != nil {
 		fmt.Println("\n告知と記録が食い違う。リリースを中止する（BR-043）")

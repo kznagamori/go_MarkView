@@ -56,6 +56,10 @@ jobs:
       katex_after: ${{ steps.vendor.outputs.katex_after }}
       plantuml_before: ${{ steps.vendor.outputs.plantuml_before }}
       plantuml_after: ${{ steps.vendor.outputs.plantuml_after }}
+      wavedrom_before: ${{ steps.vendor.outputs.wavedrom_before }}
+      wavedrom_after: ${{ steps.vendor.outputs.wavedrom_after }}
+      json5_before: ${{ steps.vendor.outputs.json5_before }}
+      json5_after: ${{ steps.vendor.outputs.json5_after }}
 
     steps:
       # 付け替えのために履歴とタグを全部取る。
@@ -144,6 +148,8 @@ jobs:
             -m "Mermaid ${{ steps.vendor.outputs.mermaid_before }} -> ${{ steps.vendor.outputs.mermaid_after }}
           KaTeX ${{ steps.vendor.outputs.katex_before }} -> ${{ steps.vendor.outputs.katex_after }}
           PlantUML ${{ steps.vendor.outputs.plantuml_before }} -> ${{ steps.vendor.outputs.plantuml_after }}
+          WaveDrom ${{ steps.vendor.outputs.wavedrom_before }} -> ${{ steps.vendor.outputs.wavedrom_after }}
+          JSON5 ${{ steps.vendor.outputs.json5_before }} -> ${{ steps.vendor.outputs.json5_after }}
 
           [skip ci]"
 
@@ -478,7 +484,7 @@ jobs:
             jq -r '.[] | "| \(.name) | \(.version) |"' frontend/vendor/vendor.json
 
             echo
-            # **3 つとも更新前後の版を書く**（BR-051）。変わらなかった資産は同じ版が並ぶ。
+            # **5 つとも更新前後の版を書く**（BR-051）。変わらなかった資産は同じ版が並ぶ。
             case "${{ needs.vendor-update.outputs.reason }}" in
               updated)
                 echo "このリリースで最新安定版へ更新しました（BR-043）。"
@@ -488,12 +494,14 @@ jobs:
                 echo "| Mermaid | ${{ needs.vendor-update.outputs.mermaid_before }} | ${{ needs.vendor-update.outputs.mermaid_after }} |"
                 echo "| KaTeX | ${{ needs.vendor-update.outputs.katex_before }} | ${{ needs.vendor-update.outputs.katex_after }} |"
                 echo "| PlantUML | ${{ needs.vendor-update.outputs.plantuml_before }} | ${{ needs.vendor-update.outputs.plantuml_after }} |"
+                echo "| WaveDrom | ${{ needs.vendor-update.outputs.wavedrom_before }} | ${{ needs.vendor-update.outputs.wavedrom_after }} |"
+                echo "| JSON5 | ${{ needs.vendor-update.outputs.json5_before }} | ${{ needs.vendor-update.outputs.json5_after }} |"
                 ;;
               fetch-failed)
                 echo "**最新版の取得に失敗したため、資産は更新していません。** 上の表が実際に同梱しているバージョンです。"
                 ;;
               already-latest)
-                echo "更新を試みましたが、3 つとも既に最新安定版でした。"
+                echo "更新を試みましたが、5 つとも既に最新安定版でした。"
                 ;;
               *)
                 echo "本リリースでは資産を更新していません（BR-043）。プレリリースで検証した内容をそのまま配布しています。"

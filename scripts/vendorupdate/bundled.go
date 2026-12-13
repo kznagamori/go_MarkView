@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -33,6 +35,27 @@ const coreJSHolder = "Denis Pushkarev"
 type bundledSources struct {
 	waveDromPackage []byte // wavedrom の package.json
 	json5Script     []byte // json5 の dist/index.min.js
+}
+
+// readBundled は、照合 4 に要る中身を、取得したものから集める。
+//
+// package.json は frontend/vendor/ に置かない（asset.read）ため、取得の結果から取る。
+func readBundled(staging string, results []result) (bundledSources, error) {
+	var src bundledSources
+
+	for _, got := range results {
+		if got.name == waveDromName {
+			src.waveDromPackage = got.read[packageJSON]
+		}
+	}
+
+	script, err := os.ReadFile(filepath.Join(staging, json5Dir, json5Script))
+	if err != nil {
+		return src, fmt.Errorf("取得した json5 を読めない: %w", err)
+	}
+	src.json5Script = script
+
+	return src, nil
 }
 
 // collateBundled は、取得した WaveDrom と JSON5 の中のものを vendor.json の記録と突き合わせる（BR-043 の表の 4）。
