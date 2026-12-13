@@ -148,18 +148,21 @@ export async function followLink(href) {
 //
 // **入口で拒んだ後、応答を待つ間に編集欄が開くことがある**（その間のダブルクリック）。そのときは画面を差し替えずに
 // 控え、閉じた時点で当てる（IMP-264 の表の「保留する」。main.js の購読と同じ）。
+//
+// 戻り値は、画面を本文か状態画面に差し替えたか（openConfirmed が使う。IMP-250）。
 function handleResult(result) {
-  if (!result) return;
+  if (!result) return false;
 
   if (result.error) {
-    if (isStateScreenError(result.error) && holdIfEditing({ type: "state", error: result.error })) return;
+    const screen = isStateScreenError(result.error);
+    if (screen && holdIfEditing({ type: "state", error: result.error })) return false;
     showError(result.error);
-    return;
+    return screen;
   }
-  if (result.document) {
-    if (holdIfEditing({ type: "doc", doc: result.document })) return;
-    showDocument(result.document);
-  }
+  if (!result.document || holdIfEditing({ type: "doc", doc: result.document })) return false;
+
+  showDocument(result.document);
+  return true;
 }
 
 // handleLink は LinkResultDTO を種類ごとに振り分ける（IMP-305）。
@@ -212,8 +215,9 @@ function withConfirm(error) {
   return Object.assign({}, error, { onConfirm: openConfirmed });
 }
 
+// openConfirmed は確認待ちのファイルを開き、画面を差し替えたかを返す（Open anyway を元に戻すかに使う。BUG-044）。
 async function openConfirmed(path) {
-  handleResult(await api.openConfirmed(path));
+  return handleResult(await api.openConfirmed(path));
 }
 
 // recordScroll は現在のスクロール位置を履歴へ記録する（IMP-311）。

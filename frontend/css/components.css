@@ -212,8 +212,16 @@
 /* ホバーで明度を 8 % 下げる（DSP-182）。
    **色を別に持たない。** --accent-emphasis は Light / Dark で違う値であり、
    暗くした色をもう 1 組トークンに増やすと、片方だけずれる余地が生まれる。 */
-.state-button:hover {
+.state-button:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+/* 押した後（Rendering...。DSP-182。BUG-044）。エディタ選択ダイアログの Open の無効時と同じ。**塗りを消して
+   透明にはしない** */
+.state-button:disabled {
+  color: var(--fg-subtle);
+  background: var(--neutral-muted);
+  cursor: default;
 }
 
 /* --- ペイン見出し（DSP-111） --- */

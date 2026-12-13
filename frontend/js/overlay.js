@@ -148,19 +148,41 @@ function buildDetail(screen, kind, info) {
     default:
       screen.appendChild(line("state-hint", S.renderError));
       // Go 側が組み立てた理由も添える。文言の正ではなく、原因の手掛かり
-      // として出す（IMP-315）。
-      screen.appendChild(line("state-detail", info.message));
+      // として出す（IMP-315）。空なら出さない（IMP-250）。
+      if (info.message) screen.appendChild(line("state-detail", info.message));
       return;
   }
 }
 
+// confirmButton は確認画面の Open anyway（FR-016, IMP-250）。
+//
+// **押したら、応答を待つ間は押せなくして Rendering... にする**（UI-052, DSP-182。BUG-044）。onConfirm は画面を
+// 差し替えたかを返す。差し替えたら、このボタンは画面ごと消えている。**差し替えなかったとき（何も起きなかった・理由を
+// ステータスに出しただけ・呼び出しが失敗した）は元に戻す**——戻さないと、押せないボタンが残る。disabled にすると
+// フォーカスが外れる（body か、もう一度押せば外側の本文ペインへ落ちる）ため、ほかへ移っていなければ戻す。
 function confirmButton(info) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "state-button";
   button.textContent = S.openAnyway;
-  button.addEventListener("click", () => {
-    if (info.onConfirm) info.onConfirm(info.path);
+  button.addEventListener("click", async () => {
+    if (!info.onConfirm) return;
+
+    const focused = document.activeElement === button;
+    button.disabled = true;
+    button.textContent = S.rendering;
+
+    let replaced = false;
+    try {
+      replaced = await info.onConfirm(info.path);
+    } finally {
+      if (!replaced && button.isConnected) {
+        button.disabled = false;
+        button.textContent = S.openAnyway;
+        const active = document.activeElement;
+        if (focused && (!active || active.contains(button))) button.focus({ preventScroll: true });
+      }
+    }
   });
 
   return button;
