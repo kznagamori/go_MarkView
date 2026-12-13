@@ -105,12 +105,20 @@ func (a *App) BrowseEditor() (res EditorListDTO) {
 		Filters: editorFilters(),
 	})
 
-	// **ダイアログを出せなかった場合もキャンセルと同じ扱いとする。**
-	// 候補は変えず、いまの一覧をそのまま返す（FR-110, OpenFileDialog と同じ）。
+	// **ダイアログを開けなかったときは、取り消しと分けて dialog-failed を添える**（OpenFileDialog と同じ。IMP-308,
+	// IMP-310。4.130.0。BUG-067）。候補は変えず、いまの一覧もそのまま返す——フロントエンドは描き直さず、
+	// 出ているウィンドウを残したままステータス領域に出す（IMP-252）。
+	if err != nil {
+		list := a.editorList()
+		list.Error = newDialogFailedDTO()
+		return list
+	}
+
+	// 取り消し。候補は変えず、いまの一覧をそのまま返す。
 	//
 	// 絶対パスでないものも候補にしない。ダイアログは絶対パスを返すが、
 	// 確定前の候補も設定と同じ規則で扱う（IMP-153, NFR-035 の 5）。
-	if err != nil || path == "" || !filepath.IsAbs(path) {
+	if path == "" || !filepath.IsAbs(path) {
 		return a.editorList()
 	}
 

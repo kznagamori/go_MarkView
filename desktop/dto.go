@@ -104,6 +104,10 @@ const (
 	errKindFormatWidened  = "format-widened"  // 手書きの取り消し線を全体で外した（EditResultDTO.Notice。FR-146）
 	errKindEditBusy       = "edit-busy"       // 編集欄が開いている間のドロップを拒んだ（IMP-313。FR-140）
 
+	// ファイルのダイアログ（選択と、図の PNG 保存の保存ダイアログ）を開けない（FR-010, FR-091, FR-123。4.130.0。
+	// BUG-067）。**取り消しとは分ける**（取り消しは知らせない。IMP-308）。ステータスに出す
+	errKindDialogFailed = "dialog-failed"
+
 	// v1.2.0 の追加要望（FR-123。4.116.0）。図の PNG 保存の失敗。どれもステータスにエラーとして出す
 	// （IMP-315, DSP-151）。**png-create は Go 側では作らない**（画像を作るのはフロントエンド。IMP-255）。
 	// png-exists / png-permission / png-same-file の Path は保存先のベース名（絶対パスではない。IMP-301）。
@@ -111,7 +115,7 @@ const (
 	errKindPNGExists     = "png-exists"     // .png を足した名前のファイルが既にある（pngsave.ErrExists・document.ErrExists）
 	errKindPNGPermission = "png-permission" // 読み取り専用・権限が無い・ディレクトリに書けない（document.ErrPermission）
 	errKindPNGSameFile   = "png-same-file"  // 選んだ場所が表示中の文書そのもの（session.SameFile）
-	errKindPNGFailed     = "png-failed"     // 保存ダイアログを開けない・その他の書き込みの失敗・パニックの回復
+	errKindPNGFailed     = "png-failed"     // その他の書き込みの失敗・パニックの回復（ダイアログを開けないのは dialog-failed）
 )
 
 // ScrollDTO は描画後のスクロール指示（IMP-302）。
@@ -221,7 +225,8 @@ type documentView struct {
 //
 // Document と Error がどちらも nil の場合は「何も起きなかった」を表す。
 // ダイアログの取り消し、履歴の端、表示中の文書がない状態での再読み込みが
-// これにあたる。フロントエンドは表示を変えない。
+// これにあたる。フロントエンドは表示を変えない。**ダイアログを開けなかったことは含めない**——dialog-failed の
+// Error を返す（4.130.0。BUG-067）。
 type OpenResultDTO struct {
 	Document *DocumentDTO `json:"document"` // 成功したとき
 	Error    *ErrorDTO    `json:"error"`    // 失敗したとき

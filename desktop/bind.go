@@ -87,7 +87,8 @@ func (a *App) GetInitialState() InitialStateDTO {
 
 // OpenFileDialog は OS 標準のファイル選択ダイアログを開く（IMP-310, FR-010）。
 //
-// キャンセルされた場合は nil を返し、表示中の内容を変更しない。**開けないファイルを選んだ
+// キャンセルされた場合は何も返さず、表示中の内容を変更しない。**ダイアログを開けなかったときは、それと分けて
+// dialog-failed を返す**（IMP-308。4.130.0。BUG-067）。**開けないファイルを選んだ
 // とき（All files で選んだ場合）は not-supported とし、ツリールートも表示も変えない**
 // （FR-010, IMP-192）。document.Load が ErrNotSupported を返し、開く処理は「表示を変えない
 // 失敗」として扱う——ツリールートを動かすのは開けたときと状態画面を出したときだけである。
@@ -101,14 +102,16 @@ func (a *App) OpenFileDialog() (res OpenResultDTO) {
 	}
 
 	path, err := runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
-		// 初期ディレクトリは現在のツリールート。未確定なら空文字を渡し、
-		// OS の既定（カレントディレクトリ）に任せる（FR-010）。
-		DefaultDirectory: a.GetTreeRoot(),
+		// 初めのディレクトリは現在のツリールート。未確定・無いなら OS の既定に任せる（FR-010, IMP-198）。
+		// **ツリールートをそのまま渡さない**——Wails は、無いディレクトリとリンクではダイアログを出さない。
+		DefaultDirectory: session.DialogDir(a.GetTreeRoot()),
 		Filters:          openDialogFilters(),
 	})
-	// **ダイアログを出せなかった場合も「何も選ばれなかった」として扱う。**
-	// 表示中の文書を状態画面で置き換える理由がない（FR-110）。
-	if err != nil || path == "" {
+	// 表示中の文書はそのまま残し、ステータス領域に出す（dialog-failed は状態画面の種別ではない。FR-110）。
+	if err != nil {
+		return OpenResultDTO{Error: newDialogFailedDTO()}
+	}
+	if path == "" {
 		return OpenResultDTO{}
 	}
 

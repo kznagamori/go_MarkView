@@ -12,7 +12,7 @@ type SavePNGResultDTO struct {
 	Saved    bool      `json:"saved"`    // 保存した
 	Canceled bool      `json:"canceled"` // 保存ダイアログで取り消した、または文書が切り替わって取りやめた（知らせを出さない）
 	Name     string    `json:"name"`     // 保存したファイルのベース名（Saved <name>）。Saved のときだけ
-	Error    *ErrorDTO `json:"error"`    // 失敗。Kind は png-invalid / png-exists / png-permission / png-same-file / png-failed
+	Error    *ErrorDTO `json:"error"`    // 失敗。Kind は png-invalid / png-exists / png-permission / png-same-file / png-failed / dialog-failed（保存ダイアログを出せない。4.130.0）
 }
 
 // pngCanceled は、保存ダイアログで取り消したか、文書が切り替わって取りやめた結果（IMP-318）。

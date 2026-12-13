@@ -86,10 +86,11 @@ func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string
 		return pngCanceled()
 	}
 
-	// 5. png:dialog を送ってから保存ダイアログを出す。エラーは png-failed、空文字（取り消し）は Canceled。
+	// 5. png:dialog を送ってから保存ダイアログを出す。エラーは dialog-failed（まだ何も書いていない。4.130.0。
+	// BUG-067）、空文字（取り消し）は Canceled。
 	path, err := a.showPNGDialog(docSeq, dest)
 	if err != nil {
-		return SavePNGResultDTO{Error: newPNGErrorDTO("", err)}
+		return SavePNGResultDTO{Error: newDialogFailedDTO()}
 	}
 	if path == "" {
 		return pngCanceled()
@@ -164,8 +165,9 @@ func (a *App) pngDestination(docSeq uint64, kind string, number int) (pngDest, b
 // showPNGDialog は png:dialog を送ってから OS の保存ダイアログを出す（IMP-197 の手順 5, IMP-320）。
 // 取り消したら空文字を返す。**mu を持たずに呼ぶ**（利用者が閉じるまで戻らない）。
 //
-// **初めのディレクトリが無ければ（消された）DefaultDirectory を空にする**——Wails v2.15.0 の
-// runtime.SaveFileDialog は、無いディレクトリを渡すとダイアログを出さずにエラーを返す。
+// **初めのディレクトリは session.DialogDir を通す**（IMP-198。4.130.0。BUG-067）——無ければ（消された）空になり、
+// OS の既定から始まる。Wails v2.15.0 の runtime.SaveFileDialog は、無いディレクトリとリンクを渡すと、
+// ダイアログを出さずにエラーを返す（v1.2.0-rc.5 までは、ジャンクションの中の文書で保存ダイアログが出なかった）。
 // **Wails のランタイムを ctx が nil のまま呼ばない**（log.Fatalf でプロセスが終わる。bind.go）。
 func (a *App) showPNGDialog(docSeq uint64, dest pngDest) (string, error) {
 	ctx := a.context()
@@ -177,13 +179,8 @@ func (a *App) showPNGDialog(docSeq uint64, dest pngDest) (string, error) {
 	// Preparing the PNG... を消す（取りやめた保存の知らせで、次の保存の知らせを消さない。IMP-254）。
 	a.emit(eventPNGDialog, docSeq)
 
-	dir := dest.dir
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		dir = ""
-	}
-
 	return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{
-		DefaultDirectory:     dir,
+		DefaultDirectory:     session.DialogDir(dest.dir),
 		DefaultFilename:      dest.name,
 		Filters:              pngFilters,
 		CanCreateDirectories: true,

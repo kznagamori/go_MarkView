@@ -231,6 +231,7 @@ export const S = {
   // **ステータスに出す種別であり、状態画面にしない**——本文を残す（BUG-013）。h はリンクの生値
   errOpenFailed: (h) => `Cannot open: ${h}`,
   errClipboard: "Failed to copy.",
+  errDialogFailed: "Cannot open the file dialog.", // dialog-failed（FR-010, FR-091, FR-123。BUG-067）
   errRemoved: (p) => `File was deleted: ${p}`,
   // パスを伴う上の文言と違い、**どちらもパスを含めない。** ここに載せられる対象は
   // エディタの実行ファイルのパスしかなく、画面へ出してはならない（NFR-035 の 3）
@@ -283,6 +284,7 @@ const statusText = {
   "link-not-found": (e) => S.errLinkNotFound(e.path),
   "open-failed": (e) => S.errOpenFailed(e.path),
   clipboard: () => S.errClipboard,
+  "dialog-failed": () => S.errDialogFailed,
   removed: (e) => S.errRemoved(e.path),
   "editor-failed": () => S.errEditorFailed,
   "editor-self": () => S.errEditorSelf,

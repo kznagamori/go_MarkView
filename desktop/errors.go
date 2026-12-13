@@ -198,6 +198,17 @@ func newOpenFailedDTO(href string, err error) *ErrorDTO {
 	}
 }
 
+// newDialogFailedDTO は、ファイルのダイアログを開けなかったことを伝える（IMP-315, IMP-308, FR-010, FR-091,
+// FR-123。4.130.0。BUG-067）。
+//
+// **取り消し（空文字）とは分ける。** v1.2.0-rc.5 までは取り消しと同じに扱い、フォルダが無くなった後は、ボタンを
+// 押しても何も起きないように見えた。図の保存ダイアログも同じ種別とする——まだ何も書いておらず、png-failed の
+// 「書き込めなかった」は当てはまらない。**Path は入れない**（保存先や実行ファイルのパスをフロントエンドへ渡さない。
+// FR-123, NFR-035 の 3。文言もパスを含まない）。
+func newDialogFailedDTO() *ErrorDTO {
+	return &ErrorDTO{Kind: errKindDialogFailed, Message: "Cannot open the file dialog."}
+}
+
 // newEditErrorDTO は編集モードの書き込みの失敗を伝える（IMP-315, IMP-195, FR-143）。
 //
 //	document.ErrChanged      → edit-conflict（書き込む前にファイルが変更されていた）
@@ -278,7 +289,7 @@ func newTreeCheckErrorDTO(path string, err error) *ErrorDTO {
 //	pngsave.ErrExists・document.ErrExists                → png-exists（.png を足した名前が既にある・作る間に現れた）
 //	document.ErrPermission                               → png-permission（読み取り専用・権限が無い・ディレクトリに書けない）
 //	errPNGSameFile                                       → png-same-file（表示中の文書そのもの）
-//	それ以外（保存ダイアログを開けない・書き込みの失敗・パニック） → png-failed
+//	それ以外（書き込みの失敗・パニック）                 → png-failed（保存ダイアログを開けないのは newDialogFailedDTO）
 //
 // **png-exists / png-permission / png-same-file だけ Path に name を入れる**——この 3 つに限り Path は
 // 絶対パスではない（**保存先のパスをフロントエンドへ渡さない**。FR-123, IMP-301）。ほかは Path を空にする。
