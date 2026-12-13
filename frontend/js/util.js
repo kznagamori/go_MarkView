@@ -84,9 +84,17 @@ export function findInDocument(fragment) {
 // アウトラインとスクロール連動は Heading.ID（user-content- 付き）を持っているため、これを使う。
 // **生 HTML の `<div id="user-content-test">` が `## Test` の移動先を奪うこともない**——見出しの
 // 要素だけを見る。
+//
+// **まず `#id` だけで引く**（AR-051。4.130.0。BUG-043）。選択子が id 1 つなら、ブラウザは id の索引で引ける。
+// 選択子を 6 つ並べると、見つかるまで本文の先頭から 1 つずつ調べ、見出し 1,000 個の文書では 1 巡に 2 秒を超える。
+// `#id` が返すのは文書の順で最初の要素なので、それが見出しなら「最初の見出し」でもある。並べて引き直すのは、
+// 生 HTML の要素が同じ id を先に持つときだけ（まれ）。
 export function findHeading(id) {
   const markdown = document.getElementById("markdown");
   if (!markdown || typeof id !== "string" || id === "") return null;
+
+  const first = findById(markdown, id);
+  if (!first || HEADING_TAGS.includes(first.localName)) return first;
 
   const escaped = CSS.escape(id);
   return markdown.querySelector(HEADING_TAGS.map((tag) => `${tag}#${escaped}`).join(", "));

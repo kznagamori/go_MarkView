@@ -6,12 +6,14 @@
 import { S } from "./strings.js";
 import { $, clear, findHeading, openAncestorDetails } from "./util.js";
 
-// 「ペイン上端付近」を表す帯。下端を 85 % 削り、上 15 % だけを判定に使う（IMP-222）。
-const BAND = "0px 0px -85% 0px";
-const BAND_RATIO = 0.15;
+// 現在位置を決める線は、本文ペインの上から 15 %（FR-042, IMP-222）。**線より上のすべてを見張る**（4.130.0。BUG-061）。
+// 見出しは「線より上か下か」の 2 つに分かれ、現在位置が変わるときは必ずどれかの見出しが線をまたぐ。上端から 15 % の
+// 帯だけを見張ると、帯を飛び越えた移動（スクロールバー・End / Home）は「無い → 無い」で通知が来ず、強調が止まる。
+const ABOVE_LINE = "10000000px 0px -85% 0px";
+const LINE_RATIO = 0.15;
 
 let observer = null;
-let order = []; // 文書順の見出し ID
+let order = []; // 文書順の見出し { id, element }。observeHeadings が本文を差し替えるたびに作り直す
 let active = ""; // いま強調している見出し ID
 
 // initOutline はアウトラインを初期化する（IMP-211）。
@@ -41,7 +43,8 @@ export function renderOutline(headings) {
 
 // observeHeadings はスクロール連動の監視対象を作り直す（IMP-222, FR-042）。
 //
-// **スクロールイベントで全見出しの座標を計算する方式を採らない**（AR-051）。
+// **スクロールイベントで全見出しの座標を計算する方式を採らない**（AR-051）。**要素はここで 1 回だけ引いて控える**
+// （syncActive では引き直さない。BUG-043）。
 export function observeHeadings(root, headings) {
   if (observer) observer.disconnect();
 
@@ -49,7 +52,7 @@ export function observeHeadings(root, headings) {
 
   observer = new IntersectionObserver(syncActive, {
     root: $("viewer"),
-    rootMargin: BAND,
+    rootMargin: ABOVE_LINE,
     threshold: 0,
   });
 
@@ -60,30 +63,27 @@ export function observeHeadings(root, headings) {
     const element = findHeading(heading.id);
     if (!element || !root.contains(element)) continue;
 
-    order.push(heading.id);
+    order.push({ id: heading.id, element });
     observer.observe(element);
   }
 }
 
 // syncActive は現在位置を判定して強調を移す（FR-042, DSP-340）。
 //
-// **監視は「いつ計算するか」だけに使い、判定はその時点の実座標で行う。**
-// IntersectionObserver は交差比率が変わったときにしか発火せず、帯の上から
-// 帯の下へ一気に飛んだ場合（アウトラインのクリック、アンカー移動、位置の復元）は
-// 0 → 0 の変化となって通知が来ない。entry の履歴を積み上げる方式だと、
-// そこで古い状態が残る。
+// **監視は「いつ計算するか」だけに使い、判定はその時点の実座標で行う。** entry の履歴を
+// 積み上げて現在位置を持つ方式だと、通知を 1 つ落としたところで古い状態が残る。
+// 位置をプログラムから飛ばしたとき（アウトラインのクリック、アンカー移動、位置の復元）は、
+// 通知を待たずに呼ばれる（すぐ変えるため。IMP-222）。
 //
-// 座標を読むのはコールバックの中だけであり、スクロールのたびではない（AR-051）。
+// 座標を読むのは見出しが線をまたいだときだけであり、スクロールのたびではない（AR-051）。
 export function syncActive() {
   const viewer = $("viewer");
-  const bandBottom = viewer.getBoundingClientRect().top + viewer.clientHeight * BAND_RATIO;
+  const line = viewer.getBoundingClientRect().top + viewer.clientHeight * LINE_RATIO;
 
-  // 判定は「本文ペインの上端より上にある最後の見出し」（FR-042）。
+  // 判定は「線より上にある最後の見出し」（FR-042）。
   let found = "";
-  for (const id of order) {
-    const element = findHeading(id);
-    if (!element) continue;
-    if (element.getBoundingClientRect().top > bandBottom) break;
+  for (const { id, element } of order) {
+    if (element.getBoundingClientRect().top > line) break;
 
     found = id;
   }
@@ -110,12 +110,15 @@ function setActive(id) {
 }
 
 // ensureVisible はアウトラインペインの外に出た項目だけを引き寄せる（IMP-222）。
+//
+// **見える範囲の上端は、上に留まる見出しの行の下端**（4.130.0。BUG-060）。ペインの上端で見ると、見出しの行の下に
+// 隠れた項目を「見えている」とみなす。動かす先は、項目の scroll-margin-top（DSP-113）がずらす。
 function ensureVisible(item) {
   const pane = $("pane-outline");
   const itemBox = item.getBoundingClientRect();
-  const paneBox = pane.getBoundingClientRect();
+  const top = pane.querySelector(".pane-title").getBoundingClientRect().bottom;
 
-  if (itemBox.top < paneBox.top || itemBox.bottom > paneBox.bottom) {
+  if (itemBox.top < top || itemBox.bottom > pane.getBoundingClientRect().bottom) {
     item.scrollIntoView({ block: "nearest" });
   }
 }

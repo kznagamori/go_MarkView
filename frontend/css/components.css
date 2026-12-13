@@ -228,9 +228,11 @@
 }
 
 /* 見出しの行の高さ・パディング・背景は、**アウトラインでは .pane-title、ファイルツリーでは見出しの行
-   （.pane-head）に与え、.pane-head の中の .pane-title は余白を持たない**（DSP-111。二重に取らない。4.76.0）。 */
+   （.pane-head）に与え、.pane-head の中の .pane-title は余白を持たない**（DSP-111。二重に取らない。4.76.0）。
+   **一覧がどれだけ長くても縮めない**（flex: none。4.130.0。BUG-060） */
 .pane-outline > .pane-title,
 .pane-head {
+  flex: none;
   height: 28px;
   display: flex;
   align-items: center;
@@ -241,7 +243,6 @@
 /* ファイルツリーの見出しの行は、右端のボタンを端に寄せる（パディング 0 4px 0 12px。DSP-111）。
    スクロールする器（.pane-body）の外にあり、ツリーを横にスクロールしても動かない（DSP-110）。 */
 .pane-head {
-  flex: none;
   padding: 0 var(--space-1) 0 var(--space-3);
 }
 
@@ -638,6 +639,7 @@
   display: flex;
   align-items: center;
   height: 24px; /* 行の高さ（DSP-113） */
+  scroll-margin-top: 28px; /* 上に留まる見出しの行（28px）の下に来るようにする（DSP-113。BUG-060） */
   /* 1 レベルあたり 12px のインデント（UI-040, DSP-113） */
   padding-left: calc(var(--space-2) + var(--depth, 0) * var(--space-3));
   padding-right: var(--space-2);
