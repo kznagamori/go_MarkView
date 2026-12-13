@@ -24,12 +24,13 @@ export function attachCopyButtons(root) {
   }
 }
 
+// **title も data-tip も付けない**（UI-053。利用者の判断。BUG-045）。title を付けると、OS の標準のツールチップが出る。
+// 支援技術には aria-label で名前を伝える。
 function createButton(block) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "copy-btn";
   button.setAttribute("aria-label", S.copy);
-  button.title = S.copy;
   button.appendChild(icon("icon-copy"));
 
   button.addEventListener("click", () => copy(block, button));
