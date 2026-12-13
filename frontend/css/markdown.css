@@ -257,13 +257,17 @@
      右と下は 2〜3px であり、ずれても目に見えないため em のままとする。 */
   margin: 0 0.2em 0.25em calc(var(--md-em) * -1.1667);
   vertical-align: middle;
-  /* **塗りの色をエンジンの既定に委ねない**（NFR-061, DSP-121）。WebKitGTK は
-     GTK テーマのアクセント色で描くため、Ubuntu の既定ではオレンジになる
-     （BUG-018）。テーマのトークンで明示し、W1 と L1 で同じ色にする。 */
-  accent-color: var(--accent-emphasis);
   /* 読み取り専用であることを見た目でも示す（MD-022）。ファイルを書き換えない */
   cursor: default;
   pointer-events: none;
+}
+
+/* **編集モードでない間は灰色で塗る**（MD-022, DSP-121。利用者の判断。BUG-046）。Chromium は押せない部品に accent-color を
+   使わず、決まった灰色で塗る。WebKitGTK は指定した色を薄めて塗るため、L1 だけ青かった。濃さの差は許す（NFR-061）。
+   編集モードの間の、目印の合うもの（.is-editable）だけが base.css の青のまま（BUG-018）。**:disabled では選ばない**——
+   生 HTML のチェックボックスは、書き手が disabled を書かなければ押せない見た目のまま青く残る */
+.markdown-body input[type="checkbox"]:not(.is-editable) {
+  accent-color: var(--fg-subtle);
 }
 
 /* --- 引用（DSP-121, MD-023） --- */

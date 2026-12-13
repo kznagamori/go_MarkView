@@ -41,6 +41,15 @@ body {
   display: none !important;
 }
 
+/* チェックボックスとラジオボタンの塗りの色は、**ここ 1 か所でまとめて指定する**（DSP-011, NFR-061。BUG-018, BUG-062）。
+   エンジンの既定に委ねると、WebKitGTK は GTK テーマのアクセント色で描く（Ubuntu の既定ではオレンジ）。部品ごとに
+   書くと、書き忘れた部品だけがその色になる。**押せないチェックボックスのうち、本文のもの（markdown.css）と
+   フィルターの枚の Markdown（components.css）だけは灰色にする** */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent-emphasis);
+}
+
 /* キーボード操作時のフォーカスリングを消さない（DSP-016, IMP-295） */
 :focus-visible {
   outline: 2px solid var(--accent-fg);

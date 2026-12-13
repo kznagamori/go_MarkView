@@ -369,22 +369,24 @@
   min-width: 0;
 }
 
-/* チェックボックスの見た目はエンジンの既定に委ね、色だけ本文のタスクリストと同じにする（DSP-121, BUG-018） */
+/* チェックボックスの見た目はエンジンの既定に委ねる。色は base.css がまとめて指定する（DSP-011） */
 .treefilter-option > input {
   flex: none;
   margin: 2px 0 0;
-  accent-color: var(--accent-emphasis);
 }
 
-/* Markdown（外せない）。チェックボックスはエンジンの既定の淡色、**文言は読める濃さの --fg-muted**
-   （UI-033。--fg-subtle にしない） */
+/* Markdown（外せない）。チェックボックスは W1 と L1 のどちらでも灰色にする（DSP-115。本文の読み取り専用のものと同じ。
+   BUG-046）。**文言は読める濃さの --fg-muted**（UI-033。--fg-subtle にしない） */
+.treefilter-option > input:disabled {
+  accent-color: var(--fg-subtle);
+}
+
 .treefilter-option > input:disabled + span {
   color: var(--fg-muted);
 }
 
 /* 並べ替えの基準のラジオボタン（DSP-116）。1 つずつ行に並べ、**各行の高さ 28px**（保存の枚と同じ）・行の間 4px・
-   ラジオボタンと文言の間 6px・文言は 13px。ラジオボタンの見た目はエンジンの既定に委ね、色だけフィルターの
-   チェックボックスと同じにする（DSP-115） */
+   ラジオボタンと文言の間 6px・文言は 13px。ラジオボタンの見た目はエンジンの既定に委ねる（色は base.css。DSP-011） */
 .treesort-option {
   display: flex;
   align-items: center;
@@ -398,7 +400,6 @@
 .treesort-option > input {
   flex: none;
   margin: 0;
-  accent-color: var(--accent-emphasis);
 }
 
 /* 向きのボタン（DSP-116）。基準の下に 8px 空けて 2 つを横に並べる（間隔 4px）。アイコン 16px と文言 13px を 6px
@@ -506,10 +507,9 @@
   height: 28px;
 }
 
-/* ラジオボタンの見た目はエンジンの既定に委ね、色だけフィルターのチェックボックスと同じにする（DSP-115） */
+/* ラジオボタンの見た目はエンジンの既定に委ねる（色は base.css。DSP-011） */
 .pngpanel-option > input {
   margin: 0;
-  accent-color: var(--accent-emphasis);
 }
 
 /* 作れない倍率（DSP-174）。ラジオボタンは disabled（エンジンの既定の淡色）、文言は --fg-subtle（DSP-101 の「無効」） */
