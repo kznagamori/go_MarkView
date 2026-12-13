@@ -13,7 +13,7 @@
 | 層 | 技術 | 役割 |
 | --- | --- | --- |
 | アプリケーション層 | Go | ファイル入出力、Markdown → HTML 変換、シンタックスハイライト、サニタイズ、ファイル監視、設定管理 |
-| 表示層 | OS の WebView + HTML / CSS / JavaScript | 描画、ペインのレイアウト、スクロール、Mermaid・PlantUML・数式のレンダリング、ユーザ操作の受付 |
+| 表示層 | OS の WebView + HTML / CSS / JavaScript | 描画、ペインのレイアウト、スクロール、Mermaid・PlantUML・WaveDrom・数式のレンダリング、ユーザ操作の受付 |
 | 橋渡し | Wails のバインディング機構 | Go の関数を JavaScript から呼び出す／Go からイベントを送出する |
 
 ### AR-002: 選定根拠 **MUST**
@@ -73,7 +73,7 @@ flowchart TB
     subgraph Frontend["表示層 (WebView)"]
         UI["UI シェル<br/>ツールバー / ペイン / 検索"]
         VIEW["本文ビュー<br/>コピーボタン / スクロール連動"]
-        LAZY["遅延ローダ<br/>Mermaid / KaTeX / PlantUML"]
+        LAZY["遅延ローダ<br/>Mermaid / KaTeX / PlantUML / WaveDrom"]
     end
 
     subgraph Backend["アプリケーション層 (Go)"]
@@ -170,15 +170,18 @@ go_MarkView/
 │       ├── vendor.json        名称・版・SPDX・全文の位置・取得元・取得日（BR-042）
 │       ├── mermaid/           mermaid.min.js（ライセンス表記込み）
 │       ├── katex/             katex.min.js / katex.min.css / フォント
-│       └── plantuml/          plantuml.js / viz-global.js（ライセンス表記込み）
-│           └── licenses/      Viz.js / Graphviz / Expat の全文（BR-042。バンドルに入っていない）
+│       ├── plantuml/          plantuml.js / viz-global.js（ライセンス表記込み）
+│       │   └── licenses/      Viz.js / Graphviz / Expat の全文（BR-042。バンドルに入っていない）
+│       ├── wavedrom/          wavedrom.unpkg.min.js とスキン（4.131.0。ライセンス表記込み）
+│       │   └── licenses/      WaveDrom の中に入っているものの全文（BR-042）
+│       └── json5/             index.min.js（4.131.0。ライセンス表記込み）
 ├── assets/                    アプリケーションアイコンの原本（UI-025, BR-013）
 │   ├── icon.ico               Windows: 実行ファイル・ウィンドウ
 │   ├── icon.png               Linux: ウィンドウ / 情報ダイアログ表示用
 │   └── icon.icns              macOS 用。本バージョンでは未使用（AR-090）
 ├── licenses/
 │   └── THIRD_PARTY.md         生成物（BR-040）
-├── scripts/                   ライセンス生成・chroma の CSS 生成・vendor 更新・アイコン配置・決め打ち id の検査・スモークテスト・検証用データの生成・配布物の梱包・自動 E2E（genlicenses / genchroma / vendorupdate / copyicons / domids / smoke / gentestdata / pack / e2e）
+├── scripts/                   ライセンス生成・chroma の CSS 生成・vendor 更新・アイコン配置・決め打ち id の検査・スモークテスト・検証用データの生成・配布物の梱包・自動 E2E・GitHub との見た目の突き合わせ（genlicenses / genchroma / vendorupdate / copyicons / domids / smoke / gentestdata / pack / e2e / ghcompare（BR-055。4.131.0））
 ├── testdata/                  検証用 Markdown（BR-053, BR-054）
 ├── docs/
 │   ├── specs/                 本仕様書
@@ -204,11 +207,13 @@ go_MarkView/
 | KaTeX（JS + CSS + フォント） | 約 1.3 MB | 数式（MD-060） |
 | `plantuml.js` | 約 3.1 MB | PlantUML 図（MD-083） |
 | `viz-global.js` | 約 1.4 MB | PlantUML の Graphviz を要する図（MD-083） |
-| ライセンス全文 | 200 KB 未満 | 情報ウィンドウ（FR-101）。**`viz-global.js` が同梱する 3 件はバンドルに入っていないため別に持つ**（BR-042） |
+| WaveDrom（`wavedrom.unpkg.min.js` とスキン 5 つ。4.131.0） | 約 0.31 MB（102,570 バイト + 227,000 バイト。3.11.1） | WaveDrom の図（MD-088） |
+| JSON5（`index.min.js`。4.131.0） | 約 0.03 MB（31,631 バイト。2.2.3） | WaveJSON の読み取り（MD-089） |
+| ライセンス全文 | 200 KB 未満 | 情報ウィンドウ（FR-101）。**`viz-global.js` が同梱する 3 件と、WaveDrom が同梱するもの（4.131.0）はバンドルに入っていないため別に持つ**（BR-042） |
 | `vendor.json`（資産の記録） | 2 KB 未満 | 情報ウィンドウの `Bundled` 行（UI-100）と、ライセンス一覧の生成（BR-040） |
 
 - **概算サイズは `v1.2.0-rc.2` の実物の値である**（2026-11-29 に、タグの木で測定。Mermaid 12.3.0・KaTeX 0.19.1・PlantUML 1.2026.10。単位は 2 進接頭辞。[README](README.md) の「単位の表記」）。`mermaid.min.js` は 5,537,838 バイト、`plantuml.js` と `viz-global.js` は合わせて 4,683,894 バイト（4.47 MiB）である。**アプリ UI は当初の見込み（100 KB 未満）を大きく超えている**が、実行ファイル全体（NFR-021）に対しては小さく、目標を変える理由にはならない。Mermaid・KaTeX・PlantUML は BR-043 で更新されるため、値は版によって変わる——**Mermaid は 12.0.0（`v1.1.0-rc.1`）で約 3.4 MB から 5 MB を超えた。**（4.105.0 で更新した。4.104.0 までは v1.0.0 の値（2026-09-14 に測定。アプリ UI 約 210 KB、`mermaid.min.js` 約 3.4 MB、`plantuml.js` 約 3.7 MB）を載せていた）
-- Mermaid・KaTeX・PlantUML の実ファイルはリポジトリで管理し、ビルド時に取得しない。バージョンの決定と更新の運用は BR-042・BR-043 に従う。
+- Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の実ファイルはリポジトリで管理し、ビルド時に取得しない。バージョンの決定と更新の運用は BR-042・BR-043 に従う。
 - **PlantUML の配布物にある `emoji.js` と `openiconic.js` は同梱しない**（上の表の資産だけを埋め込む。BR-043 の「取り出すもの」。4.81.0 で書き足した）。
 - **4.80.0 までは上の表に「内蔵の操作案内 Markdown」の行があったが、そのような資産は無い**（引数なし起動の操作案内は状態画面の文言であり、`strings.js` にある。FR-013, UI-052。4.81.0 で行を消した）。
 - **PlantUML の 2 ファイルは読み込む順序が決まっている**。`viz-global.js` を先に、`plantuml.js` を後に読む（IMP-233）。逆にすると Graphviz が見つからない。
@@ -224,8 +229,10 @@ go_MarkView/
 | Mermaid | 変換結果に `mermaid` ブロックが 1 つ以上含まれるとき |
 | KaTeX | 変換結果に数式要素が 1 つ以上含まれるとき |
 | PlantUML | 変換結果に `plantuml` / `puml` ブロックが 1 つ以上含まれるとき |
+| WaveDrom と JSON5（4.131.0） | 変換結果に `wavedrom` ブロックが 1 つ以上含まれるとき |
 
-- 判定は Go 側の変換時に行い、フロントエンドへ「Mermaid が必要」「KaTeX が必要」「PlantUML が必要」というフラグとともに HTML を渡す（IMP-302）。
+- 判定は Go 側の変換時に行い、フロントエンドへ「Mermaid が必要」「KaTeX が必要」「PlantUML が必要」「WaveDrom が必要」というフラグとともに HTML を渡す（IMP-302）。
+- **`GitHub view`（FR-072）の間は、Markdown の中の PlantUML と WaveDrom のブロックを描かないため、それらの資産を読み込まない**（4.131.0）。`GitHub view` を切った時点で、要るものを読み込んで描く。
 - **フロントエンドが描画する図のブロックは、変換のたびに作る鍵の合う目印を持つものに限る**（IMP-120, MD-084, NFR-030）。生 HTML で書かれた偽の図のブロックは、描画もせず、資産を読み込む契機にもしない。
 - 一度読み込んだ資産はプロセス終了まで保持し、文書を切り替えるたびに再読み込みしない。
 - 読み込みは埋め込み資産を配信する内部 HTTP 経由（AR-040）で行う。
@@ -259,7 +266,7 @@ sequenceDiagram
     SAN-->>DOC: 安全な HTML
     DOC->>DOC: アウトライン抽出 (FR-040)
     DOC-->>FE: HTML + アウトライン + 必要資産フラグ
-    FE->>FE: 描画 / コピーボタン付与 / Mermaid・KaTeX・PlantUML の実行
+    FE->>FE: 描画 / コピーボタン付与 / Mermaid・KaTeX・PlantUML・WaveDrom の実行
 ```
 
 - **Front Matter を除くのは変換（renderer）の側である**（IMP-111）。**YAML（`---`）も TOML（`+++`）も、変換の前段（前処理）で文字列として除き、goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)。それまでは YAML を goldmark の拡張（`goldmark-meta`）が構文木に入れずに読んでいたが、`-` だけでできた行をすべて区切りとみなし、読めない YAML の行を本文に残していた（MD-073 と食い違っていた）。TOML は goldmark が扱わないため、前から前段で除いていた。除くのが変換の側であることは 4.105.0 で実物に合わせた——4.104.0 までの図は、Document が変換の前に除く形だった）。
@@ -271,7 +278,8 @@ sequenceDiagram
 - サニタイズと、その後の走査（生 HTML の `id` への接頭辞の付与、`type` の無い `input` の除去、許可した文字色の `style` のクラスへの置き換え、生 HTML の `img` の `src` の書き換え。IMP-116, IMP-118, AR-053）を変換パイプラインの最後段に固定で組み込み、迂回できる経路を設けない。**後処理は要素と属性を増やさない**——増やすとサニタイズを通った後に許可リストの外のものが入りうる。**行番号の目印と Front Matter の表と原文の器（FR-028, FR-029。4.114.0）は、後処理ではなく変換の段（サニタイズの前）で Go が出し、サニタイズを通す**（許可リストに足すのは目印の属性と器に要るものだけ。具体は実装仕様。4.115.0）。
   - **例外は文字色のクラス（`md-color-<名前>`）だけとする。** サニタイズが通した `span` の `style`（値が文字色の一覧の 1 つの宣言だけのもの。MD-072）を外し、その値から 1 対 1 に決まるクラスを足す（FR-147, IMP-116）。書き手が `class` に書いた `md-color-*` は許可リストに無く落ちるため、色が付くのは許可した `style` を書いた `span` だけである（4.105.0 で実物に合わせた。IMP-116 は 4.75.0 からこの置き換えを行っていたが、本項は「増やさない」とだけ書いていた）。
   - **画像の `src` の書き換えは値を変えるだけで、属性を増やさない**（画像の記法と同じ規則。MD-072。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0）。
-- Mermaid・KaTeX・PlantUML のみ、性質上フロントエンドで実行する。
+- Mermaid・KaTeX・PlantUML・**WaveDrom（4.131.0）**のみ、性質上フロントエンドで実行する。**WaveJSON の読み取り（JSON5）もフロントエンドで行う**——WaveDrom の処理に渡すためのものであり、Markdown の解析ではない。Go 側は WaveJSON を解かず、原文をそのまま渡す（Mermaid と同じ）。
+- **`GitHub view`（FR-072）の切り替えで、変換をやり直さない**（4.131.0）。Go 側が出す HTML は 1 通りとし、見た目の違いはフロントエンドの CSS と、出しておいたものの見せ方で作る。**GitHub 用の HTML を別に作る経路を設けない。**
 - **編集モードの書き換え（FR-141〜FR-144）で、書き換える位置をソース上に求める処理も Go 側で行う。** フロントエンドは Markdown のソースを解析せず、「どのチェックボックスか・どのセルか」と新しい文字列だけを Go へ渡す。セルの編集欄に入れるソース（FR-142）も Go 側から受け取る。**フロントで位置を求めると、Markdown パーサをフロントに積むのと同じことになる。**
 - **Front Matter の表（FR-029, MD-073）の組み立ても Go 側で行う**（4.114.0）。フロントエンドは YAML / TOML を解析しない。**行番号（FR-028）の位置も、Go 側が構文木から求めて目印として渡す**——フロントエンドは描いた後の位置を測って番号を置くだけで、Markdown のソースの行を数えない。
 - **コードブロックと図の書き換え（FR-145）と、選んだ文字の修飾（FR-146, FR-147）も同じとする**（4.73.0）。修飾では、フロントエンドは画面の選択を「ブロックの目印・見えている文字の中の位置・そのブロックの見えている文字の全体」として送り、**それをソースの位置へ対応付けるのも、タグを差し込む位置を決めるのも、書いた結果を解き直して確かめるのも Go 側である。** フロントエンドは HTML から Markdown へ戻す変換を持たない。
@@ -298,6 +306,10 @@ sequenceDiagram
 | Mermaid | `mermaid`（埋め込み JS。バージョン管理は BR-042） | MIT |
 | 数式 | `KaTeX`（埋め込み JS/CSS/フォント。バージョン管理は BR-042） | MIT |
 | PlantUML | `@plantuml/core`（埋め込み JS。バージョン管理は BR-042） | **MIT（1.2026.6 以降）** |
+| **WaveDrom の図**（FR-150。4.131.0） | `wavedrom`（埋め込み JS。バージョン管理は BR-042） | MIT |
+| └ 同梱される `onml` / `tspan` / `logidrom` / `bit-field` | `wavedrom.unpkg.min.js` に含まれる（どれも WaveDrom と同じ作者） | MIT |
+| **WaveJSON の読み取り**（MD-089。4.131.0） | `json5`（埋め込み JS。バージョン管理は BR-042。WaveDrom 自身のコマンドライン版も同じ解析器を使う） | MIT |
+| └ 同梱される `core-js` の一部 | `index.min.js` に含まれる（2.6.5。© 2019 Denis Pushkarev） | MIT |
 | PlantUML の Graphviz | `Viz.js`（`viz-global.js`。埋め込み JS） | MIT |
 | └ 同梱される Graphviz 本体 | `viz-global.js` に**オブジェクトコードで**含まれる | **EPL-2.0**（NFR-051） |
 | └ 同梱される Expat | 同上 | MIT |
@@ -368,6 +380,8 @@ Markdown 内の相対パスは、**表示中の文書（Markdown・図のファ�
 ### AR-051: スクロール連動の実装方式 **SHOULD**
 
 アウトラインのスクロール連動（FR-042）は `IntersectionObserver` を用いて実装し、スクロールイベントごとに全見出しの位置を計算する方式は避ける。長大な文書でのスクロール性能を確保するため。
+
+**見出しを id で引く費用も同じに扱う**（4.130.0。[BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md)）。見出しの数だけ繰り返す処理（組み立て・監視の登録・現在位置の判定）では、**1 回ごとに本文の全体を走査する引き方をしない**（ブラウザの id の索引を使う形にするか、引いた要素を控える）。v1.1.0〜`v1.2.0-rc.5` は、見出し 1,014 個の文書で 1 巡に約 2.5 秒かかっていた。
 
 ### AR-052: 大きな文書の描画 **SHOULD**
 

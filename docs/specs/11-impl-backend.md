@@ -24,6 +24,7 @@ const (
     KindMarkdown Kind = "markdown" // FR-010
     KindPlantUML Kind = "plantuml" // FR-025
     KindMermaid  Kind = "mermaid"  // FR-026
+    KindWaveDrom Kind = "wavedrom" // FR-151（4.131.0）
     KindImage    Kind = "image"    // FR-027
 )
 
@@ -32,6 +33,7 @@ var (
     Extensions         = []string{".md", ".markdown", ".mdown", ".mkd"} // Markdown（FR-031）
     PlantUMLExtensions = []string{".puml", ".pu", ".wsd", ".plantuml"} // FR-025
     MermaidExtensions  = []string{".mmd", ".mermaid"}                  // FR-026
+    WaveDromExtensions = []string{".wavedrom"}                         // FR-151（4.131.0）
 )
 
 // ImageType は画像の拡張子と、配信するときの Content-Type（FR-022, IMP-161, IMP-162）。
@@ -51,7 +53,7 @@ var ImageTypes = []ImageType{
 func KindOf(path string) Kind
 
 func IsMarkdown(path string) bool // KindOf(path) == KindMarkdown
-func IsDiagram(path string) bool  // 図のファイル（PlantUML か Mermaid。1.7）
+func IsDiagram(path string) bool  // 図のファイル（PlantUML・Mermaid・WaveDrom。1.7）
 func IsImage(path string) bool    // 画像ファイル（1.7）
 func IsText(path string) bool     // 文字のファイル（Markdown と図。1.7）。外部エディタで開けるもの（FR-090）
 func IsOpenable(path string) bool // 開けるファイル（文字のファイルと画像。1.7）
@@ -69,12 +71,12 @@ func NotFile(fi fs.FileInfo) bool
 | 使う所 | 使う判定 |
 | --- | --- |
 | 読み込み（IMP-102） | `KindOf`（`KindNone` なら `ErrNotSupported`） |
-| ファイル選択ダイアログのフィルタ（FR-010） | 3 つの拡張子の一覧と `ImageTypes`（IMP-310 の `OpenFileDialog`） |
+| ファイル選択ダイアログのフィルタ（FR-010） | 4 つの拡張子の一覧（`WaveDromExtensions` は 4.131.0）と `ImageTypes`（IMP-310 の `OpenFileDialog`） |
 | ドロップ（FR-011, IMP-313）・起動引数（FR-012）・リンク（FR-050, IMP-312） | `IsOpenable` |
 | ツリーの絞り込み（FR-031, IMP-134）とツリーの操作の検査（FR-036, IMP-135） | `KindOf` |
 | README の探索（FR-013, IMP-193） | `IsMarkdown`（**Markdown のまま**） |
 | ローカル画像の配信（AR-041, IMP-161） | `ImageContentType` |
-| フィルターの文言の拡張子（FR-037, IMP-303） | 3 つの拡張子の一覧と `ImageTypes` |
+| フィルターの文言の拡張子（FR-037, IMP-303） | 4 つの拡張子の一覧と `ImageTypes` |
 | 外部エディタの対象（FR-090, IMP-196） | `IsText` |
 | ファイルとして扱えるか: 文書の読み込み（IMP-102）・書き込み（IMP-107）・ローカル画像の配信（IMP-161）・エディタに渡す文書の検査（`opener.OpenWith` の手順 4。IMP-171）・ツリーの種類の判定（`filetree.Classify` の `special`。IMP-135） | `NotFile`（4.105.0） |
 
@@ -105,6 +107,7 @@ type Document struct {
     Headings      []renderer.Heading // アウトライン（FR-040）
     LineCount     int                // 総行数（UI-060 の表示に使う）
     NeedsMermaid  bool               // Mermaid の遅延ロード判定（AR-021）
+    NeedsWaveDrom bool               // WaveDrom の遅延ロード判定（AR-021, MD-090。4.131.0）
     NeedsKaTeX    bool               // KaTeX の遅延ロード判定（AR-021）
     NeedsPlantUML bool               // PlantUML の遅延ロード判定（AR-021, MD-085）
     Warnings      []Warning          // 描画は継続するが利用者に伝える事象
@@ -190,7 +193,7 @@ flowchart TD
     J -->|No| F["os.ReadFile"]
     F --> K["Digest を求め、鍵（RefKey）を決める"]
     K --> G["Normalize (IMP-103)"]
-    G --> H["種類ごとの変換<br/>Render / RenderPlantUMLFile / RenderMermaidFile"]
+    G --> H["種類ごとの変換<br/>Render / RenderPlantUMLFile / RenderMermaidFile / RenderWaveDromFile"]
     H --> I["Document を組み立てて返す"]
 ```
 
@@ -201,6 +204,7 @@ flowchart TD
 | `markdown` | `renderer.Render`（IMP-110） | 上の図のとおり | 作る |
 | `plantuml` | `renderer.RenderPlantUMLFile`（IMP-126） | 同上（FR-021 の正規化も同じ） | 作る（図の書き換え。FR-145） |
 | `mermaid` | `renderer.RenderMermaidFile`（IMP-127） | 同上 | 作る（同上） |
+| `wavedrom`（4.131.0） | `renderer.RenderWaveDromFile`（IMP-127） | 同上 | 作る（同上） |
 | `image` | `renderer.RenderImageFile`（IMP-128） | **中身を読まない。** `os.Stat` の値だけを使う | **`Digest` は版（`localurl.Version` の文字列）の SHA-256 とする**（版が同じなら同じ内容とみなす。FR-014）。**鍵は作らない**（空文字。編集しない。FR-027） |
 
 - **画像ファイルは中身を読まない。** 大きさの規則（FR-016）は `os.Stat` の大きさで当てはめる（FR-027）。**`Digest` を版から作るのは、監視の読み直しで「同じ内容なら送らない」（IMP-192）を画像にも当てはめるためである**——零値のままにすると常に「同じ」になり、外部で画像を書き換えても再描画が送られない（FR-014, FR-027）。`LineCount` は 0、`Editable()` は偽とする。**版（`localurl.Version`。IMP-118）は `os.Stat` の更新時刻と大きさから作る**——外部で書き換えられたら URL が変わり、WebView が取り直す（FR-027, BUG-026）。
@@ -268,6 +272,7 @@ const (
     RefCode                    // フェンス付きのコードブロック（FR-145。4.75.0）
     RefMermaid                 // Mermaid のブロックと Mermaid ファイル（FR-145）
     RefPlantUML                // PlantUML のブロックと PlantUML ファイルの図（FR-145）
+    RefWaveDrom                // WaveDrom のブロックと WaveDrom ファイル（FR-145。4.131.0）
     RefText                    // 修飾できるブロック（FR-146, FR-147）
 )
 
@@ -276,7 +281,7 @@ type Ref struct {
     Key   string  // 描画の鍵（Document.RefKey と照合する）
     Kind  RefKind
     Index int     // RefTask: 文書の中で何番目のタスクか（0 起点）。RefCell: 何番目の表か。
-                  // RefCode / RefMermaid / RefPlantUML / RefText: その種類の中で何番目か
+                  // RefCode / RefMermaid / RefPlantUML / RefWaveDrom / RefText: その種類の中で何番目か
     Row   int     // RefCell: 行（0 が見出し行、1 以降が本体の行。ソース上の順）
     Col   int     // RefCell: 列（0 起点）
 }
@@ -292,7 +297,7 @@ var (
 )
 
 // ParseRef は data-ref 属性の値（IMP-120）を解く。形が違えば ErrBadRef。
-// 書き込みの対象（task / cell / code / mermaid / plantuml / text）以外の目印（table と、Front Matter の器の
+// 書き込みの対象（task / cell / code / mermaid / plantuml / wavedrom / text）以外の目印（table と、Front Matter の器の
 // frontmatter。IMP-120, IMP-125）も ErrBadRef とする（frontmatter は 4.120.0 で書き足した。UT-108 のケース 13）。
 // 数は IMP-116 の正規表現と同じ形（符号なしの 10 進数）だけを受け付け、int に収まらなければ ErrBadRef。
 func ParseRef(s string) (Ref, error)
@@ -575,7 +580,7 @@ func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.K
 | --- | --- |
 | `OpTask` | `RefTask` |
 | `OpCell` | `RefCell` |
-| `OpCode` | `RefCode` / `RefMermaid` / `RefPlantUML` |
+| `OpCode` | `RefCode` / `RefMermaid` / `RefPlantUML` / `RefWaveDrom`（4.131.0） |
 | `OpFormat` | `RefText` / `RefCell`（表のセルも修飾できる。FR-146） |
 
 - 番号は IMP-195 の手順の番号と揃えている（3 のファイルの読み込みは IMP-195 が行う）。
@@ -606,9 +611,9 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 
 | 文書の種類（`kind`） | 目印（IMP-120） | 位置を求めるもの | 書き換える範囲 |
 | --- | --- | --- | --- |
-| Markdown | `code:<n>` / `mermaid:<n>` / `plantuml:<n>` | `r.Locate` の `Codes` / `Mermaids` / `PlantUMLs`（IMP-121。どれも `FenceLocation`） | 中身の行。**囲いを延ばすときは、開きの囲いの文字の並びから閉じの囲いの文字の並びまで**（下の 5） |
+| Markdown | `code:<n>` / `mermaid:<n>` / `plantuml:<n>` / `wavedrom:<n>`（4.131.0） | `r.Locate` の `Codes` / `Mermaids` / `PlantUMLs` / `WaveDroms`（IMP-121。どれも `FenceLocation`） | 中身の行。**囲いを延ばすときは、開きの囲いの文字の並びから閉じの囲いの文字の並びまで**（下の 5） |
 | PlantUML ファイル | `plantuml:<n>` | `renderer.SplitPlantUML`（IMP-126） | `@start…` の行の頭から `@end…` の行の終わり（改行の手前）まで。`@end…` の行が無い図は、ファイルの終わりまで（MD-086 の 4） |
-| Mermaid ファイル | `mermaid:0` | 求めない | ファイル全体（先頭の BOM を除く。末尾の改行を含む） |
+| Mermaid ファイル / WaveDrom ファイル（4.131.0） | `mermaid:0` / `wavedrom:0` | 求めない | ファイル全体（先頭の BOM を除く。末尾の改行を含む） |
 
 **編集欄の値（`CodeSource`）**（4.77.0 で明記した。利用者の判断）
 
@@ -616,7 +621,7 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 | --- | --- |
 | Markdown | **中身の各行（`Lines`。前置きの後ろから改行の手前まで）を LF でつないだもの。最後の行の改行を含めない**（` ```go ` / `a` / `b` / ` ``` ` なら `"a\nb"`）。中身の行が無いブロックと、空の行 1 つだけのブロックは、どちらも空文字になる |
 | PlantUML ファイル | 図の `Span` の中身（`@start…` の行から `@end…` の行の改行の手前まで） |
-| Mermaid ファイル | ファイル全体（先頭の BOM を除き、末尾の改行を含む） |
+| Mermaid ファイル・WaveDrom ファイル（4.131.0） | ファイル全体（先頭の BOM を除き、末尾の改行を含む） |
 
 - **Markdown の中のブロックでは、書き戻すときに各行の後ろに改行を付ける**（下の 4）。編集欄の値に最後の改行を含めると、何も変えずに確定しただけで最後に空の行が 1 つ増える。**含めないので、そのまま確定すれば 8 で「変わらない」になる。** 利用者が入力の末尾に改行を書けば、最後の空の行として残る（下の 3）。
 
@@ -632,7 +637,7 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 8. 新しい中身（LF にそろえたもの）が `CodeSource` の値と同じなら `changed` を偽にする（FR-145 の「内容が変わっていなければ書き込まない」）。
 9. **確かめ**（FR-143）: `Patch` を適用した生バイト列を正規化して `r.Locate` で解き直し、次のすべてを確かめる。どれかが違えば `ErrRejected`（書き込まない。IMP-195 が `edit-rejected` で通知する）。
    - **ブロックの並び**（`Locations.Blocks`。構文木の順のブロックの種類）が変わらない
-   - タスクの数、表の数と各表の形、コードブロック・Mermaid・PlantUML のブロックの数、修飾できるブロックの数（`Texts`）が変わらない
+   - タスクの数、表の数と各表の形、コードブロック・Mermaid・PlantUML・WaveDrom のブロックの数、修飾できるブロックの数（`Texts`）が変わらない
    - **書き換えたブロックの中身**（前置きを除き、LF にそろえたもの）が入力と一致し、言語指定が変わらない
    - **他のコードブロックと図の中身**が変わらない（位置ではなく中身を比べる。IMP-106 のセルと同じ）
 
@@ -653,7 +658,7 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 - **図の範囲が `@end…` の行の改行の手前で終わるとき（`Closed` が真）は、入力の末尾の改行をすべて除いて書く**（4.77.0。利用者の判断）。図の外に空行を足さず、下の確かめで拒まない。`@end…` の無い図（範囲がファイルの終わりまで）は、入力をそのまま書く。
 - **確かめ**: 書き込んだ内容を `SplitPlantUML` で分け直し、**図の数が変わらない**こと（`@enduml` を消して 2 つの図がつながる、などを拒む）、書き換えた図の原文が書いた内容（上で末尾の改行を除いたもの）と一致すること（**比べるときは両方の末尾の改行を除く**——`@end…` を足す・消す書き込みでは、書いた後の図の範囲が改行の手前で終わるかが変わり、最後に `Enter` を押したかどうかで拒まれる。4.78.0。UT-119 のケース 26・27）、他の図の原文が変わらないことを確かめる。違えば `ErrRejected`。
 
-**Mermaid ファイル**（FR-026, MD-087）
+**Mermaid ファイル**（FR-026, MD-087）**と WaveDrom ファイル**（FR-151, MD-091。4.131.0。下の `mermaid:0` を `wavedrom:0` と読み替え、同じ処理を使う。**WaveJSON も解かない**）
 
 - 書き換える範囲はファイル全体（先頭の BOM を除く）であり、位置を求めない。編集欄には先頭の空行も含めて出す（MD-087 の 2。描画のときだけ除く）。**受け付ける目印は `mermaid:0` だけであり、それ以外（`mermaid:1` / `plantuml:` / `code:`）は `ErrRefNotFound`**（IMP-109 が `ErrStale` にする。4.105.0 で書き足した。UT-119 のケース 21）。
 - 入力の改行は、ファイルの最初の改行コード（無ければ LF）にそろえる。
@@ -756,6 +761,7 @@ type Result struct {
     HTML          string
     Headings      []Heading
     NeedsMermaid  bool
+    NeedsWaveDrom bool // 4.131.0
     NeedsKaTeX    bool
     NeedsPlantUML bool // AR-021, MD-085
     NoDiagrams    bool // 図のファイルで、図が 1 つも無い（IMP-126, IMP-127。FR-025, FR-026）
@@ -781,6 +787,7 @@ func (r *Renderer) Render(source []byte, opts Options) (Result, error)
 // 図のファイルと画像ファイルの変換（4.75.0。FR-025〜FR-027）。
 func (r *Renderer) RenderPlantUMLFile(source []byte, opts Options) (Result, error) // IMP-126
 func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (Result, error)  // IMP-127
+func (r *Renderer) RenderWaveDromFile(source []byte, opts Options) (Result, error) // IMP-127（4.131.0）
 func (r *Renderer) RenderImageFile(path, version string) (Result, error)          // IMP-128
 
 // Locate は変換を行わずに構文木だけを作り、書き換え位置を返す（IMP-121）。
@@ -824,6 +831,7 @@ goldmark.New(
         mathExtension{},        // 数式の保護（IMP-113）
         mermaidExtension{},     // Mermaid ブロックの取り出し（IMP-115）
         plantUMLExtension{},    // PlantUML ブロックの取り出し（IMP-119）
+        waveDromExtension{},    // WaveDrom ブロックの取り出し（IMP-115。4.131.0）
         refExtension{},         // 編集・並べ替え・リンクの目印（IMP-120）と行番号の目印（IMP-129。4.116.0）。変換の優先度は 1000（脚注の 999 より後。BUG-027）
         // ハイライトは数式・Mermaid・PlantUML より後に置く（下記）
         highlighting.NewHighlighting(...), // IMP-114
@@ -849,13 +857,13 @@ goldmark.New(
 )
 ```
 
-- **ハイライト（IMP-114）は、数式（IMP-113）・Mermaid（IMP-115）・PlantUML（IMP-119）の拡張より後に登録する。** これらは先に専用のノードへ差し替わり、chroma に渡らない。先に登録すると、`mermaid` や `plantuml` のフェンスがハイライト済みのコードブロックとして出力される（v1.0.0 の `renderer.go` と同じ並び）。
+- **ハイライト（IMP-114）は、数式（IMP-113）・Mermaid（IMP-115）・PlantUML（IMP-119）・WaveDrom（IMP-115。4.131.0）の拡張より後に登録する。** これらは先に専用のノードへ差し替わり、chroma に渡らない。先に登録すると、`mermaid` や `plantuml` のフェンスがハイライト済みのコードブロックとして出力される（v1.0.0 の `renderer.go` と同じ並び）。
 - **`html.WithUnsafe()` を有効にする。** 生 HTML を goldmark 段階で落とすと、`<details>` 等の許可要素（MD-072）まで失われるため。安全性の担保は後段のサニタイズ（IMP-116）に一元化する。この 2 つは必ず対で実装する。
 - **見出し ID は goldmark の `WithAutoHeadingID` を使わない。** GitHub 互換のスラッグ規則（MD-021）と生成結果が異なるため、独自の AST 変換で付与する（IMP-117）。上のコードブロックが `parser.WithASTTransformers` を渡しているのはこのためであり、`WithAutoHeadingID` を併用してはならない（後から付与される ID に上書きされる）。
 - **脚注の id には `extension.WithFootnoteIDPrefix("user-content-")` で接頭辞を付ける**（MD-050, AR-053）。goldmark はこの値を `id` 属性とリンクの `href`（`#user-content-fn:1`）の両方に付ける。フロントエンドは接頭辞付きのフラグメントもそのまま探せる（IMP-223）。
 - **脚注の戻りリンクは `extension.NewFootnote(extension.WithFootnoteBacklinkHTML("&#x21a9;"))` で指定する。** goldmark の既定は `&#x21a9;&#xfe0e;` で、異体字セレクタにより白黒の記号として描かれる。GitHub はセレクタを付けないため見た目が変わる（MD-050, MD-002）。
 - **Front Matter は、YAML（`---`）も TOML（`+++`）も、`Render` の前段（前処理 `preprocess`）で文字列として取り除き、goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。区切りの規則は IMP-125 の「区間」（MD-073）。Front Matter とみなすのは、開きの区切りが 1 行目にあり、閉じの区切りがあるときだけであり、**閉じが無ければ本文として描く**（MD-073, UT-211 のケース 1）。**`v1.2.0-rc.4` までは YAML を goldmark の拡張 `goldmark-meta` が読み飛ばしていた**——goldmark-meta は `-` だけでできた行をすべて区切りとみなし（`----` の 1 行目も、中の `-` だけの行も）、YAML を読めないと行を本文に残した（BUG-042）。前処理は、1 行目が `---` ちょうどで閉じの無いときに先頭へ空行を 1 つ足して goldmark-meta に読ませないようにしていたが、**goldmark-meta を外したので、その処理も要らない**（IMP-125）。前処理と、それによる位置のずれは `Render` と `Locate` と `Visible` が同じ関数を使う（IMP-121, IMP-123。4.105.0 で本項にも書いた。それまでは IMP-121 にだけあった）。**前処理は、Front Matter の種類（YAML / TOML）と区間（区切りの行を含む）も返す**（4.116.0。IMP-125 の器と原文は、この区間の文字から作る。行番号（IMP-129）は、前処理が返すずれを足してからファイルの行に直す）。
-- **MarkView が構文木のノードを差し替えるとき（Alerts の IMP-112、数式の IMP-113、Mermaid の IMP-115、PlantUML の IMP-119）は、元のノードの位置（`SetPos(元のノードの Pos())`）と中身の行（`Lines()`）を写す**（4.116.0。IMP-129）。`v1.2.0-rc.4` までは写しておらず、差し替えたノードは位置を持たなかった（`Pos()` が -1。実現性検討の付録 A.1）。今の機能では使っていなかったため不具合ではないが、行番号（FR-028）には要る。**差し替えのほかに、構文木へノードを差し込まない**（IMP-129。目印は属性で付ける）。
+- **MarkView が構文木のノードを差し替えるとき（Alerts の IMP-112、数式の IMP-113、Mermaid と WaveDrom の IMP-115、PlantUML の IMP-119）は、元のノードの位置（`SetPos(元のノードの Pos())`）と中身の行（`Lines()`）を写す**（4.116.0。IMP-129）。`v1.2.0-rc.4` までは写しておらず、差し替えたノードは位置を持たなかった（`Pos()` が -1。実現性検討の付録 A.1）。今の機能では使っていなかったため不具合ではないが、行番号（FR-028）には要る。**差し替えのほかに、構文木へノードを差し込まない**（IMP-129。目印は属性で付ける）。
 - **目印の変換（`refTransformer`）は、すべての AST 変換の後に走らせる**（優先度 1000。4.75.0。IMP-120, [BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）。goldmark は AST 変換を優先度の**小さい**順に走らせ、脚注の変換（999）は定義を文書の末尾へ移し、参照されていない定義を除き、参照の順に並べ替える。**v1.1.0 は目印を 80 で付けており、移す前の木で番号を振っていた。**
 - **フェンス付きのコードブロックの開きと閉じの囲いの行の位置を、構文木に残す**（IMP-121。4.75.0）。goldmark の `FencedCodeBlock` は囲いの行の区間を持たない（中身の行と言語指定だけ）。記録する手段は問わない（例: 標準のフェンスの構文解析器を包み、`Open` と `Close` で読んだ行の区間をノードに持たせる）が、**`Render` と `Locate` で同じ構成を使う**。**開きの囲いの位置にも goldmark の `Pos()` を使わない**（4.86.0。独立したレビューの指摘。UT-222 のケース 19）——`Pos()` は行の区間の頭に字下げの桁数を足した値であり、行頭にタブの残り（`Segment.Padding`。`>` の直後のタブなど）があると、その桁数だけ後ろへずれる（引用の記号 `>` の直後のタブで 2 桁）。開きの囲いを読んだ時点で、goldmark が言語指定の位置に使う式（区間の頭 − `Padding` + 行の中の位置）で記録する。ずれると囲いの文字を取り違え、閉じも記録できず、`data-locked` まで誤る。
 - **リンクの構文解析器だけを包んだ、既定の構文解析器を使う**（`goldmark.WithParser(newParser())`。4.86.0。IMP-123）。goldmark はリンクと画像の開きの位置（`[` / `![` の頭）を `Pos()` に置くが、閉じの括弧 `]` と構文の終わり（`)` や参照の `]` の後ろ）を残さない。リンクを作った時点の読み位置を、変換ごとの文脈に記録する。**標準のリンクの構文解析器は置き換えて包む（並べて登録しない）**——`]` で失敗したときに開きの括弧の記録を取り除く副作用があり、並べると同じ `]` を 2 度読んで外側のリンクを壊す（フェンスの構文解析器は `Open` に副作用が無いため並べて登録できる）。配置は `internal/renderer/linkend.go`。
@@ -944,6 +952,8 @@ highlighting.NewHighlighting(
 - **`WithClasses(true)` を必ず指定し、インラインスタイルを出力させない。** chroma がインラインの `style` 属性で色を書き込むと、テーマ切り替え（FR-070）のたびに Markdown の再変換が必要になり、「ちらつきなく即座に切り替える」（UI-105）が満たせなくなる。クラス名のみを出力し、配色は CSS 側で Light / Dark を切り替える（DSP-250）。
 - 配色 CSS は**あらかじめ生成して `frontend/css/chroma.css` に置く**（`go run ./scripts/genchroma`）。ビルド時に作らず、実行時にも chroma のスタイルを走査しない。
 - **生成に使うのはクラス名だけとし、色は DSP-013 の表から与える。** chroma 同梱の `github` / `github-dark` は 2015 年ごろの GitHub の配色（キーワードが黒の太字、文字列が `#dd1144`）であり、DSP-013 が定める現在の Primer の配色とは別物である。色までそちらから採ると MD-002 の「GitHub と並べて比較する」が成り立たない。一方でクラス名を手で並べると chroma が型を増やしたときに取りこぼすため、`chroma.StandardTypes` を走査し、系統（`Keyword` / `LiteralString` / `LiteralNumber` / `Comment` など）ごとにまとめて色を与える。DSP-013 の表に無い系統には色を与えない。
+- **`GitHub view`（FR-072）のための 2 組目の色も、同じ `chroma.css` に生成する**（4.131.0。DSP-013, DSP-024, MD-003）。言語とクラスの組ごとの割り当て（Light と Dark）を、`scripts/genchroma` に人が書いたデータとして持ち、`#app[data-view="github"] .is-markdown .code-block[data-lang="go" i] .nx { … }` の形で後ろに書く。**選択子は `data-lang`（IMP-115）の値で、別名（`golang` / `py` / `js` など）も同じ言語として並べる。大文字と小文字を区別しない**（`i`。`data-lang` は書かれたとおりに出るため、`Go` や `JSON` もある）。割り当てに無い組は書かない（1 組目の色のまま）。**Dark は `#app[data-view="github"][data-theme="dark"] …` と書く**（2 つの属性は同じ `#app` に付く。1 組目のように `[data-theme="dark"]` の子孫として書くと当たらない）。
+- 割り当ての初めの値は、GitHub が色を付けた見本と比べて決める（BR-055）。**`genchroma` はネットワークに出ない**（CI が毎回実行し、生成物との差を見るため。BR-041）。
 - **`WithLineNumbers(false)` だけでは足りない。** goldmark-highlighting は info string の属性（```` ```go {linenos=table} ````）から行番号を有効にできる。文書側から MD-032 を破れてしまうため、`WithCodeBlockOptions` で `WithLineNumbers(false)` を返し、属性由来の設定を打ち消す（属性より後に適用される）。
 - **言語指定の後ろの属性（```` ```go {nohl=true} ```` など）は、鍵の有無にかかわらず常に読まない**（4.86.0。利用者の判断。UT-206 のケース 6）。GitHub は言語指定の最初の語だけを使う（MD-002）。goldmark-highlighting は、ノードに属性があればそれを使い、無いときだけ言語指定の後ろの `{…}` を読む（v2 の `getAttributes`）。v1.1.0 はノードに属性を置かず `{nohl=true}` でハイライトが消えていたが、v1.2.0 でコードブロックに目印（IMP-120）を置いたことで鍵があるときだけ読まなくなり、**鍵が空のとき（テストだけ）は言語指定の後ろに書いた `data-ref` がそのまま出力されていた**（独立したレビューの指摘。NFR-030）。**すべてのフェンス付きのコードブロックに、出力しないノードの属性を置く**（`codeAttrTransformer`。ラッパ（IMP-115）が書くのは `data-ref` と `data-locked` と、行番号の目印の `data-line`（IMP-129。4.116.0。4.117.0 で書き足した）だけ）。上の `WithCodeBlockOptions` は、これがあっても残す。
 - 登録する言語は MD-031 の一覧に限定してよい（AR-033）。限定する場合、`lexers.Get` が nil を返した言語はハイライトなしで出力する。
@@ -968,12 +978,13 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
 </div>
 ```
 
-- **図のブロック（Mermaid と、PlantUML の IMP-119）にだけ `data-source` 属性を付け、原文を重複して持たせる**（4.105.0 で「Mermaid ブロックにのみ」から直した。上の例の `code:` の目印も同じ版で足した。4.75.0 からフェンス付きのコードブロックにも付く）。Mermaid は描画後に `<pre>` が SVG へ置き換わり、DOM から原文が失われる。これがないと、描画後にコピーボタン（FR-060）がソースを取得できず、テーマ切り替え時の再描画（IMP-231）もできない。
+- **WaveDrom のブロックも Mermaid と同じ形で出す**（FR-150, MD-088。4.131.0）: `data-lang="wavedrom"`・`data-wavedrom="1"`・`data-ref="<鍵>:wavedrom:<n>"`・`data-source`（原文）・`data-line`・中の `pre.wavedrom-source`。対象は言語指定が `wavedrom` のフェンスだけとし、大文字小文字を区別しない。**Go 側は WaveJSON を解かず、正しいかも見ない**（AR-031）。番号の数え方・前置きが行ごとに違うときの `data-locked`・鍵が空なら付けないこと・行の包みは、すべて Mermaid と同じ規則とする。1 つ以上出力したら `Result.NeedsWaveDrom = true` とする。
+- **図のブロック（Mermaid・WaveDrom と、PlantUML の IMP-119）にだけ `data-source` 属性を付け、原文を重複して持たせる**（4.105.0 で「Mermaid ブロックにのみ」から直した。上の例の `code:` の目印も同じ版で足した。4.75.0 からフェンス付きのコードブロックにも付く）。Mermaid は描画後に `<pre>` が SVG へ置き換わり、DOM から原文が失われる。これがないと、描画後にコピーボタン（FR-060）がソースを取得できず、テーマ切り替え時の再描画（IMP-231）もできない。
 - `data-source` の値は HTML 属性としてエスケープする（改行は `&#10;`）。Base64 等の追加のエンコードは行わない。デバッグ時に目視できる形を保つため。ただし最後段のサニタイズ（IMP-116）が数値文字参照を実体へ戻すため、**最終的な出力では改行がそのまま現れる**。要求は「値として改行が保たれること」であり、表記の形ではない。
 - **Mermaid ブロックには目印 `data-ref="<鍵>:mermaid:<n>"` を付ける**（IMP-120, NFR-030）。n は Mermaid ブロックを**描画される順**（脚注の中のものは、脚注が末尾へ移った後の位置。BUG-027）に数えた番号（0 起点。描画に失敗するものも数える。FR-120 の「同じ対象」と同じ数え方）。**フロントエンドは鍵の合うブロックだけを描画し、鍵の合うブロックの `data-source` だけを使う**（IMP-230, IMP-221）。生 HTML で `class="code-block"` と `data-mermaid` と `data-source` を書けば同じ形を作れる（サニタイズは形しか見られない。IMP-116）。**目印で見分けないと、Go 側を経ていない図が描かれ、見えている内容と違う原文がコピーされる**（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。鍵が空なら付けない（IMP-110）。
 - 通常のコードブロックには `data-source` を付けない。原文は `pre code` の `textContent` から取得できる（IMP-221）。**コピーされるのは見えている文字列そのもの**であり、偽装の余地が無い。
 - **フェンス付きのコードブロック（図と数式を除く）には、目印 `data-ref="<鍵>:code:<n>"` を付ける**（4.75.0。FR-145）。編集モードで書き換える対象を、生 HTML で装ったものと見分けるためである（NFR-030）。番号は IMP-120 の `walkRefs` が振る。**前置きが行ごとに違うブロック（IMP-121 の `Locked`）には `data-locked="1"` も付ける**（編集のボタンを淡色にする。UI-053, IMP-264）。字下げ形式のコードブロック・` ```math `・生 HTML の `<pre>` には付けない（FR-145 の対象外）。鍵が空なら付けない。
-- **Mermaid と PlantUML のブロックの目印は、書き換え（FR-145）の対象を指す目印にもなる**（IMP-122）。前置きが行ごとに違うものには、同じく `data-locked="1"` を付ける。
+- **Mermaid・PlantUML・WaveDrom のブロックの目印は、書き換え（FR-145）の対象を指す目印にもなる**（IMP-122）。前置きが行ごとに違うものには、同じく `data-locked="1"` を付ける。
 - ラッパが出すのは `<div class="code-block">` だけであり、内側の `<pre>` / `<code>` は chroma が出力する。ハイライトできない場合（言語指定なし・未知の言語）は chroma を通らないため、ラッパ側で `<pre><code>` を補う。`chroma` クラスが付くのは `<pre>` であり、ハイライトされたブロックに限る。
 - `mermaid` ブロックを 1 つ以上出力した場合、`Result.NeedsMermaid = true` とする。
 - `math` 言語のコードブロックは Mermaid ではなく数式として扱う（IMP-113）。
@@ -990,7 +1001,7 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
 </div>
 ```
 
-- **言語指定の無いフェンス付きのコードブロック・chroma が知らない言語のもの・字下げ形式のコードブロックと、図の原文（`pre.mermaid-source` / `pre.plantuml-source`）も、1 行ずつ chroma と同じ形で包む**（`<span class="line"><span class="cl">…</span></span>`。行の終わりの改行は `cl` の中に入れる。**中身の空行も 1 行として包む**（FR-028 の「コードブロックの中の空行は番号を出す」。4.116.0）。**利用者の判断**）。行番号（IMP-129, IMP-267）が各行の位置を要素から読むためである——ブロックの高さを行の数で割る方法は、日本語の代替フォントで行の高さが揺れるとずれる（実現性検討の 3.3）。**ハイライトしたブロックは chroma が既にこの形で出す**（chroma v2.14.0 の `formatters/html`）。
+- **言語指定の無いフェンス付きのコードブロック・chroma が知らない言語のもの・字下げ形式のコードブロックと、図の原文（`pre.mermaid-source` / `pre.plantuml-source` / `pre.wavedrom-source`）も、1 行ずつ chroma と同じ形で包む**（`<span class="line"><span class="cl">…</span></span>`。行の終わりの改行は `cl` の中に入れる。**中身の空行も 1 行として包む**（FR-028 の「コードブロックの中の空行は番号を出す」。4.116.0）。**利用者の判断**）。行番号（IMP-129, IMP-267）が各行の位置を要素から読むためである——ブロックの高さを行の数で割る方法は、日本語の代替フォントで行の高さが揺れるとずれる（実現性検討の 3.3）。**ハイライトしたブロックは chroma が既にこの形で出す**（chroma v2.14.0 の `formatters/html`）。
   - **ハイライトしていない印（`<pre>` に `chroma` クラスを付けない）は変えない。**
   - 包んでも `textContent` は変わらないため、**コピー（IMP-221）と検索（IMP-241）と編集欄に出す中身（IMP-264）で得る文字は変わらない**。図の描画は `data-source` を使う（IMP-230）。
   - goldmark-highlighting（v2.0.0-20230729083705）は、ハイライトしないブロックの行をラッパの関数（`codeBlockWrapper`）の 2 回の呼び出しの間にそのまま書き、ラッパからは包めない。**包む手立ては実装で選ぶ**（例: フェンス付きのコードブロックの描画器を包み、chroma で言語を引けないときは自前で書く。言語指定の後ろの属性は読ませない（IMP-114）ため、引けるかどうかは言語名だけで決まる）。
@@ -1017,7 +1028,7 @@ func Policy() *bluemonday.Policy
   - **制限**: 生 HTML の `img` で、**ドライブ文字で始まる絶対パス**（`C:/img/a.png`。`c:` のスキームと読まれ、許可したスキームに無い）と、**空白を含むパス**（bluemonday は空白を含む URL を通さない）は、**サニタイズが先に `src` を落とすため書き換えられず、表示しない**（4.105.0。BUG-033 の範囲の外として受け入れた。利用者の判断）。画像の記法（`![](C:/img/a.png)`・`![](<a b.png>)`）なら書き換えの後にサニタイズを通るため表示される。
 - `abbr` には `title` を許可する。これがないと許可要素として意味を持たない。
 - `class` 属性は `a` / `p` / `div` / `span` / `pre` / `code` / `ol` / `li` / `sup` に許可する。**値は、次の語を空白で区切って並べたものだけを通す**（語の完全一致。接頭辞で許可しない）。**「など」で濁さず、自前で出力するものをすべて列挙する。** 任意のクラス名を通さない。
-  - `code-block` / `mermaid-source` / `plantuml-source`（IMP-115, IMP-119）
+  - `code-block` / `mermaid-source` / `plantuml-source` / `wavedrom-source`（IMP-115, IMP-119。最後の 1 つは 4.131.0）
   - `markdown-alert` / `markdown-alert-title` / `markdown-alert-note` / `markdown-alert-tip` / `markdown-alert-important` / `markdown-alert-warning` / `markdown-alert-caution`（IMP-112）
   - `math-inline` / `math-block`（IMP-113）
   - `footnotes` / `footnote-ref` / `footnote-backref`（goldmark の脚注。MD-050）
@@ -1026,9 +1037,19 @@ func Policy() *bluemonday.Policy
   - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）
   - chroma のクラス（`chroma` とトークンクラス。下記）。**行を包む `line` / `cl` も chroma のクラスとして通る**（`chroma.StandardTypes` の `Line` / `CodeLine`）。言語の無いコードブロックと図の原文を包むのにも同じ語を使う（IMP-115。4.116.0）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
 - **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
-- **`align` は値を `^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` に許可する**（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。**
+- **表の属性**（MD-072 の表。4.131.0）。値はどれも正規表現で縛る。
+
+  | 属性 | 要素 | 正規表現 |
+  | --- | --- | --- |
+  | `colspan` | `th` `td` | `^(?:1000\|[1-9][0-9]{0,2})$` |
+  | `rowspan` | `th` `td` | `^[0-9]{1,5}$` |
+  | `valign` | `th` `td` `tr` `thead` `tbody` `tfoot` | `(?i)^(?:top\|middle\|bottom\|baseline)$` |
+  | `width` / `height` | `table` `th` `td` | `^[0-9]{1,4}%?$`（`img` の `width` / `height` は今どおり数字だけ） |
+
+  **GFM の表には付かない**（Go が出すのは `align` だけ）ため、並べ替え（FR-130）とセルの編集（FR-142）の「1 つのセルは 1 行 1 列」の前提は崩れない。生 HTML の表は目印（IMP-120）を持たず、どちらの対象にもならない。
+- **`align` は値を `(?i)^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` と、`tr` / `thead` / `tbody` / `tfoot`（後の 4 つは 4.131.0）に許可する**（**大文字と小文字を区別しない**。`v1.2.0-rc.5` までは小文字だけで、`align="CENTER"` が落ちていた。MD-072）（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。**
 - **`style` 属性は、`span` の `color` だけを、値が文字色の一覧（`TextColors`。FR-147）の Light の値であるときに限って通す**（MD-072。4.75.0）。値の大文字と小文字、コロンの後の空白の有無の違いは許す（bluemonday は `color:#D1242F` を `color: #D1242F` に整える。実現性検討の付録 A.3）。一覧に無い値・`color` 以外の指定・`span` 以外の要素の `style` は落とす。
   - **`color` 以外の指定を含む `style` は、`color` の指定も含めて落とす**（4.77.0。利用者の判断。MD-072）。**bluemonday は宣言ごとに絞り、許可した宣言だけを残す**（v1.0.27 の `sanitizeStyles`）ため、そのままでは `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの（IMP-123 と IMP-124 の「MarkView の形」）と食い違う——画面は赤いのに、`Default` を選んでも色が外れない。**生 HTML がある文書では、サニタイズの前に 1 回走査し、`style` が「一覧の色の `color` の宣言 1 つだけ」でない `span` の `style` を取り除く。** 末尾の `;` は許し、`!important` は含めない。**判定は IMP-123 と同じ関数で行う。**
   - **サニタイズの後の走査（下の `id` と `input` と同じ 1 回の走査）で、残った `style` を外し、`class` に `md-color-<名前>` を足す**（`md-color-red` など。既に `class` があれば語を足す）。色は CSS が与える——Light は一覧の Light の値、Dark は一覧の Dark の値で描く（FR-147, DSP-010, DSP-121）。**インラインの `style` のままでは、Dark で別の色に描けない**（CSS より `style` が勝つ）。
@@ -1041,7 +1062,7 @@ func Policy() *bluemonday.Policy
   - **生 HTML がある場合は、数を数えて走査を省いてはならない。** bluemonday は `object` / `noscript` / `style` / `title` などの**中身ごと捨てる**（bluemonday v1.0.27 の `policy.go` の `addDefaultSkipElementContent`）。`<object>` の中に Markdown の見出しを置くと Go が出した `id` が 1 つ消え、同じ数だけ生 HTML の `id="statusbar"` を足せば数が一致する。**`id` の数も `<input` の数も、書き手が合わせられる**（AR-053 の [BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md) の再発、`<input disabled>` が入力欄として残る）。
   - **組み立て直すタグの属性値は、HTML の属性値としてエスケープし直す。**
   - **「既に `user-content-` で始まる値には付けない」はこの走査に必須の規則である**——見出しと脚注の id は出力の時点で接頭辞が付いており、付け直すと二重になる。
-- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml):[0-9]+|frontmatter)$`（`frontmatter` は 4.116.0。IMP-125）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
+- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):[0-9]+|frontmatter)$`（`wavedrom` は 4.131.0）（`frontmatter` は 4.116.0。IMP-125）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
 - **行番号の目印 `data-line`（IMP-129。4.116.0）は、`p` / `h1`〜`h6` / `li` / `hr` / `thead` / `tr` / `div` / `span` に限り、値が `^[0-9a-f]{16}:[1-9][0-9]*$` のものだけを通す。** 偽装を防ぐのは鍵であり、形を縛る理由は `data-ref` と同じである。
 - **`hidden` 属性は許可リストに足さない**（4.116.0）。Front Matter の表と原文を隠すのはフロントエンドであり（IMP-268）、Go の出力には付けない（IMP-125）。許すと、書き手が生 HTML で本文の一部を隠せるようになる（検索に当たるのに見えない文字を作れる）。
 - 脚注の `role`（`doc-*`）を許可する。
@@ -1169,6 +1190,7 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / **FR-029** / MD-0
 | `Link` / `AutoLink` | `a` の `data-link` | `<鍵>:<書かれたとおりのリンク先>` |
 | Mermaid のブロック（IMP-115） | `div.code-block` の `data-ref` | `<鍵>:mermaid:<n>`。n は文書の中で何番目の Mermaid ブロックか。**Mermaid ファイルでは `mermaid:0`**（IMP-127） |
 | PlantUML のブロック（IMP-119。検査で拒んだものを含む） | `div.code-block` の `data-ref` | `<鍵>:plantuml:<n>`。n は文書の中で何番目の PlantUML ブロックか。**PlantUML ファイルでは何番目の図か**（IMP-126） |
+| WaveDrom のブロック（IMP-115。4.131.0） | `div.code-block` の `data-ref` | `<鍵>:wavedrom:<n>`。n は文書の中で何番目の WaveDrom ブロックか。**WaveDrom ファイルでは `wavedrom:0`**（IMP-127） |
 | **フェンス付きのコードブロック**（図と数式を除く。IMP-115。4.75.0） | `div.code-block` の `data-ref` | `<鍵>:code:<n>`。n は文書の中で何番目のコードブロックか。前置きが行ごとに違うものには `data-locked="1"` も付ける（FR-145） |
 | **修飾できるブロック**（`Paragraph`・`Heading`・リストの項目の `TextBlock`。**`Options.TextRefs` が真のときだけ**。4.75.0） | `p` / `h1`〜`h6` / `li` の `data-ref` | `<鍵>:text:<n>`。n は文書の中で何番目の修飾できるブロックか（FR-146, FR-147） |
 | **Front Matter の器**（IMP-125。4.116.0） | `div.front-matter` の `data-ref` | `<鍵>:frontmatter`（文書に 1 つまで。番号を持たない）。**鍵の合う器だけをフロントエンドが切り替える**（生 HTML で装った器を切り替えの対象にしない。FR-029, IMP-260） |
@@ -1239,6 +1261,7 @@ type Locations struct {
     Codes     []FenceLocation // code:<n>（4.75.0）
     Mermaids  []FenceLocation // mermaid:<n>
     PlantUMLs []FenceLocation // plantuml:<n>
+    WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）
     Texts     int             // 修飾できるブロックの数（text:<n>。位置は IMP-123 が求める）
     Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124）
 }
@@ -1360,7 +1383,7 @@ func renderFrontMatter(fm *frontMatter, refKey string) []byte
 
 - **Go は表と原文の両方を出し、フロントエンドが `hidden` で 1 つだけ見せる**（IMP-268）。**Go の出力には `hidden` を付けない**（IMP-116 は `hidden` を許さない）。非表示の状態でも器は出す（切り替えで変換し直さない）。
 - **器は構文木に入れず、`Render` が goldmark の出力の前に置いてから、まとめてサニタイズ（IMP-116）に通す**（迂回経路を作らない。AR-031）。構文木の子の並びを変えないため、目印の番号（`walkRefs`。IMP-120）・`Locate`（IMP-121）・`Visible`（IMP-123）に影響しない。
-- 対象は Markdown ファイルの `Render` だけである。**Mermaid ファイル（IMP-127）の Front Matter は図の設定であり、器を作らない**（今どおり処理系に渡す。MD-087）。PlantUML ファイルと画像ファイルには Front Matter が無い。
+- 対象は Markdown ファイルの `Render` だけである。**Mermaid ファイル（IMP-127）の Front Matter は図の設定であり、器を作らない**（今どおり処理系に渡す。MD-087）。PlantUML ファイル・WaveDrom ファイル（4.131.0）・画像ファイルには Front Matter が無い。
 - **鍵が空なら器を出さない**（テストだけ。目印と同じ。IMP-120）。
 
 ```html
@@ -1480,13 +1503,16 @@ Alice -&gt; Bob
 - 出力は IMP-116 のサニタイズを通す（迂回経路を作らない。AR-031）。パニックは `recover` してエラーとして返す（IMP-022）。
 - **行番号の目印**（IMP-129。4.116.0）: 各図の器に `@start…` の行を付け、原文の `pre.plantuml-source` は 1 行ずつ包む（IMP-115）。図が 1 つも無いファイルのソースのコードブロックも、器に 1 行目を付けて各行を包む（FR-028）。
 
-### IMP-127: Mermaid ファイルの変換 **MUST**
+### IMP-127: Mermaid ファイルと WaveDrom ファイルの変換 **MUST**
 
-FR-026 / MD-087 を実装する（4.75.0）。配置は `internal/renderer/mermaidfile.go`。
+FR-026 / MD-087 と、FR-151 / MD-091 を実装する（4.75.0。WaveDrom ファイルは 4.131.0）。配置は `internal/renderer/mermaidfile.go`。
 
 ```go
 func (r *Renderer) RenderMermaidFile(source []byte, opts Options) (Result, error)
+func (r *Renderer) RenderWaveDromFile(source []byte, opts Options) (Result, error) // 4.131.0
 ```
+
+- **WaveDrom ファイルは、下の規則の `mermaid` を `wavedrom` と読み替えた同じ処理とする**（種類を引数に取る内部の関数 1 つを両方から呼ぶ）。`data-wavedrom="1"`・`data-ref="<鍵>:wavedrom:0"` を出し、`NeedsWaveDrom` を立てる。**WaveJSON も解かない**（AR-031）。
 
 - **ファイル全体を 1 つの図とし**、Markdown の中の Mermaid のブロック（IMP-115）と同じ形の `div.code-block` を 1 つだけ出す（`data-lang="mermaid"`・`data-mermaid="1"`・`data-ref="<鍵>:mermaid:0"`・`data-source`）。`NeedsMermaid` を立てる。
 - **`data-source` は、先頭の空行（空白とタブだけの行）を除いたもの**とする（MD-087 の 2）。除くのは表示のときだけで、ファイルは変えない。書き換え（IMP-122）の編集欄にはファイル全体を出す。
@@ -1546,7 +1572,7 @@ func (ix lineIndex) Line(pos int) int
 | `TableHeader` | **`thead`** | 見出しの行。**goldmark（v1.8.5 の `renderTableHeader`）は見出しの行の `tr` に属性を書かず、`thead` に書く**ため、見出しの行の目印は `thead` に付ける（4.116.0 で読んで確かめた） |
 | `TableRow` | `tr` | その行（区切りの行には付かない）。**表を並べ替えると `tr` ごと動き、番号も一緒に動く**（FR-130） |
 | `FencedCodeBlock` / `CodeBlock`（字下げ形式）（図と数式を除く） | 器の `div.code-block` | **中身の 1 行目**（`Lines()` の最初の区間の頭）。中の `span.line`（IMP-115）に、上から順に 1 ずつ足した行が当たる。**中身の空行も `span.line` で包まれ、番号が出る**（FR-028。4.116.0。利用者の判断）。中身の行が無ければ付けない |
-| Mermaid・PlantUML の図のブロック（IMP-115, IMP-119） | 器の `div.code-block` | **中身の 1 行目**（囲いの次の行。FR-028）。描く前と描けなかった間に見えている原文（`pre.mermaid-source` / `pre.plantuml-source`）の `span.line` に、上から順に当たる |
+| Mermaid・PlantUML・WaveDrom の図のブロック（IMP-115, IMP-119） | 器の `div.code-block` | **中身の 1 行目**（囲いの次の行。FR-028）。描く前と描けなかった間に見えている原文（`pre.mermaid-source` / `pre.plantuml-source`）の `span.line` に、上から順に当たる |
 | 数式のブロック（IMP-113） | `div.math-block` | **中身の 1 行目** |
 | Alert（IMP-112） | `div.markdown-alert` | 引用の最初の行（`> [!NOTE]` の行。Alert の見出しの位置に出る。FR-028 の表に 4.117.0 で書き足した。利用者の判断） |
 | `HTMLBlock`（生 HTML のブロック） | **直前に置く `<span class="line-mark" data-line="…"></span>`** | ブロックの最初の行 |
@@ -1556,9 +1582,9 @@ func (ix lineIndex) Line(pos int) int
 - **生 HTML のブロックの目印は、書き手の要素に属性を足さず、直前に中身の無い `span` を置く**（書き手の HTML を組み立て直さない）。goldmark の既定の `HTMLBlock` の描画器と同じ出力の前に、目印を書く（`html.WithUnsafe()` の扱いは変えない。IMP-111）。目印は中身を持たず、高さを持たない。
   - **番号をどこに置くかは画面が決める**（IMP-267。Claude の案）: 目印の後ろの最初のノード（空白だけの文字と、**ほかの `span.line-mark` を除く**）が要素なら、その要素の位置に置く。**ただしその要素が鍵の合う自分の行の目印を持つなら、生 HTML の目印の番号は出さない**——生 HTML の要素がサニタイズで丸ごと落ちる（`<script>` など）と、後ろの段落の位置に生 HTML の行の番号が重なる（同じ高さなら小さいほうを出す規則（UI-056）で、段落の番号が隠れる）。後ろのノードが文字なら（サニタイズが要素だけを外して文字を残した）、目印そのものの位置に置く。後ろに何も無ければ出さない（生 HTML の閉じのタグだけのブロックなど）。
   - **生 HTML の表の目印は、ブラウザが表の前へ移す**（4.116.0 の独立したレビュー）。`<table>` / 空行 / `<tr>…</tr>` のように空行で分かれた生 HTML の表では、2 つ目以降の HTML のブロックの前の `span.line-mark` が表の中に置けない要素となり、HTML の構文解析器（foster parenting）が `<table>` の直前へ移す。**後ろの最初のノードを探すときにほかの `span.line-mark` を飛ばす**ので、移された目印はどれも表の位置に番号を置き、同じ高さなら小さいほうを出す規則（UI-056）で表の先頭の行の番号が出る（12 章の IMP-267 も同じ規則にする）。**Go の出力（HTML のブロックごとに目印が 1 つ）は単体テスト（UT-230 のケース 11）で、番号が表の先頭の行に 1 つだけ出ることは W1 / L1 の手動テストで見る**（4.118.0。利用者の判断。番号を置く先を決める処理は画面の内部にあり、描画スモークからは呼ばない）。
-- **差し替えるノード（Alert・数式・Mermaid・PlantUML）は、元のノードの位置と中身の行を写す**（IMP-111）。写さないと位置が無く（`Pos()` が -1）、番号を出せない。
+- **差し替えるノード（Alert・数式・Mermaid・PlantUML・WaveDrom）は、元のノードの位置と中身の行を写す**（IMP-111）。写さないと位置が無く（`Pos()` が -1）、番号を出せない。
 - **行の目印は番号を持たず、`walkRefs` の数え方（IMP-120）に入らない。** `Locate`（IMP-121）と `Visible`（IMP-123）は行の目印を知らない。
-- **図のファイル**: PlantUML ファイル（IMP-126）は、各図の器に `@start…` の行（`Diagram.Span` の頭の行。原文の `span.line` は同じ行から順に当たる）。**Go が作る各図の見出し（`h2`。MD-086）には付けない**（図の器と同じ行の番号を 2 度出さない。UT-230 のケース 14。4.120.0。Claude の案）。図が 1 つも無いファイルのソースのコードブロックは、器に 1 行目を付け、各行を包む（FR-028 の「図が 1 つも無い PlantUML ファイルのソースはコードブロックとして各行」）。Mermaid ファイル（IMP-127）は、器に先頭の空行を除いた最初の行（`data-source` と原文の 1 行目）。中身が空白だけのファイル（図を出さない）には付けない。**画像ファイル（IMP-128）には付けない**（FR-028）。
+- **図のファイル**: PlantUML ファイル（IMP-126）は、各図の器に `@start…` の行（`Diagram.Span` の頭の行。原文の `span.line` は同じ行から順に当たる）。**Go が作る各図の見出し（`h2`。MD-086）には付けない**（図の器と同じ行の番号を 2 度出さない。UT-230 のケース 14。4.120.0。Claude の案）。図が 1 つも無いファイルのソースのコードブロックは、器に 1 行目を付け、各行を包む（FR-028 の「図が 1 つも無い PlantUML ファイルのソースはコードブロックとして各行」）。Mermaid ファイルと WaveDrom ファイル（IMP-127）は、器に先頭の空行を除いた最初の行（`data-source` と原文の 1 行目）。中身が空白だけのファイル（図を出さない）には付けない。**画像ファイル（IMP-128）には付けない**（FR-028）。
 - **生 HTML で `data-line` を書いても、鍵が合わなければ画面は使わない**（NFR-030。鍵を読むのは IMP-260 の `refs.js` だけ）。サニタイズは値の形だけを縛る（IMP-116）。偽装されて起きるのは「違う番号が見える」ことだけだが、目印の扱いを 1 つの規則にそろえる（FR-028）。
 
 > [!IMPORTANT]
@@ -1605,6 +1631,13 @@ func ReadDir(dir string, show Show, sort Sort) ([]Node, error)
 var ErrOutsideRoot = errors.New("target is outside the tree root")
 
 func PathTo(root, target string) ([]string, error)
+
+// CanRead は dir をツリールートにできるかを確かめる（FR-039。4.131.0）。
+// ディレクトリであり、開いて項目を 1 件読めれば nil（空のディレクトリも nil）。全部は読まない。
+// 無ければ fs.ErrNotExist、権限が無ければ fs.ErrPermission をラップして返し、ディレクトリでなければ ErrNotDir を返す。
+var ErrNotDir = errors.New("not a directory")
+
+func CanRead(dir string) error
 ```
 
 - `PathTo` はファイルシステムに触れない。与えられたパスを絶対パスとみなし、`filepath.Clean` だけを行う。存在しないパスでも経路を計算できるほうが、呼び出し側で扱いやすい。
@@ -1655,7 +1688,7 @@ FR-037 を実装する（4.75.0）。
 ```go
 // Show はツリーに表示する種類（FR-037）。Markdown は常に表示する（外せない）。
 type Show struct {
-    Diagrams bool // 図のファイル（PlantUML・Mermaid）
+    Diagrams bool // 図のファイル（PlantUML・Mermaid・WaveDrom）
     Images   bool // 画像ファイル
 }
 
@@ -1874,6 +1907,9 @@ type Config struct {
     LineNumbers bool   `json:"lineNumbers"` // 既定 false
     FrontMatter string `json:"frontMatter"` // "hidden" | "table" | "source"。既定 "hidden"
 
+    // GitHub と同じ見た目（FR-072。4.131.0）。FrontMatter は、この値で変えない
+    GitHubView bool `json:"gitHubView"` // 既定 false
+
     // 図の PNG 保存（FR-123。4.116.0）。色（Light / Dark）・保存した場所・ファイル名は持たない
     PNGScale       int  `json:"pngScale"`       // 1〜4。既定 2
     PNGTransparent bool `json:"pngTransparent"` // 既定 false（Fill）
@@ -1909,6 +1945,7 @@ type Config struct {
 // TreeShowDiagrams は true、TreeShowImages は false（FR-037）。
 // LineNumbers は false、FrontMatter は "hidden"、PNGScale は 2、PNGTransparent は false、
 // TreeSortKey は "name"、TreeSortDesc は false（FR-028, FR-029, FR-123, FR-038。4.116.0）。
+// GitHubView は false（FR-072。4.131.0）。
 func Default() Config
 
 // Load は設定を読み込む。**エラーを返さない。**
@@ -1939,7 +1976,7 @@ func ThemeFromPatch(current, patch string) string
 ```
 
 - `Save` は同一ディレクトリの一時ファイルへ書き出し、`os.Rename` で置き換える（UI-112）。
-- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。**`v1.2.0-rc.4` までの設定ファイルには 4.116.0 の 6 項目（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）が無く、既定値で始まる**（UI-113）。
+- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。**`v1.2.0-rc.4` までの設定ファイルには 4.116.0 の 6 項目（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）が、`v1.2.0-rc.5` までの設定ファイルには `gitHubView`（4.131.0）が無く、既定値で始まる**（UI-113）。
 - **保存は `SaveChanges` で行う**（UI-115。4.97.0）。保存の直前に `Read` でファイルを読み直し、**このインスタンスが変えた項目だけを書き、変えていない項目は他のインスタンスが書いた値を残す。** 呼び出し側（`App.persistConfig`。IMP-194）は、成功したら `base`（`App.savedCfg`。IMP-190）を `cur` に置き換え、失敗したら残して次の保存で書き直す。**読み直した値を `App.cfg` へ反映しない**（実行中に他のインスタンスへ追従しない。UI-115）。`v1.2.0-rc.1` までは `Save(App.cfg)` で構造体全体を書いており、テーマに触れていないインスタンスが起動時のテーマを書き戻した（[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）。
 - **`Read` は、土台にできないときにエラーを返す。** `Load` のように既定値を返すと、ファイルが消えていたときに、このインスタンスが変えていない項目を既定値で書き潰す。エラーなら `SaveChanges` は `cur` をそのまま書く（それまでの `Save` と同じ）。
 - **`Merge` は項目をリフレクションで並べる**（`Config` の項目はすべて比較できる型。4.116.0 の 6 項目も同じ）。`Config` に項目を足したときに、書き足しを忘れて「その項目だけ保存されない」状態を作らないためである。UT-507 が項目の数を固定する。
@@ -1978,7 +2015,7 @@ const (
 
 `Editor` は、**絶対パスでなければ空にする**（UI-116, NFR-035）。相対パスやコマンド名を残すと、`$PATH` や作業ディレクトリの内容によって起動されるプログラムが変わる。存在するかどうかはここでは見ない。設定を当てるために読むのは起動時の 1 回だけであり（UI-115）、その後にアンインストールされうるためである。**存在の確認は起動の直前に行う**（IMP-171）。
 
-**4.116.0 の項目**: `FrontMatter` は `hidden` / `table` / `source` 以外なら `hidden`、`TreeSortKey` は `name` / `created` / `modified` 以外なら `name`、`PNGScale` は 1〜4 の外なら 2 にする（上の「範囲外・ゼロ値・負値を既定値へ置き換える」のとおり。UI-110, UI-113）。`LineNumbers` / `PNGTransparent` / `TreeSortDesc` は真偽値であり対象にしない。
+**4.116.0 の項目**: `FrontMatter` は `hidden` / `table` / `source` 以外なら `hidden`、`TreeSortKey` は `name` / `created` / `modified` 以外なら `name`、`PNGScale` は 1〜4 の外なら 2 にする（上の「範囲外・ゼロ値・負値を既定値へ置き換える」のとおり。UI-110, UI-113）。`LineNumbers` / `PNGTransparent` / `TreeSortDesc` と `GitHubView`（4.131.0）は真偽値であり対象にしない。
 
 対象は数値と文字列に限る。**真偽値は対象としない**（ツリーのフィルターの 2 つも同じ。4.75.0）。 真偽値にはゼロ値と「利用者が false を選んだ状態」の区別がなく、ゼロ値を既定値へ戻すと、閉じたペインが毎回開くことになる（UI-113 の「一部の項目のみが存在する場合、欠けている項目は既定値を用いる」は、`Default()` を初期値として `json.Unmarshal` することで満たす。IMP-151）。ペイン幅の上限（ウィンドウ幅の 40 %）は実行時のウィンドウ幅に依存するため、フロントエンド側で制限する（IMP-240）。
 
@@ -2298,7 +2335,7 @@ func webviewVersion() string   // go-webview2 の webviewloader から取る
 func webviewVersion() string   // WebKitGTK の版を取る
 ```
 
-- `vendor.json` の形式は `VendorEntry` の配列とする（BR-042）。**全エントリが同じ形を持つ。** 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）だけを別の形にしない。
+- `vendor.json` の形式は `VendorEntry` の配列とする（BR-042）。**全エントリが同じ形を持つ。** 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat と、WaveDrom・JSON5 の中のもの（4.131.0。BR-042））だけを別の形にしない。**`WaveDrom` と `JSON5` は最上位の資産（`BundledIn` が空）とする**（`Bundled` 行に出る。UI-100）。
 - **`SPDX` と `License` はアプリケーションの実行時には使わない。** 全文は `THIRD_PARTY.md` へ取り込み済みであり（FR-101）、この 2 つを読むのは `genlicenses`（BR-040）と `vendorupdate`（BR-043）である。**それでも同じ構造体に持たせるのは、`vendor.json` の形を 1 つに保つためである。**
 - **`Bundled` の絞り込みをここ 1 か所に置く。** フロントエンドで絞ると、絞り方が 2 つに分かれる（IMP-306）。
 - `Vendors` は解析に失敗しても**空スライスを返し、エラーにしない**（FR-111）。情報表示が欠けるだけで、文書の閲覧は続けられる。JSON の `null` は解析に成功したうえで nil を書き込むため、そこも空スライスへ揃える。
@@ -2358,13 +2395,14 @@ func Check(data []byte) (width, height int, err error)
 FR-123 を実装する。配置は `internal/pngsave/name.go`。
 
 ```go
-// ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml"）かを返す。
+// ValidKind は図の種類が保存できるもの（"mermaid" / "plantuml" / "wavedrom"。最後は 4.131.0）かを返す。
 func ValidKind(kind string) bool
 
 // DefaultName は保存ダイアログの初めのファイル名を返す。
 // docName は表示中の文書のファイル名（ベース名）。number は目印の番号（0 起点）。
-// mermaidFile は表示中の文書が Mermaid ファイル（FR-026）か。
-func DefaultName(docName, kind string, number int, mermaidFile bool) string
+// singleDiagram は表示中の文書が 1 ファイル 1 図のファイル（Mermaid ファイル FR-026・WaveDrom ファイル FR-151）か
+// （4.131.0 で mermaidFile から改めた）。
+func DefaultName(docName, kind string, number int, singleDiagram bool) string
 
 // EnsureExt は path が .png（大文字小文字を問わない）で終わらなければ .png を足し、足したかを返す。
 func EnsureExt(path string) (string, bool)
@@ -2384,7 +2422,7 @@ var ErrExists = errors.New("file already exists") // png-exists（IMP-315）
 func Plan(added, exists bool) (Action, error)
 ```
 
-- `DefaultName` は **`<文書名>-<kind>-<number+1>.png`** を返す（文書名は拡張子を除いたファイル名。`design.md` の 2 つ目の Mermaid 図は `design-mermaid-2.png`。番号は 1 起点で、FR-120 の「同じ対象」の数え方で何番目か）。**Mermaid ファイルでは `<文書名>.png`**（`flow.mmd` は `flow.png`。FR-123）。拡張子として除くのは最後の `.` から後ろだけとし（`a.b.md` は `a.b`）、`.` で始まり他に `.` の無い名前（`.notes`）は除かない（Claude の案）。
+- `DefaultName` は **`<文書名>-<kind>-<number+1>.png`** を返す（文書名は拡張子を除いたファイル名。`design.md` の 2 つ目の Mermaid 図は `design-mermaid-2.png`。番号は 1 起点で、FR-120 の「同じ対象」の数え方で何番目か）。**Mermaid ファイルと WaveDrom ファイルでは `<文書名>.png`**（`flow.mmd` は `flow.png`、`bus.wavedrom` は `bus.png`。FR-123）。拡張子として除くのは最後の `.` から後ろだけとし（`a.b.md` は `a.b`）、`.` で始まり他に `.` の無い名前（`.notes`）は除かない（Claude の案）。
 - 文書名はファイルシステムに実在する名前であり、ファイル名に使えない文字を含まないため、置き換えない。
 - `EnsureExt` は**パスの最後の要素だけ**を見る。`notes.md` は `notes.md.png`、`a.PNG` はそのまま（足さない）。**足したかを返すのは、足した名前のファイルが既にあれば保存しないため**である（保存ダイアログの上書きの確認を通っていない。FR-123。下の `Plan`）。
 - **`Plan` の規則**（FR-123）: 何も無ければ `ActionCreate`。あって、`.png` を足していなければ `ActionReplace`（保存ダイアログの上書きの確認を通っている）。**あって、`.png` を足していれば `ErrExists`**（足した名前は確認を通っていない。Linux の GTK は拡張子を足さない）。**判断を `desktop` に置かず、ここに置く**——`desktop` のテストは Wails を引き込み、単体テストの対象にならない（IMP-012, UT-002）。`desktop` はファイルシステムに問い合わせた結果（`os.Lstat` の成否）を渡して呼ぶだけにする（IMP-197）。
@@ -2804,7 +2842,8 @@ func FitWindow(w, h, screenW, screenH int) (int, int)
 - **縮めるか・どこまで縮めるかの判断を `desktop` に置かない**（IMP-012）。`desktop` は画面の大きさを読み、結果を当てるだけにする。単体テストは UT-820 である。
 - **最小の 640 × 480 は `session` の非公開の定数として持つ。** `internal/` 同士の依存は 2 系統に限られ（IMP-012）、`session` から `config.MinWindowW` / `MinWindowH`（IMP-153）を参照できない。値を変えるときは両方を見る（IMP-171 の `SamePath` と同じ扱い）。
 - **初回の既定の大きさにも、保存した大きさにも当てる。** 保存した大きさは、大きな画面で使っていたときのものでありうる。
-- 縮めた大きさは、そのウィンドウの大きさとして扱う。保存するかどうかは、ほかの大きさと同じく、`NoteWindowSize`・保存の予約・閉じるときに読んだ値で決まる（IMP-194）。
+- **縮めたら、`WindowSetSize` を呼んだ後に、縮めた大きさを `mu` の内側で `App.cfg` の `WindowWidth` / `WindowHeight` に控える**（4.130.0。[BUG-049](../bugs/2026-12-13-bug-049-window-size-mutter-auto-maximize.md)）。以後は、ほかの大きさと同じく、`NoteWindowSize`・保存の予約・閉じるときに読んだ値で置き換わる（IMP-194）。`App.savedCfg` は起動時の値のままなので、`SaveChanges` は「変えた項目」として書く。縮めなければ何も変えない。
+  - **4.129.0 までは「`App.cfg` に書かず、届いた `resize` から控える」としていた。** GNOME（mutter）は、開いた窓の面積が作業領域の 80 % を超えると直ちに最大化する（`auto-maximize`。既定で有効）。画面の 90 % まで縮めた窓は必ず当たり、最大化の間は `captureWindowState` が大きさを読まない（IMP-194）ため、縮めた大きさを控える機会が無かった——画面より大きい保存値が残り、起動のたびに同じことが起きた。**GNOME が最大化すること自体は受け入れる**（UI-011。利用者の判断）。
 - **Linux では、`WindowSetSize` が GTK をメインスレッドの外から呼ぶ**（4.108.0）。Wails v2.15.0 の Linux の実装（`linux/window.go` の `SetSize`）は `gtk_window_resize` を呼び出し側の goroutine から直接呼び、`OnStartup` は別の goroutine で呼ばれる（`Center` や `Size` はメインスレッドへ回す）。Wails には外から使えるメインスレッドへの回し方が無いため、そのまま呼び、**L1 で落ちないことを E2E-312 の手順 9 と確認内容 8 で見る**（利用者の判断。C の層で落ちると `recover` では拾えない。FR-111）。縮めが働くのは、画面の 90 % を超える大きさのときだけである。
 - **v1.0.0〜v1.2.0-rc.2 は収めていなかった**（UI-011 の「90 % に収まるサイズへ縮小する」が実装されていなかった。BUG-035）。
 
@@ -2866,7 +2905,7 @@ Windows: &windows.Options{
 >
 > | 契機 | 行うこと |
 > | --- | --- |
-> | `OnStartup` | ウィンドウを画面に収めてから中央へ置く（IMP-193 の「起動したウィンドウを画面に収める」。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。大きさを変えたら、届いた `resize` から `NoteWindowSize` が控える |
+> | `OnStartup` | ウィンドウを画面に収めてから中央へ置く（IMP-193 の「起動したウィンドウを画面に収める」。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。**縮めたら、その場で `App.cfg` に控える**（届いた `resize` を待たない。4.130.0。[BUG-049](../bugs/2026-12-13-bug-049-window-size-mutter-auto-maximize.md)） |
 > | `OnBeforeClose` | `captureWindowState` を呼んでから `closing` を立てる（以後の `captureWindowState` は何もしない。4.105.0）。`false` を返して閉じる操作を通す |
 > | 保存の予約（UI-114 の 1 秒） | `captureWindowState` + `config.SaveChanges`。ウィンドウは生きている |
 > | ウィンドウの大きさが変わった（フロントエンドの `resize` から `NoteWindowSize`。IMP-246。4.104.0） | `captureWindowState` のみ。**ディスクへは書かず、保存も予約しない**（UI-114 の例外。4.105.0。書くのは保存の予約と `OnShutdown`。4.104.0 は「上の 2 つと」と書いていたが、`OnBeforeClose` は書かない）。最大化・最小化している間と、`OnBeforeClose` の後は何もしない（`captureWindowState` の中で判定する） |
@@ -2990,7 +3029,9 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 - **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060 の「情報を出すのはエディタの起動だけ」）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
 - **`CopyTreeRelativePath` は、ツリールートを `mu` の内側で 1 回だけ読み、検査と相対化の両方にその値を使う**（4.101.0）。別々に読むと、間にツリールートが変わったとき、検査を通したのと違うルートから相対化する。**相対化はフロントエンドで行わない**（IMP-300 の 2）。`DisplayPath` が `outside` を返したら（検査を通ったパスでは起きない）何もしない——絶対パスをコピーしない。
 - **ツリールートを変える**（`SetTreeRoot` / `SetTreeRootUp`。FR-030）:
-  - `SetTreeRootUp` は `filepath.Dir(treeRoot)` を新しいルートとする。**ファイルシステムの根とドライブの根（`filepath.Dir` が自分自身を返す）では何もしない**（メニューの項目は淡色。UI-032）。親が存在しない・ディレクトリでないときも何もしない。
+  - **戻り値の表示用パスは、ステータス領域だけでなく、ツリーの強調と経路の展開にも使われる**（IMP-270, IMP-317。4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）。
+  - `SetTreeRootUp` は `filepath.Dir(treeRoot)` を新しいルートとする。**ファイルシステムの根・ドライブの根・共有の根（`filepath.Dir` が自分自身を返す）では何もしない**（メニューの項目とボタンは淡色。UI-032, UI-035）。
+  - **新しいルートを読めることを、`App.treeRoot` を変える前に確かめる**（FR-039。4.131.0。`SetTreeRoot` にも当てる）。`filetree.CanRead(dir)` が、ディレクトリを開いて 1 件だけ列挙してみる（全部は読まない。下の一覧の読み込みと二重にしないため）。**失敗したらツリールートを変えず**、無い・ディレクトリでないなら `not-found`、権限が無いなら `permission` を `TreeActionDTO.Error` に入れて返す（`Root` は空のまま）。**4.130.0 までは先に変えており、読めないディレクトリへ上がるとツリーが空になり、親が無いときは黙って何もしなかった。**
   - **表示中の文書・表示履歴・編集モード・監視・`target` は変えない**（文書の切り替えではない。FR-030）。ツリールートの比較は `session.SamePath`（IMP-191）で行い、同じなら何もしない。
   - 戻り値の `TreeActionDTO` に、新しいルートと、**画面の対象の表示用パス**（`session.DisplayPath(新しいルート, target)`。FR-052）を載せる。フロントエンドはツリーを読み直し、ステータス領域のパスを差し替える（IMP-270）。**パスを自分で相対化しない**（IMP-300 の 2）。
   - **`tree:root-changed` は送らない。** 呼び出したフロントエンドが戻り値で更新する（AR-061）。
@@ -3006,7 +3047,7 @@ FR-123 / NFR-030 / NFR-031 / NFR-033 / NFR-042 を実装する（4.116.0）。�
 
 ```go
 // SaveDiagramPNG は、フロントエンドが作った図の PNG を、OS の保存ダイアログで選んだ場所へ保存する（FR-123）。
-// docSeq は画像を作った文書の版（DocumentDTO.DocSeq）、kind は "mermaid" / "plantuml"、
+// docSeq は画像を作った文書の版（DocumentDTO.DocSeq）、kind は "mermaid" / "plantuml" / "wavedrom"（最後は 4.131.0）、
 // number は目印の番号（0 起点）、data は PNG の base64（data: の接頭辞なし）。
 // **保存先のパスを受け取らず、返さない**（返すのはベース名だけ）。
 func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string) SavePNGResultDTO
@@ -3017,8 +3058,8 @@ func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string
 | 1 | `mu` の下で、`docSeq` が `App.docSeq` と同じで、`showing` が真であることを確かめる | 違えば `Canceled`（知らせない） |
 | 2 | `pngsave.ValidKind(kind)` と `number >= 0` を確かめる | だめなら `png-invalid` |
 | 3 | **`len(data)` が `pngsave.MaxBase64Len`（IMP-185）以下であることを確かめてから**、base64（`StdEncoding`）として復号し、`pngsave.Check`（IMP-185） | 長すぎる・だめなら `png-invalid`（復号の前に長さで止め、復号に使うメモリを縛る。NFR-020） |
-| 4 | `mu` の下で、**1 と同じことをもう一度確かめ**（2・3 は `mu` の外で行い、その間に文書が切り替わりうる）、`target` を控え、そのディレクトリ（初めのディレクトリ）と `pngsave.DefaultName(filepath.Base(target), kind, number, current の種類が Mermaid ファイル)`（初めのファイル名。IMP-186）を決める | 違えば `Canceled`（切り替わった後の文書のディレクトリと名前でダイアログを出さない） |
-| 5 | `png:dialog`（IMP-320。**受け取った `docSeq` を運ぶ**。4.117.0）を送ってから、`runtime.SaveFileDialog` を呼ぶ（`DefaultDirectory`・`DefaultFilename`・`Filters` は PNG の 1 つだけ（`*.png`）・`CanCreateDirectories` は真）。**初めのディレクトリが無ければ（消された）`DefaultDirectory` を空にする**——Wails v2.15.0 の `runtime.SaveFileDialog` は、無いディレクトリを渡すとダイアログを出さずにエラーを返す | エラーは `png-failed`、空文字（取り消し）は `Canceled` |
+| 4 | `mu` の下で、**1 と同じことをもう一度確かめ**（2・3 は `mu` の外で行い、その間に文書が切り替わりうる）、`target` を控え、そのディレクトリ（初めのディレクトリ）と `pngsave.DefaultName(filepath.Base(target), kind, number, current の種類が Mermaid ファイルか WaveDrom ファイル)`（初めのファイル名。IMP-186）を決める | 違えば `Canceled`（切り替わった後の文書のディレクトリと名前でダイアログを出さない） |
+| 5 | `png:dialog`（IMP-320。**受け取った `docSeq` を運ぶ**。4.117.0）を送ってから、`runtime.SaveFileDialog` を呼ぶ（`DefaultDirectory`・`DefaultFilename`・`Filters` は PNG の 1 つだけ（`*.png`）・`CanCreateDirectories` は真）。**`DefaultDirectory` には `session.DialogDir(初めのディレクトリ)`（IMP-198）を渡す**——ディレクトリが無ければ空になり、OS の既定から始まる（4.130.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)。4.129.0 までは「無ければ空にする」とだけ書き、`os.Stat` で確かめていたため、ジャンクションとシンボリックリンクで保存ダイアログが出なかった） | エラーは `dialog-failed`（4.130.0。4.129.0 までは `png-failed` とし、書いてもいないのに「書き込めなかった」と知らせていた）、空文字（取り消し）は `Canceled` |
 | 6 | `mu` の下で、1 と同じことをもう一度確かめる | 違えば `Canceled`。**書かない**（初めの名前とディレクトリが、切り替わる前の文書のものだったため。FR-123） |
 | 7 | `pngsave.EnsureExt(path)`（IMP-186）で `.png` を足したか（`added`）を得る | — |
 | 8 | `session.SameFile(path, 4 で控えた target)` | 真なら `png-same-file`（表示中の文書そのものへは保存しない。FR-123） |
@@ -3034,6 +3075,30 @@ func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string
 - 入口で `recover` する（IMP-022）。回復したパニックは `png-failed` とする（IMP-310, IMP-315）。
 - **どの終わり方でも、結果を返した後に Go が使い終えたメモリを OS へ返す**（`time.AfterFunc(1 秒, debug.FreeOSMemory)` を `defer` で予約する。`recover` より先に登録し、パニックでも呼ぶ。NFR-020 の例外の「保存を終えたら元に戻ること」。4.126.0。利用者の判断）。受け取った base64 と復号したバイト列は、保存を終えると Go のゴミになるが、手元で何もしていない間は GC が走らず、W1 で 6,209 万画素の図の保存の後 180 秒たっても Go のプロセスが 60 → 127 MB のままだった（直した後は 10 秒で 89 MB）。**戻る前に呼ばない**——Wails が引数の文字列とメッセージを手放すのは、バインドメソッドが戻って応答を送った後である。別のゴルーチンで呼ぶため、結果を返すのは遅れない。残る約 30 MB は Go のヒープの外（WebView2 から受け取ったメッセージのネイティブのメモリと見立てる）で、Go からは返せない（NFR-020 に書いた）。
 - 戻り値は `SavePNGResultDTO`（IMP-318）、エラーの種類と文言は IMP-315、呼び出しの流れは IMP-333。
+
+### IMP-198: ファイルのダイアログの初めのディレクトリ **MUST**
+
+FR-010 / FR-123 を実装する（4.130.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）。**ファイル選択ダイアログと保存ダイアログの両方が、この 1 つの関数を通す。** 配置は `internal/session`（判断を `desktop` に置かない。IMP-012）。
+
+```go
+package session
+
+// DialogDir は、OS のファイルのダイアログに初めのディレクトリとして渡す値を返す（FR-010, FR-123）。
+// ディレクトリが無ければ空文字を返し、初めの場所を OS の既定に任せる。
+// ディレクトリがあれば、末尾に区切り文字を付けて返す。
+func DialogDir(dir string) string
+```
+
+| `dir` | 返すもの |
+| --- | --- |
+| 空文字（ツリールートが未確定） | 空文字 |
+| `os.Stat` が失敗する・ディレクトリでない | 空文字 |
+| ディレクトリ（**シンボリックリンクとジャンクションを含む**） | 末尾に OS の区切り文字を付けたもの。**既に付いていれば（ドライブの根 `P:\`・`/` など）そのまま** |
+
+- **Wails v2.15.0 は、`DefaultDirectory` が空でなく、そのディレクトリが無いと、ダイアログを出さずにエラーを返す。** その確かめは `os.Lstat` で行うため、**リンクをディレクトリと認めない。** 末尾に区切り文字を付けると、`os.Lstat` もリンクの先を見る（実測）。
+- 呼び出すのは `OpenFileDialog`（`DialogDir(GetTreeRoot())`。IMP-310）と、図の PNG 保存（IMP-197 の手順 5）の 2 か所だけである。`BrowseEditor` は初めのディレクトリを渡さない。
+- **残っている親のディレクトリから始める形は採らない**（利用者の判断。OS の既定に任せる。Windows ではそのアプリケーションで最後に使った場所か「ドキュメント」になる）。**ディレクトリが消えてもツリールートを自動で移さない**（FR-030 の契機に無い。ネットワークドライブが一時的に切れただけでも動いてしまう）。
+- 確かめてからダイアログを開くまでの間に消えることはありうる。そのときは Wails のエラーを `dialog-failed` として知らせる（IMP-308, IMP-315。**保存ダイアログも同じ種別とする**。`SavePNGResultDTO.Error`。IMP-197, IMP-318）。
 
 ## 11.13 要求一覧
 
@@ -3066,7 +3131,7 @@ func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string
 | IMP-124 | 修飾の書き込み | MUST |
 | IMP-125 | Front Matter の表と原文 | MUST |
 | IMP-126 | PlantUML ファイルの変換 | MUST |
-| IMP-127 | Mermaid ファイルの変換 | MUST |
+| IMP-127 | Mermaid ファイルと WaveDrom ファイルの変換 | MUST |
 | IMP-128 | 画像ファイルの変換 | MUST |
 | IMP-129 | 行番号の目印 | MUST |
 | IMP-130 | filetree 型定義 | MUST |
@@ -3104,3 +3169,4 @@ func (a *App) SaveDiagramPNG(docSeq uint64, kind string, number int, data string
 | IMP-195 | 編集モードの処理 | MUST |
 | IMP-196 | ファイルツリーの操作 | MUST |
 | IMP-197 | 図の PNG 保存の処理 | MUST |
+| IMP-198 | ファイルのダイアログの初めのディレクトリ | MUST |

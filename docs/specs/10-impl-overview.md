@@ -61,7 +61,7 @@ go_MarkView/
 │   ├── dto_about.go            アプリケーション情報の型（IMP-306）
 │   ├── dto_editor.go           外部エディタの型（IMP-309）
 │   ├── dto_editmode.go         編集モードの型（IMP-316）
-│   ├── dto_tree.go             ファイルツリーと、その操作と履歴の型（IMP-304, IMP-317, IMP-323）
+│   ├── dto_tree.go             ファイルツリーと、その操作と履歴の型（IMP-304, IMP-317, IMP-319, IMP-323。IMP-319 は 4.130.0）
 │   ├── png.go                  図の PNG 保存のバインドメソッド。ダイアログと書き込みの呼び出しだけ（IMP-197, IMP-310。4.116.0）
 │   ├── dto_png.go              図の PNG 保存の結果の型（IMP-318。4.116.0）
 │   ├── webview_windows.go      WebView2 の版の取得（IMP-031, IMP-181）
@@ -88,7 +88,7 @@ go_MarkView/
 │   │   ├── edit.go             書き換え位置と生バイト列の対応、Patch（IMP-106）
 │   │   ├── editcell.go         表のセルの書き換え（PlanCell / CellSource）と、書いた後の表の形の確かめ（IMP-106）
 │   │   ├── editcode.go         コードブロックと図の書き換え（PlanCode / CodeSource）と確かめ（IMP-122）
-│   │   ├── editdiagram.go      図のファイル（PlantUML ファイル・Mermaid ファイル）の書き換え（IMP-122。4.87.0）
+│   │   ├── editdiagram.go      図のファイル（PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル）の書き換え（IMP-122。4.87.0。WaveDrom は 4.131.0）
 │   │   ├── editformat.go       修飾の入口（PlanFormat）と選択の整え方・色と取り消し線の読み取り（IMP-124）
 │   │   ├── editformatpos.go    修飾のタグの差し込み・取り除きの位置の決め方（IMP-124 の 4〜7。4.87.0）
 │   │   ├── editformatpatch.go  差し込みと取り除きの Patch へのまとめと、解き直しての確かめ（IMP-124 の 8・9。4.94.0）
@@ -101,6 +101,7 @@ go_MarkView/
 │   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
 │   │   ├── math.go             数式ノードの保護（IMP-113）
 │   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
+│   │   ├── wavedrom.go         wavedrom ブロックの取り出し（IMP-115。4.131.0）
 │   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
 │   │   ├── highlight.go        chroma 設定とコードブロックのラッパ（IMP-114, IMP-115）
 │   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
@@ -116,7 +117,7 @@ go_MarkView/
 │   │   ├── decode.go           エスケープと文字参照の解き方（IMP-117, IMP-123）
 │   │   ├── colorstyle.go       文字色の style の判定 ColorOfStyle（IMP-116, IMP-123, IMP-124）
 │   │   ├── plantumlfile.go     PlantUML ファイルの切り分けと変換（IMP-126）
-│   │   ├── mermaidfile.go      Mermaid ファイルの変換（IMP-127）
+│   │   ├── mermaidfile.go      1 ファイル 1 図のファイル（Mermaid ファイルと WaveDrom ファイル）の変換（IMP-127。WaveDrom は 4.131.0）
 │   │   ├── imagefile.go        画像ファイルの変換（IMP-128）
 │   │   ├── frontmatter.go      Front Matter の区間・器と原文の組み立て（IMP-125。4.116.0）
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
@@ -171,6 +172,7 @@ go_MarkView/
 │       ├── history.go          表示履歴（IMP-191）
 │       ├── startup.go          起動時の対象解決（IMP-193）
 │       ├── path.go             表示用パスの算出（ツリーでコピーする相対パスを含む）、パスの比較、同じファイルの判定（IMP-025, IMP-191）
+│       ├── dialog.go           ファイルのダイアログの初めのディレクトリ（DialogDir。FR-010, FR-123, IMP-198。4.130.0。BUG-067）
 │       ├── window.go           起動したウィンドウを画面に収める大きさ（FitWindow。UI-011, IMP-193。4.116.0 で一覧に足した。BUG-035 の rc.3 の実装から実物にある）
 │       └── *_test.go
 ├── frontend/                   IMP-200 系（12-impl-frontend.md）
@@ -180,7 +182,9 @@ go_MarkView/
 │   ├── icons/
 │   └── vendor/
 │       ├── vendor.json        名称・版・SPDX・全文の位置・取得元・取得日（BR-042）
-│       └── plantuml/licenses/ Viz.js / Graphviz / Expat の全文（バンドルに入っていない）
+│       ├── plantuml/licenses/ Viz.js / Graphviz / Expat の全文（バンドルに入っていない）
+│       ├── wavedrom/          wavedrom.unpkg.min.js・skins/・LICENSE・licenses/（4.131.0。IMP-234）
+│       └── json5/             index.min.js・LICENSE.md・licenses/（4.131.0。IMP-234）
 ├── assets/                     アプリケーションアイコンの原本（UI-025, BR-013）
 │   ├── icon.ico                Windows: 実行ファイル・ウィンドウ
 │   ├── icon.png                Linux ウィンドウ / 情報ダイアログ
@@ -246,7 +250,7 @@ flowchart TD
 - `internal/` の各パッケージは Wails に依存しない。**Wails の API を呼んでよいのは `package main`（`main.go`）と `desktop` パッケージ（`desktop/` の `.go`。IMP-011）だけとする。** これにより、GUI なしのユニットテストが可能になる（NFR-070）。**「`main.go` と `app.go` の 2 つだけ」ではない。** `desktop/` は責務ごとに分割されており（`bind.go` / `editor.go` / `link.go` ほか）、ファイル名を数え上げる書き方では、追加されたファイルの扱いが読めなくなる。境界は**パッケージ**で引く。**`internal/` から `desktop` を import しない。**
 - **図の PNG 保存（FR-123。4.116.0）は、受け取った画像の確かめと保存の名前の規則を新しいパッケージ `internal/pngsave` に置き（IMP-185, IMP-186）、書き込みは `document` の `Replace`（上書き）と `Create`（新しいファイル。IMP-107）を使い、`desktop`（`png.go`。IMP-197）で組み合わせる**（利用者の判断）。`pngsave` は標準ライブラリだけを使い、**`internal/` のどのパッケージからも import しない**（`ostheme` と同じく `desktop` からだけ使う。上の 2 系統の例外の葉ではないため、ほかのパッケージが使うことになったら、この規則を改めてから使う）。**`.png` を足した名前が既にあるときに保存しない・上書きか新しいファイルかの判断も `pngsave` の関数（`Plan`。IMP-186）に置き、`desktop` は `os.Lstat` の結果を渡して呼ぶだけにする**（判断を `desktop` に置かない。UT-002。4.116.0 のレビューで直した）。**書き込みの手順（読み取り専用を置き換えない・リンクは実体・一時ファイルを残さない・権限）を `pngsave` に複製しない**——2 か所に書くと、判定が食い違う（[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md) と同じ形）。`desktop` から `document` を呼ぶのは `internal/` 同士の依存ではないため、2 系統の規則は変わらない。
 - **編集モードの書き換え処理と判断（IMP-106〜IMP-109、コードブロックと図の IMP-122、修飾の IMP-124）は `document` に置く。新しいパッケージ（`internal/editor` など）を作らない。** 位置を求めるには `renderer` の goldmark の構成が要り（IMP-121）、上の 2 系統のうち `renderer` を呼べるのは `document` だけである。**`internal/editor` という名前は特に使わない**——外部エディタの起動（IMP-171）と取り違えやすく、そちらを別パッケージに分けない理由（IMP-170）とも紛れる。
-- **判断を伴うロジックを `desktop`（`app.go` ほか）に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`desktop` のファイル（`app.go` / `history.go` / `editmode.go` / `tree.go` ほか）からは呼ぶだけにする。`desktop` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
+- **判断を伴うロジックを `desktop`（`app.go` ほか）に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出、**ファイルのダイアログの初めのディレクトリ（IMP-198。4.130.0。`desktop` に直接書いていたため単体テストの対象から漏れ、[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md) が残っていた）**は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`desktop` のファイル（`app.go` / `history.go` / `editmode.go` / `tree.go` ほか）からは呼ぶだけにする。`desktop` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
 
 ## 10.3 実装規約（IMP-020 系）
 
@@ -460,7 +464,7 @@ GUI に依存しない層にユニットテストを用意する（NFR-070）。
 | `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表、**ファイルとして扱えるかの判定（`NotFile`。`ModeIrregular` をファイルとみなす。BUG-034。4.105.0）** | FR-010, FR-025, FR-026, FR-027, FR-031, FR-143 |
 | `localurl` | `/__local/` URL の組み立てと解読（**逆変換の対**。UT-808）、画像の版（`Version`。IMP-118） | AR-040, FR-014 |
 | `document` | BOM・改行コード・不正 UTF-8 の処理、サイズ判定、読み込みエラーの分類、**書き換え位置と生バイト列の対応・`Patch`・置き換え・取り消し履歴・編集モードの状態と判断（`EditSession`。IMP-109）・鍵の引き継ぎの条件（IMP-102）**、**コードブロックと図の書き換え（`PlanCode`。IMP-122）・修飾（`PlanFormat`。IMP-124）・画像ファイルの読み込み（中身を読まない。IMP-102）**（4.76.0）、**新しいファイルの作成（`Create`。既にあれば `ErrExists`。IMP-107。4.116.0）** | FR-021, FR-016, FR-110, FR-140〜FR-147, FR-027, FR-123, NFR-030 |
-| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）**、**Front Matter の区切りと表と原文・読めないときと上限（IMP-125）、行番号の目印（IMP-129）**（4.116.0。4.117.0 で書き足した） | MD-020〜MD-087, FR-022, FR-025〜FR-027, FR-028, FR-029, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
+| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・**WaveDrom 抽出**（4.131.0）・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）**、**Front Matter の区切りと表と原文・読めないときと上限（IMP-125）、行番号の目印（IMP-129）**（4.116.0。4.117.0 で書き足した）、**表の属性（MD-072）**（4.131.0） | MD-020〜MD-091, FR-022, FR-025〜FR-027, FR-028, FR-029, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
 | `filetree` | フィルタ規則、除外ディレクトリ、並び順（**名前・作成日時・更新日時と向き。IMP-137。4.116.0**）、件数上限、**表示する種類（IMP-134）・ツリーの操作の検査（IMP-135）**（4.76.0）、**日時の取得（IMP-136。4.116.0）** | FR-031, FR-032, FR-036, FR-037, FR-038, NFR-030, NFR-035 |
 | `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0）、**行番号・Front Matter・PNG の倍率と背景・ツリーの並び順の既定値と丸め（4.116.0）** | UI-112, UI-113, FR-037, FR-028, FR-029, FR-038, FR-123 |
 | `watcher` | デバウンス、削除とリネームの区別、監視対象の切り替え、**実体のディレクトリの監視（IMP-141）** | FR-014, AR-070 |
@@ -469,7 +473,7 @@ GUI に依存しない層にユニットテストを用意する（NFR-070）。
 | `ostheme` | レジストリ値と gsettings 出力の解釈（実際の問い合わせは行わない） | FR-071 |
 | `applog` | `MARKVIEW_DEBUG` の判定と出力先の切り替え（`"1"` 以外はすべて無効） | NFR-041 |
 | `buildinfo` | `vendor.json` の解析と環境情報の組み立て | BR-042, UI-100 |
-| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出（**ツリーでコピーする相対パスを含む**。UT-805。4.105.0 で書き足した）、**同じファイルの判定（`SameFile`。UT-809）**、**起動したウィンドウを画面に収める大きさ（`FitWindow`。UT-820。4.105.0。4.117.0 で書き足した）** | FR-051, FR-013, FR-052, FR-140, FR-036, UI-011 |
+| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出（**ツリーでコピーする相対パスを含む**。UT-805。4.105.0 で書き足した）、**同じファイルの判定（`SameFile`。UT-809）**、**起動したウィンドウを画面に収める大きさ（`FitWindow`。UT-820。4.105.0。4.117.0 で書き足した）**、**ファイルのダイアログの初めのディレクトリ（`DialogDir`。IMP-198。4.130.0）** | FR-051, FR-013, FR-052, FR-140, FR-036, UI-011 |
 | `pngsave` | 受け取った PNG の確かめ（署名・IHDR・一辺と面積・大きさ）、保存の名前（`DefaultName` / `EnsureExt`）、書き込み方の判断（`Plan`）、図の種類（`ValidKind`）（IMP-185, IMP-186。4.116.0。4.117.0 で書き足した。`Plan` を `desktop` から移したのは単体テストの対象にするため） | FR-123, NFR-020, NFR-030 |
 | `scripts/domids`・`scripts/smoke`・`scripts/vendorupdate`（**判定だけ**） | 同梱資産と画面の id の衝突、描画スモークの結果の判定（ページが返した事実から合否を決める関数）、同梱資産の更新でリリースを止める判定（ライセンスと告知の照合。UT-818。4.81.0 で書き足した） | BR-043, BR-054, AR-053 |
 
