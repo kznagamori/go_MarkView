@@ -1,6 +1,7 @@
 package main
 
-// editabslink.go — generated/edit/abslink.md: 絶対パスで書いたリンク（E2E-264 の手順 8。BUG-074。4.141.0）。
+// editabslink.go — generated/edit/abslink.md: 絶対パスで書いたリンク（E2E-264 の手順 8。BUG-074。4.141.0）と、
+// 大文字と小文字が実物と違うリンク（BUG-075。4.144.0）。
 //
 // **実行した環境の絶対パスを書く**ため、コミットできるデータにはできない。W1 では、ドライブ文字で始まるリンクになる。
 
@@ -11,8 +12,8 @@ import (
 	"strings"
 )
 
-// absLinkMD は abslink.md の中身を返す。dir は generated/edit/。リンクは 2 つ——開けるもの（table.md）と、無いもの
-// （nosuch.md）。
+// absLinkMD は abslink.md の中身を返す。dir は generated/edit/。リンクは 3 つ——開けるもの（table.md）、無いもの
+// （nosuch.md）、綴りの違うもの（table.md を大文字と小文字を変えて指す。W1 だけで開く）。
 func absLinkMD(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -25,6 +26,7 @@ func absLinkMD(dir string) (string, error) {
 
 - [絶対パスで開く](%s)
 - [無い絶対パスを開く](%s)
+- [綴りの違うパスで開く](../EDIT/Table.md)（大文字と小文字だけが違う相対パス。W1 だけ。BUG-075）
 `, linkTo(abs, "table.md"), linkTo(abs, "nosuch.md")), nil
 }
 
