@@ -8,13 +8,15 @@
 //
 // **viewer.js / overlay.js / main.js / navigate.js / docswitch.js / editmode.js を import しない**（IMP-250）。
 // editmode.js（ツールバーの淡色）・viewer.js（手順 6d）・docswitch.js（leaveDocument）がこのモジュールを import する。
+// 仮の見た目（包む・外す）と、選択の中の文字の修飾の読み取りは formatdom.js（状態を持たない）。
 
 import { isEditBoxFocused, refuseIfEditing } from "./blockedit.js";
 import { openColorList } from "./contextmenu.js";
+import { COLOR_PREFIX, charsOf, colorOf, currentRange, inside, select, unwrap, wrap } from "./formatdom.js";
 import { isOwnRef, ownRef } from "./refs.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, isTabKey } from "./util.js";
 import { offsetOf, rangeAt, visibleText } from "./visible.js";
 
 // COLORS は色の一覧（FR-147 の表の名前と順。Go 側は IMP-123 の TextColors、CSS は DSP-010 のトークン）。
@@ -37,15 +39,15 @@ const TYPING_AREAS = "#searchbar, .cell-editor-box, .code-editor-box";
 const BUTTONS = ["btn-strike", "btn-color"];
 // STRUCK は取り消し線の要素（~~ と <del> は del、手書きの <s> と <strike>。IMP-265 の「外す操作とみなす」）
 const STRUCK = "del, s, strike";
-// UNWRAPPED は仮の見た目で包まない要素（画面が足した要素と、1 文字と数える部品。IMP-266）
-const UNWRAPPED = ".heading-anchor, .sort-btn, .media-actions, .copy-btn, .math-inline, .img-broken, sup";
-const COLOR_PREFIX = "md-color-";
 
 let deps = { api: null, notify() {} };
 
-// saved は、修飾できる選択の Range の控え（IMP-265 の「L1 の選択範囲」）。**ボタンへフォーカスが移ると
-// WebKit は選択を解除する**ため、ボタンにフォーカスがある間はこれで判定し、実行の前に当て直す。
+// saved は、修飾できる選択の Range の控え（IMP-265 の「L1 の選択範囲」）。**要素へフォーカスが移ると WebKit は選択を
+// 解除する**ため、ツールバーの中にフォーカスがある間はこれで判定し、実行の前に当て直す（BUG-053）。
 let saved = null;
+// byTab は、直前の操作が Tab / Shift+Tab だったか。ツールバーに着く前に通る所（ツリーの項目・見出しのアンカー・リンク）で
+// 解かれた選択を、利用者が解いた選択と見分ける（UI-021。4.134.0）
+let byTab = false;
 // kept は、送った修飾の控え { kind, index, start, end, block, wraps }。自分の書き込みの直後の再描画で、
 // 同じ目印のブロックの同じ位置へ選択を当て直す（restoreSelection）。
 let kept = null;
@@ -60,12 +62,15 @@ export function initFormat(given) {
     // **フォーカスを移さない**（UI-021, BUG-019）。WebKit は要素へフォーカスを移すと文書の選択範囲を解除する。
     // ここを外すと、L1 でだけ「押しても何も起きない」になる。mousedown も止める（NFR-061。IMP-249 と同じ）
     for (const type of ["pointerdown", "mousedown"]) button.addEventListener(type, (event) => event.preventDefault());
-    // Tab で移ってきたときも控えた選択を当て直す（淡色の切り替えが選択の解除で外れないように。4.76.0）
-    button.addEventListener("focus", () => select(liveSaved()));
   }
   $("btn-strike").addEventListener("click", () => toggleStrike());
   $("btn-color").addEventListener("click", onColorButton);
 
+  // **ツールバーへフォーカスが入るたびに、控えた選択を当て直す**（BUG-053）。途中のボタン（? と編集モード）で選択が
+  // 解かれたままだと、修飾のボタンが淡色になり、フォーカスを受けられない
+  $("toolbar").addEventListener("focusin", reselect);
+  document.addEventListener("keydown", (event) => (byTab = isTabKey(event)), true);
+  document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("selectionchange", onSelectionChange);
 }
 
@@ -104,7 +109,7 @@ export function toggleStrike() {
   if (!found) return false;
 
   const removing = selectionState().strike;
-  reselect(found);
+  reselect();
   send(found, { strike: true }, removing ? null : "fmt-pending-strike");
   return true;
 }
@@ -117,7 +122,7 @@ export function applyColor(name) {
   if (!found) return false;
   if (refuseIfEditing()) return true;
 
-  reselect(found);
+  reselect();
   send(found, { color: name }, name === DEFAULT_COLOR ? "fmt-pending-default" : `fmt-pending-color ${COLOR_PREFIX}${name}`);
   return true;
 }
@@ -148,41 +153,60 @@ export function clearFormatState() {
 }
 
 function onColorButton(event) {
-  const found = target();
-  if (!found) return;
+  if (!target()) return;
   if (refuseIfEditing()) return;
 
   // 控えた選択を当て直してから開く（一覧は開く前の選択を控える。BUG-019）。キーで押した click は detail が 0
-  reselect(found);
+  reselect();
   openColorList($("btn-color"), { byKey: event.detail === 0 });
 }
 
-// reselect は、ボタンにフォーカスがある間（控えた Range で判定したとき）、控えた Range を選択に当て直す
-// （IMP-265 の「ボタンの実行では控えた Range を当て直してから使う」）。
-function reselect(found) {
-  if (onButton()) select(found.range);
+// reselect は、ツールバーの中にフォーカスがある間（控えた Range で判定する間）、控えた Range を選択に当て直す（IMP-265）。
+// 修飾できない控え（編集モードを終えた後など）は当てない。
+function reselect() {
+  const found = inToolbar() ? target() : null;
+  if (found) select(found.range);
 }
 
 // onSelectionChange は修飾できる選択の Range を控え、ボタンの淡色を requestAnimationFrame でまとめて切り替える。
-// **修飾できない選択になっても控えは捨てない**——WebKit はボタンへフォーカスが移ると選択を解除し、そこで捨てると
-// ボタンが押せなくなる。修飾できない選択の間はボタンが淡色でフォーカスを受けないため、古い控えが使われることはない
-// （控えを読むのはボタンにフォーカスがある間だけ）。
+//
+// **修飾できない選択になったら控えを捨てる**——捨てないと、本文を押して選択を解いてからツールバーへ移ったときに、古い
+// 選択が戻る（4.130.0）。**捨てないのは、選択が空になり、それがフォーカスの移動で解かれたとみなせるときだけ**（BUG-053）:
+// ツールバーの中にフォーカスがある・直前の操作が Tab だった。空でなければ選び直したもの（Ctrl+A など）なので、どこに
+// フォーカスがあっても捨てる。
 function onSelectionChange() {
-  const found = selectionTarget(currentRange());
+  const range = currentRange();
+  const found = selectionTarget(range);
   if (found) saved = found.range.cloneRange();
+  else if (!isEmpty(range) || !(inToolbar() || byTab)) saved = null;
 
   if (scheduled) return;
   scheduled = true;
   requestAnimationFrame(() => {
     scheduled = false;
+    // 修飾のボタンの上で Ctrl+A を押すと、そのボタンが淡色になる。**先に隣の「編集モード」のボタンへ移す**（淡色にすると
+    // フォーカスが body へ落ちる。移し先は群を隠すときと同じ。IMP-260）。選んだばかりの選択は当て直す（WebKit は解く）
+    if (BUTTONS.includes(document.activeElement?.id) && !canFormat()) {
+      const range = currentRange()?.cloneRange();
+      $("btn-editmode").focus({ preventScroll: true });
+      select(range);
+    }
     updateFormatButtons();
   });
 }
 
+// onPointerDown は、押下を「Tab での移動ではない」と控える。**本文の中の押下では、選択がもう空なら控えを捨てる**——ツリーなどを
+// 通って空になった後に本文を押しても selectionchange が届かず、そのまま戻ると古い選択が戻る（IMP-265。4.134.0）。
+function onPointerDown(event) {
+  byTab = false;
+  if ($("viewer").contains(event.target) && isEmpty(currentRange())) saved = null;
+}
+
 // target は修飾の対象 { block, kind, range, start, end } を返す。使えなければ null。
-// **ボタンにフォーカスがある間は控えた Range で判定する**（IMP-265 の使える条件の 2。4.76.0）。
+// **ツールバーの中にフォーカスがある間は控えた Range で判定する**（IMP-265 の使える条件の 2。4.130.0 で、修飾の 2 つの
+// ボタンからツールバーの全体に広げた。Shift+Tab は途中のボタンを 1 つずつ通る）。
 function target() {
-  return selectionTarget(onButton() ? liveSaved() : currentRange());
+  return selectionTarget(inToolbar() ? liveSaved() : currentRange());
 }
 
 function selectionTarget(range) {
@@ -269,110 +293,15 @@ function settle(op, result) {
   if (result && result.error) deps.notify(result.error);
 }
 
-// wrap は範囲の中のテキストを、テキストノードごとに仮の span で包む（要素の境界をまたいで 1 つの span で包まない）。
-// 包みは見える文字を変えない（IMP-266 は包みそのものを数えない）。包んだ後は、包んだ文字を選び直す。
-function wrap(range, block, className) {
-  const pieces = [];
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (!range.intersectsNode(node) || (node.parentElement && node.parentElement.closest(UNWRAPPED))) continue;
-    const from = node === range.startContainer ? range.startOffset : 0;
-    const to = node === range.endContainer ? range.endOffset : node.data.length;
-    if (from < to) pieces.push({ node, from, to });
-  }
-
-  const spans = pieces.map(({ node, from, to }) => {
-    if (to < node.data.length) node.splitText(to);
-    const text = from > 0 ? node.splitText(from) : node;
-    const span = document.createElement("span");
-    span.className = className;
-    text.replaceWith(span);
-    span.appendChild(text);
-    return span;
-  });
-
-  if (spans.length > 0) {
-    const chosen = document.createRange();
-    chosen.setStart(spans[0].firstChild, 0);
-    const last = spans[spans.length - 1].firstChild;
-    chosen.setEnd(last, last.data.length);
-    select(chosen);
-  }
-  return spans;
+function isEmpty(range) {
+  return !range || range.collapsed;
 }
 
-// unwrap は仮の span を外して元に戻す。**戻すのは、その要素がまだ画面にある場合だけ**（再描画が先に届いていれば、
-// 画面は既にファイルの状態を示している。DSP-321）。選択が包みの中にあったら、同じ文字を選び直す。
-function unwrap(op) {
-  const live = op.wraps.filter((span) => span.isConnected);
-  if (live.length === 0) return;
-
-  const range = currentRange();
-  const ours = Boolean(range) && live.some((span) => span.contains(range.startContainer) || span.contains(range.endContainer));
-  for (const span of live) {
-    const parent = span.parentNode;
-    span.replaceWith(...span.childNodes);
-    parent.normalize();
-  }
-  if (ours && op.block.isConnected) select(rangeAt(op.block, op.start, op.end));
-}
-
-// charsOf は範囲の中の、空白でない文字を持つテキストノードの親要素を返す（selectionState の判定に使う）。
-function charsOf(found) {
-  const { block, range } = found;
-  const parents = [];
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (!range.intersectsNode(node) || (node.parentElement && node.parentElement.closest(UNWRAPPED))) continue;
-    const from = node === range.startContainer ? range.startOffset : 0;
-    const to = node === range.endContainer ? range.endOffset : node.data.length;
-    if (node.data.slice(from, to).trim() !== "") parents.push(node.parentElement);
-  }
-  return parents;
-}
-
-// inside は element がブロックの中で selector の要素の中にあるかを返す。
-function inside(element, selector, block) {
-  const found = element.closest(selector);
-  return Boolean(found) && block.contains(found);
-}
-
-// colorOf は element を包む最も近い色の span の色の名前を返す（無ければ null）。class の md-color-<名前> は
-// Go がサニタイズの後に付ける（IMP-116。生 HTML の class は通らない）。
-function colorOf(element, block) {
-  for (let node = element; node && node !== block.parentElement; node = node.parentElement) {
-    const name = [...node.classList].find((cls) => cls.startsWith(COLOR_PREFIX));
-    if (name) return name.slice(COLOR_PREFIX.length);
-  }
-  return null;
-}
-
-function currentRange() {
-  const selection = getSelection();
-  return selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-}
-
-function onButton() {
-  const active = document.activeElement;
-  return Boolean(active) && BUTTONS.includes(active.id);
+function inToolbar() {
+  return $("toolbar").contains(document.activeElement);
 }
 
 // liveSaved は控えた Range を返す。控えた位置が DOM から外れていれば（再描画・文書の切り替え）null。
 function liveSaved() {
   return saved && saved.startContainer.isConnected && saved.endContainer.isConnected ? saved : null;
-}
-
-// select は Range を選択として当てる。**当て直せないことは失敗ではない**（文字が短くなっていれば例外を投げる）。
-function select(range) {
-  if (!range) return;
-  const selection = getSelection();
-  if (!selection) return;
-  try {
-    selection.removeAllRanges();
-    selection.addRange(range);
-  } catch {
-    // 当て直さないだけ
-  }
 }
