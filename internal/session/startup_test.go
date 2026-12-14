@@ -19,6 +19,20 @@ func writeFiles(t *testing.T, dir string, names ...string) {
 	}
 }
 
+// tempDir は、実物の綴りにそろえた一時ディレクトリを返す。
+//
+// **Windows では、%TEMP% が 8.3 形式の短い名前のことがある**（CI のランナーの C:\Users\RUNNER~1）。ResolveStartup は
+// 実物の綴りで返すため（IMP-193。4.144.0）、t.TempDir() の値のままでは、正しい結果と比べても合わない。
+func tempDir(t *testing.T) string {
+	t.Helper()
+
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("一時ディレクトリを解決できない: %v", err)
+	}
+	return dir
+}
+
 // TestFindReadme は README の探索を検証する（UT-802。根拠: FR-013 / IMP-193）。
 func TestFindReadme(t *testing.T) {
 	tests := []struct {
@@ -174,7 +188,7 @@ func TestResolveStartup_NoArgs(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cwd, exeDir := t.TempDir(), t.TempDir()
+			cwd, exeDir := tempDir(t), tempDir(t)
 			writeFiles(t, cwd, tt.cwdFiles...)
 			writeFiles(t, exeDir, tt.exeFiles...)
 
@@ -205,7 +219,7 @@ func TestResolveStartup_NoArgs(t *testing.T) {
 // TestResolveStartup_SameDir は、カレントと実行ファイルの場所が同一のときも
 // 正しく解決できることを検証する（FR-013 の「探索は 1 回で済ませる」）。
 func TestResolveStartup_SameDir(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempDir(t)
 	writeFiles(t, dir, "README.md")
 
 	got, err := ResolveStartup(nil, dir, dir)
@@ -224,7 +238,7 @@ func TestResolveStartup_SameDir(t *testing.T) {
 // （UT-803 のケース 1〜3, 8。根拠: FR-012 / IMP-193）。
 func TestResolveStartup_WithArg(t *testing.T) {
 	t.Run("引数に .md ファイル（親ディレクトリがツリールート）", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 		sub := filepath.Join(cwd, "docs")
 		if err := os.Mkdir(sub, 0o700); err != nil {
 			t.Fatalf("ディレクトリを作成できない: %v", err)
@@ -233,7 +247,7 @@ func TestResolveStartup_WithArg(t *testing.T) {
 
 		// 相対パスで渡す。プロセスのカレントではなく引数の cwd を基準に
 		// 解決されることまで確かめる（UT-035）。
-		got, err := ResolveStartup([]string{filepath.Join("docs", "design.md")}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{filepath.Join("docs", "design.md")}, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -246,10 +260,10 @@ func TestResolveStartup_WithArg(t *testing.T) {
 	})
 
 	t.Run("引数にディレクトリ（README あり）", func(t *testing.T) {
-		cwd, target := t.TempDir(), t.TempDir()
+		cwd, target := tempDir(t), tempDir(t)
 		writeFiles(t, target, "README.md")
 
-		got, err := ResolveStartup([]string{target}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{target}, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -262,10 +276,10 @@ func TestResolveStartup_WithArg(t *testing.T) {
 	})
 
 	t.Run("引数にディレクトリ（README なし）", func(t *testing.T) {
-		cwd, target := t.TempDir(), t.TempDir()
+		cwd, target := tempDir(t), tempDir(t)
 		writeFiles(t, target, "other.md")
 
-		got, err := ResolveStartup([]string{target}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{target}, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -281,10 +295,10 @@ func TestResolveStartup_WithArg(t *testing.T) {
 	// なり、「親をツリールートにする」実装（ファイルのケース 1 と同じ規則を当てる実装）と見分けられない。
 	// 親の other は存在するディレクトリにする（存在しない親なら、どちらの実装でも親を使えない）。
 	t.Run("存在しないパスはエラーを返すが起動は継続できる", func(t *testing.T) {
-		cwd, other := t.TempDir(), t.TempDir()
+		cwd, other := tempDir(t), tempDir(t)
 		missing := filepath.Join(other, "nosuch.md")
 
-		got, err := ResolveStartup([]string{missing}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{missing}, cwd, tempDir(t))
 		if err == nil {
 			t.Fatal("エラーを期待したが nil だった")
 		}
@@ -302,12 +316,12 @@ func TestResolveStartup_WithArg(t *testing.T) {
 	})
 
 	t.Run("引数が 2 つ以上なら 2 つ目以降を無視する", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 		writeFiles(t, cwd, "first.md", "second.md")
 
 		got, err := ResolveStartup(
 			[]string{filepath.Join(cwd, "first.md"), filepath.Join(cwd, "second.md")},
-			cwd, t.TempDir(),
+			cwd, tempDir(t),
 		)
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
@@ -325,10 +339,10 @@ func TestResolveStartup_WithArg(t *testing.T) {
 // 存在しないファイルを指定したとき「File not found:」の後ろが空欄になる。
 func TestResolveStartup_Requested(t *testing.T) {
 	t.Run("引数なしなら空文字", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 		writeFiles(t, cwd, "README.md")
 
-		got, err := ResolveStartup(nil, cwd, t.TempDir())
+		got, err := ResolveStartup(nil, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -338,11 +352,11 @@ func TestResolveStartup_Requested(t *testing.T) {
 	})
 
 	t.Run("引数にファイル", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 		writeFiles(t, cwd, "doc.md")
 		target := filepath.Join(cwd, "doc.md")
 
-		got, err := ResolveStartup([]string{target}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{target}, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -352,10 +366,10 @@ func TestResolveStartup_Requested(t *testing.T) {
 	})
 
 	t.Run("引数にディレクトリ", func(t *testing.T) {
-		cwd, target := t.TempDir(), t.TempDir()
+		cwd, target := tempDir(t), tempDir(t)
 		writeFiles(t, target, "README.md")
 
-		got, err := ResolveStartup([]string{target}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{target}, cwd, tempDir(t))
 		if err != nil {
 			t.Fatalf("ResolveStartup() = %v", err)
 		}
@@ -365,10 +379,10 @@ func TestResolveStartup_Requested(t *testing.T) {
 	})
 
 	t.Run("存在しないパスでも残る", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 		missing := filepath.Join(cwd, "nosuch.md")
 
-		got, err := ResolveStartup([]string{missing}, cwd, t.TempDir())
+		got, err := ResolveStartup([]string{missing}, cwd, tempDir(t))
 		if err == nil {
 			t.Fatal("エラーを期待したが nil だった")
 		}
@@ -378,9 +392,9 @@ func TestResolveStartup_Requested(t *testing.T) {
 	})
 
 	t.Run("相対パスは cwd 基準の絶対パスになる", func(t *testing.T) {
-		cwd := t.TempDir()
+		cwd := tempDir(t)
 
-		got, _ := ResolveStartup([]string{"sub/nosuch.md"}, cwd, t.TempDir())
+		got, _ := ResolveStartup([]string{"sub/nosuch.md"}, cwd, tempDir(t))
 		if want := filepath.Join(cwd, "sub", "nosuch.md"); got.Requested != want {
 			t.Errorf("Requested = %q, want %q", got.Requested, want)
 		}
@@ -394,10 +408,10 @@ func TestResolveStartup_Requested(t *testing.T) {
 func TestResolveStartup_Kinds(t *testing.T) {
 	for _, name := range []string{"a.puml", "a.mmd", "a.png", "a.txt"} {
 		t.Run(name, func(t *testing.T) {
-			cwd := t.TempDir()
+			cwd := tempDir(t)
 			writeFiles(t, cwd, name)
 
-			got, err := ResolveStartup([]string{name}, cwd, t.TempDir())
+			got, err := ResolveStartup([]string{name}, cwd, tempDir(t))
 			if err != nil {
 				t.Fatalf("ResolveStartup() = %v", err)
 			}

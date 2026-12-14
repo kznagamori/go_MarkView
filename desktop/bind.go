@@ -114,6 +114,7 @@ func (a *App) OpenFileDialog() (res OpenResultDTO) {
 	if path == "" {
 		return OpenResultDTO{}
 	}
+	path = session.ActualPath(path) // 実物の綴りで持つ（IMP-192。BUG-075）
 
 	return a.openResult(path, openRequest{path: path, src: openFromDialog})
 }

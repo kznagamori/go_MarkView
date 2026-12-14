@@ -54,6 +54,7 @@ func (a *App) onFileDrop(paths []string) {
 		a.emit(eventError, newErrorDTO(firstPath(paths), document.ErrNotSupported))
 		return
 	}
+	target = session.ActualPath(target) // 実物の綴りで持つ（IMP-192。BUG-075）
 
 	dto, err := a.open(openRequest{path: target, src: openFromDrop})
 	if err != nil {
@@ -123,5 +124,5 @@ func dropRoot(paths []string) string {
 		return ""
 	}
 
-	return filepath.Clean(paths[0])
+	return session.ActualPath(filepath.Clean(paths[0])) // 実物の綴りで持つ（IMP-192。BUG-075）
 }

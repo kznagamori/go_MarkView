@@ -44,8 +44,11 @@ type Startup struct {
 // TreeRoot は埋めて返す。ウィンドウは必ず開く必要があるためである（FR-012）。
 // 呼び出し側はエラーを errors.Is(err, fs.ErrNotExist) 等で判別し、
 // 状態画面 welcome とステータス表示に振り分ける（IMP-193 の表）。
+//
+// **返すパスは、実物の綴りにする**（ActualPath。IMP-193。4.144.0。BUG-075）。Requested だけは、解決に失敗したときに
+// 書かれた綴りのまま残る。
 func ResolveStartup(args []string, cwd, exeDir string) (Startup, error) {
-	cwd = filepath.Clean(cwd)
+	cwd = ActualPath(filepath.Clean(cwd))
 
 	if len(args) > 0 && args[0] != "" {
 		return resolveFromArg(args[0], cwd)
@@ -69,6 +72,7 @@ func resolveFromArg(arg, cwd string) (Startup, error) {
 		return Startup{TreeRoot: cwd, Requested: target},
 			fmt.Errorf("cannot open %s: %w", target, err)
 	}
+	target = ActualPath(target)
 
 	if info.IsDir() {
 		st := Startup{TreeRoot: target, Requested: target}
@@ -98,7 +102,7 @@ func resolveWithoutArg(cwd, exeDir string) Startup {
 
 	// カレントと実行ファイルの場所が同一なら、探索は 1 回で済ませる（FR-013）。
 	if exeDir != "" && !SamePath(cwd, exeDir) {
-		exeDir = filepath.Clean(exeDir)
+		exeDir = ActualPath(filepath.Clean(exeDir))
 		if readme, ok := FindReadme(exeDir); ok {
 			return Startup{TreeRoot: exeDir, Initial: readme}
 		}

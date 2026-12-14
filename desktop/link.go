@@ -10,6 +10,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/mdfile"
 	"github.com/kznagamori/go_MarkView/internal/opener"
 	"github.com/kznagamori/go_MarkView/internal/renderer"
+	"github.com/kznagamori/go_MarkView/internal/session"
 )
 
 // 本ファイルは本文中のリンクを踏んだときの判定を持つ（IMP-312）。
@@ -76,6 +77,9 @@ func (a *App) followLink(href string) LinkResultDTO {
 		}
 		return LinkResultDTO{Kind: linkExternal}
 	}
+
+	// 書かれた綴りが実物と違っても開く（Windows）。持つのは実物の綴りにする（IMP-192。BUG-075）。
+	abs = session.ActualPath(abs)
 
 	dto, err := a.open(openRequest{path: abs, src: openFromLink, anchor: ref.fragment})
 	if err != nil {
