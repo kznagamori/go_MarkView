@@ -57,6 +57,9 @@ export const SHORTCUTS = [
   // Ctrl+F（search）とは Shift の有無で分かれる（keyOf が修飾子で区別する）
   { id: "lineNumbers", keys: ["Ctrl+Shift+l"], label: "Ctrl+Shift+L" },
   { id: "frontMatter", keys: ["Ctrl+Shift+f"], label: "Ctrl+Shift+F" },
+
+  // 右クリックメニューの Select all と同じ範囲を選ぶ（FR-062, IMP-244。4.130.0。BUG-065）。ボタンは無い
+  { id: "selectAll", keys: ["Ctrl+a"], label: "" },
 ];
 
 // 入力欄にフォーカスがある間、素通しさせる割り当て（UI-090）。
@@ -67,8 +70,8 @@ export const SHORTCUTS = [
 //
 // なお Ctrl+C はもともとハンドラを持たない（WebView の既定に任せる。
 // FR-062）。ここに挙げるのは、後から誤って結び付けられないようにするため
-// である。
-const PASS_THROUGH_IN_INPUT = new Set(["copySelection"]);
+// である。**Ctrl+A は、どちらのエンジンの既定もその欄の全文を選ぶ**（IMP-244。4.130.0）。
+const PASS_THROUGH_IN_INPUT = new Set(["copySelection", "selectAll"]);
 
 // RUN_IN_INPUT は、入力欄の中では素通しせず、エンジンの編集の命令を自分で実行する割り当て（FR-144, IMP-244。4.130.0。
 // BUG-050）。**WebKitGTK は Ctrl+Z / Ctrl+Y を入力欄の取り消しに結び付けていない**（取り消す機能はあり、execCommand では
@@ -148,9 +151,10 @@ function blockSideButton(event) {
   if (SIDE_BUTTONS[event.button]) event.preventDefault();
 }
 
-// HISTORY_KEYS は、右クリックメニューを開いている間も既定の動作だけは止める割り当て（IMP-244。4.76.0）。
-// 働かせはしない。WebView 自身のページの履歴を戻らせない（AR-060。サイドボタンと同じ）。
-const HISTORY_KEYS = new Set(["back", "forward"]);
+// BLOCKED_WITH_MENU は、右クリックメニューを開いている間も既定の動作だけは止める割り当て（IMP-244）。働かせはしない。
+// 戻る・進むは WebView 自身のページの履歴を戻らせない（AR-060。サイドボタンと同じ。4.76.0）。Ctrl+A は、止めないと画面の
+// 全体が選ばれ、メニューが控えている選択と食い違う（FR-062。4.130.0）。
+const BLOCKED_WITH_MENU = new Set(["back", "forward", "selectAll"]);
 
 // keyLabel はツールチップに載せる代表キーを返す。未定義なら空文字。
 export function keyLabel(id) {
@@ -168,9 +172,9 @@ function onKeyDown(event) {
   // **右クリックメニューを開いている間は、Esc 以外の割り当てを働かせず、既定の動作も止めない**（IMP-244）。
   // メニューの中の ↑ / ↓ / Enter / Space / Tab は #contextmenu の keydown が受ける（IMP-249）。止めないと、
   // 検索バーの入力欄でメニューを開いて Paste で Enter を押したとき、Enter が検索の移動へ回る。
-  // **ただし Alt+← / Alt+→ は、働かせずに既定の動作だけを止める**（AR-060。サイドボタンと同じ。4.76.0）。
+  // **ただし Alt+← / Alt+→・Ctrl+A は、働かせずに既定の動作だけを止める**（上の BLOCKED_WITH_MENU）。
   if (isContextMenuOpen() && id !== "close") {
-    if (HISTORY_KEYS.has(id)) event.preventDefault();
+    if (BLOCKED_WITH_MENU.has(id)) event.preventDefault();
     return;
   }
 

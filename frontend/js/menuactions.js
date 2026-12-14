@@ -24,7 +24,7 @@ const ACTIONS = {
   copy: (current, deps) => (current.kind === "input" ? inputCommand(current, "copy", deps) : copySelection(current, deps)),
   cut: (current, deps) => inputCommand(current, "cut", deps),
   paste: (current) => paste(current),
-  selectAll: (current) => selectAll(current),
+  selectAll: (current) => (current.kind === "input" ? selectInput(current.place) : selectAllIn(current.place)),
 };
 
 // hasAction は実行できる項目かを返す。
@@ -105,18 +105,19 @@ function paste(current) {
   replaceInInput(input, current.start, current.end, text);
 }
 
-// selectAll はその場所の全体を選ぶ（FR-063）。本文ペインは、文書を表示していれば #markdown、状態画面なら
-// #state-screen とする（検索バーや本文中のボタンを含めない）。
-function selectAll(current) {
-  if (current.kind === "input") {
-    current.place.focus({ preventScroll: true });
-    current.place.select();
-    return;
-  }
+function selectInput(input) {
+  input.focus({ preventScroll: true });
+  input.select();
+}
 
-  let target = current.place;
-  if (current.kind === "viewer") target = $("state-screen").hidden ? $("markdown") : $("state-screen");
-  getSelection().selectAllChildren(target);
+// selectAllIn は place（#viewer か .about-licenses）の文字をすべて選ぶ（FR-062, FR-063）。本文ペインは、文書を表示して
+// いれば #markdown、状態画面なら #state-screen とする（検索バーや本文中のボタンを含めない）。
+//
+// **右クリックメニューの Select all と Ctrl+A が同じこの関数を使い、場所だけを呼び出し側が決める**（IMP-244。4.130.0。
+// BUG-065）。WebView の標準の「すべて選択」は、ツリーとアウトラインの文字まで選ぶ。
+export function selectAllIn(place) {
+  const viewer = $("state-screen").hidden ? $("markdown") : $("state-screen");
+  getSelection().selectAllChildren(place.id === "viewer" ? viewer : place);
 }
 
 // store は Go 側のクリップボードへ文字列を格納する。格納できたら true。

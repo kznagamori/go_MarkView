@@ -44,6 +44,7 @@ import { andPlace, initPngWiring } from "./pngwire.js";
 import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
 import { closeContextMenu, closeSubmenu, initContextMenu } from "./contextmenu.js";
+import { selectAllIn } from "./menuactions.js";
 import { COLORS, applyColor, canFormat, initFormat, selectionState, toggleStrike } from "./format.js";
 import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
@@ -54,9 +55,9 @@ import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { $ } from "./util.js";
 
-// PASS_IN_DIALOG はダイアログの表示中も通す割り当て（UI-090, IMP-251）。Esc と、アプリケーションの終了（Ctrl+Q。4.132.0）。
-// **下の guardAll が読み込みのときに使うため、先に置く。**
-const PASS_IN_DIALOG = new Set(["close", "quit"]);
+// PASS_IN_DIALOG はダイアログの表示中も通す割り当て（UI-090, IMP-251）。Esc と、アプリケーションの終了（Ctrl+Q。4.132.0）と、
+// Ctrl+A（選ぶ場所をダイアログから決める。selectAll。4.130.0）。**下の guardAll が読み込みのときに使うため、先に置く。**
+const PASS_IN_DIALOG = new Set(["close", "quit", "selectAll"]);
 
 // SHORTCUTS の id と処理の対応（UI-090, IMP-244）。
 //
@@ -95,6 +96,7 @@ const SHORTCUT_HANDLERS = guardAll({
   strike: () => toggleStrike(),
   lineNumbers: toggleLines, // 4.116.0。編集欄が開いていても拒まない（IMP-244）
   frontMatter: toggleFront,
+  selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
 });
 
 // ダイアログ表示中に**既定の動作を奪ってはならない**割り当て（UI-103）。
@@ -142,6 +144,12 @@ function guard(id, handler) {
 // 片方を足し忘れたときに「あるダイアログの表示中だけ背後が効く」になる。
 function isDialogOpen() {
   return isAboutOpen() || isEditorsOpen();
+}
+
+// selectAll は Ctrl+A の場所を決め、右クリックメニューの Select all と同じ関数で選ぶ（FR-062 の表, IMP-244。BUG-065）。
+// **情報ダイアログの表示中はライセンス欄、エディタ選択ダイアログの表示中は何も選ばない**（どちらも既定の動作は止める）。
+function selectAll() {
+  if (!isEditorsOpen()) selectAllIn(isAboutOpen() ? document.querySelector(".about-licenses") : $("viewer"));
 }
 
 // boot は起動時の 1 回だけ実行する（IMP-211）。
