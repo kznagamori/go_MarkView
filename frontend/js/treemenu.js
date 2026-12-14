@@ -16,6 +16,7 @@ const NO_DEPS = {
   openFromTree() {},
   openEditorsForTree() {},
   applyTreeAction() {},
+  goUp() {},
   isTreeSheetFocused: () => false,
   focusViewer() {},
 };
@@ -23,8 +24,8 @@ let deps = NO_DEPS;
 
 // initTreeMenu は依存を受け取る（IMP-211）。
 //
-// given: { api, notify(error), openFromTree(path), openEditorsForTree(path, opener), applyTreeAction(dto),
-//          isTreeSheetFocused(), focusViewer() }（後の 2 つは Open の例外のため。4.109.0。isTreeSheetFocused はフィルターの
+// given: { api, notify(error), openFromTree(path), openEditorsForTree(path, opener), applyTreeAction(dto), goUp(),
+//          isTreeSheetFocused(), focusViewer() }（goUp は treeup.js。後の 2 つは Open の例外のため。4.109.0。isTreeSheetFocused はフィルターの
 //          枚か並べ替えの枚の中にフォーカスがあるか。4.116.0 で isTreeFilterFocused から広げた）。
 //
 // **右ボタンの pointerdown / mousedown の既定の動作を止める**（FR-036, DSP-330）。Chromium は右ボタンでもフォーカスを
@@ -108,8 +109,9 @@ export async function runTreeAction(action, place) {
       await apply(deps.api.setTreeRoot(path));
       return;
     case "treeParentRoot":
-      // パスを渡さない。ツリールートの親は Go 側が求める（FR-036）
-      await apply(deps.api.setTreeRootUp());
+      // **「上へ」のボタンと Alt+↑ と同じ入口を通す**（前の移動が終わるまで次を受け付けない決まりの中に入れる。FR-039,
+      // IMP-273）。パスは渡さない。知らせと反映もあちらが行う
+      await deps.goUp();
       return;
     case "treeCopyAbsolute":
       await apply(deps.api.copyTreePath(path));

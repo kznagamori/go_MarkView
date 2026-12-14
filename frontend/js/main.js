@@ -14,9 +14,10 @@ import { initTooltip } from "./tooltip.js";
 import { applyTheme, toggleTheme } from "./theme.js";
 import { initZoom, setZoom, stepZoom } from "./zoom.js";
 import { applyPanes, initPanes, togglePane } from "./panes.js";
-import { initFileTree, loadTreeRoot } from "./filetree.js";
+import { focusTree, initFileTree, loadTreeRoot } from "./filetree.js";
 import { initTreeMenu, runTreeAction, treeMenuItems } from "./treemenu.js";
 import { applyTreeAction, applyTreeRoot, refreshHeldPath } from "./treeroot.js";
+import { goUp, initTreeUp, refreshTreeUp } from "./treeup.js";
 import { browseEditor, closeEditorDialog, openEditorsForTree, openInEditor, showEditorDialog } from "./editorflow.js";
 import { closeTreeFilter, initTreeFilter, isTreeFilterFocused, isTreeFilterOpen } from "./treefilter.js";
 import { closeTreeSort, initTreeSort, isTreeSortFocused, isTreeSortOpen } from "./treesort.js";
@@ -43,7 +44,7 @@ import { closeExpand, isExpandOpen } from "./expand.js";
 import { andPlace, initPngWiring } from "./pngwire.js";
 import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
-import { closeContextMenu, closeSubmenu, initContextMenu } from "./contextmenu.js";
+import { closeContextMenu, closeSubmenu, initContextMenu, isContextMenuOpen } from "./contextmenu.js";
 import { selectAllIn } from "./menuactions.js";
 import { COLORS, applyColor, canFormat, initFormat, selectionState, toggleStrike } from "./format.js";
 import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
@@ -97,6 +98,7 @@ const SHORTCUT_HANDLERS = guardAll({
   lineNumbers: toggleLines, // 4.116.0。編集欄が開いていても拒まない（IMP-244）
   frontMatter: toggleFront,
   selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
+  treeUp: () => goUp(), // 4.131.0。編集欄が開いていても拒まない（IMP-244）
 });
 
 // ダイアログ表示中に**既定の動作を奪ってはならない**割り当て（UI-103）。
@@ -190,7 +192,10 @@ async function boot() {
     onAbout: showAboutDialog,
   });
   initTooltip();
-  initFileTree({ onOpen: openFromTree });
+  initFileTree({ onOpen: openFromTree, onRootLoaded: refreshTreeUp, focusViewer });
+  // 「上へ」のボタン（IMP-273。4.131.0）。ツリーに項目が無ければ本文ペインへ（フォーカスを body へ落とさない）
+  const isBlocked = () => isDialogOpen() || isExpandOpen() || isContextMenuOpen();
+  initTreeUp({ api, notify: notifyError, applyTreeAction, focusTree: () => focusTree() || focusViewer(), isBlocked });
   // ツリーのフィルターの枚（IMP-271）と並べ替えの枚（IMP-272）。文言の拡張子は Go の定義から（FR-037）。上で写した値を使う
   initTreeFilter(init.extensions, { focusViewer });
   initTreeSort({ focusViewer });
@@ -223,7 +228,7 @@ async function boot() {
   // Copy link address・execCommand が効かなかったときの代わりの経路・Paste の読み取りだけ（AR-062）。
   // セルの編集欄から開いてメニューの外を押したら、フォーカスが外れたものとして取り消す（IMP-262）。
   // ファイルツリーの右クリックメニュー（IMP-270）。項目と実行は treemenu.js、器と開閉は contextmenu.js
-  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction, isTreeSheetFocused, focusViewer });
+  initTreeMenu({ api, notify: notifyError, openFromTree, openEditorsForTree, applyTreeAction, goUp, isTreeSheetFocused, focusViewer });
   initContextMenu({
     copyText: api.copyToClipboard,
     readClipboard: api.readClipboard,

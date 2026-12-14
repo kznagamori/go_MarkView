@@ -42,6 +42,7 @@ export const S = {
 
   // ファイルツリーの並べ替えのボタンと選択肢も英日併記（UI-024, UI-034。4.116.0）。ボタンはいまの並び順を示す。
   // key は sortName / sortCreated / sortModified、dir は sortAsc / sortDesc
+  tipTreeUp: "Up / 上へ", // 「上へ」のボタン（UI-024, UI-035。4.131.0）
   tipTreeSort: (key, dir) => `Sort / 並べ替え (${key}, ${dir})`,
   sortAsc: "ascending",
   sortDesc: "descending",

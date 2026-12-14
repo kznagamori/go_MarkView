@@ -159,6 +159,10 @@
         <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z" />
         <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z" />
       </symbol>
+      <!-- 4.131.0 で足した 1 つ（IMP-203）。@primer/octicons 19.33.0 の arrow-up。原本は frontend/icons/ に置いた -->
+      <symbol id="icon-treeup" viewBox="0 0 16 16">
+        <path d="M3.47 7.78a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0l4.25 4.25a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018L9 4.81v7.44a.75.75 0 0 1-1.5 0V4.81L4.53 7.78a.75.75 0 0 1-1.06 0Z" />
+      </symbol>
     </svg>
 
     <!--
@@ -254,7 +258,9 @@
           （.pane-body）の 3 つを縦に並べる（IMP-202, DSP-110, UI-030。4.75.0）。見出しの行と名前の行を
           器の外に置き、ツリーを横にスクロールしても右端のボタンが流れないようにする。ペインの機能の
           ボタンは .pane-actions の中に右から左へ並べる（フィルターボタン（UI-033）と、その左の並べ替えボタン
-          （UI-034。4.116.0。アイコンは並び順で変えない））。
+          （UI-034。4.116.0。アイコンは並び順で変えない））。名前の行（.tree-root-row）は「上へ」のボタン（UI-035,
+          DSP-117。4.131.0）と名前を横に並べる。**#tree-root-name は名前の部分だけ**で、右クリックメニューは名前の
+          上で出し、ボタンの上では出さない。
         -->
         <nav id="pane-filetree" class="pane pane-filetree" hidden>
           <div class="pane-head">
@@ -268,7 +274,12 @@
               </button>
             </div>
           </div>
-          <div class="pane-subtitle" id="tree-root-name"></div>
+          <div class="pane-subtitle tree-root-row">
+            <button id="btn-treeup" class="pane-btn" type="button" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#icon-treeup" /></svg>
+            </button>
+            <span id="tree-root-name" class="tree-root-name"></span>
+          </div>
           <div class="pane-body">
             <ul id="tree" class="tree" role="tree"></ul>
           </div>

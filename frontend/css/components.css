@@ -267,11 +267,21 @@
   margin-left: auto;
 }
 
-/* ツリールートの名前の行（DSP-112）。1 行で、**収まらなければ末尾を省略する**（4.75.0）。
+/* ツリールートの名前の行（DSP-112, DSP-117）。「上へ」のボタンと名前を横に並べる。高さ 26px（ボタン 24px）。
    スクロールする器の外にあり、ツリーの横スクロールでは動かない（DSP-110）。 */
-.pane-subtitle {
+.tree-root-row {
   flex: none;
-  padding: 0 var(--space-3) var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 26px;
+  padding: 0 var(--space-3) 2px 6px;
+}
+
+/* 名前。残りの幅を取り、**収まらなければ末尾を省略する**（DSP-112。4.75.0） */
+.tree-root-name {
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   color: var(--fg-muted);
   white-space: nowrap;
@@ -316,6 +326,13 @@
 .pane-btn[aria-expanded="true"] {
   color: var(--accent-fg);
   background: var(--accent-subtle);
+}
+
+/* 無効（DSP-101 と同じ）。「上へ」のボタンが、ファイルシステムの根・ドライブの根・共有の根で淡色になる（UI-035） */
+.pane-btn:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
 }
 
 /* --- ファイルツリーのフィルターの枚（DSP-115, UI-033, IMP-271）と並べ替えの枚（DSP-116, UI-034, IMP-272。4.116.0） ---

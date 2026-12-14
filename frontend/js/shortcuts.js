@@ -61,6 +61,9 @@ export const SHORTCUTS = [
 
   // 右クリックメニューの Select all と同じ範囲を選ぶ（FR-062, IMP-244。4.130.0。BUG-065）。ボタンは無い
   { id: "selectAll", keys: ["Ctrl+a"], label: "" },
+
+  // 「上へ」のボタンと同じ入口（IMP-273 の goUp）を通す（FR-039, UI-035, UI-090。4.131.0）。入力欄の中でも働く
+  { id: "treeUp", keys: ["Alt+ArrowUp"], label: "Alt+↑" },
 ];
 
 // 入力欄にフォーカスがある間、素通しさせる割り当て（UI-090）。
@@ -155,8 +158,8 @@ function blockSideButton(event) {
 
 // BLOCKED_WITH_MENU は、右クリックメニューを開いている間も既定の動作だけは止める割り当て（IMP-244）。働かせはしない。
 // 戻る・進むは WebView 自身のページの履歴を戻らせない（AR-060。サイドボタンと同じ。4.76.0）。Ctrl+A は、止めないと画面の
-// 全体が選ばれ、メニューが控えている選択と食い違う（FR-062。4.130.0）。
-const BLOCKED_WITH_MENU = new Set(["back", "forward", "selectAll"]);
+// 全体が選ばれ、メニューが控えている選択と食い違う（FR-062。4.130.0）。Alt+↑ は 4.131.0。
+const BLOCKED_WITH_MENU = new Set(["back", "forward", "selectAll", "treeUp"]);
 
 // keyLabel はツールチップに載せる代表キーを返す。未定義なら空文字。
 export function keyLabel(id) {
@@ -174,7 +177,7 @@ function onKeyDown(event) {
   // **右クリックメニューを開いている間は、Esc 以外の割り当てを働かせず、既定の動作も止めない**（IMP-244）。
   // メニューの中の ↑ / ↓ / Enter / Space / Tab は #contextmenu の keydown が受ける（IMP-249）。止めないと、
   // 検索バーの入力欄でメニューを開いて Paste で Enter を押したとき、Enter が検索の移動へ回る。
-  // **ただし Alt+← / Alt+→・Ctrl+A は、働かせずに既定の動作だけを止める**（上の BLOCKED_WITH_MENU）。
+  // **ただし Alt+← / Alt+→・Alt+↑・Ctrl+A は、働かせずに既定の動作だけを止める**（上の BLOCKED_WITH_MENU）。
   if (isContextMenuOpen() && id !== "close") {
     if (BLOCKED_WITH_MENU.has(id)) event.preventDefault();
     return;
