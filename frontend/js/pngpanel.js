@@ -18,7 +18,7 @@ import { willOpen, registerSheet } from "./sheets.js";
 import { saveConfig, state } from "./state.js";
 import { clearSticky, showMessage } from "./status.js";
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, isTabKey } from "./util.js";
 
 let limits = { maxPixels: 0, maxSide: 0 };
 let deps = { api: null, notify() {}, focusViewer() {}, isDialogOpen: () => false, isExpandOpen: () => false };
@@ -345,7 +345,7 @@ function expandBarButton() {
 
 // cycleTab は Tab / Shift+Tab を枚の中で巡らせる（端で折り返す。UI-058）。途中は既定の動作に任せる。
 function cycleTab(event) {
-  if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!isTabKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
   const items = tabItems(els);
   const active = document.activeElement;
   const edge = event.shiftKey ? items[0] : items[items.length - 1];

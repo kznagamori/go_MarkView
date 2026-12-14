@@ -108,6 +108,14 @@ function findById(root, id) {
   return root.querySelector(`#${CSS.escape(id)}`);
 }
 
+// isTabKey は Tab か Shift+Tab かを返す（IMP-244, NFR-061。4.130.0。BUG-052）。
+//
+// **`"Tab"` との比較を書いてよいのはこの関数だけ**（scripts/jscheck が見張る。BR-052）。WebKitGTK は Shift+Tab の key を
+// "Unidentified" で届けるため、key だけを見ると L1 で Shift+Tab が働かない。code はどちらのエンジンも "Tab" である。
+export function isTabKey(event) {
+  return event.key === "Tab" || event.code === "Tab";
+}
+
 // openAncestorDetails は、要素を包む <details> を根まですべて開く
 // （MD-026, IMP-241, IMP-223, IMP-224）。
 //

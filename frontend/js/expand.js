@@ -12,7 +12,7 @@ import { dismissDiagramTooltip } from "./lazy.js";
 import { naturalSize } from "./media.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, isTabKey } from "./util.js";
 
 // 倍率の範囲と 1 段（FR-122, UI-104）、方向キーの移動量、舞台に残す最小の幅、タッチパッドの細かいホイールを
 // 1 段にまとめる間隔（IMP-253）。
@@ -363,7 +363,7 @@ function measureStage() {
 // trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。**保存の枚（#pngpanel）の中からのキーは
 // 扱わない**（枚が自分の中で巡らせる。IMP-254）。隠したボタン（画像のときの PNG 保存）は巡らない。
 function trapTab(event) {
-  if (event.key !== "Tab" || $("pngpanel").contains(event.target)) return;
+  if (!isTabKey(event) || $("pngpanel").contains(event.target)) return;
 
   const buttons = [...parts.bar.querySelectorAll("button:not([hidden])")];
   const index = buttons.indexOf(document.activeElement);

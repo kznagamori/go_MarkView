@@ -16,7 +16,7 @@ import { isOwnRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $, icon } from "./util.js";
+import { $, icon, isTabKey } from "./util.js";
 
 // 編集できるブロックの種類（IMP-120 の目印）
 const KINDS = ["code", "mermaid", "plantuml"];
@@ -239,7 +239,7 @@ function onEditorKey(event) {
     }
     return;
   }
-  if (event.key === "Tab" && !event.ctrlKey && !event.altKey) {
+  if (isTabKey(event) && !event.ctrlKey && !event.altKey) {
     // **Tab で編集欄の外へ出る手段は持たない**（確定か取り消しで閉じる。FR-145）
     event.preventDefault();
     event.stopPropagation();

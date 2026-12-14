@@ -20,7 +20,7 @@ import {
   syncOpenButton,
 } from "./editors.js";
 import { syncTargetButtons } from "./toolbar.js";
-import { $, clear, icon, formatSize, baseName } from "./util.js";
+import { $, clear, icon, formatSize, baseName, isTabKey } from "./util.js";
 
 // 情報ダイアログのリンクを踏んだときの処理（UI-102）。
 //
@@ -366,7 +366,7 @@ function launch() {
 
 // trapTab は Tab をダイアログの中で循環させる（IMP-251, UI-100）。
 function trapTab(event) {
-  if (event.key !== "Tab") return;
+  if (!isTabKey(event)) return;
 
   const targets = focusable();
   if (targets.length === 0) return;
