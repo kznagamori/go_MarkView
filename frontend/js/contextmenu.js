@@ -11,7 +11,7 @@
 // 使い回す）もここで開閉する**（UI-085, DSP-141。4.75.0）。項目の要素と位置は menuparts.js が作る。
 
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, isUnknownButton } from "./util.js";
 import { isExpandOpen } from "./expand.js";
 import { hasAction, restoreRange, runAction } from "./menuactions.js";
 import { registerSheet, willOpen } from "./sheets.js";
@@ -296,8 +296,9 @@ async function loadPaste(current) {
 
 function onPointerDown(event) {
   // **マウスのサイドボタン（3 / 4）では閉じない**（IMP-249 の 4.79.0）。閉じると、続く mouseup の時点でメニューが
-  // 閉じているため、shortcuts.js が戻る・進むを行ってしまう（メニューの表示中、サイドボタンは何もしない操作）
-  if (event.button === 3 || event.button === 4) return;
+  // 閉じているため、shortcuts.js が戻る・進むを行ってしまう（メニューの表示中、サイドボタンは何もしない操作）。
+  // **L1 では左ボタンに化けて届く**ので、押した時点の buttons で見分ける（isUnknownButton。4.130.0。BUG-064）
+  if (event.button === 3 || event.button === 4 || isUnknownButton(event)) return;
   rightPressed = event.button === 2;
   suppressed = null;
   if (!menu || $("contextmenu").contains(event.target) || $("contextsubmenu").contains(event.target)) return;

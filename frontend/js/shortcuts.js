@@ -8,6 +8,7 @@
 
 import { handleExpandKey, isExpandOpen } from "./expand.js";
 import { isContextMenuOpen } from "./contextmenu.js";
+import { isUnknownButton } from "./util.js";
 
 // SHORTCUTS は UI-090 の一覧をそのまま写したもの。
 //
@@ -133,8 +134,8 @@ const SIDE_BUTTONS = { 3: "back", 4: "forward" };
 //
 // **先に既定の動作を止める**——WebView 自身のページの履歴を戻らせない（AR-060）。**Alt+← / Alt+→ と同じ場面
 // （右クリックメニュー・文字色の一覧・拡大画面・ダイアログの表示中）では何もしない**（既定の動作は止める）。
-// ダイアログの表示中は main.js の guardAll が処理を止める。**L1 でサイドボタンが DOM に届くかは実機で
-// 確かめる**（届かなくても機能が欠けるだけで、安全上の問題にはならない。90.6.5）。
+// ダイアログの表示中は main.js の guardAll が処理を止める。**L1 ではサイドボタンが左ボタンに化けて届き、戻る・進むには
+// 使えない**（FR-051。4.130.0。BUG-064）。
 function onSideButton(event) {
   const id = SIDE_BUTTONS[event.button];
   if (!id) return;
@@ -146,9 +147,10 @@ function onSideButton(event) {
   if (handler) handler();
 }
 
-// blockSideButton は mousedown と auxclick のサイドボタンの既定の動作を止める（AR-060, IMP-244）。
+// blockSideButton は mousedown と auxclick のサイドボタンの既定の動作を止める（AR-060, IMP-244）。左ボタンに化けた L1 の
+// サイドボタンの mousedown も止める（止めないと、編集欄や入力欄からフォーカスが外れる。4.130.0。BUG-064）。
 function blockSideButton(event) {
-  if (SIDE_BUTTONS[event.button]) event.preventDefault();
+  if (SIDE_BUTTONS[event.button] || isUnknownButton(event)) event.preventDefault();
 }
 
 // BLOCKED_WITH_MENU は、右クリックメニューを開いている間も既定の動作だけは止める割り当て（IMP-244）。働かせはしない。

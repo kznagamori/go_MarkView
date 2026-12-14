@@ -116,6 +116,14 @@ export function isTabKey(event) {
   return event.key === "Tab" || event.code === "Tab";
 }
 
+// isUnknownButton は、押したのに buttons が 0 の押下かを返す（IMP-244, FR-051。4.130.0。BUG-064）。
+//
+// **WebKitGTK は、マウスのサイドボタンを左ボタン（button が 0）として届ける。** 本物のボタンを押した時点の buttons は
+// 必ず 0 以外なので、これで見分けられる（どちらのサイドボタンかは分からず、戻る・進むには使えない）。
+export function isUnknownButton(event) {
+  return event.buttons === 0 && (event.type === "pointerdown" || event.type === "mousedown");
+}
+
 // replaceInInput は、入力欄の start から end までを text に置き換える（IMP-264, FR-144。4.130.0。BUG-050）。
 //
 // **取り消しの履歴に載せるため、エンジンの編集（execCommand）で変える。** setRangeText は履歴に載らず、Chromium では
