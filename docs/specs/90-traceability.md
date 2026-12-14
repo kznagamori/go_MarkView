@@ -101,7 +101,7 @@ flowchart LR
 | FR-028 | ファイルの行番号 | IMP-125, IMP-129, IMP-267, IMP-104, IMP-110, IMP-111, IMP-112, IMP-113, IMP-115, IMP-119, IMP-126, IMP-127, IMP-128, IMP-116, IMP-150, IMP-200, IMP-202, IMP-210, IMP-211, IMP-220, IMP-229, IMP-241, IMP-242, IMP-243, IMP-244, IMP-250, IMP-260, IMP-264, IMP-295, IMP-302, IMP-303, IMP-151, IMP-203 | DSP-130, DSP-050, DSP-250, DSP-301, DSP-311, DSP-350, DSP-352, DSP-361, DSP-370, DSP-121, DSP-260 |
 | FR-029 | Front Matter の表示の切り替え | IMP-125, IMP-268, IMP-110, IMP-111, IMP-127, IMP-128, IMP-116, IMP-120, IMP-150, IMP-200, IMP-202, IMP-210, IMP-211, IMP-220, IMP-241, IMP-244, IMP-260, IMP-302, IMP-303, IMP-151, IMP-153, IMP-269, IMP-203 | DSP-131, DSP-050, DSP-251, DSP-311, DSP-350, DSP-352, DSP-360, DSP-361, DSP-370, DSP-121 |
 | FR-030 | ツリールートの決定 | IMP-190, IMP-192, IMP-320, IMP-196, IMP-317, IMP-270, IMP-310, IMP-319, IMP-240, IMP-273 | DSP-302, DSP-352, DSP-331 |
-| FR-031 | ツリーの表示内容 | IMP-105, IMP-132, IMP-133, IMP-130, IMP-134, IMP-135, IMP-304, IMP-271, IMP-107, IMP-137 | DSP-112, DSP-330, DSP-302 |
+| FR-031 | ツリーの表示内容 | IMP-105, IMP-132, IMP-133, IMP-130, IMP-134, IMP-135, IMP-304, IMP-271, IMP-107, IMP-137, IMP-025, IMP-191, IMP-192 | DSP-112, DSP-330, DSP-302 |
 | FR-032 | ツリーの遅延展開 | IMP-131, IMP-133, IMP-304, IMP-134, IMP-196, IMP-135, IMP-310, IMP-137 | DSP-112, DSP-331 |
 | FR-033 | ツリーからのファイル選択 | IMP-192, IMP-310, IMP-135, IMP-196 | DSP-330, DSP-350 |
 | FR-034 | ツリーの表示・非表示切り替え | IMP-240, IMP-220 | DSP-310, DSP-311 |
@@ -346,7 +346,7 @@ flowchart LR
 | IMP-022 | パニックの遮断 | FR-111, NFR-050 |
 | IMP-023 | ログ | NFR-040, NFR-041, BR-012 |
 | IMP-024 | 並行性 | NFR-020, NFR-022, FR-143, FR-111, FR-038, FR-123 |
-| IMP-025 | パスの扱い | NFR-031, FR-052, FR-036 |
+| IMP-025 | パスの扱い | NFR-031, FR-052, FR-036, FR-031 |
 | IMP-030 | go:embed の構成 | AR-020, FR-101, NFR-021, NFR-051, BR-040 |
 | IMP-031 | ビルドタグ | AR-003, BR-002, BR-010, BR-011, NFR-060, BR-012, FR-038 |
 | IMP-032 | アプリケーションアイコン | UI-025, BR-013 |
@@ -411,8 +411,8 @@ flowchart LR
 | IMP-185 | PNG の確かめ | FR-123, NFR-020, NFR-030, NFR-031 |
 | IMP-186 | 保存の名前と書き込み方 | FR-123, NFR-031, FR-151, FR-026 |
 | IMP-190 | App が保持する状態 | FR-030, FR-090, UI-111, NFR-042, FR-143, FR-140, FR-016, FR-036, FR-091, NFR-035, UI-103, UI-115, FR-123 |
-| IMP-191 | 表示履歴 | FR-051, FR-140, FR-036, FR-123 |
-| IMP-192 | 文書を開く共通処理 | FR-010, FR-011, FR-015, FR-030, FR-033, FR-050, FR-090, FR-140, FR-014, FR-143, FR-144, AR-070, FR-016, FR-130, UI-052, UI-060, FR-051, FR-036, FR-123, FR-012, FR-013, UI-013 |
+| IMP-191 | 表示履歴 | FR-051, FR-140, FR-036, FR-123, FR-031 |
+| IMP-192 | 文書を開く共通処理 | FR-010, FR-011, FR-015, FR-030, FR-033, FR-050, FR-090, FR-140, FR-014, FR-143, FR-144, AR-070, FR-016, FR-130, UI-052, UI-060, FR-051, FR-036, FR-123, FR-012, FR-013, UI-013, FR-031 |
 | IMP-193 | 起動シーケンス | FR-012, FR-013, UI-011, UI-112, AR-004, AR-080, NFR-010, NFR-031, NFR-033, FR-063, AR-060, UI-110, UI-111 |
 | IMP-194 | 終了処理 | UI-111, UI-114, UI-115, FR-143, NFR-031, UI-110, FR-123, UI-011 |
 | IMP-195 | 編集モードの処理 | FR-014, FR-140, FR-141, FR-142, FR-143, FR-144, UI-115, AR-070, NFR-030, FR-016, FR-145, FR-146, FR-147 |
@@ -710,6 +710,7 @@ flowchart LR
 > | BUG-072（OS が受け付けない名前で起動。4.141.0。利用者の判断で rc.6 に加えた） | 対象外（`desktop`） | E2E-321 の手順 4 と確認内容 5・6 | **仕様は済**（4.141.0）。**コードは未**（`desktop/bind.go`。IMP-193） |
 > | BUG-073（編集欄を閉じた後に古いパスへ戻る。4.141.0。同上） | 対象外 | E2E-247 の手順 18 と確認内容 28〜30 | **仕様は済**（4.141.0）。**コードは未**（`frontend/js/main.js`。IMP-264） |
 > | BUG-074（ドライブ文字で始まるリンク。4.141.0。同上） | UT-209 のケース 57・58、UT-210 のケース 19・20 | E2E-264 の手順 8 と確認内容 9〜11。検証用データは `testdata/e2e/generated/edit/abslink.md` | **仕様は済**（4.141.0）。**コード・テスト・検証用データは未**（`internal/renderer`・`desktop/link.go`・`scripts/gentestdata`。IMP-118, IMP-120, IMP-312） |
+> | BUG-075（綴りの違うパスで開いた文書の強調。4.144.0。同上） | UT-832、UT-803 のケース 14〜17 | E2E-213 の手順 2 と確認内容 4〜6、E2E-264 の手順 8 と確認内容 12。検証用データは `testdata/e2e/generated/edit/abslink.md` | **済**（4.144.0。`internal/session`・`desktop`・`scripts/gentestdata`。IMP-025, IMP-191〜IMP-193, IMP-312, IMP-313） |
 >
 > **4.132.0 の横断レビューで決めた、実物と違う振る舞いの追随**（どれも v1.0.0 からの実物。次の実装で直す。利用者の判断）:
 >

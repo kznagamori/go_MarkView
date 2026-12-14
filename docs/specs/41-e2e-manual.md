@@ -244,15 +244,19 @@ flowchart TD
 ### E2E-213: 引数でファイルを指定して起動
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-012, FR-030, UI-013
-- **概要**: コマンドライン引数で指定した文書が表示されることを確認する
+- **関連要求**: FR-012, FR-030, UI-013, FR-031, FR-039
+- **概要**: コマンドライン引数で指定した文書が表示されることと、大文字と小文字の違うパスを渡しても（W1）ツリーで強調されることを確認する
 - **前提条件**: ターミナルのカレントディレクトリをリポジトリのルートにしている（E2E-206）。ファイルツリーペインを表示した状態で前回終了している（E2E-212 の前提条件）
 - **手順**:
   1. `MarkView testdata/e2e/docs/design.md` を実行する
+  2. W1 のみ: MarkView を終了し、大文字と小文字を変えて `MarkView TESTDATA/E2E/Docs/Design.MD` を実行する。ツリーを見てから、`Alt+↑` を 2 回押す
 - **確認内容**:
   1. `testdata/e2e/docs/design.md` の内容が表示される
   2. ファイルツリーのルートが `testdata/e2e/docs` になっている
   3. タイトルが `design.md - MarkView`（`testdata/e2e/docs/design.md`）である
+  4. **手順 2 で、ツリーの `design.md` の行が強調されている**（W1。FR-031。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）
+  5. 手順 2 で、タイトルが `design.md - MarkView`（`testdata/e2e/docs/design.md`）である（打った `Design.MD` ではない。W1。BUG-075）
+  6. **手順 2 で `Alt+↑` を押すたびに、それまでのツリールートが開いた形で見え、`design.md` の行が強調されたままである**（W1。1 回目のツリールートは `testdata/e2e`、2 回目は `testdata`。FR-039。BUG-075）
 
 ### E2E-214: 引数でディレクトリを指定して起動
 - **環境**: W1
@@ -1279,7 +1283,7 @@ flowchart TD
 ### E2E-264: 外部リンクと、画像と開けないファイルへのリンク
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-050, FR-053, FR-027, FR-051, FR-110, AR-060, UI-013, UI-060, FR-025, NFR-035
+- **関連要求**: FR-050, FR-053, FR-027, FR-051, FR-110, AR-060, UI-013, UI-060, FR-025, NFR-035, FR-031
 - **概要**: 外部 URL が既定のブラウザへ、開けないファイルへのリンクが既定のアプリケーションへ、ディレクトリへのリンクがファイルマネージャへ委譲され、画像へのリンクは MarkView で開くことと、委譲できないときは本文を残したまま通知されることを確認する
 - **前提条件**: `MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している（「リンク」の節に、`https://` のリンク、`./docs/img/sample.png` へのリンク `図を MarkView で開く`、`./notes.txt` へのリンク `notes.txt を既定のアプリケーションで開く`、`./diagrams/part.iuml` へのリンク `取り込み用の断片を開く`、`./docs/img/nosuch.png` へのリンク `存在しない画像を開く`、`./docs/`（`testdata/e2e/docs`）へのリンク `docs フォルダを開く`（4.133.0）がある。「途中まで読み進めたところ」の節に `./docs/design.md` へのリンク `docs/design.md を開く` がある。E2E-012）
 - **手順**:
@@ -1290,7 +1294,7 @@ flowchart TD
   5. `notes.txt を既定のアプリケーションで開く` と `取り込み用の断片を開く` のリンクをクリックする
   6. `存在しない画像を開く` のリンクをクリックする
   7. `docs フォルダを開く` のリンクをクリックする。確かめたら、開いたファイルマネージャのウィンドウを閉じる
-  8. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/abslink.md` で起動し直す（絶対パスで書いたリンクが 2 つある。E2E-012）。ファイルツリーを表示し、`絶対パスで開く` のリンクをクリックして、ツリーを見る。`Alt+←` で戻り、`無い絶対パスを開く` のリンクをクリックする
+  8. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/abslink.md` で起動し直す（絶対パスで書いたリンクが 2 つと、大文字と小文字の違うリンクが 1 つある。E2E-012）。ファイルツリーを表示し、`絶対パスで開く` のリンクをクリックして、ツリーを見る。`Alt+←` で戻り、`無い絶対パスを開く` のリンクをクリックする。**W1 では、続けて `綴りの違うパスで開く` のリンクもクリックして、ツリーを見る**（4.144.0）
 - **確認内容**:
   1. 外部 URL が**既定のブラウザ**で開く。MarkView のウィンドウ内で遷移しない
   2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`）、ステータス領域の左が W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`（ツリールート `testdata/e2e` からの相対パス）になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
@@ -1303,6 +1307,7 @@ flowchart TD
   9. **手順 8 の `絶対パスで開く` で、`testdata/e2e/generated/edit/table.md` が開く**（W1 では、ドライブ文字で始まるリンクである。**何も起きなかったら NG**。FR-050。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)）
   10. 手順 8 で `testdata/e2e/generated/edit/table.md` が開いたとき、ツリーでその行が強調されている（FR-050, DSP-330。4.141.0。BUG-074）
   11. 手順 8 の `無い絶対パスを開く` で、ステータス領域に `Link target not found:` と、書かれたとおりの絶対パス（W1 では `C:/` のようにドライブ文字から始まる）が出る（**ドライブ文字の前に `/` が付いていたら NG**。FR-050, FR-110。4.141.0。BUG-074）
+  12. **手順 8 の `綴りの違うパスで開く` で、`testdata/e2e/generated/edit/table.md` が開き、ツリーでその行が強調される**（W1。FR-031, FR-050。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）。L1 では、この確認を「対象外」とし、備考に残す（大文字と小文字を区別するため、リンク先が無い）
 
 > [!NOTE]
 > **手順 3 は L1 だけで行う。** W1 の委譲（`rundll32.exe`）は起動そのものが失敗しないため、この経路を作れない。W1 では確認内容 4 を「対象外」とし、備考に残す。
