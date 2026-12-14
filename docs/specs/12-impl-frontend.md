@@ -27,7 +27,8 @@ frontend/
 │   ├── api.js              Go バインディングの薄いラッパ（13 章）
 │   ├── strings.js          UI 文言の一元定義（IMP-290）
 │   ├── toolbar.js          ツールバー（ツールチップと押したときの配線・戻る / 進む・再読み込み・エディタで開くの淡色。IMP-202, IMP-323）
-│   ├── filetree.js         ファイルツリーペイン（読み込み・展開と折りたたみ・強調・クリックとキー操作）
+│   ├── filetree.js         ファイルツリーペイン（読み込み・展開と折りたたみ・強調・クリック）
+│   ├── treekeys.js         ファイルツリーのキー操作と Tab の着地点（IMP-248。4.143.0 で filetree.js から分けた）
 │   ├── treenodes.js        ファイルツリーの項目の組み立てと、項目の中を読む関数（DOM だけを扱う）
 │   ├── treemenu.js         ファイルツリーの右クリックメニューの項目と実行（IMP-270。4.75.0）
 │   ├── treefilter.js       ファイルツリーのフィルターの枚（IMP-271。4.75.0）
@@ -66,6 +67,7 @@ frontend/
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
 │   ├── menuparts.js        右クリックメニューの項目の組み立てと置き場所（IMP-249。4.93.0）
+│   ├── menukeys.js         右クリックメニューの中のキーと「キーで選んだ項目」の印（IMP-249。4.143.0 で contextmenu.js から分けた）
 │   ├── expand.js           拡大画面（IMP-253）
 │   ├── expandbar.js        拡大画面の操作バーとキーの表（IMP-253。4.91.0）
 │   ├── pngpanel.js         図の保存の枚と保存の流れ（IMP-254。4.116.0）
@@ -78,6 +80,7 @@ frontend/
 │   ├── celledit.js         セルの編集欄（IMP-262。4.75.0 で editmode.js から分けた）
 │   ├── codeedit.js         コードブロックと図の編集欄（IMP-264。4.75.0）
 │   ├── format.js           選んだ文字の修飾（取り消し線と文字色。IMP-265。4.75.0）
+│   ├── formatdom.js        修飾の仮の見た目と、選択の中の文字の修飾の読み取り（IMP-265。4.143.0 で format.js から分けた）
 │   ├── visible.js          修飾するブロックの見える文字の数え方（IMP-266。4.75.0）
 │   ├── refs.js             目印の鍵の照合（IMP-260。state.js 以外を import しない）
 │   ├── docswitch.js        文書の切り替えと状態画面への移行の後始末（IMP-250 の leaveDocument）
@@ -105,6 +108,10 @@ frontend/
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
   - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` が使う。
   - **`mediasize.js` は自前の他のモジュールを import しない**。`media.js` が `naturalSize` を再 export し、`expand.js` と `pngimage.js` は今どおり `media.js` から使う。
+- **4.143.0 で、同じ理由で分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
+  - **`treekeys.js` は、自前のモジュールのうち `treenodes.js` と `util.js` だけを import する**。開く・展開・折りたたみの処理は `initTreeKeys(actions)` で `filetree.js` から受ける（`filetree.js` を import しない）。`filetree.js` は `focusTree` を再 export する（`treeroot.js` と `main.js` が使う）。
+  - **`menukeys.js` は `util.js` だけを import する**。項目の実行と選択範囲の当て直しは、`contextmenu.js` が渡す。
+  - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
   - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`readpos.js`（4.142.0）・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
@@ -1489,11 +1496,14 @@ UI-024 / DSP-102 を実装する。
 UI-031 を実装する。
 
 ```js
-// js/filetree.js
-// initFileTree が #tree へ keydown を配線する（クリックと同じ 1 か所）
+// js/treekeys.js（4.143.0 で filetree.js から分けた）
+export function initTreeKeys(actions)   // { activate(item), expand(item), collapse(item) }。#tree へ keydown を配線する（initFileTree から）
+export function refreshFocusTarget()    // tabindex="0" を 1 つに保つ（ツリーを組み直すたびに filetree.js が呼ぶ）
+export function focusTree()             // tabindex="0" の項目へフォーカスを移す。項目が無ければ false（IMP-270, IMP-273）
+export function markKeyActive(item) / isKeyActive(item)  // 「キーで選んだ項目」の印（下記）
 ```
 
-- **キー操作は `filetree.js` に置く**（展開・折りたたみ・開く処理と同じモジュール）。項目の要素の組み立てと、項目の中を読む関数は `treenodes.js` にある（IMP-200）。
+- **キー操作は `treekeys.js` に置く**（4.143.0。400 行の目安（IMP-011）のため。**展開・折りたたみ・開く処理は `filetree.js` が持ち、関数で渡す**——クリックと `Enter` は同じ関数を通る）。項目の要素の組み立てと、項目の中を読む関数は `treenodes.js` にある（IMP-200）。
 
 - **キーは `#tree` の 1 か所で受ける。** ノードごとに購読すると、展開のたびに登録と解除が要る（クリックと同じ考え方）。
 - **roving tabindex とする。** 各 `li.tree-item` が `tabindex` を持ち、**同時に `0` を持つのは 1 つだけ**。残りは `-1`。
@@ -1512,8 +1522,8 @@ UI-031 を実装する。
 - **`Shift+F10` とアプリケーションキーは、ここで扱わない。** WebView が `contextmenu` を発火させ、IMP-249 がツリーのメニュー（IMP-270）を開く（UI-031。4.73.0）。
 - **修飾キー（`Alt` / `Ctrl` / `Meta` / `Shift`）が押されているときは何もしない。** `Alt+←` / `Alt+→` は履歴の移動である（UI-090, IMP-244）。**ここで奪うと戻れなくなる。**
 - **上の表の 4 行すべてで `preventDefault()` する**（キーとしては 5 つ）。`↑` / `↓` は既定でページをスクロールする。**それ以外のキーは素通りさせる。**
-- **この節のキー（`↑` / `↓` で移ったときは移った先、`←` / `→` / `Enter` のときはいまの項目）を扱ったら、その `li` に `is-key-active` のクラスを付ける**（同時に 1 つだけ。4.130.0。[BUG-054](../bugs/2026-12-13-bug-054-menu-keyboard-highlight-webkitgtk.md)）。**`pointerdown` と、フォーカスがツリーの外へ出たときに外す。** リングはこの印でも出す（下の項目と DSP-330）。WebKitGTK は、最後に利用者が動かしたフォーカスがマウスのクリックなら、その後のスクリプトの `focus()` に `:focus-visible` を立てない——マウスで項目を押した後に `↓` で動かすと、どこにいるかが見えなかった。
-- 移動したら `scrollIntoView({ block: "nearest" })` で可視にする。**`block` を省かない**——既定値では本文ペインまで動きうる。
+- **この節のキー（`↑` / `↓` で移ったときは移った先、`←` / `→` / `Enter` のときはいまの項目）を扱ったら、その `li` に `is-key-active` のクラスを付ける**（同時に 1 つだけ。4.130.0。[BUG-054](../bugs/2026-12-13-bug-054-menu-keyboard-highlight-webkitgtk.md)）。端で動けなかったときは、いまの項目に付ける。**`pointerdown` と、フォーカスがツリーの外へ出たときに外す。** **ウィンドウがフォーカスを失っただけなら残す**（4.143.0。戻ったときも同じ項目にいる。そのときも `focusout` は届くが、`document.activeElement` はその項目のままなので見分けられる）。**外へ出たときに印の付いていた項目へ、押さずに戻ったら、印も付け直す**（4.143.0。UI-031 の「いつも見えること」）——ツリーの項目から `Shift+F10` でメニューやエディタ選択ウィンドウを開いて閉じると、フォーカスはスクリプトで同じ項目へ戻るが、L1 では `:focus-visible` が立たず、次の矢印キーまで、いまの項目が見えなかった。リングはこの印でも出す（下の項目と DSP-330）。WebKitGTK は、最後に利用者が動かしたフォーカスがマウスのクリックなら、その後のスクリプトの `focus()` に `:focus-visible` を立てない——マウスで項目を押した後に `↓` で動かすと、どこにいるかが見えなかった。
+- この節のキーを扱ったら、**印を付けた項目の行（`.tree-row`）**へ `scrollIntoView({ block: "nearest" })` を呼んで可視にする（動けなかったときも。4.143.0。それまでは移動したときだけだった）。**`block` を省かない**——既定値では本文ペインまで動きうる。**`li` に呼ばない**（4.143.0。UI-031 の「いつも見えること」）——開いたディレクトリの `li` は配下の全体を含み、ペインより高いと「もう見えている」とみなされて動かない。v1.0.0 から `li` に呼んでおり、長いディレクトリの中から `↑` で戻ると、その行が見えないままだった。
 - フォーカスリングは **`.tree-item:focus-visible > .tree-row` と `.tree-item.is-key-active > .tree-row`** に出す（DSP-330, DSP-016。後の 1 つは 4.130.0）。**`li` に出すと、展開中は配下の木全体が囲まれる。** `base.css` の `:focus-visible` が全要素にリングを引くため、**`li` の側は打ち消す**——**同じ体裁を行へ移すだけであり、DSP-016 の「フォーカスリングを消さない」に反しない。**
 
 > [!IMPORTANT]
@@ -1544,10 +1554,16 @@ FR-063 / UI-085 / AR-060 / AR-062 / DSP-140 / DSP-141 を実装する。**ファ
 export function initContextMenu(deps)  // { copyText(text), readClipboard(), notify(error), format, treeMenu }
 export function isContextMenuOpen()    // 右クリックメニュー・ツリーのメニュー・文字色の一覧のどれかが開いているか
 export function closeContextMenu()     // フォーカスを戻して閉じ（サブメニューも）、true を返す。開いていなければ何もせず false
-export function closeSubmenu()         // Text color のサブメニューだけを閉じて Text color へフォーカスを戻し、true。開いていなければ false（4.93.0）
+export function closeSubmenu(byKey = true)  // Text color のサブメニューだけを閉じて Text color へフォーカスを戻し、true。開いていなければ false（4.93.0）。byKey が偽（マウスで閉じた）なら印を付けない（4.143.0）
 export function openColorList(button, options)  // ツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085。4.75.0）。options.byKey はキーで押したか（4.130.0）
 
+// js/menukeys.js — メニューの中のキーと「キーで選んだ項目」の印（4.143.0。IMP-011 の 400 行の目安で分けた）
+export function initMenuKeys(roots)            // マウスが項目の上で動いたら印を外すよう配線する
+export function markActive(root, item)         // root の中の印を item へ移す（null なら外す）
+export function handleMenuKey(root, event, { run, moved })  // ↑ / ↓ / Enter / Space / Tab。扱ったら true
+
 // js/menuactions.js — 項目の実行（4.70.0。IMP-011 の 400 行の目安で分けた）
+export function selectAllIn(place)             // Select all と Ctrl+A の共通の処理（IMP-244。4.130.0）
 export function hasAction(action)              // 実行できる項目か
 export function runAction(action, current, deps, value)  // 項目を実行する。value は項目の値（文字色の名前。4.105.0 で書き足した）
 export function restoreRange(current)          // 控えた選択範囲を当て直す（BUG-019）
@@ -1648,7 +1664,7 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
   - **幅は前の位置のまま測ってよい。** 項目は折り返さない（DSP-140 の `white-space: nowrap`）ため、最小の内容幅が文言の幅になり、ウィンドウの右端の近くに置いてあっても幅は縮まない。
 - **「キーで選んだ項目」の印（`is-active` のクラス）をこのモジュールが付け外しする**（4.130.0。[BUG-054](../bugs/2026-12-13-bug-054-menu-keyboard-highlight-webkitgtk.md)）。項目の塗り（DSP-140）はこの印と `:hover` で決め、`:focus-visible` に頼らない——WebKitGTK は、マウスで開いた後にスクリプトの `focus()` で移した項目へ `:focus-visible` を立てず、どの項目を選んでいるか見えなかった（`focus({ focusVisible: true })` も 2.52.6 では効かない）。
   - 付ける: `↑` / `↓` で移った先、`→` / `Enter` で開いたサブメニューの最初の項目、`←` / `Esc` でサブメニューを閉じて戻った `Text color` の項目、**キーボードから開いたメニュー（`Shift+F10` など）とツールバーの文字色のボタンをキーで押して開いた一覧の最初の項目**（ボタンをキーで押したかは、`click` の `event.detail` が `0` であることで見分け、`openColorList(button, { byKey })` で渡す。IMP-265）。同時に 1 つだけ（サブメニューを開いている間は、親の `Text color` とサブメニューの項目のそれぞれ 1 つ）。
-  - 外す: マウスが項目の上で動いたとき（`:hover` と 2 か所が塗られないように）、閉じるとき。
+  - 外す: マウスが項目の上で動いたとき（`:hover` と 2 か所が塗られないように）、閉じるとき。**位置の変わらない `mousemove` は「動いた」とみなさない**（4.143.0。止まったマウスの下に項目が開くと、エンジンが作って届けることがある）。**キーで動かしている間は、止まったマウスの下の項目も塗らない**（DSP-140）。
   - **マウスで開いた直後は、どの項目にも付けない**（UI-085）。
 - `↑` / `↓` は使える項目の間を巡回し、`Enter` / `Space` で実行する。**`Alt` / `Ctrl` / `Meta` が押されているときは扱わない**（`Alt+↑` は「上へ」の割り当てであり、メニューの表示中は何もしない。UI-035, UI-090。IMP-248 と同じ。4.132.0）。`Tab` / `Shift+Tab`（IMP-244 の `isTabKey`）は `preventDefault()` して何もしない（メニューの外へ出さない）。**これらは閉じる契機ではない**（UI-085）。**これらのキーは `#contextmenu` の `keydown` で受ける**（IMP-244 はメニューの表示中、`Esc` 以外を扱わない）。**扱ったキーは `preventDefault()` に加えて `stopPropagation()` する**——`Enter` で項目を実行するとメニューが閉じるため、`window` の `keydown`（IMP-244）から見ると「メニューは開いていない」になり、`Enter` が検索の移動（`searchNext`）へ回る。
 - 閉じる契機は、同じ文書の再描画と文書の切り替え（IMP-220 の手順 0a・IMP-250。FR-063 に 4.115.0 で書き写した）、項目の実行、`Esc`（IMP-244 の振り分け）、メニューの外での `pointerdown`、`#viewer` と `.about-licenses` の `scroll`（キャプチャで拾う）、`window` の `blur` と `resize` とする（FR-063）。**ただしマウスのサイドボタン（`button` が `3` / `4`。L1 では IMP-244 の `isUnknownButton(event)` が真のもの。4.130.0。[BUG-064](../bugs/2026-12-13-bug-064-side-button-closes-menu-webkitgtk.md)）の `pointerdown` では閉じない**（4.79.0）。メニューの表示中、サイドボタンは何もしない操作である（FR-051, UI-090）。ここで閉じると、続く `mouseup` の時点ではメニューが閉じているため、IMP-244 がそのまま戻る・進むを行ってしまう（E2E-266 の確認内容 7）。
@@ -2157,7 +2173,7 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 - **キー**（`textarea` の `keydown`。IME の変換中（`isComposing` か `keyCode` 229）は何もしない）:
   - `Ctrl+Enter`: 確定する（`preventDefault()` と `stopPropagation()`）。
   - `Enter`: 改行（既定の動作）。**検索の移動へ回さない**（`stopPropagation()`。IMP-244）。
-  - `Tab` / `Shift+Tab`: 字下げを入れる / 外す（`preventDefault()`）。選択が無ければカーソル位置にタブ文字を入れる（`Shift+Tab` は行の先頭のタブ文字を 1 つ除く）。**選択が複数行にかかれば、選択にかかる各行の先頭にタブ文字を足す / 先頭のタブ文字を 1 つ除く。** **変更は `util.js` の `replaceInInput(input, start, end, text)` で行い、その後で選択を整える**——範囲を `setSelectionRange` で選んでから、`text` が空なら `document.execCommand('delete')`、**改行を含まなければ `execCommand('insertText', false, text)`、改行を含めば `execCommand('insertHTML', false, html)`** を呼ぶ（改行を含む形は 4.137.0。下の項）。**複数行の字下げは、かかる行の全体を、変えた後の文字列で 1 回だけ置き換える**（行ごとに呼ぶと、取り消しが行の数だけに分かれる）。貼り付け（IMP-249 の `Paste` と IMP-262 のセル）も同じ関数を使う（FR-144, FR-145。4.130.0。[BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md) の 5.3）。`input` イベントは `execCommand` が発火する。**4.129.0 までの `setRangeText` は取り消しの履歴に載らず、Chromium ではそれより前の入力の履歴も使えなくなる**（「`textarea` の中の取り消しが効く形」と書いていたが、どちらのエンジンでも効かなかった）。`execCommand` が `false` を返したときだけ `setRangeText` に落とし、`input` イベントを自分で出す。**字下げと貼り付けが W1 / L1 とも取り消しの 1 手になることを確かめた**（4.137.0。直前に打った文字は別の 1 手になり、やり直しも効く）。 **`Tab` で編集欄の外へ出る手段は持たない**（確定か取り消しで閉じる。FR-145）。
+  - `Tab` / `Shift+Tab`: 字下げを入れる / 外す（`preventDefault()`）。選択が無ければカーソル位置にタブ文字を入れる（`Shift+Tab` は行の先頭のタブ文字を 1 つ除く）。**選択が複数行にかかれば、選択にかかる各行の先頭にタブ文字を足す / 先頭のタブ文字を 1 つ除く。** **変更は `util.js` の `replaceInInput(input, start, end, text)` で行い、その後で選択を整える**——範囲を `setSelectionRange` で選んでから、`text` が空なら `document.execCommand('delete')`、**改行を含まなければ `execCommand('insertText', false, text)`、改行を含めば `execCommand('insertHTML', false, html)`** を呼ぶ（改行を含む形は 4.137.0。下の項）。**複数行の字下げは、かかる行の全体を、変えた後の文字列で 1 回だけ置き換える**（行ごとに呼ぶと、取り消しが行の数だけに分かれる）。貼り付け（IMP-249 の `Paste` と IMP-262 のセル）も同じ関数を使う（FR-144, FR-145。4.130.0。[BUG-050](../bugs/2026-12-13-bug-050-input-undo-webkitgtk.md) の 5.3）。`input` イベントは `execCommand` が発火する。**`text` は、入れる前に入力欄の値の規則にそろえる**（4.143.0。`textarea` では改行を `\n` だけにし、1 行の入力欄では改行を除く。そろえないと、入れた後の `value` と比べられない）。**`start` と `end` が同じで `text` が空なら何もしない**（`delete` を呼ぶと、カーソルの前の 1 文字が消える）。**字下げで 1 文字も変わらなければ置き換えない**（何も起きない取り消しの 1 手を作らない）。**4.129.0 までの `setRangeText` は取り消しの履歴に載らず、Chromium ではそれより前の入力の履歴も使えなくなる**（「`textarea` の中の取り消しが効く形」と書いていたが、どちらのエンジンでも効かなかった）。`execCommand` が `false` を返したときだけ `setRangeText` に落とし、`input` イベントを自分で出す。**字下げと貼り付けが W1 / L1 とも取り消しの 1 手になることを確かめた**（4.137.0。直前に打った文字は別の 1 手になり、やり直しも効く）。 **`Tab` で編集欄の外へ出る手段は持たない**（確定か取り消しで閉じる。FR-145）。
   - **改行を含む文字列を `insertText` で入れない**（4.137.0）。どちらのエンジンも行の区切りごとに編集と配置の計算をやり直し、`input` も行ごとに 2 回出す。**L1 では、全体が 1,000 行のブロックの 10 行を字下げするだけで 1.7 秒、200 行で 31 秒、画面が止まった**（W1 は 10 ms と 0.24 秒）。`insertHTML` なら 1 回の編集で済み、L1 でも 0.2〜0.3 秒、取り消しも 1 手のままである。渡す HTML は、**`&`・`<`・`>` をすべて実体参照に替えた文字列を `<span style="white-space:pre">` で包んだもの**とし、**文字列が改行で終わるときは改行を 1 つ足す**（どちらのエンジンも末尾の改行を 1 つ落とす）。`textarea` に入るのは文字だけで、要素は入らない。入れた後の `value` が目当ての文字列と違ったら、`execCommand('undo')` で戻してから `setRangeText` に落とす。乱数で作った 1,500 通り（空行・連続する空白・実体参照の形の文字・絵文字）で、W1 / L1 とも目当ての文字列になり、1 回で戻ることを確かめた。
   - `Esc` はここで扱わない（IMP-244 の (4)）。`Ctrl+Z` / `Ctrl+Y` も扱わない（IMP-244 が `textarea` の中の取り消しを実行する。4.130.0）。`Tab` の判定は `isTabKey`（IMP-244）で行う。
 - **貼り付け**は既定の動作に任せる（改行をそのまま入れる。FR-145）。右クリックメニューの `Paste` も改行を残す（IMP-249）。
@@ -2208,9 +2224,10 @@ export function clearFormatState()      // leaveDocument（IMP-250）から。�
 **L1 の選択範囲**（[BUG-019](../bugs/2026-09-21-bug-019-context-menu-copy-webkitgtk.md)。UI-021）
 
 - **ツールバーの `#btn-strike` / `#btn-color` は、`pointerdown` と `mousedown` で `preventDefault()` し、フォーカスを移さない。** WebKit は要素へフォーカスを移すと文書の選択範囲を解除する。**ここを外すと、L1 でだけ「押しても何も起きない」になる。**
-- **`Tab` でボタンへ移ってから `Enter` を押す場合に備え、`selectionchange` のたびに、修飾できる選択なら `Range` を控え**、ボタンの実行では控えた `Range` を当て直してから使う。**修飾できない選択になったら控えを捨てる。ただし次の 2 つでは捨てない**: (1) フォーカスがツールバーの中にある（4.130.0。BUG-053。ボタンへ移った時点で WebKit が選択を解くため、捨てるとボタンが押せなくなる）。(2) **選択が空になり、その直前の操作が `Tab` / `Shift+Tab` だった**（4.134.0。下の項）。**ほかの場合に捨てないと、本文をクリックして選択を解いてからツールバーへ移ったときに、古い選択が戻る**（4.93.0 の「捨てない」は、控えを使うのが修飾の 2 つのボタンだけだったときの決まりで、根拠が成り立たなくなった）。控えた位置が DOM から外れていたら当て直さない。**ツールバーの `focusin` で、控えた `Range` を当て直す**（IMP-249 の `restoreRange` と同じ形。4.129.0 までは修飾のボタンの `focus` だけだった）——選択が画面に残り、淡色の切り替えが途中のボタンで外れない。
+- **`Tab` でボタンへ移ってから `Enter` を押す場合に備え、`selectionchange` のたびに、修飾できる選択なら `Range` を控え**、ボタンの実行では控えた `Range` を当て直してから使う。**修飾できない選択になったら控えを捨てる。ただし次の 2 つでは捨てない**: (1) **選択が空になり**、フォーカスがツールバーの中にある（4.130.0。BUG-053。ボタンへ移った時点で WebKit が選択を解くため、捨てるとボタンが押せなくなる。**空になったときに限る**——ツールバーの中で `Ctrl+A` を押して選び直したのに捨てないと、画面では全体が選ばれているのに、ボタンは前の選択に働く。4.143.0）。(2) **選択が空になり、その直前の操作が `Tab` / `Shift+Tab` だった**（4.134.0。下の項）。**ほかの場合に捨てないと、本文をクリックして選択を解いてからツールバーへ移ったときに、古い選択が戻る**（4.93.0 の「捨てない」は、控えを使うのが修飾の 2 つのボタンだけだったときの決まりで、根拠が成り立たなくなった）。控えた位置が DOM から外れていたら当て直さない。**ツールバーの `focusin` で、控えた `Range` を当て直す**（IMP-249 の `restoreRange` と同じ形。4.129.0 までは修飾のボタンの `focus` だけだった）——選択が画面に残り、淡色の切り替えが途中のボタンで外れない。
 - **ツールバーに着く前に通る所で解かれた選択も、控えを残す**（上の (2)。UI-021。4.134.0。利用者の判断）。画面の並びはツールバー・ファイルツリー・本文の順なので、ツリーを表示していれば `Shift+Tab` は必ずツリーの項目を、選んだ所より前に見出しやリンクがあればそのアンカー（IMP-227）やリンクを先に通り、WebKit はそこで選択を解く。4.133.0 までの「フォーカスがツールバーの外なら捨てる」では、BUG-053 の直しがほとんど効かない（rc.5 の L1 の手動テストでも、見出しの後ろの段落では先に見出しのリンクへ移っていた）。
   - **直前の操作は、`document` のキャプチャの `keydown` と `pointerdown` で控える**（`isTabKey`（IMP-244）なら「キーでの移動」、ほかのキーと押下ならそうでない）。`selectionchange` は、どちらの後にも遅れて届く。**選択が空でない（`Ctrl+A` などで選び直した）ときは (2) に当てはめず、捨てる**——当てはめると、新しい選択の代わりに古い選択が戻る。**本文ペイン（`#viewer`）の中の `pointerdown` では、その時点の選択が空なら控えを捨てる**（選択がもう空なので `selectionchange` が届かないことがある。捨てないと、ツリーを通った後に本文を押してから戻ったときに、古い選択が戻る）。
+  - **修飾のボタンの上で `Ctrl+A` を押したときは、ボタンを淡色にする前に、フォーカスを `#btn-editmode` へ移し、選んだばかりの選択を当て直す**（4.143.0。淡色にするとフォーカスが `body` へ落ちる。移すと WebKit は選択を解く。移し先は群を隠すとき（IMP-260）と同じ）。
   - ツールバーの外では、控えを使えるかの判定（`canFormat()`）に使わない。通る間はボタンが淡色になるが、ツールバーの `focusin` で当て直した時点で押せるようになる（ツールバーの右端の `?` はいつもフォーカスを受ける）。
   - **L1（WebKitGTK 2.52.6）で成り立つことを確かめた**（4.137.0。試作を当て、本物のドラッグとキーの入力で、見出しのアンカー・リンク・ツリー・並べ替えとフィルターのボタンを通ってから、取り消し線と文字色のボタンで選択が戻って実行でき、表のセルでも同じであること。本文を押した後・`Ctrl+A` の後・文書を切り替えた後には、古い選択が戻らないこと）。
 - 右クリックメニューと色の一覧（IMP-249）は、開く前に `Range` を控え、実行の直前に当て直す（BUG-019 と同じ）。
@@ -2449,7 +2466,7 @@ export function runTreeAction(action, place)
 - **キーボード**（UI-031, UI-032）: ツリーの項目にフォーカスがあるときの `Shift+F10` / アプリケーションキーは、IMP-249 がフォーカスのある項目の下に開く（`li` の矩形ではなく `.tree-row` の矩形を使う。展開中の `li` は配下の木全体を含む）。
 - **結果の反映**（`Set parent as tree root` では、知らせと反映も IMP-273 の `goUp()` が行う）:
   - `TreeActionDTO.error` があれば `notify`（`not-found` / `permission` / `open-failed` / `clipboard`。IMP-315。`permission` は 4.81.0 で書き足した。IMP-196）。
-  - **`root` が空でなければ、`deps.applyTreeAction(dto)` を呼ぶ**（`treeroot.js`。`main.js` が配線する）。**次の順に行う**（4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）: ① `state.treeRoot` を新しいルートにする。② **`state.doc` か `state.target` の表示用パスを `displayPath` / `outsideTree` で差し替え**、`updateStatus()` でステータス領域を合わせる（FR-052）。③ ツリーを読み直す（`loadTreeRoot`。FR-035 の 4 番目の契機。IMP-240）。**②を③より先に行う**——`loadTreeRoot` は最後に `revealCurrent` を呼び、表示用パスから表示中の文書までの経路を開いて強調する（DSP-331）。逆にすると、古い相対パスで経路を探して開かず、直下に同じ名前の別のファイルがあればそちらへスクロールし、ツリーの外だった文書が中に入っても強調しない（4.129.0 までの手順はこの順だった）。**表示中の文書・履歴・編集モードは変えない**（FR-030）。**`Set as tree root` で、メニューを開いた項目が組み直しで消えたら（フォーカスが `body` に落ちる）、組み直したツリーの `tabindex="0"` の項目（IMP-248）へ `focus({ preventScroll: true })` で移す**（4.76.0。DSP-330）。
+  - **`root` が空でなければ、`deps.applyTreeAction(dto)` を呼ぶ**（`treeroot.js`。`main.js` が配線する）。**次の順に行う**（4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）: ① `state.treeRoot` を新しいルートにする。② **`state.doc` か `state.target` の表示用パスを `displayPath` / `outsideTree` で差し替え**、`updateStatus()` でステータス領域を合わせる（FR-052）。③ ツリーを読み直す（`loadTreeRoot`。FR-035 の 4 番目の契機。IMP-240）。**②を③より先に行う**——`loadTreeRoot` は最後に `revealCurrent` を呼び、表示用パスから表示中の文書までの経路を開いて強調する（DSP-331）。逆にすると、古い相対パスで経路を探して開かず、直下に同じ名前の別のファイルがあればそちらへスクロールし、ツリーの外だった文書が中に入っても強調しない（4.129.0 までの手順はこの順だった）。1 つ上へ移したときの違い（`{ up: true }`）は IMP-273。**表示中の文書・履歴・編集モードは変えない**（FR-030）。**`Set as tree root` で、メニューを開いた項目が組み直しで消えたら（フォーカスが `body` に落ちる）、組み直したツリーの `tabindex="0"` の項目（IMP-248）へ `focus({ preventScroll: true })` で移す**（4.76.0。DSP-330）。
   - `Copy absolute path` と `Copy relative path` の成功は知らせない（UI-060）。**相対パスはフロントエンドで求めない**——`data-path` とツリールートから組み立てられても、Go 側（`CopyTreeRelativePath`。IMP-196）に任せる（IMP-300 の 2。ステータス領域と同じ算出にするため。4.101.0）。
 - **閉じる契機は IMP-249 と同じ**とし、**ツリーのスクロール（`.pane-body` の `scroll`）でも閉じる**（UI-032）。IMP-249 の `scroll` の購読（キャプチャ）に `.pane-body` を含める。
 - **ツリーの項目とツリールートの名前の行の外（ペインの余白・見出しの行・フィルターの枚・並べ替えの枚）では出さない**（UI-032, IMP-249 の場所の表）。
@@ -2533,6 +2550,11 @@ export function openPaths()                        // 開いている項目の d
 - **差し替える時点でフォーカスがツリーの項目にあれば、その `data-path` を控え、差し替えた後に同じ `data-path` の項目へ `focus({ preventScroll: true })` で戻す**（`tabindex="0"` もその項目に置く。**差し替える前の項目に `is-key-active` が付いていたら、戻した項目にも付ける**——WebKitGTK ではこの印が無いとフォーカスの見た目が消える。BUG-054。IMP-248。4.132.0）。`Alt+↑` はツリーをキーで操作している途中でも働くため（UI-035）、戻さないと、差し替えで項目ごとフォーカスが消える。元のツリールートの中は開いたまま保つので、ふつうは同じ項目がある。無ければ `tabindex="0"` の項目へ移す。フォーカスがツリーの項目に無ければ（ボタン・本文・入力欄）、何もしない。
 - 差し替えた後に `revealCurrent` で表示中の文書までの経路を開いて強調し、**スクロールは `anchor` の行が見える位置に合わせる**（`block: "nearest"`）。`anchor` の行が無ければ先頭を見せる。**この場合の `revealCurrent` はスクロールしない**（2 つのスクロールが競わないように）。
 - ほかの契機の `loadTreeRoot(root)`（`options` なし）は今どおりである。
+- **見える位置に合わせるのは `anchor` の行（`.tree-row`）**であり、`li` ではない（4.143.0。理由は IMP-248 の可視にする項と同じ——開いた `li` は配下の全体を含む）。
+- **名前の行（`#tree-root-name`）は、ツリーの差し替えと同時に変える**（4.143.0。待つ間のツリーと名前を食い違わせない）。**新しい一覧を読めなかったときは、名前を変えてツリーを空にし、理由を知らせる**（Go 側のツリールートはもう変わっている。確かめてから変える（IMP-196）ため、まず起きない）。
+- **待つ間に並べ替えかフィルターを切り替えたら、`reloadTreeKeepingState`（IMP-271, IMP-272）が引き継ぐ**（4.143.0）。後から始まった読み直しが前のものを捨てる（世代）ため、引き継がないと、元のツリールートが閉じた形になり、名前の行も前のままになる。**引き継いだ側は、組み直した後に `swapTreeRoot` と同じことをする**——表示中の文書までの経路を開いて強調し（スクロールはしない）、`anchor` の行を見せる。一覧を読めなければ、ツリーを空にする。
+- **逆の順（並べ替えかフィルターの組み直しが終わる前の「上へ」）でも、開いていた所を保つ**（4.143.0。FR-039 の「続けて押せば」を含む）。組み直しの途中のツリーは、展開し直す前のディレクトリが閉じて見えるため、`openPaths()` は、組み直しの途中なら画面からではなく、最初に控えたもの（IMP-271）を返す。
+- **戻す先の項目も、`tabindex="0"` の項目も無ければ、本文ペインへ移す**（4.143.0。ツリーが空になったとき。フォーカスを `body` へ落とさない。「上へ」のボタンを淡色にするときも同じ）。
 
 **ボタンの淡色**（`refreshTreeUp()`）
 
