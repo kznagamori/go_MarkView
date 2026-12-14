@@ -60,8 +60,8 @@ import { $ } from "./util.js";
 // 任せるためここには現れない（FR-062）。Alt+F4 と閉じるボタンは OS が処理する。
 //
 // editMode はツールバーのボタンと同じ入口（toggleEditMode。IMP-260）を通し、開始できない状態なら false を
-// 返す。undo / redo は編集モードでなければ false を返し、既定の動作を止めない（IMP-263）。**入力欄では
-// shortcuts.js が素通しする**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
+// 返す。undo / redo は編集モードでなければ false を返し、既定の動作を止めない（IMP-263）。**入力欄の中の取り消しは
+// shortcuts.js が実行する**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
 // shortcuts.js が扱う**（IMP-244, IMP-249, IMP-253）。
 //
 // 行番号・Front Matter・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）

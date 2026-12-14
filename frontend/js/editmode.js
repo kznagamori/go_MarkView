@@ -105,7 +105,7 @@ export function redoEdit() {
 function sendHistory(call) {
   if (!state.editMode) return false;
   // **編集欄が開いている間（開きかけを含む）は、ファイルの取り消し・やり直しを受け付けない**（FR-144, FR-140）。
-  // 中にフォーカスがあれば入力欄の扱い（IMP-244。入力欄は shortcuts.js が素通しし、Save / Cancel では何もしない）、
+  // 中にフォーカスがあれば入力欄の扱い（IMP-244。入力欄は shortcuts.js が実行し、Save / Cancel では何もしない）、
   // 外なら拒む
   if (isEditBoxFocused()) return false;
   if (refuseIfEditing()) return true;

@@ -15,7 +15,7 @@ import { ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, replaceInInput } from "./util.js";
 
 // セルの中のボタンと、開いている編集欄。ここでのダブルクリックでは編集を始めない（FR-142）
 const IGNORE_DOUBLE_CLICK = ".sort-btn, .media-actions, .cell-editor-box";
@@ -153,13 +153,14 @@ function onEditorKey(event) {
 }
 
 // onEditorPaste は貼り付ける文字列の改行を半角空白へ置き換えて入れる（FR-142）。**既定の貼り付けに任せない**
-// ——input type="text" は改行を黙って取り除き、語が連結される。右クリックメニューの Paste も同じ（IMP-249）。
+// ——input type="text" は改行を黙って取り除き、語が連結される。右クリックメニューの Paste も同じ（IMP-249）。貼り付けも
+// 1 回の取り消しで戻せるよう、replaceInInput で入れる（FR-144。BUG-050）。
 function onEditorPaste(event) {
   event.preventDefault();
 
   const input = event.currentTarget;
   const text = event.clipboardData ? event.clipboardData.getData("text/plain") : "";
-  input.setRangeText(text.replace(NEWLINES, " "), input.selectionStart, input.selectionEnd, "end");
+  replaceInInput(input, input.selectionStart, input.selectionEnd, text.replace(NEWLINES, " "));
 }
 
 // commit は確定する（IMP-262 の「確定」。Enter か Save）。

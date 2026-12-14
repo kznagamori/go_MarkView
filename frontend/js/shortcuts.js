@@ -68,9 +68,13 @@ export const SHORTCUTS = [
 // なお Ctrl+C はもともとハンドラを持たない（WebView の既定に任せる。
 // FR-062）。ここに挙げるのは、後から誤って結び付けられないようにするため
 // である。
-//
-// **undo / redo はテキスト編集に関わるキーとして扱う**（FR-144, IMP-244）。入力欄の中の取り消しに任せる。
-const PASS_THROUGH_IN_INPUT = new Set(["copySelection", "undo", "redo"]);
+const PASS_THROUGH_IN_INPUT = new Set(["copySelection"]);
+
+// RUN_IN_INPUT は、入力欄の中では素通しせず、エンジンの編集の命令を自分で実行する割り当て（FR-144, IMP-244。4.130.0。
+// BUG-050）。**WebKitGTK は Ctrl+Z / Ctrl+Y を入力欄の取り消しに結び付けていない**（取り消す機能はあり、execCommand では
+// 戻る）。W1 でも同じ経路を通す（片方だけで確かめた不具合を残さない）。id は execCommand の名前と同じである。
+// **ファイルの書き込みの取り消し（IMP-263）へは回さない。**
+const RUN_IN_INPUT = new Set(["undo", "redo"]);
 
 // TEXT_INPUTS は「入力欄」として扱う要素（UI-090, IMP-244）。検索バーの入力欄とセル・コードブロックの編集欄だけとする
 // （コードブロックの編集欄は 4.75.0。外すと、編集欄の中の Ctrl+Z がファイルの書き込みの取り消しへ回る）。
@@ -181,7 +185,14 @@ function onKeyDown(event) {
 
   if (!id) return;
 
-  if (isTextInput(event.target) && PASS_THROUGH_IN_INPUT.has(id)) return;
+  if (isTextInput(event.target)) {
+    if (PASS_THROUGH_IN_INPUT.has(id)) return;
+    if (RUN_IN_INPUT.has(id)) {
+      event.preventDefault();
+      document.execCommand(id);
+      return;
+    }
+  }
   if (SEARCH_MOVES.has(id) && !isSearchMoveTarget(event.target)) return;
 
   const handler = handlers[id];

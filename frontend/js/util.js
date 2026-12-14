@@ -116,6 +116,44 @@ export function isTabKey(event) {
   return event.key === "Tab" || event.code === "Tab";
 }
 
+// replaceInInput は、入力欄の start から end までを text に置き換える（IMP-264, FR-144。4.130.0。BUG-050）。
+//
+// **取り消しの履歴に載せるため、エンジンの編集（execCommand）で変える。** setRangeText は履歴に載らず、Chromium では
+// それより前の入力の履歴も使えなくなる。input イベントは execCommand が出す。カーソルは入れた文字の後ろに残る。
+//
+// **改行を含む文字列は insertHTML で入れる**（4.137.0）——insertText は行の区切りごとに編集と配置の計算をやり直し、
+// L1 では 200 行の置き換えで 31 秒止まった。渡す HTML は実体参照に替えた文字列を white-space: pre の span で包んだ
+// ものだけであり、入力欄に入るのは文字だけで、要素は入らない。
+//
+// 実行できなかったとき・結果が目当ての文字列と違ったときだけ setRangeText に落とす（取り消しには載らない）。
+export function replaceInInput(input, start, end, text) {
+  // 入力欄の値の規則に先にそろえる（改行は \n だけ。1 行の入力欄は改行を持てない）。そろえないと結果と比べられない
+  const wanted = input.localName === "textarea" ? text.replace(/\r\n?/g, "\n") : text.replace(/[\r\n]/g, "");
+  // 何も変わらない。delete を呼ぶと、カーソルの前の 1 文字が消える
+  if (start === end && wanted === "") return;
+
+  const before = input.value;
+  const after = before.slice(0, start) + wanted + before.slice(end);
+  if (document.activeElement !== input) input.focus({ preventScroll: true });
+  input.setSelectionRange(start, end);
+  if (runInsert(wanted) && input.value === after) return;
+
+  if (input.value !== before) document.execCommand("undo");
+  input.setRangeText(wanted, start, end, "end");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// runInsert は選んだ範囲を text に置き換える編集を実行し、実行できたかを返す（replaceInInput の中だけで使う）。
+function runInsert(text) {
+  if (text === "") return document.execCommand("delete");
+  if (!text.includes("\n")) return document.execCommand("insertText", false, text);
+
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // どちらのエンジンも末尾の改行を 1 つ落とす
+  const tail = text.endsWith("\n") ? "\n" : "";
+  return document.execCommand("insertHTML", false, `<span style="white-space:pre">${escaped}${tail}</span>`);
+}
+
 // openAncestorDetails は、要素を包む <details> を根まですべて開く
 // （MD-026, IMP-241, IMP-223, IMP-224）。
 //

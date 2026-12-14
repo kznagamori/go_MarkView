@@ -5,7 +5,7 @@
 //
 // **クリップボードへの格納は `deps`（`api.js`）を通す**——このモジュールは Go を直接呼ばない。
 
-import { $ } from "./util.js";
+import { $, replaceInInput } from "./util.js";
 
 const CELL_EDITOR = "input.cell-editor";
 
@@ -91,23 +91,18 @@ async function inputCommand(current, name, deps) {
 
   // execCommand が効かなかったときは Go 側で文字列だけを格納する（copySelection と同じ扱い）
   const stored = await store(input.value.slice(current.start, current.end), deps);
-  if (stored && name === "cut") replaceRange(input, "", current.start, current.end);
+  if (stored && name === "cut") replaceInInput(input, current.start, current.end, "");
 }
 
 // paste は控えた文字列を、入力欄の控えた範囲へ入れる。**書式は持ち込まない**（FR-063）。
 // **セルの編集欄では改行を半角空白へ置き換える**（FR-142。編集欄の paste と同じ置き換え。IMP-262）。
-// **コードブロックの編集欄では改行をそのまま入れる**（FR-145）。
+// **コードブロックの編集欄では改行をそのまま入れる**（FR-145）。1 回の取り消しで戻せる（replaceInInput。FR-144。BUG-050）。
+// input イベントも出る（検索はインクリメンタルなため。IMP-241）。
 function paste(current) {
   const input = current.place;
   const text = input.matches(CELL_EDITOR) ? current.pasteText.replace(/\r\n|\r|\n/g, " ") : current.pasteText;
   input.focus({ preventScroll: true });
-  replaceRange(input, text, current.start, current.end);
-}
-
-// replaceRange は入力欄の範囲を置き換え、input を発火する（検索はインクリメンタルなため。IMP-241）。
-function replaceRange(input, text, start, end) {
-  input.setRangeText(text, start, end, "end");
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+  replaceInInput(input, current.start, current.end, text);
 }
 
 // selectAll はその場所の全体を選ぶ（FR-063）。本文ペインは、文書を表示していれば #markdown、状態画面なら

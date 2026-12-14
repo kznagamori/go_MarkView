@@ -16,7 +16,7 @@ import { isOwnRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $, icon, isTabKey } from "./util.js";
+import { $, icon, isTabKey, replaceInInput } from "./util.js";
 
 // 編集できるブロックの種類（IMP-120 の目印）
 const KINDS = ["code", "mermaid", "plantuml"];
@@ -248,30 +248,30 @@ function onEditorKey(event) {
 }
 
 // indent はタブ文字の字下げを入れる・外す（IMP-264）。選択が無ければカーソル位置にタブ文字（Shift+Tab は行の先頭の
-// タブ文字を 1 つ除く）。選択が複数行にかかれば、その各行の先頭に足す・除く。**setRangeText で変え**（textarea の
-// 中の取り消しが効く形）、input を発火する。
+// タブ文字を 1 つ除く）。選択が複数行にかかれば、その各行の先頭に足す・除く。**1 回の取り消しで戻るよう、変える範囲の
+// 全体を replaceInInput で 1 度に置き換える**（FR-144。BUG-050）。変わらなければ置き換えない（空の取り消しを作らない）。
 function indent(textarea, outdent) {
   const { value, selectionStart: start, selectionEnd: end } = textarea;
   // 位置 0 では lastIndexOf の起点が -1（0 として扱われる）になり、先頭が改行だと 1 を返すため、0 を明示する
   const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
   const multiLine = value.slice(start, end).includes("\n");
 
-  if (!outdent && !multiLine) {
-    textarea.setRangeText("\t", start, end, "end");
-  } else {
-    // 1 行の中の Shift+Tab は行の終わりまでを対象にする（カーソルが行頭にあっても、その行の先頭のタブ文字を除く）
-    const lineEnd = value.indexOf("\n", end) < 0 ? value.length : value.indexOf("\n", end);
-    const blockEnd = !multiLine ? lineEnd : end > start && value[end - 1] === "\n" ? end - 1 : end;
-    const lines = value.slice(lineStart, blockEnd).split("\n");
-    const changed = lines.map((line) => (outdent ? (line.startsWith("\t") ? line.slice(1) : line) : `\t${line}`)).join("\n");
-    textarea.setRangeText(changed, lineStart, blockEnd, "select");
-    if (!multiLine) {
-      // 選択が 1 行の中の Shift+Tab は、カーソルの位置を保つ（除いた分だけ前へ）
-      const shift = changed.length - (blockEnd - lineStart);
-      textarea.setSelectionRange(Math.max(lineStart, start + shift), Math.max(lineStart, end + shift));
+  if (!multiLine) {
+    if (!outdent) {
+      replaceInInput(textarea, start, end, "\t");
+    } else if (value[lineStart] === "\t") {
+      // カーソルが行頭にあっても、その行の先頭のタブ文字を除く。カーソルの位置は保つ（除いた分だけ前へ）
+      replaceInInput(textarea, lineStart, lineStart + 1, "");
+      textarea.setSelectionRange(Math.max(lineStart, start - 1), Math.max(lineStart, end - 1));
     }
+    return;
   }
-  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+
+  const blockEnd = value[end - 1] === "\n" ? end - 1 : end;
+  const before = value.slice(lineStart, blockEnd);
+  const changed = before.split("\n").map((line) => (outdent ? line.replace(/^\t/, "") : `\t${line}`)).join("\n");
+  if (changed !== before) replaceInInput(textarea, lineStart, blockEnd, changed);
+  textarea.setSelectionRange(lineStart, lineStart + changed.length);
 }
 
 // commit は確定する（IMP-264。Ctrl+Enter か Save）。
