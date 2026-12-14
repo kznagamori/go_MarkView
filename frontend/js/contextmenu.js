@@ -8,12 +8,14 @@
 // **目印の鍵を読まない**——書かれたとおりのリンク先は refs.js の ownLinkTarget に聞く（IMP-260）。
 //
 // **右クリックメニューの Text color のサブメニュー（#contextsubmenu）と、ツールバーの文字色の一覧（#contextmenu を
-// 使い回す）もここで開閉する**（UI-085, DSP-141。4.75.0）。項目の要素と位置は menuparts.js が作る。
+// 使い回す）もここで開閉する**（UI-085, DSP-141。4.75.0）。項目の要素と位置は menuparts.js が作り、メニューの中のキーと
+// 「キーで選んだ項目」の印は menukeys.js が持つ。
 
 import { S } from "./strings.js";
 import { $, isUnknownButton } from "./util.js";
 import { isExpandOpen } from "./expand.js";
 import { hasAction, restoreRange, runAction } from "./menuactions.js";
+import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
 import { registerSheet, willOpen } from "./sheets.js";
 import { buildItems, colorItems, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn, setEnabled } from "./menuparts.js";
 
@@ -91,6 +93,7 @@ export function initContextMenu(given) {
   sub.addEventListener("keydown", onSubKey);
   // マウスを Text color に乗せると開き、本メニューの別の項目へ移ると閉じる（IMP-249）
   root.addEventListener("mouseover", onHover);
+  initMenuKeys([root, sub]);
 }
 
 // isContextMenuOpen はメニューが開いているかを返す（IMP-244 の振り分け）。
@@ -118,13 +121,14 @@ export function closeContextMenu() {
 }
 
 // closeSubmenu は Text color のサブメニューだけを閉じ、Text color の項目へフォーカスを戻す（← と Esc。IMP-244 の
-// (1)、IMP-249）。閉じたら true、開いていなければ false。
-export function closeSubmenu() {
+// (1)、IMP-249）。閉じたら true、開いていなければ false。**マウスで閉じたとき（byKey が偽）は、キーで選んだ印を付けない。**
+export function closeSubmenu(byKey = true) {
   if (!menu || !menu.sub) return false;
 
   const item = menu.sub;
   hideSubmenu();
   item.focus({ preventScroll: true });
+  if (byKey) markActive($("contextmenu"), item);
   restoreRange(menu);
   return true;
 }
@@ -132,7 +136,8 @@ export function closeSubmenu() {
 // openColorList はツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085, DSP-141）。#contextmenu を
 // 使い回し、右クリックメニューと同時には開かない。**開く前に本文の選択範囲を控える**（BUG-019）。閉じたら
 // フォーカスを開く前の要素へ戻す（ボタンではなく、本文の選択を保つため。押したときにフォーカスは移していない）。
-export function openColorList(button) {
+// options.byKey はボタンをキーで押したか（最初の項目に「キーで選んだ」印を付ける。4.130.0）。
+export function openColorList(button, options) {
   if (suppressed === button) {
     suppressed = null;
     return;
@@ -154,7 +159,7 @@ export function openColorList(button) {
   root.hidden = false;
   button.setAttribute("aria-expanded", "true");
   placeBelow(root, button);
-  focusFirst(root);
+  focusFirst(root, Boolean(options && options.byKey));
 }
 
 function hide() {
@@ -179,8 +184,9 @@ function hideSubmenu() {
 }
 
 // openSubmenu は Text color の項目の右に 7 色と Default を出し、フォーカスを最初の色へ移す（IMP-249, DSP-141）。
-// **淡色のときは開かない**（DSP-141）。印は開いたときに決めた色（open() の selectionState()）で付ける。
-function openSubmenu(item) {
+// **淡色のときは開かない**（DSP-141）。印は開いたときに決めた色（open() の selectionState()）で付ける。byKey は → か
+// Enter で開いたか。
+function openSubmenu(item, byKey) {
   if (!menu || item.disabled || menu.sub === item) return;
 
   const sub = $("contextsubmenu");
@@ -189,14 +195,16 @@ function openSubmenu(item) {
   menu.sub = item;
   item.setAttribute("aria-expanded", "true");
   placeBeside(sub, item, $("contextmenu"));
-  focusFirst(sub);
+  focusFirst(sub, byKey);
 }
 
 // focusFirst は最初の使える項目へ移し、**その直後に選択範囲を当て直す**（BUG-019。WebKit はフォーカスの
-// 移動で文書の選択範囲を解除する）。
-function focusFirst(root) {
+// 移動で文書の選択範囲を解除する）。**キーで開いたときだけ、選んだ見た目にする**（マウスで開いた直後は、どの項目も
+// 選んだ見た目にしない。UI-085。BUG-054）。
+function focusFirst(root, byKey) {
   const first = root.querySelector(".contextmenu-item:not(:disabled)");
   if (first) first.focus({ preventScroll: true });
+  markActive(root, byKey ? first : null);
   restoreRange(menu);
 }
 
@@ -251,7 +259,7 @@ function open(kind, place, target, event, fromKeyboard) {
 
   // 最初の使える項目へ移す（IMP-249）。**移した直後に選択範囲を当て直す**——当て直さないと、右クリックした
   // 時点で選択が画面から消え、Copy が空のままになる（BUG-019）
-  focusFirst(root);
+  focusFirst(root, fromKeyboard);
 
   if (kind === "input") loadPaste(current);
   for (const { element, ready } of pending) enableWhenReady(current, element, ready);
@@ -321,7 +329,7 @@ function onScroll(event) {
 function onClick(event) {
   const item = event.target instanceof Element ? event.target.closest(".contextmenu-item") : null;
   if (!item || item.disabled) return;
-  if (item.classList.contains("has-submenu")) openSubmenu(item);
+  if (item.classList.contains("has-submenu")) openSubmenu(item, false);
   else run(item);
 }
 
@@ -329,8 +337,8 @@ function onClick(event) {
 function onHover(event) {
   const item = event.target instanceof Element ? event.target.closest(".contextmenu-item") : null;
   if (!menu || !item) return;
-  if (item.classList.contains("has-submenu")) openSubmenu(item);
-  else if (menu.sub) closeSubmenu();
+  if (item.classList.contains("has-submenu")) openSubmenu(item, false);
+  else if (menu.sub) closeSubmenu(false);
 }
 
 // onMenuKey はメニューの中のキーを受ける（IMP-249）。**↑ / ↓ / Enter / Space / Tab は閉じる契機ではない。**
@@ -342,9 +350,9 @@ function onMenuKey(event) {
   if (!menu || event.isComposing) return;
 
   const active = document.activeElement;
-  const opensSub = active instanceof Element && active.classList.contains("has-submenu");
-  if (opensSub && ["ArrowRight", "Enter", " "].includes(event.key)) openSubmenu(active);
-  else if (!navigate($("contextmenu"), event.key)) return;
+  const opensSub = active instanceof Element && active.classList.contains("has-submenu") && !hasModifier(event);
+  if (opensSub && ["ArrowRight", "Enter", " "].includes(event.key)) openSubmenu(active, true);
+  else if (!handleMenuKey($("contextmenu"), event, KEY_ACTIONS)) return;
 
   event.preventDefault();
   event.stopPropagation();
@@ -353,33 +361,16 @@ function onMenuKey(event) {
 // onSubKey はサブメニューの中のキーを受ける（IMP-249）。← でサブメニューだけを閉じる。Esc は IMP-244 の (1)。
 function onSubKey(event) {
   if (!menu || event.isComposing) return;
-  if (event.key === "ArrowLeft") closeSubmenu();
-  else if (!navigate($("contextsubmenu"), event.key)) return;
+  if (event.key === "ArrowLeft" && !hasModifier(event)) closeSubmenu();
+  else if (!handleMenuKey($("contextsubmenu"), event, KEY_ACTIONS)) return;
 
   event.preventDefault();
   event.stopPropagation();
 }
 
-// navigate は ↑ / ↓ で使える項目の間を巡回し、Enter / Space で実行する。Tab は何もしない（メニューの外へ出さない）。
-// 扱ったキーなら true。**↑ / ↓ / Enter / Space / Tab は閉じる契機ではない**（UI-085）。
-function navigate(root, key) {
-  const items = [...root.querySelectorAll(".contextmenu-item:not(:disabled)")];
-  const index = items.indexOf(document.activeElement);
-
-  if (key === "ArrowDown" || key === "ArrowUp") {
-    const step = key === "ArrowDown" ? 1 : -1;
-    const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length;
-    if (items[next]) items[next].focus({ preventScroll: true });
-    // 項目の間を移るたびに当て直す（BUG-019。**このモジュールのフォーカス移動はすべて選択範囲を消しうる**）
-    restoreRange(menu);
-    return true;
-  }
-  if (key === "Enter" || key === " ") {
-    if (index >= 0) run(items[index]);
-    return true;
-  }
-  return key === "Tab";
-}
+// KEY_ACTIONS は menukeys.js へ渡す処理。**項目の間を移るたびに選択範囲を当て直す**（BUG-019。このモジュールの
+// フォーカス移動はすべて選択範囲を消しうる）。
+const KEY_ACTIONS = { run: (item) => run(item), moved: () => restoreRange(menu) };
 
 // run は項目を実行する。**先にメニューを閉じてフォーカスを開く前の位置へ戻し、それから実行する**（UI-085）。
 async function run(item) {

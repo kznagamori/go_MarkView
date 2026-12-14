@@ -117,7 +117,8 @@ export function childGroup(item) {
   return item.querySelector(":scope > ul");
 }
 
-function rowOf(item) {
+// rowOf は項目の行を返す（li は、開いていれば配下の全体を含む）。
+export function rowOf(item) {
   return item.querySelector(":scope > .tree-row");
 }
 

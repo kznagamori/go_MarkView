@@ -615,7 +615,8 @@
   box-shadow: inset 2px 0 0 var(--accent-fg);
 }
 
-/* キーボードで移動したときのフォーカスリング（DSP-016, DSP-330, IMP-248）。
+/* キーボードで移動したときのフォーカスリング（DSP-016, DSP-330, IMP-248）。**キーで選んだ項目の印（is-key-active。
+   treekeys.js）でも出す**——WebKitGTK は、マウスで押した後にキーで移った項目へ :focus-visible を立てない（BUG-054）。
 
    **li ではなく行に出す。** li は配下の <ul> を含むため、展開中にリングを
    出すと木全体が囲まれる。base.css の :focus-visible が全要素にリングを
@@ -625,7 +626,8 @@
   outline: none;
 }
 
-.tree-item:focus-visible > .tree-row {
+.tree-item:focus-visible > .tree-row,
+.tree-item.is-key-active > .tree-row {
   outline: 2px solid var(--accent-fg);
   outline-offset: -1px;
 }
@@ -1594,12 +1596,23 @@
   cursor: pointer;
 }
 
-/* ホバーとキーボードで選んだ項目（DSP-140）。**:focus ではなく :focus-visible で塗る**——マウスで開いたときも
-   最初の項目へフォーカスを移すため、:focus で塗ると選んでいない項目が選ばれて見える。
-   フォーカスリングは base.css の :focus-visible（DSP-016）が重ねる */
-.contextmenu-item:hover:not(:disabled),
-.contextmenu-item:focus-visible {
+/* ホバーと、キーで選んだ項目（is-active。menukeys.js が付け外しする。DSP-140。4.130.0）。**:focus でも :focus-visible
+   でも塗らない**——マウスで開いたときも最初の項目へフォーカスを移すため、:focus で塗ると選んでいない項目が選ばれて
+   見える。:focus-visible は、WebKitGTK がマウスで開いた後のキーの移動に立てない（BUG-054）。
+   **キーで動かしている間は、止まっているマウスの下の項目を塗らない**（2 か所が選ばれて見えないように） */
+.contextmenu:not(:has(.is-active)) .contextmenu-item:hover:not(:disabled),
+.contextmenu-item.is-active {
   background: var(--neutral-muted);
+}
+
+/* リングも印で出す（DSP-016 と同じ体裁）。:focus-visible のリング（base.css）は、印の無い項目では打ち消す */
+.contextmenu-item:focus-visible {
+  outline: none;
+}
+
+.contextmenu-item.is-active {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: -1px;
 }
 
 /* 使えない項目。DSP-101 の「無効」に揃え、文字を淡くし、カーソルは既定のまま、ホバー効果を出さない */

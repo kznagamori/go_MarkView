@@ -147,14 +147,14 @@ export function clearFormatState() {
   kept = null;
 }
 
-function onColorButton() {
+function onColorButton(event) {
   const found = target();
   if (!found) return;
   if (refuseIfEditing()) return;
 
-  // 控えた選択を当て直してから開く（一覧は開く前の選択を控える。BUG-019）
+  // 控えた選択を当て直してから開く（一覧は開く前の選択を控える。BUG-019）。キーで押した click は detail が 0
   reselect(found);
-  openColorList($("btn-color"));
+  openColorList($("btn-color"), { byKey: event.detail === 0 });
 }
 
 // reselect は、ボタンにフォーカスがある間（控えた Range で判定したとき）、控えた Range を選択に当て直す

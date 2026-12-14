@@ -8,11 +8,13 @@
 // 区切りで分けた「名前の並び」で行う。結合・正規化・大文字小文字の規則を
 // フロントエンドに持ち込まない。
 //
-// **項目の要素の組み立てと、項目の中を読む関数は treenodes.js にある**（IMP-011）。
+// **項目の要素の組み立てと、項目の中を読む関数は treenodes.js に、キーボード操作と Tab の着地点は treekeys.js に
+// ある**（IMP-011）。
 
 import * as api from "./api.js";
 import { state } from "./state.js";
 import { notifyError } from "./status.js";
+import { initTreeKeys, refreshFocusTarget } from "./treekeys.js";
 // 項目の組み立てと項目の中を読む関数（IMP-011 で分けた）
 import { childByName, childGroup, depthOf, fill, setDirIcons } from "./treenodes.js";
 import { $, clear, baseName } from "./util.js";
@@ -37,13 +39,9 @@ let kept = null;
 export function initFileTree(deps) {
   openFile = deps.onOpen;
 
-  const tree = $("tree");
-  tree.addEventListener("click", onClick);
-  // キーボード操作（UI-031, IMP-248）。
-  tree.addEventListener("keydown", onKeyDown);
-  // **roving tabindex の付け替えはここ 1 か所で行う**（IMP-248）。
-  // クリック・Tab・キーでの移動のどれで来ても同じ規則になる。
-  tree.addEventListener("focusin", onFocusIn);
+  $("tree").addEventListener("click", onClick);
+  // キーボード操作（UI-031, IMP-248）。クリックと同じ入口（activate）へ回す
+  initTreeKeys({ activate, expand, collapse });
 }
 
 // loadTreeRoot はツリールートを読み直す（FR-030, FR-032）。
@@ -176,123 +174,6 @@ async function activate(item) {
   // ここでツリーに残すと PageUp / PageDown が効かず、利用者から見れば
   // BUG-007 と同じ症状になる。経路ごとに分けない。
   if (openFile) await openFile(item.dataset.path);
-}
-
-// onKeyDown はツリーのキーボード操作を扱う（UI-031, IMP-248）。
-async function onKeyDown(event) {
-  // **修飾キー付きは扱わない。** Alt+← / Alt+→ は履歴の移動である
-  // （UI-090, IMP-244）。ここで奪うと戻れなくなる。
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-  const item = event.target.closest("li[data-path]");
-  if (!item) return;
-
-  switch (event.key) {
-    case "ArrowDown":
-      event.preventDefault();
-      moveFocus(item, 1);
-
-      return;
-
-    case "ArrowUp":
-      event.preventDefault();
-      moveFocus(item, -1);
-
-      return;
-
-    case "ArrowRight":
-      // **展開するだけ。子へは移らない**（UI-031）。
-      event.preventDefault();
-      if (isDir(item) && item.getAttribute("aria-expanded") !== "true") {
-        await expand(item);
-      }
-
-      return;
-
-    case "ArrowLeft":
-      // **折りたたむだけ。親へは移らない**（UI-031, IMP-248 の NOTE）。
-      event.preventDefault();
-      if (isDir(item) && item.getAttribute("aria-expanded") === "true") {
-        collapse(item);
-      }
-
-      return;
-
-    case "Enter":
-      event.preventDefault();
-      await activate(item);
-
-      return;
-
-    default:
-      // 他のキーは素通りさせる。
-  }
-}
-
-// onFocusIn は着地点を、いまフォーカスした項目へ移す（IMP-248）。
-function onFocusIn(event) {
-  const item = event.target.closest("li[data-path]");
-  if (item) setRovingTarget(item);
-}
-
-function isDir(item) {
-  return item.dataset.dir === "true";
-}
-
-// moveFocus は見えている項目の間を 1 つ動く（IMP-248）。
-function moveFocus(item, step) {
-  const items = visibleItems();
-  const next = items[items.indexOf(item) + step];
-  if (!next) return;
-
-  next.focus({ preventScroll: true });
-  // **block を省かない。** 既定値では本文ペインまで動きうる。
-  next.scrollIntoView({ block: "nearest" });
-}
-
-// visibleItems は見えている項目を上から順に返す（IMP-248）。
-//
-// **折りたたまれた中へは降りない。** 群は hidden 属性で切り替えており
-// （IMP-202）、hidden ならその配下は見えていない。
-// 切り詰めの行（li.tree-more）は data-path を持たないため入らない。
-function visibleItems() {
-  const out = [];
-
-  walkVisible($("tree"), out);
-
-  return out;
-}
-
-function walkVisible(container, out) {
-  for (const item of container.children) {
-    if (!item.dataset.path) continue;
-
-    out.push(item);
-
-    const group = childGroup(item);
-    if (group && !group.hidden) walkVisible(group, out);
-  }
-}
-
-// refreshFocusTarget は Tab の着地点を 1 つに保つ（IMP-248 の roving tabindex）。
-//
-// **ツリーを組み直すたびに呼ぶ。** 着地点の要素が組み直しで消えると、
-// Tab がツリーを素通りする。
-function refreshFocusTarget() {
-  const items = visibleItems();
-  if (items.length === 0) return;
-
-  const focused = items.find((item) => item === document.activeElement);
-  const selected = items.find((item) => item.classList.contains("selected"));
-
-  setRovingTarget(focused || selected || items[0]);
-}
-
-// setRovingTarget は tabindex="0" を 1 つだけにする（IMP-248）。
-function setRovingTarget(wanted) {
-  for (const item of $("tree").querySelectorAll("li[data-path]")) {
-    item.tabIndex = item === wanted ? 0 : -1;
-  }
 }
 
 async function toggle(item) {
