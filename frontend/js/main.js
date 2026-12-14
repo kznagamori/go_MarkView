@@ -54,6 +54,10 @@ import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { $ } from "./util.js";
 
+// PASS_IN_DIALOG はダイアログの表示中も通す割り当て（UI-090, IMP-251）。Esc と、アプリケーションの終了（Ctrl+Q。4.132.0）。
+// **下の guardAll が読み込みのときに使うため、先に置く。**
+const PASS_IN_DIALOG = new Set(["close", "quit"]);
+
 // SHORTCUTS の id と処理の対応（UI-090, IMP-244）。
 //
 // **未実装のものは載せない。** copySelection（Ctrl+C）は WebView の既定に
@@ -107,7 +111,7 @@ const KEEP_DEFAULT_IN_DIALOG = new Set(["searchNext", "searchPrev"]);
 // guardAll はダイアログ表示中の割り当てを止める（UI-100, UI-103）。
 //
 // 「表示中は背後のメインウィンドウの操作を受け付けない」を、マウス（暗幕が
-// 覆う）だけでなくキーボードでも成り立たせる。**Esc だけは通す。**
+// 覆う）だけでなくキーボードでも成り立たせる。**通すのは PASS_IN_DIALOG だけ。**
 //
 // **2 つのダイアログを同じ条件で止める。** 片方だけ止めると、開いている
 // ダイアログの種類で背後の効き方が変わる（IMP-252）。
@@ -115,7 +119,7 @@ function guardAll(handlers) {
   const guarded = {};
 
   for (const [id, handler] of Object.entries(handlers)) {
-    guarded[id] = id === "close" ? handler : () => guard(id, handler);
+    guarded[id] = PASS_IN_DIALOG.has(id) ? handler : () => guard(id, handler);
   }
 
   return guarded;
