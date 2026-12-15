@@ -16,13 +16,15 @@ import { state } from "./state.js";
 //
 // code（フェンス付きのコードブロック。FR-145）と text（修飾できるブロック。FR-146, FR-147）は
 // v1.2.0 で足した。text は編集モードの間の描画（Options.TextRefs）にだけ付く（IMP-120）。
-// frontmatter（Front Matter の器。番号を持たない。IMP-125, FR-029）は 4.116.0 で足した。
+// frontmatter（Front Matter の器。番号を持たない。IMP-125, FR-029）は 4.116.0 で、wavedrom（WaveDrom の図のブロック。
+// FR-150, IMP-115）は 4.131.0 で足した。
 const REF_SHAPES = {
   task: /^task:[0-9]+$/,
   table: /^table:[0-9]+$/,
   cell: /^cell:[0-9]+:[0-9]+:[0-9]+$/,
   mermaid: /^mermaid:[0-9]+$/,
   plantuml: /^plantuml:[0-9]+$/,
+  wavedrom: /^wavedrom:[0-9]+$/,
   code: /^code:[0-9]+$/,
   text: /^text:[0-9]+$/,
   frontmatter: /^frontmatter$/,
@@ -53,7 +55,7 @@ function keyedValue(element, name) {
 }
 
 // isOwnRef は data-ref の鍵が state.doc.refKey と合い、種類が kind か
-// （task / table / cell / mermaid / plantuml / code / text / frontmatter）を返す。
+// （task / table / cell / mermaid / plantuml / wavedrom / code / text / frontmatter）を返す。
 //
 // **鍵と種類の両方が合い、番号の形が IMP-120 の表のとおりのときだけ真とする。** 種類を見ないと、
 // セルの目印を持つ要素がチェックボックスとして扱われる（Go 側の Check も種類を拒む。UT-115）。
@@ -84,14 +86,14 @@ export function ownLinkTarget(anchor) {
   return keyedValue(anchor, "data-link");
 }
 
-// ownSource は鍵の合う図のブロック（mermaid / plantuml）なら data-source を、それ以外は null を返す
+// ownSource は鍵の合う図のブロック（mermaid / plantuml / wavedrom）なら data-source を、それ以外は null を返す
 // （IMP-221, IMP-230）。
 //
-// **data-mermaid / data-plantuml / data-source の有無では判断しない**（IMP-260）。これらは生 HTML でも
+// **data-mermaid / data-plantuml / data-wavedrom / data-source の有無では判断しない**（IMP-260）。これらは生 HTML でも
 // 書けるため、有無で判断すると Go 側の検査（MD-084）を経ない原文が描画され、見えている内容と違う
 // 原文がコピーされる（BUG-014）。
 export function ownSource(block) {
-  if (!isOwnRef(block, "mermaid") && !isOwnRef(block, "plantuml")) return null;
+  if (!["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(block, kind))) return null;
 
   const source = block.getAttribute("data-source");
   return typeof source === "string" ? source : null;

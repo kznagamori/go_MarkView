@@ -37,7 +37,7 @@ export const S = {
   // kinds は下の kind* の並び（表示している種類）
   tipFilter: (kinds) => `Filter / フィルター (${kinds.join(", ")})`,
   tipFilterMarkdown: "Markdown / マークダウン (always shown)",
-  tipFilterDiagrams: "Diagrams / 図 (PlantUML, Mermaid)",
+  tipFilterDiagrams: "Diagrams / 図 (PlantUML, Mermaid, WaveDrom)", // WaveDrom は 4.131.0（FR-151）
   tipFilterImages: "Images / 画像",
 
   // ファイルツリーの並べ替えのボタンと選択肢も英日併記（UI-024, UI-034。4.116.0）。ボタンはいまの並び順を示す。
@@ -245,6 +245,15 @@ export const S = {
   pumlUnsupported: (maxPx) =>
     `PlantUML could not render this diagram. It may be unsupported or larger than ${maxPx.toLocaleString("en-US")} px.`,
   pumlFailed: "PlantUML rendering did not complete.",
+
+  // WaveDrom の図を描けなかった理由の 4 種（FR-150, MD-088, DSP-274。4.131.0）。message は JSON5 の解析器の文言から
+  // 頭の「JSON5: 」を除いたもの（行と桁を含む。IMP-234）
+  waveSyntax: (message) => `WaveDrom: ${message}. JavaScript expressions are not supported.`,
+  waveKind: 'WaveDrom needs "signal", "reg" or "assign".',
+  waveTooLarge: "This diagram is too large to draw.",
+  waveFailed: "This diagram could not be drawn.",
+  // 図の img の alt（IMP-295）。原文の <pre> は置き換わって読み上げられないため、空にしない
+  waveAlt: "WaveDrom diagram",
 
   errEditorFailed: "Failed to start the editor.",
   errEditorSelf: "MarkView cannot be used as an editor.",

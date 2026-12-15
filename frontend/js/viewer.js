@@ -165,7 +165,7 @@ export function renderDocument(doc) {
   markdown.classList.toggle("is-image-file", doc.kind === "image");
   //     図のファイルで図が 1 つも無ければ、本文の先頭に No diagrams found. を差し込む（FR-025, FR-026, DSP-273）。
   //     **文言はここで textContent で入れる**——UI 文言を Go に書かない（IMP-290）。Go は noDiagrams だけを渡す
-  if ((doc.kind === "plantuml" || doc.kind === "mermaid") && doc.noDiagrams) {
+  if (["plantuml", "mermaid", "wavedrom"].includes(doc.kind) && doc.noDiagrams) {
     const note = document.createElement("p");
     note.className = "no-diagrams";
     note.textContent = S.noDiagrams;
@@ -222,10 +222,10 @@ export function renderDocument(doc) {
 
   // 8. needsMermaid / needsKaTeX に応じて遅延ロードする（IMP-230, NFR-013）。
   //    **await しない。** 読み込みと描画で本文の表示をブロックしない（NFR-012）。
-  //    **描画の世代を 1 つ進め、Mermaid と PlantUML に同じ番号を渡す**（IMP-230）。前の描画の図は、
+  //    **描画の世代を 1 つ進め、Mermaid・PlantUML・WaveDrom に同じ番号を渡す**（IMP-230）。前の描画の図は、
   //    ここから先は描かれず、DOM にも書き込まれない。
   //    図を 1 つ描き終えるたびに media.js の onDiagramSettled が、両方を出し終えたら
-  //    onAllDiagramsSettled が呼ばれる（IMP-230, IMP-228）。PlantUML は条件を付けずに描く（drawDiagrams）。
+  //    onAllDiagramsSettled が呼ばれる（IMP-230, IMP-228）。PlantUML と WaveDrom は条件を付けずに描く（drawDiagrams）。
   drawDiagrams(markdown, doc.needsMermaid, startDrawing());
   if (doc.needsKaTeX) drawMath(markdown);
 

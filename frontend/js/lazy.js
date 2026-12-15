@@ -1,4 +1,4 @@
-// lazy.js — Mermaid・KaTeX・PlantUML の遅延ロード（NFR-013, AR-021, IMP-230〜233）。
+// lazy.js — Mermaid・KaTeX・PlantUML・WaveDrom の遅延ロード（NFR-013, AR-021, IMP-230〜234）。
 //
 // 読み込みは frontend/vendor/ への相対パスで行う。**外部 URL を参照しない**（AR-020）。
 // 一度読み込んだら state.lazy に記録し、以降は読み直さない。**読み込み中の資産は、その読み込みを待つ**
@@ -7,12 +7,12 @@
 // 呼び出し側（viewer.js）が doc.needsMermaid / doc.needsKaTeX を見て呼ぶ。
 // **この条件分岐が NFR-013 の実体である。**
 //
-// **PlantUML は puml.js に分けた**（400 行の目安。IMP-011）。**呼び出し側はこのモジュールだけを
-// import する**——PlantUML の 3 つの関数もここから再 export する（IMP-230 の export の置き場所）。
-// 図の器の連番・描画の世代・資産の読み込みは、両方が使う drawing.js にある。
+// **PlantUML は puml.js に、WaveDrom は wave.js に分けた**（400 行の目安。IMP-011）。**呼び出し側はこのモジュールだけを
+// import する**——PlantUML と WaveDrom の関数もここから再 export する（IMP-230 の export の置き場所）。
+// 図の器の連番・描画の世代・資産の読み込みは、3 つが使う drawing.js にある。
 //
 // **描くのは鍵の合う図のブロックだけであり、描く原文は ownSource から取る**（IMP-230, IMP-260）。
-// `class="code-block"` と `data-mermaid` / `data-plantuml` / `data-source` は生 HTML でも書ける。
+// `class="code-block"` と `data-mermaid` / `data-plantuml` / `data-wavedrom` / `data-source` は生 HTML でも書ける。
 // 属性で選ぶと、Go 側の取り込み指令の検査（MD-084, IMP-119）を通っていない PlantUML が処理系へ
 // 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014。v1.0.0 はこの形だった）。
 // **鍵の合わないブロックは HTML のまま残し、理由も書き込まない。**
@@ -20,11 +20,14 @@
 import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, startDrawing } from "./drawing.js";
 import { onAllDiagramsSettled, onDiagramSettled } from "./media.js";
 import { drawPlantUML, redrawPlantUML } from "./puml.js";
+import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 
 export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
+export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
+export { sourceElement as waveDromSource } from "./wave.js"; // 原文の pre を作り直す（IMP-269）
 export { startDrawing } from "./drawing.js";
 
 // Mermaid の「initialize と render の組」の順番待ち（IMP-231。4.116.0）。**mermaid.initialize はページ全体の設定**であり、
@@ -41,25 +44,27 @@ const MERMAID_JS = "vendor/mermaid/mermaid.min.js";
 const KATEX_JS = "vendor/katex/katex.min.js";
 const KATEX_CSS = "vendor/katex/katex.min.css";
 
-// drawDiagrams は文書の図（Mermaid と PlantUML）を描く（IMP-220 の手順 8, IMP-230）。
+// drawDiagrams は文書の図（Mermaid と PlantUML と WaveDrom）を描く（IMP-220 の手順 8, IMP-230）。
 //
-// **両方の知らせを出し終えたら、media.js の onAllDiagramsSettled を 1 度だけ呼ぶ**（IMP-230, IMP-228）。
+// **すべての知らせを出し終えたら、media.js の onAllDiagramsSettled を 1 度だけ呼ぶ**（IMP-230, IMP-228）。3 種類は並行して
+// 描くため、1 つの関数の中では「すべてを出し終えた」が分からない。
 // 図を含まない文書でも呼ぶ——拡大画面が画像を開いていた場合の判断に要る（IMP-253）。**世代が変わって
 // いれば呼ばない**（その描画の知らせは途中で止まっている）。
 //
 // **PlantUML だけは条件を付けずに描く。** Go 側が取り込み指令を含むブロックを描画対象から外しており
 // （IMP-119）、そのブロックは needsPlantUML を立てないが、**理由は表示しなければならない**（DSP-272）。
-// drawPlantUML は描くものが無ければ資産を読まずに戻るため、NFR-013 は保たれる。
+// drawPlantUML は描くものが無ければ資産を読まずに戻るため、NFR-013 は保たれる。**WaveDrom も needsWaveDrom を条件に
+// せずに描く**（描くものが無ければ資産を読まずに戻る。MD-090, IMP-234）。
 export async function drawDiagrams(root, needsMermaid, gen = startDrawing()) {
-  await Promise.allSettled([needsMermaid ? drawMermaid(root, gen) : null, drawPlantUML(root, gen)]);
+  await Promise.allSettled([needsMermaid ? drawMermaid(root, gen) : null, drawPlantUML(root, gen), drawWaveDrom(root, gen)]);
   if (isCurrentDrawing(gen)) onAllDiagramsSettled();
 }
 
-// redrawDiagrams はテーマの切り替えで図を描き直す（IMP-243, IMP-231, IMP-233）。知らせは drawDiagrams と同じ。
+// redrawDiagrams はテーマの切り替えで図を描き直す（IMP-243, IMP-231, IMP-233, IMP-234）。知らせは drawDiagrams と同じ。
 //
 // **描き直した図にも原寸表示を当て直す**（onDiagramSettled。FR-121, DSP-370）。
 export async function redrawDiagrams(root, gen = startDrawing()) {
-  await Promise.allSettled([redrawMermaid(root, gen), redrawPlantUML(root, gen)]);
+  await Promise.allSettled([redrawMermaid(root, gen), redrawPlantUML(root, gen), redrawWaveDrom(root, gen)]);
   if (isCurrentDrawing(gen)) onAllDiagramsSettled();
 }
 

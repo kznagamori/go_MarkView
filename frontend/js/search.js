@@ -28,11 +28,11 @@ const CURRENT = "search-hit-current";
 //
 //   p.no-diagrams … 図のファイルの No diagrams found.（IMP-220 の 1a。4.75.0）。UI の文言であり、文書の文字ではない
 //   .edit-actions … 編集欄の Save / Cancel（IMP-262, IMP-264）。同じく UI の文言（4.75.0）
-//   .plantuml-error / .mermaid-error / p.front-matter-error … 描けなかった図の理由とエラー内容（4.81.0）と、
-//                   Front Matter を読めない理由の行（IMP-268。4.116.0）。どれも UI の文言
+//   .plantuml-error / .mermaid-error / .wavedrom-error / p.front-matter-error … 描けなかった図の理由とエラー内容（4.81.0。
+//                   WaveDrom は 4.131.0）と、Front Matter を読めない理由の行（IMP-268。4.116.0）。どれも UI の文言
 //   [hidden] … hidden の中（4.116.0。それまでは .is-code-editing [hidden]）。隠した Front Matter の表と原文（FR-029）と、
 //              編集欄で隠した元の中身。数えると、移っても見えないヒットが件数に残る（BUG-004 と同じ形）
-const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, p.front-matter-error, [hidden]";
+const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, .wavedrom-error, p.front-matter-error, [hidden]";
 
 // initSearch は検索バーを組み立てて配線する（IMP-211）。
 //

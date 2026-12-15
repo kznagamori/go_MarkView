@@ -23,7 +23,7 @@ export const state = {
   outlineWidth: 240,
   fileTreeWidth: 260,
   search: { open: false, query: "", hits: [], index: -1 },
-  lazy: { mermaid: false, katex: false, plantuml: false }, // 読み込み済みか
+  lazy: { mermaid: false, katex: false, plantuml: false, wavedrom: false }, // 読み込み済みか（wavedrom は 4.131.0）
   // 編集モードの写し（IMP-109 が正。IMP-302, IMP-316）。configPatch には含めない（保存しない。UI-111）
   editable: false, // 編集モードを開始できるか。DocumentDTO.editable
   editMode: false, // 編集モードか。DocumentDTO.editMode / EditModeDTO.on

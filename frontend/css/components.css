@@ -916,6 +916,35 @@
   color: var(--danger-fg);
 }
 
+/* --- WaveDrom（DSP-274。4.131.0） --- */
+
+/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。図は data: URL の img で出す（IMP-234, MD-089）。
+   描いている間は原文がコードブロックの見た目のまま（Mermaid と同じく、描き終えてから原文と入れ替える） */
+.code-block:has(> .wavedrom-rendered) {
+  background: var(--canvas-default);
+  border-radius: 0;
+}
+
+.wavedrom-rendered {
+  text-align: center; /* 本文幅の中央（DSP-274） */
+}
+
+/* 本文幅に収まるよう縦横比を保って縮める（原寸表示中を除く。DSP-124）。大きさは img の width / height の属性（できた図の
+   大きさ）から決まる。**図は地を塗らない**（ページの色を見せる。DSP-274）——画像の地（DSP-123）を当てない */
+.markdown-body .wavedrom-rendered img {
+  max-width: 100%;
+  height: auto;
+  background-color: transparent;
+}
+
+/* 描けなかった理由。原文はコードブロックのまま残す（FR-150, DSP-274。DSP-270 と同じ見た目） */
+.markdown-body .wavedrom-error {
+  margin: 0;
+  padding: var(--md-8) var(--md-16) 0;
+  font-size: var(--md-12);
+  color: var(--danger-fg);
+}
+
 /* --- 数式（DSP-271） --- */
 
 /* KaTeX の既定色を上書きし、テーマに追従させる（DSP-271） */

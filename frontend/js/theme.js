@@ -63,10 +63,10 @@ export function toggleTheme() {
   // 画像のまま。UI-058, FR-123, IMP-254。4.116.0）
   if (!isPngSaving()) closePngPanel(false);
 
-  // Mermaid と PlantUML は配色を自前で持つため引き直す（IMP-231, IMP-243, DSP-370）。
+  // Mermaid と PlantUML と WaveDrom は配色を自前で持つため引き直す（IMP-231, IMP-234, IMP-243, DSP-370）。
   // **await しない。** 描画を待って画面全体の切り替えを遅らせない。
   //
-  // **描画の世代は 1 つだけ進め、両方に同じ番号を渡す**（IMP-230）。それぞれで進めると、後に
+  // **描画の世代は 1 つだけ進め、すべてに同じ番号を渡す**（IMP-230）。それぞれで進めると、後に
   // 呼んだほうが先に呼んだほうの描画を止める。前の描画（文書の描画や前の切り替え）は止まる。
   //
   // **描き直した図にも原寸表示を当て直す**（media.js の onDiagramSettled。FR-121, DSP-370）。

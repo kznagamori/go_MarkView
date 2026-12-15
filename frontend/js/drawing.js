@@ -1,10 +1,10 @@
 // drawing.js — 図の描画が共有する状態・描き直しの間の高さ・資産の読み込み（IMP-230, IMP-231, IMP-233, DSP-370）。
 //
-// lazy.js（Mermaid・KaTeX）と puml.js（PlantUML）の両方が使う。**このモジュールは他の自前の
+// lazy.js（Mermaid・KaTeX）と puml.js（PlantUML）と wave.js（WaveDrom。4.131.0）が使う。**このモジュールは他の自前の
 // モジュールを import しない**（葉。循環を作らない）。
 
 // 図の器の id の連番。**Mermaid と PlantUML で共有し、ページを読み込んでから数える**
-// （IMP-231, IMP-233 の 2）。文書を切り替えても衝突させない。
+// （IMP-231, IMP-233 の 2）。文書を切り替えても衝突させない。WaveDrom の図は img で出し、id を振らない（IMP-234）。
 let sequence = 0;
 
 // 描画の世代（IMP-230）。描画を始めるたびに 1 つ進める。
@@ -22,7 +22,7 @@ export function nextDiagramId(kind) {
 // startDrawing は描画の世代を 1 つ進め、その番号を返す（IMP-230）。
 //
 // **呼ぶのは描画を始める 2 か所だけとする**——文書の描画（IMP-220 の手順 8）と、テーマの切り替えに
-// よる描き直し（IMP-231, IMP-233）。Mermaid と PlantUML は同じ番号を受け取る。**それぞれで進めると、
+// よる描き直し（IMP-231, IMP-233）。Mermaid と PlantUML と WaveDrom は同じ番号を受け取る。**それぞれで進めると、
 // 同時に走っている相手の描画を自分で止めてしまう。**
 export function startDrawing() {
   generation += 1;
@@ -50,6 +50,27 @@ export function holdHeight(block) {
   // 描き直しの間は PNG 保存のボタンを押せなくする（描画を待っている図は対象にしない。FR-123, IMP-228。4.116.0）。
   // 外すのは描けたとき（mediabuttons.js の diagramButtons）
   for (const button of block.querySelectorAll(".media-btn-png")) button.setAttribute("aria-disabled", "true");
+}
+
+// sourcePre は図の原文の <pre>（className は `wavedrom-source` など）を作り直す（IMP-234, IMP-269。4.131.0）。描き直す
+// ために描いた図を原文へ戻すときに使う。
+//
+// **行の包み（span.line > span.cl）を Go の出力と同じ形で付ける**（IMP-115 の「行の包みと行番号の目印」）——行番号
+// （IMP-267）が各行の位置を要素から読む。行の終わりの改行は cl の中に入れ、中身の空行も 1 行として包む。
+// **textContent で入れる**（Go を経由しない文字列を innerHTML に渡さない。IMP-220）。
+export function sourcePre(className, source) {
+  const pre = document.createElement("pre");
+  pre.className = className;
+  for (const text of source.match(/[^\n]*\n|[^\n]+$/g) || []) {
+    const line = document.createElement("span");
+    line.className = "line";
+    const content = document.createElement("span");
+    content.className = "cl";
+    content.textContent = text;
+    line.appendChild(content);
+    pre.appendChild(line);
+  }
+  return pre;
 }
 
 // releaseHeight は holdHeight を解く。**図の知らせ（media.js の onDiagramSettled）より前に呼ぶ**——原寸表示の

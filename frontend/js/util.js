@@ -280,6 +280,23 @@ export function placeUnder(sheet, button) {
   sheet.style.top = `${rect.bottom + 4}px`;
 }
 
+// themeCanvasColor はテーマ（'light' | 'dark'）の --canvas-default の値を返す（DSP-010）。読めなければ "transparent"。
+// 図の PNG 保存の地（IMP-255）と、WaveDrom の図の矢印の上の文字の下敷き（IMP-234）が使う。
+//
+// **#app の外**に置いた見本の要素（hidden。data-theme にテーマ）で読む——#app の中に置くと、#app の data-theme を継承して
+// 選んだテーマと違う値になりうる（DSP-011）。**値を JavaScript に書き写さない。**
+export function themeCanvasColor(theme) {
+  const sample = document.createElement("div");
+  sample.hidden = true;
+  sample.dataset.theme = theme === "dark" ? "dark" : "light";
+  document.body.appendChild(sample);
+  try {
+    return getComputedStyle(sample).getPropertyValue("--canvas-default").trim() || "transparent";
+  } finally {
+    sample.remove();
+  }
+}
+
 // formatBuildTime は RFC 3339（UTC）のビルド日時を表示形へ直す（DSP-171）。
 //
 //	2026-08-30T12:00:00Z  ->  2026-08-30 12:00:00 UTC
