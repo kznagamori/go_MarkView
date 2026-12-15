@@ -936,7 +936,8 @@ FR-150 / MD-088 / IMP-234 を実装する（4.131.0）。DSP-270（Mermaid 図�
 | 色（Light） | WaveDrom の標準の色のまま |
 | 色（Dark） | 標準の形は WaveDrom の `dark` スキン。ほかの形は、色の値を下の表で置き換え、文字と見出しの規則は `dark` のものを足す（IMP-234） |
 | 矢印（`edge`）の線と先 | Light は WaveDrom のまま、**Dark は `#58a6ff`** |
-| 矢印の上の文字の下敷き | `--canvas-default` の値で塗る（PNG 保存の `Transparent` では塗らない。IMP-255） |
+| 矢印の上の文字の下敷き | `--canvas-default` の値で塗る（PNG 保存の `Transparent` では塗らない。IMP-255）。**波形の切れ目（`gaps`）が下の線を隠す塗りも同じ**（不透明度 0.8。4.145.0。利用者の判断） |
+| WaveDrom が要素に書き込む黒の線（切れ目の線・区分的な線・上線と下線の 1 番の色） | Light は黒のまま、**Dark は `#fff`**（4.145.0。利用者の判断。要素の `style` はスキンより強く、WaveDrom の `dark` スキンでも黒のまま残る。IMP-234） |
 | 図の中の文字 | WaveDrom のまま（Helvetica 系）。選択できない（画像のため。FR-150） |
 | 描けないとき | 原文のコードブロックのまま、上に理由の行（`.wavedrom-error`。`--danger-fg`、12px。DSP-270 と同じ）。文言は 4 つ（MD-088, IMP-290） |
 | コピーボタンと図のボタン | Mermaid と同じ（DSP-124, DSP-251） |
