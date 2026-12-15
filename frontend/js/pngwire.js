@@ -8,6 +8,7 @@
 import { closeSheets } from "./sheets.js";
 import { initMedia } from "./media.js";
 import { initExpand, onAllDiagramsSettled, onImagesNumbered, onTargetSettled, openExpand } from "./expand.js";
+import { diagramTarget } from "./mediabuttons.js";
 import { closePngPanel, initPngPanel, isPngPanelFromExpand, onDialogShown, placePngPanel, togglePngPanel } from "./pngpanel.js";
 import { $ } from "./util.js";
 
@@ -36,14 +37,15 @@ export function initPngWiring(given) {
     closeSheets(["treefilter", "treesort", "pngpanel"]);
     openExpand(target, key, opener);
   };
-  // 本文の図の PNG 保存のボタン（IMP-228）。表示中の図の svg を渡す（描き直しの間は無く、枚は開かない。IMP-254）
-  const onSavePng = (key, block, button) => togglePngPanel({ block, key, svg: diagramSvg(block), opener: button, fromExpand: false });
+  // 本文の図の PNG 保存のボタン（IMP-228）。表示中の図の要素（svg。WaveDrom は img）を渡す（描き直しの間は無く、枚は
+  // 開かない。IMP-254）
+  const onSavePng = (key, block, button) => togglePngPanel({ block, key, svg: diagramTarget(block), opener: button, fromExpand: false });
   initMedia({ onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng });
 
   initExpand({
     focusViewer,
     // 拡大画面の PNG 保存のボタンと S（IMP-253）。**ブロックは本文に残っているボタンの器から求める**（拡大画面へ
-    // 移しているのは svg だけ）
+    // 移しているのは図の要素（svg。WaveDrom は img）だけ）
     onSavePng: (key, target, button) => togglePngPanel({ block: blockOf(key), key, svg: target, opener: button, fromExpand: true }),
     isPngPanelFromExpand,
     // 拡大画面を閉じるときは、先に拡大画面から開いた保存の枚を閉じる（UI-058）
@@ -53,12 +55,8 @@ export function initPngWiring(given) {
   });
 }
 
-// diagramSvg は描き終えた図のブロックの svg（IMP-231, IMP-233 の器の直下）を返す。無ければ null。
-function diagramSvg(block) {
-  return block ? block.querySelector(":scope > .mermaid-rendered > svg, :scope > .plantuml-rendered > svg") : null;
-}
-
-// blockOf は鍵（IMP-228 の mermaid:<n> / plantuml:<n>）のボタンの器が置かれた本文の図のブロックを返す（IMP-253）。
+// blockOf は鍵（IMP-228 の mermaid:<n> / plantuml:<n> / wavedrom:<n>）のボタンの器が置かれた本文の図のブロックを返す
+// （IMP-253）。
 function blockOf(key) {
   const actions = [...$("markdown").querySelectorAll(".media-actions")].find((element) => element.dataset.mediaKey === key);
   return actions ? actions.closest(".code-block") : null;

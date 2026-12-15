@@ -300,7 +300,7 @@ export function setEditBoxOpen(open) {
 // saveDiagramPNG は図の PNG（base64）を Go へ渡し、Go が確かめてから OS の保存ダイアログを出して書く。
 // SavePNGResultDTO（IMP-318）を返す。**保存先のパスを渡さない・受け取らない**（IMP-300）。docSeq は画像を
 // 作り始めたときの DocumentDTO.docSeq（文書が切り替わっていれば Go が書かずに取りやめる）、kind と number は
-// 図の鍵（IMP-228 の mermaid:<n> / plantuml:<n>）。
+// 図の鍵（IMP-228 の mermaid:<n> / plantuml:<n> / wavedrom:<n>）。
 export function saveDiagramPNG(docSeq, kind, number, data) {
   return App.SaveDiagramPNG(docSeq, kind, number, data);
 }

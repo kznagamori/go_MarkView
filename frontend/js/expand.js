@@ -91,7 +91,7 @@ export function openExpand(target, key, opener) {
   // 画像ファイルの画像なら、画像の範囲に市松模様を敷く（FR-027, DSP-129, DSP-173）。判断は DocumentDTO.kind で行う
   parts.root.classList.toggle("is-image-file", state.doc !== null && state.doc.kind === "image");
   // PNG 保存のボタンは図のときだけ（鍵で決める。UI-104, DSP-173。4.116.0）
-  parts.save.hidden = !/^(mermaid|plantuml):/.test(key);
+  parts.save.hidden = !/^(mermaid|plantuml|wavedrom):/.test(key);
   parts.root.hidden = false;
   // ステータス領域は覆わないが、操作も受け付けない。表示の更新は止まらない（UI-104）
   $("statusbar").toggleAttribute("inert", true);

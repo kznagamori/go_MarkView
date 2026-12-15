@@ -255,7 +255,7 @@ function spotsOf(mark, target, range) {
   if (lines) return codeLines(lines, line, range);
   // 描いた図は図の上端に器の行だけ。Front Matter の表の状態は表の行（tr の目印）が出すので、器は出さない
   if (mark.classList.contains("front-matter")) return [];
-  if (mark.classList.contains("code-block") && !(isOwnRef(mark, "mermaid") || isOwnRef(mark, "plantuml"))) return [];
+  if (mark.classList.contains("code-block") && !["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(mark, kind))) return [];
   const y = headOf(mark);
   return y === null ? [] : [{ line, y }];
 }

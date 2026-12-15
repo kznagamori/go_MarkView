@@ -80,13 +80,13 @@ export function isEditableCell(element) {
   return Boolean(cell) && isOwnRef(cell, "cell");
 }
 
-// isEditableBlock は、編集モード中で element が鍵の合う図のブロック（Mermaid・PlantUML）の中にあるかを返す
+// isEditableBlock は、編集モード中で element が鍵の合う図のブロック（Mermaid・PlantUML・WaveDrom）の中にあるかを返す
 // （IMP-223 のリンクの捕捉。FR-145）。ダブルクリックの 1 回目で、図の中のリンクから文書が切り替わらないようにする。
 export function isEditableBlock(element) {
   if (!state.editMode || !(element instanceof Element)) return false;
 
   const block = element.closest(".code-block");
-  return Boolean(block) && (isOwnRef(block, "mermaid") || isOwnRef(block, "plantuml"));
+  return Boolean(block) && ["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(block, kind));
 }
 
 // undoEdit / redoEdit は直前の書き込みを取り消す・やり直す（IMP-263, FR-144）。編集モードでなければ false

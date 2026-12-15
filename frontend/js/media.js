@@ -1,17 +1,18 @@
 // media.js — 図と画像のボタンと原寸表示（FR-120, FR-121, IMP-228, UI-053, DSP-124）。
 //
-// **対象は、鍵の合う図のブロック（Mermaid / PlantUML）と、本文の画像である**（FR-120）。生 HTML で
-// 書いた図のブロックは描画されず（IMP-230）、ここでも数えない（NFR-030, BUG-014）。
+// **対象は、鍵の合う図のブロック（Mermaid / PlantUML / WaveDrom）と、本文の画像である**（FR-120）。生 HTML で
+// 書いた図のブロックは描画されず（IMP-230）、ここでも数えない（NFR-030, BUG-014）。**WaveDrom の図は img だが、
+// 画像ではなく図として扱う**（IMP-228, IMP-234。画像の番号・包み・読み込みの失敗の対象にしない）。
 //
-// **状態の鍵は種類と順番**（`mermaid:<n>` / `plantuml:<n>` / `image:<n>`。FR-120 の「同じ対象」）。
+// **状態の鍵は種類と順番**（`mermaid:<n>` / `plantuml:<n>` / `wavedrom:<n>` / `image:<n>`。FR-120 の「同じ対象」）。
 // 番号は描画の成否を見る前に決まる順番であり、1 つ壊れただけで後ろがすべて別の対象にならない。
 //
-// **viewer.js / overlay.js / main.js / navigate.js / docswitch.js / lazy.js / puml.js / decorate.js を
+// **viewer.js / overlay.js / main.js / navigate.js / docswitch.js / lazy.js / puml.js / wave.js / decorate.js を
 // import しない**（それぞれから呼ばれるため、循環する。IMP-250）。拡大画面（IMP-253）へは main.js が
 // 渡す deps で知らせる。
 
-import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, placeImageButtons } from "./mediabuttons.js";
-import { measureImage, naturalSize } from "./mediasize.js";
+import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, placeImageButtons } from "./mediabuttons.js";
+import { measureImage, naturalSize, rememberDiagramImage } from "./mediasize.js";
 import { state } from "./state.js";
 import { setImageSize } from "./status.js";
 import { $ } from "./util.js";
@@ -20,9 +21,6 @@ export { naturalSize } from "./mediasize.js"; // 拡大画面と PNG 保存も�
 
 // 画像の番号の属性（IMP-228 の手順 5a）。読み込みに失敗した画像の span へも写る（IMP-226）。
 const INDEX_ATTR = "data-media-index";
-
-// 図の種類と、描画した器のクラス（IMP-231, IMP-233）。
-const DIAGRAM_KINDS = { mermaid: "mermaid-rendered", plantuml: "plantuml-rendered" };
 
 // 縮小表示中の判定の許容（IMP-228）。小数の丸めで原寸の画像を縮小表示中と見なさない。
 const TOLERANCE = 0.5;
@@ -71,7 +69,8 @@ export function numberImages(root) {
   }
   brokenImages.clear();
 
-  const images = [...root.querySelectorAll("img")];
+  // WaveDrom の図の img は数えない（図であって画像ではない。IMP-228。手順 8 で描くため、ふつうはまだ無い）
+  const images = [...root.querySelectorAll("img")].filter((img) => !img.closest(".wavedrom-rendered"));
   images.forEach((img, index) => img.setAttribute(INDEX_ATTR, String(index)));
   imageCount = images.length;
 
@@ -119,8 +118,9 @@ export function onDiagramSettled(block) {
   if (!kind) return;
 
   const key = `${kind}:${diagramNumberOf(block, kind)}`;
-  const frame = block.querySelector(`:scope > .${DIAGRAM_KINDS[kind]}`);
-  const target = frame ? frame.querySelector(":scope > svg") : null;
+  // 図の要素（Mermaid と PlantUML は svg、WaveDrom は img。mediabuttons.js の diagramTarget）と、その器
+  const target = diagramTarget(block);
+  const frame = target ? target.parentElement : null;
 
   if (!target) {
     // 描画に失敗した図・描画しなかった図は対象にしない（FR-120）。**編集のボタンは残す**（描けなかった図も編集
@@ -138,6 +138,8 @@ export function onDiagramSettled(block) {
   }
 
   frame.classList.add("media-frame");
+  // WaveDrom の図の本来の大きさは img の width / height の属性から読む（naturalWidth を使わない。IMP-228）
+  if (target instanceof HTMLImageElement) rememberDiagramImage(target);
   const buttons = diagramButtons(block, key, handlers);
   settle({ key, kind, frame, target, ...buttons });
 }

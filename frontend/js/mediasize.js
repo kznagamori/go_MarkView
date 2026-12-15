@@ -6,6 +6,19 @@
 // 画面に置いていない画像で測った、画像の本来の大きさ（img → { width, height }）。同じ要素の本来の大きさは変わらない。
 const measured = new WeakMap();
 
+// WaveDrom の図の img の本来の大きさ（img → { width, height }。IMP-228, IMP-234。4.137.0）。rememberDiagramImage が控える。
+const diagrams = new WeakMap();
+
+// rememberDiagramImage は WaveDrom の図の img の本来の大きさを、**width / height の属性**（wave.js ができた図の大きさを
+// 書く）から読んで控える（IMP-228。media.js の onDiagramSettled が描けた図ごとに呼ぶ）。**naturalWidth を使わない**——
+// L1 の WebKitGTK は、縮めて出した SVG の画像の naturalWidth に表示中の幅を返す（2.52.6）。**要素ごとに控える**のは、
+// 拡大画面へ移した後（器の外）や PNG 保存の枚からも、同じ値を引くためである。
+export function rememberDiagramImage(img) {
+  const width = parseFloat(img.getAttribute("width") || "");
+  const height = parseFloat(img.getAttribute("height") || "");
+  if (width > 0 && height > 0) diagrams.set(img, { width, height });
+}
+
 // measureImage は画像の本来の大きさを、**画面に置いていない画像で測って**控える（IMP-228。BUG-070）。読み込みに成功した
 // 画像を包むときに 1 度だけ呼ぶ。
 //
@@ -45,6 +58,9 @@ export function measureImage(img, onLate) {
 // `max-width`、PlantUML は数値を出す）。**getBBox を使わない**——描画の内容の外接矩形であり、図の大きさではない。
 export function naturalSize(target) {
   if (target instanceof HTMLImageElement) {
+    // WaveDrom の図は画像ではなく図（IMP-228）。width / height の属性から控えた値
+    const diagram = diagrams.get(target);
+    if (diagram) return diagram;
     const outer = target.closest(".media-image");
     const fluid = outer !== null && outer.classList.contains("is-fluid");
     if (target.naturalWidth > 0 && !fluid) return measured.get(target) ?? { width: target.naturalWidth, height: target.naturalHeight };

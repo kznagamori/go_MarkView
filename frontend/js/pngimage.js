@@ -12,9 +12,10 @@
 // **大きさの上限はここで確かめない**——呼び出し側（IMP-254）が開くときと選ぶたびに確かめ、Go が保存の前にもう一度
 // 確かめる（IMP-185, IMP-197）。**上限の数を JavaScript に書き写さない。** 作った文字列は保持しない。
 
-import { renderMermaidImage, renderPlantUMLImage } from "./lazy.js";
+import { renderMermaidImage, renderPlantUMLImage, renderWaveDromImage } from "./lazy.js";
 import { naturalSize } from "./media.js";
 import { state } from "./state.js";
+import { themeCanvasColor } from "./util.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
@@ -28,11 +29,16 @@ export function pngSize(svg, scale) {
 
 // makePng は図の svg から PNG の base64（data: の接頭辞なし）を作る（IMP-255 の手順 1〜6）。作れなければ例外を投げる。
 //
-// options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml', source }。source は鍵の合う
-// ブロックの原文（ownSource。色を変えて描き直すときだけ使う）。
+// options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml' | 'wavedrom', source }。source は
+// 鍵の合うブロックの原文（ownSource。色を変えて描き直すときと、WaveDrom の図で使う）。
+//
+// **WaveDrom の図**（4.131.0）では svg に表示中の img を受け、**色が表示中のテーマと同じでも、いつも source から SVG を作り
+// 直す**（画面には img しか無い。1 枚 3〜24 ミリ秒。IMP-234）。Transparent では矢印の上の文字の下敷きも塗らない。
 export async function makePng(svg, options) {
   // 1. 使う SVG: 色が表示中のテーマと同じなら画面の図（描き直さない）。違えば保存の色で描き直す（本文には入れない）
-  const used = options.colors === state.theme ? svg : await redraw(options);
+  let used = svg;
+  if (options.kind === "wavedrom") used = await redrawWaveDrom(options);
+  else if (options.colors !== state.theme) used = await redraw(options);
 
   // 2. 複製して（表示中の図を変えない）、本来の大きさ × 倍率を width / height に書く（ベクタのまま目的の大きさで描かせる）
   const size = pngSize(used, options.scale);
@@ -67,7 +73,7 @@ export async function makePng(svg, options) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("The canvas is not available.");
     if (!options.transparent) {
-      context.fillStyle = canvasColor(options.colors);
+      context.fillStyle = themeCanvasColor(options.colors);
       context.fillRect(0, 0, size.width, size.height);
     }
     context.drawImage(img, 0, 0, size.width, size.height);
@@ -110,16 +116,12 @@ async function redraw(options) {
   return svg;
 }
 
-// canvasColor は選んだ色のテーマの --canvas-default を返す（DSP-010）。**#app の外**に置いた見本の要素（hidden）で
-// 読む——#app の中に置くと、#app の data-theme を継承して選んだ色と違う値になりうる（DSP-011）。
-function canvasColor(colors) {
-  const sample = document.createElement("div");
-  sample.hidden = true;
-  sample.dataset.theme = colors === "dark" ? "dark" : "light";
-  document.body.appendChild(sample);
-  try {
-    return getComputedStyle(sample).getPropertyValue("--canvas-default").trim() || "transparent";
-  } finally {
-    sample.remove();
-  }
+// redrawWaveDrom は WaveDrom の図の SVG を保存の色で作り直し、svg の要素を返す（IMP-255, IMP-234。4.131.0）。文字列は
+// DOMParser の image/svg+xml で読む（画面の DOM には入れない。MD-089）。大きさは width / height の属性（naturalSize）。
+async function redrawWaveDrom(options) {
+  const text = await renderWaveDromImage(options.source || "", options.colors, { transparent: options.transparent });
+  const parsed = new DOMParser().parseFromString(text, "image/svg+xml");
+  const svg = parsed.documentElement;
+  if (parsed.querySelector("parsererror") || !svg || svg.localName !== "svg") throw new Error("WaveDrom did not return an SVG.");
+  return svg;
 }

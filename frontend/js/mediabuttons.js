@@ -8,12 +8,22 @@ import { isOwnRef } from "./refs.js";
 import { S } from "./strings.js";
 import { $, icon } from "./util.js";
 
-// 図の種類（IMP-231, IMP-233）。鍵の合うブロックだけを数える
-const DIAGRAMS = ["mermaid", "plantuml"];
+// 図の種類（IMP-231, IMP-233, IMP-234）と、描いた器の直下の図の要素。鍵の合うブロックだけを数える。
+// **WaveDrom の図は img だが、画像ではなく図として扱う**（IMP-228。4.131.0）
+const DIAGRAMS = { mermaid: "svg", plantuml: "svg", wavedrom: "img" };
 
 // diagramKindOf は鍵の合う図のブロックの種類を返す。合わなければ null（IMP-260）。
 export function diagramKindOf(block) {
-  return DIAGRAMS.find((kind) => isOwnRef(block, kind)) || null;
+  return Object.keys(DIAGRAMS).find((kind) => isOwnRef(block, kind)) || null;
+}
+
+// diagramTarget は描き終えた図のブロックの、図の要素を返す。無ければ null（描いている間・描けなかった図。IMP-228）。
+// Mermaid と PlantUML は器（.mermaid-rendered / .plantuml-rendered）の直下の svg、WaveDrom は .wavedrom-rendered の直下の
+// img（IMP-234）。**図を「.code-block の中の svg」と決め打ちしない**——拡大画面への受け渡し・PNG 保存・縮小表示中の
+// 判定・本来の大きさは、この 1 つで図の要素を選ぶ（4.131.0）。
+export function diagramTarget(block) {
+  const kind = block ? diagramKindOf(block) : null;
+  return kind ? block.querySelector(`:scope > .${kind}-rendered > ${DIAGRAMS[kind]}`) : null;
 }
 
 // diagramNumberOf は図のブロックの番号を返す（FR-120 の「同じ対象」）。
@@ -27,7 +37,7 @@ export function diagramNumberOf(block, kind) {
   return blocks.indexOf(block);
 }
 
-// diagramKeyOf は図のブロックのボタンの器の鍵（IMP-228 の `mermaid:<n>` / `plantuml:<n>`）を返す。図でなければ null。
+// diagramKeyOf は図のブロックのボタンの器の鍵（IMP-228 の `mermaid:<n>` / `plantuml:<n>` / `wavedrom:<n>`）を返す。図でなければ null。
 // コードブロックの編集のボタン（IMP-264）が、描き終える前の図に器を先に作るときにも同じ鍵を使う。
 export function diagramKeyOf(block) {
   const kind = diagramKindOf(block);

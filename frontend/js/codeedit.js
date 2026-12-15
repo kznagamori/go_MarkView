@@ -1,6 +1,6 @@
 // codeedit.js — コードブロックと図の編集欄（FR-145, UI-053, UI-055, IMP-264, DSP-124, DSP-128, DSP-321）。
 //
-// 編集モードの間、鍵の合うコードブロックと図（Mermaid・PlantUML。図のファイルを含む）に編集のボタンを置き、
+// 編集モードの間、鍵の合うコードブロックと図（Mermaid・PlantUML・WaveDrom。図のファイルを含む）に編集のボタンを置き、
 // ボタンかダブルクリックで、ブロックの中に複数行の編集欄を開く。**開いている間の扱い（拒む・保留・確定の待ち・
 // 開き直し）は blockedit.js が持つ**（IMP-264）。
 //
@@ -18,8 +18,8 @@ import { state } from "./state.js";
 import { S } from "./strings.js";
 import { $, icon, isTabKey, replaceInInput } from "./util.js";
 
-// 編集できるブロックの種類（IMP-120 の目印）
-const KINDS = ["code", "mermaid", "plantuml"];
+// 編集できるブロックの種類（IMP-120 の目印。wavedrom は 4.131.0）
+const KINDS = ["code", "mermaid", "plantuml", "wavedrom"];
 
 // 右上のボタンと、開いている編集欄。ここでのダブルクリックでは編集を始めない（FR-145）
 const IGNORE_DOUBLE_CLICK = ".copy-btn, .media-actions, .code-editor-box";
@@ -335,10 +335,12 @@ function removePending(current) {
 // 検索を開いていれば、戻した中身を探し直す（IMP-241。4.76.0。中に残る古い <mark> は syncHits が解く）。
 function showOriginal(current) {
   for (const child of current.hiddenNodes) if (child.isConnected) child.hidden = false;
-  // 編集欄を開いた後に描き終えた図・描けずに戻した原文と理由の行（lazy.js / puml.js が hidden を引き継ぐ）も見せる。
+  // 編集欄を開いた後に描き終えた図・描けずに戻した原文と理由の行（lazy.js / puml.js / wave.js が hidden を引き継ぐ）も見せる。
   // **描いている印の付いた PlantUML の器は見せない**（IMP-264, IMP-233。4.109.0）——描き終えれば原文の hidden を
   // 引き継いで入れ替わる。見せると描きかけの器が原文の下に出て、描けない図では処理系の英文が猶予の間出る
-  const shown = ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, :scope > .mermaid-error";
+  const shown =
+    ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, " +
+    ":scope > .mermaid-error, :scope > .wavedrom-rendered, :scope > .wavedrom-source, :scope > .wavedrom-error";
   for (const child of current.block.querySelectorAll(shown)) child.hidden = false;
   current.hiddenNodes = [];
   syncHits(current.block);
