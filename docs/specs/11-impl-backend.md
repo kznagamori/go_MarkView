@@ -933,6 +933,7 @@ type mathExtension struct{}
 - コードブロック・インラインコードの内部は対象外とする。goldmark のインラインパーサはコードスパンを先に処理するため、優先度を適切に設定すれば自然に満たされる。
 - 数式ノードを 1 つ以上出力した場合、`Result.NeedsKaTeX = true` とする。
 - **数式のブロックへ差し替えるとき、元のノードの位置と中身の行を写す**（4.116.0。IMP-111）。行番号の目印（IMP-129）は `div.math-block` に付け、値は**中身の 1 行目**とする（FR-028。` ```math ` は囲いの次の行、`$$` だけの行で始まるものはその次の行、`$$x$$` の 1 行のものはその行）。
+- **` ```math ` のブロック数式には `data-fence="1"` を付ける**（`<div class="math-block" data-fence="1">`。`$$` のものには付けない。4.146.0。利用者の判断）。GitHub は `$$…$$` を段落の中に置いて下に 16px の余白を取り、` ```math ` は段落に包まず余白を取らない（2026-12-16 に公開のページで確かめた）。**`GitHub view`（DSP-024）がこの違いに合わせるための印**であり、既定の表示は見分けない（DSP-271）。見た目の余白にしか効かず、生 HTML で書かれても害が無いため、鍵（IMP-120）は付けない。`$$` と同じ規則でクラスにしないのは、描画スモークがブロック数式を `class="math-block"` の文字列で数えるためである（UT-819 のケース 14）。
 
 ### IMP-114: シンタックスハイライト **MUST**
 
@@ -1036,7 +1037,7 @@ func Policy() *bluemonday.Policy
   - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）
   - chroma のクラス（`chroma` とトークンクラス。下記）。**行を包む `line` / `cl` も chroma のクラスとして通る**（`chroma.StandardTypes` の `Line` / `CodeLine`）。言語の無いコードブロックと図の原文を包むのにも同じ語を使う（IMP-115。4.116.0）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
 - **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
 - **表の属性**（MD-072 の表。4.131.0）。値はどれも正規表現で縛る。
 

@@ -341,18 +341,18 @@ MD-020, MD-022〜MD-026 を実装する（見出しのアンカーの生成規�
 | --- | --- |
 | 段落 | 下マージン 16px |
 | リスト | 左パディング 2em、項目間 4px（`0.25em`）、**入れ子のリストは上下マージン 0**（GitHub と同じ。段が深いほど間延びさせない）。項目の中に段落が立つ書き方（項目の間に空行がある）では、段落の上に 16px。**4.105.0 で実物に合わせた**（それまでは「入れ子は 16px の上下マージン」としていた） |
-| タスクリスト | **編集モードでない間**、チェックボックスは読み取り専用（MD-022）。`cursor: default`、`pointer-events: none`。**編集モードの間の、目印の合うチェックボックス（`.is-editable`）だけは DSP-126 に従う。** 生 HTML のチェックボックスは、編集モードの間もこの行のまま。**寸法はエンジンの既定に従い、環境間の差を許容する**（NFR-061。2px 以内）。**行頭の記号と番号は出さない**——`li:has(> input[type="checkbox"])` と `li:has(> p:first-of-type > input[type="checkbox"]:first-child)` の両方に `list-style-type: none`（後の 1 つは、項目の間を空行で分けたとき。チェックボックスが項目の中の段落に入る。4.130.0。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)）。**左の位置は、文字の大きさと行の高さを本文から継いで（`font-size: inherit; line-height: inherit`）から `margin: 0 0.2em 0.25em -1.4em`**（100 % で −22.4px。手本の `input { font: inherit }` を見落とし、ブラウザの既定の 13.33px で計算した −18.7px になっていた。同）。**編集モードでない間の塗りは灰色——`accent-color: var(--fg-subtle)`**（MD-022。4.130.0。利用者の判断。[BUG-046](../bugs/2026-12-13-bug-046-task-checkbox-disabled-color.md)）。**選ぶのは `:not(.is-editable)` とし、`:disabled` では選ばない**（4.142.0）——生 HTML のチェックボックスは、書き手が `disabled` を書かなければ押せない見た目のまま青く残る。Chromium は押せない部品に `accent-color` を使わず決まった灰色（Light `#d1d1d1`・Dark `#757575`）で塗り、WebKitGTK は指定した色を半透明で塗るため、灰色のトークンを指定する。**濃さと、トークンが持つわずかな青みの差は許す**（NFR-061）。**編集モードの間の塗りの色は `accent-color: var(--accent-emphasis)` で明示する**（DSP-011, DSP-126, NFR-061。4.70.0。[BUG-018](../bugs/2026-09-21-bug-018-task-checkbox-accent-color.md)）——**色を既定に委ねると OS のテーマのアクセント色になり**、WebKitGTK では Ubuntu の既定でオレンジになる。**寸法の差と違い、テーマを変えるたびに本文の見た目が変わる** |
+| タスクリスト | **編集モードでない間**、チェックボックスは読み取り専用（MD-022）。`cursor: default`、`pointer-events: none`。**編集モードの間の、目印の合うチェックボックス（`.is-editable`）だけは DSP-126 に従う。** 生 HTML のチェックボックスは、編集モードの間もこの行のまま。**寸法はエンジンの既定に従い、環境間の差を許容する**（NFR-061。2px 以内）。**書体は本文と同じ**（`font-family: inherit`。GitHub と同じ。見た目には出ない。4.149.0。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)）。**行頭の記号と番号は出さない**——`li:has(> input[type="checkbox"])` と `li:has(> p:first-of-type > input[type="checkbox"]:first-child)` の両方に `list-style-type: none`（後の 1 つは、項目の間を空行で分けたとき。チェックボックスが項目の中の段落に入る。4.130.0。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)）。**左の位置は、文字の大きさと行の高さを本文から継いで（`font-size: inherit; line-height: inherit`）から `margin: 0 0.2em 0.25em -1.4em`**（100 % で −22.4px。手本の `input { font: inherit }` を見落とし、ブラウザの既定の 13.33px で計算した −18.7px になっていた。同）。**編集モードでない間の塗りは灰色——`accent-color: var(--fg-subtle)`**（MD-022。4.130.0。利用者の判断。[BUG-046](../bugs/2026-12-13-bug-046-task-checkbox-disabled-color.md)）。**選ぶのは `:not(.is-editable)` とし、`:disabled` では選ばない**（4.142.0）——生 HTML のチェックボックスは、書き手が `disabled` を書かなければ押せない見た目のまま青く残る。Chromium は押せない部品に `accent-color` を使わず決まった灰色（Light `#d1d1d1`・Dark `#757575`）で塗り、WebKitGTK は指定した色を半透明で塗るため、灰色のトークンを指定する。**濃さと、トークンが持つわずかな青みの差は許す**（NFR-061）。**編集モードの間の塗りの色は `accent-color: var(--accent-emphasis)` で明示する**（DSP-011, DSP-126, NFR-061。4.70.0。[BUG-018](../bugs/2026-09-21-bug-018-task-checkbox-accent-color.md)）——**色を既定に委ねると OS のテーマのアクセント色になり**、WebKitGTK では Ubuntu の既定でオレンジになる。**寸法の差と違い、テーマを変えるたびに本文の見た目が変わる** |
 | 引用 | 左に 4px の `--border-default`、左パディング 16px、文字 `--fg-muted`。**本文と同じ左端から始める**（ブラウザ既定の左右マージン 40px を打ち消す） |
 | 水平線 | **高さ 1px**（`--border-default`。**倍率に追随しない**）、上下マージン 24px。**脚注の区切りも同じ 1px**。4.71.0 までは 0.25em（4px）の帯で、脚注の区切りだけを 1px にしていた——**GitHub が 1px に変えたため追随した**（MD-002。[BUG-022](../bugs/2026-10-04-bug-022-github-hr-thickness.md)） |
 | インラインコード | 背景 `--neutral-muted`、角丸 6px、パディング 0.2em 0.4em、サイズ 85 % |
-| リンク | 色 `--accent-fg`、**常に下線**（`text-underline-offset: 0.2em`）。色だけで区別しない |
+| リンク | 色 `--accent-fg`、**常に下線**。色だけで区別しない。**下線の位置は本文の 1 文字の 0.2 倍で、文字の大きさに関わらず同じ**（`--md-em` の 0.2 倍。GitHub の `0.2rem`。脚注の参照と一覧の 12px の文字でも 3.2px。4.149.0。それまでは `0.2em`。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
 | 脚注 | 文書末尾に区切り線を挟んで一覧表示、12px。参照は `[1]` の形（括弧は CSS で付ける）、戻りリンクは `↩` |
 | 文字色（FR-147。4.75.0） | `span.md-color-<名前>`（IMP-116 がサニタイズの後に付ける）の文字を `var(--md-color-<名前>)` で描く（DSP-010。**Light と Dark で値が違う**）。取り消し線の線は、**線を引く要素（`del`）の文字色**で描く（`text-decoration-color` を指定しない）。色の `span` が `del` の外側にあれば（`<span style="color: …"><del>…</del></span>`。FR-146 の入れ子）線も文字色になり、内側にあれば（`del` の中身の一部に色を付けたとき）線は `del` の色のまま、文字だけが色になる（4.81.0 で書き分けた） |
 | **先頭と末尾の余白**（4.116.0） | `.markdown-body > :first-child` と `blockquote > :first-child`（上のマージンを 0 にする。`markdown.css`。末尾の `:last-child` も同じ形）は、**隠した Front Matter の器（`.front-matter[hidden]`。DSP-131）と行の目印（`span.line-mark`。IMP-129）を数えない**——数えると、既定の「非表示」でも先頭の見出しの上に 24px の隙間ができる（FR-029 の「`v1.2.0-rc.4` までと同じ」に反する）。先頭の選択子は「数えないもの以外で最初の要素」——`:not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *)` とする（`blockquote` の中は `.line-mark` だけを数えない。Claude の案。W1・WebKitGTK 2.52 とも使える）。**末尾の `:last-child`（下のマージンを 0 にする）も行の目印を数えない**（4.117.0。4.116.0 は「目印は末尾に来ない」として変えていなかったが、**後ろの生 HTML がサニタイズで丸ごと落ちると目印だけが残る**——文書の末尾の HTML コメント（`<!-- … -->`）は消える（bluemonday は既定でコメントを落とす）ため、`span.line-mark` が `.markdown-body` の最後の子になり、最後の段落の下に 16px の余白が残っていた。IMP-129）。末尾の選択子は「`.line-mark` 以外で最後の要素」——`:nth-last-child(1 of :not(.line-mark))` とする（`.markdown-body >` と `blockquote >` と、Alert の器の `.markdown-alert >`（DSP-260）の 3 つ。**4.125.0 で `:not(.line-mark):not(:has(~ :not(.line-mark)))` から改めた**（利用者の判断。意味は同じで、末尾に目印がいくつ続いても飛ばす）——`:has()` に後ろの兄弟を探させる形は、1 MB の文書の表示を 0.4〜0.9 秒遅くした（W1 の Edge 158 のヘッドレスで、P41 の 2.53〜2.82 秒が、末尾の選択子だけを替えた写しで 2.94〜3.76 秒。`:nth-last-child(1 of …)` に替えると 2.53〜2.97 秒。P42 の M1。NFR-011）。隣だけを見る `:has(+ …)` も速いが、末尾に目印が 3 つ以上続く（空行で分けた HTML コメントが 3 つ以上）と効かない。`of S` は Chromium 111 と WebKit（Safari 9 と同じ世代）から使える。W1 では効くことを確かめた（90.6.4 の M12）。L1 は `v1.2.0-rc.5` の E2E-412 で見る。90.6.5。Claude の案）。Front Matter の器は先頭にしか無いので数えなくてよい |
 | **生 HTML の `pre`**（4.130.0。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)） | `.code-block` に包まれていない `pre` も、コードブロック（DSP-250）と同じ地・角丸・パディング・書体・大きさ・行の高さ・文字の色・溢れたら横スクロール。**Front Matter の原文（DSP-131）は自分の体裁を持つので除く**（`.markdown-body > pre` と `.markdown-body :not(.code-block) > pre:not(.front-matter-source pre)`）。コピーのボタンは置かない（`.code-block` ではない） |
 | **定義リスト**（生 HTML の `dl`。4.130.0。同） | `dt` は上マージン 16px・斜体・太さ 600、`dd` は左右のパディング 16px・下マージン 16px |
 | **上付き・下付き**（`sup` / `sub`。4.130.0。同） | 75 %、行の高さ 0（**行の間を広げない**）、`position: relative; vertical-align: baseline`。`sup` は上へ 0.5em、`sub` は下へ 0.25em |
-| **コードのタブの幅**（4.130.0。同） | `pre` に `tab-size: 4`（DSP-250, MD-032） |
+| **コードのタブの幅**（4.130.0。同） | `pre` と**行内の `code`** に `tab-size: 4`（DSP-250, MD-032。行内の `code` は 4.149.0。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
 | 生 HTML のインライン要素（MD-072） | `mark` は背景 `--attention-subtle`・文字 `--fg-default`（**ブラウザ既定の純黄色を使わない**）。`del` / `s` / `strike` は取り消し線（ブラウザ既定と同じ。`strike` は 4.74.0 で許可した）。`small` は 90 %。**`samp` は等幅・85 %**（4.130.0。BUG-069）。`abbr[title]` は点線の下線。`kbd` は等幅 11px 相当、地 `--canvas-subtle`、枠と内側の影 `--border-muted`、角丸 6px |
 | 生 HTML の `align`（MD-072。4.105.0） | `p`・`div`・`h1`〜`h6`・`img`・`table`・`th`・`td` と、`tr`・`thead`・`tbody`・`tfoot`（後の 4 つは 4.131.0）の `left` / `center` / `right`（値は IMP-116 が限って通す）。**見た目は HTML の既定の描き方に任せ、CSS で寄せ方を与えない**——ブロックの要素は中身の寄せ（`text-align`）、`table` は表そのものの寄せ（`markdown.css` は表の左右の余白を指定しないため、既定どおり寄る）、`img` の `left` / `right` は回り込みとして描く。**ただし読み込めた `img` は器（`span.media-image` > `span.media-frame` > `img`。DSP-124, IMP-228）に包まれ、`img` の回り込みが器の中に閉じるため、`img` の `align`（`left` / `right`）は包む器（`.media-image`）が回り込みを受け持つ**（器に `align` を写す。IMP-228）。`center` は HTML の既定どおりとし、`img` 単体では寄らず、親の `<p align="center">` などで寄る。**Chromium（W1）と WebKitGTK（L1）は HTML 標準の同じ規則で描き、差が出ても配置が左・中央・右のどれかであることは変わらない**ため、エンジンに委ねてよい種類とする（NFR-061）。**E2E-236 の確認内容 14 で W1 / L1 とも見る**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)） |
 
@@ -748,8 +748,8 @@ MD-032 を実装する。
 | 背景 | `--canvas-subtle` |
 | 角丸 | 6px |
 | パディング | 16px |
-| 上下マージン | 16px |
-| フォント | コード用スタック、85 %、行高 1.45 |
+| 上下マージン | **上 0・下 16px**（GitHub の `.highlight`。4.149.0 までは上下 16px で、リストの項目の先頭のコードブロックの上に隙間ができた。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
+| フォント | コード用スタック（**`pre` そのものにも当てる**。4.149.0）、85 %、行高 1.45 |
 | 文字の色（4.130.0） | `--fg-default`（ハイライトの色は DSP-013）。**引用（DSP-121 の `--fg-muted`）の中でも本文の色にする**（GitHub と同じ。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)） |
 | タブの幅（4.130.0） | `tab-size: 4`（GitHub と同じ。MD-032。それまではブラウザの既定の 8。同） |
 | 溢れた場合 | `overflow-x: auto`。折り返さない（MD-032） |
@@ -801,7 +801,7 @@ MD-040 を実装する。
 | --- | --- |
 | 左ボーダー | 4px（種別色） |
 | パディング | 8px 16px |
-| 上下マージン | 16px |
+| 上下マージン | **上 0・下 16px**（GitHub と同じ。4.149.0 までは上下 16px。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
 | 角丸 | 6px（左端の角は角丸にしない） |
 | 背景 | なし（`--canvas-default` のまま） |
 | ラベル | 種別色、太字、**本文と同じ 16px**、アイコン 16px を 8px の間隔で先頭に置く |
@@ -845,7 +845,7 @@ MD-060 を実装する。
 | 項目 | 値 |
 | --- | --- |
 | インライン数式 | 本文と同じ行に配置。前後に余白を入れない |
-| ブロック数式 | 中央寄せ、上下マージン 16px、横に溢れる場合はその要素内で横スクロール |
+| ブロック数式 | 中央寄せ、上下マージン 16px、横に溢れる場合はその要素内で横スクロール。**` ```math ` のもの（`data-fence`。IMP-113）も同じ**（見分けて余白を変えるのは `GitHub view` だけ。DSP-024。4.146.0） |
 | 文字色 | `--fg-default`（KaTeX の既定色を上書きし、テーマに追従させる） |
 | 描画失敗時 | 元のソースを `--danger-fg` の等幅テキストで表示（MD-060）。**エラーの内容は本文に出さない**（KaTeX が付ける `title` は残るが、要求にしない。MD-060。4.81.0） |
 
