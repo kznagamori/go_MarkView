@@ -8,16 +8,24 @@ description: docs/markdown.md に対応する実物の見本。この Front Matt
 [対応する Markdown 記法](./markdown.md) が「どう扱うか」を説明するのに対して、
 この文書は「**こう書くと、こう出る**」を実物で並べたものです。
 
-**MarkView でこのファイルを開いて確かめてください。** GitHub 上でも同じように表示されます。
-違って見える箇所があれば、それは MarkView の不具合です。
-**ただし [PlantUML 図](#plantuml-図) と、[生 HTML](#生-html) の文字色だけは例外です。** GitHub は PlantUML を描画せず、
-`style` で付けた文字色を取り除きます。
-また、表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンは
-MarkView の機能であり、GitHub の表示とは違います（[使い方](./usage.md#図と画像を大きく見る)）。
+**MarkView でこのファイルを開いて確かめてください。** GitHub と同じ見た目かどうかは、
+**`GitHub view`**（ツールバーの本のボタンか `Ctrl+Shift+G`。[使い方](./usage.md#github-と同じ見た目で見る)）を入れて、
+GitHub 上の表示と見比べてください。違って見える箇所があれば、それは MarkView の不具合です。
+**ただし、次のものは `GitHub view` でも GitHub と違います**（ほかは [GitHub の表示との違い](./markdown.md#github-の表示との違い)）。
+
+- **[PlantUML 図](#plantuml-図) と [WaveDrom 図](#wavedrom-図)**: GitHub は描画せず、コードブロックのまま表示します。
+  MarkView は図にします（`GitHub view` の間は、GitHub と同じくコードのまま出します）。
+- **[生 HTML](#生-html) の文字色**: GitHub は `style` で付けた文字色を取り除きます。MarkView は色を付けます
+  （`GitHub view` の間は付けません）。
+- 表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンは
+  MarkView の機能であり、GitHub の表示とは違います（[使い方](./usage.md#図と画像を大きく見る)）。
+
+`GitHub view` を切った既定の表示は、GitHub の見た目をもとに、見づらい所だけを変えています
+（行の高さ・日本語の書体・Mermaid の図の見た目など。[既定の表示が GitHub と違う点](./markdown.md#既定の表示が-github-と違う点)）。
 
 > [!NOTE]
-> この文書の 1 行目には Front Matter があります。MarkView では**本文に出ません**
-> （[Front Matter](#front-matter)）。GitHub では表として表示されるため、そこだけ見え方が違います。
+> この文書の 1 行目には Front Matter があります。MarkView では、既定では**本文に出ません**
+> （[Front Matter](#front-matter)）。GitHub では表として表示されます（`GitHub view` の間は、MarkView も表で出します）。
 
 - [見出しとアンカー](#見出しとアンカー)
 - [リストとタスクリスト](#リストとタスクリスト)
@@ -30,6 +38,7 @@ MarkView の機能であり、GitHub の表示とは違います（[使い方](.
 - [数式](#数式)
 - [Mermaid 図](#mermaid-図)
 - [PlantUML 図](#plantuml-図)
+- [WaveDrom 図](#wavedrom-図)
 - [リンクと画像](#リンクと画像)
 - [生 HTML](#生-html)
 - [Front Matter](#front-matter)
@@ -493,6 +502,61 @@ Alice -> Bob : hi
 
 → [対応する Markdown 記法](./markdown.md#plantuml-図)
 
+## WaveDrom 図
+
+> [!IMPORTANT]
+> **この節も GitHub と見え方が違います。** GitHub は WaveDrom を描画せず、
+> コードブロックのまま表示します。**MarkView で図が出て、GitHub で出ないのは正常です。**
+
+信号の波形を、JSON に似た書き方（WaveJSON）で書きます。こう書くと
+
+````markdown
+```wavedrom
+{ signal: [
+  { name: "clk",   wave: "p......" },
+  { name: "data",  wave: "x.345x.", data: ["D0", "D1", "D2"] },
+  { name: "valid", wave: "0.1..0." }
+] }
+```
+````
+
+こう出ます
+
+```wavedrom
+{ signal: [
+  { name: "clk",   wave: "p......" },
+  { name: "data",  wave: "x.345x.", data: ["D0", "D1", "D2"] },
+  { name: "valid", wave: "0.1..0." }
+] }
+```
+
+ビットの配置（`reg`）と論理回路（`assign`）も描けます。
+
+```wavedrom
+{ reg: [
+  { bits: 7, name: "opcode" },
+  { bits: 5, name: "rd" },
+  { bits: 4, name: "func" }
+] }
+```
+
+```wavedrom
+{ assign: [
+  ["out", ["|", ["&", "a", "b"], "c"]]
+] }
+```
+
+**式や関数で書いた原文は描けません。** 原文をプログラムとして実行しないためです。図にはならず、理由と元のソースが出ます。
+
+```wavedrom
+{ signal: [ { name: "clk", wave: "p" + "....." } ] }
+```
+
+**図はテーマに追従します。** `Ctrl+Shift+T` で切り替えて確かめてください。
+コピーボタンを押すと、描画された図ではなく**元の WaveJSON**がコピーされます。
+
+→ [対応する Markdown 記法](./markdown.md#wavedrom-図)
+
 ## リンクと画像
 
 こう書くと
@@ -556,6 +620,26 @@ H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHu
 
 <del>del</del>・<s>s</s>・<strike>strike</strike> のタグで取り消し線になります。
 
+表は、セルの結合（`colspan` / `rowspan`）・寄せ（`align` / `valign`）・幅（`width`）を、GitHub と同じ範囲で書けます。こう書くと
+
+```markdown
+<table>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+<tr><td>りんご</td><td align="right">10</td><td align="right">20</td></tr>
+<tr><td>みかん</td><td colspan="2" align="center">集計中</td></tr>
+</table>
+```
+
+こう出ます
+
+<table>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+<tr><td>りんご</td><td align="right">10</td><td align="right">20</td></tr>
+<tr><td>みかん</td><td colspan="2" align="center">集計中</td></tr>
+</table>
+
 文字色は、`span` の `color` に決まった 7 色の値を書いたものだけが付きます。こう書くと
 
 ```markdown
@@ -589,7 +673,9 @@ description: docs/markdown.md に対応する実物の見本
 # 記法の見本
 ```
 
-**本文には何も出ません。** この文書の 1 行目がまさにそれです。
+**既定では、本文には何も出ません。** この文書の 1 行目がまさにそれです。
+ツールバーの Front Matter のボタン（`Ctrl+Shift+F`）を押すと、表 → 原文 の順に見せ方が変わります。
+`GitHub view` の間は、GitHub と同じく表で出ます。
 `title` があってもウィンドウタイトルには使わず、タイトルは常にファイル名（`showcase.md`）です。
 
 → [対応する Markdown 記法](./markdown.md#front-matter)
