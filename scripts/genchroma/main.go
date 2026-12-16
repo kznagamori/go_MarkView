@@ -12,6 +12,8 @@
 // 実際 DSP-013 が挙げる 11 行は代表例であり、`kc`（true / nil）や
 // `si`（文字列内の式展開）のように、同じ系統でありながら表に無いクラスが
 // 実際の文書に現れる。系統ごとにまとめて色を与えるのが本スクリプトの役割。
+//
+// **GitHub view（FR-072）のための 2 組目の色も、同じファイルの後ろに生成する**（github.go。DSP-013, IMP-114。4.131.0）。
 package main
 
 import (
@@ -136,6 +138,9 @@ func run() error {
 	writeGroups(&b)
 	writeDiff(&b)
 	writeError(&b)
+	if err := writeGitHubView(&b); err != nil {
+		return err
+	}
 
 	return os.WriteFile(outPath, b.Bytes(), 0o644)
 }
@@ -154,6 +159,9 @@ func writeHeader(b *bytes.Buffer) {
 
   クラス名は chroma の型一覧から、色は DSP-013 の表から採っている。
   表に挙がっていない系統には色を与えず、本文の文字色のままにする。
+
+  末尾に GitHub view（FR-072）の組を置く。言語とクラスの組ごとの色で、#app[data-view="github"] の
+  Markdown の文書（.is-markdown）にだけ効く（DSP-013, IMP-114）。
 */
 
 `)
