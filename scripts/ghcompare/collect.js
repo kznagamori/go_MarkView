@@ -1,0 +1,216 @@
+// collect.js — ghcompare のページ側（BR-055, UT-831 の element の形。element.go）。**GitHub の本文と MarkView の本文の
+// 両方で同じものを動かし**、本文の要素を上から順に並べた JSON を返す。判定はしない（Go 側の pair / diff / classify）。
+//
+// ghcompare は、この本体の前に `const OPTIONS = { github, width };` を付けて評価する。github は GitHub のページか、
+// width は MarkView の側で合わせる本文の文字の並ぶ幅（GitHub の側で測った値。px）。
+//
+// **見た目に関わらない包みは出さず、中身だけを並べる**（GitHub の見出しの div.markdown-heading・表の
+// markdown-accessiblity-table・画像を元の画像へつなぐリンク、MarkView の画像の器など）。片方にだけある包みを並べると、
+// 要素ごとに「片方にだけある」が出て、本当の違いが埋もれる。
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(fn, ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    if (fn()) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+const gh = OPTIONS.github;
+const root = document.querySelector(gh ? "article.markdown-body" : "#markdown");
+if (!root) return JSON.stringify({ error: "本文が見つからない（" + location.href + "）" });
+
+// --- 描き終わるのを待つ ---
+if (gh) {
+  await until(() => [...root.querySelectorAll("math-renderer")].every((m) => m.querySelector("math")), 20000);
+} else {
+  await until(() => document.getElementById("app").dataset.view === "github" && root.classList.contains("is-markdown"), 20000);
+  if (OPTIONS.width) {
+    // 本文の文字の並ぶ幅を GitHub に合わせる（このページの中だけ。GitHub のページは本文の幅が 1012px より狭い）
+    const st = getComputedStyle(root);
+    const style = document.createElement("style");
+    style.textContent = `#viewer { --content-max-width: ${OPTIONS.width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight)}px !important; }`;
+    document.head.appendChild(style);
+  }
+  await until(() =>
+    [...root.querySelectorAll(".code-block[data-mermaid]")].every((b) => b.querySelector(".mermaid-rendered svg, .mermaid-error")) &&
+    [...root.querySelectorAll(".math-inline, .math-block")].every((m) => m.querySelector(".katex")), 30000);
+}
+await until(() => [...root.querySelectorAll("img")].every((img) => img.complete), 20000);
+await sleep(800);
+
+// --- 集める ---
+const PROPS = [
+  "font-family", "font-size", "font-weight", "font-style", "line-height", "color", "background-color",
+  "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left",
+  "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+  "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "border-top-left-radius",
+  "text-decoration-line", "text-decoration-style", "text-underline-offset", "list-style-type", "display", "white-space",
+  "vertical-align", "text-align", "box-shadow", "font-variant-numeric", "tab-size",
+];
+const WORD_PROPS = ["color", "font-weight", "font-style"];
+const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary figure figcaption " +
+  "a strong em b i u small samp var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
+// 比べないもの（図と数式の中身・アイコン・行の目印）。**MarkView の脚注の区切りの hr も**——GitHub は同じ線を脚注の器の
+// 上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べない
+const SKIP = "svg, button, script, style, template, iframe, .mermaid-rendered, section.js-render-needs-enrichment, " +
+  ".code-block[data-mermaid], math-renderer, .katex, .math-inline, .math-block, .line-mark" + (gh ? "" : ", .footnotes > hr");
+const INLINE_HTML = "del, s, strike, span";
+
+const rootRect = root.getBoundingClientRect();
+const rootStyle = getComputedStyle(root);
+const originX = rootRect.left + parseFloat(rootStyle.paddingLeft);
+const originY = rootRect.top;
+const contentWidth = rootRect.width - parseFloat(rootStyle.paddingLeft) - parseFloat(rootStyle.paddingRight);
+const round = (v) => Math.round(v * 10) / 10;
+const boxOf = (el) => {
+  const r = el.getBoundingClientRect();
+  return { x: round(r.left - originX), y: round(r.top - originY), width: round(r.width), height: round(r.height) };
+};
+const styleOf = (el, props) => {
+  const cs = getComputedStyle(el);
+  return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)]));
+};
+const squash = (text) => text.replace(/\s+/g, " ").trim().slice(0, 40);
+
+// part は部品の種類（element.go の part…）。部品でなければ ""。
+function partOf(el) {
+  if (gh) {
+    if (el.matches("a.anchor")) return "heading-anchor";
+    if (el.id === "footnote-label") return "footnote-label";
+    if (el.matches(".zeroclipboard-container, clipboard-copy")) return "copy-button";
+    if (el.matches("img") && el.complete && el.naturalWidth === 0) return "broken-image";
+    return "";
+  }
+  if (el.matches(".heading-anchor")) return "heading-anchor";
+  if (el.matches(".copy-btn")) return "copy-button";
+  if (el.matches(".media-actions")) return "diagram-button";
+  if (el.matches(".img-broken")) return "broken-image";
+  if (el.matches(".mermaid-error, .plantuml-error, .wavedrom-error")) return "diagram-error";
+  return "";
+}
+
+// codeBox は、コードブロックの箱になる要素なら、その中の見えている pre を返す。
+function codeBox(el) {
+  if (gh ? el.matches("div.highlight, div.snippet-clipboard-content") : el.matches(".code-block")) {
+    return [...el.querySelectorAll("pre")].find((pre) => !pre.closest("[hidden]") && pre.getClientRects().length > 0) || null;
+  }
+  return el.matches("pre") ? el : null;
+}
+
+// transparent は、出さずに中身だけを並べる包みか（GitHub の画像を元の画像へつなぐリンクと、display: contents の要素と、
+// GitHub が落として文字だけを残すタグ（MD-003 の 1 つ目の表。GitHub view では体裁を付けない。DSP-024））。
+function transparent(el) {
+  if (getComputedStyle(el).display === "contents") return true;
+  if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption")) return true;
+  return gh && el.matches('a[target="_blank"][rel~="noopener"]') && el.children.length === 1 && el.firstElementChild.matches("img") &&
+    el.textContent.trim() === "";
+}
+
+const hidden = (el) => el.hidden || getComputedStyle(el).display === "none" || getComputedStyle(el).visibility === "hidden" || el.getClientRects().length === 0;
+const isBlock = (el) => !/^inline/.test(getComputedStyle(el).display) && getComputedStyle(el).display !== "contents";
+
+// ownText は要素の文字の頭。中のブロックと、数式・部品・画像の文字は含めない（element.go の Text）。img そのものは代替テキスト。
+function ownText(el) {
+  if (el.matches("img")) return el.getAttribute("alt") || "";
+  let text = "";
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) text += node.data;
+    else if (node.nodeType === Node.ELEMENT_NODE && !node.matches("img") && !node.matches(SKIP) && !partOf(node) && !(isBlock(node) && !transparent(node))) text += ownText(node);
+  }
+  return text;
+}
+
+function attrsOf(el) {
+  const attrs = {};
+  for (const a of el.attributes) {
+    if (!/^(class|id|style|dir|role|tabindex|data-.*|aria-.*)$/.test(a.name)) attrs[a.name] = a.value;
+  }
+  const table = el.matches("td, th") ? el.closest("table") : null;
+  if (table && table.hasAttribute("cellpadding")) attrs.cellpadding = table.getAttribute("cellpadding");
+  return attrs;
+}
+
+const out = [];
+const emit = (el, ins, part, extra) =>
+  out.push(Object.assign({ tag: el.tagName.toLowerCase(), text: part ? "" : squash(ownText(el)), box: boxOf(el), style: part ? {} : styleOf(el, PROPS),
+    in: ins, attrs: attrsOf(el), part }, extra || {}));
+
+function code(boxEl, pre, ins) {
+  const inner = ins.concat(["code-block"]);
+  const plantuml = gh ? boxEl.matches(".highlight-source-wsd") : boxEl.matches(".code-block[data-plantuml], .code-block[data-puml-error]");
+  if (plantuml) inner.push("plantuml");
+
+  // 箱: 地の色と角丸は塗っている要素から、外側の余白は外側の要素から、ほかは pre から
+  const style = styleOf(pre, PROPS);
+  const paint = [pre, boxEl].find((e) => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") || pre;
+  Object.assign(style, styleOf(paint, ["background-color", "border-top-left-radius"]), styleOf(boxEl, ["margin-top", "margin-bottom"]));
+  out.push({ tag: "pre", text: squash(pre.textContent), box: boxOf(boxEl), style, in: inner, attrs: {}, part: "" });
+
+  // 単語: 文字の種類（空白・文字と数字・それ以外）の変わり目と空白で区切る。色などは最初の文字の親から
+  const kind = (ch) => (/\s/.test(ch) ? 0 : /[\p{L}\p{N}_]/u.test(ch) ? 1 : 2);
+  let current = null;
+  const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    for (const ch of node.data) {
+      const k = kind(ch);
+      if (k === 0) {
+        current = null;
+        continue;
+      }
+      if (current && current.k === k) {
+        current.word.text += ch;
+        continue;
+      }
+      current = { k, word: { tag: "#word", text: ch, box: { x: 0, y: 0, width: 0, height: 0 }, style: styleOf(node.parentElement, WORD_PROPS), in: inner, attrs: {}, part: "" } };
+      out.push(current.word);
+    }
+  }
+}
+
+function visit(parent, ins) {
+  for (const node of parent.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (parent === root && node.data.trim()) out.push({ tag: "#text", text: squash(node.data), box: { x: 0, y: 0, width: 0, height: 0 }, style: {}, in: ins, attrs: {}, part: "" });
+      continue;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const el = node;
+
+    const part = partOf(el);
+    if (part) {
+      if (part === "footnote-label" || !hidden(el)) emit(el, ins, part);
+      continue;
+    }
+    if (el.matches(SKIP)) continue;
+    // GitHub は $$…$$ の数式を段落で包む（MarkView は段落の外の div.math-block）。数式の中身は比べないので、数式だけの段落も比べない
+    if (gh && el.matches("p") && el.children.length === 1 && el.firstElementChild.matches("math-renderer.js-display-math") && el.textContent.trim() === el.firstElementChild.textContent.trim()) continue;
+    if (transparent(el)) {
+      visit(el, ins);
+      continue;
+    }
+    if (hidden(el)) continue;
+
+    const pre = codeBox(el);
+    if (pre) {
+      code(el, pre, ins);
+      continue;
+    }
+
+    const inner = ins.slice();
+    if (el.matches("table") && !inner.includes("table")) inner.push("table");
+    const frontMatter = gh ? el.matches("table") && !el.tHead && el.closest("markdown-accessiblity-table") === root.firstElementChild : el.matches(".front-matter-table");
+    if (frontMatter && !inner.includes("front-matter")) inner.push("front-matter");
+    if (el.matches(INLINE_HTML) && !inner.includes("inline-html")) inner.push("inline-html");
+
+    // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
+    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert")) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)));
+    visit(el, inner);
+  }
+}
+
+visit(root, []);
+return JSON.stringify({ contentWidth: round(contentWidth), elements: out });

@@ -82,6 +82,7 @@ var notCompared = []omission{
 	{row: "日本語の書体"}, // どちらも書体を指定しない。値は同じで、描く書体だけがブラウザで決まる
 	{row: "一部の数式", containers: []string{inMath}},
 	{row: "Mermaid のラベルに書いた HTML の扱い", containers: []string{inDiagram}},
+	{row: "Mermaid のシーケンス図の行の間隔", containers: []string{inDiagram}}, // 図の中身は比べない（4.147.0）
 	{row: "Mermaid の図の操作のボタンと、描けなかった図の表示", parts: []string{partDiagramButton}},
 	{row: "コードブロックの右上のコピーボタンの見た目", parts: []string{partCopyButton}},
 }
