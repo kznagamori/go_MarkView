@@ -192,7 +192,8 @@
      色だけで区別すると色覚に依存する（MD-001, MD-002）。
      offset は em にして表示倍率に追随させる（DSP-021）。 */
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  /* 下線の位置は、文字の大きさに関わらず本文の 1 文字の 0.2 倍（GitHub の 0.2rem。脚注の小さい文字でも同じ。DSP-121。BUG-076） */
+  text-underline-offset: calc(var(--md-em) * 0.2);
 }
 
 .markdown-body b,
@@ -254,6 +255,8 @@
      em で書く**——input は文字の大きさを継がず、ブラウザの既定（13.33px）が基準になる。継げば倍率にも追随する
      （DSP-021。手本の `input { font: inherit }` を見落とし、-18.7px になっていた。BUG-069）。 */
   font-size: inherit;
+  /* 書体も本文から継ぐ（手本の `font: inherit` の残り。見た目には出ない。DSP-121。BUG-076） */
+  font-family: inherit;
   line-height: inherit;
   margin: 0 0.2em 0.25em -1.4em;
   vertical-align: middle;
@@ -357,7 +360,13 @@
 }
 
 /* タブは 4 文字分（DSP-250, MD-032。GitHub と同じ。ブラウザの既定は 8）。編集欄（DSP-128）とも同じになる */
+/* pre そのものもコードの書体（既定はブラウザの monospace）。行内の code もタブは 4 文字（GitHub と同じ。DSP-121, DSP-250。BUG-076） */
 .markdown-body pre {
+  font-family: var(--font-mono);
+  tab-size: 4;
+}
+
+.markdown-body code {
   tab-size: 4;
 }
 

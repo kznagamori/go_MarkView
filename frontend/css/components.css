@@ -720,7 +720,8 @@
 
 .code-block {
   position: relative;
-  margin: var(--md-16) 0;
+  /* 上 0・下 16px（GitHub の .highlight。DSP-250。BUG-076——上下 16px だと、リストの項目の先頭で上に隙間ができた） */
+  margin: 0 0 var(--md-16);
 
   color: var(--fg-default); /* 引用（--fg-muted）の中でも本文の色にする（DSP-250。BUG-069） */
   background: var(--canvas-subtle);
@@ -801,7 +802,7 @@
 }
 
 .markdown-alert {
-  margin: var(--md-16) 0;
+  margin: 0 0 var(--md-16); /* 上 0・下 16px（GitHub と同じ。DSP-260。BUG-076） */
   padding: var(--md-8) var(--md-16);
 
   /* 左だけ角丸にしない。色の帯を途切れさせないため（DSP-260） */

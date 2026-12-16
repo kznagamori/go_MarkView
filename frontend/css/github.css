@@ -35,25 +35,8 @@
   --border-muted: rgba(61, 68, 77, 0.7);
 }
 
-/* --- コード（DSP-250）とタスクのチェックボックス・画像（4.148.0。比べる道具（BR-055）で見つけた） ---
-   pre そのものもコードの書体（既定はブラウザの monospace）。コードブロックの上の余白は 0（GitHub の .highlight は下だけ）。
-   行内のコードのタブは 4 文字。チェックボックスは本文の書体を継ぐ。画像に地を敷かない（既定の表示は敷く。DSP-123） */
-#app[data-view="github"] .markdown-body.is-markdown pre {
-  font-family: var(--font-mono);
-}
-
-#app[data-view="github"] .markdown-body.is-markdown .code-block {
-  margin-top: 0;
-}
-
-#app[data-view="github"] .markdown-body.is-markdown code {
-  tab-size: 4;
-}
-
-#app[data-view="github"] .markdown-body.is-markdown input {
-  font-family: inherit;
-}
-
+/* --- 画像の地（DSP-123。4.148.0。比べる道具（BR-055）で見つけた） ---
+   GitHub は画像に地を敷かない（既定の表示は、透過 PNG が Dark で見えなくならないように敷く。MD-003 の 1 つ目の表） */
 #app[data-view="github"] .markdown-body.is-markdown img {
   background-color: transparent;
 }
@@ -80,10 +63,6 @@
 /* --- Alerts（DSP-260, DSP-261） ---
    見出しの行は太さ 500・行の高さ 1・下の余白 16px。左の線: Dark は 5 つとも濃い色、Light は Caution だけ #cf222e（ほかの
    4 つは文字と同じ色なので上書きしない）。見出しの文字とアイコンの色は DSP-261 のまま */
-#app[data-view="github"] .markdown-body.is-markdown .markdown-alert {
-  margin-top: 0;
-}
-
 #app[data-view="github"] .markdown-body.is-markdown .markdown-alert-title {
   font-weight: 500;
   line-height: 1;
@@ -114,19 +93,15 @@
   border-left-color: #da3633;
 }
 
-/* --- kbd・引用・リンク（DSP-121） ---
+/* --- kbd・引用（DSP-121） ---
    kbd の行の高さは 10px（文字の大きさは既定と同じ 0.6875em）。引用の末尾の表とコードブロックは、既定の「末尾の余白を 0
-   にする」を当てず下に 16px。リンクの下線の位置は、文字の大きさに関わらず 3.2px（GitHub は 0.2rem。脚注の参照と一覧で違う） */
+   にする」を当てず下に 16px */
 #app[data-view="github"] .markdown-body.is-markdown kbd {
   line-height: calc(var(--md-em) * 0.625);
 }
 
 #app[data-view="github"] .markdown-body.is-markdown blockquote > :is(table, .code-block):nth-last-child(1 of :not(.line-mark)) {
   margin-bottom: var(--md-16);
-}
-
-#app[data-view="github"] .markdown-body.is-markdown a {
-  text-underline-offset: calc(var(--md-em) * 0.2);
 }
 
 /* --- GitHub が落とすもの（MD-003） ---
