@@ -778,27 +778,32 @@
 
 /* --- GitHub Alerts（DSP-260, DSP-261） --- */
 
-/* 種別ごとの色は --alert-color に入れ、枠とラベルの両方から参照する
+/* 種別ごとの色は --alert-color（ラベル）と --alert-border（左の線。GitHub と同じ。4.150.0）に入れる
    （DSP-261）。**この宣言は #app の内側で行うため**、var() はテーマの
    切り替わった値に解決される（:root に置くと Light に固定される）。 */
 .markdown-alert-note {
   --alert-color: var(--accent-fg);
+  --alert-border: var(--alert-note-border);
 }
 
 .markdown-alert-tip {
   --alert-color: var(--success-fg);
+  --alert-border: var(--alert-tip-border);
 }
 
 .markdown-alert-important {
   --alert-color: var(--done-fg);
+  --alert-border: var(--alert-important-border);
 }
 
 .markdown-alert-warning {
   --alert-color: var(--attention-fg);
+  --alert-border: var(--alert-warning-border);
 }
 
 .markdown-alert-caution {
   --alert-color: var(--danger-fg);
+  --alert-border: var(--alert-caution-border);
 }
 
 .markdown-alert {
@@ -806,7 +811,7 @@
   padding: var(--md-8) var(--md-16);
 
   /* 左だけ角丸にしない。色の帯を途切れさせないため（DSP-260） */
-  border-left: var(--md-4) solid var(--alert-color);
+  border-left: var(--md-4) solid var(--alert-border);
   border-radius: 0 var(--radius-block) var(--radius-block) 0;
 
   /* 背景は敷かない（DSP-260）。本文と地続きに見せる */

@@ -32,6 +32,9 @@
   --color-border-default: var(--border-default);
   --color-accent-fg: var(--accent-fg);
 
+  /* 本文の中の弱い区切り線は GitHub と同じ半透明の値（DSP-010, DSP-121。4.150.0）。地の上では同じ色に見える */
+  --border-muted: var(--border-muted-translucent);
+
   /* --- 倍率に追随する長さの基準（DSP-021） ---
      --md-em は本文 1 文字ぶんの長さ。**見出しの中で em を使わない**ため
      に置く。見出しの中の em は見出し自身の文字サイズが基準になり、
@@ -307,7 +310,8 @@
   margin-top: 0;
 }
 
-.markdown-body blockquote > :nth-last-child(1 of :not(.line-mark)) {
+/* 末尾が表かコードブロックのときは 0 にしない（GitHub と同じ。余白は引用の外の余白と重なり、見た目には出ない。DSP-121。4.150.0） */
+.markdown-body blockquote > :nth-last-child(1 of :not(.line-mark)):not(table, .code-block) {
   margin-bottom: 0;
 }
 
@@ -419,7 +423,7 @@
 
   font-family: var(--font-mono);
   font-size: 0.6875em; /* 11px 相当 */
-  line-height: 1;
+  line-height: calc(var(--md-em) * 0.625); /* 10px（GitHub と同じ。枠の高さは余白で決まる。DSP-121。4.150.0） */
   color: var(--color-fg-default);
   vertical-align: middle;
 
@@ -508,6 +512,8 @@
 
 .markdown-body table tr {
   background-color: var(--color-canvas-default);
+  /* GitHub と同じ。セルの枠線と重なり、見た目には出ない（DSP-122。4.150.0） */
+  border-top: 1px solid var(--border-muted);
 }
 
 .markdown-body table tr:nth-child(2n) {
@@ -760,14 +766,8 @@
 .markdown-body img {
   max-width: 100%;
   box-sizing: content-box;
-  /* 透過 PNG が Dark テーマで潰れないよう地を敷く（DSP-123） */
-  background-color: var(--color-canvas-default);
+  /* 地は敷かない（GitHub と同じ。DSP-123。4.150.0——それまでの --canvas-default は本文の地と同じ色で、見た目に出ていなかった） */
   border-style: none;
-}
-
-/* 表の中の画像には地を敷かない。行の縞模様が途切れて見える */
-.markdown-body table img {
-  background-color: transparent;
 }
 
 /* --- 図のファイル（DSP-273, FR-025, FR-026） ---
