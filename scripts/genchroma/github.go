@@ -9,7 +9,8 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 )
 
-// GitHub view のコードの色（DSP-013, IMP-114, FR-072, MD-003。4.131.0）。
+// 言語とクラスの組ごとのコードの色（DSP-013, IMP-114, MD-003。4.131.0 に GitHub view（FR-072）のために作り、4.150.0 から既定の
+// 表示でも使う。利用者の判断）。
 //
 // GitHub と chroma では単語の分け方が違うため、上の 1 組目の色をそのまま当てると、同じ色になるのは見本の文字の 6 割ほどしか
 // ない。**言語とクラスの組ごとに、GitHub で一番多く使われている色の系統（pl-*）を当てる**（同じ見本で 93 %）。
@@ -18,7 +19,7 @@ import (
 // ものと MarkView の出力を、文字ごとに突き合わせて求めた（2026-12-16。BR-055。Light 60.5 % → 93.2 %、Dark 67.3 % → 93.2 %）。
 // **使う色は GitHub がコードに使う色の組に限る**（DSP-013）。1 組目と同じ色になる組は書かない。表に無い言語とクラスは 1 組目の
 // 色のまま。**genchroma はネットワークに出ない**（CI が毎回実行し、生成物との差を見る。BR-041）——GitHub が変わったら、比べ
-// 直してこの表を人が直す（MD-002）。
+// 直してこの表を人が直す（**既定の表示にも効くため、変えるときは利用者が決める**。MD-002）。
 //
 // lang は見本の言語指定で、chroma の字句解析器を引く名前。gh は GitHub の系統（記録のため。生成には使わない）。
 type gitHubColor struct {
@@ -71,19 +72,20 @@ var gitHubColors = []gitHubColor{
 	{"yaml", "nt", "pl-ent", "#0550ae", "#7ee787"},
 }
 
-// writeGitHubView は GitHub view の組を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。data-lang は
-// 書かれたとおりに出る）。Dark は #app[data-view="github"][data-theme="dark"] と書く（2 つの属性は同じ #app に付く）。
+// writeGitHubView は言語とクラスの組ごとの色を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。
+// data-lang は書かれたとおりに出る）。Dark は #app[data-theme="dark"] と書き、詳細度で Light の行に勝たせる。4.149.0 までは
+// #app[data-view="github"] .is-markdown の下に書き、GitHub view の間だけ効いた。
 func writeGitHubView(b *bytes.Buffer) error {
 	b.WriteString(`
-/* --- GitHub view の組（DSP-013, IMP-114。4.131.0） ---
+/* --- 言語とクラスの組ごとの色（DSP-013, IMP-114。4.131.0。4.150.0 から既定の表示でも使う） ---
    言語とクラスの組ごとに、GitHub で一番多く使われている色を当てる。言語は data-lang で選び、chroma が同じ字句解析器を引く
    名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま */
 `)
 
 	for _, theme := range []string{"light", "dark"} {
-		app := `#app[data-view="github"]`
+		app := `#app`
 		if theme == "dark" {
-			app = `#app[data-view="github"][data-theme="dark"]`
+			app = `#app[data-theme="dark"]`
 		}
 
 		for _, c := range gitHubColors {
@@ -97,7 +99,7 @@ func writeGitHubView(b *bytes.Buffer) error {
 				color = c.dark
 			}
 
-			fmt.Fprintf(b, "\n%s .is-markdown .code-block:is(%s) .%s {\n  color: %s;\n}\n", app, names, c.class, color)
+			fmt.Fprintf(b, "\n%s .markdown-body .code-block:is(%s) .%s {\n  color: %s;\n}\n", app, names, c.class, color)
 		}
 	}
 

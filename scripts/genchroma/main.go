@@ -160,8 +160,8 @@ func writeHeader(b *bytes.Buffer) {
   クラス名は chroma の型一覧から、色は DSP-013 の表から採っている。
   表に挙がっていない系統には色を与えず、本文の文字色のままにする。
 
-  末尾に GitHub view（FR-072）の組を置く。言語とクラスの組ごとの色で、#app[data-view="github"] の
-  Markdown の文書（.is-markdown）にだけ効く（DSP-013, IMP-114）。
+  末尾に言語とクラスの組ごとの色を置く。GitHub に合わせた割り当てで、既定の表示にも GitHub view にも
+  効く（DSP-013, IMP-114。4.131.0 に GitHub view のために作り、4.150.0 から既定の表示でも使う）。
 */
 
 `)

@@ -12,8 +12,8 @@
   クラス名は chroma の型一覧から、色は DSP-013 の表から採っている。
   表に挙がっていない系統には色を与えず、本文の文字色のままにする。
 
-  末尾に GitHub view（FR-072）の組を置く。言語とクラスの組ごとの色で、#app[data-view="github"] の
-  Markdown の文書（.is-markdown）にだけ効く（DSP-013, IMP-114）。
+  末尾に言語とクラスの組ごとの色を置く。GitHub に合わせた割り当てで、既定の表示にも GitHub view にも
+  効く（DSP-013, IMP-114。4.131.0 に GitHub view のために作り、4.150.0 から既定の表示でも使う）。
 */
 
 /* --- 配色（DSP-013）--- */
@@ -154,350 +154,350 @@
   background-color: transparent;
 }
 
-/* --- GitHub view の組（DSP-013, IMP-114。4.131.0） ---
+/* --- 言語とクラスの組ごとの色（DSP-013, IMP-114。4.131.0。4.150.0 から既定の表示でも使う） ---
    言語とクラスの組ごとに、GitHub で一番多く使われている色を当てる。言語は data-lang で選び、chroma が同じ字句解析器を引く
    名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま */
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cp {
+#app .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cp {
   color: #cf222e;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cpf {
+#app .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cpf {
   color: #0a3069;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .kt {
+#app .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .kt {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .nf {
+#app .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .nf {
   color: #6639ba;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .k {
+#app .markdown-body .code-block:is([data-lang="css" i]) .k {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .kt {
+#app .markdown-body .code-block:is([data-lang="css" i]) .kt {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .mh {
+#app .markdown-body .code-block:is([data-lang="css" i]) .mh {
   color: #0a3069;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .nc {
+#app .markdown-body .code-block:is([data-lang="css" i]) .nc {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .nd {
+#app .markdown-body .code-block:is([data-lang="css" i]) .nd {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .nt {
+#app .markdown-body .code-block:is([data-lang="css" i]) .nt {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="css" i]) .nv {
+#app .markdown-body .code-block:is([data-lang="css" i]) .nv {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="diff" i], [data-lang="patch" i], [data-lang="udiff" i]) .gu {
+#app .markdown-body .code-block:is([data-lang="diff" i], [data-lang="patch" i], [data-lang="udiff" i]) .gu {
   color: #8250df;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kc {
+#app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kc {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kt {
+#app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kt {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nf {
+#app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nf {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nx {
+#app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nx {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .o {
+#app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .o {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .cp {
+#app .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .cp {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .nt {
+#app .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .nt {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .s {
+#app .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .s {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .nx {
+#app .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .nx {
   color: #cf222e;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .o {
+#app .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .o {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .si {
+#app .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .si {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .kc {
+#app .markdown-body .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .kc {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .nt {
+#app .markdown-body .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .nt {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nb {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nb {
   color: #6639ba;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nc {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nc {
   color: #953800;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nf {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nf {
   color: #6639ba;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .o {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .o {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .si {
+#app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .si {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .fm {
+#app .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .fm {
   color: #6639ba;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .kt {
+#app .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .kt {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .nf {
+#app .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .nf {
   color: #6639ba;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .nb {
+#app .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .nb {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .o {
+#app .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .o {
   color: #cf222e;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .p {
+#app .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .p {
   color: #cf222e;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="sql" i]) .o {
+#app .markdown-body .code-block:is([data-lang="sql" i]) .o {
   color: #cf222e;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .kt {
+#app .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .kt {
   color: #1f2328;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .nx {
+#app .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .nx {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .o {
+#app .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .o {
   color: #0550ae;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
+#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
   color: #0a3069;
 }
 
-#app[data-view="github"] .is-markdown .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
+#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
   color: #0550ae;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cp {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cp {
   color: #ff7b72;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cpf {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cpf {
   color: #a5d6ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .kt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .kt {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .nf {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .nf {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .k {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .k {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .kt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .kt {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .mh {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .mh {
   color: #a5d6ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .nc {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .nc {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .nd {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .nd {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .nt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .nt {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="css" i]) .nv {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="css" i]) .nv {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="diff" i], [data-lang="patch" i], [data-lang="udiff" i]) .gu {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="diff" i], [data-lang="patch" i], [data-lang="udiff" i]) .gu {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kc {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kc {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kt {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nf {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nf {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nx {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .nx {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="go" i], [data-lang="golang" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .o {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .cp {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .cp {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .nt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .nt {
   color: #7ee787;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .s {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="htm" i], [data-lang="html" i], [data-lang="xhtml" i], [data-lang="xslt" i]) .s {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .nx {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .nx {
   color: #ff7b72;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .o {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .si {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cjs" i], [data-lang="javascript" i], [data-lang="js" i], [data-lang="jsm" i], [data-lang="mjs" i]) .si {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .kc {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .kc {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .nt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .nt {
   color: #7ee787;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nb {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nb {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nc {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nc {
   color: #ffa657;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nf {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .nf {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .o {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .si {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .si {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .fm {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .fm {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .kt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .kt {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .nf {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="rs" i], [data-lang="rust" i]) .nf {
   color: #d2a8ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .nb {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .nb {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .o {
   color: #ff7b72;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .p {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bash" i], [data-lang="ebuild" i], [data-lang="eclass" i], [data-lang="env" i], [data-lang="exheres-0" i], [data-lang="exlib" i], [data-lang="ksh" i], [data-lang="sh" i], [data-lang="shell" i], [data-lang="zsh" i], [data-lang="zshrc" i]) .p {
   color: #ff7b72;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="sql" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="sql" i]) .o {
   color: #ff7b72;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .kt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .kt {
   color: #f0f6fc;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .nx {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .nx {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .o {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="cts" i], [data-lang="mts" i], [data-lang="ts" i], [data-lang="tsx" i], [data-lang="typescript" i]) .o {
   color: #79c0ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
   color: #a5d6ff;
 }
 
-#app[data-view="github"][data-theme="dark"] .is-markdown .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
   color: #7ee787;
 }
