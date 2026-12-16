@@ -51,8 +51,16 @@ type Watcher struct {
 	done      chan struct{}
 	closeOnce sync.Once
 
+	// opMu は Watch と Unwatch を 1 つずつ行わせる。fsnotify の Add / Remove の返事を待つ間は
+	// **こちらだけを持ち、mu を持たない**（IMP-140。BUG-077）。fsnotify v1.10.1 の Windows 実装は
+	// Add / Remove を読み取りのゴルーチンに頼み、返事が来るまで戻らない。読み取りのゴルーチンは
+	// 先に届いたイベントを送り終えるまで頼みを処理しない。mu を持ったまま待つと、run が matches で
+	// mu を待って読むのをやめ、読み取りのゴルーチンが送信で止まり、3 つが互いを待つ。
+	opMu sync.Mutex
+	dir  string // 監視中のディレクトリ（実体の親）。空なら監視していない。opMu で守る
+
+	// mu は監視対象を守る。run（matches・emit）が取るため、持ったまま待たない。
 	mu     sync.Mutex
-	dir    string // 監視中のディレクトリ（実体の親）。空なら監視していない
 	target string // Watch に渡されたパスの絶対パス。Event.Path に載せる。空なら監視していない
 	real   string // target のシンボリックリンクを解決した実体のパス。イベントの名前と比べる
 }
@@ -105,36 +113,49 @@ func (w *Watcher) Watch(path string) error {
 	}
 	dir := filepath.Dir(real)
 
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.opMu.Lock()
+	defer w.opMu.Unlock()
 
-	// 同じディレクトリなら、対象を差し替えるだけでよい。
+	// **監視対象は fsnotify を呼ぶ前に差し替える**（IMP-140）。外している前のディレクトリの
+	// イベントは新しい実体の名前と合わずに捨てられ、新しいディレクトリの最初のイベントも落とさない。
+	// 同じディレクトリなら、差し替えるだけでよい。
+	w.setTarget(abs, real)
 	if w.dir != "" && samePath(w.dir, dir) {
-		w.target, w.real = abs, real
 		return nil
 	}
 
 	if w.dir != "" {
 		_ = w.fsw.Remove(w.dir)
-		w.dir, w.target, w.real = "", "", ""
+		w.dir = ""
 	}
 
 	if err := w.fsw.Add(dir); err != nil {
+		w.setTarget("", "")
 		return fmt.Errorf("cannot watch the directory: %w", err)
 	}
-	w.dir, w.target, w.real = dir, abs, real
+	w.dir = dir
 	return nil
 }
 
 // Unwatch は監視を解除する（IMP-140）。
+//
+// 監視対象を先に空にしてから、mu を持たずにディレクトリを外す（Watch と同じ。BUG-077）。
 func (w *Watcher) Unwatch() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.opMu.Lock()
+	defer w.opMu.Unlock()
 
+	w.setTarget("", "")
 	if w.dir != "" {
 		_ = w.fsw.Remove(w.dir)
+		w.dir = ""
 	}
-	w.dir, w.target, w.real = "", "", ""
+}
+
+// setTarget は監視対象を差し替える。mu は差し替える間だけ持つ。
+func (w *Watcher) setTarget(target, real string) {
+	w.mu.Lock()
+	w.target, w.real = target, real
+	w.mu.Unlock()
 }
 
 // Events は通知チャネルを返す（IMP-140）。
