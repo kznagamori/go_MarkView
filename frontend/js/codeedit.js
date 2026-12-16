@@ -338,9 +338,13 @@ function showOriginal(current) {
   // 編集欄を開いた後に描き終えた図・描けずに戻した原文と理由の行（lazy.js / puml.js / wave.js が hidden を引き継ぐ）も見せる。
   // **描いている印の付いた PlantUML の器は見せない**（IMP-264, IMP-233。4.109.0）——描き終えれば原文の hidden を
   // 引き継いで入れ替わる。見せると描きかけの器が原文の下に出て、描けない図では処理系の英文が猶予の間出る
-  const shown =
-    ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, " +
-    ":scope > .mermaid-error, :scope > .wavedrom-rendered, :scope > .wavedrom-source, :scope > .wavedrom-error";
+  // **GitHub view の間の Markdown の文書では、隠している PlantUML と WaveDrom の器と理由の行を見せない**（原文だけ。IMP-264,
+  // IMP-269。4.131.0）
+  const sourceView = state.gitHubView && state.doc && state.doc.kind === "markdown";
+  const shown = sourceView
+    ? ":scope > .mermaid-rendered, :scope > .mermaid-error, :scope > .plantuml-source, :scope > .wavedrom-source"
+    : ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, " +
+      ":scope > .mermaid-error, :scope > .wavedrom-rendered, :scope > .wavedrom-source, :scope > .wavedrom-error";
   for (const child of current.block.querySelectorAll(shown)) child.hidden = false;
   current.hiddenNodes = [];
   syncHits(current.block);

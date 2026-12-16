@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/markdown.css" />
     <link rel="stylesheet" href="css/chroma.css" />
+    <!-- GitHub view の上書き（DSP-024, IMP-269。4.131.0）。markdown.css と components.css より後に読み、詳細度で勝たせる -->
+    <link rel="stylesheet" href="css/github.css" />
   </head>
   <body>
     <!--
@@ -159,9 +161,15 @@
         <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z" />
         <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z" />
       </symbol>
-      <!-- 4.131.0 で足した 1 つ（IMP-203）。@primer/octicons 19.33.0 の arrow-up。原本は frontend/icons/ に置いた -->
+      <!--
+        4.131.0 で足した 2 つ（IMP-203）。@primer/octicons 19.33.0 の arrow-up（「上へ」）と repo（GitHub view。
+        **GitHub のマーク（mark-github）は使わない**——UI-020）。原本は frontend/icons/ に置いた
+      -->
       <symbol id="icon-treeup" viewBox="0 0 16 16">
         <path d="M3.47 7.78a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0l4.25 4.25a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018L9 4.81v7.44a.75.75 0 0 1-1.5 0V4.81L4.53 7.78a.75.75 0 0 1-1.06 0Z" />
+      </symbol>
+      <symbol id="icon-githubview" viewBox="0 0 16 16">
+        <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z" />
       </symbol>
     </svg>
 
@@ -195,7 +203,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-reload" /></svg>
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
-        <!-- 表示（UI-020 の左 5〜9）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
+        <!-- 表示（UI-020 の左 5〜10）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
         <button id="btn-filetree" class="tb-btn tb-toggle" type="button" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-filetree" /></svg>
         </button>
@@ -213,12 +221,20 @@
         <button id="btn-frontmatter" class="tb-btn tb-toggle" type="button" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-frontmatter" /></svg>
         </button>
+        <!--
+          GitHub view（UI-020 の左 9, FR-072。4.131.0）。Front Matter とテーマの間。**disabled を付けずに読み込み、淡色に
+          しない**（UI-021）。aria-pressed と data-view は initGitHubView が state に合わせる（IMP-269）。入れている間は
+          #btn-frontmatter を disabled にする
+        -->
+        <button id="btn-githubview" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-githubview" /></svg>
+        </button>
         <button id="btn-theme" class="tb-btn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-moon" /></svg>
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
         <!--
-          エディタで開く（UI-020 の左 10, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
+          エディタで開く（UI-020 の左 11, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
           初期値は disabled とする。文書を表示するか状態画面を出した時点で
           toolbar.js が活性を決める（UI-021）。**確定するまで押せない側に倒す。**
         -->
@@ -226,7 +242,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg>
         </button>
         <!--
-          編集モード（UI-020 の左 11, FR-140）。**disabled で読み込む**——起動時は unavailable であり
+          編集モード（UI-020 の左 12, FR-140）。**disabled で読み込む**——起動時は unavailable であり
           （DSP-320）、押せるかどうかは届いた DocumentDTO.editable から決める（UI-021, IMP-260）。
           id の edit は「エディタで開く」を指すため、こちらは editmode とする（IMP-202）。
         -->
@@ -234,7 +250,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-editmode" /></svg>
         </button>
         <!--
-          修飾（UI-020 の左 12・13, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
+          修飾（UI-020 の左 13・14, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
           （hidden。IMP-202, DSP-103）。押せるかは IMP-265 の canFormat() で決める
         -->
         <span id="tb-format" class="tb-group" hidden>

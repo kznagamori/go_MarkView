@@ -23,7 +23,7 @@ let deps = { closeSearch() {}, focusViewer() {} };
 // initFrontMatter は #btn-frontmatter の押下状態とツールチップを state.frontMatter に合わせる（IMP-211）。
 export function initFrontMatter(given) {
   deps = Object.assign({ closeSearch() {}, focusViewer() {} }, given);
-  syncButton();
+  syncFrontMatterButton();
 }
 
 // toggleFrontMatter はボタンと Ctrl+Shift+F の共通の入口（IMP-244）。**本文を挿し直さない**（文書の切り替えでも
@@ -31,9 +31,11 @@ export function initFrontMatter(given) {
 // 表示中の文書に鍵の合う Front Matter の器があれば、**検索の状態はリセットする**（検索バーを閉じる。本文の文字が
 // 増減する。FR-080, DSP-361）。文書が無いとき・Markdown 以外・Front Matter が無いときも押せ、設定だけが切り替わる
 // （**検索バーも閉じない**——本文の文字は変わらない。FR-029。4.125.0）。いつも true（既定の動作を止める）。
+// **GitHub view の間は何もしない**（ボタンは淡色。Ctrl+Shift+F は既定の動作だけを止める。FR-029, IMP-244。4.131.0）。
 export function toggleFrontMatter() {
+  if (state.gitHubView) return true;
   state.frontMatter = NEXT[state.frontMatter] || "table";
-  syncButton();
+  syncFrontMatterButton();
   saveConfig();
 
   const markdown = $("markdown");
@@ -59,7 +61,7 @@ export function applyFrontMatter(root) {
   const box = ownFrontMatter(root);
   if (!box) return;
 
-  const mode = NEXT[state.frontMatter] ? state.frontMatter : "hidden";
+  const mode = effectiveFrontMatter();
   const table = part(box, "front-matter-table");
   const source = part(box, "front-matter-source");
   const failed = box.hasAttribute("data-error");
@@ -88,12 +90,22 @@ export function applyFrontMatter(root) {
   for (const [element, shown] of wanted) element.hidden = !shown;
 }
 
-// syncButton は押下状態（hidden 以外で真）と、いまの見せ方を示すツールチップを合わせる（UI-021, UI-024）。
-function syncButton() {
+// effectiveFrontMatter は当てる見せ方を返す（IMP-268）。**GitHub view の間は state.frontMatter に関わらず table**（GitHub は
+// 表で見せる。FR-029, FR-072。4.131.0）。state.frontMatter は書き換えない。知らない値は非表示とみなす。
+function effectiveFrontMatter() {
+  if (state.gitHubView) return "table";
+  return NEXT[state.frontMatter] ? state.frontMatter : "hidden";
+}
+
+// syncFrontMatterButton は押下状態（hidden 以外で真）と、いまの見せ方を示すツールチップを合わせる（UI-021, UI-024）。
+// **GitHub view の間は淡色（disabled）・押していない見た目・Table のツールチップ**（IMP-269。4.131.0）。githubview.js も呼ぶ。
+export function syncFrontMatterButton() {
   const button = $("btn-frontmatter");
-  button.setAttribute("aria-pressed", String(state.frontMatter === "table" || state.frontMatter === "source"));
+  const mode = effectiveFrontMatter();
+  button.disabled = state.gitHubView;
+  button.setAttribute("aria-pressed", String(!state.gitHubView && (mode === "table" || mode === "source")));
   const tips = { table: S.tipFrontMatterTable, source: S.tipFrontMatterSource };
-  setTip(button, tips[state.frontMatter] || S.tipFrontMatterHidden, "frontMatter");
+  setTip(button, tips[mode] || S.tipFrontMatterHidden, "frontMatter");
 }
 
 // errorText は読めない理由の文言を作る（UI-057。**文言は Go が書かない**。IMP-125, IMP-290）。data-error は行

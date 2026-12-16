@@ -18,26 +18,64 @@ const CLOSED = "table, pre, .code-block, .math-block, .media-image";
 // proportional は表示倍率だけが真を渡す（IMP-242）。**ブロックの途中を読んでいたら、ずれの px ではなく、ブロックの高さに
 // 対する割合を保つ**——倍率ではブロックの中身も一緒に拡大されるため、px に戻すと、長いコードブロックの途中では読んで
 // いた行が大きく動く。倍率に追随しない図と画像（DSP-021）は高さが変わらず、割合でも同じ所になる。
+//
+// **change が Promise を返したら、それが終わるまで、#markdown の大きさが変わるたびに同じずれへ戻す**（GitHub view の図の
+// 描き直しは後から終わり、上にある図の高さが変わる。IMP-267, IMP-269。4.131.0）。その間に利用者がスクロールしたらやめる。
 export function keepReadingPosition(change, { proportional = false } = {}) {
   const viewer = $("viewer");
   if (viewer.scrollTop === 0) {
-    change();
+    const done = change();
     viewer.scrollTop = 0;
-    return;
+    return done;
   }
 
   const top = viewer.getBoundingClientRect().top;
   const anchor = findAnchor($("markdown"), top);
   const before = anchor ? anchor.getBoundingClientRect() : null;
 
-  change();
-  if (!anchor || !anchor.isConnected) return;
+  const done = change();
+  if (!anchor || !anchor.isConnected) return done;
 
   const after = anchor.getBoundingClientRect();
   const passed = top - before.top; // 上端より上へ流れた分（途中を読んでいれば正）
   const kept = proportional && passed > 0 && before.height > 0 ? (passed / before.height) * after.height : passed;
   // WebKitGTK は scrollTop の端数を切り捨てる。丸めておかないと、倍率を続けて変えたときに同じ向きへずれていく
   viewer.scrollTop = Math.round(viewer.scrollTop + after.top - (top - kept));
+  if (done && typeof done.then === "function") follow(viewer, anchor, top - kept, done);
+  return done;
+}
+
+// follow は done が終わるまで、anchor の上端を本文ペインの at の高さへ戻し続ける（ResizeObserver。keepReadingPosition）。
+//
+// **利用者がスクロールしたら（書いた scrollTop と違い、しかも anchor が at から外れていたら）やめる。** W1 の Chromium は、上の
+// 要素の高さが変わると自分でも scrollTop を補正する（overflow-anchor の既定）ため、値が違うだけでは利用者の操作とみなさない。
+// 終わった後の大きさの変化は次のフレームで知らせが来るので、終わったときと次のフレームでもう一度合わせてから外す。
+function follow(viewer, anchor, at, done) {
+  let written = viewer.scrollTop;
+  let active = true;
+  const observer = new ResizeObserver(() => correct());
+  const stop = () => {
+    active = false;
+    observer.disconnect();
+  };
+
+  function correct() {
+    if (!active || !anchor.isConnected) return stop();
+    const off = anchor.getBoundingClientRect().top - at;
+    if (viewer.scrollTop !== written && Math.abs(off) > 1) return stop();
+    viewer.scrollTop = Math.round(viewer.scrollTop + off);
+    written = viewer.scrollTop;
+  }
+
+  observer.observe($("markdown"));
+  const finish = () => {
+    correct();
+    requestAnimationFrame(() => {
+      correct();
+      stop();
+    });
+  };
+  done.then(finish, finish);
 }
 
 // findAnchor は基準の要素を返す。#markdown の直下の要素（Front Matter の器を除く。切り替えで器そのものの高さが変わる）

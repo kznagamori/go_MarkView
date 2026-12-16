@@ -15,7 +15,7 @@ import { setTip } from "./toolbar.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { closePngPanel, isPngSaving } from "./pngpanel.js";
-import { $ } from "./util.js";
+import { $, withoutTransitions } from "./util.js";
 
 // applyTheme はテーマを画面へ反映する。値は "light" | "dark"。
 //
@@ -34,15 +34,8 @@ export function applyTheme(theme) {
   // その指定があると、テーマを切り替えたときに ON のトグルの背景だけが
   // 80ms かけて追いつき、他の要素から遅れる（実機で確認）。DSP-011 は
   // 「テーマ切り替えは即時に完了させる」と定めているため、属性を変える
-  // 前後を挟んで無効にする。
-  //
-  // クラスを外す前に offsetWidth を読み、**その時点でスタイルを確定
-  // させる。** これをしないと、追加と削除が同じフレームにまとまり、
-  // ブラウザからは何も起きなかったことになる。
-  app.classList.add("theme-switching");
-  app.setAttribute("data-theme", resolved);
-  void app.offsetWidth;
-  app.classList.remove("theme-switching");
+  // 前後を挟んで無効にする（util.js の withoutTransitions。GitHub view も同じ。IMP-269）。
+  withoutTransitions(() => app.setAttribute("data-theme", resolved));
 
   // アイコンとツールチップは**切り替え先**を示す（IMP-203, UI-024）。
   const button = $("btn-theme");

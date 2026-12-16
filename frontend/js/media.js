@@ -145,10 +145,12 @@ export function onDiagramSettled(block) {
 }
 
 // onAllDiagramsSettled はその文書の図の知らせを出し終えたときに呼ばれ、**待つ集合に残った図の鍵を捨てる**
-// （IMP-230, IMP-228）。残すと、次の再描画で図の数が戻ったときに、戻していない原寸表示が当たる。
+// （IMP-230, IMP-228）。残すと、次の再描画で図の数が戻ったときに、戻していない原寸表示が当たる。**GitHub view の間の Markdown
+// の文書では plantuml: と wavedrom: の鍵を捨てない**（描かずにいるだけ。切って描き終えたときに当て直す。IMP-230。4.131.0）。
 export function onAllDiagramsSettled() {
+  const keep = state.gitHubView && state.doc && state.doc.kind === "markdown" ? /^(image|plantuml|wavedrom):/ : /^image:/;
   for (const key of [...pending.keys()]) {
-    if (!key.startsWith("image:")) pending.delete(key);
+    if (!keep.test(key)) pending.delete(key);
   }
   deps.onAllDiagramsSettled();
 }

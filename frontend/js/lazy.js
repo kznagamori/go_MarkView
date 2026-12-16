@@ -27,7 +27,8 @@ import { state } from "./state.js";
 
 export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
-export { sourceElement as waveDromSource } from "./wave.js"; // 原文の pre を作り直す（IMP-269）
+export { sourceElement as plantUMLSource } from "./puml.js"; // 原文の pre を作り直す（IMP-269）
+export { sourceElement as waveDromSource } from "./wave.js"; // 同上
 export { startDrawing } from "./drawing.js";
 
 // Mermaid の「initialize と render の組」の順番待ち（IMP-231。4.116.0）。**mermaid.initialize はページ全体の設定**であり、
@@ -39,6 +40,15 @@ function inMermaidTurn(fn) {
   mermaidTurns = run.catch(() => {});
   return run;
 }
+
+// GitHub の図を描くページの設定（IMP-231, DSP-024。2026-12-13 に確かめ、2026-12-16 に neo と余白を確かめ直した）。GitHub view の
+// ときだけ足す。**値は DSP-024 の表と対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）
+const GITHUB_DIAGRAM = {
+  flowchart: { diagramPadding: 48 },
+  sequence: { diagramMarginY: 40 },
+  gantt: { useWidth: 1200 },
+  pie: { useWidth: 1200 },
+};
 
 const MERMAID_JS = "vendor/mermaid/mermaid.min.js";
 const KATEX_JS = "vendor/katex/katex.min.js";
@@ -57,6 +67,15 @@ const KATEX_CSS = "vendor/katex/katex.min.css";
 // せずに描く**（描くものが無ければ資産を読まずに戻る。MD-090, IMP-234）。
 export async function drawDiagrams(root, needsMermaid, gen = startDrawing()) {
   await Promise.allSettled([needsMermaid ? drawMermaid(root, gen) : null, drawPlantUML(root, gen), drawWaveDrom(root, gen)]);
+  if (isCurrentDrawing(gen)) onAllDiagramsSettled();
+}
+
+// switchDiagramView は GitHub view の切り替えで図を合わせる（IMP-230, IMP-269。4.131.0）。**同じ世代で 3 つを並べて呼び、
+// すべてを待ってから onAllDiagramsSettled を 1 度だけ呼ぶ**（別々に呼ぶと、後の呼び出しが先の描画を止め、知らせが欠ける）。
+// Mermaid は新しい設定で描き直す。PlantUML と WaveDrom は、入れるときは何も描かずに戻り、切るときは原文の pre が残って
+// いるもの（まだ描いていない・テーマが変わって器を捨てた）だけを描く。
+export async function switchDiagramView(root, needsMermaid, gen = startDrawing()) {
+  await Promise.allSettled([needsMermaid ? redrawMermaid(root, gen) : null, drawPlantUML(root, gen), drawWaveDrom(root, gen)]);
   if (isCurrentDrawing(gen)) onAllDiagramsSettled();
 }
 
@@ -101,6 +120,14 @@ export async function renderMermaidImage(source, theme) {
 
 // initMermaid は Mermaid をテーマ（light / dark）に合わせて初期化する。設定の残りは本文と保存で同じにする（IMP-231）。
 function initMermaid(theme) {
+  window.mermaid.initialize(mermaidConfig(theme, state.gitHubView));
+}
+
+// mermaidConfig は mermaid.initialize の設定を組み立てる（IMP-231。4.131.0）。本文の描画・テーマの描き直し・GitHub view の
+// 切り替え・PNG 保存のための描き直しのすべてがこれを使う。**既定の表示と GitHub view で違うのは look と GITHUB_DIAGRAM だけ**
+// （MD-080, DSP-024）。securityLevel は GitHub の antiscript に合わせない（MD-081）。**シーケンス図の行の間隔は合わせない**
+// （GitHub 44px・MarkView 58px。描く間だけ body の書体を替える方法は効かず、画面がちらついた。MD-003。4.147.0）。
+function mermaidConfig(theme, gitHubView) {
   // securityLevel は strict 固定（MD-081）。図の定義からスクリプトや
   // クリックハンドラが実行されないようにする。
   //
@@ -112,16 +139,18 @@ function initMermaid(theme) {
   //
   // **look を省かない**（MD-080, DSP-270, BUG-021）。Mermaid 12.0.0 から図種別ごとの既定が
   // neo になり、すべてのノードに灰色の影と枠のグラデーションが付く（Dark では光のにじみに見える）。
-  // 省くと同梱資産の更新だけで見た目が変わる。**値は GitHub の描画に合わせる**——GitHub が neo に
-  // 切り替えたら、ここと描画スモークの期待値（scripts/smoke の mermaidLook）を一緒に変える。
-  window.mermaid.initialize({
+  // 省くと同梱資産の更新だけで見た目が変わる。**既定の表示は classic に固定し、GitHub view では GitHub に合わせる**（いまは
+  // neo。BUG-047。4.131.0）。GitHub が変わったら GitHub view の側と描画スモークの期待値（scripts/smoke の githubLook）を変える。
+  return {
     startOnLoad: false,
     securityLevel: "strict",
     theme: theme === "dark" ? "dark" : "default",
-    look: "classic",
+    look: gitHubView ? "neo" : "classic",
     dompurifyConfig: { SANITIZE_NAMED_PROPS: true },
-  });
+    ...(gitHubView ? GITHUB_DIAGRAM : {}),
+  };
 }
+
 
 // ensureKaTeX は未読込なら JS と CSS を読み込む（IMP-230）。
 export async function ensureKaTeX() {

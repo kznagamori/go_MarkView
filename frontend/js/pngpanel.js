@@ -145,6 +145,9 @@ export function placePngPanel() {
   const host = els.panel.parentElement;
   const h = host.getBoundingClientRect();
   const b = current.opener.getBoundingClientRect();
+  // **開いたボタンが隠れていれば（矩形が 0）、その前の位置に残す**（GitHub view を入れて PlantUML と WaveDrom の図のボタンが
+  // 隠れた。IMP-254。P55 の独立したレビュー）
+  if (b.width === 0 && b.height === 0) return;
   const width = els.panel.offsetWidth;
   const right = b.right - h.left - host.clientLeft + host.scrollLeft;
   // 右端をボタンの右端に。左端は器の左端から 8px 以上、右端は器の右端から 8px 以内（#viewer は横にスクロールしない）

@@ -163,6 +163,8 @@ export function renderDocument(doc) {
   // 1a. 文書の種類を本文の器に写す（4.75.0）。画像ファイルなら is-image-file（市松模様と中央への配置。DSP-129）。
   //     **判断は doc.kind で行い、HTML の class を見ない**——生 HTML でも .image-file を書ける（IMP-128, IMP-302）。
   markdown.classList.toggle("is-image-file", doc.kind === "image");
+  //     Markdown なら is-markdown（GitHub view の体裁を当てる相手。DSP-024, IMP-269。4.131.0）
+  markdown.classList.toggle("is-markdown", doc.kind === "markdown");
   //     図のファイルで図が 1 つも無ければ、本文の先頭に No diagrams found. を差し込む（FR-025, FR-026, DSP-273）。
   //     **文言はここで textContent で入れる**——UI 文言を Go に書かない（IMP-290）。Go は noDiagrams だけを渡す
   if (["plantuml", "mermaid", "wavedrom"].includes(doc.kind) && doc.noDiagrams) {

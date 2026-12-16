@@ -59,6 +59,10 @@ export const SHORTCUTS = [
   { id: "lineNumbers", keys: ["Ctrl+Shift+l"], label: "Ctrl+Shift+L" },
   { id: "frontMatter", keys: ["Ctrl+Shift+f"], label: "Ctrl+Shift+F" },
 
+  // GitHub view（FR-072, UI-090, IMP-244。4.131.0）。ツールバーのボタンと同じ入口（IMP-269 の toggleGitHubView）を通す。
+  // 入力欄の中でも働く。**編集欄が開いている間は拒む**（toggleGitHubView の入口の refuseIfEditing。FR-140）
+  { id: "gitHubView", keys: ["Ctrl+Shift+g"], label: "Ctrl+Shift+G" },
+
   // 右クリックメニューの Select all と同じ範囲を選ぶ（FR-062, IMP-244。4.130.0。BUG-065）。ボタンは無い
   { id: "selectAll", keys: ["Ctrl+a"], label: "" },
 

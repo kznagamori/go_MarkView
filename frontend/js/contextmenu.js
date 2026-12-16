@@ -37,7 +37,7 @@ const NO_DEPS = {
   readClipboard: async () => ({ text: "", error: null }),
   notify() {},
   treeMenu: { items: () => [], run: async () => {} },
-  format: { enabled: () => false, canFormat: () => false, selectionState: () => ({ strike: false, color: null }), colors: [] },
+  format: { enabled: () => false, canFormat: () => false, canColor: () => false, selectionState: () => ({ strike: false, color: null }), colors: [] },
 };
 let deps = NO_DEPS;
 
@@ -63,7 +63,7 @@ let suppressed = null;
 //   copyText は失敗したら ErrorDTO を、成功したら null を返す（api.js の copyToClipboard）。
 //   readClipboard は { text, error } を返す（api.js の readClipboard。失敗の error は kind が paste）。
 //   treeMenu は { items(place), run(action, place) }（treemenu.js の treeMenuItems / runTreeAction。IMP-270）。
-//   format は { enabled(), canFormat(), selectionState(), toggleStrike(), applyColor(name), colors }（format.js。IMP-265）。
+//   format は { enabled(), canFormat(), canColor(), selectionState(), toggleStrike(), applyColor(name), colors }（format.js。IMP-265）。
 export function initContextMenu(given) {
   deps = { ...NO_DEPS, ...given };
 

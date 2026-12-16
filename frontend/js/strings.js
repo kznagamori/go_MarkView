@@ -32,6 +32,7 @@ export const S = {
   tipFrontMatterHidden: "Front matter: Hidden / Front Matter: 非表示",
   tipFrontMatterTable: "Front matter: Table / Front Matter: 表",
   tipFrontMatterSource: "Front matter: Source / Front Matter: 原文",
+  tipGitHubView: "GitHub view / GitHub の表示", // UI-024, FR-072（4.131.0）。状態で変えない
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）。
   // kinds は下の kind* の並び（表示している種類）

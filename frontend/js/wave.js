@@ -61,7 +61,8 @@ export async function ensureWaveDrom() {
 // gen は描画の世代（drawing.js の startDrawing）。文書の描画では Mermaid・PlantUML と同じ番号を渡す。省くと自分で世代を
 // 進める（描画スモークのように単独で呼ぶ場合）。**描画は逐次で、待ち時間を持たない**（1 枚 3〜24 ミリ秒）。
 export async function drawWaveDrom(root, gen = startDrawing()) {
-  if (state.gitHubView && state.doc && state.doc.kind === "markdown") return;
+  // テーマの描き直しで固定した高さは解く（描き直しの途中に GitHub view を入れたとき。IMP-230。4.149.0）
+  if (state.gitHubView && state.doc && state.doc.kind === "markdown") return void ownWaveDromBlocks(root).forEach(releaseHeight);
 
   const targets = ownWaveDromBlocks(root)
     .filter((block) => !block.querySelector(":scope > .wavedrom-error"))
@@ -97,6 +98,7 @@ export async function drawWaveDrom(root, gen = startDrawing()) {
 // **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の holdHeight）。図を原文へ戻してから、
 // 原文の出ているブロックを drawWaveDrom で描く。
 export async function redrawWaveDrom(root, gen = startDrawing()) {
+  if (state.gitHubView && state.doc && state.doc.kind === "markdown") return; // 隠している図は描き直さない（IMP-243, IMP-269）
   for (const block of ownWaveDromBlocks(root)) {
     const rendered = block.querySelector(":scope > .wavedrom-rendered");
     if (!rendered || block.classList.contains("is-code-editing")) continue;

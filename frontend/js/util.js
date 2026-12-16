@@ -297,6 +297,22 @@ export function themeCanvasColor(theme) {
   }
 }
 
+// withoutTransitions は change() の間だけ #app のトランジションを止める（DSP-011, IMP-243, IMP-269）。テーマと GitHub view の
+// 切り替えは即時に完了させる（ツールバーの ON のトグルの背景だけが 80ms 遅れて追いつかないように。DSP-050）。
+//
+// クラスを外す前に offsetWidth を読み、**その時点でスタイルを確定させる。** これをしないと、追加と削除が同じフレームに
+// まとまり、ブラウザからは何も起きなかったことになる。
+export function withoutTransitions(change) {
+  const app = $("app");
+  app.classList.add("theme-switching");
+  try {
+    change();
+  } finally {
+    void app.offsetWidth;
+    app.classList.remove("theme-switching");
+  }
+}
+
 // formatBuildTime は RFC 3339（UTC）のビルド日時を表示形へ直す（DSP-171）。
 //
 //	2026-08-30T12:00:00Z  ->  2026-08-30 12:00:00 UTC

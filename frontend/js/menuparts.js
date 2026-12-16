@@ -95,7 +95,9 @@ export function buildItems(current, deps) {
     const usable = deps.format.canFormat();
     const marks = usable ? deps.format.selectionState() : { strike: false, color: null };
     current.formatColor = marks.color;
-    elements.push(checkable(createItem("strike", S.menuStrikethrough, usable), "menuitemcheckbox", marks.strike), submenuItem(usable), createSeparator());
+    // Text color は GitHub view の間は淡色（canColor。FR-072, IMP-249, IMP-265。4.131.0）
+    const colorUsable = usable && deps.format.canColor();
+    elements.push(checkable(createItem("strike", S.menuStrikethrough, usable), "menuitemcheckbox", marks.strike), submenuItem(colorUsable), createSeparator());
   }
 
   if (current.kind === "tree") {

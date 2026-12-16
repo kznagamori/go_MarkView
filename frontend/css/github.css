@@ -1,0 +1,233 @@
+/*
+  github.css — GitHub view の上書き（DSP-024, FR-072, UI-027, MD-003, IMP-269。4.131.0）。
+
+  **既定の見た目（markdown.css・components.css）の上に、GitHub と違う値だけを上書きする。** 効くのは
+  #app[data-view="github"] の中の、Markdown の文書の本文（.markdown-body.is-markdown。viewer.js が doc.kind で付ける）だけ。
+  Mermaid ファイルに要るのは図の設定（lazy.js の GITHUB_DIAGRAM）だけで、CSS は当てない。**表に無いものは既定の見た目のまま。**
+
+  - 値は GitHub の実物のページで測ったもの（2026-12-13。2026-12-16 に確かめ直し、ブロック数式の余白を決めた）。
+    **GitHub が変われば、ここ（と lazy.js の GITHUB_DIAGRAM、genchroma の GitHub view の組）を直す**（MD-002, BR-055）
+  - **倍率に追随させる**（DSP-021）。px の値は --md-* を通して書く。1px の線と 1012px（--content-max-width）は追随しない
+  - **詳細度で既定の規則に勝たせる**——このファイルは markdown.css と components.css の後に読み、#app[data-view="github"] を
+    頭に付ける。**!important を使わない。** 既定の見た目の側に GitHub view のための規則を書かない
+*/
+
+/* --- 本文の幅（DSP-120, DSP-130） ---
+   変数を #viewer で差し替える。本文の max-width と、行番号の列があるときの本文の左の位置が、どちらもこの変数から求めて
+   いる——max-width だけを書き換えると本文の中央がずれる。文字の並ぶ幅は 1076 − 32 × 2 = 1012px */
+#app[data-view="github"] #viewer:has(> .markdown-body.is-markdown) {
+  --content-max-width: 1076px;
+}
+
+/* --- 書体・行の高さ・弱い区切り線（MD-003 の 1 つ目の表） ---
+   **日本語の書体を指定しない**（GitHub はブラウザに任せている。MD-003 の 2 つ目の表）。GitHub の並びの先頭の
+   "Mona Sans VF" はページが読み込んでおらず、"Noto Sans Backtick Fix" は逆引用符だけの書体なので除いた（BR-055） */
+#app[data-view="github"] .markdown-body.is-markdown {
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --border-muted: rgba(209, 217, 224, 0.7);
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
+  line-height: 1.5;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown {
+  --border-muted: rgba(61, 68, 77, 0.7);
+}
+
+/* --- コード（DSP-250）とタスクのチェックボックス・画像（4.148.0。比べる道具（BR-055）で見つけた） ---
+   pre そのものもコードの書体（既定はブラウザの monospace）。コードブロックの上の余白は 0（GitHub の .highlight は下だけ）。
+   行内のコードのタブは 4 文字。チェックボックスは本文の書体を継ぐ。画像に地を敷かない（既定の表示は敷く。DSP-123） */
+#app[data-view="github"] .markdown-body.is-markdown pre {
+  font-family: var(--font-mono);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .code-block {
+  margin-top: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown code {
+  tab-size: 4;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown input {
+  font-family: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown img {
+  background-color: transparent;
+}
+
+/* --- 表（DSP-122） ---
+   見出しのセルに地を敷かず、行の上に弱い区切り線を引く。並べ替えのボタン（DSP-125）は出さず、ボタンのために足していた
+   見出しのセルの右の余白も 13px に戻す。行は tablesort.js の suspendSort が元の順に戻す（IMP-229） */
+#app[data-view="github"] .markdown-body.is-markdown table th {
+  background-color: transparent;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown table tr {
+  border-top: 1px solid var(--border-muted);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown table th:has(> .sort-btn) {
+  padding-right: var(--md-13);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .sort-btn {
+  display: none;
+}
+
+/* --- Alerts（DSP-260, DSP-261） ---
+   見出しの行は太さ 500・行の高さ 1・下の余白 16px。左の線: Dark は 5 つとも濃い色、Light は Caution だけ #cf222e（ほかの
+   4 つは文字と同じ色なので上書きしない）。見出しの文字とアイコンの色は DSP-261 のまま */
+#app[data-view="github"] .markdown-body.is-markdown .markdown-alert {
+  margin-top: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .markdown-alert-title {
+  font-weight: 500;
+  line-height: 1;
+  margin-bottom: var(--md-16);
+}
+
+#app[data-view="github"][data-theme="light"] .markdown-body.is-markdown .markdown-alert-caution {
+  border-left-color: #cf222e;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown .markdown-alert-note {
+  border-left-color: #1f6feb;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown .markdown-alert-tip {
+  border-left-color: #238636;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown .markdown-alert-important {
+  border-left-color: #8957e5;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown .markdown-alert-warning {
+  border-left-color: #9e6a03;
+}
+
+#app[data-view="github"][data-theme="dark"] .markdown-body.is-markdown .markdown-alert-caution {
+  border-left-color: #da3633;
+}
+
+/* --- kbd・引用・リンク（DSP-121） ---
+   kbd の行の高さは 10px（文字の大きさは既定と同じ 0.6875em）。引用の末尾の表とコードブロックは、既定の「末尾の余白を 0
+   にする」を当てず下に 16px。リンクの下線の位置は、文字の大きさに関わらず 3.2px（GitHub は 0.2rem。脚注の参照と一覧で違う） */
+#app[data-view="github"] .markdown-body.is-markdown kbd {
+  line-height: calc(var(--md-em) * 0.625);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown blockquote > :is(table, .code-block):nth-last-child(1 of :not(.line-mark)) {
+  margin-bottom: var(--md-16);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown a {
+  text-underline-offset: calc(var(--md-em) * 0.2);
+}
+
+/* --- GitHub が落とすもの（MD-003） ---
+   文字色（md-color-*。FR-147）は付けない。u・small・cite・abbr・time・figure・figcaption は体裁を付けず、周りの文字と同じに
+   見せる（GitHub はタグを落として文字だけ残す） */
+#app[data-view="github"] .markdown-body.is-markdown [class*="md-color-"] {
+  color: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(u, abbr[title]) {
+  text-decoration: none;
+  border-bottom: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown small {
+  font-size: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown cite {
+  font-style: normal;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(figure, figcaption) {
+  display: contents;
+}
+
+/* --- 数式（DSP-271, IMP-232） ---
+   描き直さず、KaTeX が元から出している MathML（.katex-mathml）を見せて HTML の側（.katex-html）を隠す。書体は math、大きさは
+   本文と同じ。ブロック数式は上 0・下 16px、```math のもの（data-fence。IMP-113）は下も 0（GitHub は段落に包まない）。
+   math の上下に 6px（GitHub の .js-display-math > math） */
+#app[data-view="github"] .markdown-body.is-markdown .katex {
+  font: inherit;
+  line-height: normal;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex > .katex-html {
+  display: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex > .katex-mathml {
+  position: static;
+  clip: auto;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown math {
+  font-family: math;
+  font-size: 1em;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block {
+  margin-top: 0;
+  margin-bottom: var(--md-16);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-fence] {
+  margin-bottom: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex-display {
+  margin: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex-display > .katex {
+  display: block;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block math {
+  padding-top: var(--md-6);
+  padding-bottom: var(--md-6);
+}
+
+/* --- PlantUML と WaveDrom（FR-072, IMP-269） ---
+   原文をコードブロック（DSP-250）の見た目で出す。描いた図の器は githubview.js が hidden で隠す——**器が隠れていればコード
+   ブロックの見た目にする**（DSP-272 の図の地と角丸を外す。編集欄を開いているときの規則（hidden で選ばない）は変えない）。
+   右上の図のボタン（原寸表示・拡大画面・PNG 保存）は出さない。コピーボタンと編集のボタンは既定の表示と同じ */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:has(> :is(.plantuml-rendered, .wavedrom-rendered)[hidden]) {
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png) {
+  display: none;
+}
+
+/* --- Mermaid の図と画像の右上のボタン（DSP-124, UI-027） ---
+   **不透明度 0 とし、図か画像にマウスを乗せたとき・中にフォーカスがあるとき・原寸表示中・保存の枚を開いている間だけ 1.0**
+   （display: none にしない。Tab で移れる）。遷移は付けない。Mermaid の図のコピーボタンも同じ群。**編集のボタンは含めない**
+   （既定の表示の値のまま。UI-055） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-mermaid], .media-image) > .media-actions > .media-btn:not(.media-btn-edit),
+#app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid] > .copy-btn {
+  opacity: 0;
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-mermaid], .media-image):is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .media-actions > .media-btn:not(.media-btn-edit),
+#app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid]:is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .copy-btn {
+  opacity: 1;
+}

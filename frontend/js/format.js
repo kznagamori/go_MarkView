@@ -79,6 +79,12 @@ export function canFormat() {
   return target() !== null;
 }
 
+// canColor は文字色を使えるかを返す（canFormat() かつ GitHub view でない。FR-072, FR-147。4.131.0）。付けても GitHub view の
+// 画面には出ず、気づかずに書き込むことになるため（利用者の判断）。取り消し線は使える。
+export function canColor() {
+  return !state.gitHubView && canFormat();
+}
+
 // selectionState は選択の全体の修飾を返す（右クリックメニューと色の一覧の印。UI-085, DSP-141）。
 //   strike: 選択の中の文字（空白を除く）がすべて取り消し線の中、color: すべてが同じ色ならその名前（無ければ null）
 export function selectionState() {
@@ -117,6 +123,7 @@ export function toggleStrike() {
 // applyColor は色を付ける・替える・外す（色の一覧・メニューのサブメニュー）。name は COLORS の名前か "default"。
 export function applyColor(name) {
   if (name !== DEFAULT_COLOR && !COLORS.some((color) => color.name === name)) return false;
+  if (state.gitHubView) return false; // 入口でも確かめる（canColor。IMP-265。4.131.0）
 
   const found = target();
   if (!found) return false;
@@ -129,9 +136,11 @@ export function applyColor(name) {
 
 // updateFormatButtons はツールバーの 2 つのボタンの淡色を切り替える（UI-021）。selectionchange（rAF でまとめる）と
 // editmode.js の描画から呼ぶ。
+// GitHub view の間は文字色だけ淡色（canColor。4.131.0）。
 export function updateFormatButtons() {
   const usable = canFormat();
-  for (const id of BUTTONS) $(id).disabled = !usable;
+  $("btn-strike").disabled = !usable;
+  $("btn-color").disabled = !(usable && !state.gitHubView);
 }
 
 // restoreSelection は、自分の修飾の書き込みの直後の再描画（trigger が edit）で、控えた選択を同じ目印のブロックの
@@ -153,7 +162,7 @@ export function clearFormatState() {
 }
 
 function onColorButton(event) {
-  if (!target()) return;
+  if (!canColor()) return;
   if (refuseIfEditing()) return;
 
   // 控えた選択を当て直してから開く（一覧は開く前の選択を控える。BUG-019）。キーで押した click は detail が 0

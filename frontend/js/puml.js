@@ -12,7 +12,7 @@
 //
 // **描くのは鍵の合う図のブロックだけであり、描く原文は ownSource から取る**（IMP-230, IMP-260, BUG-014）。
 
-import { holdHeight, isCurrentDrawing, loadScript, nextDiagramId, releaseHeight, startDrawing } from "./drawing.js";
+import { holdHeight, isCurrentDrawing, loadScript, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
 import { onDiagramSettled } from "./media.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
@@ -115,6 +115,9 @@ export async function ensurePlantUML() {
 // よる描き直しである。描き直すと、描けないまま原文の <pre> を器に置き換えるため、理由が出るまで本文が
 // 動き、原文の中の検索のハイライトが外れる（v1.0.0 から）。原文は CSS だけで新しい配色に追随する。
 export async function drawPlantUML(root, gen = startDrawing()) {
+  // **GitHub view の間の Markdown の文書では描かず、資産も読まず、理由も知らせも出さない**（IMP-230, IMP-269）。テーマの
+  // 描き直しで固定した高さは解く（描き直しの途中に入れると、解く「次の描画」が来ない。4.149.0）
+  if (state.gitHubView && state.doc && state.doc.kind === "markdown") return void ownPlantUMLBlocks(root).forEach(releaseHeight);
   markRejected(root);
 
   const targets = ownPlantUMLBlocks(root)
@@ -176,6 +179,7 @@ export async function renderPlantUMLImage(source, dark) {
 //
 // **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の holdHeight）。
 export async function redrawPlantUML(root, gen = startDrawing()) {
+  if (state.gitHubView && state.doc && state.doc.kind === "markdown") return; // 隠している図は描き直さない（IMP-243, IMP-269）
   for (const block of ownPlantUMLBlocks(root)) {
     const rendered = block.querySelector(".plantuml-rendered");
     // **編集欄を開いているブロックは飛ばす**（FR-140 の表の「保ったまま」。IMP-264。取り消したら codeedit.js が描き直す）
@@ -223,6 +227,7 @@ async function drawOnePlantUML(pre, gen) {
   // 終えた図も、編集欄を開いている間は hidden で隠れる（DSP-128, IMP-264）。印を外すのは原文と入れ替える 1 か所だけ
   // （描けずに器を外す・世代が変わる・描き直しが描きかけの器を外すときは、器ごと消える）
   holder.dataset.pending = "";
+  holder.dataset.drawnTheme = state.theme; // 描いたテーマ（GitHub view を切ったときに比べる。IMP-269）
   pre.after(holder);
 
   const waiting = waitForPlantUML(holder);
@@ -365,15 +370,9 @@ function markRejected(root) {
   }
 }
 
-// sourceElement は原文（ownSource）から元のソース表示を作り直す（IMP-119）。
-//
-// **textContent で入れる。** Go を経由しない文字列を innerHTML に渡さない（IMP-220）。
-function sourceElement(block) {
-  const pre = document.createElement("pre");
-  pre.className = "plantuml-source";
-  pre.textContent = ownSource(block) ?? "";
-
-  return pre;
+// sourceElement は原文（ownSource）から元のソース表示を作り直す（IMP-119, IMP-269）。行の包みは drawing.js の sourcePre。
+export function sourceElement(block) {
+  return sourcePre("plantuml-source", ownSource(block) ?? "");
 }
 
 // ownPlantUMLBlocks は、鍵の合う PlantUML のブロックのうち描くものを文書の順に返す（IMP-233）。

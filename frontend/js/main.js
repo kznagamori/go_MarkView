@@ -46,7 +46,7 @@ import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen,
 import { initTableSort } from "./tablesort.js";
 import { closeContextMenu, closeSubmenu, initContextMenu, isContextMenuOpen } from "./contextmenu.js";
 import { selectAllIn } from "./menuactions.js";
-import { COLORS, applyColor, canFormat, initFormat, selectionState, toggleStrike } from "./format.js";
+import { COLORS, applyColor, canColor, canFormat, initFormat, selectionState, toggleStrike, updateFormatButtons } from "./format.js";
 import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
@@ -54,6 +54,7 @@ import { initEditMode, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from 
 import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
+import { initGitHubView, toggleGitHubView } from "./githubview.js"; // ほかのモジュールは import しない（IMP-200）
 import { $ } from "./util.js";
 
 // PASS_IN_DIALOG はダイアログの表示中も通す割り当て（UI-090, IMP-251）。Esc と、アプリケーションの終了（Ctrl+Q。4.132.0）と、
@@ -70,9 +71,10 @@ const PASS_IN_DIALOG = new Set(["close", "quit", "selectAll"]);
 // shortcuts.js が実行する**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
 // shortcuts.js が扱う**（IMP-244, IMP-249, IMP-253）。
 //
-// 行番号・Front Matter・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
+// 行番号・Front Matter・GitHub view・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
 const toggleLines = andPlace(toggleLineNumbers);
 const toggleFront = andPlace(toggleFrontMatter);
+const toggleGitHub = andPlace(toggleGitHubView);
 const SHORTCUT_HANDLERS = guardAll({
   open: () => openViaDialog(),
   reload: () => reloadCurrent(),
@@ -97,6 +99,7 @@ const SHORTCUT_HANDLERS = guardAll({
   strike: () => toggleStrike(),
   lineNumbers: toggleLines, // 4.116.0。編集欄が開いていても拒まない（IMP-244）
   frontMatter: toggleFront,
+  gitHubView: toggleGitHub, // 4.131.0。編集欄が開いていれば拒む（toggleGitHubView の入口。IMP-244）
   selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
   treeUp: () => goUp(), // 4.131.0。編集欄が開いていても拒まない（IMP-244）
 });
@@ -187,6 +190,7 @@ async function boot() {
     onFileTree: toggleFileTree,
     onLineNumbers: toggleLines,
     onFrontMatter: toggleFront,
+    onGitHubView: toggleGitHub,
     onEdit: showEditorDialog,
     onEditMode: () => toggleEditMode(),
     onAbout: showAboutDialog,
@@ -206,6 +210,8 @@ async function boot() {
   // 行番号の列と Front Matter の切り替え（IMP-267, IMP-268。4.116.0）。押下状態とツールチップを写した値に合わせる
   initLineNumbers();
   initFrontMatter({ closeSearch, focusViewer });
+  // GitHub view（IMP-269。4.131.0）。#app の data-view を、最初の renderDocument より前に当てる
+  initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer });
   initZoom();
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });
@@ -234,7 +240,7 @@ async function boot() {
     readClipboard: api.readClipboard,
     notify: notifyError,
     treeMenu: { items: treeMenuItems, run: runTreeAction },
-    format: { enabled: () => state.editMode, canFormat, selectionState, toggleStrike, applyColor, colors: COLORS },
+    format: { enabled: () => state.editMode, canFormat, canColor, selectionState, toggleStrike, applyColor, colors: COLORS },
   });
   // 戻る・進むの淡色（IMP-323）。起動時の値は InitialStateDTO.History で受け取る——購読より前に起きた
   // 積む処理を取りこぼさない。history:changed と同じ applyHistory を通す
