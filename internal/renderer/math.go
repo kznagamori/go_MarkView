@@ -45,6 +45,10 @@ type mathBlock struct {
 	// start は中身の 1 行目の頭の位置（行番号の目印。無ければ -1。IMP-113, IMP-129。4.116.0）。```math は囲いの
 	// 次の行、$$ だけの行で始まるものはその次の行、1 行の $$a$$ はその行。
 	start int
+
+	// fence は ```math のブロックか（IMP-113。4.146.0）。描画で data-fence="1" を付ける。GitHub は $$ を段落の中に置いて
+	// 下に余白を取り、```math は段落に包まず余白を取らない。GitHub view（DSP-024）がこの違いに合わせるための印である。
+	fence bool
 }
 
 func (n *mathBlock) Kind() ast.NodeKind { return kindMathBlock }
@@ -167,7 +171,7 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		if v.Lines().Len() > 0 {
 			start = v.Lines().At(0).Start
 		}
-		return &mathBlock{value: bytes.TrimRight(v.Lines().Value(source), "\n"), start: start}
+		return &mathBlock{value: bytes.TrimRight(v.Lines().Value(source), "\n"), start: start, fence: true}
 
 	case *ast.Paragraph:
 		raw := bytes.TrimSpace(v.Lines().Value(source))
@@ -216,13 +220,16 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 	return ast.WalkContinue, nil
 }
 
-// renderMathBlock は <div class="math-block"> を出力する。
+// renderMathBlock は <div class="math-block"> を出力する。```math のものには data-fence="1" も付ける（IMP-113。4.146.0）。
 func renderMathBlock(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		return ast.WalkContinue, nil
 	}
 
 	_, _ = w.WriteString(`<div class="math-block"`)
+	if n.(*mathBlock).fence {
+		_, _ = w.WriteString(` data-fence="1"`)
+	}
 	writeLineAttr(w, lineAttr(n)) // 行番号の目印（中身の 1 行目。IMP-129）
 	_, _ = w.WriteString(`>`)
 	_, _ = w.Write(util.EscapeHTML(n.(*mathBlock).value))

@@ -118,6 +118,9 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-lang", "data-mermaid", "data-source",
 		"data-plantuml", "data-puml-error", "data-wavedrom").OnElements("div")
 
+	// ```math のブロック数式の印（IMP-113。4.146.0）。GitHub view が下の余白を合わせるだけで、値は 1 だけを通す。
+	p.AllowAttrs("data-fence").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
+
 	// Front Matter の器（IMP-125。4.116.0）。種類は yaml / toml、読めないときの行は数か空文字。
 	// **hidden は許可しない**——表と原文を隠すのはフロントエンドであり（IMP-268）、許すと書き手が生 HTML で
 	// 本文の一部を隠せる（検索に当たるのに見えない文字を作れる。UT-209 のケース 45）。

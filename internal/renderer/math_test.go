@@ -55,12 +55,13 @@ func TestRender_Math(t *testing.T) {
 			name:        "ブロック数式",
 			in:          "$$a+b$$",
 			contains:    []string{`<div class="math-block">a+b</div>`},
-			notContains: []string{"math-inline"},
+			notContains: []string{"math-inline", "data-fence"}, // ケース 2: $$ には印を付けない（4.146.0）
 		},
 		{
+			// ケース 3: ```math には GitHub view が余白を合わせる印が付き、サニタイズの後も残る（IMP-113, IMP-116。4.146.0）
 			name:        "math のコードブロック",
 			in:          "```math\na+b\n```",
-			contains:    []string{`<div class="math-block">a+b</div>`},
+			contains:    []string{`<div class="math-block" data-fence="1">a+b</div>`},
 			notContains: []string{"<pre", "<code"},
 		},
 
@@ -96,9 +97,18 @@ func TestRender_Math(t *testing.T) {
 			contains: []string{`<span class="math-inline">a&lt;b</span>`},
 		},
 		{
-			name:     "複数行のブロック数式",
-			in:       "$$\n" + `\frac{a}{b}` + "\n$$",
-			contains: []string{`<div class="math-block">\frac{a}{b}</div>`},
+			// ケース 10 の 1 つ目: 複数行の $$ にも印を付けない（4.146.0）
+			name:        "複数行のブロック数式",
+			in:          "$$\n" + `\frac{a}{b}` + "\n$$",
+			contains:    []string{`<div class="math-block">\frac{a}{b}</div>`},
+			notContains: []string{"data-fence"},
+		},
+		{
+			// ケース 10 の 2 つ目: 生 HTML の値の違う印は落とす（値は 1 だけを通す。IMP-116。4.146.0）
+			name:        "生 HTML の data-fence の値が 1 でない",
+			in:          `<div class="math-block" data-fence="2">a</div>`,
+			contains:    []string{`<div class="math-block">a</div>`},
+			notContains: []string{"data-fence"},
 		},
 		{
 			name:        "$$ だけの段落は数式にしない",
@@ -196,6 +206,7 @@ func TestRender_MathStructure(t *testing.T) {
 	}{
 		{"インライン", "$a+b$", "<p><span class=\"math-inline\">a+b</span></p>\n"},
 		{"ブロック", "$$a+b$$", "<div class=\"math-block\">a+b</div>\n"},
+		{"math のコードブロック", "```math\na+b\n```", "<div class=\"math-block\" data-fence=\"1\">a+b</div>\n"}, // 4.146.0
 	}
 
 	for _, tt := range tests {
