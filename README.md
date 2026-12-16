@@ -27,15 +27,16 @@ MarkView はこの隙間を埋めます。**実行ファイル 1 つを Markdown
 
 ## 主な機能
 
-- GitHub Flavored Markdown を、GitHub のファイルビューと同じ見た目で描画
+- GitHub Flavored Markdown を、GitHub のファイルビューをもとにした見た目で描画。**`GitHub view` に切り替えると、
+  GitHub に上げたときと同じ見た目**で確かめられる（ツールバーのボタンか `Ctrl+Shift+G`）
 - コードブロックのシンタックスハイライト（Go・Python・TypeScript など 40 言語以上）
 - GitHub Alerts 5 種（`> [!NOTE]` `> [!TIP]` `> [!IMPORTANT]` `> [!WARNING]` `> [!CAUTION]`）
-- Mermaid 図と PlantUML 図の描画。ライブラリを同梱しているため**オフラインでも図が出る**
-- **PlantUML（`.puml` など）と Mermaid（`.mmd` など）の図のファイル、画像のファイルもそのまま開ける**。
+- Mermaid 図・PlantUML 図・WaveDrom 図（信号の波形など）の描画。ライブラリを同梱しているため**オフラインでも図が出る**
+- **PlantUML（`.puml` など）・Mermaid（`.mmd` など）・WaveDrom（`.wavedrom`）の図のファイル、画像のファイルもそのまま開ける**。
   PlantUML のファイルは図ごとに見出しを付けて並べ、外部のエディタで保存するたびに描き直す
 - 数式の描画（KaTeX 同梱、`$...$` / `$$...$$` / ` ```math ` の 3 記法）
 - 本文幅に縮めると読めない図と画像を、**原寸で、または画面いっぱいに拡大して**見られる
-- Mermaid 図と PlantUML 図を **PNG で保存**（倍率・色・背景を選び、OS の保存ダイアログで保存する）
+- Mermaid 図・PlantUML 図・WaveDrom 図を **PNG で保存**（倍率・色・背景を選び、OS の保存ダイアログで保存する）
 - ファイルの**行番号**を本文の左に表示（外部のエディタと同じ、ファイルの行の番号）
 - Front Matter を、非表示・**GitHub と同じ形の表**・原文の 3 つで切り替えて表示
 - 表を列ごとに**並べ替えて表示**（表示だけで、ファイルは書き換えない）
@@ -44,7 +45,7 @@ MarkView はこの隙間を埋めます。**実行ファイル 1 つを Markdown
   並べる種類（図・画像）をフィルターで選べ、並び順を名前・作成日時・更新日時の昇順・降順から選べる。
   右クリックメニューからエディタやファイルマネージャで開いたり、
   絶対パスとツリーの起点からの相対パスをコピーしたりできる
-- **ツリーからファイルを選んでも、ツリーの起点は動かない**（起点は右クリックメニューで明示的に変える）
+- **ツリーからファイルを選んでも、ツリーの起点は動かない**（起点は「上へ」のボタン（`Alt+↑`）や右クリックメニューで明示的に変える）
 - 相対リンクで文書間を移動し、ツールバーの戻るボタンや `Alt+←` で**スクロール位置ごと**元の場所へ戻れる
 - 文書内のインクリメンタル検索（全ヒットをハイライト、現在位置 / 総数を表示）
 - 表示倍率 50 %〜300 %（`Ctrl` + ホイールにも対応）
@@ -113,8 +114,8 @@ MarkView --help            # 使い方を表示して終了する
 
 | ドキュメント | 内容 |
 | --- | --- |
-| [使い方](https://github.com/kznagamori/go_MarkView/blob/main/docs/usage.md) | 起動のしかた、文書の開き方、図と画像のファイル、ペイン、ファイルツリーのフィルターと右クリックメニュー、戻る・進む、検索、倍率、テーマ、図と画像の拡大表示、表の並べ替え、右クリックメニュー、編集モード、ショートカット |
-| [対応する Markdown 記法](https://github.com/kznagamori/go_MarkView/blob/main/docs/markdown.md) | 見出しから Mermaid・PlantUML・数式・図のファイル・文字色まで、何がどう表示されるか |
+| [使い方](https://github.com/kznagamori/go_MarkView/blob/main/docs/usage.md) | 起動のしかた、文書の開き方、図と画像のファイル、ペイン、ファイルツリーの「上へ」・フィルター・並び順・右クリックメニュー、戻る・進む、検索、倍率、テーマ、行番号と Front Matter、`GitHub view`、図と画像の拡大表示、図の PNG 保存、表の並べ替え、右クリックメニュー、編集モード、ショートカット |
+| [対応する Markdown 記法](https://github.com/kznagamori/go_MarkView/blob/main/docs/markdown.md) | 見出しから Mermaid・PlantUML・WaveDrom・数式・図のファイル・表の属性・文字色・Front Matter まで、何がどう表示されるか。GitHub の表示との違い |
 | [設定と保存されるもの](https://github.com/kznagamori/go_MarkView/blob/main/docs/settings.md) | 何が保存され、何が保存されないか。保存先と消し方 |
 | [困ったときは](https://github.com/kznagamori/go_MarkView/blob/main/docs/troubleshooting.md) | 起動しない、図が出ない、誤検知される、といった場合の対処 |
 
