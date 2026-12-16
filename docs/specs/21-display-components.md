@@ -325,7 +325,7 @@ UI-050 を実装する。
 | 項目 | 値 |
 | --- | --- |
 | 背景 | `--canvas-default` |
-| 最大幅 | 980px（`--content-max-width`。`GitHub view` の間は DSP-024）、超える場合は中央寄せ（DSP-030）。**左右パディングを含む**（`box-sizing: border-box`）。文字の並ぶ幅は最大 916px |
+| 最大幅 | 1076px（`--content-max-width`。GitHub と同じ。4.150.0 までは 980px）、超える場合は中央寄せ（DSP-030）。**左右パディングを含む**（`box-sizing: border-box`）。文字の並ぶ幅は最大 1012px |
 | パディング | 上下 24px、左右 32px（ウィンドウが狭い場合は 16px まで縮小） |
 | 縦スクロール | 常に領域を確保（DSP-041） |
 | 横スクロール | 発生させない（UI-050） |
@@ -348,12 +348,12 @@ MD-020, MD-022〜MD-026 を実装する（見出しのアンカーの生成規�
 | リンク | 色 `--accent-fg`、**常に下線**。色だけで区別しない。**下線の位置は本文の 1 文字の 0.2 倍で、文字の大きさに関わらず同じ**（`--md-em` の 0.2 倍。GitHub の `0.2rem`。脚注の参照と一覧の 12px の文字でも 3.2px。4.149.0。それまでは `0.2em`。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
 | 脚注 | 文書末尾に区切り線を挟んで一覧表示、12px。参照は `[1]` の形（括弧は CSS で付ける）、戻りリンクは `↩` |
 | 文字色（FR-147。4.75.0） | `span.md-color-<名前>`（IMP-116 がサニタイズの後に付ける）の文字を `var(--md-color-<名前>)` で描く（DSP-010。**Light と Dark で値が違う**）。取り消し線の線は、**線を引く要素（`del`）の文字色**で描く（`text-decoration-color` を指定しない）。色の `span` が `del` の外側にあれば（`<span style="color: …"><del>…</del></span>`。FR-146 の入れ子）線も文字色になり、内側にあれば（`del` の中身の一部に色を付けたとき）線は `del` の色のまま、文字だけが色になる（4.81.0 で書き分けた） |
-| **先頭と末尾の余白**（4.116.0） | `.markdown-body > :first-child` と `blockquote > :first-child`（上のマージンを 0 にする。`markdown.css`。末尾の `:last-child` も同じ形）は、**隠した Front Matter の器（`.front-matter[hidden]`。DSP-131）と行の目印（`span.line-mark`。IMP-129）を数えない**——数えると、既定の「非表示」でも先頭の見出しの上に 24px の隙間ができる（FR-029 の「`v1.2.0-rc.4` までと同じ」に反する）。先頭の選択子は「数えないもの以外で最初の要素」——`:not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *)` とする（`blockquote` の中は `.line-mark` だけを数えない。Claude の案。W1・WebKitGTK 2.52 とも使える）。**末尾の `:last-child`（下のマージンを 0 にする）も行の目印を数えない**（4.117.0。4.116.0 は「目印は末尾に来ない」として変えていなかったが、**後ろの生 HTML がサニタイズで丸ごと落ちると目印だけが残る**——文書の末尾の HTML コメント（`<!-- … -->`）は消える（bluemonday は既定でコメントを落とす）ため、`span.line-mark` が `.markdown-body` の最後の子になり、最後の段落の下に 16px の余白が残っていた。IMP-129）。末尾の選択子は「`.line-mark` 以外で最後の要素」——`:nth-last-child(1 of :not(.line-mark))` とする（`.markdown-body >` と `blockquote >` と、Alert の器の `.markdown-alert >`（DSP-260）の 3 つ。**4.125.0 で `:not(.line-mark):not(:has(~ :not(.line-mark)))` から改めた**（利用者の判断。意味は同じで、末尾に目印がいくつ続いても飛ばす）——`:has()` に後ろの兄弟を探させる形は、1 MB の文書の表示を 0.4〜0.9 秒遅くした（W1 の Edge 158 のヘッドレスで、P41 の 2.53〜2.82 秒が、末尾の選択子だけを替えた写しで 2.94〜3.76 秒。`:nth-last-child(1 of …)` に替えると 2.53〜2.97 秒。P42 の M1。NFR-011）。隣だけを見る `:has(+ …)` も速いが、末尾に目印が 3 つ以上続く（空行で分けた HTML コメントが 3 つ以上）と効かない。`of S` は Chromium 111 と WebKit（Safari 9 と同じ世代）から使える。W1 では効くことを確かめた（90.6.4 の M12）。L1 は `v1.2.0-rc.5` の E2E-412 で見る。90.6.5。Claude の案）。Front Matter の器は先頭にしか無いので数えなくてよい |
+| **先頭と末尾の余白**（4.116.0） | `.markdown-body > :first-child` と `blockquote > :first-child`（上のマージンを 0 にする。`markdown.css`。末尾の `:last-child` も同じ形）は、**隠した Front Matter の器（`.front-matter[hidden]`。DSP-131）と行の目印（`span.line-mark`。IMP-129）を数えない**——数えると、既定の「非表示」でも先頭の見出しの上に 24px の隙間ができる（FR-029 の「`v1.2.0-rc.4` までと同じ」に反する）。先頭の選択子は「数えないもの以外で最初の要素」——`:not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *)` とする（`blockquote` の中は `.line-mark` だけを数えない。Claude の案。W1・WebKitGTK 2.52 とも使える）。**末尾の `:last-child`（下のマージンを 0 にする）も行の目印を数えない**（4.117.0。4.116.0 は「目印は末尾に来ない」として変えていなかったが、**後ろの生 HTML がサニタイズで丸ごと落ちると目印だけが残る**——文書の末尾の HTML コメント（`<!-- … -->`）は消える（bluemonday は既定でコメントを落とす）ため、`span.line-mark` が `.markdown-body` の最後の子になり、最後の段落の下に 16px の余白が残っていた。IMP-129）。末尾の選択子は「`.line-mark` 以外で最後の要素」——`:nth-last-child(1 of :not(.line-mark))` とする（`.markdown-body >` と `blockquote >` と、Alert の器の `.markdown-alert >`（DSP-260）の 3 つ。**4.125.0 で `:not(.line-mark):not(:has(~ :not(.line-mark)))` から改めた**（利用者の判断。意味は同じで、末尾に目印がいくつ続いても飛ばす）——`:has()` に後ろの兄弟を探させる形は、1 MB の文書の表示を 0.4〜0.9 秒遅くした（W1 の Edge 158 のヘッドレスで、P41 の 2.53〜2.82 秒が、末尾の選択子だけを替えた写しで 2.94〜3.76 秒。`:nth-last-child(1 of …)` に替えると 2.53〜2.97 秒。P42 の M1。NFR-011）。隣だけを見る `:has(+ …)` も速いが、末尾に目印が 3 つ以上続く（空行で分けた HTML コメントが 3 つ以上）と効かない。`of S` は Chromium 111 と WebKit（Safari 9 と同じ世代）から使える。W1 では効くことを確かめた（90.6.4 の M12）。L1 は `v1.2.0-rc.5` の E2E-412 で見る。90.6.5。Claude の案）。Front Matter の器は先頭にしか無いので数えなくてよい。**引用の末尾が表かコードブロックのときは、下のマージンを 0 にしない**（GitHub と同じ。`blockquote >` の末尾の選択子に `:not(table, .code-block)` を足す。余白は引用の外の余白と重なり、見た目には出ない。4.150.0） |
 | **生 HTML の `pre`**（4.130.0。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)） | `.code-block` に包まれていない `pre` も、コードブロック（DSP-250）と同じ地・角丸・パディング・書体・大きさ・行の高さ・文字の色・溢れたら横スクロール。**Front Matter の原文（DSP-131）は自分の体裁を持つので除く**（`.markdown-body > pre` と `.markdown-body :not(.code-block) > pre:not(.front-matter-source pre)`）。コピーのボタンは置かない（`.code-block` ではない） |
 | **定義リスト**（生 HTML の `dl`。4.130.0。同） | `dt` は上マージン 16px・斜体・太さ 600、`dd` は左右のパディング 16px・下マージン 16px |
 | **上付き・下付き**（`sup` / `sub`。4.130.0。同） | 75 %、行の高さ 0（**行の間を広げない**）、`position: relative; vertical-align: baseline`。`sup` は上へ 0.5em、`sub` は下へ 0.25em |
 | **コードのタブの幅**（4.130.0。同） | `pre` と**行内の `code`** に `tab-size: 4`（DSP-250, MD-032。行内の `code` は 4.149.0。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
-| 生 HTML のインライン要素（MD-072） | `mark` は背景 `--attention-subtle`・文字 `--fg-default`（**ブラウザ既定の純黄色を使わない**）。`del` / `s` / `strike` は取り消し線（ブラウザ既定と同じ。`strike` は 4.74.0 で許可した）。`small` は 90 %。**`samp` は等幅・85 %**（4.130.0。BUG-069）。`abbr[title]` は点線の下線。`kbd` は等幅 11px 相当、地 `--canvas-subtle`、枠と内側の影 `--border-muted`、角丸 6px |
+| 生 HTML のインライン要素（MD-072） | `mark` は背景 `--attention-subtle`・文字 `--fg-default`（**ブラウザ既定の純黄色を使わない**）。`del` / `s` / `strike` は取り消し線（ブラウザ既定と同じ。`strike` は 4.74.0 で許可した）。`small` は 90 %。**`samp` は等幅・85 %**（4.130.0。BUG-069）。`abbr[title]` は点線の下線。`kbd` は等幅 11px 相当、地 `--canvas-subtle`、枠と内側の影 `--border-muted`、角丸 6px、**行の高さ 10px**（GitHub と同じ。4.150.0 までは 11px。枠の高さは余白で決まり、見た目には出ない） |
 | 生 HTML の `align`（MD-072。4.105.0） | `p`・`div`・`h1`〜`h6`・`img`・`table`・`th`・`td` と、`tr`・`thead`・`tbody`・`tfoot`（後の 4 つは 4.131.0）の `left` / `center` / `right`（値は IMP-116 が限って通す）。**見た目は HTML の既定の描き方に任せ、CSS で寄せ方を与えない**——ブロックの要素は中身の寄せ（`text-align`）、`table` は表そのものの寄せ（`markdown.css` は表の左右の余白を指定しないため、既定どおり寄る）、`img` の `left` / `right` は回り込みとして描く。**ただし読み込めた `img` は器（`span.media-image` > `span.media-frame` > `img`。DSP-124, IMP-228）に包まれ、`img` の回り込みが器の中に閉じるため、`img` の `align`（`left` / `right`）は包む器（`.media-image`）が回り込みを受け持つ**（器に `align` を写す。IMP-228）。`center` は HTML の既定どおりとし、`img` 単体では寄らず、親の `<p align="center">` などで寄る。**Chromium（W1）と WebKitGTK（L1）は HTML 標準の同じ規則で描き、差が出ても配置が左・中央・右のどれかであることは変わらない**ため、エンジンに委ねてよい種類とする（NFR-061）。**E2E-236 の確認内容 14 で W1 / L1 とも見る**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)） |
 
 ### DSP-122: 表 **MUST**
@@ -363,6 +363,7 @@ MD-024 を実装する。
 | 項目 | 値 |
 | --- | --- |
 | 枠線 | セルごとに `1px solid var(--border-default)` |
+| 行の上の線（4.150.0） | `1px solid var(--border-muted)`（GitHub と同じ。本文の中の `--border-muted` は半透明の値。DSP-010。セルの枠線と重なり、見た目には出ない） |
 | 数字（4.130.0） | 幅をそろえる（`font-variant: tabular-nums`。手本の規則の拾い漏らし。[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)） |
 | ヘッダ行 | 太字、背景 `--canvas-subtle`（**いまの GitHub には地の色が無い。既定の表示では残す**。MD-003。4.131.0） |
 | 結合したセル（生 HTML の `colspan` / `rowspan`。MD-072。4.131.0） | 枠線・パディング・偶数行の地は、ほかのセルと同じ規則のまま。中身の縦の位置は `valign` に従い、指定が無ければブラウザの既定（中央） |
@@ -381,7 +382,7 @@ FR-022 を実装する。
 | --- | --- |
 | 最大幅 | 100 %（本文幅）。縦横比を維持して縮小。**原寸表示中を除く**（DSP-124） |
 | 固有の大きさを持たない画像（4.91.0） | **本文の幅いっぱいに、縦横比を保って描く**（`width` / `height` の無い SVG。DSP-124 の `.media-image.is-fluid`。FR-022。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)） |
-| 背景 | `--canvas-default`（透過 PNG の視認性のため）。**画像ファイルの表示では市松模様**（DSP-129） |
+| 背景 | **敷かない**（`transparent`。GitHub と同じ。4.150.0。利用者の判断。**それまでは `--canvas-default` を敷き「透過 PNG の視認性のため」としていたが、本文の地と同じ色で見た目に出ていなかった**——手本の `github-markdown-css` 5.9.0 の名残。表の中の画像だけは外していた。MD-003）。**画像ファイルの表示では市松模様**（DSP-129） |
 | 読み込み失敗時 | 破線 1px の枠（`--border-default`）内に alt テキストを `--fg-muted` で表示。高さは内容に応じる |
 
 読み込みに失敗した画像は、**`<img>` を `<span class="img-broken">` へ置き換えて描く**（IMP-226）。**代替テキストは自前で描く。**
@@ -694,7 +695,7 @@ UI-056 / FR-028 / IMP-267 を実装する（4.116.0）。フックは `#linenumb
 | 色 | **`--fg-muted`**（本文の `--fg-default` より淡い。UI-056。利用者の判断（4.116.0）。下の NOTE） |
 | 地・区切り | 地の色を敷かず、本文との間に区切りの線を引かない（本文の地 `--canvas-default` のまま。利用者の判断（4.116.0）） |
 | 番号の縦の位置 | **番号の行箱の中央を、対応する行の行箱の中央にそろえる**（UI-056。段落・見出し・リストの項目などは先頭の行、コードブロックと図の原文は各行、表は見出しの行（目印は `thead` に付く）と本文の各行（`tr`）のそれぞれ 1 行目）。**描いた図と数式のブロックは、要素の上端に番号の上端をそろえ、水平線は要素の中央に番号の中央をそろえる**（Claude の案）。位置は番号の要素ごとの CSS カスタムプロパティ **`--line-top`** で渡す（`style.top` を書かない。行の求め方は IMP-267） |
-| 本文との関係 | 列を出している間は **`#viewer` に `has-line-numbers`** が付く（IMP-267）。本文は今どおり中央（最大幅は `--content-max-width`。既定は 980px、`GitHub view` の間の Markdown の文書では 1076px。DSP-120, DSP-024）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端にそろえる**（`margin-left: max(var(--line-col-width), (100% - var(--content-max-width)) / 2)`。その分だけ本文が狭まる。UI-056）。本文の左右のパディング（DSP-120）は変えない |
+| 本文との関係 | 列を出している間は **`#viewer` に `has-line-numbers`** が付く（IMP-267）。本文は今どおり中央（最大幅は `--content-max-width` の 1076px。DSP-120）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端にそろえる**（`margin-left: max(var(--line-col-width), (100% - var(--content-max-width)) / 2)`。その分だけ本文が狭まる。UI-056）。本文の左右のパディング（DSP-120）は変えない |
 | 選択・ポインタ | `user-select: none`、**`pointer-events: none`**（列の上の押下と右クリックは本文ペインに届く。本文の左の余白と同じ。IMP-267）。ホバーで何も変えず、押しても何もしない（UI-056）。`aria-hidden="true"`（読み上げない。FR-028） |
 | 重なり順 | 本文と同じ（`0`。DSP-015） |
 | 表示 / 消去 | 出していない間は列を `hidden` にし、`#viewer` の `has-line-numbers` を外す（IMP-202, IMP-267）。トランジションなし（DSP-050） |
@@ -794,12 +795,12 @@ MD-040 を実装する。
 │ │ ⚠ Warning                           │ ← ラベル行: 種別色、太字、16px（本文と同じ）
 │ │ この操作は元に戻せません            │ ← 本文: --fg-default
 └─┴─────────────────────────────────────┘
-  ↑ 左ボーダー 4px（種別色）
+  ↑ 左ボーダー 4px（種別の線の色）
 ```
 
 | 項目 | 値 |
 | --- | --- |
-| 左ボーダー | 4px（種別色） |
+| 左ボーダー | 4px。**色は種別ごとの線の色**（DSP-261。GitHub と同じ。4.150.0 までは種別色（ラベルの色）） |
 | パディング | 8px 16px |
 | 上下マージン | **上 0・下 16px**（GitHub と同じ。4.149.0 までは上下 16px。[BUG-076](../bugs/2026-12-16-bug-076-default-view-style-omissions.md)） |
 | 角丸 | 6px（左端の角は角丸にしない） |
@@ -809,13 +810,15 @@ MD-040 を実装する。
 
 ### DSP-261: 種別ごとの色とアイコン **MUST**
 
-| 種別 | ラベル | 色トークン | アイコン |
-| --- | --- | --- | --- |
-| NOTE | `Note` | `--accent-fg` | `icon-note`（info） |
-| TIP | `Tip` | `--success-fg` | `icon-tip`（light-bulb） |
-| IMPORTANT | `Important` | `--done-fg` | `icon-important`（report） |
-| WARNING | `Warning` | `--attention-fg` | `icon-warning`（alert） |
-| CAUTION | `Caution` | `--danger-fg` | `icon-caution`（stop） |
+| 種別 | ラベル | 色トークン | 線の色トークン（4.150.0） | アイコン |
+| --- | --- | --- | --- | --- |
+| NOTE | `Note` | `--accent-fg` | `--alert-note-border` | `icon-note`（info） |
+| TIP | `Tip` | `--success-fg` | `--alert-tip-border` | `icon-tip`（light-bulb） |
+| IMPORTANT | `Important` | `--done-fg` | `--alert-important-border` | `icon-important`（report） |
+| WARNING | `Warning` | `--attention-fg` | `--alert-warning-border` | `icon-warning`（alert） |
+| CAUTION | `Caution` | `--danger-fg` | `--alert-caution-border` | `icon-caution`（stop） |
+
+- **線の色は GitHub と同じ**（値は DSP-010。4.150.0。利用者の判断）。Light は Caution（`#cf222e`）のほかはラベルと同じ色、Dark はラベルより暗い色になる。ラベルと同じ色のほうが線ははっきり見える（Dark の地とのコントラスト比 5.6〜7.5 : 1 と 4.1 : 1）が、本文の読みやすさは変わらない。4.149.0 までは線もラベルと同じ色（`--alert-color`）だった
 
 ## 21.6 Mermaid・PlantUML・WaveDrom と数式（DSP-270 系）
 
@@ -1227,7 +1230,7 @@ UI-104 / FR-122 / FR-123 / IMP-253 を実装する（PNG 保存の FR-123 は 4.
 | 中身の位置 | `transform: translate(var(--expand-x), var(--expand-y))`（IMP-253）。**`scale()` を使わない、`will-change` を付けない**（IMP-253） |
 | 中の図・画像 | `width: 100%`、`height: 100%`、`max-width: none` |
 | 図の地 | `--canvas-default`。図の配色は本文と同じテーマのまま（UI-104） |
-| 画像の地 | `--canvas-default`（透過画像の視認性。DSP-123 と同じ） |
+| 画像の地 | `--canvas-default`（透過画像の視認性。**本文の画像（DSP-123）は 4.150.0 から地を敷かないが、拡大画面は変えない**） |
 | 中身の枠 | `outline: 1px solid var(--border-muted)`。**地と同じ色の図の端が分かるようにする。** `border` にしない——器の大きさ（本来の大きさ × 倍率）に枠の 2px が足され、図の端とずれる |
 
 - **拡大・縮小・移動にトランジションを掛けない**（DSP-050）。
