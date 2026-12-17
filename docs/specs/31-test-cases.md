@@ -893,6 +893,8 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 56 | `div` の `data-wavedrom="1"` と `data-ref="0123456789abcdef:wavedrom:0"`、`pre class="wavedrom-source"` / `span` の `data-ref="0123456789abcdef:wavedrom:0"`、`div` の `data-ref="0123456789abcdef:wavedrom:x"` | 残る / 落ちる（WaveDrom のブロックの目印。ケース 21・22 と同じ。FR-150, IMP-116。4.133.0） |
 | 57 | Markdown のリンク `[a](C:/docs/a.md)` / `[a](c:\docs\a.md)` / `[a][r]` と `[r]: C:/docs/a.md#x` | `href` が `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/C:/docs/a.md#x`。**`data-link` は書かれたとおり**で、先頭に `/` が付かない（IMP-120。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)） |
 | 58 | `[a](C:foo.md)` / `[a](javascript:alert(1))` / `[a](CC:/x.md)`、生 HTML の `<a href="C:/docs/a.md">a</a>` | どれも `href` が無い（**57 と両方向**。スキームの許可を広げた実装では落ちる。生 HTML は MD-072 の制限。4.141.0） |
+| 59 | `<details open>` / `<details OPEN>` / `<details open="open">` / `<details open="false">` / `<details open ontoggle="alert(1)">` | どれも `open` が残る（値は見ない。MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)） |
+| 60 | `open` の無い `<details>` / `<summary open>` / `<p open>` / `<div open>`、`<details open ontoggle="alert(1)">` / `<details ONTOGGLE=alert(1) open>` | 1 つ目に `open` を足さない。`summary`・`p`・`div` の `open` が落ちる。**`ontoggle` が落ちる**（**59 と両方向**。4.157.0） |
 
 > [!IMPORTANT]
 > **ケース 37 と 38・39 も両方向である**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0）。37 だけなら「`align` をどの要素にも通す」実装が通り、値を絞らないと寄せ以外の指定まで通る。38・39 だけなら v1.0.0〜`v1.2.0-rc.2` の「`th` / `td` だけ」の実装が通り、**README でよく書かれる `<p align="center">` の中央寄せが効かない**（GitHub は寄せる）。39 の表の桁揃えを欠くと、`align` の許可を作り直したときに GFM の表の桁揃え（MD-024）が消えても気づかない。
@@ -1018,6 +1020,7 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 - **4.116.0 の実装（v1.2.0 の次の rc）では、出力が 3 種類変わる**（4.118.0）。**1 つ目は行番号の目印**——段落・見出し・リストの項目・水平線・表の `thead` と `tr`・コードブロックと図の器・数式のブロック・Alert の `div` に `data-line="<鍵>:<行>"` が付き、生 HTML のブロックの前に `span.line-mark` が入る（IMP-129）。**2 つ目は行を包むこと**——言語の無いコードブロック・chroma の知らない言語のコードブロック（`showcase.md` の ` ```nosuchlanguage `）・字下げ形式・図の原文（`pre.mermaid-source` / `pre.plantuml-source`）の各行が `span.line` で包まれる（IMP-115。ハイライトしたブロックは変わらない）。**3 つ目は Front Matter の器**——`showcase.md` の先頭の YAML の Front Matter（`title` と `description`）が、本文の前の `div.front-matter`（表と原文）になる（IMP-125。本文に Front Matter の行が出ないことは変わらない）。**差分がこの 3 種類だけであることを読んでから更新する。** `showcase.md` の Front Matter は区切りが正しく閉じており、[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の直しでは本文の差分が出ない。
 - **4.130.0〜4.132.0 の実装（`v1.2.0-rc.5` の次の rc）では、既にある入力の出力は変わらず、入力を足した分だけが変わる**（4.133.0）。足すのは次の 4 つ（BR-053。コードを直すときに、直す前の出力のまま先に足して、入力の差分と実装の差分を分けて読む。4.85.0 と同じ）: (1) **体裁の拾い漏らしの見本**（[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)）——項目の間を空行で分けたタスクリスト、生 HTML の `<pre>`・`<dl>`・`<samp>`・行の中の `<sup>` と `<sub>`、引用の中のコードブロック。(2) **生 HTML の表の属性の見本**——`colspan` / `rowspan` / `valign` / `width` と、`align="CENTER"`（大文字）と、`<img align="RIGHT">`（大文字。画像は `testdata/images/sample.png`。4.134.0）。(3) **WaveDrom のブロック 3 つ**（`signal` / `reg` / `assign` の順。どれも短いもの）。**文書の最後（PlantUML の節の後）に置く**——`v1.2.0-rc.5` の実装は普通のコードブロックとして `code:<n>` に数えており、後ろにコードブロックがあると、その番号が実装の差分として 3 つずつ減る（4.134.0）。(4) **GitHub が体裁を付けない要素**（`<u>` `<small>` `<cite>` `<abbr>` `<time>` `<figure>` `<figcaption>`。`GitHub view` との違いを E2E-231 で見る）のうち、まだ無いもの。**実装の差分は 2 種類だけである**——(2) の属性が残ること（MD-072）と、(3) が `div.code-block` の `data-wavedrom="1"`・`data-ref="<鍵>:wavedrom:<n>"` と `pre.wavedrom-source` になること（IMP-115。`v1.2.0-rc.5` の実装では、chroma の知らない言語のコードブロックとして出る）。**(1) は CSS だけの直しであり、HTML は変わらない。** それ以外の差分が混ざっていたら、更新せずに原因を調べる。
 - **4.155.0 で、本文より広い画像を左に寄せた見本の段落を 1 つ足した**（`<img align="left" width="2000" height="40">`。[BUG-078](../bugs/2026-12-17-bug-078-aligned-image-gap.md)）。直しは CSS だけで、実装の差分は無い。ゴールデンの差分は、足した 1 行と、その後ろの `data-line` の値が 2 ずつ増えることだけである。
+- **4.157.0 で、`<details open>` の見本を 1 つ足した**（[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）。ゴールデンの差分は、足した折りたたみの分（開きと閉じのタグ・段落と、生 HTML のブロックの前の目印）と、その後ろの `data-line` の値が 7 ずつ増えることだけである。
 - **`showcase.md` に行を足す・消すと、その後ろのすべての `data-line` の値が変わる。** 入力を変えた差分を読むときは、`data-line` の値だけが一様にずれているか（足した行の数だけ）を確かめ、それ以外の差分と分けて読む（4.118.0）。
 - **画像の URL には版（`?v=`）が付かない。** 基準のディレクトリを実在しない `/showcase` にしているため、`os.Stat` に失敗して版を付けない（IMP-118。UT-210 のケース 10）。**基準を実在のディレクトリへ変えない**——版は更新時刻で決まり、チェックアウトのたびに変わるため、ゴールデンが実行環境に依存する（UT-035）。
 
@@ -3337,7 +3340,7 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | MD-023 | UT-204 | 引用と Alerts の区別 |
 | MD-024 | UT-201, UT-110 | セルの書き換えの範囲は UT-110 |
 | MD-025 | UT-214 | ゴールデンで確認 |
-| MD-026 | UT-209 | `<details>` が除去されないこと。**閉じた折りたたみが他機能に与える影響（FR-041, FR-050, FR-080）は GUI 側** |
+| MD-026 | UT-209 | `<details>` が除去されないことと、**`open` が `details` にだけ残り、`ontoggle` が落ちること**（ケース 59・60。4.157.0）。**閉じた折りたたみが他機能に与える影響（FR-041, FR-050, FR-080）は GUI 側** |
 | MD-030 | UT-208 | |
 | MD-031 | UT-208 | エイリアス解決 |
 | MD-032 | UT-206 | |

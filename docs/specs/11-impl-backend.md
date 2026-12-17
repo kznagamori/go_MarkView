@@ -1039,6 +1039,7 @@ func Policy() *bluemonday.Policy
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
 - `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
 - **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
+- **`open` は `details` に限って許可する**（MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）。値は縛らない（HTML では書いてあれば開く。GitHub も見ない）。イベントの属性（`ontoggle` ほか）はどの要素にも許可していないので、`open` を許しても落ちる（UT-209 のケース 60）。
 - **表の属性**（MD-072 の表。4.131.0）。値はどれも正規表現で縛る。
 
   | 属性 | 要素 | 正規表現 |
