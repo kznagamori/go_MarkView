@@ -65,6 +65,7 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkWaveDrom(wave)...)
 	failures = append(failures, checkWaveLimits(got.WaveLimits)...)
 	failures = append(failures, checkPageOverflow(got.Overflow)...)
+	failures = append(failures, checkStale(got.Stale)...) // BUG-078（仮の対応）
 
 	return append(failures, checkVisibleText(visible, got.Visible)...)
 }

@@ -104,6 +104,14 @@ func printV133(got report, mode string) {
 			got.Overflow.HTML.ScrollWidth, got.Overflow.HTML.ScrollHeight, got.Overflow.HTML.ClientWidth,
 			got.Overflow.HTML.ClientHeight, got.Overflow.Body.ScrollWidth, got.Overflow.Body.ScrollHeight,
 			got.Overflow.Body.ClientWidth, got.Overflow.Body.ClientHeight)
+		// BUG-078（仮の対応）。描画中の測定の対策（1 段目・2 段目）と、壊れたエンジンの模擬 A / B
+		s := got.Stale
+		fmt.Printf("  stale    imported=%t substituted=%d checked=%d mismatched=%d normal=%q %s\n",
+			s.Imported, s.Substituted, s.Checked, s.Mismatched, s.NormalViewBox, s.Missing)
+		fmt.Printf("           A: viewBox=%q rendered=%d substituted=%d reason=%q %s\n",
+			s.A.ViewBox, s.A.Rendered, s.A.Substituted, s.A.Error, s.A.Failure)
+		fmt.Printf("           B: viewBox=%q rendered=%d source=%d reason=%q %s\n",
+			s.B.ViewBox, s.B.Rendered, s.B.Source, s.B.Error, s.B.Failure)
 
 	case modeEngine:
 		for i, res := range got.Engine.Results {
