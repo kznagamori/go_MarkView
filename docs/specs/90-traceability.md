@@ -294,7 +294,7 @@ flowchart LR
 | BR-051 | リリースノート | — | — |
 | BR-052 | 継続的検証 | IMP-040, IMP-244, IMP-290 | — |
 | BR-053 | 描画の回帰検証 | IMP-041 | — |
-| BR-054 | 描画スモークテスト | IMP-042, IMP-110, IMP-123, IMP-266, IMP-137, IMP-202, IMP-222, IMP-234, IMP-224 | — |
+| BR-054 | 描画スモークテスト | IMP-042, IMP-110, IMP-123, IMP-266, IMP-137, IMP-202, IMP-222, IMP-231, IMP-234, IMP-224 | — |
 | BR-055 | GitHub との見た目の突き合わせ | — | — |
 | BR-060 | バイナリサイズの監視 | — | — |
 | BR-070 | コード署名 | — | — |
@@ -325,7 +325,7 @@ flowchart LR
 | NFR-051 | ライセンス適合 | IMP-030 | — |
 | NFR-052 | 配布物の信頼性 | — | — |
 | NFR-060 | 対応 OS | IMP-031 | — |
-| NFR-061 | 表示の互換性 | IMP-226, IMP-249, IMP-253, IMP-266, IMP-228, IMP-255, IMP-267, IMP-244, IMP-248, IMP-264, IMP-265 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381, DSP-173, DSP-130, DSP-131, DSP-016 |
+| NFR-061 | 表示の互換性 | IMP-226, IMP-231, IMP-249, IMP-253, IMP-266, IMP-228, IMP-255, IMP-267, IMP-244, IMP-248, IMP-264, IMP-265 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381, DSP-173, DSP-130, DSP-131, DSP-016 |
 | NFR-062 | 表示言語の一貫性 | IMP-290 | DSP-102 |
 | NFR-070 | コード品質 | IMP-020, IMP-040, IMP-012 | — |
 | NFR-071 | 仕様との整合 | IMP-001 | DSP-001 |
@@ -436,7 +436,7 @@ flowchart LR
 | IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061, FR-123, FR-150, MD-088 |
 | IMP-229 | 表の表示上の並べ替え | FR-080, FR-130, UI-054, MD-024, NFR-012, FR-028, FR-072, MD-003 |
 | IMP-230 | Mermaid・KaTeX・PlantUML・WaveDrom の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026, NFR-012, FR-123, FR-072, FR-150, FR-151, MD-089, MD-090 |
-| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110 |
+| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061 |
 | IMP-232 | KaTeX の初期化 | MD-060, NFR-030, FR-072, MD-003, FR-110, AR-053 |
 | IMP-233 | PlantUML の初期化と描画 | FR-024, MD-083, MD-084, AR-032, NFR-011, AR-053, FR-023, FR-061, NFR-030, FR-025, FR-070, NFR-012, FR-123, FR-110 |
 | IMP-234 | WaveDrom の読み取りと描画 | FR-150, FR-151, MD-088, MD-089, MD-090, MD-091, FR-070, FR-110, FR-123, AR-021, AR-031, AR-032, BR-043, BR-054, NFR-012, NFR-013, NFR-030, NFR-032 |
@@ -717,6 +717,7 @@ flowchart LR
 > | BUG-079（GitHub と比べる道具が `<figure>` の中の文字を挙げる。4.156.0。`v1.2.0-rc.6` を打つ前の確かめで見つけ、利用者の判断で rc.6 に加えた） | 対象外（ページの中で動く集め方。振り分けは UT-831 のまま） | 対象外（開発用の道具。配布物に関わらない） | **済**（4.156.0。`scripts/ghcompare/collect.js`。BR-055。**P59 の `27b9ee8`**） |
 > | BUG-080（描画スモークがページのファイルを読めずに落ちる。4.156.0。同上） | UT-819 のケース 20〜27 | 対象外（開発用の道具。配布物に関わらない） | **済**（4.156.0。`scripts/smoke`。BR-054。**P59 の `f38de06`（修正）と `a691af9`（テスト）**） |
 > | BUG-081（`<details open>` が閉じて出る。4.157.0。`v1.2.0-rc.6` を打つ前に GitHub の実物と比べていて見つけ、利用者の判断で rc.6 に加えた） | UT-209 のケース 59・60、UT-214 | E2E-231 の確認内容 40、E2E-388 の手順 1 と確認内容 5・7・8。検証用データは `testdata/showcase.md` と `testdata/e2e/generated/edit/carry.md` | **済**（4.157.0。`internal/renderer/sanitize.go`・`frontend/js/viewer.js`・`scripts/gentestdata`。MD-026, MD-072, FR-014, IMP-116, IMP-220, DSP-352。**P59 の `8f40bad`（修正）と `9f27e3a`（テストと見本）**） |
+> | BUG-082（一部の Windows の PC の WebView2 で、Mermaid の図が崩れる。4.158.0。利用者が壊れる PC で見つけ、利用者の判断で rc.6 に加えた） | UT-833（描画スモークの模擬の判定） | 症状は対象外（壊れる PC でしか起きない）。対策が正常な図を弾かないことは E2E-234 の手順 12 と確認内容 14。検証用データは `testdata/e2e/mermaid.md` の 6 節 | **済**（4.158.0。`frontend/js/freshmeasure.js`・`lazy.js`・`strings.js`、`scripts/smoke`。MD-080, IMP-231, IMP-290, DSP-270。**P59 の `c801c38`（修正）と `3ff9788`（検査）**） |
 >
 > **4.132.0 の横断レビューで決めた、実物と違う振る舞いの追随**（どれも v1.0.0 からの実物。rc.6 の実装で直した。利用者の判断）:
 >

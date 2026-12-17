@@ -55,6 +55,7 @@ frontend/
 │   ├── wave.js             WaveDrom の読み込み・読み取り・描画（lazy.js が再 export する。IMP-234。4.131.0）
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
+│   ├── freshmeasure.js     Mermaid が描く間の測定を守り、描き終えた図が崩れていないかを確かめる（IMP-231。4.158.0）
 │   ├── status.js           ステータス領域
 │   ├── overlay.js          情報ダイアログ・エディタ選択ダイアログ・状態画面（#overlay の開閉と Tab、各 API）
 │   ├── about.js            情報ダイアログの中身（IMP-251）
@@ -112,6 +113,7 @@ frontend/
   - **`treekeys.js` は、自前のモジュールのうち `treenodes.js` と `util.js` だけを import する**。開く・展開・折りたたみの処理は `initTreeKeys(actions)` で `filetree.js` から受ける（`filetree.js` を import しない）。`filetree.js` は `focusTree` を再 export する（`treeroot.js` と `main.js` が使う）。
   - **`menukeys.js` は `util.js` だけを import する**。項目の実行と選択範囲の当て直しは、`contextmenu.js` が渡す。
   - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
+- **`freshmeasure.js` は自前の他のモジュールを import しない**（4.158.0。IMP-231。描画スモーク（BR-054）が、数えた値（`stats`）を直接読む）。使うのは `lazy.js` だけとする。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
   - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`readpos.js`（4.142.0）・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
@@ -985,6 +987,17 @@ const GITHUB_DIAGRAM = {
 - **`dompurifyConfig: { SANITIZE_NAMED_PROPS: true }` を落とさない**（AR-053）。**Mermaid の図のラベルには書き手が HTML を書け**（`A["<span id='tooltip'>x</span>"]`）、`securityLevel: 'strict'` でもその `id` は SVG の中に残る。残ると画面の要素（`#tooltip`）や同梱資産の決め打ち（`#status`）を乗っ取る（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。この設定で DOMPurify が `id` / `name` を `user-content-` 付きへ書き換える（Mermaid 11.17.2 で実測）。**資産を更新したら、描画スモーク（BR-054）でこれが効いていることを確かめる。**
 - **`look` を省かない**（MD-080, DSP-270, [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)）。**Mermaid 12.0.0 から、図種別ごとの設定（`flowchart` / `sequence` / `class` / `state` / `er` ほか）の既定が `look: 'neo'` になり、全体の `look` を指定しないと `neo` で描かれる**（全体の既定は `classic` のまま。同梱の 12.0.0 で実測）。`neo` はノードに灰色（`rgba(185,185,185,1)`）の `drop-shadow` を付け、Dark では枠をグラデーションにする。**Dark の背景では光のにじみに見える。** **既定の表示は `classic` に固定し、`GitHub view` では GitHub に合わせる**（いまは `neo`。MD-080。4.131.0。利用者の判断。4.130.0 までは既定の表示を GitHub に合わせて変えるとしていた）。**GitHub が変わったら `GitHub view` の側だけを追従させ、描画スモークの期待値（`scripts/smoke` の `mermaidLook`。UT-816）と DSP-024 を一緒に変える。** PlantUML の `maxSvgSize`（IMP-233）と同じく、**同梱資産の更新だけで見た目が変わらないようにする**ための明示である。
 
+- **描く間の測定を守り、描き終えた図を確かめる**（MD-080, NFR-061。`js/freshmeasure.js`。4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）。Mermaid は、描く途中で要素を作り・属性を変え・`getBBox` で測る、を繰り返して、ノードの配置と図の枠（`viewBox`）を決める。**一部の Windows の PC の WebView2 は、属性を変えた直後の `getBBox` に、変える前の形を返した**（ラベルの器を 120 × 96 に縮めた直後に 1200 × 1200。SVG 2 と CSSOM View の「呼んだ時点の形を返す」に反する）。同梱資産は改変できない（BR-042）ため、MarkView の側で次の 2 段を行う。
+  - **1 段目（防ぐ）**: `mermaid.render` の間だけ、`SVGGraphicsElement.prototype.getBBox` を包む。元の要素に加えて、**同じ親の中の、元の要素のすぐ後ろに `visibility="hidden"` で置いた複製**（子孫ごと）でも測り、複製はすぐ取り除く。位置か大きさが 0.5 px 以上違えば、複製の値を返す。作ったばかりの要素には前の配置が無く、今の属性で測られる（壊れる PC で確かめた）。**正常なエンジンでは 2 つの値が一致し、図は変わらない。** 包みは `finally` で必ず外し、MarkView のほかの測定には効かせない。
+  - **通る所は 1 つにする**（`lazy.js` の `renderOnce`）。本文の図・テーマと `GitHub view` の描き直し・Mermaid ファイル・PNG 保存の描き直しのすべてが、ここで `mermaid.render` を呼ぶ。順番待ち（下の「図の PNG 保存のための描き直し」）の中で呼ぶので、2 つの描画で包みは重ならない。
+  - **2 段目（見つける）**: 図を本文に入れて `onDiagramSettled` を呼んだ後、**文書の描画を待たせずに**フレームを 2 回待ち、図の枠（`viewBox`）と、表示されている中身の外接矩形（`svg.getBBox()`）を比べる。描画が済んだ後は、壊れる PC でも正しく測れる。対象は、Mermaid が枠を「中身の外接矩形 + 上下左右に同じ余白」で決める図種別（`aria-roledescription` が `flowchart-v2`・`classDiagram`・`er`・`stateDiagram`・`mindmap`）だけとし、**左右の余白の差と上下の余白の差が、どちらも画面の大きさに直して 2 px 以内**なら正しいとする（余白の値は図種別と `GitHub view` で違うため見ない）。
+    - 超えていれば、図の保存の枚が開いていれば閉じ（待つ間に開きうる。IMP-254）、図の器を原文の `pre` に戻し（行の包みを付ける。`sourcePre`。IMP-267）、理由（`mermaidMisLaid`。IMP-290）を添えて、`onDiagramSettled` をもう一度呼ぶ（原寸表示・拡大画面・PNG 保存のボタンが外れる）。
+    - **許す差を、図の座標で見ない**。図の題は SVG の文字で、縮めて出すと、エンジンが高さを画面の画素に丸める。図の座標に戻した高さは縮尺で変わり、縮尺 0.25 の正常な図で 1.1 ずれる（画面では 0.3 px）。図の座標で 1 までとすると、**題のある横長の正常な図を、縮尺によって弾く**（2026-12-18 のレビューで見つけた）。正常な図のずれは、縮尺 0.02 まで縮めても画面で 1.3 px 以内だった（W1 / L1。57 個の図）。崩れた図は、縮めて出しても数百 px ずれる。
+    - **中身は `svg` の全体で測る。中の `g` だけを測らない**——図の題（`title:`）は `g` の外（`svg` の直下）にあり、`g` だけを測ると、**題のある正常な図を、どの PC でもすべて弾く**（仮の対応の `d71c42d` で起きた）。
+    - 世代が変わった・器が外れた・編集欄で隠れている・拡大画面へ移っている・大きさが 0（閉じた折りたたみの中など）の図は確かめない。**後から見えるようになっても、次に描くまで確かめ直さない**（1 段目が効いていれば崩れない）。PNG 保存の描き直しは本文に入れないため、1 段目だけを通る。
+    - **自動では描き直さない**——同じ環境では、たいてい同じように崩れる。一時の乱れなら `F5` で直るため、理由の文で `F5` を勧める（利用者の判断）。
+  - **とらない方法**: 「測る前に更新を促す」（`getComputedStyle` や `offsetHeight` を挟む）は、約束が破れている前提では保証が無い。ラベルを SVG の文字で描く（`htmlLabels: false`）は、それでも測りながら描くうえに、見た目が GitHub と変わる（MD-002, MD-003）。描いた後に `viewBox` だけを測り直すのは、ノードの配置と辺がすでに崩れている。
+  - **手間**: 測るたびに複製を 1 つ作る。ノード 300 個の flowchart で、W1 は 1.4 → 1.5 秒、L1 は 4.0 → 4.7 秒。いちばん増えるのは 1 つのノードを何度も測るクラス図で、クラス 100 個の図で W1 は 1.2 → 1.5 秒、L1 は 2.8 → 4.4 秒（2026-12-18 に測った。続けて 2 回描いた 2 回目）。正しく描けることを優先して受け入れる。
 - `startOnLoad: false` とし、描画対象を明示的に指定する。
 - 描画対象は `.code-block[data-mermaid] pre.mermaid-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。`mermaid.render` に渡す id は `mermaid-svg-<n>` とする（IMP-233 の 2 と同じ連番。`user-content-` で始めない。AR-053）。
 - **ノードのツールチップ（`click` の説明）は、Mermaid が `body` の末尾に置く 1 つの要素（`div.mermaidTooltip`）で出す。** 同梱資産は改変できない（BR-042）ため、次の 2 つを MarkView の側で行う（4.130.0）。
@@ -2743,6 +2756,9 @@ export const S = {
   pumlInclude:     'Include directives are not supported.',
   pumlUnsupported: (maxPx) => `PlantUML could not render this diagram. It may be unsupported or larger than ${maxPx.toLocaleString("en-US")} px.`, // 上限は puml.js の定数（4.96.0。BUG-030）
   pumlFailed:      'PlantUML rendering did not complete.',
+
+  // Mermaid の図の枠と中身が食い違っていた（MD-080, IMP-231。4.158.0。BUG-082）。崩れた図の代わりに出す
+  mermaidMisLaid:  'Mermaid could not lay out this diagram correctly in this environment. Reload (F5) to try again.',
 
   // WaveDrom の図を描けなかった理由（FR-150, MD-088, DSP-274。4.131.0）
   waveSyntax:   (message) => `WaveDrom: ${message}. JavaScript expressions are not supported.`,  // message は JSON5 の文言（行と桁を含む）

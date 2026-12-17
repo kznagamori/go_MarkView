@@ -547,6 +547,7 @@ flowchart TD
   9. 1 節の図の拡大画面を開き、`Run callback` のノードにマウスを乗せてツールチップを出し、**マウスを動かさずに** `Esc` で閉じる。マウスを本文の段落へ動かして、2 秒待つ
   10. 続けて、本文に戻った 1 節の図の `Run callback` のノードに、もう一度マウスを乗せて 2 秒待つ。マウスを本文の段落へ外す
   11. `Ctrl+O` で `testdata/e2e/README.md` を開き、続けて `Ctrl+O` で `testdata/e2e/mermaid.md` を開いて、図が描き終わるまで待つ。1 節の図の `Run callback` のノードにマウスを乗せてツールチップを出し、**マウスを動かさずに** `Alt+←` を押して `testdata/e2e/README.md` へ戻り、2 秒待つ
+  12. `Ctrl+O` で `testdata/e2e/mermaid.md` を開き、6 節の題のある図を見る（4.158.0）
 - **確認内容**:
   1. **オフラインでも図が描画される**
   2. 図が本文幅に収まっている
@@ -561,6 +562,7 @@ flowchart TD
   11. 手順 10 で、ツールチップがもう一度出る（消すときに、ツールチップの要素ごと取り除いていると出なくなる。BUG-059。4.134.0 でテーマの切り替えの確認から差し替えた）
   12. 手順 6 で `GitHub view` を入れる瞬間に、ツールバーやペインの文字が別の書体に変わってちらつかない（2 節のシーケンス図を描く間の工夫が、画面に見えないこと。DSP-024, IMP-231。4.133.0）
   13. **手順 11 で `testdata/e2e/README.md` に戻った後、`testdata/e2e/mermaid.md` の図のツールチップが本文の上に残っていない**（**マウスの下に図が無くなるので、消し忘れがいちばんはっきり出る**。MD-080。4.133.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）
+  14. **手順 12 で、6 節の図が、上に題（`Order handling`）の付いた図として出ている**（MD-080。4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）。**`Mermaid could not lay out this diagram correctly…` という理由と原文に替わっていたら NG**——崩れた図を見つける仕組みが、正常な図を弾いている
 
 > [!IMPORTANT]
 > **確認内容 4 の「ウィンドウが遷移しない」が要である**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。v1.0.0 では、`click` の URL のノードを押すと
