@@ -187,7 +187,12 @@ func run() error {
 	total := 0
 
 	for _, p := range smokePasses(*docPath, *limitsPath, *pngPath) {
-		count, err := runPass(p, *frontendDir, browser, refKey, *timeout)
+		// ファイルがサーバーに届かなかったときだけ、その部をやり直す（delivery.go。BUG-080）。
+		count, err := retryPass(func() passResult {
+			count, lost, err := runPass(p, *frontendDir, browser, refKey, *timeout)
+
+			return passResult{failures: count, lost: lost, err: err}
+		})
 		if err != nil {
 			return err
 		}
@@ -240,13 +245,14 @@ func pageHeadings(rendered renderer.Result) []pageHeading {
 	return headings
 }
 
-// runPass は 1 部ぶんを走らせ、失敗の件数を返す。
-func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration) (int, error) {
+// runPass は 1 部ぶんを走らせ、失敗の件数を返す。**サーバーに届かなかったファイルがあれば、検査せずにその名前を返す**
+// （描けたかどうかを言えない。BUG-080）。
+func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration) (int, []string, error) {
 	fmt.Printf("\n== %s : %s\n", p.mode, p.doc)
 
 	source, baseDir, err := p.load()
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	// **修飾の目印も付けて描く**（TextRefs。IMP-110, BR-054）。目印の照合（code / text）と見える文字の
@@ -254,7 +260,7 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 	r := renderer.New()
 	rendered, err := r.Render(source, renderer.Options{BaseDir: baseDir, RefKey: refKey, TextRefs: true})
 	if err != nil {
-		return 0, fmt.Errorf("検証用文書を変換できない: %w", err)
+		return 0, nil, fmt.Errorf("検証用文書を変換できない: %w", err)
 	}
 
 	// **Go 側の見える文字は Go の中に置き、ページへ渡さない**（IMP-266。UT-817）。失敗は判定が報告する。
@@ -264,41 +270,42 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 	// **文書が検証の役に立つ形かをここで確かめる。** 誤って対象を落とした
 	// 文書を渡すと、以降の検査はすべて 0 件で通ってしまう（UT-033）。
 	if err := p.verify(rendered, p.doc); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	config, err := json.Marshal(pageConfig{
 		Mode: p.mode, RefKey: refKey, SortCases: sortCaseInputs(), WaveLimits: waveLimitInputs(), Headings: pageHeadings(rendered),
 	})
 	if err != nil {
-		return 0, fmt.Errorf("ページへ渡す値を組み立てられない: %w", err)
+		return 0, nil, fmt.Errorf("ページへ渡す値を組み立てられない: %w", err)
 	}
 
 	srv, err := newServer(frontendDir, rendered.HTML, config)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	url, err := srv.start()
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	fmt.Printf("page    : %s\n\n", url)
 
-	got, err := collect(srv, browser, url, timeout)
-	if err != nil {
-		return 0, err
+	got, lost, err := collect(srv, browser, url, timeout)
+	if err != nil || len(lost) > 0 {
+		return 0, lost, err
 	}
 
 	failures := judge(p, rendered, visible, got)
 	printResult(got, failures, p.mode)
 
-	return len(failures), nil
+	return len(failures), nil, nil
 }
 
-// collect はブラウザを起動し、ページからの結果を待つ。
-func collect(srv *server, browser, url string, timeout time.Duration) (report, error) {
+// collect はブラウザを起動し、ページからの結果を待つ。**ページのファイルがサーバーに届いていなければ、その名前を返す**
+// （delivery.go の undelivered。BUG-080）。
+func collect(srv *server, browser, url string, timeout time.Duration) (report, []string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
@@ -306,21 +313,40 @@ func collect(srv *server, browser, url string, timeout time.Duration) (report, e
 
 	cmd, cleanup, err := launch(ctx, browser, url, &stderr)
 	if err != nil {
-		return report{}, err
+		return report{}, nil, err
 	}
 	defer cleanup()
 
-	select {
-	case got := <-srv.result:
-		// 結果は届いた。ブラウザはもう要らない。
+	// 結果が決まったら、ブラウザはもう要らない。
+	stop := func() {
 		cancel()
 		cmd.Wait() //nolint:errcheck // 取り消しによる終了なので状態は見ない
+	}
 
-		return got, nil
+	for {
+		select {
+		case got := <-srv.result:
+			stop()
 
-	case <-ctx.Done():
-		cmd.Wait() //nolint:errcheck
+			return got, undelivered(got.Lost, srv.log.snapshot()), nil
 
-		return report{}, fmt.Errorf("%s 以内に結果が返らなかった（BR-054）\n--- ブラウザの出力 ---\n%s", timeout, stderr.String())
+		case paths := <-srv.lost:
+			// サーバーが 404 を返したものなどは、ここでは何もせず、検査の結果を待つ。
+			if lost := undelivered(paths, srv.log.snapshot()); len(lost) > 0 {
+				stop()
+
+				return report{}, lost, nil
+			}
+
+		case <-ctx.Done():
+			cmd.Wait() //nolint:errcheck
+
+			// ページそのものが届いていなければ、結果が返るはずがない。
+			if lost := undelivered([]string{pagePath}, srv.log.snapshot()); len(lost) > 0 {
+				return report{}, lost, nil
+			}
+
+			return report{}, nil, fmt.Errorf("%s 以内に結果が返らなかった（BR-054）\n--- ブラウザの出力 ---\n%s", timeout, stderr.String())
+		}
 	}
 }

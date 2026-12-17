@@ -16,6 +16,7 @@ type report struct {
 	UserAgent        string         `json:"userAgent"`
 	Fatal            string         `json:"fatal"`
 	LoadError        string         `json:"loadError"` // 本番の lazy.js を読めなかった理由（judge。UT-819 のケース 19）
+	Lost             []string       `json:"lost"`      // ブラウザが読めなかったファイルのパス（delivery.go。BUG-080）
 
 	// v1.1.0 で足した検査（BR-054, E2E-109 の 8〜10）。
 	IDs  idReport   `json:"ids"`

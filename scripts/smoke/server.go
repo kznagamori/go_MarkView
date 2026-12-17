@@ -33,6 +33,10 @@ type server struct {
 	config []byte       // ページが最初に受け取る値（pageConfig の JSON）
 	files  http.Handler // frontend/ のファイル
 	result chan report  // ページから返ってきた結果
+
+	// 届いた要求の控えと、ページが途中で知らせてきた、読めなかったファイル（delivery.go。BUG-080）。
+	log  deliveryLog
+	lost chan []string
 }
 
 func newServer(frontendDir, body string, config []byte) (*server, error) {
@@ -69,8 +73,12 @@ func newServer(frontendDir, body string, config []byte) (*server, error) {
 		files:  http.FileServer(http.Dir(frontendDir)),
 		// 1 つ分の余裕を持たせ、受け取り側が待つ前に届いても取りこぼさない。
 		result: make(chan report, 1),
+		lost:   make(chan []string, 16),
 	}, nil
 }
+
+// pagePath は検証用のページのパス。
+const pagePath = "/_smoke.html"
 
 // 本番の index.html で置き換える 3 か所（IMP-202）。
 const (
@@ -114,12 +122,22 @@ func (s *server) start() (string, error) {
 
 	go http.Serve(listener, s) //nolint:errcheck // 停止はプロセスの終了で行う
 
-	return fmt.Sprintf("http://%s/_smoke.html", listener.Addr().String()), nil
+	return "http://" + listener.Addr().String() + pagePath, nil
 }
 
+// ServeHTTP は応答を返し、届いたことと、その結果を控える（BUG-080）。
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.EscapedPath()
+	s.log.arrived(path)
+
+	rec := &recorder{ResponseWriter: w, status: http.StatusOK}
+	s.serve(rec, r)
+	s.log.finished(path, rec.status, rec.err)
+}
+
+func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
-	case "/_smoke.html":
+	case pagePath:
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(s.page) //nolint:errcheck
 
@@ -169,6 +187,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// 部の名前・目印の鍵と、本番の関数に渡す入力（pageConfig。BR-054）。**期待値は渡さない。**
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(s.config) //nolint:errcheck
+
+		return
+
+	case "/_lost":
+		// 読めなかったファイルの知らせ（early.js）。どれが届いていないかは collect が見分ける。
+		s.receiveLost(w, r)
 
 		return
 
@@ -240,6 +264,22 @@ func (s *server) serveAsset(w http.ResponseWriter, name string) {
 
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Write(data) //nolint:errcheck
+}
+
+func (s *server) receiveLost(w http.ResponseWriter, r *http.Request) {
+	var lost []string
+	if err := json.NewDecoder(r.Body).Decode(&lost); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+
+	select {
+	case s.lost <- lost:
+	default: // 受け取り側が終わっている。最後の結果（report.Lost）にも同じものが入る
+	}
 }
 
 func (s *server) receive(w http.ResponseWriter, r *http.Request) {

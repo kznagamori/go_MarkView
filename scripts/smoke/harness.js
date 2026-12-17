@@ -132,6 +132,7 @@ async function main() {
     userAgent: navigator.userAgent,
     fatal: "",
     loadError,
+    lost: [], // 読めなかったファイル（early.js。BUG-080）
     ids: { elements: [], headings: [], plantumlDone: false },
     sort: { imported: false, error: tablesortError, results: [] },
     refs: {
@@ -173,6 +174,7 @@ async function main() {
   }
 
   report.elapsedMs = Math.round(performance.now() - started);
+  report.lost = window.smokeLost();
 
   await fetch("_result", {
     method: "POST",

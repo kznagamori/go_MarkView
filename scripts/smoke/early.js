@@ -10,6 +10,23 @@
 window.smokeErrors = [];
 window.smokeConsole = [];
 
+// smokeLost は、このページのサーバーから読めなかったファイルのパスを返す（delivery.go。BUG-080）。**通信そのものの失敗
+// だけを挙げる**（responseStatus が 0。404 は 404 と出る）。import の途中で読めなかったモジュールのように、error の
+// イベントが元の要素にしか届かないものも、ここには 1 つずつ出る。サーバーに届いたかは Go 側が見分ける。
+performance.setResourceTimingBufferSize(4000);
+window.smokeLost = () =>
+  performance
+    .getEntriesByType("resource")
+    .filter((entry) => entry.responseStatus === 0 && entry.name.startsWith(location.origin + "/"))
+    .map((entry) => new URL(entry.name).pathname);
+
+// tellLost は、読めなかったファイルを**その場で**サーバーへ知らせる。検証のスクリプト（harness.js）や、それが最初に取る
+// 値（_config）が読めないと、結果は返らず、打ち切りまで待つことになる。
+const tellLost = (paths) => {
+  const lost = [...paths, ...window.smokeLost()];
+  if (lost.length > 0) fetch("_lost", { method: "POST", body: JSON.stringify(lost) }).catch(() => {});
+};
+
 // **キャプチャフェーズで拾う。** 資産の読み込み失敗（script / link の error）はバブルしない。
 window.addEventListener(
   "error",
@@ -21,6 +38,9 @@ window.addEventListener(
       if (target.tagName === "IMG") return;
 
       window.smokeErrors.push("resource: " + target.tagName + " " + (target.src || target.href || ""));
+
+      const own = new URL(target.src || target.href || location.href);
+      tellLost(own.origin === location.origin ? [own.pathname] : []);
       return;
     }
     window.smokeErrors.push("error: " + (event.message || String(event.error)));
@@ -31,6 +51,7 @@ window.addEventListener(
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
   window.smokeErrors.push("rejection: " + (reason && reason.message ? reason.message : String(reason)));
+  tellLost([]);
 });
 
 // Mermaid は解析に失敗しても例外を投げずに console.error へ流すことがある。握りつぶさず記録する。
