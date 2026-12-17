@@ -102,6 +102,10 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("title").OnElements("abbr")
 	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]+$`)).OnElements("img")
 
+	// 折りたたみを開いた状態で出す指定（MD-026, MD-072。BUG-081）。**details にだけ許す。** 値は見ない——HTML では、書いて
+	// あれば値が "false" でも開く（GitHub も値を見ずに通す）。ontoggle などのイベントは、どの要素でも許可していない。
+	p.AllowAttrs("open").OnElements("details")
+
 	// クラスは許可した語の並びだけを通す。任意のクラス名は通さない。
 	p.AllowAttrs("class").Matching(classPattern()).
 		OnElements("a", "p", "div", "span", "pre", "code", "ol", "li", "sup")

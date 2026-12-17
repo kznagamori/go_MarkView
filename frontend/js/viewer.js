@@ -159,6 +159,7 @@ export function renderDocument(doc) {
 
   // 1. 一度に挿入する。分割挿入や逐次追加を行わない（AR-052）。
   markdown.innerHTML = doc.html;
+  noteDetails(markdown);
 
   // 1a. 文書の種類を本文の器に写す（4.75.0）。画像ファイルなら is-image-file（市松模様と中央への配置。DSP-129）。
   //     **判断は doc.kind で行い、HTML の class を見ない**——生 HTML でも .image-file を書ける（IMP-128, IMP-302）。
@@ -198,9 +199,9 @@ export function renderDocument(doc) {
   //    受け取れないため、markBrokenImages が既に失敗しているものを別途拾う。
   markBrokenImages(markdown);
 
-  // 6a. 同じ文書なら、控えた <details> を同じ順番のものについて開き直す（FR-014, DSP-352）。
-  //     **9 より前に行う**——開くと高さが変わり、先にスクロール位置を合わせると位置がずれる。
-  if (kept) reopenDetails(markdown, kept.openDetails);
+  // 6a. 同じ文書なら、読み手が開閉を変えた <details> を、同じ順番のものについて同じ状態にする（FR-014, DSP-352）。
+  //     **9 より前に行う**——開閉で高さが変わり、先にスクロール位置を合わせると位置がずれる。
+  if (kept) restoreDetails(markdown, kept.details);
 
   // 6b. 控えた原寸表示を当て直しを待つ集合に置いてから、読み込みの済んだ画像を包んでボタンを置く
   //     （IMP-228, DSP-352）。図は描画が終わってから当て直す（手順 8 の onDiagramSettled）。
@@ -257,10 +258,19 @@ export function renderDocument(doc) {
   if (!focusKeptCheckbox(markdown, kept)) focusViewer();
 }
 
+// openByDocument は、文書に open と書かれていて、はじめから開いている <details>（BUG-081）。読み手が開閉を変えたかを、
+// いまの状態と比べて見分けるために持つ。本文を差し替えた要素は、誰も持たなくなれば消える。
+let openByDocument = new WeakSet();
+
+// noteDetails は、差し替えた直後の（まだ誰も触っていない）<details> の開閉を控える（IMP-220 の手順 1）。
+function noteDetails(markdown) {
+  openByDocument = new WeakSet(markdown.querySelectorAll("details[open]"));
+}
+
 // captureRedraw は、同じ文書の再描画（1.7）で引き継ぐ状態を差し替える前の DOM から控える
 // （IMP-220 の手順 0a, DSP-352）。**state.doc を差し替える前に呼ぶ**（前の描画の鍵で照合する）。
 //
-//   openDetails  開いている <details> の順番（#markdown の中の出現順）
+//   details      **開閉が文書に書かれたものと違う** <details> の、順番（#markdown の中の出現順）といまの開閉
 //   checkbox     フォーカスのあるチェックボックスの順番（鍵の合う task の目印を持つものの中で）。無ければ -1
 //   sort         表の並べ替えの写し（IMP-229 の captureSort）。無ければ null
 //   media        原寸表示の写し（IMP-228 の captureMedia）。無ければ null
@@ -269,24 +279,26 @@ export function renderDocument(doc) {
 // 鍵の合う task の要素を文書の順に並べたときの位置は、目印の番号（Go 側が文書の順に振る。IMP-120）と
 // 一致する。
 function captureRedraw(markdown) {
-  const openDetails = [];
-  markdown.querySelectorAll("details").forEach((details, index) => {
-    if (details.open) openDetails.push(index);
+  const details = [];
+  markdown.querySelectorAll("details").forEach((element, index) => {
+    if (element.open !== openByDocument.has(element)) details.push({ index, open: element.open });
   });
 
   const active = document.activeElement;
   const checkbox = markdown.contains(active) ? ownTaskCheckboxes(markdown).indexOf(active) : -1;
 
-  return { openDetails, checkbox, sort: captureSort(), media: captureMedia() };
+  return { details, checkbox, sort: captureSort(), media: captureMedia() };
 }
 
-// reopenDetails は控えた順番の <details> を開き直す（IMP-220 の手順 6a, FR-014）。
+// restoreDetails は控えた順番の <details> を、控えた開閉に戻す（IMP-220 の手順 6a, FR-014）。
 //
-// **順番が文書の中に無くなっていれば何もしない**（折りたたみを消す編集の後など）。
-function reopenDetails(markdown, openDetails) {
+// **開いたものだけでなく、閉じたものも戻す**——はじめから開いている折りたたみ（<details open>）を閉じた読み手に、再描画の
+// たびに開いて見せない。**触っていないものは文書のとおりのままにする**——書き手がエディタで open を書き足せば開き、
+// 消せば閉じる。順番が文書の中に無くなっていれば何もしない（折りたたみを消す編集の後など）。
+function restoreDetails(markdown, details) {
   const all = markdown.querySelectorAll("details");
-  for (const index of openDetails) {
-    if (index < all.length) all[index].open = true;
+  for (const { index, open } of details) {
+    if (index < all.length) all[index].open = open;
   }
 }
 
