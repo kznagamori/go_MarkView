@@ -155,7 +155,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | UI-010 | 全体レイアウト | IMP-202 | DSP-030, DSP-310 |
 | UI-011 | ウィンドウの初期サイズ | IMP-193, IMP-153, IMP-194 | DSP-030, DSP-380, DSP-032 |
-| UI-012 | 高 DPI 対応 | — | DSP-381 |
+| UI-012 | 高 DPI 対応 | IMP-231 | DSP-381 |
 | UI-013 | ウィンドウタイトル | IMP-302, IMP-192 | DSP-302 |
 | UI-020 | ツールバーのボタン配置 | IMP-202, IMP-203, IMP-260, IMP-265, IMP-295, IMP-267, IMP-268, IMP-269, IMP-249 | DSP-100, DSP-032, DSP-103, DSP-141 |
 | UI-021 | ボタンの状態表現 | IMP-295, IMP-260, IMP-202, IMP-265, IMP-307, IMP-323, IMP-267, IMP-268, IMP-269, IMP-273 | DSP-101, DSP-016, DSP-320, DSP-103, DSP-301 |
@@ -230,7 +230,7 @@ flowchart LR
 | MD-071 | 画像 | IMP-118, IMP-228, IMP-312, IMP-128, IMP-226 | DSP-123 |
 | MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118 | DSP-121, DSP-122, DSP-024 |
 | MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269 | DSP-131 |
-| MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269 | DSP-270, DSP-124, DSP-024, DSP-352 |
+| MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269 | DSP-270, DSP-124, DSP-024, DSP-352, DSP-381 |
 | MD-081 | Mermaid のセキュリティ設定 | IMP-231, IMP-223 | — |
 | MD-082 | Mermaid の遅延読み込み | IMP-230, IMP-120, IMP-260 | — |
 | MD-083 | PlantUML の描画対象 | IMP-119, IMP-233, IMP-228, IMP-269 | DSP-272, DSP-124 |
@@ -436,7 +436,7 @@ flowchart LR
 | IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061, FR-123, FR-150, MD-088 |
 | IMP-229 | 表の表示上の並べ替え | FR-080, FR-130, UI-054, MD-024, NFR-012, FR-028, FR-072, MD-003 |
 | IMP-230 | Mermaid・KaTeX・PlantUML・WaveDrom の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026, NFR-012, FR-123, FR-072, FR-150, FR-151, MD-089, MD-090 |
-| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061 |
+| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061, UI-012 |
 | IMP-232 | KaTeX の初期化 | MD-060, NFR-030, FR-072, MD-003, FR-110, AR-053 |
 | IMP-233 | PlantUML の初期化と描画 | FR-024, MD-083, MD-084, AR-032, NFR-011, AR-053, FR-023, FR-061, NFR-030, FR-025, FR-070, NFR-012, FR-123, FR-110 |
 | IMP-234 | WaveDrom の読み取りと描画 | FR-150, FR-151, MD-088, MD-089, MD-090, MD-091, FR-070, FR-110, FR-123, AR-021, AR-031, AR-032, BR-043, BR-054, NFR-012, NFR-013, NFR-030, NFR-032 |
@@ -593,7 +593,7 @@ flowchart LR
 | DSP-361 | 検索状態のリセット | FR-080, FR-130, FR-029, FR-028, FR-072 |
 | DSP-370 | テーマ切り替え時に維持する状態 | FR-070, UI-105, FR-147, FR-028, FR-029, UI-034, UI-058, FR-123, FR-072, FR-150 |
 | DSP-380 | 狭いウィンドウでの表示 | UI-011, UI-026, UI-030, UI-040, UI-050, UI-056 |
-| DSP-381 | 高 DPI | UI-012, NFR-061 |
+| DSP-381 | 高 DPI | UI-012, NFR-061, MD-080 |
 | DSP-390 | 初期描画の順序 | AR-021, AR-080, NFR-010, FR-072 |
 | DSP-391 | 空の状態を見せない | NFR-010 |
 
@@ -604,7 +604,7 @@ flowchart LR
 | 区分 | 件数 |
 | --- | --- |
 | 要求の総数 | **223**（4.131.0 で 12 件足した） |
-| 実装仕様に対応があるもの | 204（4.131.0 で 11 件増えた。新設の 12 件のうち BR-055 を除く） |
+| 実装仕様に対応があるもの | 205（4.131.0 で 11 件増えた。新設の 12 件のうち BR-055 を除く。4.159.0 で UI-012 に IMP-231 を足した） |
 | 表示仕様に対応があるもの | 144（4.131.0 で 9 件増えた。新設の 12 件のうち MD-089 / MD-090 / BR-055 を除く。4.132.0 で FR-021 に DSP-151 を足した） |
 | 実装・表示のいずれにも対応がないもの | 14（4.131.0 で BR-055 を足した） |
 | 実装・表示が未割当のもの（`TBD`。90.6.5） | **0** |
@@ -718,6 +718,7 @@ flowchart LR
 > | BUG-080（描画スモークがページのファイルを読めずに落ちる。4.156.0。同上） | UT-819 のケース 20〜27 | 対象外（開発用の道具。配布物に関わらない） | **済**（4.156.0。`scripts/smoke`。BR-054。**P59 の `f38de06`（修正）と `a691af9`（テスト）**） |
 > | BUG-081（`<details open>` が閉じて出る。4.157.0。`v1.2.0-rc.6` を打つ前に GitHub の実物と比べていて見つけ、利用者の判断で rc.6 に加えた） | UT-209 のケース 59・60、UT-214 | E2E-231 の確認内容 40、E2E-388 の手順 1 と確認内容 5・7・8。検証用データは `testdata/showcase.md` と `testdata/e2e/generated/edit/carry.md` | **済**（4.157.0。`internal/renderer/sanitize.go`・`frontend/js/viewer.js`・`scripts/gentestdata`。MD-026, MD-072, FR-014, IMP-116, IMP-220, DSP-352。**P59 の `8f40bad`（修正）と `9f27e3a`（テストと見本）**） |
 > | BUG-082（一部の Windows の PC の WebView2 で、Mermaid の図が崩れる。4.158.0。利用者が壊れる PC で見つけ、利用者の判断で rc.6 に加えた） | UT-833（描画スモークの模擬の判定） | 症状は対象外（壊れる PC でしか起きない）。対策が正常な図を弾かないことは E2E-234 の手順 12 と確認内容 14。検証用データは `testdata/e2e/mermaid.md` の 6 節 | **済**（4.158.0。`frontend/js/freshmeasure.js`・`lazy.js`・`strings.js`、`scripts/smoke`。MD-080, IMP-231, IMP-290, DSP-270。**P59 の `c801c38`（修正）と `3ff9788`（検査）**） |
+> | BUG-083（表示スケール 175 % などで、Mermaid の図の長いラベルが途中で切れる。4.159.0。BUG-082 の調査で見つけ、利用者の判断で rc.6 に加えた。`v1.0.0` から） | UT-834（描画スモークの scale 部の判定） | E2E-234 の手順 13 と確認内容 15（W1）。検証用データは `testdata/e2e/mermaid.md` の 6 節 | **済**（4.159.0。`frontend/js/freshmeasure.js`、`scripts/smoke`。MD-080, UI-012, IMP-231, DSP-381。**P59 の `e67cfa5`（修正）と `c5869b8`（検査）**） |
 >
 > **4.132.0 の横断レビューで決めた、実物と違う振る舞いの追随**（どれも v1.0.0 からの実物。rc.6 の実装で直した。利用者の判断）:
 >

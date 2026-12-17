@@ -532,7 +532,7 @@ flowchart TD
 ### E2E-234: Mermaid 図
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-023, MD-080, MD-081, MD-002, DSP-270, FR-050, AR-060, FR-122, UI-104, FR-072, MD-003, FR-014
+- **関連要求**: FR-023, MD-080, MD-081, MD-002, DSP-270, FR-050, AR-060, FR-122, UI-104, FR-072, MD-003, FR-014, UI-012
 - **概要**: Mermaid 図が、既定の表示では影の無い見た目で、`GitHub view` では GitHub と同じ見た目で描画され、図の中のリンクが本文のリンクと同じく扱われ、WebView の中で遷移せず、ノードのツールチップが図と一緒に消えることを確認する
 - **前提条件**: `go run ./scripts/gentestdata` を実行している（手順 8 で確認画面の出る文書を使う。4.134.0）。`testdata/e2e/mermaid.md` を開いている（E2E-012）。**`GitHub view` は切っておく**（ツールバーのボタンが押していない見た目。設定に保存され、前のケースから引き継ぐ。UI-110。4.133.0）。**ネットワークを切断しておく**
 - **手順**:
@@ -548,6 +548,7 @@ flowchart TD
   10. 続けて、本文に戻った 1 節の図の `Run callback` のノードに、もう一度マウスを乗せて 2 秒待つ。マウスを本文の段落へ外す
   11. `Ctrl+O` で `testdata/e2e/README.md` を開き、続けて `Ctrl+O` で `testdata/e2e/mermaid.md` を開いて、図が描き終わるまで待つ。1 節の図の `Run callback` のノードにマウスを乗せてツールチップを出し、**マウスを動かさずに** `Alt+←` を押して `testdata/e2e/README.md` へ戻り、2 秒待つ
   12. `Ctrl+O` で `testdata/e2e/mermaid.md` を開き、6 節の題のある図を見る（4.158.0）
+  13. **W1 のみ**: MarkView を終了する。Windows の「設定」→「システム」→「ディスプレイ」の「拡大/縮小」を **175 %** にしてから、MarkView を起動し直して `testdata/e2e/mermaid.md` を開き、6 節の図を拡大画面で見る。確かめたら MarkView を終了し、「拡大/縮小」を元の値に戻す（4.159.0）
 - **確認内容**:
   1. **オフラインでも図が描画される**
   2. 図が本文幅に収まっている
@@ -563,6 +564,7 @@ flowchart TD
   12. 手順 6 で `GitHub view` を入れる瞬間に、ツールバーやペインの文字が別の書体に変わってちらつかない（2 節のシーケンス図を描く間の工夫が、画面に見えないこと。DSP-024, IMP-231。4.133.0）
   13. **手順 11 で `testdata/e2e/README.md` に戻った後、`testdata/e2e/mermaid.md` の図のツールチップが本文の上に残っていない**（**マウスの下に図が無くなるので、消し忘れがいちばんはっきり出る**。MD-080。4.133.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）
   14. **手順 12 で、6 節の図が、上に題（`Order handling`）の付いた図として出ている**（MD-080。4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）。**`Mermaid could not lay out this diagram correctly…` という理由と原文に替わっていたら NG**——崩れた図を見つける仕組みが、正常な図を弾いている
+  15. **手順 13 で、6 節の図の長いラベルが箱の中で折り返されていて、文字が最後まで読める**（「…倉庫へ出荷を指示する」「…before the order is accepted」まで出ている。UI-012, MD-080。4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)）。**1 行のまま途中で切れていたら NG**
 
 > [!IMPORTANT]
 > **確認内容 4 の「ウィンドウが遷移しない」が要である**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。v1.0.0 では、`click` の URL のノードを押すと

@@ -399,6 +399,7 @@ Markdown 中に直接記述された HTML は、**サニタイズしたうえで
   - **4.130.0 までは「GitHub の描画に合わせ、GitHub が `neo` に切り替えたら追従する」としていた。** GitHub は Mermaid 12.3.0 へ上げ、`look` を指定しないため `neo` に変わった（`v1.2.0-rc.5` の手動テストで見つかった。[BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md)）。追従すると既定の表示が `neo` になるため、追いかけるのを `GitHub view` だけに改めた。
   - `GitHub view` では、GitHub が変えているほかの設定（フローチャートとシーケンス図の余白、ガントと円グラフの幅）もそろえる（DSP-024）。**`securityLevel`（MD-081）だけは合わせない**（GitHub は `antiscript`。MarkView は `strict` のまま。利用者の判断）。
 - **崩れた図を見せない**（4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）。一部の Windows の PC の WebView2 では、Mermaid が描く途中に測った大きさが実際の形と食い違い、ノードの間隔が広がって辺が途切れた。描く間の測定を守って防ぎ、**それでも図の枠と中身が食い違っていたら、図の代わりに理由と原文を出す**（FR-023, IMP-231）。**正常な図を誤って弾かないこと**（題（`title:`）のある図を含む）。
+- **図のラベルの長い文字は折り返し、途中で切らない**（4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)）。OS の表示スケールで結果が変わらないこと（UI-012, IMP-231）。
 
 ### MD-081: セキュリティ設定 **MUST**
 

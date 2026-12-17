@@ -25,7 +25,7 @@
 | **対象** | **`scripts/` のうち、合否を判定する検証ロジック**（`scripts/domids` の決め打ち id の検査、`scripts/smoke` の描画結果の判定。**描画スモークが v1.1.0 で呼ぶようになった本番のモジュール（表の並べ替え・目印の照合）と、v1.2.0 の見える文字の照合の結果の判定を含む**。**`scripts/vendorupdate` の、リリースを止める判定**（ライセンスの判定と、`viz-global.js` の告知と WaveDrom・JSON5 の中のものの照合。UT-818。4.78.0。利用者の判断。後の 2 つは 4.133.0）**と、`scripts/jscheck` の、使われていない UI 文言と `Tab` の判定の場所の検査**（UT-830。4.133.0）） | BR-052, BR-054, BR-043 |
 | **対象** | **`scripts/ghcompare` の、違いの振り分けと要素の対応付けだけ**（GitHub との見た目の違いを「確かめるもの」と「受け入れたもの」に分ける関数。UT-831。4.133.0。利用者の判断）。**合否は出さない道具だが、振り分けを誤ると、本当の違いが「受け入れた」側に紛れて誰も気づかない** | BR-055 |
 | 対象外 | **`package main`（`main.go` / `console_*.go`）と `desktop` パッケージの全体**（`desktop/` の `.go` すべて。`app.go` / `bind.go` / `editor.go` / `editmode.go` / `link.go` / `errors.go` / `dto.go` / `open.go` / `tree.go` / `history.go` / `webview_*.go` ほか。[IMP-011](10-impl-overview.md)） | Wails に依存するため。**判断を伴うロジックはここに置かず `internal/session`（編集モードの判断は `internal/document`。IMP-109。ツリーの操作の検査は `internal/filetree`。IMP-135。図の PNG 保存の確かめ・名前・書き込み方の判断は `internal/pngsave`。IMP-185, IMP-186）へ切り出す**（IMP-012）。**例外として、開いた結果で履歴の `Step` と `Drop` のどちらを呼ぶか**（状態画面は「開けた」に入れる。BUG-024）**は `desktop` に置く**——結果の種別は `document` の番兵であり、`session` は `document` に依存できない（IMP-012）。取り除きと位置の調整は `session.Drop` に置き（UT-804）、振り分けは E2E で見る（40.5。4.78.0 で明記した） |
-| 対象外 | フロントエンド（JavaScript） | 開発ホストに Node.js を要求しないため（BR-001）。**描画**は描画スモークテスト（BR-054）、**操作**は手動テスト（41 章）が受け持つ。**スモークテストはクリックもキー入力も行わない。** ただし本番のモジュール（`lazy.js` / `viewer.js` / `tablesort.js` / `refs.js` / `visible.js` と、`wave.js` / `githubview.js` / `outline.js`（後の 3 つは 4.133.0））をそのまま呼ぶため、**「関数が期待どおりの DOM や値を返すか」までは見る**（BR-054）。**判定は Go 側にあり、その判定に単体テストを置く**（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833） |
+| 対象外 | フロントエンド（JavaScript） | 開発ホストに Node.js を要求しないため（BR-001）。**描画**は描画スモークテスト（BR-054）、**操作**は手動テスト（41 章）が受け持つ。**スモークテストはクリックもキー入力も行わない。** ただし本番のモジュール（`lazy.js` / `viewer.js` / `tablesort.js` / `refs.js` / `visible.js` と、`wave.js` / `githubview.js` / `outline.js`（後の 3 つは 4.133.0））をそのまま呼ぶため、**「関数が期待どおりの DOM や値を返すか」までは見る**（BR-054）。**判定は Go 側にあり、その判定に単体テストを置く**（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833、UT-834） |
 | 対象外 | WebView を起動する経路 | CI での安定性が確保できないため（IMP-042） |
 | 対象外 | ネットワークアクセスを伴う処理 | IMP-042 |
 | 対象外 | ビルド・CI の設定 | 仕組みそのものが CI の実行で検証される |
@@ -47,7 +47,7 @@
 > 何も起きない。** `scripts/domids` の検査は「衝突が無い」と言い続けることで壊れるため、
 > **判定の側にテストが要る**（UT-810）。**通ったことが証拠にならない検査を CI に置かない。**
 >
-> `scripts/smoke`（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833）と `scripts/jscheck`（UT-830）も同じである。**判定は純関数に切り出す**——
+> `scripts/smoke`（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833、UT-834）と `scripts/jscheck`（UT-830）も同じである。**判定は純関数に切り出す**——
 > ブラウザを起動する部分と混ぜると、判定そのものを試せなくなる（UT-038）。
 >
 > **`scripts/vendorupdate` も、資産の取得と書き込みは生成の側だが、リリースを止める判定**（`license-rejected` / `notice-mismatch`。BR-043）**は合否を判定するものである**（UT-818。4.78.0。利用者の判断）。判定が「止めない」と言い続けても、更新した資産は CI を通ってしまう。
