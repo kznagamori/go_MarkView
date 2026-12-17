@@ -138,6 +138,24 @@ const emit = (el, ins, part, extra) =>
   out.push(Object.assign({ tag: el.tagName.toLowerCase(), text: part ? "" : squash(ownText(el)), box: boxOf(el), style: part ? {} : styleOf(el, PROPS),
     in: ins, attrs: attrsOf(el), part }, extra || {}));
 
+// alignedImage は、MarkView の左右に寄せた画像の器（DSP-121）の外側の余白を、中の画像の内側の余白と大きさに数えた値を
+// 返す（BR-055。BUG-078）。GitHub は文字との間の余白を画像そのもの（img[align] の padding）に付け、MarkView は器に付ける。
+// 器は比べない包みである。固有の大きさを持たない画像の器は回り込まないが、余白は持つ。寄せた画像でなければ null。
+function alignedImage(el) {
+  const wrap = !gh && el.matches("img") ? el.closest(".media-image") : null;
+  if (!wrap || !wrap.matches(".is-align-left, .is-align-right")) return null;
+  const ws = getComputedStyle(wrap);
+  const left = parseFloat(ws.marginLeft);
+  const right = parseFloat(ws.marginRight);
+  const style = styleOf(el, PROPS);
+  style["padding-left"] = `${parseFloat(style["padding-left"]) + left}px`;
+  style["padding-right"] = `${parseFloat(style["padding-right"]) + right}px`;
+  const box = boxOf(el);
+  box.x = round(box.x - left);
+  box.width = round(box.width + left + right);
+  return { style, box };
+}
+
 function code(boxEl, pre, ins) {
   const inner = ins.concat(["code-block"]);
   const plantuml = gh ? boxEl.matches(".highlight-source-wsd") : boxEl.matches(".code-block[data-plantuml], .code-block[data-puml-error]");
@@ -207,7 +225,7 @@ function visit(parent, ins) {
     if (el.matches(INLINE_HTML) && !inner.includes("inline-html")) inner.push("inline-html");
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
-    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert")) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)));
+    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert")) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
     visit(el, inner);
   }
 }
