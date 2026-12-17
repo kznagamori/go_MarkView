@@ -53,6 +53,7 @@
   --md-12: calc(var(--md-em) * 0.75);
   --md-13: calc(var(--md-em) * 0.8125);
   --md-16: var(--md-em);
+  --md-20: calc(var(--md-em) * 1.25);
   --md-24: calc(var(--md-em) * 1.5);
 
   color: var(--color-fg-default);
@@ -907,7 +908,30 @@
 /* 生 HTML の img の align="left" / "right"（MD-072）は、media.js が器へ写し、**器が回り込む**（DSP-121, DSP-124。
    BUG-041）。包むと img の回り込みは inline-block の器の中に閉じ、本文の左右に寄らず文も回り込まない。中の img は
    回り込ませない（器の大きさは包む前の画像と同じ）。固有の大きさを持たない画像（is-fluid）は本文の幅いっぱいに描く
-   ため回り込ませない（寄せても見た目は変わらない） */
+   ため回り込ませない。
+
+   **文字の側に外側の余白 20px（倍率に追随する）を取り、中の img をブロックにする**（DSP-121。BUG-078）。GitHub と手本は
+   img[align=right] { padding-left: 20px } / img[align=left] { padding-right: 20px } で文字との間を空け、回り込む img は
+   ブロックになって行の高さを取らない。**器の内側の余白（padding）にしない**——器の右上のボタン（.media-actions）は
+   器の右端から置くため、左に寄せた画像でボタンが画像の外の余白へずれる。is-fluid の器にも付ける（GitHub は幅から
+   20px を引いて描く） */
+.markdown-body .media-image.is-align-left {
+  margin-right: var(--md-20);
+}
+
+.markdown-body .media-image.is-align-right {
+  margin-left: var(--md-20);
+}
+
+/* **器の幅は、画像の本来の幅か本文（セル・引用・項目）の幅の、小さい方にする**（DSP-121。BUG-078）。余白は本文の幅から
+   引かず、本文の外側の余白（32px）の中に出す——GitHub の img は content-box なので、max-width: 100% が縛るのは画像の中身だけ
+   である。幅を決めないと、回り込む器は余白を引いた残りに合わせて縮み、本文より広い画像が 20px 小さくなる。
+   **width: max-content と書かない**——表の列の最小幅に数えられ、セルの中の画像が本来の幅のまま列を押し広げる */
+.markdown-body .media-image:is(.is-align-left, .is-align-right):not(.is-fluid) {
+  width: 100%;
+  max-width: max-content;
+}
+
 .markdown-body .media-image.is-align-left:not(.is-fluid) {
   float: left;
 }
@@ -918,6 +942,10 @@
 
 .markdown-body .media-image:is(.is-align-left, .is-align-right) > .media-frame > img {
   float: none;
+}
+
+.markdown-body .media-image:is(.is-align-left, .is-align-right):not(.is-fluid) > .media-frame > img {
+  display: block;
 }
 
 /* 固有の大きさを持たない画像（width / height の無い SVG。media.js が is-fluid を付ける）は、器をブロックにして
