@@ -131,6 +131,13 @@ func printV133(got report, mode string) {
 		fmt.Printf("  speed    headings=%d items=%d current=%d render=%.0f observe=%.0f sync=%.0f ms %s\n",
 			got.Speed.Headings, got.Speed.Items, got.Speed.Current, got.Speed.RenderMS, got.Speed.ObserveMS,
 			got.Speed.SyncMS, got.Speed.Error)
+
+	case modeScale:
+		fmt.Printf("  scale    dpr=%v snapped=%d checked=%d diagrams=%d\n", got.Scale.DPR, got.Scale.Snapped, got.Scale.Checked, len(got.Scale.Diagrams))
+
+		for _, d := range got.Scale.Diagrams {
+			fmt.Printf("           svg=%d scale=%.2f title=%q labels=%d %s\n", d.SVG, d.Scale, d.Title, len(d.Labels), d.Error)
+		}
 	}
 }
 

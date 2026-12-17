@@ -35,6 +35,7 @@ type report struct {
 	Speed      speedReport     `json:"speed"`      // headings 部
 
 	Stale staleReport `json:"stale"` // assets 部（collectstale.js。4.158.0）
+	Scale scaleReport `json:"scale"` // scale 部（4.159.0）
 }
 
 // imageReport は読み込みに失敗した画像の扱い（IMP-226, DSP-123）。

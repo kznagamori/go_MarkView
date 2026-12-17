@@ -16,6 +16,7 @@ import (
 //	engine    PlantUML の処理系が、仕様・文書・検証用データの当てにしているとおりに動くか（UT-827）
 //	github    GitHub view に入れる・切るを繰り返したときの見せ方（UT-826, UT-816）
 //	headings  見出しの多い文書の速さ（UT-829）
+//	scale     表示スケール 175 % での Mermaid のラベルと、題のある図（UT-834。4.159.0）
 //
 // engine / github / headings は 4.133.0 の仕様で足した（4.135.0 で部に分けた）。**github を assets と同じページで
 // 見ない**——「描かない図のために資産を読んでいない」ことは、図を一度も描いていないページでしか確かめられない。
@@ -31,12 +32,16 @@ const (
 	modeEngine   = "engine"
 	modeGitHub   = "github"
 	modeHeadings = "headings"
+	modeScale    = "scale"
 )
 
 // pass は 1 部ぶんの検証。**文書ごとに問いが違うため、検査も分ける。**
 type pass struct {
 	mode string
 	doc  string // 表示する名前（文書のパスか、作った文書の説明）
+
+	// scale はブラウザの表示スケール。0 なら指定しない（100 %）。
+	scale float64
 
 	// load は検証用文書の中身と、相対パスの基準のディレクトリを返す。
 	load func() ([]byte, string, error)
@@ -65,6 +70,14 @@ func smokePasses(docPath, limitsPath, pngPath string) []pass {
 			load:   func() ([]byte, string, error) { return headingsDoc(), ".", nil },
 			verify: verifyHeadingsDoc,
 			check:  checkHeadings,
+		},
+		{
+			mode:   modeScale,
+			doc:    fmt.Sprintf("決めた図 %d 個（表示スケール %.0f %%）", len(scaleDiagrams), scaleFactor*100),
+			scale:  scaleFactor,
+			load:   func() ([]byte, string, error) { return scaleDoc(), ".", nil },
+			verify: verifyScaleDoc,
+			check:  checkScale,
 		},
 	}
 }

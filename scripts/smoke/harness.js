@@ -43,7 +43,7 @@ import {
 import { collectMarks } from "./_smoke_marks.js";
 
 // 4.133.0 の検査（WaveDrom・GitHub view・処理系の動き・画面の枠・速さ。UT-825〜UT-829）。
-import { collectEngine, collectOverflow, collectSpeed } from "./_smoke_misc.js";
+import { collectEngine, collectOverflow, collectScale, collectSpeed } from "./_smoke_misc.js";
 import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
 // Mermaid が描く間の測定を守る対策（UT-833。BUG-082。4.158.0）。
@@ -163,8 +163,9 @@ async function main() {
     github: { imported: false, error: "", stages: [] },
     engine: { imported: false, results: [] },
     speed: { imported: false, error: "", headings: 0, items: 0, current: 0, renderMs: 0, observeMs: 0, syncMs: 0 },
-    // 4.158.0 の検査（assets 部だけが集める）。
+    // 4.158.0（assets 部）と 4.159.0（scale 部）の検査。
     stale: { imported: false, substituted: 0, checked: 0, mismatched: 0, normalViewBox: "", expected: "", a: {}, b: {}, missing: "" },
+    scale: { dpr: 0, snapped: 0, checked: 0, diagrams: [] },
   };
 
   try {
@@ -172,6 +173,7 @@ async function main() {
     else if (config.mode === "engine") await collectEngine(lazy, root, report);
     else if (config.mode === "github") await collectGitHub({ lazy, refs, state, tablesort }, root, diagramBlocks(root), report);
     else if (config.mode === "headings") await collectSpeed(root, config.headings || [], report);
+    else if (config.mode === "scale") await collectScale(lazy, root, report);
     else await drawDocument(root, config, report);
   } catch (error) {
     report.fatal = error && error.message ? error.message : String(error);

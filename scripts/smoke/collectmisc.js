@@ -1,5 +1,6 @@
-// collectmisc.js — 描画スモークテストのページ側で、PlantUML の処理系の動き・画面の枠・見出しの多い文書の速さの
-// 事実を集める（BR-054, E2E-109 の 16〜18, UT-827〜UT-829。4.133.0）。**ここでも判定しない。**
+// collectmisc.js — 描画スモークテストのページ側で、PlantUML の処理系の動き・画面の枠・見出しの多い文書の速さ・
+// 表示スケールを変えたときの Mermaid のラベルの事実を集める（BR-054, E2E-109, UT-827〜UT-829, UT-834。4.133.0・4.159.0）。
+// **ここでも判定しない。**
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -82,4 +83,42 @@ export async function collectSpeed(root, headings, report) {
   // 強調された項目の id を、渡した見出しの並びの番号（1 起点）に直す。決まっていなければ 0。
   const current = items.find((item) => item.classList.contains("current"));
   report.speed.current = current ? headings.findIndex((heading) => heading.id === current.dataset.id) + 1 : 0;
+}
+
+// collectScale は表示スケールを変えて描いた Mermaid の図の、題とラベルの事実を集める（UT-834。BUG-083・BUG-082）。
+// **ブラウザを 175 % で起動して呼ぶ**（scale.go）。文字の幅は、器（foreignObject）の中の要素の scrollWidth で測る——
+// 折り返されずに切れた文字も、その幅に含まれる。
+export async function collectScale(lazy, root, report) {
+  await lazy.drawMermaid(root);
+  if (typeof lazy.whenLayoutVerified === "function") await lazy.whenLayoutVerified();
+
+  const out = report.scale;
+  out.dpr = window.devicePixelRatio;
+  try {
+    const { stats } = await import("./js/freshmeasure.js");
+    out.snapped = stats.snapped;
+    out.checked = stats.checked;
+  } catch {
+    out.snapped = -1; // 読めなければ checked が 0 のままになり、判定で落ちる
+  }
+
+  for (const block of root.querySelectorAll(".code-block[data-mermaid]")) {
+    const svgs = block.querySelectorAll(":scope > .mermaid-rendered > svg");
+    const line = block.querySelector(":scope > .mermaid-error");
+    const title = svgs.length > 0 ? svgs[0].querySelector(':scope > text[class$="TitleText"]') : null;
+    const labels = svgs.length > 0 ? [...svgs[0].querySelectorAll("foreignObject")] : [];
+    out.diagrams.push({
+      svg: svgs.length,
+      error: line ? line.textContent : "",
+      title: title ? title.textContent : "",
+      scale: svgs.length > 0 ? svgs[0].getBoundingClientRect().width / (svgs[0].viewBox.baseVal.width || 1) : 0,
+      labels: labels
+        .filter((label) => label.textContent.trim() !== "")
+        .map((label) => ({
+          width: label.width.baseVal.value,
+          height: label.height.baseVal.value,
+          text: label.firstElementChild ? label.firstElementChild.scrollWidth : 0,
+        })),
+    });
+  }
 }
