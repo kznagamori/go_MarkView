@@ -125,6 +125,13 @@ ___
 
 </details>
 
+<details open>
+<summary>はじめから開いている折りたたみ</summary>
+
+`open` を書いた折りたたみは、開いた状態で出ます。三角を押すと閉じます。
+
+</details>
+
 ## コードブロック（MD-030, MD-031, MD-032）
 
 ```go

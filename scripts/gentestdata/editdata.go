@@ -206,7 +206,7 @@ const (
 `
 )
 
-// carryMD は carry.md（E2E-388）。折りたたみ（中に段落とタスク）・並べ替えできる表（Qty は上から
+// carryMD は carry.md（E2E-388）。折りたたみ（中に段落とタスク）・はじめから開いている折りたたみ（BUG-081）・並べ替えできる表（Qty は上から
 // 5 / 3 / 8 / 2）・横に広い Mermaid 図・スクロールできる長さの本文。
 //
 // **折りたたみの中のタスクの前に段落を置く**——手順 2 でその段落をクリックしてから Tab を押すと、
@@ -224,6 +224,13 @@ Click this paragraph, then press Tab to move to the first checkbox below.
 
 - [ ] carry one
 - [ ] carry two
+
+</details>
+
+<details open>
+<summary>Unfolded note</summary>
+
+This block is open from the start.
 
 </details>
 
