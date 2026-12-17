@@ -64,7 +64,8 @@ const goldenRefKey = "0123456789abcdef"
 // 生 HTML の表の属性（colspan / rowspan / valign / width / align）と <img align="RIGHT"> の align が残ること
 // （MD-072）と、最後の 3 つのコードブロック（code:7〜code:9）が WaveDrom のブロック（data-wavedrom="1"・
 // wavedrom:0〜2・pre.wavedrom-source）になること（IMP-115）。**差分がこれだけであることを読んでから更新する。**
-// 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。
+// 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。4.155.0 で足した広い画像の見本（BUG-078）も、直しは CSS だけで、
+// 差分は足した 1 行と後ろの data-line のずれだけである。
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 
