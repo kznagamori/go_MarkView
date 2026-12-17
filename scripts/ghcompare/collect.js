@@ -189,10 +189,30 @@ function code(boxEl, pre, ins) {
   }
 }
 
-function visit(parent, ins) {
+// bareTexts は、どの要素にも包まれていない文字を、比べる単位に分ける（element.go の textTag。BUG-079）。**1 行を 1 件とし、
+// 文字として見えているタグ（<script>…</script> など。終わりが無ければ末尾まで）は、前後の文字と分けて 1 件とする。**
+// GitHub は figure などのタグを落として中の文字を本文の直下に並べるため、続けて書いた別のものの文字が 1 つの文字に
+// つながる。分けないと、画面には同じに見えるのに対応しない。
+const TAG_TEXT = /<([a-z][a-z0-9]*)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)/gi;
+function bareTexts(data) {
+  const texts = [];
+  const lines = (text) => texts.push(...text.split("\n").map(squash).filter(Boolean));
+  let at = 0;
+  for (const tag of data.matchAll(TAG_TEXT)) {
+    lines(data.slice(at, tag.index));
+    texts.push(squash(tag[0]));
+    at = tag.index + tag[0].length;
+  }
+  lines(data.slice(at));
+  return texts;
+}
+
+// visit は parent の中身を上から順に集める。bare は、本文の直下か、本文の直下から**出さない包みだけを通って**来たか
+// （中の文字は、どの要素にも包まれていない文字として見えている）。
+function visit(parent, ins, bare) {
   for (const node of parent.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
-      if (parent === root && node.data.trim()) out.push({ tag: "#text", text: squash(node.data), box: { x: 0, y: 0, width: 0, height: 0 }, style: {}, in: ins, attrs: {}, part: "" });
+      if (bare) for (const text of bareTexts(node.data)) out.push({ tag: "#text", text, box: { x: 0, y: 0, width: 0, height: 0 }, style: {}, in: ins, attrs: {}, part: "" });
       continue;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) continue;
@@ -207,7 +227,7 @@ function visit(parent, ins) {
     // GitHub は $$…$$ の数式を段落で包む（MarkView は段落の外の div.math-block）。数式の中身は比べないので、数式だけの段落も比べない
     if (gh && el.matches("p") && el.children.length === 1 && el.firstElementChild.matches("math-renderer.js-display-math") && el.textContent.trim() === el.firstElementChild.textContent.trim()) continue;
     if (transparent(el)) {
-      visit(el, ins);
+      visit(el, ins, bare);
       continue;
     }
     if (hidden(el)) continue;
@@ -226,9 +246,9 @@ function visit(parent, ins) {
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
     if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert")) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
-    visit(el, inner);
+    visit(el, inner, false);
   }
 }
 
-visit(root, []);
+visit(root, [], true);
 return JSON.stringify({ contentWidth: round(contentWidth), elements: out });
