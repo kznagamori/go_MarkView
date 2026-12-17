@@ -33,6 +33,8 @@ type report struct {
 	GitHub     githubReport    `json:"github"`     // github 部
 	Engine     engineReport    `json:"engine"`     // engine 部
 	Speed      speedReport     `json:"speed"`      // headings 部
+
+	Stale staleReport `json:"stale"` // assets 部（collectstale.js。4.158.0）
 }
 
 // imageReport は読み込みに失敗した画像の扱い（IMP-226, DSP-123）。

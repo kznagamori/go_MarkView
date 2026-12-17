@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js stub-app.js stub-runtime.js
+//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectstale.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -174,6 +174,12 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	case "/_smoke_github.js":
 		// GitHub view の切り替え（UT-826。4.133.0）。
 		s.serveAsset(w, "collectgithub.js")
+
+		return
+
+	case "/_smoke_stale.js":
+		// Mermaid が描く間の測定を守る対策（UT-833。BUG-082。4.158.0）。
+		s.serveAsset(w, "collectstale.js")
 
 		return
 

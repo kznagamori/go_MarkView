@@ -74,3 +74,16 @@ flowchart TD
   Error --> Next[Continue with the next diagram]
   Draw --> Next
 ```
+
+## 6. 題と長いラベルのある flowchart
+
+図の上に**題**（`Order handling`）が出ます。長いラベルは、箱の中で折り返して**最後まで読めます**。
+
+```mermaid
+---
+title: Order handling
+---
+flowchart LR
+  A["注文を受け付けて、在庫の台帳と突き合わせてから、倉庫へ出荷を指示する"] -- "在庫が足りないときは、入荷の予定日を調べてから、お客様へ知らせる" --> B["Check the stock of every item and reserve it before the order is accepted"]
+  B --> C[("在庫の台帳")]
+```

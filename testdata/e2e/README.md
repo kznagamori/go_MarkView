@@ -31,7 +31,7 @@
 | `outside/external.md` | ツリールート外への遷移先（FR-052, E2E-265） |
 | `broken/invalid-utf8.md` | 不正な UTF-8 を含む（FR-021, E2E-323） |
 | `plantuml-limits.md` | PlantUML の描けないものと、対照の描ける図 3 つ（E2E-240） |
-| `mermaid.md` | Mermaid 図と、`click` を定義したノード（E2E-234） |
+| `mermaid.md` | Mermaid 図と、`click` を定義したノード、題と長いラベルのある図（E2E-234） |
 | `wavedrom.md` | WaveDrom 図と、描けない原文（G23。E2E-431, E2E-433） |
 | `media.md` | 図と画像の原寸表示と拡大画面（G15。E2E-351〜E2E-354） |
 | `tables.md` | 表の並べ替え（G16。E2E-361, E2E-362） |

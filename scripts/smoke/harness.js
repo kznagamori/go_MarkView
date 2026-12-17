@@ -46,6 +46,8 @@ import { collectMarks } from "./_smoke_marks.js";
 import { collectEngine, collectOverflow, collectSpeed } from "./_smoke_misc.js";
 import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
+// Mermaid が描く間の測定を守る対策（UT-833。BUG-082。4.158.0）。
+import { collectStale, collectStaleNormal, pristineFlowchart } from "./_smoke_stale.js";
 
 // **本番のモジュールは動的に読む。** 静的 import にすると、モジュールの連結に
 // 失敗したときにページごと死に、結果が POST されず「終わらない」形の失敗に
@@ -161,6 +163,8 @@ async function main() {
     github: { imported: false, error: "", stages: [] },
     engine: { imported: false, results: [] },
     speed: { imported: false, error: "", headings: 0, items: 0, current: 0, renderMs: 0, observeMs: 0, syncMs: 0 },
+    // 4.158.0 の検査（assets 部だけが集める）。
+    stale: { imported: false, substituted: 0, checked: 0, mismatched: 0, normalViewBox: "", expected: "", a: {}, b: {}, missing: "" },
   };
 
   try {
@@ -202,8 +206,14 @@ async function drawDocument(root, config, report) {
     report.images.error = viewerError;
   }
 
+  // 描くと原文の pre が図に置き換わるため、壊れた描画エンジンの模擬（BUG-082）で描く図の写しを先に取る
+  const pristine = config.mode === "assets" ? pristineFlowchart(refs, root) : null;
+
   try {
     await lazy.drawMermaid(root);
+    // 描画が済んだ後の仕上がりの確かめ（IMP-231 の 2 段目）を待つ。**図の事実を集める前に**——正常な図を弾けば、
+    // その図は理由の表示に変わり、既存の Mermaid の検査が落ちる
+    if (typeof lazy.whenLayoutVerified === "function") await lazy.whenLayoutVerified();
     await lazy.drawMath(root);
 
     // BR-054 は PlantUML も検査対象とする（E2E-109）。
@@ -270,5 +280,24 @@ async function drawDocument(root, config, report) {
 
     // 図と数式をすべて描き終えた後の、画面の枠（UT-828）。
     collectOverflow(report);
+
+    // **画面の枠を見た後に行う**——壊れた描画エンジンを模擬して、図を一時的に本文へ足して描く（UT-833）
+    await collectStaleAll(pristine, root, report);
   }
+}
+
+// collectStaleAll は、Mermaid が描く間の測定を守る対策の事実を集める（UT-833。BUG-082）。
+// 本番の freshmeasure.js を動的に読む（読めなければ、その検査だけを失敗にする）。
+async function collectStaleAll(pristine, root, report) {
+  let fresh = null;
+  try {
+    fresh = await import("./js/freshmeasure.js");
+  } catch (error) {
+    report.stale.missing = "freshmeasure.js を読めない: " + (error && error.message ? error.message : String(error));
+    return;
+  }
+  report.stale.imported = Boolean(fresh.stats) && typeof lazy.whenLayoutVerified === "function";
+  if (!report.stale.imported) return;
+  collectStaleNormal(fresh, pristine, report);
+  await collectStale(lazy, fresh, root, pristine, report);
 }
