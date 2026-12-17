@@ -17,13 +17,16 @@
 // 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014。v1.0.0 はこの形だった）。
 // **鍵の合わないブロックは HTML のまま残し、理由も書き込まない。**
 
-import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, startDrawing } from "./drawing.js";
+import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
 import { onAllDiagramsSettled, onDiagramSettled } from "./media.js";
 import { drawPlantUML, redrawPlantUML } from "./puml.js";
 import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
+import { closeSheets } from "./sheets.js";
 import { state } from "./state.js";
+import { S } from "./strings.js";
+import { afterRendering, guardMeasuring, viewBoxMatchesContent } from "./freshmeasure.js";
 
 export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
@@ -106,16 +109,31 @@ export async function renderMermaidImage(source, theme) {
     state.lazy.mermaid = true;
   }
   return inMermaidTurn(async () => {
-    const id = nextDiagramId("mermaid");
     initMermaid(theme);
     try {
-      return (await window.mermaid.render(id, source)).svg;
+      // 本文の図と同じく renderOnce（描く間の測定を守る。IMP-231）。保存の図は本文に入れないため、
+      // 2 段目（描画が済んだ後の確かめ）は行わない
+      return (await renderOnce(source)).svg;
     } finally {
       initMermaid(state.theme);
-      const leftover = document.getElementById(`d${id}`);
-      if (leftover) leftover.remove();
     }
   });
+}
+
+// renderOnce は図を 1 回描く。**描く間だけ、測定を guardMeasuring で包む**（IMP-231。古い形が返る WebView2 の BUG-082。
+// freshmeasure.js）。**順番待ち（inMermaidTurn）の中で呼ぶ**——initialize と render の組を
+// 崩さず、包みが 2 つの描画で重ならない。id は描くたびに新しくし、Mermaid が body に残す作業用の要素を片付ける（画面の
+// 要素であり、文書の id（user-content- で始まる。AR-053）とは重ならない）。
+async function renderOnce(source) {
+  const id = nextDiagramId("mermaid");
+  const restore = guardMeasuring();
+  try {
+    return await window.mermaid.render(id, source);
+  } finally {
+    restore();
+    const leftover = document.getElementById(`d${id}`);
+    if (leftover) leftover.remove();
+  }
 }
 
 // initMermaid は Mermaid をテーマ（light / dark）に合わせて初期化する。設定の残りは本文と保存で同じにする（IMP-231）。
@@ -273,11 +291,10 @@ export function drawMath(root) {
 
 async function drawOne(pre, gen) {
   const block = pre.closest(".code-block");
-  const id = nextDiagramId("mermaid");
 
   try {
     // 呼び出し元が鍵の合うブロックに絞っているため、ownSource は文字列を返す。保存のための描き直しと重ねない
-    const { svg, bindFunctions } = await inMermaidTurn(() => window.mermaid.render(id, ownSource(block) ?? ""));
+    const { svg, bindFunctions } = await inMermaidTurn(() => renderOnce(ownSource(block) ?? ""));
 
     // **描いている間に世代が変わっていれば、DOM へ反映しない**（IMP-230）。
     if (!isCurrentDrawing(gen)) return;
@@ -298,17 +315,47 @@ async function drawOne(pre, gen) {
     if (stale) stale.remove();
     // 描き終えた図を知らせる（IMP-230, IMP-228）。**成功・失敗のどちらでも**、世代が今のときだけ。
     settleDiagram(block);
+    // 描画が済んだ後に、仕上がりを確かめる（2 段目。BUG-082）。**待たない**——文書の描画を止めない
+    verifyLayout(block, holder, gen);
   } catch (error) {
     if (isCurrentDrawing(gen)) {
       showBlockError(block, error);
       settleDiagram(block);
     }
-  } finally {
-    // 失敗時に Mermaid が body に残す作業用の要素を片付ける。画面の要素であり、文書の id
-    // （user-content- で始まる。AR-053）とは重ならない。
-    const leftover = document.getElementById(`d${id}`);
-    if (leftover) leftover.remove();
   }
+  // 失敗時に Mermaid が body に残す作業用の要素は、renderOnce が描くたびに片付ける
+}
+
+// pendingChecks は、まだ済んでいない 2 段目の確かめ（whenLayoutVerified が待つ）。
+const pendingChecks = new Set();
+
+// verifyLayout は、描画が済んだ後に、Mermaid が描く途中に決めた枠と表示されている中身がそろっているかを確かめる
+// （2 段目。IMP-231, MD-080。BUG-082。freshmeasure.js の viewBoxMatchesContent）。**そろっていなければ、崩れた図を
+// 出さない**——原文の pre に戻し、理由を添えて（FR-023, DSP-270）、描き終えた知らせをもう一度出す（原寸表示・拡大・
+// PNG 保存のボタンが外れる。onDiagramSettled）。1 段目（withFreshBBox）が効いていれば、ここで見つかることは無い。
+// 見つかったら、1 段目でも防げない別の破れ方である。世代が変わった・器が外れた・編集欄で隠れている・拡大画面へ移って
+// いる図は確かめない。
+// **自動では描き直さない**（同じ環境ではたいてい同じく崩れる。一時の乱れなら F5 で直るため、理由の文で F5 を勧める）。
+// テーマの切り替えでも描き直さず、次の文書の描画（F5 を含む）でもう一度描く（DSP-370, IMP-231）。
+function verifyLayout(block, holder, gen) {
+  const check = afterRendering().then(() => {
+    if (!isCurrentDrawing(gen) || !holder.isConnected || holder.hidden) return;
+    const svg = holder.querySelector(":scope > svg");
+    if (!svg || viewBoxMatchesContent(svg)) return;
+
+    dismissDiagramTooltip(holder);
+    closeSheets(["pngpanel"]); // 待つ間に開いた保存の枚から、崩れた図を保存させない
+    holder.replaceWith(sourcePre("mermaid-source", ownSource(block) ?? "")); // 行番号が読む行の包みも付ける（IMP-267）
+    showBlockError(block, new Error(S.mermaidMisLaid));
+    settleDiagram(block);
+  });
+  pendingChecks.add(check);
+  check.finally(() => pendingChecks.delete(check));
+}
+
+// whenLayoutVerified は、いま予約されている 2 段目の確かめがすべて済むと解決する（描画スモークが待つ。BR-054）。
+export function whenLayoutVerified() {
+  return Promise.all([...pendingChecks]);
 }
 
 // settleDiagram は図 1 つを描き終えた（成功・失敗）ことを知らせる（IMP-230, IMP-228）。**描き直しの間に保っていた
