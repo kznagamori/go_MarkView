@@ -120,8 +120,8 @@ export async function renderMermaidImage(source, theme) {
   });
 }
 
-// renderOnce は図を 1 回描く。**描く間だけ、測定を guardMeasuring で包む**（IMP-231。古い形が返る WebView2 の BUG-082。
-// freshmeasure.js）。**順番待ち（inMermaidTurn）の中で呼ぶ**——initialize と render の組を
+// renderOnce は図を 1 回描く。**描く間だけ、測定を guardMeasuring で包む**（IMP-231。古い形が返る WebView2 の BUG-082 と、
+// 表示スケールの誤差の BUG-083。freshmeasure.js）。**順番待ち（inMermaidTurn）の中で呼ぶ**——initialize と render の組を
 // 崩さず、包みが 2 つの描画で重ならない。id は描くたびに新しくし、Mermaid が body に残す作業用の要素を片付ける（画面の
 // 要素であり、文書の id（user-content- で始まる。AR-053）とは重ならない）。
 async function renderOnce(source) {

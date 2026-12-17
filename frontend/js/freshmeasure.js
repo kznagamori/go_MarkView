@@ -2,7 +2,7 @@
 //
 // **自前の他のモジュールを import しない**（lazy.js と描画スモークが直接読む）。
 //
-// Mermaid は、描く途中で要素を作り・属性を変え・測る、を繰り返して配置を決める。その測定に、次の弱さがあった。
+// Mermaid は、描く途中で要素を作り・属性を変え・測る、を繰り返して配置を決める。その測定に、2 つの弱さがあった。
 //
 // 1. **古い形が返る**（BUG-082）。SVG 2 と CSSOM View は、getBBox / getBoundingClientRect が「呼んだ時点の」形を返すと
 //    定めている。**一部の Windows の PC の WebView2 は、この約束を破った**——属性を変えた要素を同じフレームの中で測ると、
@@ -12,17 +12,25 @@
 //    成り立っていた 2 つの事実だけに頼る。
 //      - 作ったばかりの要素は、作った時の属性どおりに測れる → 1 段目（withFreshBBox）で崩れを防ぐ
 //      - 描画（フレーム）が済んだ後は、すべての要素が今の属性どおりに測れる → 2 段目（viewBoxMatchesContent）で見つける
+// 2. **幅にごく小さな誤差が乗る**（BUG-083）。Windows の表示スケールが 175 % などのとき、測った幅は 200 ではなく
+//    200.00001 のような値になる。Mermaid は「測った幅 === 折り返しの幅」で折り返すかを決めるため、長いラベルが折り返されず、
+//    文字が途中で切れる → withExactWidth で、折り返しの幅とみなせる値をその幅に直す。
 
-// stats は描画スモークが読む数（BR-054）。substituted は 1 段目が複製の値を使った回数（正常なエンジンでは 0）、
-// checked / mismatched は 2 段目が確かめた図の数と、そろっていなかった図の数。
-export const stats = { substituted: 0, checked: 0, mismatched: 0 };
+// stats は描画スモークが読む数（BR-054）。substituted は 1 段目が複製の値を使った回数（正常なエンジンでは 0）、snapped は
+// 幅の誤差を直した回数、checked / mismatched は 2 段目が確かめた図の数と、そろっていなかった図の数。
+export const stats = { substituted: 0, snapped: 0, checked: 0, mismatched: 0 };
 
 const SAME = 0.5; // 1 段目で「同じ値」とみなす差（px）。浮動小数の丸めの差だけを許す
+
+// EXACT は、折り返しの幅とみなす差（px）。Chromium の配置の刻み（1/64 px）の丸めより大きく取る。**折り返しの幅より
+// わずかに狭いだけの（折り返さなくてよい）ラベルを直しても害は無い**——その幅に収まるので、1 行のままになる。
+const EXACT = 0.05;
 
 // guardMeasuring は、Mermaid が描く間の測定を守る。戻り値は元に戻す関数。**描く間だけ包み、finally で必ず戻す**——
 // MarkView のほかの測定には効かせない。
 export function guardMeasuring() {
-  return withFreshBBox();
+  const undo = [withFreshBBox(), withExactWidth()];
+  return () => undo.forEach((restore) => restore());
 }
 
 // withFreshBBox は、getBBox を「元の要素」と「作ったばかりの複製」の両方で測り、違えば複製の値を返すように包む（BUG-082）。
@@ -58,6 +66,23 @@ function withFreshBBox() {
 
 function sameBox(a, b) {
   return Math.abs(a.x - b.x) < SAME && Math.abs(a.y - b.y) < SAME && Math.abs(a.width - b.width) < SAME && Math.abs(a.height - b.height) < SAME;
+}
+
+// withExactWidth は、折り返しの幅（Mermaid がラベルに書く max-width）まで広がったラベルの getBoundingClientRect の幅を、
+// ちょうどその値にして返すように包む（BUG-083）。誤差の無い環境（表示スケール 100 %・WebKitGTK）では、何も変えない。
+function withExactWidth() {
+  const original = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function () {
+    const measured = original.call(this);
+    const max = this instanceof HTMLElement ? this.style.maxWidth : ""; // ラベルは HTML の div。図の svg にも max-width があるが、対象にしない
+    const limit = max.endsWith("px") ? parseFloat(max) : NaN; // 無ければ NaN（下の比較は偽になる）
+    if (measured.width === limit || !(Math.abs(measured.width - limit) < EXACT)) return measured;
+    stats.snapped++;
+    return new DOMRect(measured.x, measured.y, limit, measured.height);
+  };
+  return () => {
+    Element.prototype.getBoundingClientRect = original;
+  };
 }
 
 // FITTED は、Mermaid が図の枠（viewBox）を「中身の外接矩形 + 上下左右に同じ余白」で決める図種別（svg の
