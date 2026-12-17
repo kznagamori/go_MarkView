@@ -140,6 +140,9 @@ sha256sum -c checksums.txt
 - 他の図や本文の描画は止まりません。
 - 同梱している Mermaid のバージョンは `F1`（アプリケーション情報）で確認できます。
   新しい記法を使っている場合、同梱版が対応していないことがあります。
+- `Mermaid could not lay out this diagram correctly in this environment. Reload (F5) to try again.` と出たときは、
+  **定義の誤りではありません。** パソコンの側の事情で図の配置が崩れたため、崩れた図の代わりに元のソースを出しています。
+  `F5` で読み直してください。何度読み直しても出るときは、そのパソコンではその図を正しく描けません。
 
 ### PlantUML の図が出ない
 
