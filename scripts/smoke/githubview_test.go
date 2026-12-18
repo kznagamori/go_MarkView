@@ -53,6 +53,9 @@ func githubStageOK(on bool, resources ...string) githubStage {
 			},
 			Math:    []mathView{{MathMLWidth: 60, MathMLHeight: 20}},
 			Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Looks: []string{"neo"}, Filtered: 4}},
+			// 4.160.0（UT-816 のケース 15〜19）
+			Labels: []string{"div", "p", "span"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 180, SVG: 70}},
+			Measured: []string{"Helvetica, arial, freesans, clean, sans-serif", "sans-serif"},
 		}
 	}
 
@@ -68,6 +71,8 @@ func githubStageOK(on bool, resources ...string) githubStage {
 		// **MathML の側は、KaTeX の CSS が 1 × 1 px に切り取って隠す**（ケース 14）。
 		Math:    []mathView{{MathMLWidth: 1, MathMLHeight: 1, HTMLWidth: 60, HTMLHeight: 20}},
 		Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Looks: []string{"classic"}}},
+		Labels:  []string{"div", "p", "span", "u"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 70, SVG: 70}},
+		Measured: []string{"-apple-system, BlinkMacSystemFont, \"Segoe UI\"", "sans-serif"},
 	}
 }
 
@@ -297,6 +302,52 @@ func TestCheckGitHubView(t *testing.T) {
 			}
 
 			expectExactly(t, checkGitHubView(githubTestLayout, got), tt.want)
+		})
+	}
+}
+
+// TestCheckGitHubMermaid は、GitHub の図のページに合わせた 3 つの判定を検証する（UT-816 のケース 15〜19。根拠: MD-080, BR-054 /
+// IMP-231, DSP-024, DSP-270。4.160.0。BUG-091）。
+func TestCheckGitHubMermaid(t *testing.T) {
+	on, off := githubStageOK(true), githubStageOK(false)
+
+	// ケース 15・17・18（合格）と、切った時点の合格
+	for _, tt := range []struct {
+		name  string
+		stage githubStage
+		index int
+	}{
+		{"15・17・18 入れた時点", on, firstOn},
+		{"切った時点", off, firstOff},
+		{"2 回目に入れた時点は測らなくてよい", func() githubStage { s := on; s.Measured = nil; return s }(), secondOn},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := checkGitHubMermaid(tt.stage, tt.index); len(got) != 0 {
+				t.Errorf("失敗 %q, want 合格", got)
+			}
+		})
+	}
+
+	// ケース 16・17・18・19（失敗）
+	for _, tt := range []struct {
+		name  string
+		stage func() githubStage
+		index int
+		want  string
+	}{
+		{"16 u が残る", func() githubStage { s := on; s.Labels = []string{"div", "u", "code", "img"}; return s }, firstOn, "u, code, img"},
+		{"17 器が 180px 未満", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 70, SVG: 70}}; return s }, firstOn, "器の高さが 70.0px"},
+		{"17 小さな図が無い", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 300, SVG: 300}}; return s }, firstOn, "180px 未満の Mermaid の図が無い"},
+		{"18 1 つも測っていない", func() githubStage { s := on; s.Measured = nil; return s }, firstOn, "書体で文字を測っていない"},
+		{"18 本文の書体で測った", func() githubStage { s := on; s.Measured = []string{"\"Segoe UI\"", "sans-serif"}; return s }, firstOn, "書体で文字を測っていない"},
+		{"19 既定の表示で GitHub の書体", func() githubStage { s := off; s.Measured = []string{"Helvetica, arial"}; return s }, firstOff, "既定の表示で、Mermaid が GitHub"},
+		{"既定の表示で u が無い", func() githubStage { s := off; s.Labels = []string{"div", "span"}; return s }, firstOff, "u が無い"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := checkGitHubMermaid(tt.stage(), tt.index)
+			if len(got) == 0 || !strings.Contains(strings.Join(got, " / "), tt.want) {
+				t.Errorf("失敗 %q, want %q を含む", got, tt.want)
+			}
 		})
 	}
 }

@@ -46,6 +46,11 @@ type githubStage struct {
 	Math      []mathView     `json:"math"`    // 数式
 	Mermaid   []diagramBlock `json:"mermaid"` // Mermaid の図（UT-816 の判定へ渡す）
 	Resources []string       `json:"resources"`
+
+	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜19。4.160.0。BUG-091）。githubmermaid.go が判定する。
+	Labels   []string    `json:"labels"`   // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
+	Frames   []frameSize `json:"frames"`   // GFM の Mermaid の図の器と SVG の高さ
+	Measured []string    `json:"measured"` // この時点の描画で、Mermaid が body の直下の SVG で文字を測った書体
 }
 
 // sourceView は PlantUML か WaveDrom のブロック 1 つの見え方（計算後の大きさで見る）。
@@ -123,7 +128,9 @@ func checkGitHubView(layout refLayout, got githubReport) []string {
 
 		mermaid := gfmBlocks(layout, stage.Mermaid)
 
-		for _, line := range append(checkMermaidDrawn(mermaid), checkMermaidLook(mermaid, look)...) {
+		lines := append(checkMermaidDrawn(mermaid), checkMermaidLook(mermaid, look)...)
+		lines = append(lines, checkGitHubMermaid(stage, i)...) // UT-816 のケース 15〜19（4.160.0）
+		for _, line := range lines {
 			failures = append(failures, fmt.Sprintf("GitHub view（%s）: %s", name, line))
 		}
 	}

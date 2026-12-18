@@ -15,6 +15,10 @@ const SETTLE_LIMIT_MS = 12000;
 const SETTLE_STEP_MS = 100;
 const SETTLE_STEPS = 3; // 続けてこの回数そろえば、落ち着いたとみなす
 
+// measured は、Mermaid が body の直下の一時の SVG で文字を測ったときの書体（UT-816 のケース 18・19。4.160.0。BUG-091）。
+// collectGitHub が getBBox を包んで集め、時点ごとに collectStage が取り出す。**本番のコードは変えない**（包むのはこのページだけ）。
+const measured = [];
+
 export async function collectGitHub({ lazy, refs, state, tablesort }, root, blocks, report) {
   let view = null;
   try {
@@ -48,15 +52,27 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     focusViewer() {},
   });
 
-  // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
-  await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
-  report.github.stages.push(await collectStage(refs, state, root, blocks));
+  // Mermaid が body の直下の一時の SVG で文字を測るたびに、その書体を控える（UT-816 のケース 18・19）
+  const getBBox = SVGGraphicsElement.prototype.getBBox;
+  SVGGraphicsElement.prototype.getBBox = function (...args) {
+    const svg = this.ownerSVGElement;
+    if (this.localName === "text" && svg && svg.parentNode === document.body) measured.push(getComputedStyle(this).fontFamily);
+    return getBBox.apply(this, args);
+  };
 
-  // 切る → 入れる → 切る。**入り口はボタンと Ctrl+Shift+G が呼ぶものと同じ関数である。** 描き直しは待たずに始まるので、
-  // 見え方が落ち着くのを待ってから集める。
-  for (let turn = 0; turn < 3; turn += 1) {
-    view.toggleGitHubView();
+  try {
+    // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
+    await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
     report.github.stages.push(await collectStage(refs, state, root, blocks));
+
+    // 切る → 入れる → 切る。**入り口はボタンと Ctrl+Shift+G が呼ぶものと同じ関数である。** 描き直しは待たずに始まるので、
+    // 見え方が落ち着くのを待ってから集める。
+    for (let turn = 0; turn < 3; turn += 1) {
+      view.toggleGitHubView();
+      report.github.stages.push(await collectStage(refs, state, root, blocks));
+    }
+  } finally {
+    SVGGraphicsElement.prototype.getBBox = getBBox;
   }
 }
 
@@ -65,6 +81,18 @@ async function collectStage(refs, state, root, blocks) {
   const mermaid = { mermaid: [] };
   collectMermaid(root, blocks, mermaid);
 
+  // GFM の Mermaid の図のラベルの要素の名前と、器と SVG の高さ（UT-816 のケース 15〜17。4.160.0）
+  const own = [...root.querySelectorAll(".code-block[data-mermaid]")].filter((block) => refs.isOwnRef(block, "mermaid"));
+  const labels = new Set();
+  const frames = [];
+  for (const block of own) {
+    const holder = block.querySelector(":scope > .mermaid-rendered");
+    const svg = holder && holder.querySelector(":scope > svg");
+    if (!svg) continue;
+    for (const element of svg.querySelectorAll("foreignObject *")) labels.add(element.localName);
+    frames.push({ holder: holder.getBoundingClientRect().height, svg: svg.getBoundingClientRect().height });
+  }
+
   return {
     on: state.gitHubView === true,
     settled,
@@ -72,6 +100,9 @@ async function collectStage(refs, state, root, blocks) {
     math: collectMathSides(root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+    labels: [...labels].sort(),
+    frames,
+    measured: measured.splice(0),
   };
 }
 

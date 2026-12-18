@@ -218,10 +218,11 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 ### ラベルに id を書いた Mermaid
 
 ラベルに書いた `id` は、Mermaid の設定（IMP-231 の `SANITIZE_NAMED_PROPS`）で `user-content-` 付きになります。
+ラベルの `<u>` は、`GitHub view` では GitHub と同じく落ちます（GitHub の図のページの許可リスト。IMP-231。UT-816）。小さな図なので、`GitHub view` では枠が 180px になります（DSP-270）。
 
 ```mermaid
 graph LR
-    A["<span id='tooltip'>tooltip label</span>"] --> B[Done]
+    A["<span id='tooltip'>tooltip label</span> <u>u</u>"] --> B[Done]
 ```
 
 ## 目印の照合（BR-054, UT-815）
