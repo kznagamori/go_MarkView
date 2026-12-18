@@ -167,6 +167,10 @@ func writeTextLines(w blockWriter, text []byte) {
 // （書き手の HTML を組み立て直さない）。その後ろは goldmark の既定の描画器（html.WithUnsafe() のとき）と
 // 同じ出力にする（各行と閉じの行を SecureWrite で書く。html.WithUnsafe() の扱いは変えない。IMP-111）。
 // 閉じのタグだけのブロックにも目印を書く（番号を出すかは画面が決める。IMP-267）。
+//
+// **tagfilter（filterRawHTML）は、各行と閉じの行をつないだブロック全体に 1 回だけ当てる**（4.161.0。レビューの指摘 K31）
+// ——行ごとに当てると、行をまたぐ属性の値の中の `<noscript>` をタグと取り違えて読み替える。行と閉じの行の間に書くものは
+// 無い（HTML ブロックは子を持たない）ので、つないで書いても出力は同じである。
 type htmlBlockRenderer struct{}
 
 func (htmlBlockRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer) {
@@ -181,13 +185,15 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 			writeLineAttr(w, v)
 			_, _ = w.WriteString(`></span>`)
 		}
+		var raw []byte
 		for i := 0; i < n.Lines().Len(); i++ {
 			line := n.Lines().At(i)
-			gmhtml.DefaultWriter.SecureWrite(w, line.Value(source))
+			raw = append(raw, line.Value(source)...)
 		}
-	} else if n.HasClosure() {
-		closure := n.ClosureLine
-		gmhtml.DefaultWriter.SecureWrite(w, closure.Value(source))
+		if n.HasClosure() {
+			raw = append(raw, n.ClosureLine.Value(source)...)
+		}
+		gmhtml.DefaultWriter.SecureWrite(w, filterRawHTML(raw)) // tagfilter（IMP-111。BUG-084）
 	}
 	return ast.WalkContinue, nil
 }

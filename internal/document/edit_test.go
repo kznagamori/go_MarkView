@@ -237,6 +237,11 @@ func TestParseRef(t *testing.T) {
 		{"13: Front Matter の器に番号", testKey + ":frontmatter:0"},
 		// ケース 14: 行番号の目印（data-line の値の形）は書き込みの目印ではない（IMP-129。4.120.0）
 		{"14: 行番号の目印", testKey + ":5"},
+		// ケース 15: 生 HTML の <pre lang> から作ったブロックの目印は書き込みの対象ではない（IMP-115, IMP-120。4.160.0。BUG-088）
+		{"15: code の h", testKey + ":code:h0"},
+		{"15: mermaid の h", testKey + ":mermaid:h1"},
+		{"15: plantuml の h", testKey + ":plantuml:h2"},
+		{"15: wavedrom の h", testKey + ":wavedrom:h0"},
 	}
 
 	for _, tt := range bad {

@@ -43,6 +43,19 @@ func (b *textBuilder) visitRawHTML(v *ast.RawHTML) ext {
 	}
 	e := ext{start: span.Start, stop: span.Stop, ok: true}
 
+	// tagfilter で文字にしたタグ（IMP-111）は、画面にタグの文字が出るため、見える文字として数える（IMP-123。4.160.0。
+	// BUG-084）。文字参照だけを解き、対を組むタグには入れない。
+	if isFilteredTag(raw, 0) {
+		for i := 0; i < v.Segments.Len(); i++ {
+			s := v.Segments.At(i)
+			runes, spans := decodeRawText(s.Value(b.src), s.Start)
+			for k, r := range runes {
+				b.add(r, spans[k])
+			}
+		}
+		return e
+	}
+
 	z := html.NewTokenizer(bytes.NewReader(raw))
 	tt := z.Next()
 	if tt != html.StartTagToken && tt != html.EndTagToken && tt != html.SelfClosingTagToken {

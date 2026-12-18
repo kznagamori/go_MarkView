@@ -12,20 +12,19 @@ import (
 // span.line-mark・div.front-matter の要素（中身ごと）を取り除いた HTML を返す（UT-230 のケース 19）。
 //
 // **取り除くのは要素と属性だけとし、取り除いた要素の後ろの空白と改行の違いは比べない**（4.120.0）——
-// 取り除いた要素の直後の文字の先頭の空白は落とす。**空白と改行だけの文字は、どちらの側でも落とす**
+// 文字の先頭の空白は、どちらの側でも落とす（4.160.0。それまでは取り除いた要素の直後だけ）。**空白と改行だけの文字は、どちらの側でも落とす**
 // （P40 の T40-8。サニタイズで中身ごと消える生 HTML（`<script>…</script>`）の前に目印を置くと、その後ろに
 // 残る改行が目印の直後の文字になり、鍵ありの側でだけ削られて、鍵なしの側と食い違った。比べ方を両方の側で
 // 同じにした。期待（目印を付けても構文木の形が変わらない）は変えていない）。
 func stripMarkers(t *testing.T, s string) string {
 	t.Helper()
 
-	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true}
+	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true, "data-plain": true} // data-plain は 4.160.0
 	z := html.NewTokenizer(strings.NewReader(s))
 	var (
-		b        strings.Builder
-		skip     int // 取り除く要素の中にいる深さ（0 なら外）
-		skipTag  string
-		trimNext bool // 直前に要素を取り除いた
+		b       strings.Builder
+		skip    int // 取り除く要素の中にいる深さ（0 なら外）
+		skipTag string
 	)
 	for {
 		tt := z.Next()
@@ -43,9 +42,6 @@ func stripMarkers(t *testing.T, s string) string {
 				skip++
 			case tt == html.EndTagToken && tok.Data == skipTag:
 				skip--
-				if skip == 0 {
-					trimNext = true
-				}
 			}
 			continue
 		}
@@ -60,8 +56,6 @@ func stripMarkers(t *testing.T, s string) string {
 			if (tok.Data == "span" && cls == "line-mark") || (tok.Data == "div" && hasWord(cls, "front-matter")) {
 				if tt == html.StartTagToken {
 					skip, skipTag = 1, tok.Data
-				} else {
-					trimNext = true
 				}
 				continue
 			}
@@ -75,18 +69,16 @@ func stripMarkers(t *testing.T, s string) string {
 		}
 
 		if tt == html.TextToken && strings.TrimSpace(tok.Data) == "" {
-			continue // 空白と改行だけの文字は、どちらの側でも比べない（trimNext はそのまま次へ持ち越す）
+			continue // 空白と改行だけの文字は、どちらの側でも比べない
 		}
 
 		out := tok.String()
 		if tt == html.TextToken {
-			// 文字は実体参照を解いた値で比べる（どちらも同じ書き方で戻す）。
-			out = html.EscapeString(tok.Data)
-			if trimNext {
-				out = strings.TrimLeft(out, " \t\n")
-			}
+			// 文字は実体参照を解いた値で比べる（どちらも同じ書き方で戻す）。**先頭の空白と改行は、どちらの側でも落とす**
+			// （4.160.0。tagfilter で `<script>` が文字として残るようになり、生 HTML のブロックの前の目印の後ろでだけ
+			// 先頭の改行が削られて、行の位置が食い違った。BUG-084。期待は変えていない）。
+			out = strings.TrimLeft(html.EscapeString(tok.Data), " \t\n")
 		}
-		trimNext = false
 		b.WriteString(out)
 	}
 }

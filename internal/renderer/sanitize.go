@@ -2,13 +2,9 @@ package renderer
 
 import (
 	"bytes"
-	"encoding/base64"
-	"net/url"
 	"regexp"
-	"sort"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
@@ -31,7 +27,8 @@ var allowedElements = []string{
 	"kbd", "samp", "var",
 	"h1", "h2", "h3", "h4", "h5", "h6",
 	"ul", "ol", "li", "dl", "dt", "dd",
-	"table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
+	// caption は 4.160.0 で外した（GitHub と同じくタグを落とし、中の文字はブラウザが表の前へ出す。MD-072。BUG-085）
+	"table", "thead", "tbody", "tfoot", "tr", "th", "td",
 	"colgroup", "col",
 	"img", "picture", "source",
 	"details", "summary", "figure", "figcaption",
@@ -67,6 +64,7 @@ var ownClasses = []string{
 	"front-matter",
 	"front-matter-table",
 	"front-matter-source",
+	"front-matter-body", // TOML の原文を本文として描いたもの（IMP-125。4.160.0。BUG-092）
 
 	// **文字色のクラス（md-color-red など）は入れない**。サニタイズの後の走査だけが、
 	// 許可した style を書いた span に付ける（colorToClass。IMP-116）。
@@ -82,6 +80,12 @@ func Policy() *bluemonday.Policy {
 
 	p.AllowElements(allowedElements...)
 
+	// 許さない要素のうち、bluemonday が既定で中身ごと飛ばす要素の、中身を残す（MD-072, IMP-116。4.160.0。BUG-084）。
+	// 飛ばすと、閉じのタグが無いときに文書の終わりまで消える（frame は閉じを持たないので必ず消えた）。noscript は
+	// 書き出すときに名前を読み替えてある（IMP-111）。iframe・noembed・noframes・script・style・title は tagfilter で
+	// タグにならず届かないが、飛ばす扱いを残す（万一届いても中身を出さない）。
+	p.AllowElementsContent("frame", "frameset", "noscript", "nostyle", "object")
+
 	// URL は http / https / mailto と相対パス（#アンカー、/__local/ を含む）のみ。
 	// javascript: や vbscript: は通らない（MD-072）。
 	p.RequireParseableURLs(true)
@@ -95,12 +99,35 @@ func Policy() *bluemonday.Policy {
 	// SVG を持ち込めるのは同じ規定の抜け道になる。
 	p.AllowURLSchemeWithCustomPolicy("data", allowDataImage)
 
-	p.AllowAttrs("href", "title").OnElements("a")
-	p.AllowAttrs("src", "alt", "title").OnElements("img")
-	// abbr は title がなければ意味を持たない（MD-072 の許可要素）。
-	// 値は平文であり、ツールチップとして表示されるだけである。
-	p.AllowAttrs("title").OnElements("abbr")
+	p.AllowAttrs("href").OnElements("a")
+	p.AllowAttrs("src", "alt").OnElements("img")
 	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]+$`)).OnElements("img")
+
+	// どの要素にも許す属性（MD-072 の「表の外の属性」。4.160.0。BUG-085・BUG-086）。title の値は平文で、ツールチップに
+	// 出るだけである（4.159.0 までは a・img・abbr だけ。abbr は title がなければ意味を持たない）。id は見出しのアンカーと
+	// 脚注の相互リンクにも使い、サニタイズの後の走査で user-content- を付ける（AR-053。4.159.0 までは h1〜h6・li・sup・div
+	// だけ）。a の name も同じ（GitHub と同じ）。
+	p.AllowAttrs("title").Globally()
+	p.AllowAttrs("id").Matching(idPattern).Globally()
+	p.AllowAttrs("name").Matching(idPattern).OnElements("a")
+	p.AllowAttrs("dir").Matching(dirPattern).Globally()
+	p.AllowAttrs("lang").Matching(langPattern).Globally()
+
+	// 番号付きリストの番号と書き方（MD-022, MD-072。4.160.0。BUG-085）。**Markdown の `3.` で始まるリストも、goldmark が
+	// 出す start で振る**（4.159.0 までは落としており、1 から振っていた）。
+	p.AllowAttrs("start").Matching(listNumberPattern).OnElements("ol")
+	p.AllowAttrs("value").Matching(listNumberPattern).OnElements("li")
+	p.AllowAttrs("type").Matching(olTypePattern).OnElements("ol")
+	p.AllowAttrs("type").Matching(ulTypePattern).OnElements("ul")
+
+	// GitHub が通して見た目が変わる、そのほかの属性（MD-072 の表。4.160.0。BUG-085）。hspace と hr の width は、本文ペインを
+	// 大きく広げさせないよう値を絞る（GitHub は絞らない）。nowrap は値を見ない（書いてあれば効く）。
+	p.AllowAttrs("hspace").Matching(hspacePattern).OnElements("img")
+	p.AllowAttrs("width").Matching(hrWidthPattern).OnElements("hr")
+	p.AllowAttrs("clear").Matching(clearPattern).OnElements("br")
+	p.AllowAttrs("nowrap").OnElements("th", "td")
+	p.AllowAttrs("frame").Matching(framePattern).OnElements("table")
+	p.AllowAttrs("rules").Matching(rulesPattern).OnElements("table")
 
 	// 折りたたみを開いた状態で出す指定（MD-026, MD-072。BUG-081）。**details にだけ許す。** 値は見ない——HTML では、書いて
 	// あれば値が "false" でも開く（GitHub も値を見ずに通す）。ontoggle などのイベントは、どの要素でも許可していない。
@@ -109,10 +136,6 @@ func Policy() *bluemonday.Policy {
 	// クラスは許可した語の並びだけを通す。任意のクラス名は通さない。
 	p.AllowAttrs("class").Matching(classPattern()).
 		OnElements("a", "p", "div", "span", "pre", "code", "ol", "li", "sup")
-
-	// 見出しアンカー（MD-021）と脚注の相互リンク（MD-050）に使う。
-	p.AllowAttrs("id").Matching(regexp.MustCompile(`^\S+$`)).
-		OnElements("h1", "h2", "h3", "h4", "h5", "h6", "li", "sup", "div")
 
 	// Mermaid・PlantUML・WaveDrom の描画とコピーボタンが使う（IMP-115, IMP-119）。
 	//
@@ -130,6 +153,8 @@ func Policy() *bluemonday.Policy {
 	// 本文の一部を隠せる（検索に当たるのに見えない文字を作れる。UT-209 のケース 45）。
 	p.AllowAttrs("data-format").Matching(regexp.MustCompile(`^(?:yaml|toml)$`)).OnElements("div")
 	p.AllowAttrs("data-error").Matching(regexp.MustCompile(`^[0-9]*$`)).OnElements("div")
+	// 別名を使った YAML の Front Matter の印（IMP-125。4.160.0。BUG-092）。GitHub view の見せ方を決めるのはフロントエンド。
+	p.AllowAttrs("data-alias").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
 	// align 属性で出力させている（IMP-111）。
@@ -137,9 +162,13 @@ func Policy() *bluemonday.Policy {
 	// 生 HTML の寄せ（README でよく書かれる <p align="center"> など）にも、同じ 3 つの値だけを許す
 	// （MD-072, IMP-116。BUG-041。4.105.0）。**値を 3 つの語に絞るため、style と違い、配置や大きさを
 	// 変えて画面の要素（チェックボックス・セル）に重ねることには使えない。** 要素と値を広げない。
-	p.AllowAttrs("align").Matching(alignPattern).
-		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "img", "table",
-			"tr", "thead", "tbody", "tfoot")
+	//
+	// 4.160.0 で値を足した（GitHub と同じ。BUG-085）: 文字の並ぶ要素と表のセル・行・区画には justify、img には文字との縦の
+	// 位置。table は 3 つのまま。**1 つの要素に align の規則を 2 つ書かない**（どちらかに合えば通るため、値の縛りが緩む）。
+	p.AllowAttrs("align").Matching(alignTextPattern).
+		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "thead", "tbody", "tfoot")
+	p.AllowAttrs("align").Matching(alignPattern).OnElements("table")
+	p.AllowAttrs("align").Matching(alignImgPattern).OnElements("img")
 
 	// 表の属性は GitHub が通すものにそろえる（MD-072 の表。4.131.0）。**GFM の表には付かない**（Go が出す
 	// のは align だけ）ため、並べ替え（FR-130）とセルの編集（FR-142）の「1 つのセルは 1 行 1 列」は崩れない。
@@ -173,6 +202,8 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-ref").Matching(textRefPattern).
 		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
+	// 生 HTML のタグの直後の www. の自動リンクの印（IMP-120。4.160.0。BUG-089）。GitHub view の間だけ文字として見せる。
+	p.AllowAttrs("data-plain").Matching(plainRefPattern).OnElements("a")
 
 	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
 	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。
@@ -184,7 +215,7 @@ func Policy() *bluemonday.Policy {
 
 	// 文字色（FR-147）。**span の color だけを、値が一覧の色（TextColors の Light）のときに限って
 	// 通す**（MD-072, IMP-116。4.75.0）。color 以外の宣言を含む style は、サニタイズの前に
-	// style ごと落としてある（dropUncoloredStyles）。残った style はサニタイズの後に
+	// style ごと落としてある（beforeSanitize）。残った style はサニタイズの後に
 	// md-color-<名前> の class へ置き換える（colorToClass）。
 	p.AllowStyles("color").MatchingHandler(isTextColorValue).OnElements("span")
 
@@ -194,30 +225,6 @@ func Policy() *bluemonday.Policy {
 
 	return p
 }
-
-// 生 HTML の寄せと表の属性の値（MD-072 の表, IMP-116。4.131.0）。**値の範囲を絞るのは、極端な値で表の
-// 組み立てを重くさせないためでもある。** 寄せの語は大文字と小文字を区別しない（GitHub と同じ）。
-var (
-	alignPattern     = regexp.MustCompile(`(?i)^(?:left|center|right)$`)
-	valignPattern    = regexp.MustCompile(`(?i)^(?:top|middle|bottom|baseline)$`)
-	colspanPattern   = regexp.MustCompile(`^(?:1000|[1-9][0-9]{0,2})$`) // 1〜1000
-	rowspanPattern   = regexp.MustCompile(`^[0-9]{1,5}$`)               // 0（その区画の終わりまで）〜99999
-	tableSizePattern = regexp.MustCompile(`^[0-9]{1,4}%?$`)             // img の width / height は数字だけ
-)
-
-// 目印の値の形（IMP-116, IMP-120）。数は符号なしの 10 進数だけを受け付ける
-// （document.ParseRef も同じ形に揃える。UT-108 ケース 5）。
-//
-// 要素と種類の組み合わせを縛る（UT-209 のケース 31・32）: div はコードブロックと図
-// （code / mermaid / plantuml / wavedrom。v1.2.0 で code と wavedrom を足した）と Front Matter の器
-// （frontmatter。番号を持たない。4.116.0）、p / h1〜h6 / li は修飾の目印（text）。行番号の目印（data-line）は 1 以上の行（IMP-129）。
-var (
-	editRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:(?:task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`)
-	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):[0-9]+|frontmatter)$`)
-	textRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:text:[0-9]+$`)
-	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
-	lineRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:[1-9][0-9]*$`)
-)
 
 // sanitizeAfter はサニタイズの後に、属性指定だけでは閉じ込められないものを直す
 // （IMP-116, AR-053）。
@@ -238,9 +245,10 @@ var (
 //
 // hasRawHTML が偽なら走査を省く。生 HTML が無ければ、出力の id と input はすべて
 // 自分で出したものである（IMP-116。NFR-011）。**数を数えて省いてはならない**——
-// bluemonday は object などを中身ごと捨てるため、id や `<input` の数は書き手が
-// 合わせられる（UT-219 ケース 12、UT-209 ケース 24）。生 HTML の img も生 HTML が無ければ現れず、
-// そのとき画像の記法の URL に印は付いていない（imageTransformer）。
+// 生 HTML の <pre lang> の置き換え（prelang.go）は開きと閉じの間に Go が出したタスクと見出しを
+// 飲み込むため、id や `<input` の数は書き手が合わせられる（UT-219 ケース 12、UT-209 ケース 24。
+// 4.160.0 までは bluemonday が object などを中身ごと捨てることで合わせられた。4.161.0）。
+// 生 HTML の img も生 HTML が無ければ現れず、そのとき画像の記法の URL に印は付いていない（imageTransformer）。
 func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
 	if !hasRawHTML {
 		return sanitized
@@ -261,9 +269,11 @@ func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
 			raw := z.Raw()
 			if tt == html.TextToken && images.mark != "" {
 				// 中身を文字として読む要素（textarea / xmp など）の中の画像の記法は img のタグにならず、
-				// 書き換えた URL ごと文字のトークンになる（v1.0.0 から同じ）。**印はここにも残さない**
+				// 書き換えた URL ごと文字のトークンになる（4.159.0 まで）。**印はここにも残さない**
 				// （IMP-118。UT-210 のケース 18。4.108.0）——残すと、描くたびに変わる乱数が本文に出る。
-				// 印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。
+				// 印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。4.160.0 の tagfilter と
+				// noscript の読み替え（4.161.0 で `<名前/x>` の形も）の後は、その要素が出力に残らず、変換を
+				// 通しては来ない。**守りとして残す**（tagfilter の取りこぼしで印が本文に出ないように）。
 				raw = bytes.ReplaceAll(raw, []byte(images.mark), nil)
 			}
 			out.Write(raw)
@@ -319,7 +329,8 @@ func isCheckboxInput(tok html.Token) bool {
 	return false
 }
 
-// prefixRawID は id 属性が DocumentIDPrefix で始まらなければ付け、書き換えたかを返す。
+// prefixRawID は id 属性と、a の name 属性（4.160.0。BUG-086）が DocumentIDPrefix で始まらなければ付け、書き換えたかを
+// 返す。
 //
 // **「既に付いている値には付けない」はこの走査に必須の規則である。** 見出しと
 // 脚注の id は出力の時点で接頭辞が付いており（IMP-117, IMP-111）、付け直すと
@@ -327,7 +338,8 @@ func isCheckboxInput(tok html.Token) bool {
 func prefixRawID(tok *html.Token) bool {
 	changed := false
 	for i, a := range tok.Attr {
-		if a.Key == "id" && !strings.HasPrefix(a.Val, DocumentIDPrefix) {
+		named := a.Key == "id" || (a.Key == "name" && tok.Data == "a")
+		if named && !strings.HasPrefix(a.Val, DocumentIDPrefix) {
 			tok.Attr[i].Val = DocumentIDPrefix + a.Val
 			changed = true
 		}
@@ -356,49 +368,4 @@ func (rawHTMLTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.
 		return ast.WalkContinue, nil
 	})
 	pc.Set(hasRawHTMLKey, found)
-}
-
-// classPattern は class 属性に許可する値の正規表現を組み立てる（IMP-116）。
-//
-// クラスは空白区切りで複数指定できるため、許可した語の並びとして検査する。
-// chroma のトークンクラス（`k` `s2` `nf` など）は接頭辞を持たず、数も多い。
-// 値を書き写すと chroma の更新で取りこぼし、コードが無色になる。そのため
-// chroma.StandardTypes から組み立て、一覧の維持を不要にしている。
-func classPattern() *regexp.Regexp {
-	words := make([]string, len(ownClasses))
-	copy(words, ownClasses)
-
-	var chromaClasses []string
-	for _, cls := range chroma.StandardTypes {
-		if cls != "" {
-			chromaClasses = append(chromaClasses, regexp.QuoteMeta(cls))
-		}
-	}
-	sort.Strings(chromaClasses) // 生成結果を実行ごとに変えない
-	words = append(words, chromaClasses...)
-
-	word := "(?:" + strings.Join(words, "|") + ")"
-	return regexp.MustCompile("^" + word + "(?: " + word + ")*$")
-}
-
-// dataImagePrefix は data: URL のうち許可する種別（MD-072）。
-// **svg+xml を加えてはならない。** 生 HTML の svg を除去している意味がなくなる。
-var dataImagePrefix = regexp.MustCompile(`^image/(?:gif|jpeg|png|webp);base64,`)
-
-// allowDataImage は data: URL が許可された画像かどうかを判定する。
-//
-// 種別の申告を信じるだけでなく base64 として復号できることも確かめる。
-// 復号できない値は画像として読めず、置いておく理由がない。
-func allowDataImage(u *url.URL) bool {
-	if u.RawQuery != "" || u.Fragment != "" {
-		return false
-	}
-
-	prefix := dataImagePrefix.FindString(u.Opaque)
-	if prefix == "" {
-		return false
-	}
-
-	_, err := base64.StdEncoding.DecodeString(u.Opaque[len(prefix):])
-	return err == nil
 }

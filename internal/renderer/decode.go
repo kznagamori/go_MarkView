@@ -61,6 +61,36 @@ func decodeText(b []byte, base int) ([]rune, []Span) {
 	return runes, spans
 }
 
+// decodeRawText は生 HTML の綴りを、見える文字に解く（IMP-123。4.160.0。tagfilter で文字にしたタグ）。decodeText と
+// 同じく 1 文字ごとに綴りの上の区間を返すが、**バックスラッシュのエスケープは解かない**（生 HTML の中の `\` は文字の
+// まま見える）。文字参照は解く（ブラウザが解く）。
+func decodeRawText(b []byte, base int) ([]rune, []Span) {
+	runes := make([]rune, 0, len(b))
+	spans := make([]Span, 0, len(b))
+
+	for i := 0; i < len(b); {
+		if b[i] == '&' {
+			if decoded, n := decodeReference(b[i:]); n > 0 {
+				for _, r := range decoded {
+					runes = append(runes, r)
+					spans = append(spans, Span{Start: base + i, Stop: base + i + n})
+				}
+				i += n
+				continue
+			}
+		}
+		r, size := utf8.DecodeRune(b[i:])
+		if r == 0 {
+			r = utf8.RuneError
+		}
+		runes = append(runes, r)
+		spans = append(spans, Span{Start: base + i, Stop: base + i + size})
+		i += size
+	}
+
+	return runes, spans
+}
+
 // decodeReference は b の先頭の文字参照を解き、解いた文字と参照の長さを返す。参照でなければ長さ 0。
 // 名前の参照は描画と同じ一覧（util.LookUpHTML5EntityByName）で引く。
 func decodeReference(b []byte) (string, int) {

@@ -8,6 +8,7 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/yuin/goldmark"
 
 	"github.com/kznagamori/go_MarkView/internal/applog"
 )
@@ -105,7 +106,11 @@ func isFence(line []byte, fence string) bool {
 //
 // **組み立ての中で起きたパニックは、ここで recover し、読めないとして器を出す**（Front Matter が壊れている
 // だけで本文まで状態画面にしない。FR-111）。
-func renderFrontMatter(fm *frontMatter, refKey string) []byte {
+//
+// **`GitHub view` のための 2 つ**（4.160.0。BUG-092）: 別名を使った YAML には器に data-alias="1" を付け（表を組めない
+// ものにも。data-error と並ぶ。4.161.0）、TOML には原文を
+// 本文として描いた div.front-matter-body を器の末尾に置く（frontmattergh.go）。見せるかはフロントエンドが決める。
+func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) []byte {
 	if fm == nil || refKey == "" {
 		return nil
 	}
@@ -117,6 +122,11 @@ func renderFrontMatter(fm *frontMatter, refKey string) []byte {
 	if fe, ok := err.(*fmError); ok {
 		fmt.Fprintf(&b, ` data-error="%s"`, fe.line)
 	}
+	// 表を組めない（上限で読めない）ものにも付ける（4.161.0。レビューの指摘 K33）——GitHub は最初の別名で拒むので、
+	// 表を組めるかに関わらず別名のエラーになる。別名の判定は木を広げずに読むので、上限を超える入力でも止まらない
+	if fm.Format == "yaml" && frontMatterHasAlias(fm) {
+		b.WriteString(` data-alias="1"`)
+	}
 	b.WriteString(">")
 	if err == nil && table != nil {
 		b.WriteString(`<div class="front-matter-table">`)
@@ -125,8 +135,32 @@ func renderFrontMatter(fm *frontMatter, refKey string) []byte {
 	}
 	b.WriteString(`<div class="front-matter-source">`)
 	b.Write(highlightFrontMatter(fm))
-	b.WriteString("</div></div>\n")
+	b.WriteString("</div>")
+	b.Write(frontMatterBody(body, fm))
+	b.WriteString("</div>\n")
 	return b.Bytes()
+}
+
+// frontMatterHasAlias は yamlHasAlias をパニックから守って呼ぶ（FR-111。パニックしたら別名が無いとみなす）。
+func frontMatterHasAlias(fm *frontMatter) (has bool) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.frontMatterHasAlias", v)
+			has = false
+		}
+	}()
+	return yamlHasAlias(fm.Body)
+}
+
+// frontMatterBody は renderFrontMatterBody をパニックから守って呼ぶ（FR-111。パニックしたら本文の部分を出さない）。
+func frontMatterBody(md goldmark.Markdown, fm *frontMatter) (out []byte) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.frontMatterBody", v)
+			out = nil
+		}
+	}()
+	return renderFrontMatterBody(md, fm)
 }
 
 // frontMatterTable は表を組み立てる。パニックは読めないとして返す（FR-111）。

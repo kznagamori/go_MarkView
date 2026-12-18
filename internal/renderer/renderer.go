@@ -61,12 +61,14 @@ type Options struct {
 type Renderer struct {
 	md     goldmark.Markdown
 	policy *bluemonday.Policy
+	body   goldmark.Markdown // TOML の Front Matter を本文として描く（IMP-125。4.160.0。frontmattergh.go）
 }
 
 // New は変換器を作る（IMP-111）。
 func New() *Renderer {
 	return &Renderer{
 		policy: Policy(),
+		body:   newBodyMarkdown(),
 		md: goldmark.New(
 			// 既定の構文解析器のリンクだけを包んだもの（linkend.go。IMP-123）。拡張と構文解析器の
 			// 設定より前に置く——後に置くと、それまでに足した設定ごと置き換わる。
@@ -139,8 +141,10 @@ func New() *Renderer {
 				// 既定の描画器（優先度 1000）より小さい値で上書きする。
 				gmrenderer.WithNodeRenderers(
 					util.Prioritized(codeBlockRenderer{}, 500),
-					// 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）
+					// 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）。ブロックも行の中の生 HTML も、書き出すときに
+					// GFM の tagfilter を当てる（IMP-111。4.160.0。BUG-084）
 					util.Prioritized(htmlBlockRenderer{}, 500),
+					util.Prioritized(rawHTMLRenderer{}, 500),
 					// ハイライトしないフェンス付きのコードブロックの各行を包む（IMP-115。4.116.0）。
 					// goldmark-highlighting（優先度 200）より小さい値で先に受け、ハイライトするものはそちらへ渡す
 					util.Prioritized(newFencedCodeRenderer(), 100),
@@ -208,17 +212,32 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// class への置き換えは、その直後の 1 回の走査で行う（sanitizeAfter）。
 	//
 	// 色の宣言 1 つだけでない span の style は、サニタイズの**前**に落とす
-	// （dropUncoloredStyles）。bluemonday は宣言ごとに絞って color だけを残すため。
+	// （beforeSanitize）。bluemonday は宣言ごとに絞って color だけを残すため。同じ走査で、生 HTML の img の src と a の href の
+	// 空白を %20 に置き換える（IMP-116。4.160.0。BUG-087）。
 	// style は生 HTML からしか来ないので、生 HTML が無ければ省く。
 	//
 	// Front Matter の器（IMP-125）は構文木に入れず、goldmark の出力の前に置いてから、まとめてサニタイズに通す
 	// （迂回経路を作らない。AR-031）。鍵が空なら器は無い。
 	converted := buf.Bytes()
-	if container := renderFrontMatter(fm, refKey); container != nil {
+	// 生 HTML の <pre lang> を、同じ言語のフェンス付きのコードブロックへ置き換える（IMP-115, MD-030。4.160.0。BUG-088）。
+	// **Front Matter の器を足す前の本文だけ**を見る（TOML の本文の中の <pre lang> は置き換えない）。
+	if hasRawHTML {
+		var pre preLangNeeds
+		converted, pre = r.replacePreLang(converted, opts)
+		needsKaTeX = needsKaTeX || pre.katex
+		needsMermaid = needsMermaid || pre.mermaid
+		needsPlantUML = needsPlantUML || pre.plantuml
+		needsWaveDrom = needsWaveDrom || pre.wavedrom
+	}
+	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
 		converted = append(container, converted...)
+		// TOML の本文（IMP-125。4.160.0）は生 HTML と同じ扱い（書き手の style・空白を含む URL・相対パスの画像がありうる）
+		if fm.Format == "toml" {
+			hasRawHTML = true
+		}
 	}
 	if hasRawHTML {
-		converted = dropUncoloredStyles(converted)
+		converted = beforeSanitize(converted)
 	}
 	// 生 HTML の img の src も、同じ走査で画像の記法と同じ規則で書き換える（IMP-118。BUG-033）。
 	// 画像の記法から書き換えた URL には imageTransformer が印を付けており、走査はそれを外すだけにする。

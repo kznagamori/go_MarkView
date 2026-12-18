@@ -309,11 +309,18 @@ func TestVisible(t *testing.T) {
 		}
 	})
 
-	// ケース 18: Go 側は中身を数え、生 HTML のタグは 0 文字とする（サニタイズの結果を解き直して
-	// 合わせない。画面と食い違い、修飾できないだけで済む。IMP-123）。
-	t.Run("18 サニタイズで消えるもの", func(t *testing.T) {
-		if got := string(visible(t, "a <script>x</script> b", textN(0)).Visible); got != "a x b" {
-			t.Errorf("Visible = %q, want %q", got, "a x b")
+	// ケース 18: tagfilter で文字にしたタグは見える文字に数える（画面にもタグの文字が出る。4.160.0。IMP-123。
+	// BUG-084。4.159.0 までは 0 文字とし、"a x b" だった）。ほかの生 HTML のタグは 0 文字のまま（サニタイズの結果を
+	// 解き直して合わせない。画面と食い違えば、修飾できないだけで済む）。
+	t.Run("18 文字にしたタグとサニタイズで消えるもの", func(t *testing.T) {
+		if got := string(visible(t, "a <script>x</script> b", textN(0)).Visible); got != "a <script>x</script> b" {
+			t.Errorf("Visible = %q, want %q", got, "a <script>x</script> b")
+		}
+		if got := string(visible(t, `a <TITLE x="&amp;">t</TITLE> b`, textN(0)).Visible); got != `a <TITLE x="&">t</TITLE> b` {
+			t.Errorf("Visible = %q, want %q（文字参照だけを解く）", got, `a <TITLE x="&">t</TITLE> b`)
+		}
+		if tb := visible(t, "a <script>x</script> b", textN(0)); len(inlinesOf(tb, "html")) != 0 {
+			t.Errorf("文字にしたタグが対になっている: %+v", tb.Inlines)
 		}
 		if got := string(visible(t, `<input type="checkbox"> c`, textN(0)).Visible); got != " c" {
 			t.Errorf("Visible = %q, want %q", got, " c")

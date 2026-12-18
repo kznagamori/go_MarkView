@@ -52,17 +52,19 @@ func isTextColorValue(v string) bool {
 	return ok
 }
 
-// dropUncoloredStyles は、サニタイズの前に、`span` の `style` のうち「一覧の色の color の宣言
-// 1 つだけ」でないものを取り除く（IMP-116）。
+// beforeSanitize は、サニタイズの前の 1 回の走査で、属性指定だけでは閉じ込められないものを直す（IMP-116）。
 //
-// **bluemonday は宣言ごとに絞り、許可した宣言だけを残す**（v1.0.27 の sanitizeStyles。`!important`
-// も黙って外す）。そのままでは `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの
-// （ColorOfStyle）と食い違う。だから、bluemonday に渡す前に style ごと落とす。
+//   - `span` の `style` のうち「一覧の色の color の宣言 1 つだけ」でないものを取り除く。**bluemonday は宣言ごとに
+//     絞り、許可した宣言だけを残す**（v1.0.27 の sanitizeStyles。`!important` も黙って外す）。そのままでは
+//     `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの（ColorOfStyle）と食い違う。だから、
+//     bluemonday に渡す前に style ごと落とす。`span` 以外の要素の style は、ポリシーが通さないため見ない
+//   - `img` の `src` と `a` の `href` の値の前後の空白を除き、中の半角の空白を `%20` に置き換える（MD-072。4.160.0。
+//     BUG-087）。bluemonday は `RequireParseableURLs` の下で空白を含む URL を落とす。**スキームの検査は今どおり
+//     サニタイズが行う**（置き換えるのは空白だけ）。Go が出した URL は空白を含まないため変わらない
 //
-// `span` 以外の要素の style は、ポリシーが通さないため、ここでは見ない。直さないトークンは Raw() の
-// バイト列をそのまま書く（出力を変えない）。生 HTML が無い文書では呼ばない（style は生 HTML から
-// しか来ない）。
-func dropUncoloredStyles(converted []byte) []byte {
+// 直さないトークンは Raw() のバイト列をそのまま書く（出力を変えない）。生 HTML が無い文書では呼ばない（style も
+// 空白を含む URL も、生 HTML からしか来ない）。
+func beforeSanitize(converted []byte) []byte {
 	var out bytes.Buffer
 	out.Grow(len(converted))
 
@@ -81,7 +83,16 @@ func dropUncoloredStyles(converted []byte) []byte {
 		raw := append([]byte(nil), z.Raw()...)
 		tok := z.Token()
 
-		if tok.Data != "span" || !dropStyleUnlessColor(&tok) {
+		changed := false
+		switch tok.Data {
+		case "span":
+			changed = dropStyleUnlessColor(&tok)
+		case "img":
+			changed = escapeURLSpaces(&tok, "src")
+		case "a":
+			changed = escapeURLSpaces(&tok, "href")
+		}
+		if !changed {
 			out.Write(raw)
 			continue
 		}
@@ -89,6 +100,22 @@ func dropUncoloredStyles(converted []byte) []byte {
 	}
 
 	return out.Bytes()
+}
+
+// escapeURLSpaces は属性 name の値の前後の空白（HTML の空白）を除き、中の半角の空白を %20 に置き換える。変えたかを返す。
+func escapeURLSpaces(tok *html.Token, name string) bool {
+	for i, a := range tok.Attr {
+		if a.Key != name {
+			continue
+		}
+		v := strings.ReplaceAll(strings.Trim(a.Val, " \t\n\f\r"), " ", "%20")
+		if v == a.Val {
+			return false
+		}
+		tok.Attr[i].Val = v
+		return true
+	}
+	return false
 }
 
 // dropStyleUnlessColor は、style が色の宣言 1 つだけでなければ style 属性を取り除き、取り除いたかを返す。

@@ -74,18 +74,24 @@ func TestRender_IDPrefix(t *testing.T) {
 			"ケース11_段落の中のsup", "para <sup id=\"status\">x</sup> text",
 			[]string{"user-content-status"}, []string{"status"},
 		},
-		// UT-219 ケース 12: id の数を数えて走査を省く実装を捕まえる。
-		// bluemonday は object を中身ごと捨てるため、見出しの id が 1 つ消え、
-		// 生 HTML の id 1 つと数が合う（IMP-116）。
+		// UT-219 ケース 12: id の数を数えて走査を省く実装を捕まえる。生 HTML の <pre lang> の置き換え（IMP-115）が、
+		// 開きと閉じの間に Go が出した見出しの id を飲み込み、生 HTML の id 1 つと数が合う（IMP-116）。4.160.0 までは
+		// <object> で飲み込ませていたが、4.160.0 から object の中身を残すため数が合わなくなっていた（4.161.0。K29）。
 		{
-			"ケース12_objectの中の見出しと生HTMLのid",
-			"<object>\n\n# A\n\n</object>\n\n<div id=\"statusbar\">x</div>",
-			[]string{"user-content-statusbar"}, []string{"statusbar"},
+			"ケース12_preのlangが飲み込む見出しと生HTMLのid",
+			"a <pre lang=\"go\">\n\n# A\n\nb </pre>\n\n<div id=\"statusbar\">x</div>",
+			[]string{"user-content-statusbar"}, []string{"statusbar", "user-content-a"},
 		},
 		// UT-219 ケース 13: 開始タグだけを組み立て直す実装を捕まえる
 		{
 			"ケース13_自己終了タグの生HTML", "<div id=\"status\"/>",
 			[]string{"user-content-status"}, []string{"status"},
+		},
+		// UT-219 ケース 14: id はどの要素にも残す（4.160.0。MD-072。BUG-086）。name は TestRender_RawName
+		{
+			"ケース14_aとspanとimgのid",
+			"<a id=\"readme-top\"></a>\n\npara <span id=\"s\">x</span> <img src=\"https://example.com/a.png\" id=\"i\">",
+			[]string{"user-content-readme-top", "user-content-s", "user-content-i"}, []string{"readme-top", "s", "i"},
 		},
 	}
 
@@ -248,6 +254,26 @@ func TestRender_IDPrefix_SlugUnchanged(t *testing.T) {
 
 			if len(res.Headings) != 1 || res.Headings[0].ID != want {
 				t.Errorf("Headings = %+v, want ID %q", res.Headings, want)
+			}
+		})
+	}
+}
+
+// TestRender_RawName は、生 HTML の a の name に user-content- を付けることを検証する（UT-219 のケース 14・15。根拠:
+// AR-053, MD-072 / IMP-116。4.160.0。BUG-086）。
+func TestRender_RawName(t *testing.T) {
+	for _, tt := range []struct{ name, in, want string }{
+		{"ケース14_aのname", `para <a name="nm">x</a>`, "user-content-nm"},
+		{"ケース15_二重に付けない", `para <a name="user-content-x">x</a>`, "user-content-x"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res, els := renderWithKey(t, tt.in, "")
+			as := byTag(els, "a")
+			if len(as) != 1 {
+				t.Fatalf("a が %d 個, want 1\n出力: %s", len(as), res.HTML)
+			}
+			if got, _ := as[0].Attr("name"); got != tt.want {
+				t.Errorf("name = %q, want %q\n出力: %s", got, tt.want, res.HTML)
 			}
 		})
 	}

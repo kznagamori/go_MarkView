@@ -65,8 +65,8 @@ func TestRender_Sanitize_Align(t *testing.T) {
 
 		// ケース 38: 一覧に無い値は落ちる（要素は残る）。前後に空白のある値も通さない（4.134.0）。
 		{"38 p の middle", `<p align="middle">x</p>`, "p", ""},
-		{"38 div の justify", `<div align="justify">x</div>`, "div", ""},
-		{"38 img の top", `<img src="a.png" align="top">`, "img", ""},
+		{"38 div の up", `<div align="up">x</div>`, "div", ""},                // 4.160.0 から div の justify は通す（ケース 67。BUG-085）
+		{"38 img の justify", `<img src="a.png" align="justify">`, "img", ""}, // img の top は 4.160.0 から通す
 		{"38 p の centre", `<p align="centre">x</p>`, "p", ""},
 		{"38 p の空白の付いた center", `<p align=" center">x</p>`, "p", ""},
 	}
@@ -110,7 +110,7 @@ func TestRender_Sanitize_Align(t *testing.T) {
 
 	// ケース 38 の「他の属性は残る」: img の src は落とさない（align だけを落とす）。
 	t.Run("38 img の他の属性は残る", func(t *testing.T) {
-		html := render(t, `<img src="a.png" alt="a" align="top">`)
+		html := render(t, `<img src="a.png" alt="a" align="justify">`)
 		img := onlyImg(t, html)
 		if _, ok := img.Attr("src"); !ok {
 			t.Errorf("img の src が落ちた（落とすのは align だけ）\n出力: %s", html)
@@ -248,20 +248,23 @@ func TestRender_RawHTMLImage(t *testing.T) {
 		}
 	})
 
-	// ケース 17: BUG-033 の制限。ドライブ文字で始まる絶対パスと空白を含む相対パスは、サニタイズが src を
-	// 落とすため書き換えられない（img は alt だけで残る）。
-	for _, tt := range []struct{ src, alt string }{{"C:/img/a.png", "a"}, {"my image.png", "b"}} {
-		t.Run("17 src が落ちる "+tt.src, func(t *testing.T) {
-			html := renderBase(t, `<img src="`+tt.src+`" alt="`+tt.alt+`">`, baseDir)
-			img := onlyImg(t, html)
-			if src, ok := img.Attr("src"); ok {
-				t.Errorf("src = %q が残っている（BUG-033 の制限。直すときはこのケースを改める）\n出力: %s", src, html)
-			}
-			if alt, _ := img.Attr("alt"); alt != tt.alt {
-				t.Errorf("alt = %q, want %q\n出力: %s", alt, tt.alt, html)
-			}
-		})
-	}
+	// ケース 17: BUG-033 の制限。ドライブ文字で始まる絶対パスは、サニタイズが src を落とすため書き換えられない
+	// （img は alt だけで残る）。**空白を含む相対パスは、4.160.0 からサニタイズの前に空白を %20 へ置き換えるため
+	// 書き換わる**（MD-072, IMP-116。BUG-087）。
+	t.Run("17 src が落ちる C:/img/a.png", func(t *testing.T) {
+		html := renderBase(t, `<img src="C:/img/a.png" alt="a">`, baseDir)
+		img := onlyImg(t, html)
+		if src, ok := img.Attr("src"); ok {
+			t.Errorf("src = %q が残っている（BUG-033 の制限。直すときはこのケースを改める）\n出力: %s", src, html)
+		}
+		if alt, _ := img.Attr("alt"); alt != "a" {
+			t.Errorf("alt = %q, want %q\n出力: %s", alt, "a", html)
+		}
+	})
+	t.Run("17 空白を含む相対パスは書き換わる", func(t *testing.T) {
+		html := renderBase(t, `<img src="my image.png" alt="b">`, baseDir)
+		wantLocal(t, html, onlyImg(t, html), "/docs/my image.png")
+	})
 	t.Run("17 百分率エンコードした空白は書き換わる", func(t *testing.T) {
 		html := renderBase(t, `<img src="my%20image.png">`, baseDir)
 		wantLocal(t, html, onlyImg(t, html), "/docs/my image.png")
@@ -280,38 +283,68 @@ func TestRender_RawHTMLImage(t *testing.T) {
 		}
 	})
 
-	// ケース 18: 中身を文字として読む要素（textarea / xmp）の中の画像の記法（4.108.0）。画像にはならず、
-	// 書き換えた URL ごと本文の文字として出る（v1.0.0 から同じ）。二重の書き換えを避ける手立てを、その
-	// 文字に残さない。**2 回の変換を比べる**のは、変換ごとに変わる値を手立ての形に頼らずに捕まえるため。
+	// ケース 18: textarea / xmp で囲んだ画像の記法（4.108.0。4.160.0 で期待を改めた）。**4.160.0 から、2 つのタグは
+	// tagfilter で文字になり（MD-072, IMP-111。BUG-084）、間の画像の記法は img 要素になる。** 書き換えは 1 回だけで、
+	// 二重の書き換えを避ける手立て（印）を出力のどこにも残さない。**2 回の変換を比べる**のは、変換ごとに変わる値を
+	// 手立ての形に頼らずに捕まえるため。
+	// **HTML ブロックの続きの行の `<textarea/x>` の形も**（4.161.0。名前の後ろが `/` と文字。レビューの指摘 K29・K30）。
+	// 4.160.0 では tagfilter が当たらず、間の画像の記法が書き換えた URL ごと文字のトークンになった。
+	for _, tag := range []string{"textarea", "xmp", "textarea/x"} {
+		t.Run("18 HTML ブロックの中 "+tag, func(t *testing.T) {
+			source := "<div>\n<" + tag + ">\n\n![](a.png)\n\n</" + tag + ">\n</div>\n"
+			html := renderBase(t, source, baseDir)
+			wantLocal(t, html, onlyImg(t, html), "/docs/a.png")
+			if again := renderBase(t, source, baseDir); again != html {
+				t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が出力に出る）\n1 回目: %s\n2 回目: %s", html, again)
+			}
+		})
+	}
 	for _, tag := range []string{"textarea", "xmp"} {
-		t.Run("18 文字として読む要素の中 "+tag, func(t *testing.T) {
+		t.Run("18 文字になるタグの間 "+tag, func(t *testing.T) {
 			source := "para <" + tag + ">![](a.png)</" + tag + "> end"
 			html := renderBase(t, source, baseDir)
 			els := scanElements(t, html)
-			if imgs := byTag(els, "img"); len(imgs) != 0 {
-				t.Fatalf("img が %d 個, want 0（%s の中身は文字として読む）\n出力: %s", len(imgs), tag, html)
+			if tags := byTag(els, tag); len(tags) != 0 {
+				t.Fatalf("%s の要素が %d 個, want 0（タグは文字として出す）\n出力: %s", tag, len(tags), html)
 			}
 			ps := byTag(els, "p")
 			if len(ps) != 1 {
 				t.Fatalf("p が %d 個, want 1\n出力: %s", len(ps), html)
 			}
-
-			const head, tail = `para <img src="`, `" alt=""> end`
-			text := ps[0].Text
-			if !strings.HasPrefix(text, head) || !strings.HasSuffix(text, tail) {
-				t.Fatalf("本文の文字 = %q, want %q…%q\n出力: %s", text, head, tail, html)
+			if want := "para <" + tag + "></" + tag + "> end"; ps[0].Text != want {
+				t.Errorf("本文の文字 = %q, want %q\n出力: %s", ps[0].Text, want, html)
 			}
-			url := strings.TrimSuffix(strings.TrimPrefix(text, head), tail)
-			if !strings.HasPrefix(url, localurl.Prefix) {
-				t.Fatalf("文字の src = %q, %q で始まらない\n出力: %s", url, localurl.Prefix, html)
-			}
-			if got := localPathOf(t, url); got != "/docs/a.png" {
-				t.Errorf("文字の src が指すパス = %q, want %q（ほかの文字を含まない）\n出力: %s", got, "/docs/a.png", html)
-			}
+			wantLocal(t, html, onlyImg(t, html), "/docs/a.png")
 
 			if again := renderBase(t, source, baseDir); again != html {
-				t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が本文に出る）\n1 回目: %s\n2 回目: %s", html, again)
+				t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が出力に出る）\n1 回目: %s\n2 回目: %s", html, again)
 			}
+		})
+	}
+
+	// ケース 18 の続き: 文字のトークンに入った印を外す枝を直に確かめる（4.161.0。レビューの指摘 K29）。**tagfilter と
+	// noscript の読み替えの後は、中身を文字として読む要素が出力に残らず、変換を通しては作れない**——守りとして残す枝が
+	// 働くことを、サニタイズの後の走査に文字のトークンを渡して見る。
+	t.Run("18 文字のトークンの中の印", func(t *testing.T) {
+		mark := imageMarkPrefix + "0123456789abcdef"
+		in := `<p>x /__local/C:/docs/a.png` + mark + ` y</p><textarea>/__local/C:/docs/b.png` + mark + `</textarea>`
+		got := string(sanitizeAfter([]byte(in), true, rawImages{on: true, baseDir: baseDir, mark: mark}))
+		if strings.Contains(got, mark) {
+			t.Errorf("印が残っている\n出力: %s", got)
+		}
+		if want := `<p>x /__local/C:/docs/a.png y</p><textarea>/__local/C:/docs/b.png</textarea>`; got != want {
+			t.Errorf("出力 = %q, want %q（印のほかは変えない）", got, want)
+		}
+	})
+
+	// ケース 21: 空白を含むパス（HTML ブロック）と、値の前後の空白（4.160.0。MD-072, IMP-116。BUG-087）。
+	for _, tt := range []struct{ source, want string }{
+		{"<img src=\"dir/a b.png\">\n", "/docs/dir/a b.png"},
+		{`para <img src=" a b.png "> end`, "/docs/a b.png"},
+	} {
+		t.Run("21 空白を含むパス "+tt.source, func(t *testing.T) {
+			html := renderBase(t, tt.source, baseDir)
+			wantLocal(t, html, onlyImg(t, html), tt.want)
 		})
 	}
 }

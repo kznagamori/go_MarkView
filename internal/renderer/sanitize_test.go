@@ -18,8 +18,8 @@ func TestRender_Sanitize_Removes(t *testing.T) {
 		notContains []string
 	}{
 		// UT-209 ケース 1: スクリプト
-		{"script 要素", "<script>alert(1)</script>", []string{"<script", "alert(1)"}},
-		{"インラインの script", "text <script>alert(1)</script> text", []string{"<script", "alert(1)"}},
+		{"script 要素", "<script>alert(1)</script>", []string{"<script"}}, // 4.160.0 から、タグごと文字として出る（BUG-084。ケース 61）
+		{"インラインの script", "text <script>alert(1)</script> text", []string{"<script"}},
 
 		// UT-209 ケース 2: イベントハンドラ属性
 		{"img の onerror", `<img src="x" onerror="alert(1)">`, []string{"onerror", "alert(1)"}},
@@ -33,16 +33,16 @@ func TestRender_Sanitize_Removes(t *testing.T) {
 		{"大文字混じりの JavaScript:", `<a href="JaVaScRiPt:alert(1)">x</a>`, []string{"avaScript:", "alert(1)"}},
 
 		// UT-209 ケース 6: 埋め込み
-		{"iframe", `<iframe src="https://example.com"></iframe>`, []string{"<iframe", "example.com"}},
+		{"iframe", `<iframe src="https://example.com"></iframe>`, []string{"<iframe"}},
 		{"object", `<object data="x.swf"></object>`, []string{"<object"}},
 		{"embed", `<embed src="x.swf">`, []string{"<embed"}},
 		{"form と input", `<form><input type="text" name="a"></form>`, []string{"<form", `type="text"`}},
-		{"style 要素", "<style>body{display:none}</style>", []string{"<style", "display:none"}},
+		{"style 要素", "<style>body{display:none}</style>", []string{"<style"}},
 		{"link と meta", `<link rel="stylesheet" href="x.css"><meta charset="utf-8">`, []string{"<link", "<meta"}},
 		{"base", `<base href="https://example.com/">`, []string{"<base"}},
 
 		// UT-209 ケース 7: インライン SVG
-		{"svg ごと除去する", "<svg><script>alert(1)</script></svg>", []string{"<svg", "alert(1)"}},
+		{"svg ごと除去する", "<svg><script>alert(1)</script></svg>", []string{"<svg", "<script"}},
 		{"svg の図形も残さない", `<svg><circle cx="1"/></svg>`, []string{"<svg", "<circle"}},
 		{"math 要素", "<math><mi>x</mi></math>", []string{"<math"}},
 
@@ -245,10 +245,11 @@ func TestRender_Sanitize_Input(t *testing.T) {
 		// UT-209 ケース 23: 自己終了タグ（開始タグだけを調べる走査を捕まえる）
 		{"ケース23_自己終了タグのdisabled", "<input disabled/>", 0},
 		{"ケース23_自己終了タグのdata-ref", `<input data-ref="0123456789abcdef:task:0"/>`, 0},
-		// UT-209 ケース 24: <input の数を数えて走査を省く実装を捕まえる。
-		// bluemonday は object を中身ごと捨てるため GFM のタスク 1 つが消え、
-		// 生 HTML の input 1 つと数が合う。
-		{"ケース24_objectの中のタスクと生HTMLのinput", "<object>\n\n- [ ] a\n\n</object>\n\n<input disabled>", 0},
+		// UT-209 ケース 24: <input の数を数えて走査を省く実装を捕まえる。生 HTML の <pre lang> の置き換え（IMP-115）が、
+		// 開きと閉じの間に Go が出した GFM のタスクを飲み込み（中の文字だけが残る）、生 HTML の input 1 つと数が合う。
+		// 4.160.0 までは <object> で飲み込ませていたが、**4.160.0 から object の中身を残す**（MD-072, IMP-116。BUG-084）
+		// ため数が合わなくなり、守りの役目を失っていた（4.161.0。レビューの指摘 K29）。
+		{"ケース24_preのlangが飲み込むタスクと生HTMLのinput", "a <pre lang=\"go\">\n\n- [ ] t\n\nb </pre>\n\n<input disabled>", 0},
 	}
 
 	for _, tt := range tests {

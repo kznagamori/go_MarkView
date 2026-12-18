@@ -73,6 +73,11 @@ Setext 形式のレベル 2
 
 2. [ ] 番号付きの 2 つ目のタスク
 
+段落で区切った後に `3.` から書いた番号付きリストは、3 から番号を振られます。
+
+3. 3 から始まる番号付きリスト
+4. その次の項目
+
 用語
 : 定義リストは CommonMark の範囲外のため、対応しません。
 
@@ -250,8 +255,15 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 - メールアドレス: <someone@example.com>
 - 相対リンク: [同じディレクトリの文書](./other.md)
 - アンカーリンク: [foo_bar-baz の節へ](#foo_bar-baz)
+- 生 HTML の目印へのリンク: [id で付けた目印へ](#showcase-id) / [name で付けた目印へ](#showcase-name)
+- 生 HTML のタグの直後の `www.`: <b>www.example.com</b>（GitHub ではリンクになりません）
+- 空白を含むパスへの生 HTML のリンク: <a href="other doc.md">空白を含むパス</a>
 
 [ref]: https://example.com "参照リンクの定義"
+
+<p id="showcase-id">生 HTML の <code>id</code> を付けた段落です。</p>
+
+<a name="showcase-name"></a>生 HTML の <code>name</code> を付けた目印の後ろの文です。
 
 ## 画像（MD-071）
 
@@ -335,7 +347,27 @@ GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文
 <figcaption>図の説明（figcaption）です。</figcaption>
 </figure>
 
-<script>alert('このスクリプトは除去されます')</script>
+文の中に書いた HTML の <title> 要素と <style> 要素は、GitHub と同じく、タグごと文字として出ます。
+
+<script>alert('このタグは文字として出ます')</script>
+
+<ol type="a">
+<li>アルファベットで振る番号</li>
+<li>2 つ目の項目</li>
+</ol>
+
+<table>
+<caption>表の題（GitHub はタグを落とし、文字を表の前に出します）</caption>
+<tr><td nowrap>折り返さない セル の 文字</td><td>右</td></tr>
+</table>
+
+<hr width="50%">
+
+<p dir="rtl">右から左に並ぶ段落</p>
+
+<p><img src="images/sample.png" width="32" align="middle"> 文字の中央に置いた画像</p>
+
+<pre lang="go">fmt.Println("生 HTML の pre lang")</pre>
 
 <div class="attacker-defined" style="color: red" onclick="alert(1)">
 許可されていないクラス・style 属性・イベントハンドラは除去されます。
@@ -348,6 +380,11 @@ flowchart TD
     A["開く"] --> B{"Markdown か"}
     B -->|Yes| C["変換して表示"]
     B -->|No| D["既定のアプリへ委譲"]
+```
+
+```mermaid
+flowchart LR
+    A["<u>下線</u> <code>code</code> <b>太字</b>"] --> B
 ```
 
 ```mermaid
