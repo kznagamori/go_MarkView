@@ -3,7 +3,6 @@ package main
 import (
 	"regexp"
 	"slices"
-	"strings"
 )
 
 // 本ファイルは、違い 1 つを「確かめるもの」か「受け入れた違い」に分ける（BR-055, MD-003, UT-831）。
@@ -57,13 +56,9 @@ type rule struct {
 var acceptedRules = []rule{
 	{"PlantUML の原文の色", func(d difference) bool { return isWordColor(d, inPlantUML) }},
 	{"コードの色", func(d difference) bool { return isWordColor(d, inCodeBlock) }},
-	{"生 HTML の画像のうち、ドライブ文字で始まるパスと空白を含むパスのもの", isUnsupportedImagePath},
 	{"読めない画像", isBrokenImage},
-	{"サニタイズで中身ごと消すタグの文字", isDroppedTagText},
 	{"Mermaid の図の操作のボタンと、描けなかった図の表示", func(d difference) bool { return d.bothAre(partDiagramError) }},
-	{"Front Matter の表にするもの・値の書き方", isFrontMatter},
-	{"www. で始まる裸の URL をタグで囲んだもの", isWrappedBareURL},
-	{"生 HTML の表の属性の一部", isTableAttribute},
+	{"Front Matter の値の書き方", isFrontMatter},
 }
 
 // omission は、比べない違い 1 つ。row は MD-003 の 2 つ目の表の行の名前。
@@ -81,10 +76,16 @@ type omission struct {
 var notCompared = []omission{
 	{row: "日本語の書体"}, // どちらも書体を指定しない。値は同じで、描く書体だけがブラウザで決まる
 	{row: "一部の数式", containers: []string{inMath}},
-	{row: "Mermaid のラベルに書いた HTML の扱い", containers: []string{inDiagram}},
-	{row: "Mermaid のシーケンス図の行の間隔", containers: []string{inDiagram}}, // 図の中身は比べない（4.147.0）
 	{row: "Mermaid の図の操作のボタンと、描けなかった図の表示", parts: []string{partDiagramButton}},
-	{row: "コードブロックの右上のコピーボタンの見た目", parts: []string{partCopyButton}},
+	// コピーボタンの要素は GitHub の部品（clipboard-copy）と対応しないため比べない。**置き方は、コードブロックと pre の大きさ
+	// として比べる**（GitHub view は 4.160.0 から GitHub と同じ置き方。BUG-090）。表の行は、押した後の吹き出しの違い
+	{row: "コードブロックのコピーボタンを押した後の Copied! の吹き出し", parts: []string{partCopyButton}},
+	// 計算後の値に差が出ないもの（4.160.0 に表へ記録した。GitHub だけが付ける dir="auto" と画像を包むリンクは、見た目に出ない）
+	{row: "<video>・<details name>"},
+	{row: "段落と見出しの dir=\"auto\""},
+	{row: "画像を押したとき"},
+	// 見本に入れられない書き方（GitHub は後ろの本文を消す。4.161.0 に表へ記録した）
+	{row: "生 HTML のブロックの中の <script/x> の形"},
 }
 
 // classify は、違いが受け入れたものなら MD-003 の 2 つ目の表の行の名前を返す。**空なら「確かめるもの」。**
@@ -121,48 +122,6 @@ func isBrokenImage(d difference) bool {
 	return d.bothAre(partBrokenImage) || d.kind == onlyMarkView && d.markview.is(partBrokenImage)
 }
 
-// unsupportedImagePath は、MarkView が生 HTML の画像で表示しないパス（MD-072 の制限）。
-var unsupportedImagePath = regexp.MustCompile(`^[A-Za-z]:[/\\]|\s`)
-
-func isUnsupportedImagePath(d difference) bool {
-	src, _ := d.attr("src")
-	return d.markview.is(partBrokenImage) && unsupportedImagePath.MatchString(src)
-}
-
-// droppedTags は、GitHub が文字として見せ、MarkView が中身ごと消すタグ（MD-072）。GFM が文字に直すタグのうち、
-// bluemonday が中身ごと捨てるものに限る（ほかのタグは、MarkView でも中身の文字が残る）。
-const droppedTags = `(?:script|style|iframe|noembed|noframes|title)`
-
-var (
-	droppedStart = regexp.MustCompile(`(?i)<` + droppedTags + `(?:[\s/>]|$)`)
-
-	// droppedSpan は始まりから終わりまで。文字の頭（element.Text）は途中で切れるため、終わりが無ければ末尾まで。
-	droppedSpan = regexp.MustCompile(`(?i)<` + droppedTags + `(?:$|[\s/>].*?(?:</` + droppedTags + `\s*>|$))`)
-)
-
-// isDroppedTagText は、GitHub が見せているタグの文字だけの違いかを返す。
-//
-// 本文の直下の文字としてまるごと余っているか、要素の中に挟まっていて、**タグを除いた残りの文字が MarkView と
-// 同じ**ものに限る。コードの中の `<script>` は、どちらの画面にも文字として出るはずなので受け入れない。
-func isDroppedTagText(d difference) bool {
-	switch d.kind {
-	case onlyGitHub:
-		at := droppedStart.FindStringIndex(d.github.Text)
-		return d.github.Tag == textTag && at != nil && at[0] == 0
-	case textDiffers:
-		gh, mv := d.github.Text, d.markview.Text
-		if slices.Contains([]string{"pre", "code", wordTag}, d.github.Tag) || !droppedStart.MatchString(gh) || droppedStart.MatchString(mv) {
-			return false
-		}
-		rest := strings.Join(strings.Fields(droppedSpan.ReplaceAllString(gh, "")), " ")
-		if rest == "" {
-			return mv == ""
-		}
-		return strings.HasPrefix(mv, rest)
-	}
-	return false
-}
-
 // Front Matter の値の書き方のうち、違いを受け入れるもの（MD-073 の「値の書き方」の表）。左が MarkView
 // （書かれたまま）、右が GitHub。
 var acceptedValues = []struct{ markview, github *regexp.Regexp }{
@@ -176,14 +135,12 @@ var acceptedValues = []struct{ markview, github *regexp.Regexp }{
 	},
 }
 
-// isFrontMatter は、Front Matter の表にするものの違いか、値の書き方の違いかを返す。
+// isFrontMatter は、Front Matter の値の書き方の違いかを返す。
 //
-// **表そのものは、GitHub の側に 1 つも無いときだけ受け入れる**（TOML と、別名を使った YAML）。両側に表が
-// あるのにセルや行が余っていれば、描き方の違いとして確かめる。
+// **表そのものの有無は受け入れない**（4.160.0。BUG-092）——GitHub view は、別名を使った YAML と TOML を GitHub と同じに
+// 出す。MarkView の側にだけ表があれば、確かめるもの（frontMatterOnly は今も対応付けが付ける）。
 func isFrontMatter(d difference) bool {
 	switch d.kind {
-	case onlyMarkView:
-		return d.frontMatterOnly
 	case textDiffers:
 		if !d.bothIn(inFrontMatter) || !d.github.isCell() {
 			return false
@@ -193,34 +150,6 @@ func isFrontMatter(d difference) bool {
 				return true
 			}
 		}
-	}
-	return false
-}
-
-// isWrappedBareURL は、タグで囲んだ `www.` で始まる裸の URL の、MarkView の側にだけあるリンクかを返す（MD-002）。
-//
-// タグで囲まない裸の URL は GitHub でもリンクになるため、MarkView の側にだけあれば確かめる。
-func isWrappedBareURL(d difference) bool {
-	return d.kind == onlyMarkView && d.markview.Tag == "a" && d.markview.in(inInlineHTML) &&
-		strings.HasPrefix(d.markview.Text, "www.")
-}
-
-// isTableAttribute は、MarkView が通さない表の属性が効いている違いかを返す（MD-072）。
-//
-// **属性が書かれていることに加えて、GitHub の値がその属性の決める値であることを見る。** 見ないと、属性を書いた
-// セルの、関係の無い崩れまで受け入れる。大きさの違いは受け入れない（どの属性のせいかを値から決められない）。
-func isTableAttribute(d difference) bool {
-	if d.kind != styleDiffers || !d.bothIn(inTable) || !d.github.isCell() {
-		return false
-	}
-	github := d.github.Style[d.prop]
-	switch d.prop {
-	case "white-space":
-		_, nowrap := d.attr("nowrap")
-		return nowrap && github == "nowrap"
-	case "padding-top", "padding-right", "padding-bottom", "padding-left":
-		padding, ok := d.attr("cellpadding")
-		return ok && github == padding+"px"
 	}
 	return false
 }

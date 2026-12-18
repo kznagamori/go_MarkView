@@ -94,7 +94,8 @@ function partOf(el) {
 
 // codeBox は、コードブロックの箱になる要素なら、その中の見えている pre を返す。
 function codeBox(el) {
-  if (gh ? el.matches("div.highlight, div.snippet-clipboard-content") : el.matches(".code-block")) {
+  // GitHub view の、別名を使った Front Matter の原文も、GitHub と同じくコードブロックの箱として集める（4.160.0。BUG-092）
+  if (gh ? el.matches("div.highlight, div.snippet-clipboard-content") : el.matches(".code-block, .front-matter[data-alias] > .front-matter-source")) {
     return [...el.querySelectorAll("pre")].find((pre) => !pre.closest("[hidden]") && pre.getClientRects().length > 0) || null;
   }
   return el.matches("pre") ? el : null;
@@ -105,6 +106,9 @@ function codeBox(el) {
 function transparent(el) {
   if (getComputedStyle(el).display === "contents") return true;
   if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption")) return true;
+  // GitHub view が文字として見せている自動リンク（refs.js の gfm-text。GitHub ではリンクにならない。4.160.0。BUG-089）は、
+  // 要素として数えず、中の文字を周りの文字と同じに集める
+  if (!gh && el.matches("a.gfm-text")) return true;
   return gh && el.matches('a[target="_blank"][rel~="noopener"]') && el.children.length === 1 && el.firstElementChild.matches("img") &&
     el.textContent.trim() === "";
 }

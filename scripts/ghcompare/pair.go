@@ -73,10 +73,14 @@ func pair(github, markview []element) ([]pairing, error) {
 }
 
 // compared は、比べないもの（決めた部品と、図と数式の中身）を除く。
+//
+// **Mermaid の図の中身は、どの場合も比べない**（4.160.0。BR-055）——GitHub は図を別のページ（iframe）で描き、中を読めない。
+// 4.159.0 までは MD-003 の表の行（ラベルの HTML・シーケンス図の行の間隔）に結び付けていたが、2 つの行を表から外したため、
+// 表の行と切り離した。
 func compared(elements []element) []*element {
 	var out []*element
 	for i := range elements {
-		if e := &elements[i]; !e.is(partHeadingAnchor) && !e.is(partFootnoteLabel) && !excluded(e) {
+		if e := &elements[i]; !e.is(partHeadingAnchor) && !e.is(partFootnoteLabel) && !e.in(inDiagram) && !excluded(e) {
 			out = append(out, e)
 		}
 	}
