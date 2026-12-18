@@ -26,6 +26,7 @@
 | `diagrams/bus.wavedrom` | 先頭に空行のある、波形の WaveDrom ファイル（E2E-432） |
 | `diagrams/blank.wavedrom` | 中身が空白だけの WaveDrom ファイル。`No diagrams found.` だけが出る（E2E-432） |
 | `images/alpha.png` | 右半分が透明な 240 x 120 の画像。画像ファイルとして開くと市松模様が見える（E2E-393） |
+| `images/space name.png` | `alpha.png` の写し。**名前に空白を含む**。生 HTML の画像とリンクで使う（E2E-236, E2E-264。BUG-087） |
 | `images/nosize.svg` | `width` / `height` を持たない SVG。本文の幅いっぱいに出る（E2E-236, E2E-393） |
 | `images/broken.png` | 拡張子は `.png` だが画像でないファイル。壊れた画像の表示になる（E2E-393） |
 | `outside/external.md` | ツリールート外への遷移先（FR-052, E2E-265） |
@@ -99,6 +100,10 @@ go run ./scripts/gentestdata -clean   # 消す
 
 本文です。ここまでで 6 段になります。
 
+<a id="e2e-id-mark"></a>ここは生 HTML の `<a id>` で付けた目印です（E2E-264。BUG-086）。
+
+<a name="e2e-name-mark"></a>ここは生 HTML の `<a name>` で付けた目印です（E2E-264。BUG-086）。
+
 ## 日本語の見出しへのリンク
 
 見出しアンカーは GitHub 互換の規則で作ります（MD-021）。
@@ -157,6 +162,13 @@ README でよく使う、生 HTML の `<img>` で書いた画像です。**相�
   <img src="./docs/img/badge.png" alt="生 HTML の画像（p の中）">
 </p>
 
+### 生 HTML の、空白を含むパスの画像
+
+名前に空白を含むファイルを、生 HTML の `<img>` で書いた画像です。GitHub と同じく、**画像として出る**はずです
+（E2E-236。BUG-087。v1.2.0-rc.5 までは出なかった）。
+
+<img src="images/space name.png" alt="空白を含むパスの画像">
+
 ## リンク
 
 ### 画像へのリンク
@@ -166,6 +178,15 @@ README でよく使う、生 HTML の `<img>` で書いた画像です。**相�
 
 - [図を MarkView で開く](./docs/img/sample.png)
 - [存在しない画像を開く](./docs/img/nosuch.png)
+
+### 空白を含むパスへのリンクと、生 HTML の目印へのリンク
+
+1 つ目は、名前に空白を含む画像への生 HTML のリンクです。押すと MarkView で画像ファイルとして開きます（E2E-264。BUG-087）。
+2 つ目と 3 つ目は、この文書の上のほうの、生 HTML の `<a id>` と `<a name>` の目印へ移ります（E2E-264。BUG-086）。
+
+- <a href="images/space name.png">空白を含むパスへのリンク</a>
+- [id で付けた目印へ](#e2e-id-mark)
+- [name で付けた目印へ](#e2e-name-mark)
 
 ### 図のファイルへのリンク
 
