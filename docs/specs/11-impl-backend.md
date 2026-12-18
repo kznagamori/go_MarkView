@@ -858,6 +858,7 @@ goldmark.New(
 
 - **ハイライト（IMP-114）は、数式（IMP-113）・Mermaid（IMP-115）・PlantUML（IMP-119）・WaveDrom（IMP-115。4.131.0）の拡張より後に登録する。** これらは先に専用のノードへ差し替わり、chroma に渡らない。先に登録すると、`mermaid` や `plantuml` のフェンスがハイライト済みのコードブロックとして出力される（v1.0.0 の `renderer.go` と同じ並び）。
 - **`html.WithUnsafe()` を有効にする。** 生 HTML を goldmark 段階で落とすと、`<details>` 等の許可要素（MD-072）まで失われるため。安全性の担保は後段のサニタイズ（IMP-116）に一元化する。この 2 つは必ず対で実装する。
+- **生 HTML（インラインの `RawHTML` と `HTMLBlock`）を書き出すときに、GFM の tagfilter を当てる**（MD-072。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）。`title`・`textarea`・`style`・`xmp`・`iframe`・`noembed`・`noframes`・`script`・`plaintext` の開きと閉じのタグの `<` を `&lt;` にする（`<` か `</` の直後に名前（大文字と小文字を区別しない）、その後ろが空白・`>`・`/`）。**cmark-gfm の `tagfilter` は `/>` のときだけ当てるが、`golang.org/x/net/html` のトークナイザは名前を `/` で切る**ため、`/` の後ろに文字が続く形（`<script/x>`）にも当てる（4.161.0。レビューの指摘。当てないと、HTML ブロックの続きの行で後ろの本文を飲み込み、`textarea` などでは Go の出力が鍵ごと文字で出た。MD-072）。**あわせて `noscript` のタグの名前を、許可しない別の名前に読み替える**——`golang.org/x/net/html` のトークナイザは `noscript` の中身も文字として読む（上の 9 つと同じ）ため、サニタイズがタグだけを落としても、中の HTML がタグの文字として見え、閉じが無いと後ろの本文がすべて文字になる。**読み替えるのは、トークナイザがタグとして読む所だけ**——属性の値・注釈（`<!--`…`-->`）・`<!` と `<?` と `</` の後ろが文字でないものから `>` までの中は読み替えない（区切りはトークナイザの `Next` / `readTag` / `readTagAttrVal` / `readComment` に合わせる。tagfilter で文字にするタグは文字として読む。4.161.0。属性の値の中で読み替えると、ツールチップや代替テキストに `<mv-noscript>` が出た）。**`HTMLBlock` は各行と閉じの行をつないだ全体に 1 回だけ当てる**（行をまたぐ属性の値。4.161.0）。`RawHTML` の描画器を差し替え（`htmlBlockRenderer` と同じ優先度 500）、`htmlBlockRenderer` も同じ関数を通す。**構文木は変えない**（`Locate`・`Visible`・行の目印は構文木で数える）。
 - **見出し ID は goldmark の `WithAutoHeadingID` を使わない。** GitHub 互換のスラッグ規則（MD-021）と生成結果が異なるため、独自の AST 変換で付与する（IMP-117）。上のコードブロックが `parser.WithASTTransformers` を渡しているのはこのためであり、`WithAutoHeadingID` を併用してはならない（後から付与される ID に上書きされる）。
 - **脚注の id には `extension.WithFootnoteIDPrefix("user-content-")` で接頭辞を付ける**（MD-050, AR-053）。goldmark はこの値を `id` 属性とリンクの `href`（`#user-content-fn:1`）の両方に付ける。フロントエンドは接頭辞付きのフラグメントもそのまま探せる（IMP-223）。
 - **脚注の戻りリンクは `extension.NewFootnote(extension.WithFootnoteBacklinkHTML("&#x21a9;"))` で指定する。** goldmark の既定は `&#x21a9;&#xfe0e;` で、異体字セレクタにより白黒の記号として描かれる。GitHub はセレクタを付けないため見た目が変わる（MD-050, MD-002）。
@@ -1009,6 +1010,14 @@ FR-060 / MD-080 を実装する。すべてのコードブロックを共通の�
   - **出力の HTML が変わるため、ゴールデン（UT-214）は差分を読んでから更新する**（UT-039）。差分の種類（行番号の目印・行を包むこと・Front Matter の器）は UT-214 に書いた（4.118.0）。
 - **器の `div.code-block` に行番号の目印 `data-line` を付ける**（値は中身の 1 行目。IMP-129）。図の器も同じ（IMP-119）。目印を付けるのは `refTransformer`（IMP-120）がノードに置いた属性を、ラッパが書く形とする（`data-ref` と同じ。`codeBlockWrapper` が書く属性の一覧に `data-line` を足す）。
 
+**生 HTML の `<pre lang="…">`**（MD-030。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)）: 本文の goldmark の出力（Front Matter の器を足す前）を、生 HTML があるときだけサニタイズの前に走査し、`lang` の付いた `pre`（値の前後の空白を除いて空でないもの）を、同じ言語のフェンス付きのコードブロックへ置き換える。
+
+1. 中の文字を集める——タグを落とし、文字参照を解き、開きのタグの直後の改行 1 つを落とす（HTML の読み方と同じ）。閉じの `</pre>` が無ければ置き換えない（入れ子の `pre` は数えて対を取る）
+2. 言語名を小文字にし、`^[a-z0-9_+#.-]+$` に合えばその名前を言語指定に、合わなければ言語指定の無い囲いにする。囲いは中の文字の最も長い `` ` `` の並びより 1 つ長く（3 以上）し、中の文字の末尾に改行が無ければ足す
+3. **本文と同じ goldmark で、同じ鍵（`refKey`）を渡して変換し直す**（`TextRefs` と行の目印は付けない）。色付け・図のブロック・数式・PlantUML の取り込み指令の検査・`Needs…` の旗がフェンス付きと同じになる
+4. 出力の目印 `<鍵>:<種類>:0`（種類は `code` / `mermaid` / `plantuml` / `wavedrom`）を `<鍵>:<種類>:h<n>` に書き換える。n は種類ごとに、文書の中で何番目の `<pre lang>` から作ったものか（0 起点）。**`h` の付いた目印は書き換え（FR-145）の対象にしない**——`walkRefs` の番号（IMP-120）とは別に数え、`document.ParseRef` は拒む（UT-108）。フロントエンドは描画・コピー・図のボタンにだけ使う（IMP-260）
+5. 置き換えた結果も、本文と一緒にサニタイズ（IMP-116）を通る（迂回経路を作らない。AR-031）
+
 ### IMP-116: サニタイズ **MUST**
 
 MD-072 を実装する。変換パイプラインの最後段に固定で置き、迂回経路を作らない（AR-031）。
@@ -1021,12 +1030,12 @@ func Policy() *bluemonday.Policy
 ポリシーの要点:
 
 - 許可要素は MD-072 の一覧をハードコードする。設定で緩められるようにしない。**4.74.0 で `strike` が加わった**（MD-072。手書きの取り消し線として読む。IMP-124）。
-- `img` には `src` / `alt` / `title` / `width` / `height` を許可する（`width` / `height` は数字だけ）。`a` には `href` / `title` を許可する。
+- `img` には `src` / `alt` / `width` / `height` を許可する（`width` / `height` は数字だけ）。`a` には `href` を許可する。**`title`・`dir`・`lang`・`id` は、許すすべての要素に許可する**（4.160.0。下の「表の外の属性」と `id` の項。MD-072）。
 - **URL の属性（`img` の `src` と `a` の `href`）は同じ規則で通す**: `http` / `https` / `mailto` の URL、相対パス（`#` アンカーと、内部アセットサーバのパス `/__local/` を含む）、`data:` の画像（下の `data:` の項。**`img` と `a` の両方で通す**）。`javascript:` / `vbscript:` などは除去する（MD-072）。**4.105.0 で実物に合わせた**——それまでは `img` の `src` を「`http`・`https`・`/__local/` のみ」、`a` の `href` に `data:` を含めない形で書いていた（方針 A）。`mailto` の `img` は表示されないだけで害は無い。
 - **生 HTML の `img` の `src` も、画像の記法と同じ規則（IMP-118）で `/__local/<パス>?v=<版>` へ書き換える**（4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。UT-210 のケース 12〜16）。相対パスと絶対パスを書き換え、`http` / `https` / `data:` はそのまま。**書き手が書いた `/__local/x.png` も絶対パスとして 1 回だけ書き換える**（`/__local/%2F__local%2Fx.png`。画像の記法の `![](/__local/x.png)` と同じ。「`/__local/` で始まれば飛ばす」とすると、書き手の値を Go が出した内部の URL として素通しする。UT-210 のケース 15）。**書き換えないと、WebView のページの URL を基準に解かれ、壊れた画像になる**（v1.0.0 から。`![](img/x.png)` は表示されるのに `<img src="img/x.png">` は表示されなかった）。
   - **どの画像も 1 回だけ書き換える。** 書き換えはサニタイズの後の走査（下の `id` と `input` と同じ 1 回の走査）で生 HTML の `img` に当てる。**この走査では、Go が書き換えた画像の記法の URL と、書き手が生 HTML に書いた URL を、形で見分けられない**——画像の記法の URL をもう一度書き換えると二重になる（UT-210 のケース 16。生 HTML と画像の記法を並べても同じ `?v=` になる）。**二重に書き換えない手立ては実装で選ぶ**（例: 画像の記法の書き換え（IMP-118 の `imageTransformer`）も同じ走査へ移し、すべての `img` を 1 か所で書き換える。**rc.3 の実装が選んだ手立ては IMP-118 に書いた**。4.111.0）。**ただし、画像の記法でいま表示できる画像を表示できなくしてはならない**——画像の記法の書き換えを単純にサニタイズの後へ移すと、下の制限の 2 つ（ドライブ文字で始まる絶対パス・空白を含むパス）が画像の記法でもサニタイズで先に落ちる。
-  - **制限**: 生 HTML の `img` で、**ドライブ文字で始まる絶対パス**（`C:/img/a.png`。`c:` のスキームと読まれ、許可したスキームに無い）と、**空白を含むパス**（bluemonday は空白を含む URL を通さない）は、**サニタイズが先に `src` を落とすため書き換えられず、表示しない**（4.105.0。BUG-033 の範囲の外として受け入れた。利用者の判断）。画像の記法（`![](C:/img/a.png)`・`![](<a b.png>)`）なら書き換えの後にサニタイズを通るため表示される。
-- `abbr` には `title` を許可する。これがないと許可要素として意味を持たない。
+  - **制限**: 生 HTML の `img` で、**ドライブ文字で始まる絶対パス**（`C:/img/a.png`。`c:` のスキームと読まれ、許可したスキームに無い）は、**サニタイズが先に `src` を落とすため書き換えられず、表示しない**（4.105.0。BUG-033 の範囲の外として受け入れた。利用者の判断。GitHub も表示しない）。画像の記法（`![](C:/img/a.png)`）なら書き換えの後にサニタイズを通るため表示される。**空白を含むパスは、4.160.0 からサニタイズの前の走査で空白を `%20` に置き換えるため、表示する**（下の `style` の走査の項。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)。4.159.0 までは、bluemonday が空白を含む URL を通さず、表示しなかった）。
+- `title` は許すすべての要素に許可する（4.160.0。それまでは `a`・`img`・`abbr` だけ。`abbr` は `title` がなければ許可要素として意味を持たない）。
 - `class` 属性は `a` / `p` / `div` / `span` / `pre` / `code` / `ol` / `li` / `sup` に許可する。**値は、次の語を空白で区切って並べたものだけを通す**（語の完全一致。接頭辞で許可しない）。**「など」で濁さず、自前で出力するものをすべて列挙する。** 任意のクラス名を通さない。
   - `code-block` / `mermaid-source` / `plantuml-source` / `wavedrom-source`（IMP-115, IMP-119。最後の 1 つは 4.131.0）
   - `markdown-alert` / `markdown-alert-title` / `markdown-alert-note` / `markdown-alert-tip` / `markdown-alert-important` / `markdown-alert-warning` / `markdown-alert-caution`（IMP-112）
@@ -1034,11 +1043,12 @@ func Policy() *bluemonday.Policy
   - `footnotes` / `footnote-ref` / `footnote-backref`（goldmark の脚注。MD-050）
   - `image-file`（画像ファイルの表示。IMP-128。4.75.0）
   - `line-mark`（生 HTML のブロックの前に置く行番号の目印。`span`。IMP-129。4.116.0）
-  - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）
+  - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）/ `front-matter-body`（TOML の原文を本文として描いたもの。`div`。IMP-125。4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）
   - chroma のクラス（`chroma` とトークンクラス。下記）。**行を包む `line` / `cl` も chroma のクラスとして通る**（`chroma.StandardTypes` の `Line` / `CodeLine`）。言語の無いコードブロックと図の原文を包むのにも同じ語を使う（IMP-115。4.116.0）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
-- **`id` は `h1`〜`h6` / `li` / `sup` / `div` に限って許可する**（見出しのアンカーと脚注の相互リンク。MD-072 と同じ一覧。4.105.0 で書き写した）。`<a name="x">` と `<span id="x">` は残らない。**許可する要素を増やすときは、MD-072 と本項を同時に直す。**
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****4.160.0 で、別名を使った YAML の印 `data-alias`（値は `1` だけ。IMP-125。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- **`id`（値は `^\S+$`）は許すすべての要素に、`name`（同じ形）は `a` に許可する**（4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)。4.159.0 までは `id` を `h1`〜`h6` / `li` / `sup` / `div` だけに許し、`<a name="x">` と `<span id="x">` は残らなかった）。どちらもサニタイズの後の走査で `user-content-` を付ける（下の `id` の項）。**許可する要素を変えるときは、MD-072 と本項を同時に直す。**
+- **許さない要素のうち、bluemonday が中身ごと飛ばす要素（v1.0.27 の `addDefaultSkipElementContent`）は、`frame`・`frameset`・`noscript`・`nostyle`・`object` について中身を残す**（`AllowElementsContent`。MD-072。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）。残りの 6 つ（`iframe`・`noembed`・`noframes`・`script`・`style`・`title`）は tagfilter（IMP-111）でタグにならず届かないが、飛ばす扱いを残す（万一届いても中身を出さない）。**4.159.0 までは 11 個とも中身ごと飛ばし、閉じのタグが無いと文書の終わりまで飛ばしていた。**
 - **`open` は `details` に限って許可する**（MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）。値は縛らない（HTML では書いてあれば開く。GitHub も見ない）。イベントの属性（`ontoggle` ほか）はどの要素にも許可していないので、`open` を許しても落ちる（UT-209 のケース 60）。
 - **表の属性**（MD-072 の表。4.131.0）。値はどれも正規表現で縛る。
 
@@ -1050,20 +1060,39 @@ func Policy() *bluemonday.Policy
   | `width` / `height` | `table` `th` `td` | `^[0-9]{1,4}%?$`（`img` の `width` / `height` は今どおり数字だけ） |
 
   **GFM の表には付かない**（Go が出すのは `align` だけ）ため、並べ替え（FR-130）とセルの編集（FR-142）の「1 つのセルは 1 行 1 列」の前提は崩れない。生 HTML の表は目印（IMP-120）を持たず、どちらの対象にもならない。
-- **`align` は値を `(?i)^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` と、`tr` / `thead` / `tbody` / `tfoot`（後の 4 つは 4.131.0）に許可する**（**大文字と小文字を区別しない**。`v1.2.0-rc.5` までは小文字だけで、`align="CENTER"` が落ちていた。MD-072）（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。**
+- **表の外の属性**（MD-072 の表。4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)）。値はどれも正規表現で縛る（`title` を除く）。`caption` は許可要素から外す（タグが落ち、中の文字はブラウザが表の前へ出す）。
+
+  | 属性 | 要素 | 正規表現 |
+  | --- | --- | --- |
+  | `start` | `ol` | `^-?[0-9]{1,9}$` |
+  | `value` | `li` | `^-?[0-9]{1,9}$` |
+  | `type` | `ol` | `^[1aAiI]$` |
+  | `type` | `ul` | `(?i)^(?:disc\|circle\|square)$` |
+  | `dir` | 許すすべての要素 | `(?i)^(?:ltr\|rtl\|auto)$` |
+  | `lang` | 許すすべての要素 | `^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$` |
+  | `title` | 許すすべての要素 | 縛らない |
+  | `hspace` | `img` | `^[0-9]{1,2}$` |
+  | `width` | `hr` | `^(?:[0-9]{1,3}\|(?:100\|[0-9]{1,2})%)$` |
+  | `clear` | `br` | `(?i)^(?:left\|right\|all\|both\|none)$` |
+  | `nowrap` | `th` `td` | 縛らない |
+  | `frame` | `table` | `(?i)^(?:void\|above\|below\|hsides\|lhs\|rhs\|vsides\|box\|border)$` |
+  | `rules` | `table` | `(?i)^(?:none\|groups\|rows\|cols\|all)$` |
+
+- **`align` は値を `(?i)^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` と、`tr` / `thead` / `tbody` / `tfoot`（後の 4 つは 4.131.0）に許可する**（**大文字と小文字を区別しない**。`v1.2.0-rc.5` までは小文字だけで、`align="CENTER"` が落ちていた。MD-072）（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。****4.160.0 で値を足した**（MD-072。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)）: `p`・`div`・`h1`〜`h6`・`th`・`td`・`tr`・`thead`・`tbody`・`tfoot` は `(?i)^(?:left|center|right|justify)$`、`img` は `(?i)^(?:left|center|right|top|middle|bottom|baseline|texttop|absmiddle|abscenter|absbottom)$`、`table` は今どおり 3 つ。
 - **`style` 属性は、`span` の `color` だけを、値が文字色の一覧（`TextColors`。FR-147）の Light の値であるときに限って通す**（MD-072。4.75.0）。値の大文字と小文字、コロンの後の空白の有無の違いは許す（bluemonday は `color:#D1242F` を `color: #D1242F` に整える。実現性検討の付録 A.3）。一覧に無い値・`color` 以外の指定・`span` 以外の要素の `style` は落とす。
   - **`color` 以外の指定を含む `style` は、`color` の指定も含めて落とす**（4.77.0。利用者の判断。MD-072）。**bluemonday は宣言ごとに絞り、許可した宣言だけを残す**（v1.0.27 の `sanitizeStyles`）ため、そのままでは `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの（IMP-123 と IMP-124 の「MarkView の形」）と食い違う——画面は赤いのに、`Default` を選んでも色が外れない。**生 HTML がある文書では、サニタイズの前に 1 回走査し、`style` が「一覧の色の `color` の宣言 1 つだけ」でない `span` の `style` を取り除く。** 末尾の `;` は許し、`!important` は含めない。**判定は IMP-123 と同じ関数で行う。**
   - **サニタイズの後の走査（下の `id` と `input` と同じ 1 回の走査）で、残った `style` を外し、`class` に `md-color-<名前>` を足す**（`md-color-red` など。既に `class` があれば語を足す）。色は CSS が与える——Light は一覧の Light の値、Dark は一覧の Dark の値で描く（FR-147, DSP-010, DSP-121）。**インラインの `style` のままでは、Dark で別の色に描けない**（CSS より `style` が勝つ）。
   - **`md-color-*` を `class` の許可リストに入れない。** 生 HTML で直接書いた `class="md-color-red"` は落ちる。色が付くのは許可した `style` を書いた `span` だけになり、**画面で色が付くものと、Go が色として読むもの（IMP-124）が一致する。** 入れると、書き手が色だけ付いて Go が色と読まない `span` を作れ、`Default` を選んでも色が外れない。
   - **生 HTML が無い文書では、この後処理も要らない**（`style` は生 HTML からしか来ない）。下の「走査を省いてよい」はそのまま成り立つ。
+- **サニタイズの前の同じ走査（上の `style` の走査）で、`img` の `src` と `a` の `href` の値の前後の空白を除き、中の半角の空白を `%20` に置き換える**（MD-072。4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）。bluemonday v1.0.27 は `RequireParseableURLs` の下で空白を含む URL を落とす。Go が出した URL（画像の記法とリンクの記法）は空白を含まないため、変わらない。**置き換えるのは空白だけで、スキームの検査はサニタイズが今どおり行う**（`java script:` も `javascript:` も落ちる。UT-209）。
 - タスクリスト（MD-022）のため `input` の `type="checkbox"` / `checked` / `disabled` を許可する。MD-072 の許可要素に `input` はないが、これがないとタスクリストが描画されない。**bluemonday では属性を許可した要素が許可要素になる**ため、要素の一覧には足さない。**`disabled` は編集モードでも出力し続ける。** 外すのはフロントエンドであり、目印（IMP-120）の鍵が合う要素に限る（IMP-261）。
-- **生 HTML の `id` 属性は、サニタイズの後に `user-content-` を前に付けた値へ書き換える**（MD-072, AR-053）。既に `user-content-` で始まる値には付けない。**書き換えは下の `input` の後処理と同じ 1 回の走査で行い**、`id` 属性を持つ**開始タグと自己終了タグ（`StartTagToken` / `SelfClosingTagToken`）**だけを組み立て直す（トークンの種類、つまり末尾の `/>` の有無は保つ）。それ以外のトークンは `Raw()` のバイト列をそのまま書く（**例外は、画像の書き換え（IMP-118）が二重の書き換えを避けるために出力へ足したものを取り除くことだけ**——文字のトークンにも残さない。UT-210 のケース 18。4.108.0）。**bluemonday は `<div id="x"/>` を自己終了タグのまま出力し、ブラウザはこれを開始タグとして扱う**（bluemonday v1.0.27 の `sanitize.go`）。開始タグだけを見ると、接頭辞の無い `id` が本文に残る。**見出しと脚注の id は、出力の時点で接頭辞が付いている**（IMP-117, IMP-111）ため、この走査では変わらない。**同じ走査で、`src` を持つ `img` の開始タグと自己終了タグも組み立て直す**（上の画像の書き換え。BUG-033。4.105.0）。
+- **生 HTML の `id` 属性と、`a` の `name` 属性は、サニタイズの後に `user-content-` を前に付けた値へ書き換える**（MD-072, AR-053。`name` は 4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)）。既に `user-content-` で始まる値には付けない。**書き換えは下の `input` の後処理と同じ 1 回の走査で行い**、`id` 属性を持つ**開始タグと自己終了タグ（`StartTagToken` / `SelfClosingTagToken`）**だけを組み立て直す（トークンの種類、つまり末尾の `/>` の有無は保つ）。それ以外のトークンは `Raw()` のバイト列をそのまま書く（**例外は、画像の書き換え（IMP-118）が二重の書き換えを避けるために出力へ足したものを取り除くことだけ**——文字のトークンにも残さない。UT-210 のケース 18。4.108.0。4.160.0 の tagfilter の後は、中身を文字として読む要素が出力に残らず、変換を通しては来ないが、守りとして残す。4.161.0）。**bluemonday は `<div id="x"/>` を自己終了タグのまま出力し、ブラウザはこれを開始タグとして扱う**（bluemonday v1.0.27 の `sanitize.go`）。開始タグだけを見ると、接頭辞の無い `id` が本文に残る。**見出しと脚注の id は、出力の時点で接頭辞が付いている**（IMP-117, IMP-111）ため、この走査では変わらない。**同じ走査で、`src` を持つ `img` の開始タグと自己終了タグも組み立て直す**（上の画像の書き換え。BUG-033。4.105.0）。
   - **文書に生 HTML が 1 つも無い（構文木に `HTMLBlock` / `RawHTML` が無い）なら、この走査を省いてよい**（NFR-011）。生 HTML が無ければ、出力の `id` と `input` はすべて自分で出したものである。**画像の記法の書き換えは変換の中（IMP-118）に残し、この走査へ移さない**（rc.3 で決めた。`![](C:/img/a.png)` が `c:` のスキームとして先に落ちる）ため、生 HTML が無い文書の画像はこの走査を要らない（4.105.0 の条件文を、4.117.0 で決まった形に直した）。
 - **`type="checkbox"` を持たない `input` を残さない。** bluemonday は、許可した属性が 1 つでも残れば要素を残す。**`<input disabled>` や `<input data-ref="…">` と書くと、`type` が落ちて文字の入力欄として本文に出る**（`type` の既定は `text`。bluemonday v1.0.27 で確認）。**属性指定だけでは例外を閉じ込められない。** サニタイズの後に `golang.org/x/net/html` のトークナイザで `input` の開始タグと自己終了タグ（`<input disabled/>`）を調べ、`type="checkbox"` を持たないものを取り除く。**それ以外のトークンは `Raw()` のバイト列をそのまま書き、出力を変えない**（ゴールデンテストに差分を出さない）。
-  - **生 HTML がある場合は、数を数えて走査を省いてはならない。** bluemonday は `object` / `noscript` / `style` / `title` などの**中身ごと捨てる**（bluemonday v1.0.27 の `policy.go` の `addDefaultSkipElementContent`）。`<object>` の中に Markdown の見出しを置くと Go が出した `id` が 1 つ消え、同じ数だけ生 HTML の `id="statusbar"` を足せば数が一致する。**`id` の数も `<input` の数も、書き手が合わせられる**（AR-053 の [BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md) の再発、`<input disabled>` が入力欄として残る）。
+  - **生 HTML がある場合は、数を数えて走査を省いてはならない。** **生 HTML の `<pre lang>` の置き換え（IMP-115）は、開きと閉じの間に Go が出したタスクと見出しを飲み込む**（中の文字だけが残る）。段落の中の `<pre lang="go">` と `</pre>` の間に Markdown の見出しを置くと Go が出した `id` が 1 つ消え、同じ数だけ生 HTML の `id="statusbar"` を足せば数が一致する（4.160.0 までは、bluemonday が `object` などを中身ごと捨てることで同じことができた。4.160.0 で中身を残すようにしたため、UT-209 のケース 24 と UT-219 のケース 12 の入力を 4.161.0 で替えた）。**`id` の数も `<input` の数も、書き手が合わせられる**（AR-053 の [BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md) の再発、`<input disabled>` が入力欄として残る）。
   - **組み立て直すタグの属性値は、HTML の属性値としてエスケープし直す。**
   - **「既に `user-content-` で始まる値には付けない」はこの走査に必須の規則である**——見出しと脚注の id は出力の時点で接頭辞が付いており、付け直すと二重になる。
-- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):[0-9]+|frontmatter)$`（`wavedrom` は 4.131.0）（`frontmatter` は 4.116.0。IMP-125）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
+- **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):h?[0-9]+|frontmatter)$`（`wavedrom` は 4.131.0）（`frontmatter` は 4.116.0。IMP-125）（**番号の前の `h` は、生 HTML の `<pre lang>` から作ったブロック。IMP-115。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)**）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを、**`data-plain` は `a` に限り `^[0-9a-f]{16}:www$` だけを**（4.160.0。IMP-120。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
 - **行番号の目印 `data-line`（IMP-129。4.116.0）は、`p` / `h1`〜`h6` / `li` / `hr` / `thead` / `tr` / `div` / `span` に限り、値が `^[0-9a-f]{16}:[1-9][0-9]*$` のものだけを通す。** 偽装を防ぐのは鍵であり、形を縛る理由は `data-ref` と同じである。
 - **`hidden` 属性は許可リストに足さない**（4.116.0）。Front Matter の表と原文を隠すのはフロントエンドであり（IMP-268）、Go の出力には付けない（IMP-125）。許すと、書き手が生 HTML で本文の一部を隠せるようになる（検索に当たるのに見えない文字を作れる）。
 - 脚注の `role`（`doc-*`）を許可する。
@@ -1120,7 +1149,7 @@ func rewriteImageURL(src, baseDir string) string
 
 - **対象は画像の記法（`![](…)`。構文木の `ast.Image`）と生 HTML の `img`（`<img src="…">`。`<p align="center">` などの中も）の両方で、同じ規則（この関数）で書き換える**（4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。UT-210 のケース 12〜16）。生 HTML の `img` は、サニタイズの後の走査（IMP-116。`id` の接頭辞・`input`・`style` の後処理と同じ 1 回の走査）で書き換える。
   - **どの画像も 1 回だけ書き換える。** 書き手が生 HTML に書いた `/__local/x.png` は、画像の記法の `![](/__local/x.png)` と同じく絶対パスとして書き換える（`/__local/%2F__local%2Fx.png`。UT-210 のケース 15）。**Go が書き換えた画像の記法の URL（`/__local/…?v=`）を、もう一度書き換えない**（UT-210 のケース 16）。サニタイズの後の走査では両者を形で見分けられないため、**二重に書き換えない手立ては実装で選ぶ**（例: 画像の記法の書き換えも `imageTransformer` から同じ走査へ移し、1 か所で行う。IMP-116）。**rc.3 の実装が選んだ手立て**（4.111.0 で書いた）: 画像の記法の書き換えは `imageTransformer`（サニタイズの前）のまま残し、**文書に生 HTML があるときだけ**、書き換えたローカルの URL（`/__local/` で始まるもの）の末尾に**変換ごとの乱数の印**（URL のフラグメント。`#mv-img-` と `crypto/rand.Text()`）を付ける。サニタイズの後の走査では、`img` の `src` が印で終われば印を外すだけにし、**印の無い `src` だけを書き手のものとして `rewriteImageURL` に通す**——書き手は印を知りようがない（生 HTML と GFM を変換ごとの乱数の鍵で見分ける IMP-120 と同じ考え方。属性の有無や形では見分けない）。生 HTML が無ければ印を付けず、走査も省く。`localurl.Encode` は `#` をエスケープするため、Go が作る画像の URL にほかのフラグメントは無い。図と画像のファイルの描画は書き換えない（生 HTML を持たない）。**手立てが出力に足すもの（印など）は、出力のどこにも残さない**（4.108.0）——`textarea` / `xmp` のように中身を文字として読む要素の中の画像の記法は `img` にならず、書き換えた URL ごと本文の文字として出る（v1.0.0 から同じ。画像にはならない）。その文字にも、変換ごとに変わる値を持ち込まない（UT-210 のケース 18。rc.3 の実装の独立したレビューで、画像の記法の URL に付けた変換ごとの乱数の印が本文に出ることを見つけた）。
-  - **生 HTML の `img` のうち、ドライブ文字で始まる絶対パス（`C:/img/a.png`）と空白を含むパスは、サニタイズが先に `src` を落とすため書き換えられず、表示しない**（制限。IMP-116。4.105.0。利用者の判断）。画像の記法では表示される。
+  - **生 HTML の `img` のうち、ドライブ文字で始まる絶対パス（`C:/img/a.png`）は、サニタイズが先に `src` を落とすため書き換えられず、表示しない**（制限。IMP-116。4.105.0。利用者の判断）。画像の記法では表示される。**空白を含むパスは、4.160.0 からサニタイズの前に空白を `%20` に置き換えて表示する**（IMP-116。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）。
   - v1.0.0 から 4.104.0 までは画像の記法だけを書き換えており、**生 HTML の相対パスの画像は、WebView のページの URL を基準に解かれて壊れた画像になっていた**（`v1.2.0-rc.2` の W1 で確かめた）。GitHub は生 HTML の画像も文書の場所から解く（MD-002, FR-022）。
 
 - 相対パスは `baseDir` を基準に `filepath.Join` して絶対化する。先頭が `/` のパスは、OS を問わず絶対パスとして扱う（Markdown の URL は POSIX 形式で書かれるが、Windows の `filepath.IsAbs` はドライブレターを要求するため）。
@@ -1190,10 +1219,12 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / **FR-029** / MD-0
 | `Table`（GFM の表） | `table` の `data-ref` | `<鍵>:table:<t>`。t は文書の中で何番目の GFM の表か |
 | `TableCell`（**ソース上に存在するセル**） | `th` / `td` の `data-ref` | `<鍵>:cell:<t>:<r>:<c>`。r は 0 が見出し行、c は列 |
 | `Link` / `AutoLink` | `a` の `data-link` | `<鍵>:<書かれたとおりのリンク先>` |
+| `AutoLink` のうち、ラベルが `www.` で始まり、**直前の兄弟が生 HTML（`RawHTML`）のもの**（4.160.0。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)） | `a` の `data-plain`（`data-link` に加えて） | `<鍵>:www`。**`GitHub view` の間だけ、フロントエンドが文字として見せる**（MD-070, IMP-269）。GFM の仕様では `www.` の自動リンクは行の頭・空白・`*`・`_`・`~`・`(` の後ろでだけ始まり、タグの `>` の後ろは含まれない。goldmark は生 HTML の後ろを行の頭と同じに扱ってリンクにする |
 | Mermaid のブロック（IMP-115） | `div.code-block` の `data-ref` | `<鍵>:mermaid:<n>`。n は文書の中で何番目の Mermaid ブロックか。**Mermaid ファイルでは `mermaid:0`**（IMP-127） |
 | PlantUML のブロック（IMP-119。検査で拒んだものを含む） | `div.code-block` の `data-ref` | `<鍵>:plantuml:<n>`。n は文書の中で何番目の PlantUML ブロックか。**PlantUML ファイルでは何番目の図か**（IMP-126） |
 | WaveDrom のブロック（IMP-115。4.131.0） | `div.code-block` の `data-ref` | `<鍵>:wavedrom:<n>`。n は文書の中で何番目の WaveDrom ブロックか。**WaveDrom ファイルでは `wavedrom:0`**（IMP-127） |
 | **フェンス付きのコードブロック**（図と数式を除く。IMP-115。4.75.0） | `div.code-block` の `data-ref` | `<鍵>:code:<n>`。n は文書の中で何番目のコードブロックか。前置きが行ごとに違うものには `data-locked="1"` も付ける（FR-145） |
+| **生 HTML の `<pre lang>` から作ったブロック**（IMP-115。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)） | `div.code-block` の `data-ref` | `<鍵>:<種類>:h<n>`（種類は `code` / `mermaid` / `plantuml` / `wavedrom`）。n は種類ごとに数え、上の行の番号と重ならない。**書き換えの対象にしない** |
 | **修飾できるブロック**（`Paragraph`・`Heading`・リストの項目の `TextBlock`。**`Options.TextRefs` が真のときだけ**。4.75.0） | `p` / `h1`〜`h6` / `li` の `data-ref` | `<鍵>:text:<n>`。n は文書の中で何番目の修飾できるブロックか（FR-146, FR-147） |
 | **Front Matter の器**（IMP-125。4.116.0） | `div.front-matter` の `data-ref` | `<鍵>:frontmatter`（文書に 1 つまで。番号を持たない）。**鍵の合う器だけをフロントエンドが切り替える**（生 HTML で装った器を切り替えの対象にしない。FR-029, IMP-260） |
 
@@ -1366,6 +1397,8 @@ func (r *Renderer) VisibleTexts(source []byte) (map[string]string, error)
 - `TextColors` は `renderer` に置く。サニタイズ（IMP-116）と書き込み（IMP-124）の両方が使い、`document` → `renderer` の向きでしか参照できない（IMP-012）。**フロントエンドの色の一覧（IMP-265 の `COLORS`）には同じ名前を同じ順で書き、値は CSS のトークン（DSP-010）にだけ書く**——名前と値は FR-147 の表が正である。**フロントエンドには値を書かない**（IMP-265。ファイルへ書く値は Go 側、画面の色は CSS が決める。4.105.0 で IMP-265 にそろえた。それまでは「フロントエンドにも同じ値を書く」と書いていた）。
 - 変換と同じく、パニックは `recover` してエラーとして返す（IMP-022）。
 
+- **tagfilter（IMP-111）で文字にしたインラインの生 HTML のタグは、見える文字として数える**（4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）。綴りの文字参照だけを解き（バックスラッシュのエスケープは解かない。生 HTML の中だから）、対を組むタグには入れない。**4.159.0 までは 0 文字とし、`<script>` の中身だけを数えていた**（UT-220 のケース 18）。属性の値の中に `<` を書いた形など、画面と数え方が食い違うものは、書き込みの前の確かめで拒まれて修飾できないだけで済む（FR-143）。
+
 ### IMP-125: Front Matter の表と原文 **MUST**
 
 FR-029 / MD-073 / UI-057 / AR-031 / AR-032 / NFR-030 を実装する（4.116.0。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の直しを含む）。配置は `internal/renderer/frontmatter.go`（区間・器・原文）・`frontmatteryaml.go`（YAML の表と値の書き直し。`yaml.v3`）・`frontmattertoml.go`（TOML の表とキーの行。go-toml/v2 の `unstable`）。
@@ -1457,6 +1490,11 @@ TOML（`frontmattertoml.go`）:
 - **`unstable` パッケージは互換を約束しない**（パッケージの名前と go-toml の文書のとおり）。**`go.mod` で版を固定し（`require` に版を書く。自動で上げない）、上げたら組み立てと単体テストで食い違いに気づくようにする**（AR-032, IMP-010）。**版は実装の初めに決める**（その時点の最新の安定版。`govulncheck` と `licenses/THIRD_PARTY.md` も確かめる。BR-040, NFR-034）。
 
 - **Front Matter の組み立て（表の組み立てと、原文の色付け）の中で起きたパニックは、そこで `recover` し、読めないとして器を出す**（Claude の案。原文の色付けで起きたら、色を付けない行の包み（IMP-115 と同じ形）で原文を出す。原文の色付けも含めることは 4.123.0 で明記した。P40 の独立したレビュー）。Front Matter が壊れているだけで、本文まで状態画面（`render-error`）にしない（FR-111）。
+
+**`GitHub view` のための 2 つ**（MD-073。4.160.0。利用者の判断。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。どちらも器の中に置き、**見せるかはフロントエンドが決める**（IMP-268, IMP-269。切り替えで文書を読み直さない）。
+
+- **別名を使った YAML**（読めた YAML の木に別名のノード（`*name`。`<<: *name` を含む）が 1 つでもある）: 器に `data-alias="1"` を付ける。**表を組めない（上限を超えて `data-error` が付く）ものにも付ける**（4.161.0。レビューの指摘。GitHub は最初の別名で拒むので、表を組めるかに関わらず別名のエラーになる。木は別名の先を広げずに読むので、上限を超える入力でも止まらない）。錨（`&name`）だけで別名が無いものには付けない（GitHub が拒むのは別名を読むとき）。エラーの文言は Go が書かない（IMP-290）
+- **TOML**: 区切りの行を含めた原文を、**GFM の拡張だけを入れた別の goldmark**（表・取り消し線・タスクリスト・自動リンク・絵文字。生 HTML は本文と同じ描画器で tagfilter を当てる。IMP-111）で描き、器の末尾に `div.front-matter-body` として置く。**見出しに `id` を付けず、目印（IMP-120）と行の目印（IMP-129）を付けず、図と数式のブロックを作らない**——アウトライン（`Headings`）にも入れない（文書を読み直さずに見せ方だけを替えるため。本文の見出しの `id` と重ならない）。読めない TOML でも描く（GitHub は TOML を読まない）。器ごと本文と一緒にサニタイズを通り、画像は生 HTML の画像と同じ規則で書き換える（IMP-118）
 
 ### IMP-126: PlantUML ファイルの変換 **MUST**
 

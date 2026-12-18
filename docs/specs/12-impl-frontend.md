@@ -56,6 +56,7 @@ frontend/
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
 │   ├── freshmeasure.js     Mermaid が描く間の測定を守り、描き終えた図が崩れていないかを確かめる（IMP-231。4.158.0）
+│   ├── ghlabels.js         GitHub view の Mermaid の図のラベルを、GitHub の図のページの許可リストで絞る（IMP-231。4.160.0）
 │   ├── status.js           ステータス領域
 │   ├── overlay.js          情報ダイアログ・エディタ選択ダイアログ・状態画面（#overlay の開閉と Tab、各 API）
 │   ├── about.js            情報ダイアログの中身（IMP-251）
@@ -114,6 +115,7 @@ frontend/
   - **`menukeys.js` は `util.js` だけを import する**。項目の実行と選択範囲の当て直しは、`contextmenu.js` が渡す。
   - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
 - **`freshmeasure.js` は自前の他のモジュールを import しない**（4.158.0。IMP-231。描画スモーク（BR-054）が、数えた値（`stats`）を直接読む）。使うのは `lazy.js` だけとする。
+- **`ghlabels.js` も自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
   - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`readpos.js`（4.142.0）・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
@@ -561,6 +563,8 @@ export function attachCopyButtons(root) // root は #markdown
 - 成功時はボタンのアイコンを `icon-check` に差し替え、1.5 秒後に戻す（DSP-252）。
 - **Front Matter の原文（`.front-matter-source`。IMP-125, IMP-268）にはコピーボタンを付けない**（FR-060, UI-057。4.116.0）——文書の中のコードブロックではない。原文は `.code-block` ではないため、上の走査に入らない。**Front Matter の器に `.code-block` のクラスを足さない**（足すと、このボタンと、編集のボタン（IMP-264）と、図の描画の対象選び（IMP-230）が拾う）。文字は選んでコピーできる。
 
+**別名を使った YAML の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）の `data-alias` のあるものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
+
 ### IMP-222: スクロール連動 **MUST**
 
 FR-042 / AR-051 を実装する。
@@ -638,6 +642,8 @@ export function linkHref(anchor)  // 書かれたリンク先。HTML の <a> は
 - **移動先が折りたたみ（`<details>`。[MD-026](04-markdown.md)）の中にある場合は、祖先の `<details>` を開いてからスクロールする**（[FR-050](02-functional.md)）。閉じたままの要素は `scrollIntoView` の対象にならず、**大きさを返すのにスクロールは起きない**。**IMP-241 と同じ関数を使う**（`util.js` に置く）。**文書を開いた直後のアンカー復元（IMP-302 の `anchor` モード）も同じ経路を通す。**
 - `target="_blank"` を含むリンクも同じ経路で処理する。
 - **Go 側の結果（`LinkResultDTO`。IMP-305）で状態画面を出すのは、`Kind` が `error` で、`Error.Kind`（`ErrorDTO`。IMP-307）が状態画面の種別（`needs-confirm` / `too-large` / `render-error`。リンク先のファイルが大きい・変換に失敗した）のときだけとする**（4.105.0 で書き方を直した。それまでは `LinkResultDTO` の `Kind` が状態画面の種別のとき、と読める書き方だった。`LinkResultDTO.Kind` は `document` / `external` / `anchor` / `error` しか取らない）。 OS への委譲に失敗した `open-failed`（許可されていないスキーム・既定のアプリケーションが無い。IMP-315）は、ほかの種別と同じくステータス領域に出し、**本文を残す**（FR-050, FR-110）。**v1.0.0 は委譲の失敗が `render-error` に写され、状態画面が出て本文が消えていた**（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)）。
+
+**`findInDocument` は、`id` で見つからなければ `<a>` の `name` でも探す**（4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)。HTML の「示された部分」の決め方と同じ順）。候補ごとに、`id`（接頭辞を付けた値 → 候補そのもの）を探し、どちらも無ければ `a[name]` を同じ順で探す。生 HTML の `id` と `name` はサニタイズの後に `user-content-` を付けてある（IMP-116）。本文の中だけを探すことは変えない。
 
 ### IMP-224: アウトラインの構築 **MUST**
 
@@ -838,6 +844,8 @@ function isReduced(target)           // naturalSize(target).width > target.getBo
 - **文書の切り替え（`doc.sameDocument` が偽）と状態画面への移行では集合を空にする**（IMP-250 の `leaveDocument` が `clearMedia()` を呼ぶ。IMP-220 の手順 0a からも `leaveDocument` を通る）。
 - **テーマの切り替え（IMP-243）で図が描き直されたときも `onDiagramSettled` を通り、原寸表示を当て直す**（FR-121, DSP-370）。
 
+**生 HTML の `img` の `align` のうち、文字との縦の位置の値（`top`・`middle`・`bottom`・`baseline`・`texttop`・`absmiddle`・`abscenter`・`absbottom`・`center`）は、包む前の `img` の計算後の `vertical-align` を器へ写す**（4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。包むと `img` の縦の位置は器の中に閉じ、本文の行に効かない）。値の読み替えは描画エンジンの規則のまま使う（エンジンごとの既定を写すだけで、自前で表を持たない。写すのは `align` があるときだけ）。`hspace` の左右の余白は `img` に付いたまま器の幅に入る。
+
 ### IMP-229: 表の表示上の並べ替え **SHOULD**
 
 > [!NOTE]
@@ -975,14 +983,18 @@ mermaid.initialize({
 // GitHub の図を描くページの設定（2026-12-13 に確かめた）。値は DSP-024 の表と対で直す
 const GITHUB_DIAGRAM = {
   flowchart: { diagramPadding: 48 },
-  sequence: { diagramMarginY: 40 },
+  // 文字の太さは描く文字の太さ（400）と同じ。Mermaid が測った値の控えの鍵を既定の表示と分けるために書く（4.160.0）
+  sequence: { diagramMarginY: 40, messageFontWeight: "normal", noteFontWeight: "normal", actorFontWeight: "normal" },
   gantt: { useWidth: 1200 },
   pie: { useWidth: 1200 },
 };
 ```
 
-- **既定の表示と `GitHub view`（FR-072）で違うのは、上の `look` と `GITHUB_DIAGRAM` だけとする**（MD-080, DSP-024。4.131.0。4.147.0 で次の項目の書体を外した）。`theme`・`securityLevel`・`dompurifyConfig` は同じにする——**GitHub の `securityLevel` は `antiscript` だが、合わせない**（MD-081。利用者の判断）。設定は 1 つの関数（`mermaidConfig(theme, gitHubView)`）で組み立て、本文の描画・テーマの描き直し・`GitHub view` の切り替え・PNG 保存のための描き直しのすべてが使う。**`GitHub view` が効くのは Markdown の文書と Mermaid ファイルの両方**である（FR-072）。
-- **シーケンス図の行の間隔は GitHub に合わせない**（MD-003 の 2 つ目の表。4.147.0）。GitHub の図のページは 44px、MarkView は 58px である。4.131.0 では「`GitHub view` で描く間だけ `body` の書体を `Helvetica, Arial, sans-serif` にする」としていたが、**実装の時点（2026-12-16。W1）で確かめると、`body` の書体・大きさ・行の高さのどれを替えても 58px のまま変わらず、替えている間に画面の描画（フレーム）が出てちらついた**（`smoke.md` の 8 つの図で 14 フレーム、合わせて 262ms）。4.131.0 の決まり（「ちらつくなら、この 1 点は合わせずに MD-003 の表へ移す」）のとおり移した。違いの理由（GitHub の側の設定か版か）は確かめていない。
+- **既定の表示と `GitHub view`（FR-072）で違うのは、上の `look` と `GITHUB_DIAGRAM` と、次の 3 つだけとする**（MD-080, DSP-024。4.131.0。4.147.0 で次の項目の書体を外し、4.160.0 で 3 つを足した。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。`theme`・`securityLevel`・`dompurifyConfig` は同じにする——**GitHub の `securityLevel` は `antiscript` だが、合わせない**（MD-081。同梱の Mermaid では `strict` と同じ動きである）。
+  1. **ラベルのタグを GitHub の許可リストで絞る**（`js/ghlabels.js`）: 描いた SVG を本文（または Mermaid ファイル）へ入れた直後に、`foreignObject` の中の HTML の要素のうち、GitHub の図のページが描いた後に通す許可リスト（`a` `b` `blockquote` `br` `dd` `div` `dl` `dt` `em` `h1`〜`h6` `hr` `i` `li` `ul` `ol` `p` `pre` `span` `strike` `strong` `table` `tbody` `td` `tfoot` `th` `thead` `tr`）に無いものを外し、中身を残す（`img` は消える）。**要素を減らすだけで、属性を足さず、文字を変えない**。PNG 保存の描き直し（下の `renderMermaidImage`）も同じにする
+  2. **図の枠の最小の高さ**: 描いた図の器を最低 180px にし、図を左右の中央・上寄せにする（`github.css`。DSP-270）
+  3. **文字を測るときの書体**: Mermaid は `body` の直下に一時の SVG を足して文字の大きさを測り、書体を指定しないものは `body` の書体を引き継ぐ。`GitHub view` の間は、その SVG に GitHub の図のページの書体（`Helvetica, arial, freesans, clean, sans-serif`・12px）を当てる（`github.css`。`body:has(> #app[data-view="github"]) > svg`）。**測った値は文字・大きさ・太さ・書体の指定を鍵に控えられ、ページの書体は鍵に入らない**ため、`GITHUB_DIAGRAM.sequence` の 3 つの太さを `"normal"` にして鍵を分ける（描く文字の太さは 400 と同じ）。**4.147.0 で「書体を替えても効かない」としたのは、既定の表示で控えた値が使われていたためである**設定は 1 つの関数（`mermaidConfig(theme, gitHubView)`）で組み立て、本文の描画・テーマの描き直し・`GitHub view` の切り替え・PNG 保存のための描き直しのすべてが使う。**`GitHub view` が効くのは Markdown の文書と Mermaid ファイルの両方**である（FR-072）。
+- **シーケンス図の行の間隔は、4.160.0 から上の 3 で GitHub に合わせる**（[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)。2026-12-19 に W1 で、GitHub の 44px と同じになった。**既定の表示の 21 種類の図は、表示を切り替える順に関わらず同じ大きさで、`GitHub view` の図も順に関わらず同じだった**——控えの鍵を分けたため）。**以下は 4.147.0 の記録**: シーケンス図の行の間隔は GitHub に合わせない（MD-003 の 2 つ目の表。4.147.0）。GitHub の図のページは 44px、MarkView は 58px である。4.131.0 では「`GitHub view` で描く間だけ `body` の書体を `Helvetica, Arial, sans-serif` にする」としていたが、**実装の時点（2026-12-16。W1）で確かめると、`body` の書体・大きさ・行の高さのどれを替えても 58px のまま変わらず、替えている間に画面の描画（フレーム）が出てちらついた**（`smoke.md` の 8 つの図で 14 フレーム、合わせて 262ms）。4.131.0 の決まり（「ちらつくなら、この 1 点は合わせずに MD-003 の表へ移す」）のとおり移した。違いの理由（GitHub の側の設定か版か）は確かめていない。
 
 - **`dompurifyConfig: { SANITIZE_NAMED_PROPS: true }` を落とさない**（AR-053）。**Mermaid の図のラベルには書き手が HTML を書け**（`A["<span id='tooltip'>x</span>"]`）、`securityLevel: 'strict'` でもその `id` は SVG の中に残る。残ると画面の要素（`#tooltip`）や同梱資産の決め打ち（`#status`）を乗っ取る（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。この設定で DOMPurify が `id` / `name` を `user-content-` 付きへ書き換える（Mermaid 11.17.2 で実測）。**資産を更新したら、描画スモーク（BR-054）でこれが効いていることを確かめる。**
 - **`look` を省かない**（MD-080, DSP-270, [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)）。**Mermaid 12.0.0 から、図種別ごとの設定（`flowchart` / `sequence` / `class` / `state` / `er` ほか）の既定が `look: 'neo'` になり、全体の `look` を指定しないと `neo` で描かれる**（全体の既定は `classic` のまま。同梱の 12.0.0 で実測）。`neo` はノードに灰色（`rgba(185,185,185,1)`）の `drop-shadow` を付け、Dark では枠をグラデーションにする。**Dark の背景では光のにじみに見える。** **既定の表示は `classic` に固定し、`GitHub view` では GitHub に合わせる**（いまは `neo`。MD-080。4.131.0。利用者の判断。4.130.0 までは既定の表示を GitHub に合わせて変えるとしていた）。**GitHub が変わったら `GitHub view` の側だけを追従させ、描画スモークの期待値（`scripts/smoke` の `mermaidLook`。UT-816）と DSP-024 を一緒に変える。** PlantUML の `maxSvgSize`（IMP-233）と同じく、**同梱資産の更新だけで見た目が変わらないようにする**ための明示である。
@@ -2024,6 +2036,11 @@ export function ownFrontMatter(root)     // root の直下の、鍵の合う Fro
 - **編集モードを始めたら、Go 側が修飾の目印付きで描き直した `document:changed` が届く**（`trigger` が `reload`、`textRefs` が真。Markdown のときだけ。IMP-195）。それまでは `state.doc.textRefs` が偽であり、修飾の操作は使えない（IMP-265）。**終えたときは描き直さない**——残った目印は、編集モードでない間は使われない。
 - **状態画面（`showStateScreen`。IMP-250）を出すときも、`state.editable` と `state.editMode` を偽にして写す**（FR-140 の表。`leaveDocument()` が `leaveEditMode()` を呼ぶ）。
 
+**4.160.0 で足したもの**（[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）:
+
+- 図とコードブロックの目印の番号の前の `h`（生 HTML の `<pre lang>` から作ったブロック。IMP-115）を、`isOwnRef` は `code` / `mermaid` / `plantuml` / `wavedrom` の形として受ける（描画・コピー・図のボタン・`GitHub view` の原文は、フェンス付きと同じに働く）。**書き換え（FR-145）の入口は `isEditableRef(element, kind)`（`isOwnRef` が真で、番号が `h` で始まらない）を使う**——`codeedit.js` の編集のボタンと、`editmode.js` の図の中のリンクを止める判定。`h` のブロックには編集のボタンを出さない
+- `applyPlainLinks(root)`: 鍵の合う `data-plain`（`<鍵>:www`。IMP-120）を持つ `a` に `gfm-text` のクラスを付け、`GitHub view` の間は `tabindex="-1"` を付ける（切ったら外す）。**`gfm-text` はフロントエンドだけが付けるクラスで、生 HTML では書けない**（サニタイズの `class` の許可の語に無い。IMP-116）。本文の描画（IMP-220）と `GitHub view` の切り替え（IMP-269）で呼ぶ。`GitHub view` の間は、`gfm-text` の `a` を押しても何もせず（IMP-223）、右クリックのメニューはリンクとして扱わない（IMP-249）
+
 ### IMP-261: チェックボックスの切り替え **MUST**
 
 FR-141 / DSP-126 / DSP-321 を実装する。
@@ -2410,6 +2427,8 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 - アウトライン（IMP-224）には出ない（Go の見出しの一覧に入らない。FR-029）。
 - 多重起動: 自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
 
+**`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
+
 ### IMP-269: `GitHub view` の切り替え **MUST**
 
 FR-072 / UI-027 / MD-003 / DSP-024 を実装する（4.131.0）。配置は `js/githubview.js`。**本文を挿し直さず、Go も呼ばない**（AR-031。設定の保存だけ）。
@@ -2431,7 +2450,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | # | 処理 |
 | --- | --- |
 | 1 | 編集欄が開いていれば `deps.refuseIfEditing()` で拒んで戻る（FR-140） |
-| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`）にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形） |
+| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`）にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——`neo` と `classic` は図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
 | 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
@@ -2451,6 +2470,8 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 - **`renderDocument` からは呼ばない。** `GitHub view` の間に文書を描くときは、手順 8 の描画が PlantUML と WaveDrom を飛ばす（IMP-230）ため、原文の `pre` がそのまま見えている。
 
 **GitHub が変わったとき**（MD-002）は、`github.css`・`GITHUB_DIAGRAM`（IMP-231）・`genchroma` の `GitHub view` の組（IMP-114）のどれかを直す。違いを挙げる道具は BR-055。
+
+**4.160.0 で、切り替えで合わせるものに足した**: タグの直後の `www.` の自動リンクの見せ方（`refs.js` の `applyPlainLinks`。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）、Front Matter の別名と TOML の見せ方（`applyFrontMatter`。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。Mermaid の図は今どおり描き直す（ラベルのタグの絞り込みと、測るときの書体も変わる。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。コードブロックのコピーボタンの置き方は CSS だけで変わる（DSP-251。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)）。
 
 ## 12.8 ファイルツリーの操作（IMP-270 系）
 
@@ -2853,6 +2874,8 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 - **すべての利用者向け文言をこのファイルに集約する。** 他のモジュールに文字列リテラルを直接書かない。
 - ロケール判定・言語切り替えの仕組みを設けない（NFR-062）。
 - Go 側が返すエラーメッセージも英語だが、UI に出す最終的な文言はこのファイルの定義を用いる（IMP-315。例外は、`render-error` の状態画面の副テキストに出す変換エラーの内容（IMP-250）と、知らない種別のフォールバックだけである）。
+
+- **`fmGitHubAlias`**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）: `Error in user YAML: Alias parsing is not enabled.`——**GitHub が出す文言をそのまま写す**（`GitHub view` で GitHub と同じに見せるため。UI-024 の英語の決まりにも合う）。
 
 ## 12.10 アクセシビリティ（IMP-295 系）
 

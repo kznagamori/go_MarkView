@@ -467,6 +467,13 @@ flowchart TD
   38. **確認内容 37 の画像と、回り込んだ文字の間が、GitHub と同じく空いている**（文字が画像に触れていない。GitHub と並べて同じくらいの間であること。手順 5 の Dark と、手順 6 の既定の表示でも同じ。DSP-121。4.155.0。[BUG-078](../bugs/2026-12-17-bug-078-aligned-image-gap.md)）
   39. **手順 4 で、確認内容 37 の画像のすぐ下の、左に寄せた横長の画像（薄い赤の帯）の左右の端が、GitHub と同じく、どちらも本文の端にそろっている**（右の端に隙間が無い。すぐ上の段落や水平線の端と比べる）。文字は帯の下から始まる。手順 6 の既定の表示でも同じ（DSP-121。4.155.0。BUG-078）
   40. **手順 3 で、`はじめから開いている折りたたみ` が、GitHub と同じく、開いた状態で出ている**（三角を押していないのに中の文が見える。もう 1 つの `クリックで開く` は閉じている）。手順 6 の既定の表示でも同じ（MD-026。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）
+  41. **手順 4 で、生 HTML の節の `HTML の <title> 要素と <style> 要素` の文が、GitHub と同じくタグごと文字で出て、その後ろの見出しと段落も出ている**（MD-072。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）
+  42. **手順 2 で、段落で区切った後の `3.` で始まるリストが 3 から番号を振られ、生 HTML の `<ol type="a">` の項目が `a.` `b.` で振られる**（GitHub と同じ。MD-022。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)）
+  43. **手順 4 で、生 HTML の属性の見本（折り返さないセル・幅 50 % の水平線・右から左の段落・文字の中央に置いた画像）が GitHub と同じに見え、`<caption>` の文字が表の前に出る**（MD-072。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)）
+  44. **手順 4 で、`<pre lang="go">` の見本が、Go の色付きのコードブロック（コピーボタン付き）で出る**（GitHub と同じ。MD-030。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)）
+  45. **手順 4 で、`<b>` で囲んだ `www.example.com` が、`GitHub view` では文字（リンクの色と下線が無い）で出て、押しても何も起きない。手順 6 で切ると、リンクになる**（MD-070。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）
+  46. **手順 2〜4 で、コードブロックのコピーボタンが、GitHub と同じくコードの右の列にいつも出ていて、枠と地が無い。マウスを乗せると地だけが薄く付く。手順 6 で切ると、右上に重なった枠付きのボタンに戻る**（DSP-024, DSP-251。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)）
+  47. **手順 2〜5 で、Mermaid の図が GitHub と同じに見える**——シーケンス図のメッセージの間隔、ラベルに書いた `<u>` `<code>` などの体裁が付かないこと、小さな図の下の余白（図の枠が 180px 以上）。手順 6 で切ると、既定の表示の図に戻る（MD-080, DSP-270。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）
 
 > [!NOTE]
 > **画像はここで見ない。** `testdata/showcase.md` は読み込みに失敗するリモート画像を含むが、
@@ -610,6 +617,7 @@ flowchart TD
   9. 画像を書き換えずに `F5` を数回押す
   10. `Ctrl+O` で `testdata/e2e/README.md` を開き、画像の節の「大きさを持たない SVG」の画像（`testdata/e2e/images/nosize.svg`）を見る
   11. 続けて、画像の節の「生 HTML の画像」の小節の 3 つの画像を見る——生 HTML の `<img>` で、相対パスの `docs/img/sample.png`（`testdata/e2e/docs/img/sample.png`）、`./` 付きの `./docs/img/medium.png`（`testdata/e2e/docs/img/medium.png`）、`<p align="center">` の中の `./docs/img/badge.png`（`testdata/e2e/docs/img/badge.png`）を埋め込んである
+  12. `testdata/e2e/README.md` の画像の節の `生 HTML の、空白を含むパスの画像` を見る（4.160.0）
 - **確認内容**:
   1. ローカル画像が表示される
   2. 本文幅を超える画像が縮小されている
@@ -625,6 +633,7 @@ flowchart TD
   12. 手順 9 で、画像が一瞬消えたり壊れた画像の枠になったりしない（ファイルが変わっていない画像は取り直さない。FR-022）
   13. **手順 10 の SVG が、本文の幅いっぱいに、緑の地に白い `no size` の文字の横長（2 : 1）の画像として出る**（固有の大きさを持たない画像。FR-022, DSP-124。4.91.0）。**何も見えない（高さの無い隙間だけがある）なら NG**（[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）
   14. **手順 11 の 3 つが、どれも画像として出る**——`testdata/e2e/docs/img/sample.png` は本文の幅に縮小され、`testdata/e2e/docs/img/medium.png` と `testdata/e2e/docs/img/badge.png` も手順 1 の Markdown の画像と同じく表示される（生 HTML の画像の相対パスも、画像記法と同じく表示中の文書のディレクトリから解決する。FR-022, MD-072）。**どれかが壊れた画像の枠（破線の枠と代替テキスト）になったら NG**（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0）。**`<p align="center">` の中の `testdata/e2e/docs/img/badge.png` は本文の中央に寄る**（GitHub と同じ。生 HTML の `align` は `p`・`div`・`h1`〜`h6`・`img`・`table` に `left` / `center` / `right` を許す。MD-002, MD-072）。**左に寄ったままなら NG**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0）
+  15. **最後の手順で、空白を含むパスの画像が、画像として出る**（GitHub と同じ。MD-072。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)。4.159.0 までは出なかった）
 
 > [!IMPORTANT]
 > **確認内容 13 は v1.1.0 では NG になる**（ヘッドレスの Edge で、v1.1.0 のフロントエンドが同じ SVG を 0 × 0 で描くことを確かめた。BUG-029 の 7.1。配布物の実機では未確認）。**v1.1.0 の検証用データには SVG が 1 つも無く、どの手動テストも大きさを持たない画像を見ていなかった。**
@@ -1302,6 +1311,8 @@ flowchart TD
   6. `存在しない画像を開く` のリンクをクリックする
   7. `docs フォルダを開く` のリンクをクリックする。確かめたら、開いたファイルマネージャのウィンドウを閉じる
   8. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/abslink.md` で起動し直す（絶対パスで書いたリンクが 2 つと、大文字と小文字の違うリンクが 1 つある。E2E-012）。ファイルツリーを表示し、`絶対パスで開く` のリンクをクリックして、ツリーを見る。`Alt+←` で戻り、`無い絶対パスを開く` のリンクをクリックする。**W1 では、続けて `綴りの違うパスで開く` のリンクもクリックして、ツリーを見る**（4.144.0）
+  9. `testdata/e2e/README.md` の「リンク」の節の `空白を含むパスへのリンク` を押す。戻る（`Alt+←`）（4.160.0）
+  10. 同じ節の `id で付けた目印へ` と `name で付けた目印へ` を、それぞれ押す（4.160.0）
 - **確認内容**:
   1. 外部 URL が**既定のブラウザ**で開く。MarkView のウィンドウ内で遷移しない
   2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`）、ステータス領域の左が W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`（ツリールート `testdata/e2e` からの相対パス）になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
@@ -1315,6 +1326,8 @@ flowchart TD
   10. 手順 8 で `testdata/e2e/generated/edit/table.md` が開いたとき、ツリーでその行が強調されている（FR-050, DSP-330。4.141.0。BUG-074）
   11. 手順 8 の `無い絶対パスを開く` で、ステータス領域に `Link target not found:` と、書かれたとおりの絶対パス（W1 では `C:/` のようにドライブ文字から始まる）が出る（**ドライブ文字の前に `/` が付いていたら NG**。FR-050, FR-110。4.141.0。BUG-074）
   12. **手順 8 の `綴りの違うパスで開く` で、`testdata/e2e/generated/edit/table.md` が開き、ツリーでその行が強調される**（W1。FR-031, FR-050。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）。L1 では、この確認を「対象外」とし、備考に残す（大文字と小文字を区別するため、リンク先が無い）
+  13. **`空白を含むパスへのリンク` で、その画像が MarkView の画像ファイルとして開く**（FR-053。GitHub と同じくリンクになる。MD-072。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）
+  14. **`id で付けた目印へ` と `name で付けた目印へ` で、それぞれ生 HTML の `<a id>` と `<a name>` の所へ移る**（GitHub と同じ。MD-072, IMP-223。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)。4.159.0 までは移らなかった）
 
 > [!NOTE]
 > **手順 3 は L1 だけで行う。** W1 の委譲（`rundll32.exe`）は起動そのものが失敗しないため、この経路を作れない。W1 では確認内容 4 を「対象外」とし、備考に残す。
@@ -3327,6 +3340,7 @@ flowchart TD
   8. `Ctrl+O` で `testdata/e2e/diagrams/flow.mmd` を開き、Front Matter のボタンを 3 回押す。`Ctrl+O` で Front Matter の無い `testdata/e2e/README.md` を開き、ボタンを 3 回押す（表に戻る。4.120.0——1 回では原文のまま手順 9 へ進み、確認内容 9 が成り立たなかった）
   9. Front Matter を表にしたまま終了し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動し直す。原文にしてから非表示に戻す
   10. Front Matter を表にして、`Ctrl+O` で `testdata/e2e/frontmatter/alias.md`（別名 `&` / `*` を使った YAML）を開き、GitHub 上の検証する rc のタグの `testdata/e2e/frontmatter/alias.md` と見比べる。終わったら Front Matter を非表示に戻す
+  11. `GitHub view` を入れ、`testdata/e2e/frontmatter/alias.md` と `testdata/e2e/frontmatter/toml.md` を順に開き、GitHub 上の検証する rc のタグの同じ文書と見比べる。終わったら `GitHub view` を切る（4.160.0）
 - **確認内容**:
   1. **手順 1 で、Front Matter はどこにも出ず**（MD-073。`v1.2.0-rc.4` までと同じ）、**本文の最後の節の生 HTML の器（`偽の表` と `偽の原文`）は 2 つとも見えている**。件数は `1 / 1`（本文の段落だけ。非表示の Front Matter は探さない。FR-029）
   2. **手順 2 で、本文の先頭に、見出しやラベルの無い縦の表が出る。ボタンが押した見た目になり、ツールチップが `Front matter: Table / Front Matter: 表 (Ctrl+Shift+F)` になる**（UI-021, UI-024）。**切り替えで検索バーが閉じる**（FR-029, FR-080）。開き直した検索の件数は `1 / 2`（表の値も探す。FR-029）。**生 HTML の器の `偽の表` と `偽の原文` は見えたまま**（鍵の合わない器は切り替えない。NFR-030）
@@ -3340,6 +3354,8 @@ flowchart TD
   10. **W1 と L1 で、表と原文の見え方が同等である**（NFR-061）
   11. **手順 10 で、MarkView は `testdata/e2e/frontmatter/alias.md` の Front Matter を表にする**（`merged` の値が、`x` が `1`、`y` が `3` の横の表。MD-073。4.133.0）
   12. **手順 10 で、GitHub が表にせずエラーと原文を出すことは、受け入れた違いであり NG にしない**（MD-003, MD-073。利用者の判断。[BUG-055](../bugs/2026-12-13-bug-055-front-matter-alias-github.md)）。GitHub が表を出すようになっていたら、備考に書く（MD-003 の表を直す手掛かり。4.133.0）
+  13. **最後の手順で、`alias.md` は GitHub と同じく、赤い枠の `Error in user YAML: Alias parsing is not enabled.` と、区切りの `---` を含めた原文（コードブロックの見た目とコピーボタン）で出る**（MD-073。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）
+  14. **最後の手順で、`toml.md` は GitHub と同じく、区切りの `+++` を含めた原文が本文の段落として出る**（表にならない。MD-073。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` を切ると、どちらも手順 10 までと同じ見え方（表か非表示）に戻る
 
 ### E2E-414: Front Matter を読めないときと区切りの規則
 - **環境**: W1

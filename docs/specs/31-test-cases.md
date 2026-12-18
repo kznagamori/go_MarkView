@@ -174,6 +174,7 @@
 | 12 | `0123456789abcdef:foo:1`（知らない種類） | `ErrBadRef` |
 | 13 | `0123456789abcdef:frontmatter` / `…:frontmatter:0` | `ErrBadRef`（**Front Matter の器の目印は書き込みの対象ではない**——コードブロックの器と同じ `div` に付くが、書き換えない。FR-029, NFR-030。IMP-120。4.120.0） |
 | 14 | `0123456789abcdef:5`（行番号の目印 `data-line` の値の形） | `ErrBadRef`（行番号の目印は書き込みの目印ではない。IMP-129。4.120.0） |
+| 15 | `0123456789abcdef:code:h0` / `…:mermaid:h1` / `…:plantuml:h2` / `…:wavedrom:h0` | `ErrBadRef`（**生 HTML の `<pre lang>` から作ったブロックの目印は、書き込みの対象ではない**。IMP-115, IMP-120。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)） |
 
 ### UT-109: チェックボックスの書き換え
 対象: `document.PlanTask`　根拠: FR-141, MD-022 / IMP-106, IMP-121
@@ -835,12 +836,12 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
-| 1 | `<script>alert(1)</script>` | 出力に `<script` を含まない |
+| 1 | `<script>alert(1)</script>` | 出力に `<script` の要素が無い（**4.160.0 から、タグごと文字として出る**——`&lt;script>alert(1)&lt;/script>`。ケース 61。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)） |
 | 2 | `<img src=x onerror="alert(1)">` | `onerror` が除去される |
 | 3 | `<a href="javascript:alert(1)">x</a>` | `href` が除去されるか、リンクにならない |
 | 4 | `<details><summary>s</summary>b</details>` | **保持される**（MD-072 の許可要素） |
 | 5 | `<br>` / `<kbd>` / `<sub>` / `<sup>` | 保持される |
-| 6 | `<iframe src="...">` | 除去される |
+| 6 | `<iframe src="...">` | `iframe` の要素が無い（4.160.0 から、タグごと文字として出る。ケース 61） |
 | 7 | `<svg><script>…</script></svg>` | `svg` ごと除去される |
 | 8 | `<table>` を含む生 HTML | 保持される |
 | 9 | `<div class="attacker-defined">` | `class` が除去される（許可した語でない。IMP-116 は語の完全一致で、接頭辞で許可しない。4.105.0 で「許可接頭辞」から直した） |
@@ -858,7 +859,7 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 21 | `div` 要素の `data-ref="0123456789abcdef:mermaid:0"` / `data-ref="0123456789abcdef:plantuml:2"` | 残る（図のブロックの目印。IMP-116, IMP-120） |
 | 22 | `div` 要素の `data-ref="0123456789abcdef:task:0"` / `…:mermaid:x` / `…:mermaid:`、`input` 要素の `data-ref="0123456789abcdef:mermaid:0"`、`span` 要素の `data-ref="0123456789abcdef:plantuml:0"` | 属性が落ちる（**要素と種類の組み合わせを縛る**。`input` では `input` ごと残らない。ケース 14） |
 | 23 | 自己終了タグで書いた `<input disabled/>` / `<input data-ref="0123456789abcdef:task:0"/>` | **`input` ごと残らない**（bluemonday は自己終了タグのまま出す。**開始タグだけを調べる走査を捕まえる**。IMP-116） |
-| 24 | 生 HTML の `<object>` の中に `- [ ] a`（`<object>` の行・空行・`- [ ] a`・空行・`</object>` の行）を書き、その後に `<input disabled>` を書く | 出力に `input` が 1 つも残らない（**`<input` の数を数えて走査を省く実装を捕まえる**。bluemonday は `object` を中身ごと捨てるため、GFM のタスク 1 つが消え、生 HTML の `input` 1 つと数が合う。IMP-116） |
+| 24 | 段落の `a <pre lang="go">`・空行・`- [ ] t`・空行・段落の `b </pre>`・空行・`<input disabled>` | 出力に `input` が**無い**（**`<input` の数を数えて走査を省く実装を捕まえる**。`<pre lang>` の置き換え（IMP-115）が Go の出した GFM のタスクを飲み込み、生 HTML の `input` 1 つと数が合う。IMP-116。4.161.0 で入力を替えた——4.160.0 までは `<object>` で飲み込ませていたが、4.160.0 から `object` の中身を残すため数が合わなくなり、この実装を捕まえなくなっていた。レビューの指摘） |
 | 25 | `<span style="color: #d1242f">x</span>` | **`style` が無く**、`span` に `class="md-color-red"` がある（IMP-116 の後処理。Dark では CSS が別の色で描く。FR-147） |
 | 26 | `<span style="color:#D1242F">x</span>`（コロンの後の空白が無い・大文字） | 25 と同じく `md-color-red`（揺れを許す。MD-072） |
 | 27 | FR-147 の 7 色の Light の値（`#d1242f` … `#59636e`）をそれぞれ `span` の `color` に書く | それぞれ `md-color-red` … `md-color-gray`（7 つとも。名前は UT-221 の一覧） |
@@ -872,7 +873,7 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 35 | `<span style="color: #d1242f;">x</span>`（末尾の `;`） | `md-color-red`（**末尾の `;` は「`color` だけ」に含める**。IMP-116, IMP-123） |
 | 36 | `color: #d1242f !important` / `color: #d1242f; color: #0969da`（`color` が 2 つ） | `style` が落ち、`md-color-` のクラスも付かない（「一覧の色の `color` の宣言 1 つだけ」ではない） |
 | 37 | 生 HTML の `<p align="center">x</p>` / `<div align="right">x</div>` / `<h1 align="center">x</h1>` / `<img src="a.png" align="left">` / `<table align="center">`（1 行 1 セルの表） | どれも `align` が値のまま残る（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。MD-072, IMP-116。4.105.0） |
-| 38 | `<p align="middle">` / `<div align="justify">` / `<img src="a.png" align="top">` / `<p align="centre">` / `<p align=" center">`（一覧に無い値。前後に空白のある値も通さない） | `align` が落ちる（要素と他の属性は残る。値は `left` / `center` / `right` だけ） |
+| 38 | `<p align="middle">` / `<div align="up">` / `<img src="a.png" align="justify">` / `<p align="centre">` / `<p align=" center">`（一覧に無い値。前後に空白のある値も通さない） | `align` が落ちる（要素と他の属性は残る。**4.160.0 で、`div` の `justify` と `img` の `top` を通すことにしたため、例を替えた**——ケース 67。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)） |
 | 39 | `<span align="center">` / `<li align="right">`（許していない要素）と、GFM の表の桁揃え（`:---:` と `---:`）の `th` / `td` | `span` と `li` の `align` は落ちる。`th` / `td` の `align="center"` / `align="right"` は残る（v1.0.0 からの表の桁揃え。IMP-111） |
 | 40 | `data-line="0123456789abcdef:3"` を `p` / `h2` / `li` / `hr` / `thead` / `tr` / `div` / `span` に書く | どれも残る（行番号の目印。IMP-116, IMP-129。4.118.0） |
 | 41 | `data-line="0123456789abcdef:3"` を `td` / `a` / `img` / `table` / `pre` に書く。`p` の `data-line` の値が `0123456789abcdef:0` / `…:03` / `…:x` / `0123456789abcde:3`（鍵が 15 文字）/ `0123456789abcdef:3:4` | どれも `data-line` が落ちる（要素と値の形を縛る。行は 1 以上で、先頭に 0 を付けない。要素は残る） |
@@ -889,12 +890,34 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 52 | `align="center"` を `tr` / `thead` / `tbody` / `tfoot` に | 残る（`v1.2.0-rc.5` までは表のセルと `table` だけ。MD-072。4.133.0） |
 | 53 | `<table width="100%">` / `<td width="1">` / `<th height="9999%">` / `<td width="9999">` | どれも残る（**4 桁までの整数と、その後ろの `%`**。境界値。4.133.0） |
 | 54 | `<td width="10000">` / `"10000%"` / `"50px"` / `"-5"` / `"1.5"` / `"%"` / 空文字、`<tr width="50">` / `<p height="50">x</p>` 、`<img src="a.png" width="50%">` | `width` / `height` が落ちる（**`img` は、今までどおり数字だけを許す**。表の規則を `img` に広げない。IMP-116。4.133.0） |
-| 55 | `<td nowrap>` / `<table cellpadding="8" cellspacing="0" border="1">` / `<th scope="col" headers="h1">` / `<td bgcolor="red">` | どの属性も落ち、要素は残る（GitHub は一部を通すが、見た目への影響が小さいため通さない。MD-072, MD-003。4.133.0） |
+| 55 | `<table cellpadding="8" cellspacing="0" border="1">` / `<th scope="col" headers="h1">` / `<td bgcolor="red">` | どの属性も落ち、要素は残る（GitHub の実物で見た目が変わらないか、GitHub が落とす。MD-072。4.133.0。**`nowrap` は 4.160.0 から通す**——ケース 67。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)） |
 | 56 | `div` の `data-wavedrom="1"` と `data-ref="0123456789abcdef:wavedrom:0"`、`pre class="wavedrom-source"` / `span` の `data-ref="0123456789abcdef:wavedrom:0"`、`div` の `data-ref="0123456789abcdef:wavedrom:x"` | 残る / 落ちる（WaveDrom のブロックの目印。ケース 21・22 と同じ。FR-150, IMP-116。4.133.0） |
 | 57 | Markdown のリンク `[a](C:/docs/a.md)` / `[a](c:\docs\a.md)` / `[a][r]` と `[r]: C:/docs/a.md#x` | `href` が `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/C:/docs/a.md#x`。**`data-link` は書かれたとおり**で、先頭に `/` が付かない（IMP-120。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)） |
 | 58 | `[a](C:foo.md)` / `[a](javascript:alert(1))` / `[a](CC:/x.md)`、生 HTML の `<a href="C:/docs/a.md">a</a>` | どれも `href` が無い（**57 と両方向**。スキームの許可を広げた実装では落ちる。生 HTML は MD-072 の制限。4.141.0） |
 | 59 | `<details open>` / `<details OPEN>` / `<details open="open">` / `<details open="false">` / `<details open ontoggle="alert(1)">` | どれも `open` が残る（値は見ない。MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)） |
 | 60 | `open` の無い `<details>` / `<summary open>` / `<p open>` / `<div open>`、`<details open ontoggle="alert(1)">` / `<details ONTOGGLE=alert(1) open>` | 1 つ目に `open` を足さない。`summary`・`p`・`div` の `open` が落ちる。**`ontoggle` が落ちる**（**59 と両方向**。4.157.0） |
+| 61 | 段落の中の `A <script>alert(1)</script> B` / HTML ブロックの `<style>`・改行・`p {}`・改行・`</style>` / `<TITLE>t</TITLE>` / 9 つのタグ（`title` `textarea` `style` `xmp` `iframe` `noembed` `noframes` `script` `plaintext`）それぞれの開きと閉じ | **タグごと文字になる**（出力に `&lt;script>` などがあり、その要素は無い。中の文字も残る）。大文字も同じ（tagfilter。MD-072, IMP-111。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)） |
+| 62 | 段落の中の `HTML の <title> 要素と <style> 要素` の後ろに `## 次の節` と段落 / `<frame>` の後ろに見出しと段落 / 閉じの無い `<noscript>`・`<object>`・`<frameset>` の後ろに見出しと段落 | **後ろの見出しと段落が残る**（中身ごと消さない。4.159.0 までは文書の終わりまで消えた） |
+| 63 | `<object>x <b>y</b></object>` / `<noscript><b>y</b></noscript>` / `<frameset>z</frameset>` / `<nostyle>w</nostyle>` / `<noscript><img src="a.png" onerror="alert(1)"></noscript>` | タグが落ち、`x`・`b` の要素の `y`・`z`・`w` が残る。**中の要素もサニタイズされる**（`onerror` が落ちる。`noscript` の中が文字にならない） |
+| 64 | `<scripts>x</scripts>` / `<scriptx>` / `<script-a>` / `<titles>` / `<s>x</s>` | 文字にしない（**名前の後ろが空白・`>`・`/>` のときだけ**当てる。上の 3 つと両方向）。`<s>` は取り消し線のまま |
+| 65 | Markdown の段落で区切った後の `3. c` / 生 HTML の `<ol start="5">` / `<ol start="-2">` / `<li value="9">` / `<ol type="a">` / `<ol type="I">` / `<ul type="square">` / `<ul type="CIRCLE">` | どれも残る（`3.` は goldmark が出す `start="3"`。MD-022, MD-072。4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)） |
+| 66 | `<ol start="1.5">` / `"x"` / `"1234567890"`、`<ul start="3">`、`<ol type="b">` / `"disc"` / `"A "`、`<ul type="a">`、`<p type="a">`、`<p value="1">` | その属性が落ち、要素は残る（上と両方向） |
+| 67 | `dir="rtl"` / `"AUTO"` を `p` `span` `td` に、`lang="zh-Hant"`、`title="t"` を `p` `td` `span` に、`<img src="a.png" hspace="20">`、`<img src="a.png" align="middle">` / `"ABSMIDDLE"`、`<p align="justify">` / `<td align="Justify">`、`<hr width="50%">` / `"300"`、`<br clear="all">`、`<td nowrap>`、`<table frame="box" rules="none">` | どれも残る |
+| 68 | `dir="up"`、`lang="ja jp"` / `"<x>"`、`<img hspace="100">` / `"2px"`、`<img align="justify">`、`<table align="justify">`、`<hr width="101%">` / `"1000"`、`<br clear="top">`、`<table frame="x" rules="y">`、`<img vspace="20">`、`<hr size="5" noshade>`、`<dl compact>`、`<p hspace="2">` | その属性が落ち、要素は残る（上と両方向） |
+| 69 | `<table><caption>cap</caption><tr><td>a</td></tr></table>` | `caption` の要素が無く、`cap` の文字は残る（GitHub と同じ） |
+| 70 | `<a href="dir/a b.md">x</a>` / `<a href=" dir/a b.md ">` / `<a href="https://example.com/a b">` / `<a href="dir/a%20b.md">` | `href` が `dir/a%20b.md` / `dir/a%20b.md` / `https://example.com/a%20b` / `dir/a%20b.md`（**空白だけを `%20` に。二重にしない**。MD-072, IMP-116。4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)） |
+| 71 | `<a href="java script:alert(1)">x</a>` / `<a href=" javascript:alert(1)">x</a>` / `<a href="javascript:alert(1) x">x</a>` | `href` が無い（**空白を置き換えても、スキームの検査は今どおり**。上と両方向） |
+| 72 | `<a id="readme-top"></a>` / `<a name="nm">x</a>` / `<span id="s">x</span>` / `<p id="p">x</p>` / `<img src="a.png" id="i">` / `<td id="c">` | `id` と `name` が残る（接頭辞は UT-219。MD-072。4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)） |
+| 73 | `<span name="x">` / `<p name="x">` / `<a name="a b">` | `name` が落ちる（`a` だけ・空白を含む値は通さない。上と両方向） |
+| 74 | `div` の `data-ref="0123456789abcdef:code:h0"` / `…:mermaid:h12`、`div` の `data-alias="1"`、`a` の `data-plain="0123456789abcdef:www"`、`div` の `class="front-matter-body"` | 残る（IMP-115, IMP-120, IMP-125。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)） |
+| 75 | `div` の `data-ref="0123456789abcdef:code:h"` / `…:text:h0` / `…:code:hh0`、`div` の `data-alias="true"`、`span` の `data-alias="1"`、`a` の `data-plain="0123456789abcdef:http"`、`span` の `data-plain="0123456789abcdef:www"` | その属性が落ちる（上と両方向） |
+| 76 | 生 HTML の `<pre lang="go">fmt.Println(1)</pre>` / `<pre lang="GO">…` / `<pre lang="go"><code>x</code></pre>` / `<div>`・改行・`<pre lang="python">`…`</pre>`・改行・`</div>` | フェンス付きの ` ```go ` と同じ形の `div.code-block`（`data-lang="go"`・chroma の色付け）になり、`data-ref` が `<鍵>:code:h0`（MD-030, IMP-115。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)） |
+| 77 | `<pre lang="math">x^2</pre>` / `<pre lang="mermaid">graph TD; A-->B</pre>` / 取り込み指令を書いた `<pre lang="plantuml">` / `<pre lang="wavedrom">{signal: []}</pre>` | ` ```math ` と同じ `div.math-block`（`data-fence="1"`。`NeedsKaTeX`）/ Mermaid のブロック（`data-ref` が `…:mermaid:h0`。`NeedsMermaid`）/ 取り込み指令で拒んだ PlantUML のブロック（`data-puml-error`）/ WaveDrom のブロック |
+| 78 | `<pre lang="go"><b>x</b> &amp;&lt;</pre>` / `<pre lang="unknownlang">x</pre>` / `<pre lang="go linenums">x</pre>` / `<pre lang="">x</pre>` / `<pre>x</pre>` / 閉じの無い `<pre lang="go">x` / ` ```html ` のフェンスの中の `<pre lang="go">` | 中のタグを落として `x &<` を色付け / 色の無いコードブロック / 言語指定の無いコードブロック / 置き換えない / 置き換えない / 置き換えない / 置き換えない（文字のまま） |
+| 79 | ` ```go ` のフェンスのブロック 2 つの間に `<pre lang="go">` | フェンスのブロックの目印は `code:0` と `code:1` のまま（**`h` の番号は別に数え、`walkRefs` の番号を動かさない**。IMP-120） |
+| 80 | `<div>`・改行・`<script/x>`（9 つのタグと `noscript` それぞれ。小文字と、大文字で属性の付いた `<SCRIPT/x y="1">`）・空行・`## Next`・空行・`text` / 段落の中の `a <script/x> b` | 後ろの `h2`（`Next`）と段落（`text`）が残り、その要素が無く、**Go の出力（`<h2` と鍵）が文字で出ない**。9 つのタグは `<script/x>` の文字が出る（**名前の後ろの `/` で名前を切る**。トークナイザと同じ。GFM は `/>` のときだけ当て、GitHub は後ろを消す。MD-072, MD-003, IMP-111。4.161.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md) の直しのレビューの指摘）。段落の中は今までどおり文字 |
+| 81 | 段落の中の `<span title="Use <noscript> here">` / `<img src="https://example.com/a.png" alt='<noscript>x</noscript>'>`、HTML ブロックの `<div title="a`・改行・`<noscript> b">x</div>` / `<div title=<noscript>>x</div>` | `title` / `alt` の値が書かれたとおり（`Use <noscript> here`・`<noscript>x</noscript>`・`a`＋改行＋`<noscript> b`・`<noscript`。**属性の値の中は読み替えない**。行をまたぐ値は、ブロックをつないで 1 回だけ当てるから。IMP-111。4.161.0） |
+| 82 | 段落の `It's "<noscript>" z` / HTML ブロックの `<span title="a">x</span><noscript>y` / `<!-- <a title=" -->`・改行・`<noscript>y` / `<! <a title=" ><noscript>y` / `</span title="a>"><noscript>y`（どれも後ろに `## After`） | `h2`（`After`）が残り、`noscript` のタグの文字も `<h2` の文字も出ない（**本物の `noscript` のタグは今までどおり読み替える**。文の中の引用符・属性の値・注釈・`<!` から `>` まで・終了タグの属性の後ろ。**81 と両方向**——81 だけなら「読み替えない」実装が、82 だけなら 4.160.0 の「どこでも読み替える」実装が通る。注釈の 2 つは、注釈をタグと読み違える実装を捕まえる） |
 
 > [!IMPORTANT]
 > **ケース 37 と 38・39 も両方向である**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0）。37 だけなら「`align` をどの要素にも通す」実装が通り、値を絞らないと寄せ以外の指定まで通る。38・39 だけなら v1.0.0〜`v1.2.0-rc.2` の「`th` / `td` だけ」の実装が通り、**README でよく書かれる `<p align="center">` の中央寄せが効かない**（GitHub は寄せる）。39 の表の桁揃えを欠くと、`align` の許可を作り直したときに GFM の表の桁揃え（MD-024）が消えても気づかない。
@@ -912,6 +935,9 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 > **ケース 40・42・43 と 41・44・45 も両方向である**（4.118.0）。40・42・43 を欠くと、行番号の目印と Front Matter の器をサニタイズが落とす実装が通り、行番号も Front Matter も一切出ない。41・44 を欠くと、どの要素にもどの値でも `data-line` を通す実装が通る。**形を縛っても偽装は防げない**（鍵の照合は画面の `refs.js` の `lineOf` / `ownFrontMatter`。UT-815）。45 は、書き手が生 HTML で本文の一部を隠せないことを見る。**Front Matter の器もサニタイズを通るため、器の中の `hidden` も同じく落ちる**（UT-227 のケース 5。4.120.0）。
 >
 > **ケース 25〜27 と 28・29 も両方向である**（4.77.0）。28・29 だけなら「`style` をすべて落とす」実装が通り、**編集モードで付けた文字色が画面に出ない。** 25 だけなら「`style` を `span` にそのまま残す」実装も、色が付くので見落とす——**`style` が残ると CSS より勝ち、Dark でも Light の色で描かれる**（FR-147 の「Dark では対応する Dark の色で描く」が崩れる）。**29 を欠くと、Go が色と読まない（IMP-124）のに色が付いた `span` を書き手が作れ、`Default` を選んでも色が外れない。** **ケース 28 の 2 つ目と 36 も同じ穴である**（4.77.0 のレビューで、bluemonday が宣言ごとに絞ることから見つけた）。**色が付く形と Go が色と読む形（UT-220 のケース 16）を、同じ判定でそろえる。**
+
+> [!IMPORTANT]
+> **4.160.0 で足したケース 61〜79 も、通す側と落とす側を対にした**（[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)〜[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。通す側だけなら「何でも通す」実装が、落とす側だけなら 4.159.0 までの形が通る。tagfilter（61〜64）は、**名前の後ろの文字を見ない実装**（`<scripts>` も文字にする）と、**後ろの本文を消す実装**（4.159.0 まで）の両方を捕まえる。`<pre lang>`（76〜79）は、**フェンス付きのブロックの番号を動かす実装**（編集で別のブロックを書き換える）を 79 で捕まえる。**4.161.0 で足した 80〜82**（レビューの指摘）は、tagfilter の名前の区切り（80。GFM の判定のままの実装を捕まえる）と、`noscript` の読み替えの範囲（81・82。両方向）を見る。**区切りは x/net/html のトークナイザの読み方に合わせる**——ずれると、本物の `noscript` を見落として後ろの本文が文字になる（82）か、属性の値が変わる（81）。
 
 ### UT-210: 画像 URL の書き換え
 対象: `renderer`（画像 src の変換。生 HTML の `img` は `Render` のサニタイズの後の走査）　根拠: FR-022, AR-042, FR-014, FR-050, MD-070, MD-071, MD-072 / IMP-118, IMP-160, IMP-116
@@ -934,13 +960,14 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 14 | 生 HTML の `<img src="https://example.com/a.png">` / `<img src="data:image/png;base64,iVBORw0KGgo=">` | どちらも書き換えない（そのまま。MD-071, MD-072） |
 | 15 | 生 HTML の `<img src="/__local/x.png">`（書き手が内部の URL の形を書いたもの） | `src` が `/__local/%2F__local%2Fx.png`（`localurl.Decode` で `/__local/x.png` に戻る。**絶対パス `/__local/x.png` として 1 回だけ書き換える**——画像の記法の `![](/__local/x.png)` と同じ。書き手が書いた値を、Go が出した内部の URL として通さない） |
 | 16 | 8 と同じディレクトリで、生 HTML の `<img src="a.png">` と画像の記法の `![](a.png)` を並べた文書 | どちらの `src` も、末尾が `?v=3b9aca00-3` の同じ値（**版も同じ規則で付く。Go が書き換えた画像の記法の URL を、生 HTML の走査がもう一度書き換えない**） |
-| 17 | 生 HTML の `<img src="C:/img/a.png" alt="a">`（ドライブ文字で始まる絶対パス）/ `<img src="my image.png" alt="b">`（空白を含む相対パス）と、百分率エンコードした `<img src="my%20image.png">`、画像の記法の `![a](C:/img/a.png)` | 前の 2 つは `img` が `alt` だけで残り、**`src` が無い**（書き換えない。**BUG-033 の制限**）。3 つ目は書き換わり、`/docs/my image.png` を指す。画像の記法は `src` が `/__local/` で始まる（落ちない。指す先は OS で違い、Windows では `C:/img/a.png`） |
-| 18 | 段落の中の `<textarea>![](a.png)</textarea>` / `<xmp>![](a.png)</xmp>`（中身を文字として読む要素の中の画像の記法。4.108.0） | どちらも `img` 要素は無く（画像にはならない。v1.0.0 から同じ）、本文の文字に `<img src="…" alt="">` が出る。**その `src` の値は `/__local/` で始まり、`localurl.Decode` で `/docs/a.png` に戻る**（ほかの文字を含まない）。**同じ入力を 2 回変換して、出力が同じバイト列**（変換ごとに変わる値を本文に持ち込まない。IMP-118） |
+| 17 | 生 HTML の `<img src="C:/img/a.png" alt="a">`（ドライブ文字で始まる絶対パス）/ `<img src="my image.png" alt="b">`（空白を含む相対パス）と、百分率エンコードした `<img src="my%20image.png">`、画像の記法の `![a](C:/img/a.png)` | 1 つ目は `img` が `alt` だけで残る（**制限**。MD-072）。**2 つ目と 3 つ目は、どちらも `/docs/my image.png` を指す同じ `src`**（4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)。4.159.0 までは 2 つ目も `alt` だけだった）。画像の記法は表示される |
+| 18 | 段落の中の `<textarea>![](a.png)</textarea>` / `<xmp>![](a.png)</xmp>`（4.108.0。4.160.0 で期待を改めた） | どちらも `textarea` / `xmp` のタグが文字で出て（tagfilter。MD-072, IMP-111。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）、その間に `img` 要素が 1 つあり、`src` が `/__local/` で始まって `/docs/a.png` を指す。**二重の書き換えを避ける手立て（印）を、出力のどこにも残さない**。4.159.0 までは、中身を文字として読む要素の中にあって画像にならず、`<img src="…">` の文字が出ていた。**HTML ブロックの中の `<textarea>`・`<xmp>`・`<textarea/x>`（`<div>`・改行・タグ・空行・`![](a.png)`・空行・閉じ・`</div>`）も同じく `img` 要素が 1 つ**で、2 回の変換が同じ出力になる（4.161.0。`<textarea/x>` は 4.160.0 では tagfilter が当たらず、画像の記法が書き換えた URL ごと文字になっていた）。**サニタイズの後の走査（`sanitizeAfter`）に、印の付いた URL を含む文字のトークン（`p` と `textarea` の中）を直に渡すと、印だけが外れ、ほかは変わらない**（tagfilter の後は、中身を文字として読む要素が変換を通しては来ない。守りとして残す枝を直に見る。4.161.0。レビューの指摘） |
 | 19 | `ResolveRef` に `c:/docs/a.md` / `c:\docs\a.md`（**Windows だけ**） | どちらも `C:\docs\a.md`（ドライブ文字を大文字にそろえる。ほかの部分の大文字と小文字は変えない。4.141.0。BUG-074）。**相対パスの `b.md` を `c:\docs` を基準に解決すると、`c:\docs\b.md` のまま**（基準の綴りを変えない。4.142.0） |
 | 20 | `WrittenHref` に `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/docs/a.md` / `/C` / `C:/docs/a.md` / `./a.md` / 空文字 | 初めの 2 つだけ先頭の `/` が除かれ、ほかは変わらない（4.141.0。BUG-074） |
+| 21 | 生 HTML の `<img src="dir/a b.png">`（HTML ブロック）/ `<img src=" a b.png ">`（前後に空白） | `src` が `/__local/` で始まり、`/docs/dir/a b.png` / `/docs/a b.png` を指す（4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)） |
 
 > [!IMPORTANT]
-> **ケース 17 は、サニタイズの後に書き換えることの制限を固定する**（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0。利用者の判断）。bluemonday v1.0.27 は、`RequireParseableURLs` の下で**空白を含む URL（`data:` を除く）と、スキームとして読めるのに許可していない URL を落とす**——`C:/img/a.png` は `c:` のスキームと読まれる（`sanitize.go` の方針と、bluemonday の `validURL` のコードで確かめた）。落ちた `src` は走査の時点で無く、書き換えられない。**画像の記法の `![](C:/img/a.png)` はサニタイズの前に書き換えるため表示される**——ここは画像の記法と同じにならない。直すときはこのケースを改める。**画像の記法の書き換えをサニタイズの後の走査へ移す実装（IMP-118 が二重の書き換えを避ける手立ての例に挙げる形）は、このケースの 4 つ目で落ちる**——Windows の絶対パスで書いた画像の記法の画像まで壊れた画像になる。
+> **ケース 17 は、サニタイズの後に書き換えることの制限を固定する**（**空白は 4.160.0 からサニタイズの前に `%20` へ置き換えるため、制限はドライブ文字だけになった**。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0。利用者の判断）。bluemonday v1.0.27 は、`RequireParseableURLs` の下で**空白を含む URL（`data:` を除く）と、スキームとして読めるのに許可していない URL を落とす**——`C:/img/a.png` は `c:` のスキームと読まれる（`sanitize.go` の方針と、bluemonday の `validURL` のコードで確かめた）。落ちた `src` は走査の時点で無く、書き換えられない。**画像の記法の `![](C:/img/a.png)` はサニタイズの前に書き換えるため表示される**——ここは画像の記法と同じにならない。直すときはこのケースを改める。**画像の記法の書き換えをサニタイズの後の走査へ移す実装（IMP-118 が二重の書き換えを避ける手立ての例に挙げる形）は、このケースの 4 つ目で落ちる**——Windows の絶対パスで書いた画像の記法の画像まで壊れた画像になる。
 >
 > **ケース 12〜16 は [BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md) の形である**（4.105.0）。v1.0.0 から、書き換えは画像の記法（`ast.Image`）だけに当たり、**生 HTML の `<img>` の相対パスは書き換えられずに WebView の中の URL として解かれ、壊れた画像になっていた**（`v1.2.0-rc.2` の W1 で確かめた）。**ケース 15 と 16 は対で意味を持つ**——「`/__local/` で始まる `src` は書き換えない」と見分ける実装は、16 を通っても 15 で書き手の値を素通しし、「すべての `src` を書き換える」実装は 15 を通っても 16 で画像の記法の URL を二重に書き換える。**どの経路の画像も、同じ規則で 1 回だけ書き換わる**ことを見る。期待値は人が書く（UT-031）。
 >
@@ -1106,6 +1133,9 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 31 | 一番外に `tags: [a, b]` と `rows: {x: 1}` を持つ YAML の Front Matter の後ろに、GFM の表とタスク `- [ ] a` を置き、`Options.TextRefs` を真にする | Front Matter の器（`div.front-matter`）に `…:frontmatter`。**器の中（表と原文）に `table:` / `cell:` / `task:` / `text:` / `code:` の目印が無く**、本文の GFM の表が `table:0`、タスクが `task:0`（**Front Matter の表を番号に数えない**。並べ替えと編集の対象にしない。FR-029。IMP-120, IMP-125。4.118.0） |
 | 32 | 生 HTML の `<div class="front-matter">x</div>`（Front Matter の無い文書） | その `div` に `data-ref` が無い（Go が器に目印を付けるのは、前処理が見つけた Front Matter の器だけ） |
 | 33 | ` ```wavedrom `・` ```mermaid `・` ```WaveDrom `・` ```plantuml ` の順 | `div.code-block` に `…:wavedrom:0` / `…:mermaid:0` / `…:wavedrom:1` / `…:plantuml:0`（**WaveDrom もほかの図と別に数える**。言語指定の大文字と小文字は区別しない。FR-150。4.133.0） |
+| 34 | `<del>www.example.com</del>` / `<span style="color: #d1242f">www.example.com</span>` / `<b>www.example.com</b>`（生 HTML のタグの直後の `www.`） | その `a` に `data-plain="0123456789abcdef:www"`（`data-link` も今どおり。MD-070, IMP-120。4.160.0。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)） |
+| 35 | 行の頭・空白の後ろ・`~~www.example.com~~`・`(www.example.com)`・`*www.example.com*` の `www.`、`<b>https://example.com</b>`、`<https://example.com>`、`[t](https://example.com)`、`<b> www.example.com</b>`（タグの後ろに空白） | `data-plain` が無い（**GFM でもリンクになる形**。上と両方向） |
+| 36 | 鍵を空文字にして、上の 2 つ前のケース | `data-plain` が無い（鍵が空なら目印を付けない） |
 
 > [!IMPORTANT]
 > **ケース 31 は、Front Matter の表を GFM の表と同じ目印で数える誤りを捕まえる**（4.118.0）。数えると、本文の表の番号が 1 つずれ、並べ替えと書き換えが別の表に当たる（IMP-121 の `Locate` は Front Matter の表を知らない）。
@@ -1165,8 +1195,10 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 9 | `## user-content-foo`（見出しの文字が接頭辞で始まる） | `user-content-user-content-foo`（**見出しには必ず付ける**。「二重に付けない」は生 HTML だけ。IMP-117） |
 | 10 | 空の見出し（`#` だけ）が 2 つ / 記号だけの見出し（`# ???`） | **`id` 属性が無く**、`Heading.ID` が空（`user-content-` だけの id を出さない。IMP-117。MD-020 / MD-021 の「スラッグが空の見出しは ID を持たない」。記号だけの形は 4.105.0 で書き足した） |
 | 11 | 段落の中に書いた `<sup id="status">x</sup>`（行の中の生 HTML） | `user-content-status` |
-| 12 | 生 HTML の `<object>` の中に `# A`（`<object>` の行・空行・`# A`・空行・`</object>` の行）を書き、その後に `<div id="statusbar">x</div>` を書く | 出力に `id="statusbar"` が**無く**、`user-content-statusbar` がある（**`id` の数を数えて走査を省く実装を捕まえる**。bluemonday は `object` を中身ごと捨てるため、Go が出した見出しの `id` 1 つが消え、生 HTML の `id` 1 つと数が合う。IMP-116） |
+| 12 | 段落の `a <pre lang="go">`・空行・`# A`・空行・段落の `b </pre>`・空行・`<div id="statusbar">x</div>` | 出力に `id="statusbar"` が**無く**、`user-content-statusbar` がある。`user-content-a` も無い（**`id` の数を数えて走査を省く実装を捕まえる**。`<pre lang>` の置き換え（IMP-115）が Go の出した見出しの `id` 1 つを飲み込み、生 HTML の `id` 1 つと数が合う。IMP-116。4.161.0 で入力を替えた——4.160.0 までは `<object>` で飲み込ませていたが、4.160.0 から `object` の中身を残すため数が合わなくなっていた。UT-209 のケース 24 と同じ。レビューの指摘） |
 | 13 | 自己終了タグで書いた生 HTML の `<div id="status"/>` | `user-content-status`（**開始タグだけを組み立て直す実装を捕まえる**。bluemonday は自己終了タグのまま出し、ブラウザは開始タグとして扱う。IMP-116） |
+| 14 | `<a id="readme-top"></a>` / `<a name="nm">x</a>` / `<span id="s">x</span>` / `<img src="a.png" id="i">` | `id` が `user-content-readme-top` / `name` が `user-content-nm` / `user-content-s` / `user-content-i`（4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)） |
+| 15 | `<a name="user-content-x">x</a>` | `name` が `user-content-x`（**二重に付けない**） |
 
 > [!IMPORTANT]
 > **ケース 7 が要である。** 1〜6 は経路ごとの確認であり、**接頭辞を付け忘れた経路が 1 つ残っても 7 だけが落ちる。** 画面の要素を乗っ取る id は 1 つあれば足りる（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。
@@ -1199,7 +1231,7 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 15 | `` **a**~~b~~[c](u)`d` `` | `Inlines` に `strong`（`Text` が `[0, 1)`、`Open` が `[0, 2)`、`Close` が `[3, 5)`）/ `strike`（`Text` が `[1, 2)`、`Open` が `[5, 7)`、`Close` が `[8, 10)`）/ `link`（`Text` が `[2, 3)`、`Open` が `[10, 11)`、`Close` が `[12, 16)`）/ `code`（`Text` が `[3, 4)`、`Open` が `[16, 17)`、`Close` が `[18, 19)`。4.86.0 でリンクとコードの記号の区間を足した） |
 | 16 | `<del>x</del>` / `<s>x</s>` / `<strike>x</strike>` / `<span style="color: #d1242f">x</span>` / `<span style="color:#D1242F">x</span>` / `<span style="color: #123456">x</span>` | `Inlines` の `Kind` が `del` / `s` / `strike-tag` / `color`（`Color` が `red`）/ `color`（揺れを許す。`red`）/ `html`（**一覧に無い色は色として読まない**。IMP-116 が通すものと同じ）。あわせて `<span style="color: #d1242f;">x</span>`（末尾の `;`）は `color`（`red`）、`<span style="color: #d1242f; font-weight: bold">x</span>` と `<span style="color: #d1242f !important">x</span>` は `html`。`<span style="color: #d1242f; color: #0969da">x</span>`（`color` が 2 つ）も `html`（**UT-209 のケース 28・35・36 と同じ判定**。4.77.0。2 つの形は 4.78.0 で足した） |
 | 17 | `a<del>b`（閉じが無い）/ `a</del>b`（開きが無い）/ 段落をまたぐ `<del>a` と `b</del>` / `<del>a</s>b`（名前が違う。4.85.0） | `Inlines` に `del` も `s` も無い（**同じブロックの中で、同じ名前の開きと閉じがそろったものだけ**） |
-| 18 | `a <script>x</script> b`（行の中の生 HTML）/ 段落の中の `<input type="checkbox"> c` | `"a x b"` / `" c"`（**Go 側は中身を数え、生 HTML のタグは 0 文字とする**。後者は画面側がチェックボックスの後ろの空白を数えないため食い違う（IMP-266 の表は GFM のタスクと生 HTML を見分けない）。画面ではサニタイズで消えるため食い違い、修飾できないだけで済む。**サニタイズの結果を解き直して合わせない**。IMP-123） |
+| 18 | `a <script>x</script> b`（行の中の生 HTML）/ 段落の中の `<input type="checkbox"> c` | `"a <script>x</script> b"` / `" c"`（**4.160.0 から、tagfilter で文字にしたタグは見える文字に数える**——画面にもタグの文字が出る。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)。4.159.0 までは `"a x b"`。後者は画面側がチェックボックスの後ろの空白を数えないため食い違い、修飾できないだけで済む（IMP-266 の表は GFM のタスクと生 HTML を見分けない）） |
 | 19 | 本文から参照する脚注の定義の段落が、本文の段落より前に書いてある文書 | `text:0` が本文の段落（**目印と同じく、脚注の変換の後の木で数える**。IMP-120, BUG-027） |
 | 20 | 段落 1 つ・見出し 1 つ・表 1 つ（補われたセルを含む）の文書の `VisibleTexts` | 鍵を除いた目印（`text:0` / `text:1` / `cell:0:<行>:<列>`）ごとに、`Visible` と同じ文字列。**補われたセルの目印は無い** |
 | 21 | 存在しない `text:` の番号 | エラーを返す。panic しない |
@@ -1355,6 +1387,12 @@ WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が�
 | 9 | `+++`・`a = `・`+++`（読めない TOML） | `data-error="2"`（TOML の誤りの行に、開きの区切りの 1 行を足したもの。**行は `toml.Unmarshal` の誤り（`*toml.DecodeError`）から取る**。IMP-125。4.120.0）。`div.front-matter-table` が無い |
 | 10 | `---`・`---` / `---`・`# 注釈だけ`・`---` / `+++`・`+++` | `div.front-matter-table` も `data-error` も無い（**中身が無いときは表を出さない**。MD-073）。原文はあり、`span.line` が 2 / 3 / 2 つ |
 | 11 | 3 の出力 | 器の文字が、**表と原文の両方の**文字を含む（`title` と `t` が表のセルに、`title: t` が原文に）。**器が本文の構文木に入っていない**ことの確かめとして、`h1` の `id` と `Headings` が Front Matter の無い `# T` と同じ |
+| 12 | `---`・`base: &b {x: 1}`・`m: *b`・`---` / `---`・`a: &x 1`・`b: *x`・`---` / `---`・`base: &b {x: 1}`・`m: {<<: *b, y: 2}`・`---` | 器に `data-alias="1"`。表は今どおり出る（MD-073, IMP-125。4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)） |
+| 13 | `---`・`a: &x 1`・`---`（錨だけで別名が無い）/ `---`・`a: '*x'`・`---`（引用符の中の `*`）/ 3 の出力 / 4 の出力 | `data-alias` が無い（上と両方向） |
+| 14 | `+++`・`title = "t"`・`# 注 https://example.com`・`+++`・`# T`（TOML の注釈の行は本文では見出しになる） | 器の中に `div.front-matter-body` が 1 つあり、`+++` と `title = "t"` の段落・**`id` の無い** `h1`（`注 https://example.com`）・その中の `https://example.com` を指す**目印の無い** `a` を持つ（`url = "https://…"` の形は、引用符の後ろなので GFM でもリンクにならない）。`Headings` は本文の `T` だけ（**アウトラインに入れない**。IMP-269） |
+| 15 | 3 の出力（YAML）/ 9 の出力（読めない TOML） | YAML には `div.front-matter-body` が無い。**読めない TOML にはある**（GitHub は TOML を読まない） |
+| 16 | `+++`・`a = "<script>x</script><img src=x onerror=alert(1)>"`・`+++` | `front-matter-body` の中に `script` の要素も `onerror` も無い（**本文と同じくサニタイズを通り、tagfilter も当たる**） |
+| 17 | 別名を何重にも広げて表を組めない YAML（`a: &a [x, …]`（9 つ）から `f: &f [*e, …]`（9 つ）まで 6 行。UT-228 の上限で読めない） | 器に `data-error` と `data-alias="1"` の両方があり、表が無い（**GitHub は最初の別名で拒むので、表を組めるかに関わらず別名のエラーになる**。4.160.0 までは表を組めたときだけ付け、`GitHub view` で MarkView の文言になっていた。MD-073, IMP-125。4.161.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md) の直しのレビューの指摘） |
 
 > [!IMPORTANT]
 > **ケース 1・2 と 3 は両方向である。** 1・2 だけなら「器を出さない」実装が通り、3 だけなら鍵が無くても出す実装が通る（テストの変換に器が混ざり、目印の無い器を画面が照合できない）。**ケース 5 は、器がサニタイズを通ること（IMP-125。迂回経路を作らない。AR-031）と対である**——器をサニタイズの後に足し、表か原文に `hidden` を付けて出す実装は、ケース 5 で落ちる。**Go が `hidden` を付けても、サニタイズを通れば落ちる**（UT-209 のケース 45）ため、「Go が付けない」こと自体はここでは見えない（レビューで見る。4.120.0 で理屈を直した）。
@@ -2704,6 +2742,11 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 12 | **`GitHub view`**: `data-look` は `neo` だが、影の要素が 0 | 失敗（同梱資産の `neo` が影を付けなくなった。GitHub の見た目と違いうる。4.133.0） |
 | 13 | **`GitHub view`**: 1 つの図に `neo` と `classic` が混ざる / どの図も `data-look` を持たない | どちらも失敗（ケース 4・7 と同じ。4.133.0） |
 | 14 | **`GitHub view`**: `data-look` を持たない図が混ざり、持つ図はすべて `neo` で影がある | **合格**（**過検出の検査**。ケース 2 と同じ。4.133.0） |
+| 15 | **`GitHub view`**: 図のラベルの `foreignObject` の中の要素の名前が、GitHub の許可リストの中だけ / 既定の表示で `u` などが残っている | どちらも**合格**（4.160.0。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)。描画スモークの文書の図に `<u>` などのラベルを書いてある） |
+| 16 | **`GitHub view`**: ラベルに許可リストに無い要素（`u`・`code`・`img`）が残る | **失敗**（描いた後に絞る処理が働いていない） |
+| 17 | **`GitHub view`**: 描いた図の器の高さがどれも 180px 以上 / 1 つでも 180px 未満 | **合格** / **失敗**（DSP-270） |
+| 18 | **`GitHub view`**: Mermaid が文字を測った一時の SVG（`body` の直下）の書体が、`Helvetica` で始まる / 1 つも測っていない / 本文の書体で測った | **合格** / **失敗**（**同梱の Mermaid が測り方を変えた**——`body` の直下で測らない・書体を引き継がない。資産の更新（BR-043）で行の間隔の合わせ方が効かなくなったことを、ここで知る）/ **失敗** |
+| 19 | **既定の表示**: 測った一時の SVG の書体が `Helvetica` で始まる | **失敗**（`GitHub view` の書体が既定の表示に漏れた） |
 
 > [!IMPORTANT]
 > **ケース 3 は、当時の同梱資産の Mermaid 12.0.0 で実測した形である**（同梱資産は BR-043 で更新される。4.105.0 で「同梱の」から改めた。`lazy.js` から `look` を外すと、`flowchart` は `neo` で影の要素が 10 個、シーケンス図は 6 個）。**ケース 2 と 7 は対で意味を持つ**——2 だけなら「`data-look` が無ければ通す」実装が、属性の消えた処理系を黙って通す。
@@ -3146,10 +3189,10 @@ Mermaid・PlantUML・WaveDrom・KaTeX を描き終えた後の、`html` と `bod
 | 3 | コードブロックの中の単語の `color` の違い | 受け入れたもの（`コードの色`） |
 | 4 | **コードブロックの中の単語の `font-weight` の違い / コードブロックの地の `background-color` の違い** | **確かめるもの**（受け入れたのは色だけ。**「コードの中だから」で広く受け入れない**） |
 | 5 | PlantUML のブロックの原文の `color` の違い | 受け入れたもの（`PlantUML の原文の色`） |
-| 6 | 生 HTML の表の `td` の `white-space`（`nowrap` を書いたもの）の違い / 同じ `td` の `padding` の違い | 受け入れたもの（`生 HTML の表の属性の一部`）/ 確かめるもの |
+| 6 | 生 HTML の表の `td` の `white-space`（`nowrap` を書いたもの）の違い / 同じ `td` の `padding` の違い | **どちらも確かめるもの**（4.160.0 から `nowrap` を通すため、違いは退行である。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。4.159.0 までは前者を `生 HTML の表の属性の一部` で受け入れていた） |
 | 7 | MarkView の側にだけある要素（読めない画像の枠）/ GitHub の側にだけある要素（段落） | 受け入れたもの（`読めない画像`）/ 確かめるもの |
 | 8 | MD-003 の 2 つ目の表の行のうち、**要素の違いとして現れるもの**に当たる違いを 1 つずつ | どれも、その行の名前で受け入れたものになる |
-| 9 | 道具が持つ 2 つの一覧（受け入れる違い・**比べないもの**——日本語の書体のように計算後の値に差が出ないものと、比べる前に除く図と数式の中身・図の操作のボタン）の名前を合わせたもの | **MD-003 の 2 つ目の表の行の名前と、過不足なく一致する**（表の行の名前は、テストがリテラルで持つ。表に行を足したら、このケースと道具を同じ変更で直す。**見出しのアンカーは MD-003 の行ではないので、この 2 つの一覧に入れず、`pair` のケース 2 の「決めた部品」だけに持つ**。4.134.0） |
+| 9 | 道具が持つ 2 つの一覧（受け入れる違い・**比べないもの**——日本語の書体のように計算後の値に差が出ないものと、比べる前に除く数式の中身・図の操作のボタン・コピーボタン）の名前を合わせたもの（**4.160.0 で、図の中身を表の行と切り離した**——GitHub は図を別のページで描くため、どの場合も比べない。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)） | **MD-003 の 2 つ目の表の行の名前と、過不足なく一致する**（表の行の名前は、テストがリテラルで持つ。表に行を足したら、このケースと道具を同じ変更で直す。**見出しのアンカーは MD-003 の行ではないので、この 2 つの一覧に入れず、`pair` のケース 2 の「決めた部品」だけに持つ**。4.134.0） |
 
 `pair`（GitHub の本文と MarkView の本文の要素を、順に対応させる）
 

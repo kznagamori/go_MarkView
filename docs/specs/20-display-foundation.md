@@ -68,6 +68,8 @@ UI-105 を実装する。Light / Dark の 2 系統を定義する。
 - **文字色のトークン（`--md-color-*`）の値は FR-147 の表と同じにする**（4.75.0）。Light の値は**ファイルに書く値そのもの**であり、Dark の値は Dark テーマで描く色である（利用者の判断。1 つの色で白地と Dark の地の両方のコントラスト比 4.5 を満たす色は無い）。**他のトークン（`--danger-fg` など）を参照して定義しない**——GitHub の配色に追随して他のトークンを変えたとき（BUG-022 の DSP-010 の改訂のように）、ファイルに書いた値と Light で描く色が食い違う。名前と値の正は FR-147 であり、Go 側（IMP-123 の `TextColors`）と同じ値を書く。
 - **市松模様の 2 色は、画像の透過した部分が分かることだけを目的にする**（FR-027）。Light は白と淡い灰、Dark は本文の地と一段明るい灰とし、どちらのテーマでも本文の地から浮かない。
 
+**4.160.0 で足した色**（`GitHub view` だけで使う。GitHub の実物のページで測った値。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）: `--button-hover-bg`（コピーボタンに乗せたときの地。Light `#eff2f5` / Dark `#262c36`）、`--fm-alias-border`（別名の理由の行の枠。Light `rgba(255, 129, 130, 0.4)` / Dark `rgba(248, 81, 73, 0.4)`）、`--fm-alias-bg`（同じく地。Light `#ffebe9` / Dark `rgba(248, 81, 73, 0.1)`）。
+
 ### DSP-011: テーマの適用機構 **MUST**
 
 ```css
@@ -281,7 +283,10 @@ FR-072 / UI-027 / MD-003 / IMP-269 を実装する（4.131.0）。**既定の見
 | 文字色（`md-color-*`） | 付けない（`color: inherit`） |
 | `u`・`small`・`cite`・`abbr`・`time`・`figure`・`figcaption` | 体裁を付けない（下線・大きさ・斜体・字下げ・余白を打ち消し、周りの文字と同じに見せる。`figure` と `figcaption` は `display: contents`） |
 | 数式（DSP-271） | KaTeX の HTML（`.katex-html`）を隠し、MathML（`.katex-mathml`）を見せる。書体は `math`、大きさは本文と同じ。**ブロック数式は上マージン 0・下マージン 16px、` ```math ` のもの（`data-fence`。IMP-113）は下マージンも 0**（GitHub は `$$` を段落の中に置き、` ```math ` を段落に包まない）。**ブロック数式の `math` の上下に 6px の内側の余白**（GitHub の `.js-display-math > math`）。KaTeX の `.katex-display` の上下の余白は 0（4.146.0。2026-12-16 に測った） |
-| Mermaid（DSP-270） | `look` は `neo`、フローチャートの余白 48・シーケンス図の上下の余白 40・ガントと円グラフの幅 1200（IMP-231 の `GITHUB_DIAGRAM`）。**シーケンス図の行の間隔は合わせない**（GitHub 44px・MarkView 58px。MD-003 の 2 つ目の表。4.147.0） |
+| Mermaid（DSP-270） | `look` は `neo`、フローチャートの余白 48・シーケンス図の上下の余白 40・ガントと円グラフの幅 1200（IMP-231 の `GITHUB_DIAGRAM`）。**4.160.0 から、ラベルのタグを GitHub の許可リストで絞り、図の器の高さを最低 180px（px。倍率に追随しない）にして図を左右の中央・上寄せにし、文字を測る一時の SVG（`body` の直下）に GitHub の図のページの書体（`Helvetica, arial, freesans, clean, sans-serif`・12px）を当てる**（シーケンス図の行の間隔が GitHub と同じになる。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)。4.147.0〜4.159.0 は行の間隔を合わせていなかった） |
+| コードブロックのコピーボタン（DSP-251。Mermaid の図を除く。PlantUML・WaveDrom の原文と、別名を使った Front Matter の原文を含む） | **GitHub と同じ置き方**: ブロックを横に並べ（`display: flex`・`justify-content: space-between`）、コードの右に幅 44px の列（ボタン 28px・外側の余白 8px）を取る。ボタンは枠と地が無く、いつも不透明、角丸 6px、アイコン 16px（`--fg-muted`。左から 4px・上から 6px）。乗せると地だけ `--button-hover-bg`。ブロックの角丸は 0、`pre` は高さ 52px 以上で角丸 6px、**横にはみ出すとブロックごと横に流れる**（ボタンの列も一緒に流れる）。編集のボタン（UI-053）は今の位置（右から 40px）のまま。寸法は px（ボタンは倍率に追随しない。DSP-021）（4.160.0。利用者の判断。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)。既定の表示は枠付きで右上に重ねるまま） |
+| 生 HTML のタグの直後の `www.` の自動リンク（`a.gfm-text`。IMP-260） | 本文の文字と同じ見た目（色・下線・指の形を付けない）。押しても何もせず、`Tab` で移らない（4.160.0。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)） |
+| Front Matter（DSP-131） | 別名を使った YAML は、GitHub の `flash-error` と同じ見た目の理由の行（枠 1px・角丸 6px・内側の余白 20px と 16px・下 12px。色は `--fm-alias-border` と `--fm-alias-bg`。文字は本文の色）と、コードブロックの見た目の原文（上の行のコピーボタン）。TOML は本文の部分（`div.front-matter-body`）を本文と同じ体裁で出す（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)） |
 | PlantUML・WaveDrom のブロック | 原文をコードブロック（DSP-250）の見た目で出す。図・理由の行・右上の図のボタンは隠す（IMP-269） |
 | Mermaid の図と画像の右上のボタン（DSP-124。**Mermaid の図のコピーボタン（DSP-251）も含む。編集のボタンは含まない**） | **不透明度 0 とし、図か画像にマウスを乗せたとき・中のボタンにフォーカスがあるとき・原寸表示中・保存の枚を開いている間だけ 1.0 にする**（`display: none` にしない。`Tab` で移れる。UI-027）。遷移は付けない。**コードブロック（PlantUML と WaveDrom の原文を含む）のコピーボタンと、編集モードの間の編集のボタン（コードブロックでも Mermaid の図でも）は、既定の表示の値（0.5。ホバーとフォーカスで 1.0）のまま**（UI-027。編集のボタンは 4.132.0。利用者の判断） |
 
