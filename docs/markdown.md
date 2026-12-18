@@ -222,6 +222,8 @@ flowchart TD
 - テーマに追従します。Light では明るい配色、Dark では暗い配色になります。
 - **既定の表示では、影の無い見た目（`classic`）で描きます。** GitHub は影と丸い角の付いた見た目（`neo`）で描いており、
   `GitHub view` の間は MarkView も `neo` で描きます。`neo` は Dark で影が光のにじみに見えるため、既定の表示では使いません。
+- `GitHub view` の間は、GitHub の図のページと同じく、ラベルに書いた HTML のうち `u` `code` `sub` `img` などを落とし、
+  シーケンス図の行の間隔も GitHub と同じにし、小さな図の枠を 180px にします。
 - 定義に誤りがある場合、そのブロックだけエラー内容を表示し、**元のソースはコードブロックの
   まま残ります**。他の図の描画は止まりません。
 - 図を含む文書を開いたときにだけ Mermaid を読み込みます。
@@ -438,11 +440,15 @@ Markdown 中に直接書かれた HTML は、**サニタイズしたうえで**�
 
 次のものは黙って取り除きます。エラーにはなりません。
 
-- `script` `style` `iframe` `object` `embed` `form` `input` `button` `link` `meta` `base`
+- `object` `embed` `form` `input` `button` `link` `meta` `base` `noscript` `frame` `frameset` `caption` などの要素（**タグだけを落とし、中の文字は残します**）
 - インライン `svg` と `math`
 - `on` で始まるすべてのイベントハンドラ属性（`onclick` `onerror` など）
 - `javascript:` `vbscript:` で始まる URL、および `data:image/svg+xml`
 - `style` 属性（[文字色](#文字色) を除く）
+
+**`script` `style` `title` `textarea` `xmp` `iframe` `noembed` `noframes` `plaintext` の 9 つのタグは、GitHub と同じく、タグごと文字として出します**
+（中に書いたものも文字のまま出し、スクリプトもスタイルも動きません）。文章の中で `<title>` のようにタグの名前を書いても、
+後ろの本文が消えることはありません（v1.2.0-rc.5 までは、閉じのタグが無いと後ろの本文がすべて消えていました）。
 
 > [!IMPORTANT]
 > これは**任意の第三者から受け取った Markdown を開く**という使い方を前提にした安全対策です。
@@ -456,8 +462,12 @@ Markdown 中に直接書かれた HTML は、**サニタイズしたうえで**�
 書き換えの対象にも、図としての描画やコピーの対象にもしません。** どれが本物かを、変換のたびに作る
 鍵で見分けているためです（文書の書き手は、その鍵を前もって知りようがありません）。
 
-`id` 属性は、見出しと同じく前に `user-content-` を付けて出力します（`h1`〜`h6`・`li`・`sup`・`div` に限る）。
-`<div id="note">` へは、`#note` のリンクで移動できます。
+`id` 属性（どの要素でも）と `<a>` の `name` 属性は、見出しと同じく前に `user-content-` を付けて出力します。GitHub と同じです。
+README でよく使う `<a id="readme-top"></a>` へは、`[先頭へ](#readme-top)` のリンクで移動できます（`<a name="x">` も同じ）。
+
+`<pre lang="go">…</pre>` のように `lang` を付けた `<pre>` は、GitHub と同じく、その言語のコードブロック（` ```go `）と同じに
+出します（色付けとコピーボタン。`lang="math"` は数式、`lang="mermaid"` などは図になります）。中に書いたタグは落とし、文字だけを使います。
+**編集モードで中身を書き換えることはできません**（フェンス付きのコードブロックで書いてください）。
 
 - **ドライブ文字で始まるパスへの `<a>`（`<a href="C:/docs/a.md">`）は、リンクにならず文字だけが出ます**（安全のための
   検査で落ちます）。Markdown のリンク（`[a](C:/docs/a.md)`）で書けば開けます。
@@ -470,10 +480,12 @@ Markdown 中に直接書かれた HTML は、**サニタイズしたうえで**�
 あるディレクトリから解決します**（`<img src="docs/img/a.png">` も `<img src="./docs/img/a.png">` も同じです）。
 `http://` / `https://` の画像も表示します。
 
-- **ドライブ文字で始まるパス（`C:/img/a.png` など）と、空白を含むパスの `<img>` は表示しません**（安全のための
-  検査で落ちます）。画像の記法（`![説明](C:/img/a.png)`）で書けば表示できます。
+- **ドライブ文字で始まるパス（`C:/img/a.png` など）の `<img>` は表示しません**（安全のための検査で落ちます。GitHub も
+  表示しません）。画像の記法（`![説明](C:/img/a.png)`）で書けば表示できます。
+- 空白を含むパス（`<img src="my image.png">`・`<a href="my doc.md">`）は、GitHub と同じく画像を出し、リンクにします。
 
 `align` 属性は、値が `left` / `center` / `right` のものに限って、`p`・`div`・`h1`〜`h6`・`img`・`table`（と表の行・セル）に効きます。
+`p`・`div`・`h1`〜`h6` と表のセルには `justify`（両端揃え）、`img` には文字との縦の位置（`top` `middle` `bottom` `absmiddle` など）も書けます。
 値の大文字小文字は問いません（`CENTER` も効きます）。
 README でよく使う `<p align="center">` は、GitHub と同じく中央に寄せます。`<img align="left">` / `<img align="right">` は、
 画像を左右に寄せ、文章をその横へ回り込ませます。
@@ -513,7 +525,27 @@ README でよく使う `<p align="center">` は、GitHub と同じく中央に�
 
 - `align` と `valign` の値の大文字小文字は問いません。
 - `<table width="100%">` と書いても、表の幅は変わりません（表の幅は中身で決まります。GitHub も同じです）。
-- GitHub が通すほかの属性（`nowrap`・`cellpadding`・`scope` など）は、見た目への影響が小さいため取り除きます。
+- `th` / `td` の `nowrap`（折り返さない）と、`table` の `frame`（外枠）・`rules`（内側の枠）も、GitHub と同じく効きます。
+  `cellpadding`・`cellspacing`・`border`・`scope` などは取り除きます（GitHub でも見た目が変わりません）。
+- `<caption>` は、GitHub と同じくタグを落とし、文字を表の前に出します。
+
+### そのほかの属性
+
+表の外でも、GitHub が通して見た目が変わる属性を、同じ範囲で書けます。範囲の外の値は取り除きます。
+
+| 属性 | 書ける要素 | 値 |
+| --- | --- | --- |
+| `start` | `ol` | 番号の始まり（9 桁までの整数） |
+| `value` | `li` | その項目の番号 |
+| `type` | `ol` / `ul` | `1` `a` `A` `i` `I` / `disc` `circle` `square` |
+| `dir` | どの要素でも | `ltr` / `rtl` / `auto` |
+| `lang` | どの要素でも | 言語の名前（`ja` `zh-Hant` など） |
+| `title` | どの要素でも | ツールチップの文字 |
+| `hspace` | `img` | 左右の余白（2 桁までの整数） |
+| `width` | `hr` | 線の幅（3 桁までの整数か、100 までの `%`） |
+| `clear` | `br` | `left` / `right` / `all` / `both` / `none` |
+
+Markdown の番号付きリストも、段落で区切った後に `3.` から書けば 3 から番号を振ります（v1.2.0-rc.5 までは 1 から振っていました）。
 - `style` は使えません（[文字色](#文字色) を除く）。
 
 ### 文字色
@@ -603,10 +635,10 @@ description: 検証用
 | 既定の見せ方 | 出さない（ボタンで表・原文。`GitHub view` の間は表） | 表 |
 | 時差の無い日時（`2018-11-11 00:00:00`） | 書かれたまま | UTC とみなし、米国太平洋時間で出す（`2018-11-10 16:00:00 -0800`。日付が変わることがある） |
 | 16 進・8 進・区切り・60 進の数（`0x1F`、`010`、`1,000`、`1:30`） | 書かれたまま | 数に直す（`31`、`8`、`1000`、`90`。GitHub の読み方からの見込みで、実物では確かめていません） |
-| TOML（`+++`） | YAML と同じ形の表 | 表にせず、本文の段落として文字のまま出す |
-| 別名（`*name`）と合成（`<<: *name`） | 別名の先の値で描く（合成は、別名の先のキーのうち、無いものを足す） | **表を出さず**、`Error in user YAML: Alias parsing is not enabled.` と原文を出す（別名が 1 つでもあると、全体がこうなる） |
+| TOML（`+++`） | YAML と同じ形の表（`GitHub view` の間は GitHub と同じ） | 表にせず、本文の段落として文字のまま出す |
+| 別名（`*name`）と合成（`<<: *name`） | 別名の先の値で描く（合成は、別名の先のキーのうち、無いものを足す） | **表を出さず**、`Error in user YAML: Alias parsing is not enabled.` と原文を出す（別名が 1 つでもあると、全体がこうなる）。`GitHub view` の間は MarkView も同じ |
 
-**`GitHub view` の間も、この表の違いは残ります**（表で出すものと値の書き方は、既定の表示と同じです）。
+**`GitHub view` の間は、TOML と別名は GitHub と同じに出します。時差の無い日時と数の書き方の違いは残ります。**
 
 GitHub と同じに書き直すのは次の 2 つだけで、それ以外の値は書かれたまま出します。
 
@@ -634,10 +666,12 @@ GitHub は予告なく見た目を変えます。MarkView は `GitHub view` を 
 | 日本語の書体 | 指定しない（WebView の既定の書体） | `Yu Gothic UI`・`Meiryo`・`Noto Sans CJK JP` の順に指定する | どの Windows でも同じ書体で出す |
 | 表の見出しの行の地 | 無し | 薄い灰色 | 見出しを地の色でも分ける |
 | GitHub Alerts の見出しの行 | 太さ 500。下の余白が広い | 太字（600）。下の余白を詰める | Windows の Segoe UI には 500 の太さが無く、見出しが太字にならずに目立たない |
-| Mermaid の図 | 影と丸い角（`neo`）・広い余白 | 影の無い図（`classic`） | `neo` は Dark で影が光のにじみに見える |
+| Mermaid の図 | 影と丸い角（`neo`）・広い余白。ラベルの一部のタグを落とし、小さな図の枠は 180px | 影の無い図（`classic`） | `neo` は Dark で影が光のにじみに見える |
 | 数式 | MathML で描く（数式の書体は OS のもの）。` ```math ` の後ろの余白が無い | KaTeX の書体で描く。上下の余白は記法に関わらず同じ | MathML は分数や上付き・下付きが小さく細い |
 | PlantUML・WaveDrom の図 | コードのまま | 図にする | MarkView の機能 |
-| Front Matter | 表 | 既定は出さない（ボタンで表・原文） | MarkView の機能 |
+| Front Matter | 表（TOML は本文の文字、別名を使った YAML はエラーと原文） | 既定は出さない（ボタンで表・原文）。TOML と別名も表にする | MarkView の機能 |
+| 生 HTML のタグの直後の `www.` で始まる URL（`<b>www.example.com</b>`） | リンクにならず文字 | リンクにする | 書いたとおりにリンクとして使えるようにしている |
+| コードブロックのコピーボタン | コードの右に列を取り、枠の無いボタンをいつも出す | コードの右上に、枠の付いたボタンを薄く重ねる | コードの幅を広く使う |
 | 文字色（`span` の `color`） | 付かない | 付く | MarkView の機能（[文字色](#文字色)） |
 | `u` `small` `cite` `abbr` `time` `figure` `figcaption` | タグを落とし、文字だけを残す | 体裁を付ける | 生 HTML として書けるようにしている |
 | 表の並べ替えのボタン | 無し | ある | MarkView の機能 |
@@ -649,17 +683,16 @@ GitHub は予告なく見た目を変えます。MarkView は `GitHub view` を 
 | --- | --- |
 | コードの色 | 単語の分け方が違います（GitHub は自前の解析器、MarkView は Go の chroma）。言語ごとに色の割り当てを寄せていますが、完全には一致しません |
 | 日本語の書体 | GitHub は書体を指定せず、見る人のブラウザに任せています。MarkView では WebView の既定の書体になります |
-| `<script>` などの、中身ごと消すタグの文字 | GitHub は文字として見せます。MarkView は中身ごと消します（[生 HTML](#生-html)） |
 | 読めない画像 | GitHub はブラウザの印と代替テキストを出します。MarkView は自分の枠と代替テキストを出します |
-| 図の操作のボタン・描けなかった Mermaid の図の表示・コードブロックのコピーボタン | GitHub 独自の部品です。MarkView は自分のボタンと表示を出します |
+| 図の操作のボタン・描けなかった Mermaid の図の表示 | GitHub 独自の部品です。MarkView は自分のボタンと表示を出します |
+| コードブロックのコピーボタンを押した後の `Copied!` の吹き出し | MarkView はチェックの印だけを出します（ボタンの置き方と見た目は GitHub と同じです） |
 | PlantUML の原文の色 | GitHub は色を付けます。MarkView は色を付けません |
 | 一部の数式 | GitHub は MathJax、MarkView は KaTeX で変換します。使える命令が少し違います |
-| Front Matter の表にするものと値の書き方 | 別名を使った YAML と TOML を、MarkView は表にします。時差の無い日時と一部の数の書き方も違います（[Front Matter の GitHub との違い](#github-との違い)） |
-| `www.` で始まる裸の URL を、取り消し線や文字色のタグで囲んだもの | GitHub ではリンクにならず文字になります。MarkView ではリンクになります |
-| 生 HTML の表の `nowrap`・`cellpadding` など | MarkView は取り除きます（[表の属性](#表の属性)） |
-| Mermaid のラベルに書いた HTML | MarkView は Mermaid を安全な設定（`strict`）のまま動かすため、GitHub と扱いが違うことがあります |
-| Mermaid のシーケンス図の行の間隔 | GitHub は 44px、MarkView は 58px です（同じ設定でも違い、理由は分かっていません） |
-| 生 HTML の画像のうち、ドライブ文字で始まるパスと空白を含むパスのもの | MarkView は表示しません（[画像と寄せ](#画像と寄せ)） |
+| Front Matter の値の書き方 | 時差の無い日時と一部の数の書き方が違います（[Front Matter の GitHub との違い](#github-との違い)） |
+| `<video>`・`<details name>` | GitHub は通します。MarkView は取り除きます |
+| 段落と見出しの `dir="auto"` | GitHub は付けます（アラビア語やヘブライ語の段落が右に寄ります）。MarkView は付けません |
+| 画像を押したとき | GitHub は画像を開きます。MarkView は何もしません |
+| 生 HTML のブロックの中の `<script/x>` の形 | タグの名前の後ろに `/` と文字が続く形です。GitHub は `script` などでは後ろの本文を消し、`textarea` などでは後ろのタグを文字で出します。MarkView はタグを文字にして、後ろの本文をそのまま出します |
 
 ## 文字コードと改行
 

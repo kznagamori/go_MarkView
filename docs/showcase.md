@@ -652,11 +652,20 @@ H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHu
 <span style="color: #d1242f">赤</span>・<span style="color: #bc4c00">橙</span>・<span style="color: #9a6700">黄</span>・<span style="color: #1a7f37">緑</span>・<span style="color: #0969da">青</span>・<span style="color: #8250df">紫</span>・<span style="color: #59636e">灰</span>
 
 危険な要素と属性は**黙って取り除きます**。次の 2 行のソースには `<script>` と
-`onclick` 属性が書かれていますが、**表示には何も出ません**（エラーにもなりません）。
+`onclick` 属性が書かれていますが、**どちらも働きません**（エラーにもなりません）。`<script>` は、GitHub と同じく、
+タグごと文字として出ます。
 
 <script>console.log("これは実行されません");</script>
 
 <span onclick="alert(1)">この文字は残りますが、クリックしても何も起きません。</span>
+
+`lang` を付けた `<pre>` は、その言語のコードブロックと同じに出ます。
+
+<pre lang="go">fmt.Println("pre lang の見本")</pre>
+
+生 HTML の目印へ移れます: [この下の目印へ](#showcase-mark)
+
+<a id="showcase-mark"></a>ここが `<a id>` で付けた目印です。
 
 → [対応する Markdown 記法](./markdown.md#生-html)
 
