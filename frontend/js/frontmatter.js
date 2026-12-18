@@ -64,12 +64,19 @@ export function applyFrontMatter(root) {
   const mode = effectiveFrontMatter();
   const table = part(box, "front-matter-table");
   const source = part(box, "front-matter-source");
+  const body = part(box, "front-matter-body");
   const failed = box.hasAttribute("data-error");
 
-  const showError = mode === "table" && failed;
-  const showTable = mode === "table" && !failed && table !== null;
-  const showSource = mode === "source" || showError;
-  const showBox = showTable || showSource;
+  // GitHub view の間は、GitHub と同じに見せる（4.160.0。MD-073。BUG-092）: TOML は本文の部分だけ（読めなくても）、別名を使った
+  // YAML は GitHub と同じ文言の理由の行と原文。**表を組めない（data-error もある）別名も**（GitHub は最初の別名で拒む。4.161.0。
+  // レビューの指摘 K33）
+  const asBody = state.gitHubView && box.getAttribute("data-format") === "toml" && body !== null;
+  const asAlias = state.gitHubView && !asBody && box.hasAttribute("data-alias");
+
+  const showError = !asBody && !asAlias && mode === "table" && failed;
+  const showTable = !asBody && !asAlias && mode === "table" && !failed && table !== null;
+  const showSource = !asBody && (mode === "source" || showError || asAlias);
+  const showBox = showTable || showSource || asBody;
 
   let error = part(box, "front-matter-error");
   if (showError && !error && source) {
@@ -78,12 +85,21 @@ export function applyFrontMatter(root) {
     error.textContent = errorText(box);
     box.insertBefore(error, source);
   }
+  let alias = part(box, "front-matter-alias");
+  if (asAlias && !alias && source) {
+    alias = document.createElement("div");
+    alias.className = "front-matter-alias";
+    alias.textContent = S.fmGitHubAlias;
+    box.insertBefore(alias, source);
+  }
 
   const wanted = [
     [box, showBox],
     [table, showTable],
     [error, showError],
+    [alias, asAlias],
     [source, showSource],
+    [body, asBody],
   ].filter(([element]) => element !== null);
   const active = document.activeElement;
   if (wanted.some(([element, shown]) => !shown && !element.hidden && element.contains(active))) deps.focusViewer();

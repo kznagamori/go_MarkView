@@ -1880,3 +1880,9 @@
   margin: 0 0 var(--md-8);
   color: var(--attention-fg);
 }
+
+/* 別名を使った Front Matter の原文のコピーボタン（IMP-221。4.160.0。BUG-092）は、GitHub view の間だけ見せる（github.css）。
+   **既定の表示では出さない**——原文はコピーと編集のボタンの対象にしない（UI-057） */
+.markdown-body .front-matter-source > .copy-btn {
+  display: none;
+}

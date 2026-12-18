@@ -149,3 +149,86 @@
 #app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid]:is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .copy-btn {
   opacity: 1;
 }
+
+/* --- コードブロックのコピーボタン（DSP-024, DSP-251。4.160.0。BUG-090。利用者の判断） ---
+   **GitHub のファイルの表示と同じ置き方**: ブロックを横に並べ、コードの右に幅 44px の列（ボタン 28px・外側の余白 8px）を取る。
+   ボタンは枠と地が無く、いつも不透明。アイコンは左から 4px（GitHub の .btn .octicon の右の余白 4px）。乗せると地だけが変わり、
+   アイコンの色は変わらない。ブロックの角丸は 0、pre は高さ 52px 以上で角丸 6px。**寸法は px**（ボタンは倍率に追随しない。
+   DSP-021）。対象は Mermaid の図を除くコードブロック（PlantUML と WaveDrom の原文を含む）と、別名を使った Front Matter の原文。
+   **編集欄を開いているブロックは今の見た目のまま**（UI-055）。編集のボタン（UI-053）は今の位置（右から 40px）のまま。
+   **既定の表示は枠付きで右上に重ねるまま**（components.css の .copy-btn） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) {
+  display: flex;
+  justify-content: space-between;
+  border-radius: 0;
+}
+
+/* pre にもブロックと同じ地を塗る（GitHub と同じ形。角丸の pre が角の無いブロックに重なり、見た目は角の無いブロックになる） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) > pre {
+  min-height: 52px;
+  border-radius: var(--radius-block);
+  background: var(--canvas-subtle);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) > .copy-btn {
+  position: static;
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  margin: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  opacity: 1;
+  color: var(--fg-muted);
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) > .copy-btn > .icon {
+  margin-right: 4px;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) > .copy-btn:is(:hover, :focus-visible) {
+  background: var(--button-hover-bg);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter[data-alias] > .front-matter-source) > .copy-btn.copied {
+  color: var(--success-fg);
+}
+
+/* --- タグの直後の www. の自動リンク（DSP-024。4.160.0。BUG-089） ---
+   GitHub ではリンクにならない。refs.js の applyPlainLinks が鍵を照合して gfm-text を付ける（生 HTML では書けないクラス）。
+   本文の文字と同じに見せ、押しても何もしない（viewer.js）。既定の表示はリンクのまま */
+#app[data-view="github"] .markdown-body.is-markdown a.gfm-text {
+  color: inherit;
+  text-decoration: none;
+  cursor: auto;
+}
+
+/* --- Mermaid の図の枠と、文字を測るときの書体（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
+   GitHub の図のページは、枠の高さを図の高さと 180px の大きいほうにし、図を左右の中央に置く。px で与え、倍率に追随しない
+   （図と同じ。DSP-021）。
+   **Mermaid は body の直下に一時の SVG を足して文字を測り、書体を指定しないものは body の書体を引き継ぐ。** GitHub の図の
+   ページの body の書体（12px）を、その SVG に当てる——シーケンス図の行の間隔が GitHub と同じになる。測った値は書体を鍵に
+   入れずに控えられるため、lazy.js の GITHUB_DIAGRAM で太さを "normal" にして鍵を分けてある。**本文の書体は替えない**
+   （画面がちらつかない）。#app の外の要素なので、#app[data-view] を :has で見る。Mermaid ファイルの図にも効く（FR-072） */
+#app[data-view="github"] .markdown-body.is-markdown .code-block > .mermaid-rendered {
+  min-height: 180px;
+}
+
+body:has(> #app[data-view="github"]) > svg {
+  font-family: Helvetica, arial, freesans, clean, sans-serif;
+  font-size: 12px;
+}
+
+/* --- Front Matter（DSP-024, DSP-131。4.160.0。BUG-092） ---
+   別名を使った YAML は、GitHub の flash-error と同じ見た目の理由の行と、コードブロックの見た目の原文（上のコピーボタン）。
+   TOML は本文の部分（.front-matter-body）だけを見せる（frontmatter.js）。本文の部分は本文の段落と同じ体裁なので、足すものは無い */
+#app[data-view="github"] .markdown-body.is-markdown .front-matter-alias {
+  margin: 0 0 var(--md-12);
+  padding: var(--md-20) var(--md-16);
+  border: 1px solid var(--fm-alias-border);
+  border-radius: var(--radius-block);
+  background: var(--fm-alias-bg);
+  color: var(--fg-default);
+}

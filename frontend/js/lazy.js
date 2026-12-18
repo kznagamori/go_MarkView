@@ -27,6 +27,7 @@ import { closeSheets } from "./sheets.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
 import { afterRendering, guardMeasuring, viewBoxMatchesContent } from "./freshmeasure.js";
+import { githubLabels, githubLabelsText } from "./ghlabels.js"; // GitHub view のラベルの絞り込み（IMP-231。4.160.0）
 
 export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
@@ -45,13 +46,17 @@ function inMermaidTurn(fn) {
 }
 
 // GitHub の図を描くページの設定（IMP-231, DSP-024。2026-12-13 に確かめ、2026-12-16 に neo と余白を確かめ直した）。GitHub view の
-// ときだけ足す。**値は DSP-024 の表と対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）
+// ときだけ足す。**値は DSP-024 の表と対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）。
+// **シーケンス図の 3 つの太さは、描く文字の太さ（400）と同じ "normal" を書いて、Mermaid が測った値の控えの鍵を既定の表示と
+// 分ける**（4.160.0。BUG-091）。GitHub view の間は、文字を測る一時の SVG に GitHub の図のページの書体を当てる（github.css）。
+// 控えの鍵に書体は入らないため、分けないと、先に描いた表示の値が使われる（4.147.0 で「書体を替えても効かない」と見た理由）。
 const GITHUB_DIAGRAM = {
   flowchart: { diagramPadding: 48 },
-  sequence: { diagramMarginY: 40 },
+  sequence: { diagramMarginY: 40, messageFontWeight: "normal", noteFontWeight: "normal", actorFontWeight: "normal" },
   gantt: { useWidth: 1200 },
   pie: { useWidth: 1200 },
 };
+
 
 const MERMAID_JS = "vendor/mermaid/mermaid.min.js";
 const KATEX_JS = "vendor/katex/katex.min.js";
@@ -113,7 +118,8 @@ export async function renderMermaidImage(source, theme) {
     try {
       // 本文の図と同じく renderOnce（描く間の測定を守る。IMP-231）。保存の図は本文に入れないため、
       // 2 段目（描画が済んだ後の確かめ）は行わない
-      return (await renderOnce(source)).svg;
+      const { svg } = await renderOnce(source);
+      return state.gitHubView ? githubLabelsText(svg) : svg; // 表示中の図と同じにラベルを絞る（4.160.0。BUG-091）
     } finally {
       initMermaid(state.theme);
     }
@@ -143,8 +149,9 @@ function initMermaid(theme) {
 
 // mermaidConfig は mermaid.initialize の設定を組み立てる（IMP-231。4.131.0）。本文の描画・テーマの描き直し・GitHub view の
 // 切り替え・PNG 保存のための描き直しのすべてがこれを使う。**既定の表示と GitHub view で違うのは look と GITHUB_DIAGRAM だけ**
-// （MD-080, DSP-024）。securityLevel は GitHub の antiscript に合わせない（MD-081）。**シーケンス図の行の間隔は合わせない**
-// （GitHub 44px・MarkView 58px。描く間だけ body の書体を替える方法は効かず、画面がちらついた。MD-003。4.147.0）。
+// （MD-080, DSP-024。設定の外では、ラベルの絞り込み（githubLabels）と、github.css の図の枠と測るときの書体。4.160.0）。
+// securityLevel は GitHub の antiscript に合わせない（MD-081。同梱の Mermaid では strict と同じ動き）。シーケンス図の行の間隔は
+// 4.160.0 から合わせる（GITHUB_DIAGRAM の太さと github.css の書体。BUG-091。4.147.0 では合わせていなかった）。
 function mermaidConfig(theme, gitHubView) {
   // securityLevel は strict 固定（MD-081）。図の定義からスクリプトや
   // クリックハンドラが実行されないようにする。
@@ -305,6 +312,8 @@ async function drawOne(pre, gen) {
     // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
     // これ以外に図を DOM へ入れる手段がない。
     holder.innerHTML = svg;
+    // GitHub view の間は、ラベルのタグを GitHub の図のページと同じ許可リストで絞る（IMP-231。4.160.0。BUG-091）
+    if (state.gitHubView) githubLabels(holder);
     // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
     holder.hidden = pre.hidden;
 

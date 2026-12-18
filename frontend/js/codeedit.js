@@ -12,7 +12,7 @@ import { canSubmit, canTakeFocus, closeBox, isEditBoxOpen, markSubmitting, openB
 import { redrawDiagrams } from "./lazy.js";
 import { diagramKeyOf } from "./mediabuttons.js";
 import { onBlockEditing } from "./pngpanel.js";
-import { isOwnRef, ownRef } from "./refs.js";
+import { isEditableRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
@@ -68,9 +68,10 @@ export function markEditableBlocks(root, on) {
   }
 }
 
-// kindOf は鍵の合う編集できるブロックの種類を返す。合わなければ null（IMP-260）。
+// kindOf は鍵の合う編集できるブロックの種類を返す。合わなければ null（IMP-260）。**生 HTML の <pre lang> から作ったブロック
+// （番号が h）は編集できない**（isEditableRef。4.160.0。BUG-088）——編集のボタンを出さない。
 function kindOf(block) {
-  return KINDS.find((kind) => isOwnRef(block, kind)) || null;
+  return KINDS.find((kind) => isEditableRef(block, kind)) || null;
 }
 
 // actionsFor はブロックのボタンの器を返す。無ければ作り、コピーボタンの前（左）に置く（DSP-124）。

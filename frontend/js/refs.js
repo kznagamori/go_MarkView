@@ -1,6 +1,6 @@
 // refs.js — 目印の照合（IMP-260, IMP-120）。
 //
-// **目印（data-ref / data-link / data-line）の鍵を読むのはこのモジュールだけにする**（IMP-260。data-line は 4.116.0）。
+// **目印（data-ref / data-link / data-line / data-plain）の鍵を読むのはこのモジュールだけにする**（IMP-260。data-line は 4.116.0、data-plain は 4.160.0）。
 // サニタイズを通った後の HTML では、生 HTML で書いた属性と、GFM や図のブロックに
 // Go 側が付けた属性を**形で区別できない**。区別できるのは、変換ごとに作る乱数の鍵
 // （state.doc.refKey。IMP-102）が合うかどうかだけである。照合を 1 か所でも忘れると、
@@ -18,14 +18,17 @@ import { state } from "./state.js";
 // v1.2.0 で足した。text は編集モードの間の描画（Options.TextRefs）にだけ付く（IMP-120）。
 // frontmatter（Front Matter の器。番号を持たない。IMP-125, FR-029）は 4.116.0 で、wavedrom（WaveDrom の図のブロック。
 // FR-150, IMP-115）は 4.131.0 で足した。
+//
+// **図とコードブロックの番号の前の h は、生 HTML の <pre lang> から作ったブロック**（IMP-115, IMP-120。4.160.0。BUG-088）。
+// 描画・コピー・図のボタンはフェンス付きと同じに扱い、**書き換え（FR-145）の入口は isEditableRef で h を除く**。
 const REF_SHAPES = {
   task: /^task:[0-9]+$/,
   table: /^table:[0-9]+$/,
   cell: /^cell:[0-9]+:[0-9]+:[0-9]+$/,
-  mermaid: /^mermaid:[0-9]+$/,
-  plantuml: /^plantuml:[0-9]+$/,
-  wavedrom: /^wavedrom:[0-9]+$/,
-  code: /^code:[0-9]+$/,
+  mermaid: /^mermaid:h?[0-9]+$/,
+  plantuml: /^plantuml:h?[0-9]+$/,
+  wavedrom: /^wavedrom:h?[0-9]+$/,
+  code: /^code:h?[0-9]+$/,
   text: /^text:[0-9]+$/,
   frontmatter: /^frontmatter$/,
 };
@@ -65,6 +68,37 @@ export function isOwnRef(element, kind) {
 
   const rest = keyedValue(element, "data-ref");
   return rest !== null && shape.test(rest);
+}
+
+// isEditableRef は、isOwnRef が真で、番号が h で始まらない（書き換えの対象になる）かを返す（IMP-260。4.160.0。BUG-088）。
+// **編集のボタンと、編集モードの間に図の中のリンクを止める判定は、これを使う。** 生 HTML の <pre lang> から作ったブロックは、
+// ソースの上の位置が言語指定と囲いの形でないため、書き換えない（Go 側の ParseRef も拒む）。
+export function isEditableRef(element, kind) {
+  if (!isOwnRef(element, kind)) return false;
+  const rest = keyedValue(element, "data-ref");
+  return !/:h[0-9]+$/.test(rest);
+}
+
+// PLAIN_LINK は、GitHub view の間だけ文字として見せる自動リンクの印のクラス（IMP-260。4.160.0。BUG-089）。**フロントエンドだけが
+// 付ける**——サニタイズの class の許可の語に無いので、生 HTML では書けない（IMP-116）。github.css・viewer.js・contextmenu.js が読む。
+export const PLAIN_LINK = "gfm-text";
+
+// applyPlainLinks は、鍵の合う data-plain（`<鍵>:www`。IMP-120）を持つ a に PLAIN_LINK のクラスを付け、GitHub view の間は
+// Tab で移らないようにする（切ったら戻す）。本文の描画（IMP-220）と GitHub view の切り替え（IMP-269）で呼ぶ。生 HTML の
+// タグの直後の www. は、GFM ではリンクにならない（GitHub と同じに見せる。MD-070）。既定の表示はリンクのまま。
+export function applyPlainLinks(root) {
+  if (!root) return;
+  for (const anchor of root.querySelectorAll("a[data-plain]")) {
+    if (keyedValue(anchor, "data-plain") !== "www") continue;
+    anchor.classList.add(PLAIN_LINK);
+    if (state.gitHubView) anchor.setAttribute("tabindex", "-1");
+    else anchor.removeAttribute("tabindex");
+  }
+}
+
+// isPlainLink は、GitHub view の間に文字として見せている自動リンクかを返す（押しても何もせず、メニューはリンクとして扱わない）。
+export function isPlainLink(anchor) {
+  return Boolean(state.gitHubView && anchor && anchor.classList && anchor.classList.contains(PLAIN_LINK));
 }
 
 // ownRef は isOwnRef が真なら data-ref の値そのもの（`<鍵>:<種類>:<番号…>`）を、偽なら null を返す

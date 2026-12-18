@@ -5,7 +5,7 @@
 // 目安で分けた。4.93.0）。**状態を持たない。** 自前のモジュールは refs.js・strings.js・util.js だけを import する。
 // **目印の鍵を読まない**——書かれたとおりのリンク先は refs.js の ownLinkTarget に聞く（IMP-260）。
 
-import { ownLinkTarget } from "./refs.js";
+import { isPlainLink, ownLinkTarget } from "./refs.js";
 import { S } from "./strings.js";
 import { icon, linkHref } from "./util.js";
 
@@ -132,8 +132,11 @@ export function buildItems(current, deps) {
 // リンク先（util.js の linkHref。SVG の <a> は xlink:href）とする。**a.href（解決済みの URL）を使わない**——
 // 絶対パスは利用者のユーザー名を含みうる。**リンク先を持たない <a> はリンクではない**ため、Copy link address
 // の行を出さない。
+//
+// **GitHub view の間に文字として見せている自動リンク（refs.js の isPlainLink。4.160.0。BUG-089）はリンクではない**——
+// 見た目が本文の文字なので、Copy link address の行を出さない。
 export function linkTargetOf(anchor) {
-  if (!anchor) return null;
+  if (!anchor || isPlainLink(anchor)) return null;
 
   const written = ownLinkTarget(anchor);
   return written !== null ? written : linkHref(anchor);

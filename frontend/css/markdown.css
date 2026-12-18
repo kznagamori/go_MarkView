@@ -230,17 +230,52 @@
   margin-top: 0.25em;
 }
 
-/* 深さでマーカーを変える（GitHub と同じ） */
-.markdown-body ol ol,
-.markdown-body ul ol {
+/* 深さでマーカーを変える。**生 HTML で type を書いたリストは、その書き方を使う**（GitHub の今の CSS と同じ規則。DSP-121。
+   4.160.0。BUG-085）。4.159.0 までは `ol ol` などで深さだけを見ており、type を書いても深さの書き方が勝った（そもそも
+   type を落としていた）。:where で詳細度を下げ、ol[type] の規則と、エンジンの既定の読み替え（ul の type）を勝たせる */
+.markdown-body :where(ol:not([type])) {
+  list-style-type: decimal;
+}
+
+.markdown-body :where(ol, ul) :where(ol:not([type])) {
   list-style-type: lower-roman;
 }
 
-.markdown-body ul ul ol,
-.markdown-body ul ol ol,
-.markdown-body ol ul ol,
-.markdown-body ol ol ol {
+.markdown-body :where(ol, ul) :where(ol, ul) :where(ol:not([type])) {
   list-style-type: lower-alpha;
+}
+
+.markdown-body :where(ul:not([type])) {
+  list-style-type: disc;
+}
+
+.markdown-body :where(ol, ul, menu, dir) :where(ul:not([type])) {
+  list-style-type: circle;
+}
+
+.markdown-body :where(ol, ul, menu, dir) :where(ol, ul, menu, dir) :where(ul:not([type])) {
+  list-style-type: square;
+}
+
+.markdown-body ol[type="a" s] {
+  list-style-type: lower-alpha;
+}
+
+.markdown-body ol[type="A" s] {
+  list-style-type: upper-alpha;
+}
+
+.markdown-body ol[type="i" s] {
+  list-style-type: lower-roman;
+}
+
+.markdown-body ol[type="I" s] {
+  list-style-type: upper-roman;
+}
+
+.markdown-body ol[type="1"],
+.markdown-body div > ol:not([type]) {
+  list-style-type: decimal;
 }
 
 /* --- タスクリスト（DSP-121, MD-022） ---

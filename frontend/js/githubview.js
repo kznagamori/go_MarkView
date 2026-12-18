@@ -9,7 +9,7 @@
 // 本文ペインへのフォーカスは deps で受ける。
 
 import { saveConfig, state } from "./state.js";
-import { isOwnRef } from "./refs.js";
+import { applyPlainLinks, isOwnRef } from "./refs.js";
 import { $, withoutTransitions } from "./util.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { keepReadingPosition } from "./readpos.js";
@@ -41,6 +41,11 @@ const HIDDEN_WHEN_ON = [
   ":is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png)",
 ].join(", ");
 
+// HIDDEN_WHEN_OFF は、切ると隠れる本文の中の部品のうち、CSS が隠すもの（別名を使った YAML の原文のコピーボタン。既定の
+// 表示では components.css が隠す。4.161.0。レビューの指摘 K32）。中にフォーカスがあれば、隠す前に本文ペインへ移す。
+// hidden で隠す部品（TOML の本文の部分・別名の理由の行）は、applyFrontMatter が移す。
+const HIDDEN_WHEN_OFF = ".front-matter > .front-matter-source > .copy-btn";
+
 let deps = NO_DEPS;
 
 // initGitHubView は #app の data-view とボタンを state.gitHubView に合わせる（IMP-211。**最初の renderDocument より前に呼ぶ**）。
@@ -59,12 +64,13 @@ export function toggleGitHubView() {
   if (deps.refuseIfEditing()) return true;
 
   // 2. Markdown の文書なら検索を閉じる（PlantUML の原文などの文字が増減する。FR-080）。保存の途中でなければ図の保存の枚を
-  //    閉じる（テーマの切り替えと同じ。IMP-254）。入れるときは、これから隠す・淡色にする部品からフォーカスを移す
+  //    閉じる（テーマの切り替えと同じ。IMP-254）。これから隠す・淡色にする部品からフォーカスを移す（切るときは、CSS が隠す
+  //    別名の原文のコピーボタン。4.161.0）
   const root = $("markdown");
   const markdown = isMarkdown();
   if (markdown) deps.closeSearch();
   if (!deps.isPngSaving()) deps.closePngPanel(false);
-  if (!state.gitHubView && hidesFocus(root, markdown)) deps.focusViewer();
+  if (hidesFocus(root, markdown)) deps.focusViewer();
 
   // 3. 反転し、読んでいた所を動かさずに 4〜7 を行う（FR-072）。図の描き直しの Promise を返す——neo と classic は図の高さが
   //    違い、描き終えるたびに下の本文が動く（IMP-267 の keepReadingPosition が、終わるまで同じ所へ戻す）
@@ -77,6 +83,7 @@ export function toggleGitHubView() {
       applyFrontMatter(root);
       suspendSort(state.gitHubView);
       applySourceView(root);
+      applyPlainLinks(root); // タグの直後の www. の見せ方（IMP-260。4.160.0。BUG-089）
     }
     // 6. 行番号の置き直し（本文の書体と行の高さが変わる。列の幅は測り直さない——列は #markdown の外にある。DSP-130）
     requestLineNumbers();
@@ -146,11 +153,12 @@ function syncView() {
   deps.updateFormatButtons();
 }
 
-// hidesFocus は、入れると隠れる・淡色になる部品にフォーカスがあるかを返す（Front Matter と文字色のボタン、本文の中の
-// HIDDEN_WHEN_ON）。本文の中の部品が隠れるのは Markdown の文書だけ。
+// hidesFocus は、これからの切り替えで隠れる・淡色になる部品にフォーカスがあるかを返す。入れるときは Front Matter と文字色の
+// ボタンと本文の中の HIDDEN_WHEN_ON、切るときは本文の中の HIDDEN_WHEN_OFF。本文の中の部品が隠れるのは Markdown の文書だけ。
 function hidesFocus(root, markdown) {
   const active = document.activeElement;
   if (!active || active === document.body) return false;
+  if (state.gitHubView) return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_OFF) !== null;
   if (active.id === "btn-frontmatter" || active.id === "btn-color") return true;
   return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_ON) !== null;
 }

@@ -125,6 +125,8 @@ export const S = {
   // 括弧を付けない。YAML は解釈器が崩れた行の手前を報告することがあるため near を付ける（FR-029）
   fmErrorYaml: (line) => (line ? `Cannot read the front matter as YAML (near line ${line}).` : "Cannot read the front matter as YAML."),
   fmErrorToml: (line) => (line ? `Cannot read the front matter as TOML (line ${line}).` : "Cannot read the front matter as TOML."),
+  // GitHub view の間の、別名を使った YAML の理由の行。**GitHub が出す文言をそのまま写す**（IMP-268, IMP-290。4.160.0。BUG-092）
+  fmGitHubAlias: "Error in user YAML: Alias parsing is not enabled.",
 
   // コードブロック（DSP-251）
   copy: "Copy",

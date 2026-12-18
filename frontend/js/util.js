@@ -43,6 +43,7 @@ const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 //  2. 各候補について、まず user-content- を前に付けた値で探し、見つからず候補が user-content- で
 //     始まっていれば候補そのもので探す
 //  3. #markdown の中だけを探す。重複した id は文書の順で先の要素（AR-053）
+//  4. 候補ごとに、id で見つからなければ a の name で、2 と同じ順に探す（4.160.0。BUG-086）
 //
 // **手順 2 の順を逆にしない。** `## user-content-foo` の id は `user-content-user-content-foo` であり
 // （IMP-117）、アンカーのアイコンの href は `#user-content-foo` になる（IMP-227）。候補そのものを
@@ -66,16 +67,24 @@ export function findInDocument(fragment) {
   }
 
   for (const candidate of candidates) {
-    const prefixed = findById(markdown, DOC_ID_PREFIX + candidate);
-    if (prefixed) return prefixed;
-
-    if (candidate.startsWith(DOC_ID_PREFIX)) {
-      const exact = findById(markdown, candidate);
-      if (exact) return exact;
-    }
+    const found = findNamed(markdown, candidate, findById) || findNamed(markdown, candidate, findByName);
+    if (found) return found;
   }
 
   return null;
+}
+
+// findNamed は、候補に接頭辞を付けた値 → 候補そのもの（接頭辞で始まるときだけ）の順に、find で探す（IMP-223 の手順 2）。
+function findNamed(markdown, candidate, find) {
+  const prefixed = find(markdown, DOC_ID_PREFIX + candidate);
+  if (prefixed) return prefixed;
+  return candidate.startsWith(DOC_ID_PREFIX) ? find(markdown, candidate) : null;
+}
+
+// findByName は root の中で name が一致する最初の a を返す（IMP-223。4.160.0。BUG-086）。**id で見つからなかったときだけ
+// 使う**（HTML の「示された部分」の決め方と同じ順）。生 HTML の a の name は、サニタイズの後に user-content- を付けてある（IMP-116）。
+function findByName(root, name) {
+  return root.querySelector(`a[name="${CSS.escape(name)}"]`);
 }
 
 // findHeading は #markdown の中の h1〜h6 で id が完全に一致する最初の要素を返す。無ければ null

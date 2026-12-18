@@ -4,7 +4,7 @@
 // navigator.clipboard は権限や実行文脈によって失敗しうるため、既定経路にしない。
 
 import * as api from "./api.js";
-import { ownSource } from "./refs.js";
+import { ownFrontMatter, ownSource } from "./refs.js";
 import { S } from "./strings.js";
 import { notifyError } from "./status.js";
 import { icon } from "./util.js";
@@ -22,6 +22,12 @@ export function attachCopyButtons(root) {
   for (const block of root.querySelectorAll(".code-block")) {
     block.appendChild(createButton(block));
   }
+
+  // 別名を使った YAML の Front Matter の原文にも付ける（IMP-221。4.160.0。BUG-092）。**見せるのは GitHub view の間だけ**
+  // （GitHub はその原文をコピーボタン付きのコードブロックで出す）。既定の表示では CSS が出さない（UI-057）。鍵の合う器だけ
+  const box = ownFrontMatter(root);
+  const source = box && box.hasAttribute("data-alias") ? box.querySelector(":scope > .front-matter-source") : null;
+  if (source) source.appendChild(createButton(source));
 }
 
 // **title も data-tip も付けない**（UI-053。利用者の判断。BUG-045）。title を付けると、OS の標準のツールチップが出る。

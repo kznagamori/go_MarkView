@@ -50,6 +50,11 @@
   --neutral-muted: rgba(129, 139, 152, 0.12);
   /* ボタン押下中の背景。--neutral-muted の 1.5 倍の濃さ（DSP-101） */
   --neutral-muted-strong: rgba(129, 139, 152, 0.18);
+  /* GitHub view だけで使う色（DSP-010, DSP-024。GitHub の実物のページで測った値。4.160.0。BUG-090・BUG-092）。
+     コピーボタンに乗せたときの地と、別名を使った Front Matter の理由の行の枠と地 */
+  --button-hover-bg: #eff2f5;
+  --fm-alias-border: rgba(255, 129, 130, 0.4);
+  --fm-alias-bg: #ffebe9;
   --attention-subtle: #fff8c5;
   --danger-subtle: #ffebe9;
   --shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.2);
@@ -198,6 +203,9 @@
 
   --neutral-muted: rgba(101, 108, 118, 0.2);
   --neutral-muted-strong: rgba(101, 108, 118, 0.3);
+  --button-hover-bg: #262c36;
+  --fm-alias-border: rgba(248, 81, 73, 0.4);
+  --fm-alias-bg: rgba(248, 81, 73, 0.1);
   --attention-subtle: rgba(187, 128, 9, 0.15);
   --danger-subtle: rgba(248, 81, 73, 0.15);
   --shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);

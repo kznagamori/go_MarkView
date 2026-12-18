@@ -12,7 +12,7 @@ import { isEditBoxFocused, isEditBoxOpen, refuseIfEditing } from "./blockedit.js
 import { markEditableCells } from "./celledit.js";
 import { markEditableBlocks } from "./codeedit.js";
 import { updateFormatButtons } from "./format.js";
-import { isOwnRef, ownRef } from "./refs.js";
+import { isEditableRef, isOwnRef, ownRef } from "./refs.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
 import { $ } from "./util.js";
@@ -86,7 +86,7 @@ export function isEditableBlock(element) {
   if (!state.editMode || !(element instanceof Element)) return false;
 
   const block = element.closest(".code-block");
-  return Boolean(block) && ["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(block, kind));
+  return Boolean(block) && ["mermaid", "plantuml", "wavedrom"].some((kind) => isEditableRef(block, kind)); // h の図は編集できない（4.160.0）
 }
 
 // undoEdit / redoEdit は直前の書き込みを取り消す・やり直す（IMP-263, FR-144）。編集モードでなければ false
