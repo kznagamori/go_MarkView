@@ -83,6 +83,10 @@ func TestPlanFormat(t *testing.T) {
 		// 欠く範囲）で、両端の空白を除いて部品の全体へ広げる処理（IMP-124 の 3）のせいで同じ結果になり、全体の選択を
 		// 見ていなかった（4.105.0）。
 		{"26 終わりの角括弧の自動リンク", "文字と <https://example.com>", textRef(0), 4, 23, "文字と https://example.com", strike(), "文字と <del><https://example.com></del>", false},
+		// ケース 29: 裸の URL とメールアドレスも、一部だけを選んだら全体まで広げる（4.163.0。BUG-093）。日本語の手前で終わる
+		{"29 裸のURLは全体まで広げる", "サイト：https://a.b/cを見る", textRef(0), 6, 9, "サイト：https://a.b/cを見る", strike(), "サイト：<del>https://a.b/c</del>を見る", false},
+		{"29 メールアドレス", "連絡：foo@a.com x", textRef(0), 4, 6, "連絡：foo@a.com x", strike(), "連絡：<del>foo@a.com</del> x", false},
+		{"29 角括弧の中のwww", "[www.a.b] x", textRef(0), 2, 3, "[www.a.b] x", strike(), "[<del>www.a.b</del>] x", false},
 		{"27 中身の全体の色を外す", red + "赤い文字</span>", textRef(0), 0, 4, "赤い文字", color("default"), "赤い文字", false},
 		// ケース 28: 改行で終わる区間の閉じは、次の行の前置きの後ろに置く（行の頭に置くと前置きを失う）。
 		{"28 引用の中の複数行", "> a\n> **b**\n", textRef(0), 0, 3, "a\nb", strike(), "> <del>a\n> </del><del>**b**</del>\n", false},

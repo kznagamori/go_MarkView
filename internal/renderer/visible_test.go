@@ -176,6 +176,7 @@ func TestVisible(t *testing.T) {
 	for _, tt := range []struct{ src, want string }{
 		{"<https://a.b>", "https://a.b"},
 		{"www.a.b", "www.a.b"},
+		{"https://a.b/?c=1&amp;d", "https://a.b/?c=1&amp;d"}, // 裸の URL の中は綴りのまま（4.163.0。BUG-093）
 	} {
 		t.Run("9 自動リンク "+tt.src, func(t *testing.T) {
 			tb := visible(t, tt.src, textN(0))

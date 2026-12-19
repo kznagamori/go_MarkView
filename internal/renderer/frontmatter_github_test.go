@@ -61,8 +61,7 @@ func TestRender_FrontMatterAlias(t *testing.T) {
 // TestRender_FrontMatterBody は、TOML の原文を本文として描いたものを器に入れることを検証する（UT-227 のケース 14〜16）。
 func TestRender_FrontMatterBody(t *testing.T) {
 	t.Run("14 TOML", func(t *testing.T) {
-		// TOML の注釈の行は、本文では見出しになる。中の URL は（空白の後ろなので）GFM でもリンクになる。
-		// `url = "https://…"` の URL は引用符の後ろで、GFM ではリンクにならない（GitHub の toml.md でも文字のまま）
+		// TOML の注釈の行は、本文では見出しになる。中の裸の URL はリンクになる（引用符の後ろの URL は UT-235 のケース 31）
 		src := tomlFM("title = \"t\"\n# 注 https://example.com") + "# T\n"
 		res, _, fm := oneFrontMatter(t, src)
 		bodies := domByClass(fm, "div", "front-matter-body")
