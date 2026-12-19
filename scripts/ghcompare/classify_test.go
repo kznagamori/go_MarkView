@@ -233,8 +233,8 @@ func TestAcceptedRules_HaveExample(t *testing.T) {
 }
 
 // TestClassify_NoLongerAccepted は、4.160.0 に MD-003 の 2 つ目の表から外した行に当たっていた違いが、「確かめるもの」になる
-// ことを検証する（UT-831 の classify のケース 6・8。BUG-084・BUG-085・BUG-087・BUG-089・BUG-092）。GitHub view は、これらを
-// GitHub と同じに出すようになった——違いが出れば退行である。
+// ことを検証する（UT-831 の classify のケース 6・8。BUG-084・BUG-085・BUG-087・BUG-092）。GitHub view は、これらを
+// GitHub と同じに出すようになった——違いが出れば退行である。www. の URL は、はじめから違いではなかった（BUG-089。4.162.0）。
 func TestClassify_NoLongerAccepted(t *testing.T) {
 	tests := []struct {
 		name string

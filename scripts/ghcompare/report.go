@@ -54,6 +54,20 @@ func report(w io.Writer, theme string, github, markview page, pairs []pairing, d
 	for _, row := range rows {
 		fmt.Fprintf(w, "  %s: %d 件\n", row, accepted[row])
 	}
+
+	// **0 件の行を黙っていない**（4.162.0）。見本が無いか、GitHub が変わって違いでなくなったかのどちらかで、どちらも実物と
+	// 比べていない。4.73.0 に誤った前提で受け入れた行は、ここに出ていれば 4.148.0 で気づけた（BUG-089）
+	fmt.Fprintln(w, "受け入れる違いのうち、この文書で起きなかったもの（見本が無いか、GitHub と同じになった。根拠は MD-003 の表）:")
+	none := true
+	for _, r := range acceptedRules {
+		if accepted[r.row] == 0 {
+			fmt.Fprintf(w, "  %s\n", r.row)
+			none = false
+		}
+	}
+	if none {
+		fmt.Fprintln(w, "  なし")
+	}
 }
 
 // groupDiffs は違いをまとめ、件数の多い順に並べる。

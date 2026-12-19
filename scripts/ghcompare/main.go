@@ -3,6 +3,7 @@
 //
 //	go run ./scripts/ghcompare                          # 公開しているリポジトリの検証用文書を GitHub とローカルの両方で開いて比べる
 //	go run ./scripts/ghcompare -url <URL> -doc <文書>   # 比べる GitHub のページと、MarkView で開く作業ツリーの文書を指定する
+//	go run ./scripts/ghcompare -probe <見本.md>         # push していない書き方の見当を付ける（Markdown API。probe.go）
 //
 // **rc を打つ前に人が動かす。CI には入れない**（GitHub の側の変化と通信の失敗で落ちるため）。
 // 合否も出さない。違いは「確かめるもの」と「受け入れた違い」（MD-003 の 2 つ目の表）に分けて出す。
@@ -39,7 +40,20 @@ func main() {
 	browser := flag.String("browser", "", "使うブラウザ（既定は自動で探す。MARKVIEW_SMOKE_BROWSER でも指定できる）")
 	themes := flag.String("themes", "light,dark", "比べるテーマ（, で区切る）")
 	dump := flag.String("dump", "", "集めた要素を JSON で書き出すディレクトリ（違いの元を調べるとき）")
+	sample := flag.String("probe", "", "Markdown API の 2 つのモードで描かせて食い違いを出す見本の文書（自分で書いたものだけ。GitHub へ送る）")
 	flag.Parse()
+
+	if *sample != "" {
+		text, err := os.ReadFile(*sample)
+		if err == nil {
+			err = probe(os.Stdout, markdownAPI, string(text))
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "ghcompare:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if err := run(*url, *doc, *frontend, *browser, *dump, strings.Split(*themes, ",")); err != nil {
 		fmt.Fprintln(os.Stderr, "ghcompare:", err)

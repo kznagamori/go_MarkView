@@ -108,9 +108,6 @@ function transparent(el) {
   // GitHub は表をこの要素で包み、表の題（caption。タグは落とす）の文字を、包みの中の表の前に置く（BUG-095）
   if (gh && el.matches("markdown-accessiblity-table")) return true;
   if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption")) return true;
-  // GitHub view が文字として見せている自動リンク（refs.js の gfm-text。GitHub ではリンクにならない。4.160.0。BUG-089）は、
-  // 要素として数えず、中の文字を周りの文字と同じに集める
-  if (!gh && el.matches("a.gfm-text")) return true;
   return gh && el.matches('a[target="_blank"][rel~="noopener"]') && el.children.length === 1 && el.firstElementChild.matches("img") &&
     el.textContent.trim() === "";
 }
