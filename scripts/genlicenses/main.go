@@ -122,6 +122,10 @@ func collectAssets() ([]entry, error) {
 
 	out := make([]entry, 0, len(vendors)+2)
 
+	// **同じ全文のファイルを 2 度以上載せない**（BR-042。4.168.0）。Mermaid の中のもの 16 件のうち 15 件の全文は、配布物の
+	// THIRD_PARTY_NOTICES の 1 つのファイルに入っている。2 件目からは、どの見出しの下にあるかを書く。
+	first := map[string]string{}
+
 	for _, v := range vendors {
 		if v.License == "" {
 			return nil, fmt.Errorf("vendor.json の %s に license がない（全文の位置。BR-042）", v.Name)
@@ -145,13 +149,15 @@ func collectAssets() ([]entry, error) {
 			note = "bundled in " + v.BundledIn
 		}
 
-		out = append(out, entry{
-			name:    v.Name,
-			version: v.Version,
-			kind:    kind,
-			note:    note,
-			text:    normalize(string(text)),
-		})
+		added := entry{name: v.Name, version: v.Version, kind: kind, note: note, text: normalize(string(text))}
+
+		if at, ok := first[v.License]; ok {
+			added.text = "The copyright notice and the full license text are included under \"" + at + "\" above."
+		} else {
+			first[v.License] = heading(added)
+		}
+
+		out = append(out, added)
 	}
 
 	gmc, err := texts.ReadFile("texts/github-markdown-css.txt")

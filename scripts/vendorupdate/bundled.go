@@ -31,13 +31,14 @@ const notBundled = "json5"
 // （BR-043 の照合 2 と同じ）。
 const coreJSHolder = "Denis Pushkarev"
 
-// bundledSources は照合 4 に要る、取得した中身。
+// bundledSources は照合 4・5 に要る、取得した中身。
 type bundledSources struct {
 	waveDromPackage []byte // wavedrom の package.json
 	json5Script     []byte // json5 の dist/index.min.js
+	mermaidNotices  []byte // mermaid の THIRD_PARTY_NOTICES（照合 5。mermaid.go）
 }
 
-// readBundled は、照合 4 に要る中身を、取得したものから集める。
+// readBundled は、照合 4・5 に要る中身を、取得したものから集める。
 //
 // package.json は frontend/vendor/ に置かない（asset.read）ため、取得の結果から取る。
 func readBundled(staging string, results []result) (bundledSources, error) {
@@ -54,6 +55,11 @@ func readBundled(staging string, results []result) (bundledSources, error) {
 		return src, fmt.Errorf("取得した json5 を読めない: %w", err)
 	}
 	src.json5Script = script
+
+	src.mermaidNotices, err = os.ReadFile(filepath.Join(staging, mermaidDir, mermaidNotice))
+	if err != nil {
+		return src, fmt.Errorf("取得した mermaid の告知を読めない: %w", err)
+	}
 
 	return src, nil
 }

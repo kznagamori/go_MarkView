@@ -136,11 +136,14 @@ func run() error {
 		return err
 	}
 
-	// **告知と、WaveDrom・JSON5 の中のものを照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
+	// **告知と、WaveDrom・JSON5・Mermaid の中のものを照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
 	// リポジトリの状態は変わらない。
 	current, err = collate(*dir, filepath.Join(staging, plantUMLDir, "viz-global.js"), current)
 	if err == nil {
 		err = collateBundled(results, sources, current)
+	}
+	if err == nil {
+		current, err = collateMermaid(results, sources.mermaidNotices, current)
 	}
 	if err != nil {
 		fmt.Println("\n告知と記録が食い違う。リリースを中止する（BR-043）")
@@ -199,10 +202,26 @@ func install(dir, staging string, results []result, current []entry) error {
 			}
 		}
 
+		// Mermaid の中のものは、一覧と全文を本体と一緒に取り直している（BR-042 の表）。取得元と日付もそろえる。
+		if e.BundledIn == mermaidName && e.License == mermaidDir+"/"+mermaidNotice {
+			e.Source, e.Fetched = sourceOf(results, mermaidName), fetched
+		}
+
 		updated = append(updated, e)
 	}
 
 	return writeManifest(filepath.Join(dir, "vendor.json"), updated)
+}
+
+// sourceOf は、その資産の取得元を返す。
+func sourceOf(results []result, name string) string {
+	for _, got := range results {
+		if got.name == name {
+			return got.source
+		}
+	}
+
+	return ""
 }
 
 func report(results []result) {

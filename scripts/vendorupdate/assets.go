@@ -13,7 +13,7 @@ type asset struct {
 	// files は tarball 内のパス（package/ を除く）と、置き先の対応。
 	files map[string]string
 
-	// tree は丸ごと取り出す階層。KaTeX のフォントに使う。
+	// tree は、直下のファイルをすべて取り出す階層（下の階層は取らない）。KaTeX のフォントと Mermaid の chunks/ に使う。
 	tree map[string]string
 
 	// read は**置かずに**中身だけを読むもの（tarball 内のパス）。照合にだけ使う（BR-043 の表の 4）。
@@ -44,13 +44,19 @@ const (
 
 var assets = []asset{
 	{
-		name: "Mermaid",
-		pkg:  "mermaid",
-		dir:  "mermaid",
+		name: mermaidName,
+		// すべての図種別・配置・ラベルの機能が入った配布物（MD-080。利用者の判断。4.168.0）。12 までは `mermaid`。
+		pkg: "@mermaid-js/mermaid-max",
+		dir: mermaidDir,
 		files: map[string]string{
-			"dist/mermaid.min.js": "mermaid.min.js",
-			"LICENSE":             "LICENSE",
+			"dist/mermaid-max.esm.min.mjs": "mermaid-max.esm.min.mjs",
+			"LICENSE":                      "LICENSE",
+			mermaidNotice:                  mermaidNotice, // 中のもの 16 件の一覧と全文。照合にも使う（mermaid.go）
 		},
+		// **選別しない。** 本体が、描く図の種類に要るファイルを相対の場所から読む。
+		tree: map[string]string{"dist/chunks/": "chunks/"},
+		// elkjs（EPL-2.0）の全文。告知には場所しか書かれていない。
+		preserve: []string{"licenses"},
 	},
 	{
 		name: "KaTeX",

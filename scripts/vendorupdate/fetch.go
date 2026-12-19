@@ -128,8 +128,13 @@ func extract(ctx context.Context, url string, a asset, dest string) (map[string]
 		name := strings.TrimPrefix(path.Clean(header.Name), "package/")
 
 		if target, ok := a.files[name]; ok {
-			if err := save(reader, dest, target); err != nil {
+			written, err := save(reader, dest, target)
+			if err != nil {
 				return nil, err
+			}
+
+			if written == 0 {
+				return nil, fmt.Errorf("%s が空である", target)
 			}
 
 			seen[name] = true
@@ -149,12 +154,15 @@ func extract(ctx context.Context, url string, a asset, dest string) (map[string]
 		}
 
 		for prefix, into := range a.tree {
-			if !strings.HasPrefix(name, prefix) {
+			// **直下のファイルだけを取る。** Mermaid の dist/chunks/ の下の esm/ は、圧縮していない本体のためのもの
+			// （BR-043 の「取り出すもの」。4.168.0）。
+			rest, ok := strings.CutPrefix(name, prefix)
+			if !ok || strings.Contains(rest, "/") {
 				continue
 			}
 
-			target := into + strings.TrimPrefix(name, prefix)
-			if err := save(reader, dest, target); err != nil {
+			// **空のファイルもそのまま置く**——Mermaid 13 の chunks/ には、空のモジュールが 1 つあり、ほかから読まれる。
+			if _, err := save(reader, dest, into+rest); err != nil {
 				return nil, err
 			}
 
@@ -183,41 +191,37 @@ func extract(ctx context.Context, url string, a asset, dest string) (map[string]
 	return read, nil
 }
 
-// save は tar の 1 件を書き出す。
-func save(reader io.Reader, dest, name string) error {
+// save は tar の 1 件を書き出し、書いたバイト数を返す。
+func save(reader io.Reader, dest, name string) (int64, error) {
 	// tarball の内容を信用して書き先を決めない。
 	clean := path.Clean(name)
 	if strings.HasPrefix(clean, "..") || path.IsAbs(clean) {
-		return fmt.Errorf("置き先として扱えない名前: %s", name)
+		return 0, fmt.Errorf("置き先として扱えない名前: %s", name)
 	}
 
 	target := filepath.Join(dest, filepath.FromSlash(clean))
 
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
+		return 0, err
 	}
 
 	file, err := os.Create(target)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	written, err := io.Copy(file, reader)
 	if err != nil {
 		file.Close() //nolint:errcheck
 
-		return err
+		return 0, err
 	}
 
 	if err := file.Close(); err != nil {
-		return err
+		return 0, err
 	}
 
-	if written == 0 {
-		return fmt.Errorf("%s が空である", name)
-	}
-
-	return nil
+	return written, nil
 }
 
 func get(ctx context.Context, url string) (io.ReadCloser, error) {
