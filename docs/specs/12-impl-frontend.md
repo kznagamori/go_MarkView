@@ -56,7 +56,6 @@ frontend/
 │   ├── wave.js             WaveDrom の読み込み・読み取り・描画（lazy.js が再 export する。IMP-234。4.131.0）
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
-│   ├── freshmeasure.js     Mermaid が描く間の測定を守り、描き終えた図が崩れていないかを確かめる（IMP-231。4.158.0）
 │   ├── ghlabels.js         GitHub view の Mermaid の図のラベルを、GitHub の図のページの許可リストで絞る（IMP-231。4.160.0）
 │   ├── status.js           ステータス領域
 │   ├── overlay.js          情報ダイアログ・エディタ選択ダイアログ・状態画面（#overlay の開閉と Tab、各 API）
@@ -102,7 +101,7 @@ frontend/
 - **`editorflow.js` は `main.js` を import しない**（4.93.0）。`main.js` はツリーのメニューの配線（IMP-270）を足すと 400 行の目安を超えるため、エディタで開く流れ（`showEditorDialog` / `openEditorsForTree` / `browseEditor` / `openInEditor` / `closeEditorDialog`）を分けた。**`overlay.js` / `editors.js` は描くだけ**（IMP-201, IMP-252）という分担は変えない。
 - **`navigate.js` は `main.js` を import しない**（`main.js` が配線のために `navigate.js` を import する）。`main.js` が 400 行の目安を超えたため、文書を開く経路（ダイアログ・ツリー・リンク・履歴・再読み込み・確認画面の `Open anyway`）と、その結果（`OpenResultDTO` / `LinkResultDTO` / イベントの `DocumentDTO` / `ErrorDTO`）の反映を分けた。
 - **`decorate.js` は `viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（`viewer.js` が `renderDocument` の手順 4〜6 で呼ぶ）。`viewer.js` が 400 行の目安を超えたため、手順の順序を持たない飾り付け（IMP-225 / IMP-226 / IMP-227）を分けた。**`viewer.js` は `markBrokenImages` を再 export する**——描画スモーク（BR-054）は `viewer.js` を動的に読んでこの関数を呼び、`viewer.js` の連結の失敗を 1 件の失敗として捉える（UT-811 のケース 8）。`decorate.js` を直接読むと、その失敗が見えなくなる。
-- **`lazy.js` は `puml.js` の `ensurePlantUML` / `drawPlantUML` / `redrawPlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054）、`viewer.js` / `docswitch.js` / `expand.js` は `dismissDiagramTooltip`（IMP-231。4.130.0））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。
+- **`lazy.js` は `puml.js` の `ensurePlantUML` / `drawPlantUML` / `redrawPlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
   - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカスは `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
@@ -116,8 +115,7 @@ frontend/
   - **`treekeys.js` は、自前のモジュールのうち `treenodes.js` と `util.js` だけを import する**。開く・展開・折りたたみの処理は `initTreeKeys(actions)` で `filetree.js` から受ける（`filetree.js` を import しない）。`filetree.js` は `focusTree` を再 export する（`treeroot.js` と `main.js` が使う）。
   - **`menukeys.js` は `util.js` だけを import する**。項目の実行と選択範囲の当て直しは、`contextmenu.js` が渡す。
   - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
-- **`freshmeasure.js` は自前の他のモジュールを import しない**（4.158.0。IMP-231。描画スモーク（BR-054）が、数えた値（`stats`）を直接読む）。使うのは `lazy.js` だけとする。
-- **`ghlabels.js` も自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
+- **`ghlabels.js` は自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
   - **`linenumbers.js` は、自前のモジュールのうち `state.js`・`refs.js`・`readpos.js`（4.142.0）・`util.js` だけを import する**（IMP-267）。本文の後処理・表の並べ替え・編集欄・Front Matter・テーマの切り替えなど多くの所から置き直しを頼まれるため、どこから import しても循環しない側に置く。
@@ -472,7 +470,6 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **0a.** **引き継ぐ状態を控える、または解除する**（DSP-352）。
   - **編集欄（セル・コードブロック）は、ここでは開いていない**（4.75.0）。開いている間は、文書を切り替える操作を拒み、再描画を控える（IMP-264）ため、`renderDocument` は編集欄を閉じた後にしか呼ばれない。v1.1.0 はここでセルの編集欄を取り消していた（FR-142 の改訂で、フォーカスが外れても入力を捨てなくなった）。**右クリックメニューもどちらの場合も閉じる**（IMP-249。本文を差し替えると、メニューが指していたリンクや選択範囲が無くなる。DSP-352）。**控えるより前に閉じる**——閉じるとフォーカスが開く前の要素（チェックボックスなど）へ戻り、その順番を控えられる。偽の場合は `leaveDocument()` も閉じるが、開いていなければ何もしない。
   - `doc.sameDocument` が**真**（同じ文書の再描画。1.7）なら、差し替える前の DOM から次を控える。**開閉が、文書に書かれたものと違う `<details>` の、順番（`#markdown` の中の出現順）といまの開閉**（1 で控えたものと比べる。FR-014。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)。それまでは開いているものの順番だけ）、**フォーカスのあるチェックボックスの順番**（**鍵の合うチェックボックス（`isOwnRef(input, "task")` が真のもの）を DOM の順に並べたときの位置**。目印の値の番号 `<n>` を読まない——値を解くのは `refs.js` だけである（IMP-260）。Go 側は番号を描画される順（DOM の順。脚注の中のものは末尾。BUG-027）に振る（IMP-120）ため、位置と番号は一致する。4.67.0。4.105.0 で「文書の順」から IMP-228 の表と同じ書き方に改めた。FR-014）、並べ替え（IMP-229 の `captureSort`）、原寸表示（IMP-228 の `captureMedia`）。拡大画面は閉じない（IMP-253）。
-  - **どちらの場合も、`lazy.js` の `dismissDiagramTooltip(#markdown)` を呼び、Mermaid の図が出しているツールチップを消す**（MD-080, IMP-231, DSP-352。4.130.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）。本文を差し替えた後では、消す契機（ノードの `mouseout`）が届かない。
   - **偽**（文書の切り替え）なら何も控えず、`docswitch.js` の `leaveDocument()`（IMP-250）で後始末する。拡大画面を閉じ（IMP-253 の `onDocumentSwitched`）、並べ替えと原寸表示の状態を空にする。**状態画面へ移るときと同じ関数を通す。**
   - **図の保存の枚（IMP-254）は、真なら、保存の途中でなければ `closePngPanel(false)` で閉じる。保存の途中なら閉じない**（UI-058。作り始めた画像のまま保存を続ける。FR-123）。**偽なら `leaveDocument()` が閉じ、保存の途中なら取りやめる**（IMP-250）。**ツリーのフィルターの枚と並べ替えの枚は、どちらの場合も閉じない**（DSP-352, UI-033, UI-034）。行番号と Front Matter の見せ方は設定であり、控えも解除もしない（1b・0c・10a で当てる。4.116.0。0c は 4.125.0）。
 - **0b.** **`state.doc = doc` とし、`state.target` を `null` にする**（状態画面の対象を消す。IMP-250）。0a は差し替える前の DOM を**前の描画の鍵**で照合し、6b〜6d と 11 は新しい DOM を**新しい鍵**で照合する（`isOwnRef` は `state.doc.refKey` を読む。IMP-260）。**この位置から動かさない**——`F5` や更新検知では鍵が変わる（IMP-102）ため、前にずらすとチェックボックスの順番を控えられず、後ろにずらすと並べ替えと編集の印が付かない。
@@ -918,14 +915,13 @@ AR-021 / MD-061 / MD-082 / MD-085 / MD-090 / NFR-013 を実装する。
 
 ```js
 // js/lazy.js
-export async function ensureMermaid()  // 未読込なら <script> を挿入して初期化
+export async function ensureMermaid()  // 未読込なら import() で読み、初期化（4.168.0。IMP-231）
 export async function ensureKaTeX()    // 未読込なら <script> と <link> を挿入
 export async function drawDiagrams(root, needsMermaid, gen)  // IMP-220 の手順 8。Mermaid（needsMermaid のとき）と PlantUML と WaveDrom（どちらも条件なし。IMP-233, IMP-234）を描き、すべてを出し終えたら onAllDiagramsSettled（WaveDrom は 4.131.0）
 export async function redrawDiagrams(root, gen)              // IMP-243 のテーマの切り替えと IMP-264 の編集欄の取り消し。知らせは drawDiagrams と同じ
 export async function drawMermaid(root, gen)    // Mermaid だけを描く（IMP-231）。gen を省くと自分で世代を進める（描画スモーク）
 export async function redrawMermaid(root, gen)  // Mermaid だけを描き直す（IMP-231）
 export async function switchDiagramView(root, needsMermaid, gen) // GitHub view の切り替えで図を合わせる（IMP-269。4.131.0）
-export function dismissDiagramTooltip(root)     // Mermaid のツールチップを消す（IMP-231。4.130.0）
 export function drawMath(root)                  // 数式を描く（IMP-232）。手順 8 で doc.needsKaTeX のときに呼ぶ
 export async function renderMermaidImage(source, theme) // 図の PNG 保存のための描き直し（IMP-231, IMP-255。4.116.0）。SVG の文字列を返す
 
@@ -961,7 +957,7 @@ export { startDrawing } from "./drawing.js";                               // �
 >
 > 実際に `plantuml.js` は `document.getElementById('status')` を決め打ちで書き換えており、
 > **`index.html` の `<footer id="status">` を壊していた**（[調査報告](../bugs/2026-09-05-bug-006-status-id-collision.md)）。
-> Mermaid にも同じ形の決め打ち（`cy`）がある。
+> Mermaid 12 までにも同じ形の決め打ち（`cy`）があった（13.0.0 には無い。4.168.0）。
 >
 > **自前の id は、同梱資産が決め打ちする id と重ならないようにする**（IMP-202）。
 > 資産を更新したときの検査は [BR-043](06-build-release.md) が定める。
@@ -974,63 +970,66 @@ export { startDrawing } from "./drawing.js";                               // �
 ### IMP-231: Mermaid の初期化 **MUST**
 
 ```js
-mermaid.initialize({
-  startOnLoad: false,
-  securityLevel: 'strict',   // MD-081
-  theme: state.theme === 'dark' ? 'dark' : 'default',
-  look: state.gitHubView ? 'neo' : 'classic',  // MD-080, DSP-270, DSP-024。どちらも明示する（BUG-021, BUG-047。4.131.0）
-  dompurifyConfig: { SANITIZE_NAMED_PROPS: true },  // AR-053。ラベルの id / name に user-content- を付ける
-  ...(state.gitHubView ? GITHUB_DIAGRAM : {}),      // GitHub view のときだけ。下記（4.131.0）
-});
-
-// GitHub の図を描くページの設定（2026-12-13 に確かめた）。値は DSP-024 の表と対で直す
-const GITHUB_DIAGRAM = {
-  flowchart: { diagramPadding: 48 },
-  // 文字の太さは描く文字の太さ（400）と同じ。Mermaid が測った値の控えの鍵を既定の表示と分けるために書く（4.160.0）
-  sequence: { diagramMarginY: 40, messageFontWeight: "normal", noteFontWeight: "normal", actorFontWeight: "normal" },
-  gantt: { useWidth: 1200 },
-  pie: { useWidth: 1200 },
-};
+// js/lazy.js（4.168.0。Mermaid 13）。本文の描画・テーマの描き直し・GitHub view の切り替え・PNG 保存のための描き直しが使う
+function mermaidConfig(theme, gitHubView) {
+  const dark = theme === "dark";
+  const common = {
+    startOnLoad: false,
+    securityLevel: "strict",         // MD-081
+    htmlLabels: true,                // ラベルの HTML を描く（MD-080）。13 の既定は false で、HTML が文字のまま出る
+    output: { cssVariables: false }, // 色を決まった値で書かせる（下記）
+  };
+  if (!gitHubView) return { ...common, theme: dark ? "dark" : "default" }; // Mermaid の既定のテーマ（MD-080, DSP-270）
+  return { ...common, ...GITHUB_DIAGRAM, theme: dark ? "classic-dark" : "classic",
+           themeVariables: { ...GITHUB_DIAGRAM.themeVariables, ...(dark ? GITHUB_DARK : GITHUB_LIGHT) } };
+}
 ```
 
-- **既定の表示と `GitHub view`（FR-072）で違うのは、上の `look` と `GITHUB_DIAGRAM` と、次の 3 つだけとする**（MD-080, DSP-024。4.131.0。4.147.0 で次の項目の書体を外し、4.160.0 で 3 つを足した。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。`theme`・`securityLevel`・`dompurifyConfig` は同じにする——**GitHub の `securityLevel` は `antiscript` だが、合わせない**（MD-081。同梱の Mermaid では `strict` と同じ動きである）。
-  1. **ラベルのタグを GitHub の許可リストで絞る**（`js/ghlabels.js`）: 描いた SVG を本文（または Mermaid ファイル）へ入れた直後に、`foreignObject` の中の HTML の要素のうち、GitHub の図のページが描いた後に通す許可リスト（`a` `b` `blockquote` `br` `dd` `div` `dl` `dt` `em` `h1`〜`h6` `hr` `i` `li` `ul` `ol` `p` `pre` `span` `strike` `strong` `table` `tbody` `td` `tfoot` `th` `thead` `tr`）に無いものを外し、中身を残す（`img` は消える）。**要素を減らすだけで、属性を足さず、文字を変えない**。PNG 保存の描き直し（下の `renderMermaidImage`）も同じにする
-  2. **図の枠の最小の高さ**: 描いた図の器を最低 180px にし、図を左右の中央・上寄せにする（`github.css`。DSP-270）
-  3. **文字を測るときの書体**: Mermaid は `body` の直下に一時の SVG を足して文字の大きさを測り、書体を指定しないものは `body` の書体を引き継ぐ。`GitHub view` の間は、その SVG に GitHub の図のページの書体（`Helvetica, arial, freesans, clean, sans-serif`・12px）を当てる（`github.css`。`body:has(> #app[data-view="github"]) > svg`）。**測った値は文字・大きさ・太さ・書体の指定を鍵に控えられ、ページの書体は鍵に入らない**ため、`GITHUB_DIAGRAM.sequence` の 3 つの太さを `"normal"` にして鍵を分ける（描く文字の太さは 400 と同じ）。**4.147.0 で「書体を替えても効かない」としたのは、既定の表示で控えた値が使われていたためである**設定は 1 つの関数（`mermaidConfig(theme, gitHubView)`）で組み立て、本文の描画・テーマの描き直し・`GitHub view` の切り替え・PNG 保存のための描き直しのすべてが使う。**`GitHub view` が効くのは Markdown の文書と Mermaid ファイルの両方**である（FR-072）。
-- **シーケンス図の行の間隔は、4.160.0 から上の 3 で GitHub に合わせる**（[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)。2026-12-19 に W1 で、GitHub の 44px と同じになった。**既定の表示の 21 種類の図は、表示を切り替える順に関わらず同じ大きさで、`GitHub view` の図も順に関わらず同じだった**——控えの鍵を分けたため）。**以下は 4.147.0 の記録**: シーケンス図の行の間隔は GitHub に合わせない（MD-003 の 2 つ目の表。4.147.0）。GitHub の図のページは 44px、MarkView は 58px である。4.131.0 では「`GitHub view` で描く間だけ `body` の書体を `Helvetica, Arial, sans-serif` にする」としていたが、**実装の時点（2026-12-16。W1）で確かめると、`body` の書体・大きさ・行の高さのどれを替えても 58px のまま変わらず、替えている間に画面の描画（フレーム）が出てちらついた**（`smoke.md` の 8 つの図で 14 フレーム、合わせて 262ms）。4.131.0 の決まり（「ちらつくなら、この 1 点は合わせずに MD-003 の表へ移す」）のとおり移した。違いの理由（GitHub の側の設定か版か）は確かめていない。
+- **資産は ES モジュールで、`import()` で読む**（4.168.0。AR-021）。`lazy.js` からの相対の `../vendor/mermaid/mermaid-max.esm.min.mjs` を動的に読み、既定の export を使う（`window.mermaid` は使わない）。本体は、描く図の種類に要る `chunks/` のファイルを自分で読む。**読み込めなければ、これまでと同じく原文を残して理由を添え、次の文書の描画で読み直す**（FR-023。`import()` は、失敗したファイルを次に呼んだときに取り直す。W1 で確かめた）。
+- **既定の表示では、見た目に関わる設定を渡さない**（MD-080。4.168.0。利用者の判断）。渡すのはテーマの名前だけで、書体・線の形（13 の既定は、角の丸い折れ線）・余白・影は Mermaid の既定のままにする。**テーマの名前は、既定と同じ `default` でも書く**——Light と Dark の対が見て分かるようにする。`initialize` は、呼ぶたびに前の設定をすべて置き換える（13.0.0 で確かめた。`GitHub view` から戻しても、前の設定は残らない）。
+- **`output: { cssVariables: false }` を外さない**。13 の既定では、SVG の中の色が `var(--mermaid-…, 既定値)` と `color-mix()` で書かれる。決まった値で書かせるのは、PNG 保存（SVG を画面の外で画像に読む。IMP-255）と、描画スモークが色を比べるため（UT-816）。
+- **`GitHub view`（FR-072）で違うのは、上のテーマと `GITHUB_DIAGRAM` と、次の 3 つだけとする**（MD-080, DSP-024。4.131.0。4.168.0 で Mermaid 13 に合わせて書き直した）。**`GitHub view` が効くのは Markdown の文書と Mermaid ファイルの両方**である（FR-072）。
+  1. **ラベルのタグを GitHub の許可リストで絞る**（`js/ghlabels.js`。4.160.0。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）: **ラベルを差し込んだ直後**（下の `bindFunctions` の後）に、`foreignObject` の中の HTML の要素のうち、GitHub の図のページが描いた後に通す許可リスト（`a` `b` `blockquote` `br` `dd` `div` `dl` `dt` `em` `h1`〜`h6` `hr` `i` `li` `ul` `ol` `p` `pre` `span` `strike` `strong` `table` `tbody` `td` `tfoot` `th` `thead` `tr`）に無いものを外し、中身を残す（`img` は消える）。**要素を減らすだけで、属性を足さず、文字を変えない**。PNG 保存の描き直しも同じにする
+  2. **線のラベルの箱の枠を外す**（4.168.0）: 13 は線のラベルの箱に 1px の枠を描き、設定では消せない。GitHub（12）には無いため、`.edgeLabel > rect` の `stroke` を `none` にする。既定の表示では 13 のまま枠を出す
+  3. **図の枠の最小の高さ**: 描いた図の器を最低 180px にし、図を左右の中央・上寄せにする（`github.css`。DSP-270）
 
-- **`dompurifyConfig: { SANITIZE_NAMED_PROPS: true }` を落とさない**（AR-053）。**Mermaid の図のラベルには書き手が HTML を書け**（`A["<span id='tooltip'>x</span>"]`）、`securityLevel: 'strict'` でもその `id` は SVG の中に残る。残ると画面の要素（`#tooltip`）や同梱資産の決め打ち（`#status`）を乗っ取る（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。この設定で DOMPurify が `id` / `name` を `user-content-` 付きへ書き換える（Mermaid 11.17.2 で実測）。**資産を更新したら、描画スモーク（BR-054）でこれが効いていることを確かめる。**
-- **`look` を省かない**（MD-080, DSP-270, [BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)）。**Mermaid 12.0.0 から、図種別ごとの設定（`flowchart` / `sequence` / `class` / `state` / `er` ほか）の既定が `look: 'neo'` になり、全体の `look` を指定しないと `neo` で描かれる**（全体の既定は `classic` のまま。同梱の 12.0.0 で実測）。`neo` はノードに灰色（`rgba(185,185,185,1)`）の `drop-shadow` を付け、Dark では枠をグラデーションにする。**Dark の背景では光のにじみに見える。** **既定の表示は `classic` に固定し、`GitHub view` では GitHub に合わせる**（いまは `neo`。MD-080。4.131.0。利用者の判断。4.130.0 までは既定の表示を GitHub に合わせて変えるとしていた）。**GitHub が変わったら `GitHub view` の側だけを追従させ、描画スモークの期待値（`scripts/smoke` の `mermaidLook`。UT-816）と DSP-024 を一緒に変える。** PlantUML の `maxSvgSize`（IMP-233）と同じく、**同梱資産の更新だけで見た目が変わらないようにする**ための明示である。
+```js
+// GitHub の図（Mermaid 12 の neo）に寄せる値。DSP-024 の表と対で直す（4.168.0。12.4.1 の neo と並べて測って決めた）
+const GITHUB_DIAGRAM = {
+  fontFamily: '"trebuchet ms", verdana, arial, sans-serif', // 12 の既定の書体。13 の既定は Arimo・Arial
+  flowchart: { diagramPadding: 48, curve: "basis" },
+  sequence: { diagramMarginY: 40, height: 80 },
+  er: { diagramPadding: 8, entityPadding: 9.4 },
+  gantt: { useWidth: 1200 },
+  pie: { useWidth: 1200 },
+  themeVariables: { /* 矢じり（arrowhead*・circleArrowhead*・crossArrowhead*）、ノードの形ごとの余白（*Padding*・hexagonSlant・
+                       doubleCircleGap・circleMinDiameter）、actorRadius: 6、dropShadow（右へ 1px・下へ 2px・ぼかし 2px の rgb(185 185 185)） */ },
+};
+const GITHUB_LIGHT = { edgeLabelBackground: "rgba(232, 232, 232, 0.5)" };
+const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 0.5)" }; // Dark は枠がグラデーションになる
+```
 
-- **描く間の測定を守り、描き終えた図を確かめる**（MD-080, NFR-061。`js/freshmeasure.js`。4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）。Mermaid は、描く途中で要素を作り・属性を変え・`getBBox` で測る、を繰り返して、ノードの配置と図の枠（`viewBox`）を決める。**一部の Windows の PC の WebView2 は、属性を変えた直後の `getBBox` に、変える前の形を返した**（ラベルの器を 120 × 96 に縮めた直後に 1200 × 1200。SVG 2 と CSSOM View の「呼んだ時点の形を返す」に反する）。同梱資産は改変できない（BR-042）ため、MarkView の側で次の 2 段を行う。
-  - **1 段目（防ぐ）**: `mermaid.render` の間だけ、`SVGGraphicsElement.prototype.getBBox` を包む。元の要素に加えて、**同じ親の中の、元の要素のすぐ後ろに `visibility="hidden"` で置いた複製**（子孫ごと）でも測り、複製はすぐ取り除く。位置か大きさが 0.5 px 以上違えば、複製の値を返す。作ったばかりの要素には前の配置が無く、今の属性で測られる（壊れる PC で確かめた）。**正常なエンジンでは 2 つの値が一致し、図は変わらない。** 包みは `finally` で必ず外し、MarkView のほかの測定には効かせない。
-  - **通る所は 1 つにする**（`lazy.js` の `renderOnce`）。本文の図・テーマと `GitHub view` の描き直し・Mermaid ファイル・PNG 保存の描き直しのすべてが、ここで `mermaid.render` を呼ぶ。順番待ち（下の「図の PNG 保存のための描き直し」）の中で呼ぶので、2 つの描画で包みは重ならない。
-  - **2 段目（見つける）**: 図を本文に入れて `onDiagramSettled` を呼んだ後、**文書の描画を待たせずに**フレームを 2 回待ち、図の枠（`viewBox`）と、表示されている中身の外接矩形（`svg.getBBox()`）を比べる。描画が済んだ後は、壊れる PC でも正しく測れる。対象は、Mermaid が枠を「中身の外接矩形 + 上下左右に同じ余白」で決める図種別（`aria-roledescription` が `flowchart-v2`・`classDiagram`・`er`・`stateDiagram`・`mindmap`）だけとし、**左右の余白の差と上下の余白の差が、どちらも画面の大きさに直して 2 px 以内**なら正しいとする（余白の値は図種別と `GitHub view` で違うため見ない）。
-    - 超えていれば、図の保存の枚が開いていれば閉じ（待つ間に開きうる。IMP-254）、図の器を原文の `pre` に戻し（行の包みを付ける。`sourcePre`。IMP-267）、理由（`mermaidMisLaid`。IMP-290）を添えて、`onDiagramSettled` をもう一度呼ぶ（原寸表示・拡大画面・PNG 保存のボタンが外れる）。
-    - **許す差を、図の座標で見ない**。図の題は SVG の文字で、縮めて出すと、エンジンが高さを画面の画素に丸める。図の座標に戻した高さは縮尺で変わり、縮尺 0.25 の正常な図で 1.1 ずれる（画面では 0.3 px）。図の座標で 1 までとすると、**題のある横長の正常な図を、縮尺によって弾く**（2026-12-18 のレビューで見つけた）。正常な図のずれは、縮尺 0.02 まで縮めても画面で 1.3 px 以内だった（W1 / L1。57 個の図）。崩れた図は、縮めて出しても数百 px ずれる。
-    - **中身は `svg` の全体で測る。中の `g` だけを測らない**——図の題（`title:`）は `g` の外（`svg` の直下）にあり、`g` だけを測ると、**題のある正常な図を、どの PC でもすべて弾く**（仮の対応の `d71c42d` で起きた）。
-    - 世代が変わった・器が外れた・編集欄で隠れている・拡大画面へ移っている・大きさが 0（閉じた折りたたみの中など）の図は確かめない。**後から見えるようになっても、次に描くまで確かめ直さない**（1 段目が効いていれば崩れない）。PNG 保存の描き直しは本文に入れないため、1 段目だけを通る。
-    - **自動では描き直さない**——同じ環境では、たいてい同じように崩れる。一時の乱れなら `F5` で直るため、理由の文で `F5` を勧める（利用者の判断）。
-  - **折り返しの幅の誤差を直す**（UI-012, MD-080。4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)）: 同じ間、`Element.prototype.getBoundingClientRect` も包み、**HTML の要素のうち、幅が自分の `max-width`（`px` の指定）と 0.05 px 未満だけ違うもの**の幅を、`max-width` の値ちょうどにして返す。Mermaid はラベルに `max-width` で折り返しの幅を付けて測り、**測った幅がその値と `===` で等しいときだけ**折り返す。Windows の表示スケールが 175 % や 350 % のとき、Chromium の返す幅は 200 ではなく 200.00001 のような値になり、折り返されずに文字が切れた。0.05 px は、Chromium の配置の刻み（1/64 px）の丸めより大きく、文字の幅の差より小さい。**誤差の無い環境（100 %・WebKitGTK）では何も変えない。** 図の `svg` も `max-width` を持つが、対象は HTML の要素だけとする。
-  - **とらない方法**: 「測る前に更新を促す」（`getComputedStyle` や `offsetHeight` を挟む）は、約束が破れている前提では保証が無い。ラベルを SVG の文字で描く（`htmlLabels: false`）は、それでも測りながら描くうえに、見た目が GitHub と変わる（MD-002, MD-003）。描いた後に `viewBox` だけを測り直すのは、ノードの配置と辺がすでに崩れている。
-  - **手間**: 測るたびに複製を 1 つ作る。ノード 300 個の flowchart で、W1 は 1.4 → 1.5 秒、L1 は 4.0 → 4.7 秒。いちばん増えるのは 1 つのノードを何度も測るクラス図で、クラス 100 個の図で W1 は 1.2 → 1.5 秒、L1 は 2.8 → 4.4 秒（2026-12-18 に測った。続けて 2 回描いた 2 回目）。正しく描けることを優先して受け入れる。
+  - **合わせられない所は MD-003 の 2 つ目の表に挙げる**。シーケンス図の行の間隔は、12 では測った文字の高さから決まり、GitHub は書体の違いで 44px になっていた。13 は行の高さから計算して 53px になり、行の間隔だけを変える設定が無い（`boxMargin` を減らすと行は 44px になるが、注記と枠の余白まで詰まり、図全体の高さが GitHub から離れる。2026-12-20 に並べて確かめた）。
+  - **GitHub が 13 へ上げたら見直す**。そのときは、この設定の多くが要らなくなる。
+- **描いた後に `bindFunctions(器)` を必ず呼ぶ**（4.168.0）。13 の SVG の文字列には、HTML のラベルの中身が入っていない（置き場所だけがある）。**`innerHTML` に入れた後にこの関数を呼ぶと、無害化したラベルが差し込まれる。** 呼ばないと、ラベルの無い図になる。**差し込みに失敗したら、文字の無い図を残さず、原文に戻して理由を添える**（FR-023）。
+- **図のラベルに、本文の文字の決まりを及ぼさない**（MD-080。4.168.0）。13 はラベルの幅を `body` の直下の見えない要素で測る。本文の `overflow-wrap: break-word` などを引き継ぐと、描いた後に折り返しが増え、文字が箱からはみ出して切れた（4 か所で起きた）。`components.css` の `.mermaid-rendered foreignObject` で `overflow-wrap`・`word-break`・`line-break`・`letter-spacing`・`text-indent` を初めの値に戻す。
+- **ラベルの `id` と `name` は、13 の無害化が必ず落とす**（AR-053。13.0.0 で実測）。4.43.0〜4.167.0 は `dompurifyConfig: { SANITIZE_NAMED_PROPS: true }` で `user-content-` を付けさせていたが、13 でこの設定は無くなった。**資産を更新したら、描画スモーク（BR-054。UT-813）で、接頭辞の無い `id` が残っていないことを確かめる。**
+- **描く途中の測定を守る対策（`js/freshmeasure.js` と、描いた後の確かめ）は外した**（4.168.0。利用者の判断。MD-080）。4.158.0・4.159.0 で入れた 2 つは、Mermaid 12 が描く途中の SVG を `getBBox` で測り、ラベルの幅を `===` で比べていたためのものである（[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)・[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)）。13 では原因に当たる所が無い:
+  - **配置は画面の要素を使わずに計算する。** 測るのは、ラベルごとに新しく作る HTML の要素の幅（`getBoundingClientRect` と `scrollWidth` の大きいほうを切り上げる）と、canvas の文字の幅だけで、81 個の図を描く間に `getBBox` は 1 度も呼ばれなかった（2026-12-20。W1）。
+  - 幅は切り上げて使い、等しいかどうかでは比べない。表示スケール 175 % でも、長いラベルは 100 % と同じ所で折り返した（同日）。
+  - 描いた後の確かめは、「枠の余白が上下左右でそろう」ことを正しい図の条件にしていた。13 では ER 図と状態遷移図の正しい図でもそろわず、残すと弾いてしまう。
+  - **前提が崩れたら描画スモークが止める**（UT-833 が `getBBox` の回数を、UT-834 が 175 % のラベルを見る）。
+- **通る所は 1 つにする**（`lazy.js` の `renderOnce`）。本文の図・テーマと `GitHub view` の描き直し・Mermaid ファイル・PNG 保存の描き直しのすべてが、ここで `mermaid.render` を呼ぶ。
 - `startOnLoad: false` とし、描画対象を明示的に指定する。
-- 描画対象は `.code-block[data-mermaid] pre.mermaid-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。`mermaid.render` に渡す id は `mermaid-svg-<n>` とする（IMP-233 の 2 と同じ連番。`user-content-` で始めない。AR-053）。
-- **ノードのツールチップ（`click` の説明）は、Mermaid が `body` の末尾に置く 1 つの要素（`div.mermaidTooltip`）で出す。** 同梱資産は改変できない（BR-042）ため、次の 2 つを MarkView の側で行う（4.130.0）。
-  - **初めの位置を CSS で決める**（`.mermaidTooltip { top: 0; left: 0; }`。DSP-270。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）。Mermaid は `position: absolute` だけを与えて位置を決めないため、要素は `#app` のすぐ下に置かれ、ページが 6px 高くなる。出すときは Mermaid が `left` / `top` を書き込む。
-  - **図を画面から取り除く・動かす前に、出ているツールチップを消す**（`dismissDiagramTooltip(root)`。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）。消す処理は Mermaid がノードの `mouseout` に付けており、ノードが無くなると届かない。Mermaid は出しているノードに `hover` のクラスを付けるので、`root` の中の `g.hover` を探して `mouseout`（`bubbles: true`）を送る。呼ぶのは 5 か所——`renderDocument` の手順 0a（文書の切り替えと再描画。IMP-220）、状態画面で `#markdown` を空にする前（IMP-250）、**図を拡大画面へ移す前**（ノードに乗せたまま、キーで拡大画面を開いたとき。IMP-253。4.142.0）、拡大画面の図を本文へ戻す前（IMP-253）、**`redrawMermaid` が描いた図を原文へ戻す前**（テーマと `GitHub view` の切り替え。キーで切り替えると、ノードに乗せたまま図が入れ替わる。IMP-243, IMP-269）。**要素（`.mermaidTooltip`）そのものは削除しない**——画面に残っている図が古い要素を持ち続け、その後ツールチップが出なくなる。
-
-  ```js
-  // js/lazy.js
-  export function dismissDiagramTooltip(root)  // root の中のノードが出している Mermaid のツールチップを消す
-  ```
-- 描画に失敗したブロックは、元のソースをコードブロックとして残し、エラー内容を併記する（FR-023）。1 つの失敗が他のブロックの描画を止めないよう、ブロック単位で例外を捕捉する。
+- 描画対象は `.code-block[data-mermaid] pre.mermaid-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。`mermaid.render` に渡す id は `mermaid-svg-<n>` とする（IMP-233 の 2 と同じ連番。`user-content-` で始めない。AR-053）。13 は、この id を SVG の中のほかの id の頭にも付ける。
+- **ノードのツールチップ（`click` の説明）は、SVG の `<title>` として出る**（4.168.0）。WebView が出すもので、図が無くなれば一緒に消え、画面に要素を足さない。4.130.0〜4.167.0 にあった 2 つの手当て——`.mermaidTooltip` の初めの位置（[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）と、図を取り除く前に消す `dismissDiagramTooltip`（[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)）——は外した。**Mermaid が渡した要素の外に何かを足すようになったら、描画スモークのはみ出しの検査（UT-828）が気づく。**
+- 描画に失敗したブロックは、元のソースをコードブロックとして残し、エラー内容を併記する（FR-023）。**出すのは Mermaid の文言の 1 行目だけとする**（4.168.0。`Error at line 2, column 11: Expected a participant id, got …` の形で、行・桁・理由がそろっている。13 の文言は 2 行目から原文の抜き書きが続く）。1 つの失敗が他のブロックの描画を止めないよう、ブロック単位で例外を捕捉する。
 - テーマ切り替え時は、`mermaid.initialize` をやり直したうえで、`ownSource(block)`（保存しておいた `data-source`）から再描画する（FR-070）。（4.105.0 で、次の 3 つの子項目をこの項目の下へ移した。それまでは下の `securityLevel` の項目の下に字下げされていた。）
   - **資産の読み込みが済んでいるかを条件にしない。** 初めての図の資産を読み込んでいる間に切り替えると、読み込みを待っていた文書の描画は世代が変わって描かずに戻る（IMP-230）。条件にすると、**図が原文のまま残る**（v1.0.0 には世代が無く、読み込みの後にそのまま描いていたため起きなかった）。読み込み中なら同じ読み込みを待ち（IMP-230）、鍵の合うブロックが無ければ資産を読まずに戻る（NFR-013）。
   - **描き直す図のブロックは、描き終えるまで描き直す前の高さに固定する**（DSP-370。`drawing.js` の `holdHeight` / `releaseHeight`。ブロックに `is-redrawing` を付け、高さを `--diagram-height` に入れる）。描画済みの SVG を原文の `<pre>` へ戻した時点で高さが変わり、図より下の本文が動くためである。**固定は `onDiagramSettled` を呼ぶ直前に解く**（成功・失敗のどちらでも）——原寸表示の判定と当て直しは図の本来の配置で測る（IMP-228）。世代が変わって描かずに戻ったブロックは解かない（次の描画が解くか、本文ごと差し替わる）。
   - **描けなかった図（理由を添えたブロック。`.mermaid-error` / `.plantuml-error` / `.wavedrom-error`）は描き直さない**（DSP-370）。原文のコードブロックは CSS だけで新しい配色に追随し、**描き直しても同じ原文からは描けない**（構文エラー・上限を超える図・未対応の図種別）。**PlantUML では、処理系が配置を計算し終えるまで数秒かかり、その間メインスレッドが止まる**（上限を超える図も計算し終えてから拒む。NFR-012 の例外。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）ため、描き直すとテーマを切り替えるたびに画面が止まる。読み込めなかった資産の読み直しは、次の文書の描画（`F5` を含む）で行う。（4.105.0 で理由を改めた。それまでは「描き直すと、PlantUML は描けないまま原文の `<pre>` を器に置き換えるため、理由が出るまで本文が動き、原文の中の検索のハイライトが外れる」としていたが、4.96.0 から描いている間も原文を残すため成り立たない。）
-- **図の PNG 保存のための描き直し**（FR-123。4.116.0。IMP-255）: `renderMermaidImage(source, theme)` は、`mermaid.initialize` を保存の色（`theme`。`light` なら `default`、`dark` なら `dark`）で呼び直して `mermaid.render` で描き、**描いた SVG の文字列を返したうえで、表示中のテーマの設定へ戻す**。設定の残り（`securityLevel` / `look` / `dompurifyConfig`）は本文と同じにする（MD-081, BUG-021, AR-053）。**`mermaid.initialize` はページ全体の設定であるため、本文の描画・テーマの描き直し・保存のための描き直しの「`initialize` と `render` の組」は、`lazy.js` の 1 つの順番待ち（約束の鎖）で 1 つずつ行う**（途中に別の描画が挟まると、本文の図が保存の色で描かれる）。描いた SVG は本文に入れず、`onDiagramSettled` / `syncHits` / `onAllDiagramsSettled` を呼ばず、描画の世代を進めない（本文の描画ではない）。`mermaid.render` に渡す id は `nextDiagramId` の連番（IMP-233 の 2）とする。**呼ぶのは色が表示中のテーマと違うときだけ**（同じなら画面の図をそのまま使う。FR-123）。
-- **`securityLevel: 'strict'` は、URL を指定した `click` のリンクを止めない**（11.17.2 で実測。ノードが SVG の `<a xlink:href>` で包まれる）。止まるのはコールバックだけである。図の中のリンクは、IMP-223 が本文のリンクと同じ経路で扱う（MD-081, [BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。
+- **図の PNG 保存のための描き直し**（FR-123。4.116.0。IMP-255）: `renderMermaidImage(source, theme)` は、`mermaid.initialize` を保存の色（`mermaidConfig(theme, state.gitHubView)`）で呼び直して `mermaid.render` で描き、**描いた SVG の文字列を返したうえで、表示中のテーマの設定へ戻す**。設定の残りは本文と同じにする（MD-081, BUG-021）。**13 は SVG の文字列にラベルの中身を入れない**（上記）ため、画面の外に置いた見えない器へ入れて `bindFunctions` を呼び、`GitHub view` ならラベルを絞ってから、`XMLSerializer` で文字列に戻す。器は必ず取り除く（4.168.0）。**`mermaid.initialize` はページ全体の設定であるため、本文の描画・テーマの描き直し・保存のための描き直しの「`initialize` と `render` の組」は、`lazy.js` の 1 つの順番待ち（約束の鎖）で 1 つずつ行う**（途中に別の描画が挟まると、本文の図が保存の色で描かれる）。描いた SVG は本文（`#markdown`）に入れず、`onDiagramSettled` / `syncHits` / `onAllDiagramsSettled` を呼ばず、描画の世代を進めない（本文の描画ではない）。`mermaid.render` に渡す id は `nextDiagramId` の連番（IMP-233 の 2）とする。**呼ぶのは色が表示中のテーマと違うときだけ**（同じなら画面の図をそのまま使う。FR-123）。
+- **`securityLevel: 'strict'` は、URL を指定した `click` のリンクを止めない**（11.17.2 で実測。ノードが SVG の `<a xlink:href>` で包まれる。13 では `<a href>`。`util.js` の `linkHref` は両方を読む）。止まるのはコールバックだけである。図の中のリンクは、IMP-223 が本文のリンクと同じ経路で扱う（MD-081, [BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。
 
 ### IMP-232: KaTeX の初期化 **MUST**
 
@@ -1730,7 +1729,7 @@ export function hideStateScreen()
 export function leaveDocument()   // 文書の切り替えと状態画面への移行の後始末（下記）
 ```
 
-- `#state-screen` に描画し、`#markdown` は空にする。**空にする前に `dismissDiagramTooltip(#markdown)` を呼ぶ**（IMP-231。4.130.0。BUG-059）。
+- `#state-screen` に描画し、`#markdown` は空にする。
 - **状態画面へ移ることは文書の切り替えである**（1.7, DSP-352）。`#markdown` を空にする**前に**、`renderDocument` の手順 0a の「偽」の場合と同じ後始末を行う。**2 か所に書かず、`docswitch.js` の 1 つの関数（`leaveDocument()`）にまとめ、`viewer.js`（手順 0a）と `navigate.js`（状態画面を出す前）から呼ぶ。** `leaveDocument()` は次を行う。
   - 編集欄は開いていない（開いている間は文書の切り替えを拒み、状態画面への移行も控える。IMP-264。4.75.0）。右クリックメニューを閉じる（`closeContextMenu`。IMP-249）。検索を閉じる（IMP-241）。
   - 拡大画面を閉じる（`onDocumentSwitched`。IMP-253）。
@@ -1856,7 +1855,6 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 
 - 開いたら、操作バーの最初のボタンへ `focus({ preventScroll: true })` する。`Tab` / `Shift+Tab` は操作バーの中だけを巡る（IMP-251 のフォーカストラップと同じ形）。
 - `handleExpandKey` は UI-104 の表のキーを扱う。**`Esc` は扱わない**（閉じるのは IMP-244 の振り分けの (3)。IMP-244 は `Esc` を先に振り分けてから、残りのキーをここへ渡す）。**`Enter` / `Space` はフォーカスしているボタンの既定の実行に任せる**（`false` を返す。IMP-251 と同じ理由）。
-- **要素を戻す前に `dismissDiagramTooltip` を呼ぶ**（移していた図に対して。IMP-231。4.130.0。[BUG-059](../bugs/2026-12-13-bug-059-mermaid-tooltip-remains.md)。差し替えで古い要素を捨てるときも同じ）。**本文から移す前にも呼ぶ**（4.142.0）。
 - 閉じたら、要素を戻してから、**`opener` がまだ DOM にあればそこへ、無ければ同じ鍵のボタン（IMP-228）へ、それも無ければ `deps.focusViewer()` で本文ペインへ**フォーカスを戻す（FR-122）。
   - **`opener` と同じ鍵のボタンへは `focus({ preventScroll: true })` で戻す。** 再描画の後のボタンは画面の外にありうるため、`focus()` だけでは本文がスクロールして、FR-122 の「本文のスクロール位置を開く前のまま保つ」と DSP-350 に反する。
   - **閉じた状態にしてから戻す**（`focusViewer` は拡大画面の表示中は何もしない。IMP-220）。
@@ -1993,10 +1991,10 @@ export async function makePng(svg, options)  // options: { scale, colors: 'light
 - **blob URL（`URL.createObjectURL`）で読まない。`createImageBitmap` も使わない**（FR-123 の NOTE）。Mermaid の HTML のラベル（`foreignObject`）を含む SVG を blob URL で読むと、W1（WebView2）でも WebKitGTK でも canvas が汚れて `toBlob` が拒まれる。data URL なら両方とも画面のとおりに（日本語のラベルも）描ける（実現性検討の試作。2026-12-06）。**拒まれたときに HTML のラベルを使わない設定で描き直して試す経路は持たない**（利用者の判断）。
 - **PNG を作る canvas を GPU で描かせない**（手順 4 の `willReadFrequently: true`。4.126.0。利用者の判断）。W1（WebView2）の実機で、GPU の canvas は WebView2 の GPU のプロセスに画像の大きさの十数倍のメモリを取らせた——2,800 万画素の `1x` で MarkView 全体が 2.3 GB を超えた（CPU の canvas では 631 MB。6,209 万画素でも山は 1 GB 以下で、増えたのは画像の大きさほど）。WebKitGTK（CI のランナー）でも、既定の canvas は作るたびにメモリが増えて戻らなかった（CPU の canvas は作る間だけ増えて戻る）。かかる時間はどちらも変わらない。保存は 1 回描いて PNG にするだけで、GPU の得が無い。**DOM 検査のヘッドレスの Edge（`--disable-gpu`）はもともと CPU で描くため、外しても振る舞いでは気づけない**（90.6.5 の PNG の上限の行）。本文の表示とスクロールは今までどおり GPU を使う。
 - **WaveDrom の図**（FR-123。4.131.0）: 画面には `img` しか無いため、**色が表示中のテーマと同じでも、`renderWaveDromImage(source, colors, { transparent })`（IMP-234）で SVG の文字列を作り直す**（1 枚 3〜24 ミリ秒）。文字列の `width` / `height` を倍率に合わせて書き換え（`DOMParser` の `image/svg+xml` で読み、画面の DOM には入れない）、手順 3 から後は同じに進む。`Transparent` では、矢印の上の文字の下敷きも塗らない。
-- **Mermaid の図は、`GitHub view` の間は見えている見た目（`neo`）で作る**（FR-072。4.131.0）。描き直すときも `mermaidConfig(colors, state.gitHubView)` を使う（IMP-231）。**影が図の端で切れないことを、実装の時点で確かめる**（切れるなら、書き出す SVG の `viewBox` に影の分の余白を足す）。
+- **Mermaid の図は、`GitHub view` の間は見えている見た目（GitHub に合わせた設定）で作る**（FR-072。4.131.0）。描き直すときも `mermaidConfig(colors, state.gitHubView)` を使う（IMP-231）。**影が図の端で切れないことを、実装の時点で確かめる**（切れるなら、書き出す SVG の `viewBox` に影の分の余白を足す）。
 - **画素数は、使う SVG（描き直したならその SVG）の本来の大きさから求める**。枚に出した画素数（表示中の図から求めた。IMP-254）とわずかに違いうるが、枚の表示は直さない（上限は Go が確かめ直す。IMP-185, IMP-197。Claude の案）。
 - 大きさの上限は、呼び出し側（IMP-254）が開くときと選ぶたびに確かめる。ここでは確かめ直さない。
-- **PNG に出ないもの**（FR-123）: Mermaid のラベルの中の数式（KaTeX の CSS とフォントが SVG の外にある）と、図が参照する外部の画像（画像として読んだ SVG は外のものを読まない）。図そのものが地の矩形を描くもの（PlantUML の `skinparam backgroundColor` など）は、`Transparent` でもその色が残る（Claude の案）。いずれも利用者向け文書の「困ったとき」に書く（NFR-071）。
+- **PNG に出ないもの**（FR-123）: 図が参照する外部の画像（4.167.0 までは Mermaid のラベルの中の数式も——12 は KaTeX の HTML で描き、CSS とフォントが SVG の外にあった。13 は図形で描くので出る。4.168.0）。画像として読んだ SVG は外のものを読まない。図そのものが地の矩形を描くもの（PlantUML の `skinparam backgroundColor` など）は、`Transparent` でもその色が残る（Claude の案）。いずれも利用者向け文書の「困ったとき」に書く（NFR-071）。
 - かかる時間: 普通の図は数十 ms、縦に約 4 万 px の図（PlantUML の 4 倍）でも W1 で 0.3 秒、実機の Linux で 1.8 秒（実現性検討の試作）。**描き直しは、PlantUML の大きな図では数秒メインスレッドを止める**（IMP-233。NFR-012 の例外）。
 - 作った文字列は保持しない（呼び出し側が Go へ渡したら捨てる）。
 
@@ -2454,7 +2452,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | --- | --- |
 | 1 | 編集欄が開いていれば `deps.refuseIfEditing()` で拒んで戻る（FR-140） |
 | 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`）にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
-| 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——`neo` と `classic` は図の高さが違い、描き終えるたびに下の本文が動くためである |
+| 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——2 つの表示では図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
 | 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
 | 6 | 行番号の置き直しを頼む（`requestLineNumbers()`。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
@@ -2789,9 +2787,6 @@ export const S = {
   pumlInclude:     'Include directives are not supported.',
   pumlUnsupported: (maxPx) => `PlantUML could not render this diagram. It may be unsupported or larger than ${maxPx.toLocaleString("en-US")} px.`, // 上限は puml.js の定数（4.96.0。BUG-030）
   pumlFailed:      'PlantUML rendering did not complete.',
-
-  // Mermaid の図の枠と中身が食い違っていた（MD-080, IMP-231。4.158.0。BUG-082）。崩れた図の代わりに出す
-  mermaidMisLaid:  'Mermaid could not lay out this diagram correctly in this environment. Reload (F5) to try again.',
 
   // WaveDrom の図を描けなかった理由（FR-150, MD-088, DSP-274。4.131.0）
   waveSyntax:   (message) => `WaveDrom: ${message}. JavaScript expressions are not supported.`,  // message は JSON5 の文言（行と桁を含む）

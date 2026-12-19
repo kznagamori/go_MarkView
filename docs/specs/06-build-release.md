@@ -116,7 +116,7 @@ CI において、生成スクリプトを実行した結果と、リポジト�
 
 ### BR-042: 埋め込み資産のバージョン管理 **MUST**
 
-Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、**実ファイルをリポジトリにコミットして管理する**。**`viz-global.js` が同梱する Viz.js・Graphviz・Expat と、WaveDrom・JSON5 が同梱するものも同じ管理下に置く**（後述）。
+Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、**実ファイルをリポジトリにコミットして管理する**。**`viz-global.js` が同梱する Viz.js・Graphviz・Expat と、WaveDrom・JSON5 が同梱するものと、Mermaid が同梱するもの（4.168.0）も同じ管理下に置く**（後述）。
 
 | 項目 | 規定 |
 | --- | --- |
@@ -155,8 +155,22 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 | バージョン | WaveDrom の中の 4 つは、配布物から読めないため空とする（BR-040 の「補足（同梱元）」を表示する）。`core-js` は 2.6.5 |
 | 構成が変わったことの検出 | **更新のたびに、取得した `wavedrom` の `package.json` の `dependencies` の名前から `json5` を除いたものが、記録した 4 つと過不足なく一致することを確かめる**（BR-043 の表）。告知を持たないため、ここで見る。**`json5` を除くのは、コマンドライン版だけが使い、`wavedrom.unpkg.min.js` には入っていないためである**（3.11.1 の `dependencies` は `onml`・`json5`・`tspan`・`logidrom`・`bit-field` の 5 つ。配布物の中身も見て確かめた）。**JSON5 は、`index.min.js` の中の `core-js` の版の文字列（`version:"2.6.5"`）と著作権表示（`Denis Pushkarev`）が記録と一致することを確かめる** |
 
+**Mermaid に含まれるもの**（4.168.0）
+
+`@mermaid-js/mermaid-max` の `.mjs` には、ほかの作者のものが 16 件入っている（DOMPurify・MathJax・elkjs・roughjs・d3 の一部など）。**一覧と著作権表示は、配布物の `THIRD_PARTY_NOTICES` に書かれている。** 名前の見出し（下に `-` の線が並ぶ行）ごとに 1 件である。
+
+| 項目 | 規定 |
+| --- | --- |
+| 記録 | `vendor.json` に `bundledIn: "Mermaid"` を付けて記録する。**名前は `THIRD_PARTY_NOTICES` の見出しのとおりに書く**（照合に使う） |
+| ライセンス全文 | `THIRD_PARTY_NOTICES` をそのまま `frontend/vendor/mermaid/` に置き、改変しない。`license` はこのファイルを指す。**自動更新のたびに取り直す**（本体と一緒に入れ替わる）。**elkjs だけは本文が無い**（EPL-2.0 の場所を示すだけ）ため、`frontend/vendor/mermaid/licenses/elkjs-EPL-2.0.txt` に置き、自動更新で入れ替えるときも残す |
+| ライセンス種別 | 2 つから選べるものは選んだほうを書く: **elkjs は EPL-2.0**（もう一方は GPL-3.0-or-later で、NFR-051 が許さない）、**DOMPurify は Apache-2.0**（もう一方は MPL-2.0。Mermaid の配布物がこちらを選んでいる） |
+| バージョン | `THIRD_PARTY_NOTICES` の「どのファイルに入っているか」の行に版が書かれているもの（MathJax・DOMPurify・elkjs・roughjs）だけを記録し、ほかは空とする |
+| 構成が変わったことの検出 | 更新のたびに、見出しの名前の集まりと、ライセンスの書かれ方を記録と突き合わせる（BR-043 の表の 5） |
+
+- **ライセンス一覧（BR-040）では、同じ全文のファイルを 2 度以上載せない。** 2 件目からは「どの見出しの下に全文があるか」を 1 行で書く——16 件の全文が 1 つのファイルに入っており、件数だけ繰り返すと一覧が 0.5 MB 増える。
+
 > [!IMPORTANT]
-> **ライセンス全文がバンドルの中に入っていない。** `viz-global.js` の先頭にあるのは「含んでいる」という短い告知だけで、`Permission is hereby granted` も `Eclipse Public License` も現れない。**Mermaid や KaTeX のように tarball から `LICENSE` を取り出すことができないのは、この 3 件と、WaveDrom・JSON5 の中のもの（上の表。4.131.0）である。**
+> **ライセンス全文がバンドルの中に入っていない。** `viz-global.js` の先頭にあるのは「含んでいる」という短い告知だけで、`Permission is hereby granted` も `Eclipse Public License` も現れない。**Mermaid や KaTeX のように tarball から `LICENSE` を取り出すことができないのは、この 3 件と、WaveDrom・JSON5 の中のもの（上の表。4.131.0）と、Mermaid の中の elkjs（4.168.0）である。**
 > だからこそ、**告知とリポジトリの記録が一致していることを機械で確かめる**（BR-043）。
 >
 > **版が空であることを理由に記録から外さない。** 再頒布の条件は**名称・ライセンス種別・全文**の 3 つで満たせる（NFR-051）。版は「どれを取ってきたか」を人が追うための情報であって、条件ではない。
@@ -177,7 +191,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 開発時の更新手順は以下とする。
 
 1. 開発者がローカルで対象バージョンを取得し、`frontend/vendor/` に配置する。
-2. **PlantUML を更新した場合は、`viz-global.js` の告知を照合する**（BR-043 の表）。同梱物が入れ替わっていれば、`plantuml/licenses/` の全文と `vendor.json` の記録もあわせて直す。**WaveDrom か JSON5 を更新した場合は、同じ表の 4 を照合し、入れ替わっていれば `wavedrom/licenses/` か `json5/licenses/` の全文と記録を直す**（4.131.0）。
+2. **PlantUML を更新した場合は、`viz-global.js` の告知を照合する**（BR-043 の表）。同梱物が入れ替わっていれば、`plantuml/licenses/` の全文と `vendor.json` の記録もあわせて直す。**WaveDrom か JSON5 を更新した場合は、同じ表の 4 を照合し、入れ替わっていれば `wavedrom/licenses/` か `json5/licenses/` の全文と記録を直す**（4.131.0）。**Mermaid を更新した場合は、表の 5 を照合する**（4.168.0）。
 3. `vendor.json` を更新する。**版だけでなく `spdx` と `license` も見る。**
 4. ライセンス生成（BR-040）を実行する。
 5. **決め打ち id の検査**（`go run ./scripts/domids`）と描画スモークテスト（BR-054）をローカルで実行し、表示を確認する。
@@ -214,6 +228,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 | 2 | 告知の**著作権者の名前**（`Copyright (c)` と年を取り除いた残り。`Michael Daines`）が、`license` の指す全文に**含まれる** | **リリースを中止する。** 上流で権利者が変わったか、置いてある全文が別物である |
 | 3 | Viz.js の版が告知と一致する | **告知の値を `vendor.json` へ書き戻す**（失敗にしない） |
 | 4（4.131.0。WaveDrom か JSON5 を更新したとき） | `wavedrom` の `package.json` の `dependencies` の名前から `json5` を除いたものが、`vendor.json` の `bundledIn: "WaveDrom"` の一覧と**過不足なく一致する**。`json5` の `index.min.js` に、`vendor.json` の `bundledIn: "JSON5"` の版と著作権表示が現れる（BR-042） | **リリースを中止する**（1 と同じ理由。`reason` は `notice-mismatch`）。**開発用の依存（`devDependencies`）は数えない** |
+| 5（4.168.0。Mermaid を更新したとき） | `THIRD_PARTY_NOTICES` の見出しの名前が、`vendor.json` の `bundledIn: "Mermaid"` の一覧と**過不足なく一致する**。**各見出しの下に、記録したライセンス種別の印がある**（`SPDX-License-Identifier:` の行にその種別がある。行が無ければ、`MIT License`・`BSD 3-Clause License`・`ISC License` の文字がある。elkjs は行に `EPL-2.0` がある） | **リリースを中止する**（1 と同じ理由。`reason` は `notice-mismatch`）。**版は書き戻す**（失敗にしない。3 と同じ。版が読めないものは空のまま） |
 
 > [!IMPORTANT]
 > **照合 1 で数える集合は 3 件である。** 告知は 1 行目に配布物そのもの（`Viz.js 3.24.0`）を書き、
@@ -232,7 +247,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 > 逆に、この照合で捕まえられないものもある。**同じ 3 件のまま、上流が全文だけを差し替えた場合**である。著作権表示（2）に現れない変更は検出できない。ここは Mermaid / KaTeX が tarball の `LICENSE` を毎回取り直すのに劣る点であり、**そのことを承知したうえでの判断**である。
 
 **同梱資産が決め打ちする DOM の id を検査する**（`scripts/domids`）。取得した資産の中から
-`document.getElementById('<literal>')` の形をすべて取り出し、**`frontend/index.html` が定義する id と
+`document.getElementById('<literal>')` の形をすべて取り出し（**`.js` と `.mjs` の両方を見る**。4.168.0。Mermaid 13 は `.mjs` で、`.js` だけを見ると黙って素通りする）、**`frontend/index.html` が定義する id と
 交差しないこと**を確かめる。
 
 ```bash
@@ -261,13 +276,13 @@ go run ./scripts/domids   # 交差があれば終了コード 1。どのファ�
 > 独自のページだった）、**id の衝突は判定しない。** 見る場所が違う検査であり、片方で代替できない。
 
 > [!NOTE]
-> **Mermaid にも決め打ちがある**（`cy`）。いま無事なのは、たまたまその名前を使っていないからである。
+> **Mermaid 12 までにも決め打ちがあった**（`cy`。13.0.0 には無い。4.168.0）。無事だったのは、たまたまその名前を使っていなかったからである。
 > **「いま衝突していない」ことと「衝突しない」ことは違う。** 版が上がれば決め打ちも変わりうる。
 
 **取得に成功した場合**の処理順序は以下とする。
 
 1. 最新安定版を取得し、`frontend/vendor/` を更新する。
-2. **同梱物の構成を照合する**（上記の表。`viz-global.js` の告知と、WaveDrom・JSON5 の中のもの）。**表の 1・2・4 に当たったらここで止め、リリースを中止する。**
+2. **同梱物の構成を照合する**（上記の表。`viz-global.js` の告知と、WaveDrom・JSON5 の中のもの）。**表の 1・2・4・5 に当たったらここで止め、リリースを中止する。**
 3. `vendor.json` を更新する。**取得したライセンス種別と Viz.js の版もここで書き戻す。**
 4. ライセンス情報（BR-040）を再生成する。
 5. **決め打ち id の検査（上記）と描画スモークテスト（BR-054）を実行する。**
@@ -304,11 +319,11 @@ go run ./scripts/vendorupdate -dir <path>  # 別の場所へ出して確かめ�
 | 事項 | 決めたこと |
 | --- | --- |
 | 取得元 | npm レジストリの tarball（`registry.npmjs.org`）。`latest` の dist-tag を引くため、**プレリリース版は定義上現れない** |
-| 取り出すもの | Mermaid は `dist/mermaid.min.js` と `LICENSE`。KaTeX は `dist/katex.min.js` / `dist/katex.min.css` / `dist/fonts/` 一式と `LICENSE`。**PlantUML は `plantuml.js` / `viz-global.js` と `LICENSE`**（`emoji.js` と `openiconic.js` は取らない。AR-020）。**WaveDrom は `wavedrom.unpkg.min.js`・スキン 5 つ（`skins/` の `dark` / `narrow` / `narrower` / `narrowerer` / `lowkey`。標準のスキンは本体に入っている）と `LICENSE`、JSON5 は `dist/index.min.js` と `LICENSE.md`**（4.131.0）。**`wavedrom` の `package.json` は、照合（表の 4）のために中身を読むだけで、`frontend/vendor/` に置かない**——置くと実行ファイルに埋め込まれる（AR-020。4.139.0） |
+| 取り出すもの | **Mermaid は、npm の `@mermaid-js/mermaid-max` の `dist/mermaid-max.esm.min.mjs`・`dist/chunks/` の直下のすべて・`LICENSE`・`THIRD_PARTY_NOTICES`**（4.168.0。4.167.0 までは `mermaid` の `dist/mermaid.min.js` と `LICENSE`。`dist/chunks/` は本体が相対の場所から読むため、ファイルを選ばない——**空のファイルが 1 つあり、それも要る**。圧縮していない版の `mermaid-max.esm.mjs` と `dist/chunks/esm/` は取らない）。KaTeX は `dist/katex.min.js` / `dist/katex.min.css` / `dist/fonts/` 一式と `LICENSE`。**PlantUML は `plantuml.js` / `viz-global.js` と `LICENSE`**（`emoji.js` と `openiconic.js` は取らない。AR-020）。**WaveDrom は `wavedrom.unpkg.min.js`・スキン 5 つ（`skins/` の `dark` / `narrow` / `narrower` / `narrowerer` / `lowkey`。標準のスキンは本体に入っている）と `LICENSE`、JSON5 は `dist/index.min.js` と `LICENSE.md`**（4.131.0）。**`wavedrom` の `package.json` は、照合（表の 4）のために中身を読むだけで、`frontend/vendor/` に置かない**——置くと実行ファイルに埋め込まれる（AR-020。4.139.0） |
 | 欠落の扱い | 要るものが 1 つでも tarball に無ければ**失敗**とする。版が上がって配置が変わったことに気づかないまま、欠けた資産で配布するのが最悪の結末である |
 | 一部だけの更新 | **しない。** 5 つのうち 1 つでも取れなければどれも更新しない（4.130.0 までは 3 つ）。半端に新しい組み合わせを作らず、リリースノートに書く内容も「更新した / しない」の 2 通りで済む |
 | 置き換え方 | 一時ディレクトリへ取得し、**全部そろってから**置き換える。置く前に既存を消す（版によってフォントの構成が変わりうるため） |
-| 告知の照合 | **`viz-global.js` の先頭を読み、`vendor.json` の `bundledIn` の一覧・著作権表示・Viz.js の版と突き合わせる**（上記）。PlantUML を取得したときだけ行う。**WaveDrom・JSON5 の中のものの照合（表の 4。4.131.0）は、そのどちらかを取得したときに行う** |
+| 告知の照合 | **`viz-global.js` の先頭を読み、`vendor.json` の `bundledIn` の一覧・著作権表示・Viz.js の版と突き合わせる**（上記）。PlantUML を取得したときだけ行う。**WaveDrom・JSON5 の中のものの照合（表の 4。4.131.0）は、そのどちらかを取得したときに行う**。**Mermaid の中のものの照合（表の 5。4.168.0）は、Mermaid を取得したときに行う** |
 | 決め打ち id の検査 | **`scripts/vendorupdate` は行わない。** 資産を置き換えた後にワークフローが `scripts/domids` を実行する（上記）。**資産の更新の有無によらず CI でも毎回走る**（BR-052） |
 | 失敗時の終了コード | **0。** 取得の失敗でリリースを中止しないため、呼び出し側が判断できるよう `updated` と `reason`（`updated` / `already-latest` / `fetch-failed` / **`license-rejected`** / **`notice-mismatch`**）を返す。**後ろの 2 つは中止を意味する**（取得の失敗とは扱いが違う。`release.yml` が `vendor-update` ジョブを失敗させる）。**決め打ち id の衝突は別の工程で判定する**ため、ここには現れない |
 
@@ -480,7 +495,7 @@ Release の本文には少なくとも以下を含める。
 
 | 対象 | 検証 |
 | --- | --- |
-| Mermaid | `flowchart` / `sequenceDiagram` / `classDiagram` / `stateDiagram` / `erDiagram` / `gantt` / `pie` を含む検証用文書を描画し、各ブロックについて SVG 要素が生成されること |
+| Mermaid | `flowchart` / `sequenceDiagram` / `classDiagram` / `stateDiagram` / `erDiagram` / `gantt` / `pie` を含む検証用文書を描画し、各ブロックについて SVG 要素が生成されること。**どの図にも見える文字があること**（4.168.0。Mermaid 13 はラベルを描いた後に差し込む。IMP-231） |
 | KaTeX | インライン数式・ブロック数式・`math` コードブロックを描画し、数式要素が生成されること |
 | PlantUML | **Graphviz を要する図（`class`）と要さない図（`sequence`）の両方**を描画し、各ブロックについて SVG 要素が生成されること |
 | **WaveDrom**（4.131.0） | **`signal` / `reg` / `assign` の 3 種類を描画し、各ブロックについて大きさを持つ `<img>`（`data:` URL）が生成されること。** **式を書いた原文が実行されず**（書いた式が触るはずの値が変わっていないこと）**理由の表示になること**（MD-089）、上限を超える原文が理由の表示になること（MD-088）、**大きさの見積もり（本番の `waveskin.js` の `exceedsLimits`）と、できた図の確かめ（`exceedsDrawn`。4.137.0）が、決めた入力——上限ちょうど・文字列の数・`Infinity`・負の値など——で正しく答えること**（4.133.0。すり抜けると画面が固まり、途中で止められない。**見積もりを通った入力は実際に WaveDrom に渡し、終わることも見る**。4.137.0）、Dark の配色で、決めた色（矢印の青・文字の白）が使われ、標準の明るい色の塗りが残っていないこと（DSP-274。**WaveDrom は更新が速く、色の置き換えが版の更新でずれうる**）、SVG が本文の DOM に直に入っていないこと |
@@ -490,9 +505,9 @@ Release の本文には少なくとも以下を含める。
 | **文書の id の名前空間** | **本文の中の `id` が AR-053 の表のとおりであること**——図の SVG の外では、`user-content-` で始まるか、フロントエンドが作る図の器の id（`plantuml-svg-N`）であること。**図の SVG の中では、XHTML 名前空間の要素（Mermaid のラベルの HTML）の `id` が `user-content-` で始まること。** SVG 名前空間の要素の `id`（`mermaid-svg-N`、シーケンス図の `actor0`、PlantUML の `ent0001` など）は処理系のものとして判定しない。**Mermaid のラベルに書いた `id` が接頭辞付きになっていること**（IMP-231）。**`Status` という見出しの文字が、PlantUML の描画の後も書き換わっていないこと**（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)。同梱の `plantuml.js` は `#status` を決め打ちで書き換える）|
 | **表の並べ替えの比較** | 本番の `tablesort.js` の `parseNumber` と `compareCells` を決めた入力で呼び、結果が FR-130 の比較の規則（数値として比べる・`,` と `%`・数字の並び・数値を先に置く・空のセルを後ろに置く）どおりであること。**ファイルツリーの名前の比べ方（FR-038。4.114.0）の例も同じ比べ方で並べ、Go 側の並びと突き合わせる**（同じ規則で比べることの確かめ。漢字など、照合の実装の違いで並びが違いうるものは例に入れない。4.115.0。利用者の判断）。**突き合わせは、実行のたびに Go の並びと直接比べるのではなく、同じ例と期待の順を、Go は単体テスト（UT-302）で、画面はここ（UT-814 のケース 19・20）で確かめて行う**（4.118.0。利用者の判断）。**降順での空のセルの扱いと安定性は並べる側の処理であり、ここでは見ない**（手動テスト） |
 | **目印の照合** | 本番の `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` と `tablesort.js` の `attachSortButtons` が、**変換時の鍵の合う要素（GFM の要素と、Go 側が出した Mermaid / PlantUML / WaveDrom（4.131.0）のブロック）だけ**を対象にすること。**生 HTML で書いた目印**（鍵の違うもの・鍵の無いもの・形の崩れたもの）を、編集や並べ替えの対象にせず、**書かれたとおりのリンク先としても、図として描画する原文やコピーする原文としても使わない**こと（FR-063, FR-130, FR-141, FR-142, MD-084, NFR-030。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。**v1.2.0 で書き換えの対象になったフェンス付きのコードブロック（`code`）と修飾できるブロック（`text`）も含める**（FR-145, FR-146。4.77.0。利用者の判断。判定は UT-815）。**要素を種類で集めると混ざる、GFM が出すが目印を持たない要素**（Alerts の見出しの `p`、広いリストと脚注の `li`、字下げ形式のコードブロックなど）は、どの種類で照合しても対象にしないことを正しいとする。**図の器と `svg` の子孫は集めない**（Mermaid のラベルの `<p>` の数は資産の版で変わる。4.78.0）。**行番号の目印（`refs.js` の `lineOf`）と Front Matter の器（`ownFrontMatter` / `isOwnRef(…, 'frontmatter')`）も含める**——生 HTML で書いた `data-line` で偽の番号を出させず、生 HTML で装った器を切り替えの対象にしない（FR-028, FR-029, NFR-030。4.118.0。利用者の判断。判定は UT-815 のケース 26〜32） |
-| **Mermaid の見た目** | 描けた Mermaid の図が **IMP-231 の `look` で描かれていること——既定の表示では `classic` で、影（計算値の `filter`）の付いた要素が無い。`GitHub view` では `neo` で、影の付いた要素がある**（4.131.0 で 2 つに分けた。MD-080, DSP-270, DSP-024。[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)・[BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md)）。**`data-look` を持つ図が 1 つも無ければ失敗とする**（何も見ずに通らない）。**GitHub に追従して `GitHub view` の `look` を変えるときは、期待値も一緒に変える** |
-| **Mermaid が描く間の測定**（4.158.0。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)） | **測定が古い値を返す描画エンジンを、ページの中で模擬して描く**（壊れる PC は手元に無い）。作ったばかりの要素は正しく測れる模擬では、ふつうに描いたときと同じ図になること。作ったばかりの要素も古い模擬では、崩れた図が出ず、理由と原文が出ること。**模擬しないときは、測った値を 1 度も差し替えず、正常な図を 1 つも弾かないこと**（IMP-231。判定は UT-833） |
-| **表示スケールを変えた Mermaid の図**（4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)） | **ブラウザを表示スケール 175 % で起動し**、長いラベルのある図を 5 種類（flowchart・stateDiagram・classDiagram・erDiagram・mindmap。mindmap のほかは題も付ける）描いて、**どのラベルの文字も切れず、折り返したラベルが図ごとに 1 つ以上あること**。**題のある図が、理由の表示に替わらずに出ること——縮めて出す横長の図 6 つ（縮尺 0.5 以下）でも**。どの図も、枠と中身を比べる確かめ（IMP-231 の 2 段目）を通ったこと（MD-080, UI-012, IMP-231。判定は UT-834） |
+| **Mermaid の見た目**（4.168.0 で書き直した） | 描けた Mermaid の図が、**既定の表示では Mermaid 13 の既定のテーマで、`GitHub view` では GitHub に合わせた設定で描かれていること**（MD-080, DSP-270, DSP-024。[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md)・[BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md)）。**フローチャートのノードの地と枠の色と、影（計算後の `filter`）の色を、表示ごとのリテラルと比べる**（判定は UT-816）。**ノードを持つ図や影の付いた要素が 1 つも無ければ失敗とする**（何も見ずに通らない）。**GitHub に追従して値を変えるとき・Mermaid が既定のテーマを変えたときは、期待値も一緒に変える**（後者は、利用者が新しい見た目を見てから。MD-080） |
+| **Mermaid が描く間の測定**（4.168.0 で書き直した。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)） | **文書の図を描く間に、SVG の要素の `getBBox` が 1 度も呼ばれないこと**（MD-080, IMP-231。判定は UT-833）。呼ばれるようになれば、描く途中の測定に頼る作りに戻ったということであり、BUG-082 の対策を外した前提が崩れる。**数える仕掛けが働いていることも、同じ描画の中で確かめる**（0 回が「数えていないから」でないこと）。4.158.0〜4.167.0 は、壊れた描画エンジンを模擬して対策が効くことを見ていた |
+| **表示スケールを変えた Mermaid の図**（4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)） | **ブラウザを表示スケール 175 % で起動し**、長いラベルのある図を 5 種類（flowchart・stateDiagram・classDiagram・erDiagram・mindmap。mindmap のほかは題も付ける）描いて、**どのラベルの文字も切れず、折り返したラベルが図ごとに 1 つ以上あること**。**切れ目の無い長い語が、1 行のまま箱に収まること**（4.168.0。本文の文字の決まりが図に及ぶと、2 行に割れてはみ出す）。**題のある図が、題とともに出ること——縮めて出す横長の図 6 つ（縮尺 0.5 以下）でも**（MD-080, UI-012, IMP-231。判定は UT-834。4.168.0 で、枠と中身を比べる確かめの項目を、対策と一緒に外した） |
 | **見える文字の照合** | 検証用文書の修飾できるブロック（FR-146, FR-147）のすべてについて、**フロントエンドが数える見えている文字と、Go 側が構文木から組み立てる見えている文字が 1 文字も違わないこと**（4.73.0）。食い違うと、そのブロックは修飾できなくなる（書き込む前に照合して止める。FR-146）。**WebKitGTK との差は、ここでは見えない**（手動テストで見る。NFR-061） |
 | **PlantUML の処理系の動き**（4.130.0。[BUG-051](../bugs/2026-12-13-bug-051-plantuml-missing-end-rendered.md)・[BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md)） | **仕様・利用者向け文書・検証用データが処理系の動きとして当てにしているものを、決めた例で描いて期待と比べること**: 構文エラーの例がエラー図になること（`testdata/e2e/plantuml-limits.md` の 2 節と `testdata/e2e/png.md` の PNG 保存用のエラー図）、`@enduml` の無いシーケンス図が図になること、`@startsalt` の簡単なモックが図になること、`ditaa` が図にならないこと、**アイコン（`<&key>`）と絵文字（`<:smile:>`）の書き方を使った図が描けないこと**（MD-083。`salt` は 4.133.0 で事実に合わせて逆にした。利用者の判断。アイコンと絵文字は 4.134.0）。**資産の更新（BR-043）で処理系の動きが変わったことを、リリースの前に知るためである。** 違っていたら、期待と一緒に仕様と文書を直す |
 | **画面の枠からのはみ出し**（4.130.0。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)） | Mermaid・PlantUML・WaveDrom（4.131.0）・KaTeX を描き終えた後に、**ページの高さと幅がウィンドウを超えていないこと**（`html` と `body` の中身の大きさが表示領域に収まる）。同梱資産は渡した要素の外（`body` の末尾）にも要素を足すため、資産の更新で増えたときに気づけるようにする。**検査のページの枠は、本番の `index.html` そのものを使う**（本文に変換済みの HTML を差し込み、`main.js` の代わりに検証のスクリプトを読む。4.135.0。それまでは「同じ組み立てにする」としていた——写しを持つと、本番の枠が変わったときに検査だけが古い枠を見続ける） |
@@ -516,7 +531,7 @@ go run ./scripts/smoke -browser "C:\Program Files\Google\Chrome\Application\chro
 | 事項 | 決めたこと |
 | --- | --- |
 | 検証用文書 | **主に次の 2 つを順に描く**（ほかに使うものは末尾に書く）。 `testdata/smoke.md`（同梱資産と画像（**生 HTML の `<img>` に相対パスで書いた画像を含む**。4.106.0）、**`Status` の見出し、ラベルに `id` を書いた Mermaid の図、GFM の表とタスクとリンク、生 HTML で書いた偽の目印、生 HTML で偽装した PlantUML / Mermaid のブロック（別の鍵・鍵なし・形の崩れた目印）と `data-source` を偽装したコードブロック**、**v1.2.0 のフェンス付きのコードブロックと、生 HTML で偽装したコードブロック（`code`）と修飾の目印（`text`）、見える文字の数え方（IMP-123 の表）の各行を含む段落と、詰まったリストの項目の中の生 HTML のブロック**（行の目印を飛ばして手前の改行を数えないこと。IMP-266。4.125.0）、**先頭の Front Matter と、生 HTML で書いた偽の Front Matter の器・別の鍵の `data-line`**（4.118.0））と `testdata/e2e/plantuml-limits.md`（PlantUML の制限。E2E-012）。**`showcase.md` とは共用しない**。**サニタイズで中身ごと消える生 HTML（`<script>` など）は入れない**（見える文字の照合が設計どおりに食い違う。IMP-123）。**4.131.0 の WaveDrom の見本（3 種類・式で書いた原文・上限を超える原文）と、生 HTML で装った WaveDrom のブロックは `smoke.md` に足す。** **ほかに、上の表の検査のうち 2 つの文書に無い入力として、`testdata/e2e/png.md` の PNG 保存用のエラー図と `@enduml` の無い図などの決めた例（PlantUML の処理系の動き）、実行のたびに作る見出し 1,000 個の文書（見出しの多い文書の速さ）を使う**（4.130.0 の検査。4.132.0 で書き足した）。どの部で描くかは下の「部」。**`smoke.md` には、取り込み指令で拒む PlantUML のブロックも 1 つ置く**（`GitHub view` の間は理由の行を出さないことを見る。IMP-230。4.135.0） |
-| 部（4.135.0） | **1 部ごとに 1 ページを開く。** `assets`: `smoke.md` を既定の表示で描く（上の表の多く。WaveDrom は Light と Dark）。`limits`: `plantuml-limits.md`。`engine`: PlantUML の処理系の動きの決めた例 7 つ。`github`: `smoke.md` を `GitHub view` に入れた状態で描き、切り替える。`headings`: 実行のたびに作る見出し 1,000 個の文書。`scale`: 決めた Mermaid の図 11 個を、表示スケール 175 % で（4.159.0。ブラウザに `--force-device-scale-factor` を渡す。ほかの部は 100 %）。**`github` を `assets` と同じページで見ない**——「描かない図のために資産を読んでいない」ことは、図を一度も描いていないページでしか確かめられない（MD-090, NFR-013）。**`engine` を分けるのは、資産の読み込みの失敗を見逃してよいのが、その中の 2 つの例だけだからである** |
+| 部（4.135.0） | **1 部ごとに 1 ページを開く。** `assets`: `smoke.md` を既定の表示で描く（上の表の多く。WaveDrom は Light と Dark）。`limits`: `plantuml-limits.md`。`engine`: PlantUML の処理系の動きの決めた例 7 つ。`github`: `smoke.md` を `GitHub view` に入れた状態で描き、切り替える。`headings`: 実行のたびに作る見出し 1,000 個の文書。`scale`: 決めた Mermaid の図 12 個を、表示スケール 175 % で（4.159.0。ブラウザに `--force-device-scale-factor` を渡す。ほかの部は 100 %）。**`github` を `assets` と同じページで見ない**——「描かない図のために資産を読んでいない」ことは、図を一度も描いていないページでしか確かめられない（MD-090, NFR-013）。**`engine` を分けるのは、資産の読み込みの失敗を見逃してよいのが、その中の 2 つの例だけだからである** |
 | 変換 | 本番の `renderer` を呼ぶ。フロントエンドへ渡る HTML と同じものを描かせる。**目印の鍵は、アプリと同じく実行のたびに作って渡す**（IMP-102, IMP-110）。生 HTML の偽の目印は、その鍵を知らずに書いたものとして照合される。**修飾の目印（`text`）も付けて描く**（`TextRefs`。IMP-110） |
 | 描画 | 本番の `frontend/js/lazy.js` と `frontend/js/viewer.js` を呼ぶ。**描画コードの写しを持たない。** **どちらも動的に読む**（`lazy.js` は 4.135.0 から）——連結に失敗したときにページごと死ぬと、結果が返らず「終わらない」形の失敗になる。**表の並べ替えと目印の照合と見える文字の照合は、本番の `tablesort.js` と `refs.js` と `visible.js` を同じく動的に読んで呼ぶ**（`visible.js` は 4.77.0 で書き足した。IMP-266）。**偽装した図のブロックが描画されないことは、`lazy.js` で描画した結果（SVG が生成されないこと）で見る** |
 | 配信 | `frontend/` を `127.0.0.1` の空きポートで配る。**`file://` を使わない**（ES モジュールが読み込めないため） |
@@ -576,6 +591,7 @@ go run ./scripts/ghcompare -probe <見本.md>  # まだ push していない書�
 | 集め方（4.148.0） | **見た目に関わらない包みは出さず、中身だけを並べる**——GitHub の見出しの包み・表の包み・画像を元の画像へつなぐリンク、MarkView の画像の器と、GitHub が落とすタグ（MD-003 の 1 つ目の表）と、`href` も `name` も `id` も無い `a`（GitHub は `a` ごと外す。DSP-121。4.164.0）。**どの要素にも包まれていない文字は、1 行を 1 件とし、文字として見えているタグ（`<script>` から `</script>` まで）は前後の文字と分けて 1 件とする。出さない包み（`figure` など）だけを通った先の文字も集める**——GitHub は包みを落として文字を本文の直下に並べるため、続けて書いた別のものの文字が 1 つにつながる（4.156.0。[BUG-079](../bugs/2026-12-18-bug-079-ghcompare-bare-text.md)）。**GitHub の表の包みの中の、表の前の文字（表の題。`caption` のタグは落とす）も同じに集める**（4.165.0。[BUG-095](../bugs/2026-12-19-bug-095-ghcompare-table-caption.md)）。**MarkView の左右に寄せた画像の器の外側の余白は、中の画像の内側の余白と大きさに数える**（GitHub は余白を画像そのものに付け、MarkView は器に付ける。DSP-121。4.155.0。[BUG-078](../bugs/2026-12-17-bug-078-aligned-image-gap.md)）。**文字との縦の位置を書いた画像の器が行の中に並んでいれば、中の画像の `display` を `inline` と数える**（中の画像は、器の高さを合わせるためにブロックにしている。DSP-121。4.166.0。[BUG-096](../bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）。数式だけの段落（GitHub は `$$…$$` を段落で包む）と、MarkView の脚注の区切りの `hr`（GitHub は脚注の器の枠で同じ線を描く）も比べない。比べるのは計算後のスタイル（書体・大きさ・行の高さ・色・余白・枠・下線・行頭の記号・表示の形・折り返し・寄せ・影・数字の幅・タブの幅）と、要素の幅と高さ（0.5px を超える違い） |
 | 出し方（4.148.0） | Light と Dark のそれぞれで、「確かめるもの」と「受け入れた違い」（MD-003 の 2 つ目の表の行ごとの件数）を出す。同じ種類の違い（要素の名前・プロパティ・2 つの値が同じもの）は 1 行にまとめ、件数と文字の頭を添える。`-dump` で集めた要素を JSON に書き出せる（違いの元を調べるとき） |
 | 受け入れる違いの一覧（4.160.0） | MD-003 の 2 つ目の表から 6 行を外したので、道具の一覧からも外した（[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)・[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)・[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)・[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)・[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。表の Front Matter の行は値の書き方だけになった）。**Mermaid の図の中身は、表の行と切り離して、どの場合も比べない**（GitHub は図を別のページで描き、中を読めない）。コピーボタンの要素は今どおり比べない（GitHub の部品と対応しない）——置き方は、コードブロックと `pre` の大きさとして比べる（[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)） |
+| 受け入れる違いの一覧（4.168.0） | MD-003 の 2 つ目の表に足した「Mermaid の図の形の細部」を、比べないものとして一覧に足した。**図の中身は、これまでどおりどの場合も比べない**（GitHub は図を別のページで描く） |
 | 起きなかった行を出す（4.162.0） | 受け入れる違い（MD-003 の 2 つ目の表）のうち、**その文書で 1 度も起きなかった行の名前を出す**。見本が無いか、GitHub が変わって違いでなくなったかのどちらかであり、どちらも実物と比べていない。**0 件を黙っていると気づけない**——誤った前提で受け入れた行が、見本の無いまま 4.148.0 から 4.160.0 まで道具の一覧にあった（[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)） |
 | 見当を付ける `-probe`（4.162.0） | 見本の文書を GitHub の Markdown API に渡し、**いつも 2 つのモードの両方で描かせて、食い違う所を出す**。モードは選べない。見出しのアンカー・段落の中の改行・印のクラスと属性など、描き方の違いと分かっているものは除く。**食い違わなくても「確かめた」ことにはならない**と、毎回出力に書く。ログインはしない。**送るのは、自分で書いた見本だけにする**（受け取った文書を送らない） |
 | 通信 | 開発者の手元でだけ起こる。配布物は通信しない（NFR-032） |
