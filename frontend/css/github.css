@@ -196,15 +196,6 @@
   color: var(--success-fg);
 }
 
-/* --- タグの直後の www. の自動リンク（DSP-024。4.160.0。BUG-089） ---
-   GitHub ではリンクにならない。refs.js の applyPlainLinks が鍵を照合して gfm-text を付ける（生 HTML では書けないクラス）。
-   本文の文字と同じに見せ、押しても何もしない（viewer.js）。既定の表示はリンクのまま */
-#app[data-view="github"] .markdown-body.is-markdown a.gfm-text {
-  color: inherit;
-  text-decoration: none;
-  cursor: auto;
-}
-
 /* --- Mermaid の図の枠と、文字を測るときの書体（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
    GitHub の図のページは、枠の高さを図の高さと 180px の大きいほうにし、図を左右の中央に置く。px で与え、倍率に追随しない
    （図と同じ。DSP-021）。

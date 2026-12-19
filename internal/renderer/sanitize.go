@@ -202,8 +202,6 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-ref").Matching(textRefPattern).
 		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
-	// 生 HTML のタグの直後の www. の自動リンクの印（IMP-120。4.160.0。BUG-089）。GitHub view の間だけ文字として見せる。
-	p.AllowAttrs("data-plain").Matching(plainRefPattern).OnElements("a")
 
 	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
 	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。

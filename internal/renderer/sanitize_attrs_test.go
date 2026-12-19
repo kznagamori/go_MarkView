@@ -152,21 +152,18 @@ func TestRender_Sanitize_IDAndName(t *testing.T) {
 }
 
 // TestRender_Sanitize_NewMarkers は、4.160.0 で足した目印の属性の形を検証する（UT-209 のケース 74・75。根拠:
-// NFR-030 / IMP-116, IMP-115, IMP-120, IMP-125。BUG-088・BUG-089・BUG-092）。生 HTML で書いても形は通る——偽装を
+// NFR-030 / IMP-116, IMP-115, IMP-120, IMP-125。BUG-088・BUG-092）。生 HTML で書いても形は通る——偽装を
 // 防ぐのは鍵である（IMP-120）。
 func TestRender_Sanitize_NewMarkers(t *testing.T) {
 	checkAttrCases(t, []attrCase{
 		{"74 code の h", `<div data-ref="0123456789abcdef:code:h0">x</div>`, "div", "data-ref", "0123456789abcdef:code:h0", false},
 		{"74 mermaid の h", `<div data-ref="0123456789abcdef:mermaid:h12">x</div>`, "div", "data-ref", "0123456789abcdef:mermaid:h12", false},
 		{"74 data-alias", `<div data-alias="1">x</div>`, "div", "data-alias", "1", false},
-		{"74 data-plain", `<a href="https://example.com" data-plain="0123456789abcdef:www">x</a>`, "a", "data-plain", "0123456789abcdef:www", false},
 		{"74 front-matter-body", `<div class="front-matter-body">x</div>`, "div", "class", "front-matter-body", false},
 		{"75 h だけ", `<div data-ref="0123456789abcdef:code:h">x</div>`, "div", "data-ref", "", true},
 		{"75 text の h", `<div data-ref="0123456789abcdef:text:h0">x</div>`, "div", "data-ref", "", true},
 		{"75 hh", `<div data-ref="0123456789abcdef:code:hh0">x</div>`, "div", "data-ref", "", true},
 		{"75 data-alias の true", `<div data-alias="true">x</div>`, "div", "data-alias", "", true},
 		{"75 span の data-alias", `<p><span data-alias="1">x</span></p>`, "span", "data-alias", "", true},
-		{"75 data-plain の http", `<a href="https://example.com" data-plain="0123456789abcdef:http">x</a>`, "a", "data-plain", "", true},
-		{"75 span の data-plain", `<p><span data-plain="0123456789abcdef:www">x</span></p>`, "span", "data-plain", "", true},
 	}, Options{})
 }

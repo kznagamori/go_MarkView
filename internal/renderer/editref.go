@@ -1,7 +1,6 @@
 package renderer
 
 import (
-	"bytes"
 	"strconv"
 
 	"github.com/yuin/goldmark"
@@ -23,7 +22,6 @@ var refKeyKey = parser.NewContextKey()
 const (
 	attrDataRef    = "data-ref"
 	attrDataLink   = "data-link"
-	attrDataPlain  = "data-plain"  // GitHub view で文字として見せる自動リンク（IMP-120。4.160.0）
 	attrDataLocked = "data-locked" // 編集できないコードブロック（値は 1 だけ。IMP-115, IMP-122）
 )
 
@@ -270,12 +268,6 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 				// URL() は www. に http:// を足すため使わない（UT-217 ケース 13）。
 				// メールアドレスの mailto: は href にだけ付き、ここには入らない。
 				dest = l.Label(source)
-				// 生 HTML のタグの直後の www. は、GFM ではリンクにならない（行の頭・空白・* _ ~ ( の後ろでだけ始まる）が、
-				// goldmark は生 HTML の後ろを行の頭と同じに扱ってリンクにする。GitHub view の間だけ文字として見せる印を
-				// 付ける（MD-070, IMP-120。4.160.0。BUG-089）。既定の表示はリンクのまま（利用者の判断）。
-				if _, after := l.PreviousSibling().(*ast.RawHTML); after && bytes.HasPrefix(dest, []byte("www.")) {
-					n.SetAttributeString(attrDataPlain, []byte(prefix+"www"))
-				}
 			}
 			// 値のエスケープは描画器（html.RenderAttributes）が行う。
 			n.SetAttributeString(attrDataLink, append([]byte(prefix), dest...))

@@ -19,7 +19,7 @@ import (
 func stripMarkers(t *testing.T, s string) string {
 	t.Helper()
 
-	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true, "data-plain": true} // data-plain は 4.160.0
+	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true}
 	z := html.NewTokenizer(strings.NewReader(s))
 	var (
 		b       strings.Builder

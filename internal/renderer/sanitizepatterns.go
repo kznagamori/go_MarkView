@@ -50,7 +50,6 @@ var (
 	editRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`)
 	// 番号の前の h は、生 HTML の <pre lang> から作ったブロック（IMP-115。4.160.0。BUG-088。書き換えの対象にしない）
 	blockRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):h?[0-9]+|frontmatter)$`)
-	plainRefPattern = regexp.MustCompile(`^[0-9a-f]{16}:www$`) // 4.160.0。BUG-089
 	textRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:text:[0-9]+$`)
 	linkRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:`)
 	lineRefPattern  = regexp.MustCompile(`^[0-9a-f]{16}:[1-9][0-9]*$`)

@@ -22,7 +22,7 @@ import { attachCopyButtons } from "./copy.js";
 import { dismissDiagramTooltip, drawDiagrams, drawMath, startDrawing } from "./lazy.js";
 import { attachImageButtons, captureMedia, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
-import { applyPlainLinks, isOwnRef, isPlainLink } from "./refs.js";
+import { isOwnRef } from "./refs.js";
 import { closeSearch } from "./search.js";
 import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.js";
 import { attachSortButtons, captureSort, restoreSort } from "./tablesort.js";
@@ -77,10 +77,6 @@ function onLinkClick(event) {
   // **編集モードの間は、編集できるセルと図の中のリンクで遷移しない**（FR-142, FR-145, FR-050 の例外）。ダブルクリックの
   // 1 回目で文書が切り替わり、編集を始める前に編集モードが終わるためである。鍵は isEditableCell / isEditableBlock が照合する
   if (isEditableCell(anchor) || isEditableBlock(anchor)) return;
-
-  // **GitHub view の間は、文字として見せている自動リンク（生 HTML のタグの直後の www.）を押しても何もしない**（GitHub では
-  // リンクにならない。MD-070, IMP-260。4.160.0。BUG-089）
-  if (isPlainLink(anchor)) return;
 
   // 同一文書内のアンカーだけはフロントエンドで処理する（IMP-223）。
   if (href.startsWith("#")) {
@@ -188,9 +184,6 @@ export function renderDocument(doc) {
 
   // 3. コピーボタンを付与する（IMP-221）。
   attachCopyButtons(markdown);
-
-  // 3b. GitHub view の間は文字として見せる自動リンクに印を付ける（IMP-260, IMP-269。4.160.0。BUG-089）。
-  applyPlainLinks(markdown);
 
   // 4. GitHub Alerts のアイコンを付与する（IMP-225）。
   decorateAlerts(markdown);

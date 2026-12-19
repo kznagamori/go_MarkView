@@ -9,7 +9,7 @@
 // 本文ペインへのフォーカスは deps で受ける。
 
 import { saveConfig, state } from "./state.js";
-import { applyPlainLinks, isOwnRef } from "./refs.js";
+import { isOwnRef } from "./refs.js";
 import { $, withoutTransitions } from "./util.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { keepReadingPosition } from "./readpos.js";
@@ -83,7 +83,6 @@ export function toggleGitHubView() {
       applyFrontMatter(root);
       suspendSort(state.gitHubView);
       applySourceView(root);
-      applyPlainLinks(root); // タグの直後の www. の見せ方（IMP-260。4.160.0。BUG-089）
     }
     // 6. 行番号の置き直し（本文の書体と行の高さが変わる。列の幅は測り直さない——列は #markdown の外にある。DSP-130）
     requestLineNumbers();
