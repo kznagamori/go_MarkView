@@ -92,7 +92,7 @@ GitHub の**ファイルの表示**（README とブロブのページ）は、�
 | 書いたもの | ファイルの表示 | Markdown API の `markdown` | Markdown API の `gfm` |
 | --- | --- | --- | --- |
 | `<b>www.example.com</b>` | **リンク**（push した `testdata/showcase.md` で確かめた） | リンク | 文字 |
-| `<del>www.example.com</del>`・`<span style="color: …">www.example.com</span>` | 見本を足した。push した後の `ghcompare` で確かめる | リンク | 文字 |
+| `<del>www.example.com</del>`・`<span style="color: …">www.example.com</span>` | **リンク**（push した見本で確かめた。2026-12-19） | リンク | 文字 |
 | `<td>https://…</td>`（生 HTML の表） | **リンク**（公開ファイル 18 個の 292 か所のすべて） | リンク | 文字 |
 
 `gfm` は名前からファイルの表示に見えるが、Issue とコメントの描き方である。GFM の仕様の文面（`www.` は行の頭・空白・`*`・`_`・`~`・`(` の後ろでだけ始まる）とは合う。**仕様の文面と `gfm` の結果が合ったことで、ファイルの表示でも同じだと取り違えた。**
@@ -164,3 +164,4 @@ BUG-090〜BUG-092 は、はじめから実物のページで確かめていた�
 | 2026-12-19 | 利用者の判断で、BUG-089 として起票した。既定の表示はリンク、`GitHub view` はリンクにしない |
 | 2026-12-19 | 直した（利用者の指示）。仕様 4.160.0 を先に書き、単体テストを先に書いて赤を見てから直した。`editref.go`（`data-plain`）・`sanitize.go`・`refs.js`（`applyPlainLinks`・`isPlainLink`）・`viewer.js`・`menuparts.js`・`githubview.js`・`github.css`・`scripts/ghcompare/collect.js`。UT-217 のケース 34〜36 |
 | 2026-12-19 | push した後の `ghcompare` で、GitHub のファイルの表示ではリンクになると分かった。contents API と Markdown API の 2 つのモードでも確かめた。利用者の指示で取り下げ、直しを取り除き、原因を調べて確かめ方の決まりと道具を変えた（8 章。仕様 4.162.0） |
+| 2026-12-19 | push した見本で、`<del>` と文字色の `<span>` の直後の `www.` も、GitHub のファイルの表示ではリンクになると確かめた（`scripts/ghcompare`。Light / Dark）。仕様 4.167.0 |
