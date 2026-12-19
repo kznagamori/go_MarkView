@@ -9,12 +9,11 @@ import (
 
 // 表示スケールを変えたときの Mermaid のラベルの検査（BR-054, E2E-109, MD-080, UI-012, IMP-231, UT-834。BUG-083）。
 //
-// Mermaid は、ラベルの幅を測り、折り返しの幅と**ちょうど等しい**ときだけ折り返す。表示スケールが 175 % などのとき、
-// 測った幅にはごく小さな誤差が乗るため、長いラベルが折り返されず、文字が途中で切れた。ほかの部は 100 % でしか
-// 描かないので、この部だけ、ブラウザを 175 % で起動して描く。
+// Mermaid 12 は、ラベルの幅を測り、折り返しの幅と**ちょうど等しい**ときだけ折り返した。表示スケールが 175 % などのとき、
+// 測った幅にはごく小さな誤差が乗るため、長いラベルが折り返されず、文字が途中で切れた。13 は等しいかどうかで比べないので
+// 手当てを外したが（4.168.0）、**検査は残す**。ほかの部は 100 % でしか描かないので、この部だけ 175 % で起動して描く。
 //
-// **題（title:）のある図も、ここで見る**（BUG-082）。描き終えた図の枠と中身を比べる確かめ（IMP-231 の 2 段目）が、
-// 題を中身に数えないと、題のある正常な図をすべて「描けなかった」に変えてしまう。
+// **題（title:）のある図も、ここで見る**（BUG-082）。縮めて出す横長の図の題が出ていることも確かめる。
 
 // scaleFactor は表示スケール。**Windows の標準の選択肢のうち、誤差が乗るもの**（ほかは 350 %）。
 const scaleFactor = 1.75
@@ -23,7 +22,10 @@ const (
 	// scaleWrapped は、2 行以上に折り返したラベルとみなす高さ（px）。1 行は 24 px 前後、2 行は 48 px 前後。
 	scaleWrapped = 36
 
-	// scaleSlack は、文字の幅が器の幅を超えてもよい差（px）。器の幅は整数に丸められる。
+	// scaleNode は、Mermaid がふつうのノードのラベルに取る幅（px）。これより広い 1 行のラベルは、切れ目の無い語である。
+	scaleNode = 120
+
+	// scaleSlack は、文字の大きさが器の大きさを超えてもよい差（px）。器は整数に丸められる。
 	scaleSlack = 2
 
 	// scaleShrunk は、縮めて出す図とみなす縮尺。縮めた図は、これより小さく出ていなければ、確かめたことにならない。
@@ -36,6 +38,7 @@ type scaleDiagram struct {
 	Title  string // 図の題。mindmap は題を持てない
 	Source string
 	Shrunk bool // 本文の幅よりずっと広く、縮めて出す図（長いラベルは持たない）
+	Word   bool // 切れ目の無い長い語を持つ図（折り返さずに 1 行で出る）
 }
 
 const scaleLabel = "This label is long enough to wrap onto several lines at the width that Mermaid allows"
@@ -48,8 +51,12 @@ var scaleDiagrams = []scaleDiagram{
 	{Name: "erDiagram", Title: "Titled entities", Source: "erDiagram\n  A ||--o{ B : \"" + scaleLabel + "\""},
 	{Name: "mindmap", Source: "mindmap\n  root((root))\n    " + scaleLabel},
 
-	// **題は SVG の文字なので、縮めて出すと高さが画面の画素に丸められる。** 枠と中身の余白の差を図の座標で見ると、
-	// 縮尺によって正常な図を弾く（BUG-082 の 5.3）。丸め方は縮尺で変わるので、縮尺の違う図をいくつか置く。
+	// **切れ目の無い長い語は、箱をその幅に広げて 1 行で出る。** 本文の overflow-wrap を図が引き継ぐと、描いた後に 2 行へ
+	// 割れて、下の行が箱からはみ出す（MD-080, IMP-231。4.168.0）。
+	{Name: "切れ目の無い語", Title: "Titled word", Source: "flowchart LR\n  A[openFromLinkAndApplyState] --> B[ok]", Word: true},
+
+	// 縮めて出す横長の図。4.158.0〜4.167.0 の、枠と中身を比べる確かめが、縮尺によって題のある正常な図を弾いたことが
+	// ある（BUG-082 の 5.3）。丸め方は縮尺で変わるので、縮尺の違う図をいくつか置く。
 	{Name: "縮めた flowchart（12 段）", Title: "Titled chain", Source: scaleChain(12), Shrunk: true},
 	{Name: "縮めた flowchart（16 段）", Title: "Titled chain", Source: scaleChain(16), Shrunk: true},
 	{Name: "縮めた flowchart（24 段）", Title: "Titled chain", Source: scaleChain(24), Shrunk: true},
@@ -99,9 +106,7 @@ func verifyScaleDoc(rendered renderer.Result, path string) error {
 
 // scaleReport は描いた結果（collectmisc.js の collectScale と対になる）。
 type scaleReport struct {
-	DPR      float64        `json:"dpr"`     // ページの devicePixelRatio
-	Snapped  int            `json:"snapped"` // 幅の誤差を直した回数（freshmeasure.js の stats）。表示するだけで、合否に使わない
-	Checked  int            `json:"checked"` // 枠と中身を比べた図の数（同上。IMP-231 の 2 段目）
+	DPR      float64        `json:"dpr"` // ページの devicePixelRatio
 	Diagrams []scaledResult `json:"diagrams"`
 }
 
@@ -117,6 +122,8 @@ type scaledLabel struct {
 	Width  float64 `json:"width"`  // 器の幅（図の座標）
 	Height float64 `json:"height"` // 器の高さ
 	Text   float64 `json:"text"`   // 中の文字の幅
+
+	TextHeight float64 `json:"textHeight"` // 中の文字の高さ（図の座標）
 }
 
 // checkScale は scale 部の判定。
@@ -138,13 +145,6 @@ func checkScaledLabels(got scaleReport) []string {
 
 	var failures []string
 
-	// **1 種類でも確かめていなければ落とす**——Mermaid が図種別の名前（aria-roledescription）を変えると、その種類は
-	// 確かめられないまま通る。
-	if got.Checked != len(scaleDiagrams) {
-		failures = append(failures, fmt.Sprintf("表示スケール: 枠と中身を比べた図が %d 個（%d 個を期待。図種別の名前が変わったなら freshmeasure.js の FITTED を見直す）",
-			got.Checked, len(scaleDiagrams)))
-	}
-
 	for i, want := range scaleDiagrams {
 		if reason := checkScaled(want, got.Diagrams[i]); reason != "" {
 			failures = append(failures, "表示スケール: "+want.Name+": "+reason)
@@ -157,28 +157,43 @@ func checkScaledLabels(got scaleReport) []string {
 // checkScaled は図 1 つの理由を返す。問題が無ければ空。
 func checkScaled(want scaleDiagram, got scaledResult) string {
 	if got.Error != "" || got.SVG != 1 {
-		return fmt.Sprintf("図が出ていない（svg=%d 理由=%q）。題のある正常な図を弾いていないか（BUG-082）", got.SVG, got.Error)
+		return fmt.Sprintf("図が出ていない（svg=%d 理由=%q）", got.SVG, got.Error)
 	}
 
 	if got.Title != want.Title {
 		return fmt.Sprintf("題が %q（%q を期待）", got.Title, want.Title)
 	}
 
-	wrapped := 0
+	wrapped, words := 0, 0
 
 	for _, label := range got.Labels {
 		if label.Text > label.Width+scaleSlack {
 			return fmt.Sprintf("ラベルの文字が切れている（器 %.0f px に文字 %.0f px。BUG-083）", label.Width, label.Text)
 		}
 
-		if label.Height >= scaleWrapped {
+		if label.TextHeight > label.Height+scaleSlack {
+			return fmt.Sprintf("ラベルの文字が下へはみ出している（器 %.0f px に文字 %.0f px。描いた後に折り返しが増えた。IMP-231）", label.Height, label.TextHeight)
+		}
+
+		switch {
+		case label.Height >= scaleWrapped:
 			wrapped++
+		case label.Width > scaleNode:
+			words++
 		}
 	}
 
 	if want.Shrunk {
 		if got.Scale <= 0 || got.Scale > scaleShrunk {
 			return fmt.Sprintf("縮尺が %.2f（%.2f 以下を期待。縮めた図を確かめられていない）", got.Scale, scaleShrunk)
+		}
+
+		return ""
+	}
+
+	if want.Word {
+		if words == 0 {
+			return "1 行の長い語が無い（切れ目の無い語を確かめられていない）"
 		}
 
 		return ""

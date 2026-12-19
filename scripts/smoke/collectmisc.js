@@ -85,27 +85,22 @@ export async function collectSpeed(root, headings, report) {
   report.speed.current = current ? headings.findIndex((heading) => heading.id === current.dataset.id) + 1 : 0;
 }
 
+// TITLE は図の題（title:）の文字の要素（Mermaid 13。4.168.0）。
+const TITLE = ':scope > g[class$="TitleText"]';
+
 // collectScale は表示スケールを変えて描いた Mermaid の図の、題とラベルの事実を集める（UT-834。BUG-083・BUG-082）。
 // **ブラウザを 175 % で起動して呼ぶ**（scale.go）。文字の幅は、器（foreignObject）の中の要素の scrollWidth で測る——
 // 折り返されずに切れた文字も、その幅に含まれる。
 export async function collectScale(lazy, root, report) {
   await lazy.drawMermaid(root);
-  if (typeof lazy.whenLayoutVerified === "function") await lazy.whenLayoutVerified();
 
   const out = report.scale;
   out.dpr = window.devicePixelRatio;
-  try {
-    const { stats } = await import("./js/freshmeasure.js");
-    out.snapped = stats.snapped;
-    out.checked = stats.checked;
-  } catch {
-    out.snapped = -1; // 読めなければ checked が 0 のままになり、判定で落ちる
-  }
 
   for (const block of root.querySelectorAll(".code-block[data-mermaid]")) {
     const svgs = block.querySelectorAll(":scope > .mermaid-rendered > svg");
     const line = block.querySelector(":scope > .mermaid-error");
-    const title = svgs.length > 0 ? svgs[0].querySelector(':scope > text[class$="TitleText"]') : null;
+    const title = svgs.length > 0 ? svgs[0].querySelector(TITLE) : null;
     const labels = svgs.length > 0 ? [...svgs[0].querySelectorAll("foreignObject")] : [];
     out.diagrams.push({
       svg: svgs.length,
@@ -118,6 +113,7 @@ export async function collectScale(lazy, root, report) {
           width: label.width.baseVal.value,
           height: label.height.baseVal.value,
           text: label.firstElementChild ? label.firstElementChild.scrollWidth : 0,
+          textHeight: label.firstElementChild ? label.firstElementChild.offsetHeight : 0,
         })),
     });
   }

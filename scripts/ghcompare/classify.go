@@ -76,6 +76,8 @@ type omission struct {
 var notCompared = []omission{
 	{row: "日本語の書体"}, // どちらも書体を指定しない。値は同じで、描く書体だけがブラウザで決まる
 	{row: "一部の数式", containers: []string{inMath}},
+	// GitHub は Mermaid 12、MarkView は 13 で描く（4.168.0）。図の中身はどの場合も比べない（compared の inDiagram）
+	{row: "Mermaid の図の形の細部"},
 	{row: "Mermaid の図の操作のボタンと、描けなかった図の表示", parts: []string{partDiagramButton}},
 	// コピーボタンの要素は GitHub の部品（clipboard-copy）と対応しないため比べない。**置き方は、コードブロックと pre の大きさ
 	// として比べる**（GitHub view は 4.160.0 から GitHub と同じ置き方。BUG-090）。表の行は、押した後の吹き出しの違い

@@ -104,14 +104,8 @@ func printV133(got report, mode string) {
 			got.Overflow.HTML.ScrollWidth, got.Overflow.HTML.ScrollHeight, got.Overflow.HTML.ClientWidth,
 			got.Overflow.HTML.ClientHeight, got.Overflow.Body.ScrollWidth, got.Overflow.Body.ScrollHeight,
 			got.Overflow.Body.ClientWidth, got.Overflow.Body.ClientHeight)
-		// 描く間の測定を守る対策（1 段目・2 段目）と、壊れた描画エンジンの模擬 A / B（UT-833。BUG-082）
-		s := got.Stale
-		fmt.Printf("  stale    imported=%t substituted=%d checked=%d mismatched=%d normal=%q %s\n",
-			s.Imported, s.Substituted, s.Checked, s.Mismatched, s.NormalViewBox, s.Missing)
-		fmt.Printf("           A: viewBox=%q rendered=%d substituted=%d reason=%q %s\n",
-			s.A.ViewBox, s.A.Rendered, s.A.Substituted, s.A.Error, s.A.Failure)
-		fmt.Printf("           B: viewBox=%q rendered=%d source=%d reason=%q %s\n",
-			s.B.ViewBox, s.B.Rendered, s.B.Source, s.B.Error, s.B.Failure)
+		// Mermaid が描く間に SVG を測った回数と、数える仕掛けの確かめ（UT-833。BUG-082）
+		fmt.Printf("  measure  drawn=%d getBBox=%d probe=%d\n", got.Measure.Drawn, got.Measure.BBox, got.Measure.Probe)
 
 	case modeEngine:
 		for i, res := range got.Engine.Results {
@@ -133,7 +127,7 @@ func printV133(got report, mode string) {
 			got.Speed.SyncMS, got.Speed.Error)
 
 	case modeScale:
-		fmt.Printf("  scale    dpr=%v snapped=%d checked=%d diagrams=%d\n", got.Scale.DPR, got.Scale.Snapped, got.Scale.Checked, len(got.Scale.Diagrams))
+		fmt.Printf("  scale    dpr=%v diagrams=%d\n", got.Scale.DPR, len(got.Scale.Diagrams))
 
 		for _, d := range got.Scale.Diagrams {
 			fmt.Printf("           svg=%d scale=%.2f title=%q labels=%d %s\n", d.SVG, d.Scale, d.Title, len(d.Labels), d.Error)
@@ -146,9 +140,9 @@ func printResult(got report, failures []string, mode string) {
 	fmt.Printf("elapsed : %d ms\n\n", got.ElapsedMS)
 
 	for _, block := range got.Mermaid {
-		// look と影も出す（UT-816）。描かれないブロック（偽装したもの）は look が空になる。
-		fmt.Printf("  mermaid  %-18s svg=%d  %d×%d  look=%s filter=%d\n",
-			block.Head, block.SVG, block.Width, block.Height, strings.Join(block.Looks, ","), block.Filtered)
+		// ノード・影・線のラベルの箱の色も出す（UT-816）。描かれないブロック（偽装したもの）は空になる。
+		fmt.Printf("  mermaid  %-18s svg=%d  %d×%d  node=%v shadow=%v×%d edge=%v\n",
+			block.Head, block.SVG, block.Width, block.Height, block.Nodes, block.Shadows, block.Filtered, block.EdgeBoxes)
 	}
 
 	for _, block := range got.PlantUML {

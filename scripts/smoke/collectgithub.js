@@ -15,10 +15,6 @@ const SETTLE_LIMIT_MS = 12000;
 const SETTLE_STEP_MS = 100;
 const SETTLE_STEPS = 3; // 続けてこの回数そろえば、落ち着いたとみなす
 
-// measured は、Mermaid が body の直下の一時の SVG で文字を測ったときの書体（UT-816 のケース 18・19。4.160.0。BUG-091）。
-// collectGitHub が getBBox を包んで集め、時点ごとに collectStage が取り出す。**本番のコードは変えない**（包むのはこのページだけ）。
-const measured = [];
-
 export async function collectGitHub({ lazy, refs, state, tablesort }, root, blocks, report) {
   let view = null;
   let links = null;
@@ -56,27 +52,15 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
   // 裸の URL のリンクの範囲（renderDocument の手順 1c。4.163.0。BUG-093）
   links.applyGitHubLinks(root);
 
-  // Mermaid が body の直下の一時の SVG で文字を測るたびに、その書体を控える（UT-816 のケース 18・19）
-  const getBBox = SVGGraphicsElement.prototype.getBBox;
-  SVGGraphicsElement.prototype.getBBox = function (...args) {
-    const svg = this.ownerSVGElement;
-    if (this.localName === "text" && svg && svg.parentNode === document.body) measured.push(getComputedStyle(this).fontFamily);
-    return getBBox.apply(this, args);
-  };
+  // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
+  await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
+  report.github.stages.push(await collectStage(refs, state, root, blocks));
 
-  try {
-    // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
-    await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
+  // 切る → 入れる → 切る。**入り口はボタンと Ctrl+Shift+G が呼ぶものと同じ関数である。** 描き直しは待たずに始まるので、
+  // 見え方が落ち着くのを待ってから集める。
+  for (let turn = 0; turn < 3; turn += 1) {
+    view.toggleGitHubView();
     report.github.stages.push(await collectStage(refs, state, root, blocks));
-
-    // 切る → 入れる → 切る。**入り口はボタンと Ctrl+Shift+G が呼ぶものと同じ関数である。** 描き直しは待たずに始まるので、
-    // 見え方が落ち着くのを待ってから集める。
-    for (let turn = 0; turn < 3; turn += 1) {
-      view.toggleGitHubView();
-      report.github.stages.push(await collectStage(refs, state, root, blocks));
-    }
-  } finally {
-    SVGGraphicsElement.prototype.getBBox = getBBox;
   }
 }
 
@@ -107,7 +91,6 @@ async function collectStage(refs, state, root, blocks) {
     links: collectLinkRanges(refs, root),
     labels: [...labels].sort(),
     frames,
-    measured: measured.splice(0),
   };
 }
 

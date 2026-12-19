@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectstale.js stub-app.js stub-runtime.js
+//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectmeasure.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -177,9 +177,9 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 
-	case "/_smoke_stale.js":
-		// Mermaid が描く間の測定を守る対策（UT-833。BUG-082。4.158.0）。
-		s.serveAsset(w, "collectstale.js")
+	case "/_smoke_measure.js":
+		// Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
+		s.serveAsset(w, "collectmeasure.js")
 
 		return
 

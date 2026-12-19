@@ -28,29 +28,51 @@ export function collectMermaid(root, all, report) {
       width: box ? Math.round(box.width) : 0,
       height: box ? Math.round(box.height) : 0,
       error: line ? line.textContent : "",
+      text: svgs.length > 0 ? shownText(svgs[0]) : 0,
       ...collectLook(svgs),
     });
   });
 }
 
-// collectLook は図の見た目（look）の事実を集める（DSP-270, IMP-231, UT-816。BUG-021）。
+// shownText は、図の中の見える文字の数を返す（UT-819 のケース 28。4.168.0）。**Mermaid 13 は、ラベルの中身を SVG の文字列に
+// 入れず、置き場所の <desc> に控えておく**——差し込んでいない図でも textContent には出るので、見えない要素を除いて数える。
+function shownText(svg) {
+  const copy = svg.cloneNode(true);
+  for (const hidden of copy.querySelectorAll("style, title, desc, defs, script")) hidden.remove();
+  return copy.textContent.replace(/\s+/g, "").length;
+}
+
+// collectLook は図の見た目の事実を集める（MD-080, DSP-270, DSP-024, IMP-231, UT-816。BUG-021・BUG-047。4.168.0）。
 //
-// looks は SVG の中の data-look の値（重複を除く）、filtered は計算値の filter が none でない
-// 要素の数（影）。**計算値で数える**——Mermaid の影は、図の id 付きのセレクタで data-look を条件に
-// 当てる CSS であり、属性を見ても分からない。
+// nodes はフローチャートのノードの形の、計算後の地と枠の色の組、shadows は計算後の filter（影）の色、edgeBoxes は線の
+// ラベルの箱の枠の色（どれも重複を除く）。filtered は影の付いた要素の数。**計算後の値で見る**——属性でも CSS でも、
+// 画面に出ている色が分かる。**フローチャートのノードだけを見る**——ほかの種類は、項目ごとに色が変わる。
 function collectLook(svgs) {
-  const looks = new Set();
+  const nodes = new Set();
+  const shadows = new Set();
+  const edgeBoxes = new Set();
   let filtered = 0;
 
   for (const svg of svgs) {
     for (const element of svg.querySelectorAll("*")) {
-      const look = element.getAttribute("data-look");
-      if (look !== null) looks.add(look);
-      if (getComputedStyle(element).filter !== "none") filtered += 1;
+      const { filter } = getComputedStyle(element);
+      if (filter === "none") continue;
+      filtered += 1;
+      shadows.add((filter.match(/rgba?\([^)]*\)/) || [filter])[0]);
+    }
+
+    for (const box of svg.querySelectorAll(".edgeLabel > rect")) edgeBoxes.add(getComputedStyle(box).stroke);
+
+    if (svg.getAttribute("aria-roledescription") !== "flowchart") continue;
+    for (const node of svg.querySelectorAll("g.node")) {
+      const shape = node.querySelector("rect, path, polygon, circle, ellipse");
+      if (!shape) continue;
+      const { fill, stroke } = getComputedStyle(shape);
+      nodes.add(`${fill} ${stroke}`);
     }
   }
 
-  return { looks: [...looks], filtered };
+  return { nodes: [...nodes], shadows: [...shadows], filtered, edgeBoxes: [...edgeBoxes] };
 }
 
 // collectPlantUML は図ごとの描画結果を集める。

@@ -49,10 +49,9 @@ type githubStage struct {
 	Resources []string       `json:"resources"`
 	Links     []linkRange    `json:"links"` // 裸の URL の広い範囲（4.163.0。BUG-093）
 
-	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜19。4.160.0。BUG-091）。githubmermaid.go が判定する。
-	Labels   []string    `json:"labels"`   // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
-	Frames   []frameSize `json:"frames"`   // GFM の Mermaid の図の器と SVG の高さ
-	Measured []string    `json:"measured"` // この時点の描画で、Mermaid が body の直下の SVG で文字を測った書体
+	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜17。4.160.0。BUG-091）。githubmermaid.go が判定する。
+	Labels []string    `json:"labels"` // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
+	Frames []frameSize `json:"frames"` // GFM の Mermaid の図の器と SVG の高さ
 }
 
 // sourceView は PlantUML か WaveDrom のブロック 1 つの見え方（計算後の大きさで見る）。
@@ -188,7 +187,7 @@ func checkGitHubView(layout refLayout, got githubReport) []string {
 		mermaid := gfmBlocks(layout, stage.Mermaid)
 
 		lines := append(checkMermaidDrawn(mermaid), checkMermaidLook(mermaid, look)...)
-		lines = append(lines, checkGitHubMermaid(stage, i)...) // UT-816 のケース 15〜19（4.160.0）
+		lines = append(lines, checkGitHubMermaid(stage)...) // UT-816 のケース 15〜17（4.160.0）
 		for _, line := range lines {
 			failures = append(failures, fmt.Sprintf("GitHub view（%s）: %s", name, line))
 		}
@@ -199,7 +198,7 @@ func checkGitHubView(layout refLayout, got githubReport) []string {
 
 // checkMermaidDrawn は、GFM の Mermaid の図がどれも描けているかを見る（UT-826 のケース 17。4.135.0）。
 //
-// **look の検査（checkMermaidLook）は、描けていない図を飛ばす**——assets 部では checkMermaid が落とすためだが、
+// **見た目の検査（checkMermaidLook）は、描けていない図を飛ばす**——assets 部では checkMermaid が落とすためだが、
 // GitHub view の設定（IMP-231 の GITHUB_DIAGRAM）で描くのはこの部だけであり、ここで見ないと、GitHub view でだけ
 // 1 枚も描けない形が通る（独立した照合で見つけた）。種類がそろっていることは assets 部が見る。
 func checkMermaidDrawn(blocks []diagramBlock) []string {
@@ -213,6 +212,8 @@ func checkMermaidDrawn(blocks []diagramBlock) []string {
 		if block.Error != "" || block.SVG != 1 || block.Width <= 0 || block.Height <= 0 {
 			failures = append(failures, fmt.Sprintf("%s: Mermaid の図が描けていない（SVG %d 個・%d×%d。%s）",
 				block.Head, block.SVG, block.Width, block.Height, block.Error))
+		} else if block.Text == 0 {
+			failures = append(failures, block.Head+": Mermaid の図に文字が 1 つも無い（ラベルを差し込んでいない。IMP-231）")
 		}
 	}
 

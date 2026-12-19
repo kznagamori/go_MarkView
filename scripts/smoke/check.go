@@ -65,7 +65,7 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkWaveDrom(wave)...)
 	failures = append(failures, checkWaveLimits(got.WaveLimits)...)
 	failures = append(failures, checkPageOverflow(got.Overflow)...)
-	failures = append(failures, checkStale(got.Stale)...) // 4.158.0（stale.go）
+	failures = append(failures, checkMeasuring(got.Measure)...) // 4.168.0（measure.go）
 
 	return append(failures, checkVisibleText(visible, got.Visible)...)
 }
@@ -98,6 +98,9 @@ func checkMermaid(got report) []string {
 		case block.Width <= 0 || block.Height <= 0:
 			// 大きさのない SVG は「描けた」とは言えない。
 			failures = append(failures, fmt.Sprintf("%s: SVG の寸法が %d×%d", kind, block.Width, block.Height))
+		case block.Text == 0:
+			// Mermaid 13 は、ラベルの中身を後から差し込む（lazy.js の mountDiagram）。形だけの図を通さない。
+			failures = append(failures, kind+": 図に文字が 1 つも無い（ラベルを差し込んでいない。IMP-231）")
 		}
 	}
 

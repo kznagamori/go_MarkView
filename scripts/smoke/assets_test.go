@@ -25,9 +25,9 @@ var (
 	wantPlantUMLHeads = []string{"@startuml sequence", "@startuml class"}
 )
 
-// drawnBlock は描けた図のブロック（SVG が 1 個で、幅と高さが 0 より大きく、理由が無い）を作る。
+// drawnBlock は描けた図のブロック（SVG が 1 個で、幅と高さが 0 より大きく、文字があり、理由が無い）を作る。
 func drawnBlock(head string) diagramBlock {
-	return diagramBlock{Head: head, SVG: 1, Width: 100, Height: 100}
+	return diagramBlock{Head: head, SVG: 1, Width: 100, Height: 100, Text: 5}
 }
 
 // drawnBlocks は heads のすべてが描けた結果を作る。
@@ -150,6 +150,12 @@ func TestCheckMermaid(t *testing.T) {
 	t.Run("9 すべて描ける", func(t *testing.T) {
 		blocks := withBlock(t, all, "flowchart", func(b *diagramBlock) { b.Width, b.Height = 1, 1 })
 		wantFailures(t, checkMermaid(report{Mermaid: blocks}), 0, "")
+	})
+
+	// ケース 28: 図は出ているが、文字が 1 つも無い（ラベルを差し込んでいない。IMP-231。4.168.0）。
+	t.Run("28 図に文字が無い", func(t *testing.T) {
+		blocks := withBlock(t, all, "flowchart", func(b *diagramBlock) { b.Text = 0 })
+		wantFailures(t, checkMermaid(report{Mermaid: blocks}), 1, "文字が 1 つも無い")
 	})
 }
 

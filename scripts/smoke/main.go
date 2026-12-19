@@ -25,9 +25,9 @@
 // v1.2.0 で、目印の照合にコードブロック（code）と修飾できるブロック（text）を足し（UT-815）、
 // 見える文字の照合（本番の visible.js と renderer.VisibleTexts。FR-146。UT-817）を足した。
 // **修飾の目印も付けて変換する**（TextRefs。IMP-110, BR-054）。
-// `v1.1.0-rc.2` の後に、Mermaid の図の見た目（look と影。MD-080, DSP-270。UT-816。BUG-021）を
+// `v1.1.0-rc.2` の後に、Mermaid の図の見た目（ノードと影の色。MD-080, DSP-270。UT-816。BUG-021）を
 // 足した。**どれも assets 部（testdata/smoke.md）でだけ判定する。**
-// 4.133.0 の仕様で、WaveDrom（UT-825）・GitHub view の切り替え（UT-826。Mermaid の look を表示ごとに見る。UT-816）・
+// 4.133.0 の仕様で、WaveDrom（UT-825）・GitHub view の切り替え（UT-826。Mermaid の見た目を表示ごとに見る。UT-816）・
 // PlantUML の処理系の動き（UT-827）・画面の枠からのはみ出し（UT-828）・見出しの多い文書の速さ（UT-829）を足した。
 // 4.158.0 で、Mermaid が描く間の測定を守る対策を、壊れた描画エンジンを模擬して確かめる検査（UT-833。BUG-082）を、
 // 4.159.0 で、表示スケール 175 % で描く部（UT-834。BUG-083）を足した。

@@ -34,8 +34,8 @@ type report struct {
 	Engine     engineReport    `json:"engine"`     // engine 部
 	Speed      speedReport     `json:"speed"`      // headings 部
 
-	Stale staleReport `json:"stale"` // assets 部（collectstale.js。4.158.0）
-	Scale scaleReport `json:"scale"` // scale 部（4.159.0）
+	Measure measureReport `json:"measure"` // assets 部（collectmeasure.js。4.168.0）
+	Scale   scaleReport   `json:"scale"`   // scale 部（4.159.0）
 }
 
 // imageReport は読み込みに失敗した画像の扱い（IMP-226, DSP-123）。
@@ -70,9 +70,12 @@ type diagramBlock struct {
 	Height int    `json:"height"`
 	Error  string `json:"error"`
 
-	// Mermaid だけが返す（collect.js の collectLook。UT-816）。
-	Looks    []string `json:"looks"`    // SVG の中の data-look の値（重複を除く）
-	Filtered int      `json:"filtered"` // 計算値の filter が none でない要素の数（影）
+	// Mermaid だけが返す（collect.js の collectMermaid と collectLook。UT-816, UT-819 のケース 28）。
+	Text      int      `json:"text"`      // 図の中の、見える文字の数
+	Nodes     []string `json:"nodes"`     // フローチャートのノードの、計算後の地と枠の色の組（重複を除く）
+	Shadows   []string `json:"shadows"`   // 影（計算後の filter）の色（重複を除く）
+	Filtered  int      `json:"filtered"`  // 影の付いた要素の数
+	EdgeBoxes []string `json:"edgeBoxes"` // フローチャートの線のラベルの箱の、計算後の枠の色（重複を除く）
 }
 
 type mathResult struct {

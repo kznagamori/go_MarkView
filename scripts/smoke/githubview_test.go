@@ -58,10 +58,9 @@ func githubStageOK(on bool, resources ...string) githubStage {
 				fake,
 			},
 			Math:    []mathView{{MathMLWidth: 60, MathMLHeight: 20}},
-			Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Looks: []string{"neo"}, Filtered: 4}},
-			// 4.160.0（UT-816 のケース 15〜19）
+			Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{githubNode}, Shadows: []string{githubShade}, Filtered: 4, EdgeBoxes: []string{"none"}}},
+			// 4.160.0（UT-816 のケース 15〜17）
 			Labels: []string{"div", "p", "span"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 180, SVG: 70}},
-			Measured: []string{"Helvetica, arial, freesans, clean, sans-serif", "sans-serif"},
 		}
 	}
 
@@ -76,15 +75,14 @@ func githubStageOK(on bool, resources ...string) githubStage {
 		},
 		// **MathML の側は、KaTeX の CSS が 1 × 1 px に切り取って隠す**（ケース 14）。
 		Math:    []mathView{{MathMLWidth: 1, MathMLHeight: 1, HTMLWidth: 60, HTMLHeight: 20}},
-		Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Looks: []string{"classic"}}},
+		Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{defaultNode}, Shadows: []string{defaultShade}, Filtered: 4, EdgeBoxes: []string{"rgb(31, 34, 64)"}}},
 		Labels:  []string{"div", "p", "span", "u"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 70, SVG: 70}},
-		Measured: []string{"-apple-system, BlinkMacSystemFont, \"Segoe UI\"", "sans-serif"},
 	}
 }
 
 // githubOK は 4 つの時点の、正しい実装の結果を作る（ケース 1・11・14・15）。資産は、1 回目に切ったときに読み込まれる。
 func githubOK() githubReport {
-	before := []string{"/vendor/mermaid/mermaid.min.js", "/vendor/katex/katex.min.js"}
+	before := []string{"/vendor/mermaid/mermaid-max.esm.min.mjs", "/vendor/katex/katex.min.js"}
 	after := append(append([]string{}, before...),
 		"/vendor/plantuml/viz-global.js", "/vendor/plantuml/plantuml.js",
 		"/vendor/json5/index.min.js", "/vendor/wavedrom/wavedrom.unpkg.min.js")
@@ -186,19 +184,18 @@ func TestCheckGitHubView(t *testing.T) {
 			want: []string{"1 回目に切った後）: 数式の MathML の側"},
 		},
 		{
-			name: "9 切った後の Mermaid の図が neo のままなら落ちる（描き直していない）",
+			name: "9 切った後の Mermaid の図が GitHub view の見た目のままなら落ちる（描き直していない）",
 			mutate: func(r *githubReport) {
-				r.Stages[firstOff].Mermaid[0].Looks = []string{"neo"}
-				r.Stages[firstOff].Mermaid[0].Filtered = 4
+				r.Stages[firstOff].Mermaid = r.Stages[firstOn].Mermaid
 			},
-			want: []string{"1 回目に切った後）: flowchart TD: look が neo", "1 回目に切った後）: flowchart TD: 影"},
+			want: []string{"1 回目に切った後）: flowchart TD: ノードの色が rgb(236, 236, 255)", "1 回目に切った後）: flowchart TD: 影の色が rgb(185, 185, 185)", "1 回目に切った後）: flowchart TD: 線のラベルの箱の枠が none"},
 		},
 		{
-			name: "9 入れた時点の Mermaid の図が classic なら落ちる（UT-816 を GitHub view として呼ぶ）",
+			name: "9 入れた時点の Mermaid の図のノードが既定の表示の色なら落ちる（UT-816 を GitHub view として呼ぶ）",
 			mutate: func(r *githubReport) {
-				r.Stages[secondOn].Mermaid[0].Looks = []string{"classic"}
+				r.Stages[secondOn].Mermaid[0].Nodes = []string{defaultNode}
 			},
-			want: []string{"2 回目に入れた時点）: flowchart TD: look が classic"},
+			want: []string{"2 回目に入れた時点）: flowchart TD: ノードの色が rgb(240, 241, 254)"},
 		},
 		{
 			// 17: GitHub view の設定で描くのはこの部だけ。look の検査は描けていない図を飛ばすので、別に見る（4.135.0）。
@@ -339,45 +336,39 @@ func TestCheckGitHubView(t *testing.T) {
 	}
 }
 
-// TestCheckGitHubMermaid は、GitHub の図のページに合わせた 3 つの判定を検証する（UT-816 のケース 15〜19。根拠: MD-080, BR-054 /
+// TestCheckGitHubMermaid は、GitHub の図のページに合わせた 2 つの判定を検証する（UT-816 のケース 15〜17。根拠: MD-080, BR-054 /
 // IMP-231, DSP-024, DSP-270。4.160.0。BUG-091）。
 func TestCheckGitHubMermaid(t *testing.T) {
 	on, off := githubStageOK(true), githubStageOK(false)
 
-	// ケース 15・17・18（合格）と、切った時点の合格
+	// ケース 15・17（合格）と、切った時点の合格
 	for _, tt := range []struct {
 		name  string
 		stage githubStage
-		index int
 	}{
-		{"15・17・18 入れた時点", on, firstOn},
-		{"切った時点", off, firstOff},
-		{"2 回目に入れた時点は測らなくてよい", func() githubStage { s := on; s.Measured = nil; return s }(), secondOn},
+		{"15・17 入れた時点", on},
+		{"15 切った時点", off},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := checkGitHubMermaid(tt.stage, tt.index); len(got) != 0 {
+			if got := checkGitHubMermaid(tt.stage); len(got) != 0 {
 				t.Errorf("失敗 %q, want 合格", got)
 			}
 		})
 	}
 
-	// ケース 16・17・18・19（失敗）
+	// ケース 16・17（失敗）
 	for _, tt := range []struct {
 		name  string
 		stage func() githubStage
-		index int
 		want  string
 	}{
-		{"16 u が残る", func() githubStage { s := on; s.Labels = []string{"div", "u", "code", "img"}; return s }, firstOn, "u, code, img"},
-		{"17 器が 180px 未満", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 70, SVG: 70}}; return s }, firstOn, "器の高さが 70.0px"},
-		{"17 小さな図が無い", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 300, SVG: 300}}; return s }, firstOn, "180px 未満の Mermaid の図が無い"},
-		{"18 1 つも測っていない", func() githubStage { s := on; s.Measured = nil; return s }, firstOn, "書体で文字を測っていない"},
-		{"18 本文の書体で測った", func() githubStage { s := on; s.Measured = []string{"\"Segoe UI\"", "sans-serif"}; return s }, firstOn, "書体で文字を測っていない"},
-		{"19 既定の表示で GitHub の書体", func() githubStage { s := off; s.Measured = []string{"Helvetica, arial"}; return s }, firstOff, "既定の表示で、Mermaid が GitHub"},
-		{"既定の表示で u が無い", func() githubStage { s := off; s.Labels = []string{"div", "span"}; return s }, firstOff, "u が無い"},
+		{"16 u が残る", func() githubStage { s := on; s.Labels = []string{"div", "u", "code", "img"}; return s }, "u, code, img"},
+		{"17 器が 180px 未満", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 70, SVG: 70}}; return s }, "器の高さが 70.0px"},
+		{"17 小さな図が無い", func() githubStage { s := on; s.Frames = []frameSize{{Holder: 300, SVG: 300}}; return s }, "180px 未満の Mermaid の図が無い"},
+		{"既定の表示で u が無い", func() githubStage { s := off; s.Labels = []string{"div", "span"}; return s }, "u が無い"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := checkGitHubMermaid(tt.stage(), tt.index)
+			got := checkGitHubMermaid(tt.stage())
 			if len(got) == 0 || !strings.Contains(strings.Join(got, " / "), tt.want) {
 				t.Errorf("失敗 %q, want %q を含む", got, tt.want)
 			}
