@@ -207,8 +207,12 @@ function wrapImage(img) {
   const align = (img.getAttribute("align") || "").toLowerCase();
   if (align === "left" || align === "right") outer.classList.add(`is-align-${align}`);
   // 文字との縦の位置（top・middle・absmiddle など。center も）は、**包む前の img の計算後の vertical-align を器へ写す**
-  // （IMP-228。4.160.0。BUG-085）。包むと img の縦の位置は器の中に閉じる。値の読み替えはエンジンの規則のまま使う（表を持たない）
-  else if (align) outer.style.verticalAlign = getComputedStyle(img).verticalAlign;
+  // （IMP-228。4.160.0。BUG-085）。包むと img の縦の位置は器の中に閉じる。値の読み替えはエンジンの規則のまま使う（表を持たない）。
+  // 器の高さを画像の高さにする印（is-align-inline）も付ける——器が 1 行分の高さを持つと、画像ではなく器の中央が文字にそろう（BUG-096）
+  else if (align) {
+    outer.classList.add("is-align-inline");
+    outer.style.verticalAlign = getComputedStyle(img).verticalAlign;
+  }
   const frame = document.createElement("span");
   frame.className = "media-frame";
   const buttons = createButtons(key, "span", handlers);

@@ -992,7 +992,10 @@
   float: none;
 }
 
-.markdown-body .media-image:is(.is-align-left, .is-align-right):not(.is-fluid) > .media-frame > img {
+/* 中の img をブロックにして、**器の高さを画像の高さと同じにする**。行の中に置いたままだと、器が 1 行分の高さを持つ。
+   左右に寄せた画像では画像の下にも文が回り込み（BUG-078）、文字との縦の位置を書いた画像（align="middle"・"absmiddle" など。
+   media.js の is-align-inline）では、画像ではなく器の中央が文字にそろって、小さい画像ほど下にずれる（BUG-096） */
+.markdown-body .media-image:is(.is-align-left, .is-align-right, .is-align-inline):not(.is-fluid) > .media-frame > img {
   display: block;
 }
 
