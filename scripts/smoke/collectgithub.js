@@ -21,8 +21,10 @@ const measured = [];
 
 export async function collectGitHub({ lazy, refs, state, tablesort }, root, blocks, report) {
   let view = null;
+  let links = null;
   try {
     view = await import("./js/githubview.js");
+    links = await import("./js/githublinks.js");
   } catch (error) {
     report.github.error = message(error);
     return;
@@ -51,6 +53,8 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     updateFormatButtons() {},
     focusViewer() {},
   });
+  // 裸の URL のリンクの範囲（renderDocument の手順 1c。4.163.0。BUG-093）
+  links.applyGitHubLinks(root);
 
   // Mermaid が body の直下の一時の SVG で文字を測るたびに、その書体を控える（UT-816 のケース 18・19）
   const getBBox = SVGGraphicsElement.prototype.getBBox;
@@ -100,10 +104,25 @@ async function collectStage(refs, state, root, blocks) {
     math: collectMathSides(root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+    links: collectLinkRanges(refs, root),
     labels: [...labels].sort(),
     frames,
     measured: measured.splice(0),
   };
+}
+
+// collectLinkRanges は、GitHub のほうが広い範囲をリンクにする span ごとに、鍵が合うかと、中のリンクを返す（UT-826 の
+// ケース 18〜22。4.163.0。BUG-093）。
+function collectLinkRanges(refs, root) {
+  return [...root.querySelectorAll("span[data-link-github]")].map((box) => ({
+    own: refs.ownGitHubLink(box) !== null,
+    text: box.textContent,
+    links: [...box.querySelectorAll("a")].map((a) => ({
+      text: a.textContent,
+      href: a.getAttribute("href") || "",
+      target: refs.ownLinkTarget(a) || "",
+    })),
+  }));
 }
 
 // settle は図の描画が落ち着くのを待つ。固定の時間では待たない（UT-037 と同じ理由）。

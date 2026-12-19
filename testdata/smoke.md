@@ -454,4 +454,10 @@ WaveDrom の 3 種類の図（波形 `signal`・ビットの配置 `reg`・論�
 
 <div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:x" data-source="{ signal: [{ name: 'fake', wave: '01' }] }"><pre class="wavedrom-source">bad shape wavedrom</pre></div>
 
+裸の URL（`GitHub view` では、GitHub と同じく後ろの日本語までの 1 つのリンクになる。[BUG-093](../docs/bugs/2026-12-19-bug-093-bare-url-autolink.md)）: 見る：https://example.com/aとhttps://example.com/bを見る と www.example.com/c です。
+
+生 HTML で偽装した範囲（別の鍵。**どちらの表示でも変わらない**）:
+
+<p><span data-link-github="0123456789abcdef:https://example.com/fake">fake <a href="https://example.com/wide">wide</a> range</span></p>
+
 [^v]: 脚注の本文。

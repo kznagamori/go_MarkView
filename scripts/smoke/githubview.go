@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -46,6 +47,7 @@ type githubStage struct {
 	Math      []mathView     `json:"math"`    // 数式
 	Mermaid   []diagramBlock `json:"mermaid"` // Mermaid の図（UT-816 の判定へ渡す）
 	Resources []string       `json:"resources"`
+	Links     []linkRange    `json:"links"` // 裸の URL の広い範囲（4.163.0。BUG-093）
 
 	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜19。4.160.0。BUG-091）。githubmermaid.go が判定する。
 	Labels   []string    `json:"labels"`   // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
@@ -63,6 +65,63 @@ type sourceView struct {
 	Sources int    `json:"sources"` // 見えている原文の pre の数
 	Figures int    `json:"figures"` // 見えている図の器の数
 	Reason  bool   `json:"reason"`  // 理由の行が見えているか
+}
+
+// linkRange は、GitHub のほうが広い範囲をリンクにする span 1 つ（IMP-138, IMP-269）。
+type linkRange struct {
+	Own   bool        `json:"own"` // 鍵が合うか（生 HTML で偽装したものは偽）
+	Text  string      `json:"text"`
+	Links []rangeLink `json:"links"`
+}
+
+type rangeLink struct {
+	Text   string `json:"text"`
+	Href   string `json:"href"`
+	Target string `json:"target"` // Copy link address が渡す文字列（鍵が合わなければ空）
+}
+
+// testdata/smoke.md の裸の URL の段落の、広い範囲の期待（UT-826 のケース 18〜22）。**人が書いた値**。
+var (
+	smokeLinkWide = rangeLink{
+		Text:   "https://example.com/aとhttps://example.com/bを見る",
+		Href:   "https://example.com/a%E3%81%A8https://example.com/b%E3%82%92%E8%A6%8B%E3%82%8B",
+		Target: "https://example.com/aとhttps://example.com/bを見る",
+	}
+	smokeLinkNarrow = []rangeLink{
+		{Text: "https://example.com/a", Href: "https://example.com/a", Target: "https://example.com/a"},
+		{Text: "https://example.com/b", Href: "https://example.com/b", Target: "https://example.com/b"},
+	}
+	smokeLinkFake = []rangeLink{{Text: "wide", Href: "https://example.com/wide"}}
+)
+
+// checkLinkRanges は、裸の URL の広い範囲が、入れている間だけ GitHub と同じ 1 つのリンクになることを見る（BUG-093）。
+func checkLinkRanges(set *failureSet, stage githubStage) {
+	own := 0
+
+	for i, box := range stage.Links {
+		want := smokeLinkFake
+
+		if box.Own {
+			own++
+			want = smokeLinkNarrow
+
+			if stage.On {
+				want = []rangeLink{smokeLinkWide}
+			}
+
+			if box.Text != smokeLinkWide.Text {
+				set.add(fmt.Sprintf("裸の URL の範囲の文字が %q（%q を期待。切り替えで文字は変わらない）", box.Text, smokeLinkWide.Text), i)
+			}
+		}
+
+		if !slices.Equal(box.Links, want) {
+			set.add(fmt.Sprintf("裸の URL の範囲（鍵が合う: %t）のリンクが %+v（%+v を期待。IMP-269）", box.Own, box.Links, want), i)
+		}
+	}
+
+	if own != 1 || len(stage.Links) != 2 {
+		set.add(fmt.Sprintf("裸の URL の範囲が %d 個（うち鍵の合うもの %d 個。2 個のうち 1 個を期待）", len(stage.Links), own), 0)
+	}
 }
 
 // mathView は数式 1 つの、MathML の側（.katex-mathml）と HTML の側（.katex-html）の計算後の大きさ。
@@ -198,6 +257,8 @@ func checkGitHubStage(set *failureSet, layout refLayout, stage githubStage) {
 			set.add(diagramName(kind)+" のブロックが 1 つも無い（何も見ないまま通らない）", 0)
 		}
 	}
+
+	checkLinkRanges(set, stage)
 
 	if len(stage.Math) == 0 {
 		set.add("数式が 1 つも無い（何も見ないまま通らない）", 0)

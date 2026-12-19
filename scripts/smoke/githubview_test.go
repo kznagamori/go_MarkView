@@ -41,9 +41,15 @@ func githubStageOK(on bool, resources ...string) githubStage {
 	// 生 HTML で偽装したブロックは、どちらの表示でも原文のまま出る。
 	fake := sourceView{Block: 5, Kind: "wavedrom", Sources: 1}
 
+	// 4.163.0: 裸の URL の広い範囲と、生 HTML で偽装したもの（どちらの表示でも変わらない）。
+	a, b := rangeLink{"https://example.com/a", "https://example.com/a", "https://example.com/a"}, rangeLink{"https://example.com/b", "https://example.com/b", "https://example.com/b"}
+	const wide = "https://example.com/aとhttps://example.com/bを見る"
+	ranges := []linkRange{{Own: true, Text: wide, Links: []rangeLink{a, b}}, {Text: "fake wide range", Links: []rangeLink{{Text: "wide", Href: "https://example.com/wide"}}}}
+
 	if on {
+		ranges[0].Links = []rangeLink{{wide, "https://example.com/a%E3%81%A8https://example.com/b%E3%82%92%E8%A6%8B%E3%82%8B", wide}}
 		return githubStage{
-			On: true, Settled: true, Resources: resources,
+			On: true, Settled: true, Resources: resources, Links: ranges,
 			Blocks: []sourceView{
 				{Block: 1, Kind: "plantuml", Sources: 1},
 				{Block: 2, Kind: "plantuml", Sources: 1},
@@ -60,7 +66,7 @@ func githubStageOK(on bool, resources ...string) githubStage {
 	}
 
 	return githubStage{
-		Settled: true, Resources: resources,
+		Settled: true, Resources: resources, Links: ranges,
 		Blocks: []sourceView{
 			{Block: 1, Kind: "plantuml", Figures: 1},
 			{Block: 2, Kind: "plantuml", Sources: 1, Reason: true},
@@ -257,6 +263,33 @@ func TestCheckGitHubView(t *testing.T) {
 			name:   "13 2 回目に入れた時点で、拒んだ PlantUML の理由の行が見えていても落ちる",
 			mutate: block(secondOn, pumlRejectedView, sourceView{Sources: 1, Reason: true}),
 			want:   []string{"2 回目に入れた時点）: PlantUML の理由の行が見えている"},
+		},
+		{
+			name:   "18 入れた時点で、裸の URL の範囲が既定の表示のままなら落ちる",
+			mutate: func(r *githubReport) { r.Stages[firstOn].Links[0].Links = r.Stages[firstOff].Links[0].Links },
+			want:   []string{"1 回目に入れた時点）: 裸の URL の範囲（鍵が合う: true）のリンクが"},
+		},
+		{
+			name:   "19 切った後も、広いリンクのままなら落ちる",
+			mutate: func(r *githubReport) { r.Stages[secondOff].Links[0].Links = r.Stages[secondOn].Links[0].Links },
+			want:   []string{"2 回目に切った後）: 裸の URL の範囲（鍵が合う: true）のリンクが"},
+		},
+		{
+			name: "20 偽装した範囲まで広げたら落ちる",
+			mutate: func(r *githubReport) {
+				r.Stages[secondOn].Links[1].Links = []rangeLink{{Text: "fake wide range", Href: "https://example.com/fake"}}
+			},
+			want: []string{"2 回目に入れた時点）: 裸の URL の範囲（鍵が合う: false）のリンクが"},
+		},
+		{
+			name:   "21 切り替えで文字が変われば落ちる",
+			mutate: func(r *githubReport) { r.Stages[firstOff].Links[0].Text = "https://example.com/a" },
+			want:   []string{"1 回目に切った後）: 裸の URL の範囲の文字が"},
+		},
+		{
+			name:   "22 範囲が無ければ落ちる（何も見ないまま通らない）",
+			mutate: func(r *githubReport) { r.Stages[firstOn].Links = nil },
+			want:   []string{"1 回目に入れた時点）: 裸の URL の範囲が 0 個"},
 		},
 		{
 			name:   "時点が足りなければ落ちる（途中で止まった）",
