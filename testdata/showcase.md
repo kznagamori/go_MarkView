@@ -1,6 +1,7 @@
 ---
 title: MarkView Showcase
 description: 対応するすべての Markdown 記法を網羅した検証用ファイル
+link: https://example.com/front-matter
 ---
 
 # MarkView Showcase
@@ -256,7 +257,11 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 - 相対リンク: [同じディレクトリの文書](./other.md)
 - アンカーリンク: [foo_bar-baz の節へ](#foo_bar-baz)
 - 生 HTML の目印へのリンク: [id で付けた目印へ](#showcase-id) / [name で付けた目印へ](#showcase-name)
-- 生 HTML のタグの直後の `www.`: <b>www.example.com</b>（GitHub ではリンクになりません）
+- 生 HTML のタグの直後の `www.`: <b>www.example.com</b>・<del>www.example.com</del>・<span style="color: #d1242f">www.example.com</span>（GitHub でも、どれもリンクになります）
+- 裸の URL: サイト：https://example.com/a と サイト：www.example.com/b と 連絡先：someone@example.com と "https://example.com/c" と http://localhost:8080/d
+- 後ろに日本語が続く裸の URL（GitHub は空白まで 1 つのリンクにします。`GitHub view` も同じです）: （https://example.com/a） と https://example.com/bを見る と https://example.com/wiki/日本語 と https://日本語.example/c
+- リンクではない角括弧の中の URL: [https://example.com/a] と [www.example.com/b）を見る]
+- リンクにならないもの: ahttps://example.com/a と 日本語www.example.com と https://example.a_b と someone@example.1
 - 空白を含むパスへの生 HTML のリンク: <a href="other doc.md">空白を含むパス</a>
 
 [ref]: https://example.com "参照リンクの定義"
@@ -264,6 +269,10 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 <p id="showcase-id">生 HTML の <code>id</code> を付けた段落です。</p>
 
 <a name="showcase-name"></a>生 HTML の <code>name</code> を付けた目印の後ろの文です。
+
+行き先の無い <code>a</code>: <a name="showcase-name-text">文字を囲んだ目印</a>（本文と同じ色で、下線だけが付きます）と、<a title="行き先なし">title だけの a</a>（文字だけになります）。
+
+<div>生 HTML の中の裸の URL: （https://example.com/a） と https://example.com/bを見る と サイト：www.example.com/c と someone@example.com（メールは文字のまま）</div>
 
 ## 画像（MD-071）
 
@@ -366,6 +375,12 @@ GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文
 <p dir="rtl">右から左に並ぶ段落</p>
 
 <p><img src="images/sample.png" width="32" align="middle"> 文字の中央に置いた画像</p>
+
+<p>文字と <img src="images/sample.png" width="16" height="16" align="middle"> 小さな画像（middle）</p>
+
+<p>文字と <img src="images/sample.png" width="16" height="16" align="absmiddle"> 小さな画像（absmiddle）</p>
+
+<p>文字と <img src="images/sample.png" width="16" height="16" align="texttop"> 小さな画像（texttop）</p>
 
 <pre lang="go">fmt.Println("生 HTML の pre lang")</pre>
 
