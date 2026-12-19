@@ -200,6 +200,19 @@
   text-underline-offset: calc(var(--md-em) * 0.2);
 }
 
+/* **行き先の無い a はリンクではないので、色を付けない**（GitHub と同じ。BUG-094）。`<a name="x">文字</a>` の目印は、
+   下線だけが残る（GitHub の実物もそうである。CSS の文面には下線を消す規則もあるが、後ろの規則に負けている）。
+   `[href]` ではなく `[*|href]`（名前空間を問わない）で選ぶ——Mermaid の図の中の SVG のリンクは xlink:href に
+   行き先を書くため（util.js の linkHref。BUG-015）、`[href]` では行き先が無いものに数えてしまう。 */
+.markdown-body a:not([*|href]) {
+  color: inherit;
+}
+
+/* name も id も無いもの（`title` だけが残った `[文字](javascript:… "題")` など）は、GitHub は a ごと外して文字だけにする */
+.markdown-body a:not([*|href], [name], [id]) {
+  text-decoration: none;
+}
+
 .markdown-body b,
 .markdown-body strong {
   font-weight: 600;
