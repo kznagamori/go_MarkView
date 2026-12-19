@@ -847,7 +847,7 @@ function isReduced(target)           // naturalSize(target).width > target.getBo
 - **文書の切り替え（`doc.sameDocument` が偽）と状態画面への移行では集合を空にする**（IMP-250 の `leaveDocument` が `clearMedia()` を呼ぶ。IMP-220 の手順 0a からも `leaveDocument` を通る）。
 - **テーマの切り替え（IMP-243）で図が描き直されたときも `onDiagramSettled` を通り、原寸表示を当て直す**（FR-121, DSP-370）。
 
-**生 HTML の `img` の `align` のうち、文字との縦の位置の値（`top`・`middle`・`bottom`・`baseline`・`texttop`・`absmiddle`・`abscenter`・`absbottom`・`center`）は、包む前の `img` の計算後の `vertical-align` を器へ写す**（4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。包むと `img` の縦の位置は器の中に閉じ、本文の行に効かない）。値の読み替えは描画エンジンの規則のまま使う（エンジンごとの既定を写すだけで、自前で表を持たない。写すのは `align` があるときだけ）。`hspace` の左右の余白は `img` に付いたまま器の幅に入る。
+**生 HTML の `img` の `align` のうち、文字との縦の位置の値（`top`・`middle`・`bottom`・`baseline`・`texttop`・`absmiddle`・`abscenter`・`absbottom`・`center`）は、包む前の `img` の計算後の `vertical-align` を器へ写す**（4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。包むと `img` の縦の位置は器の中に閉じ、本文の行に効かない）。値の読み替えは描画エンジンの規則のまま使う（エンジンごとの既定を写すだけで、自前で表を持たない。写すのは `align` があるときだけ）。**写した器には印（`is-align-inline`）を付け、中の `img` をブロックにして、器の高さを画像の高さと同じにする**（DSP-121。4.166.0。[BUG-096](../bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）——器が 1 行分の高さを持つと、画像ではなく器の中央が文字にそろい、小さい画像ほど下にずれる。**器に包む前と後で、画像の位置・大きさ・まわりの高さが変わらない**ことが、どの並べ方でも成り立つようにする（DSP-124）。`hspace` の左右の余白は `img` に付いたまま器の幅に入る。
 
 ### IMP-229: 表の表示上の並べ替え **SHOULD**
 
