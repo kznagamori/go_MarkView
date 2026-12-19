@@ -102,12 +102,13 @@ function codeBox(el) {
 }
 
 // transparent は、出さずに中身だけを並べる包みか（GitHub の表の包みと、画像を元の画像へつなぐリンクと、display: contents の要素と、
-// GitHub が落として文字だけを残すタグ（MD-003 の 1 つ目の表。GitHub view では体裁を付けない。DSP-024））。
+// GitHub が落として文字だけを残すタグ（MD-003 の 1 つ目の表。GitHub view では体裁を付けない。DSP-024）と、行き先も目印も
+// 無い a（GitHub は a ごと外す。MarkView は色も下線も付けない。DSP-121。BUG-094））。
 function transparent(el) {
   if (getComputedStyle(el).display === "contents") return true;
   // GitHub は表をこの要素で包み、表の題（caption。タグは落とす）の文字を、包みの中の表の前に置く（BUG-095）
   if (gh && el.matches("markdown-accessiblity-table")) return true;
-  if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption")) return true;
+  if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption, a:not([href], [name], [id])")) return true;
   return gh && el.matches('a[target="_blank"][rel~="noopener"]') && el.children.length === 1 && el.firstElementChild.matches("img") &&
     el.textContent.trim() === "";
 }
@@ -143,11 +144,15 @@ const emit = (el, ins, part, extra) =>
 
 // alignedImage は、MarkView の左右に寄せた画像の器（DSP-121）の外側の余白を、中の画像の内側の余白と大きさに数えた値を
 // 返す（BR-055。BUG-078）。GitHub は文字との間の余白を画像そのもの（img[align] の padding）に付け、MarkView は器に付ける。
-// 器は比べない包みである。固有の大きさを持たない画像の器は回り込まないが、余白は持つ。寄せた画像でなければ null。
+// 器は比べない包みである。固有の大きさを持たない画像の器は回り込まないが、余白は持つ。
+// 文字との縦の位置を書いた画像（is-align-inline。BUG-096）も、行の中に並ぶのは器である。中の画像は器の高さを合わせる
+// ためのブロックなので、器が行の中に並んでいれば、画像の display を inline と数える。どちらでもなければ null。
 function alignedImage(el) {
   const wrap = !gh && el.matches("img") ? el.closest(".media-image") : null;
-  if (!wrap || !wrap.matches(".is-align-left, .is-align-right")) return null;
+  if (!wrap) return null;
   const ws = getComputedStyle(wrap);
+  if (wrap.matches(".is-align-inline") && ws.display === "inline-block") return { style: Object.assign(styleOf(el, PROPS), { display: "inline" }), box: boxOf(el) };
+  if (!wrap.matches(".is-align-left, .is-align-right")) return null;
   const left = parseFloat(ws.marginLeft);
   const right = parseFloat(ws.marginRight);
   const style = styleOf(el, PROPS);

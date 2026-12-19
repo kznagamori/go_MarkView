@@ -199,6 +199,8 @@ func TestRows(t *testing.T) {
 		"段落と見出しの dir=\"auto\"",
 		"画像を押したとき",
 		"生 HTML のブロックの中の <script/x> の形",
+		"裸の URL が飲み込む範囲の中の Markdown の記号",
+		"xmpp: の付いたアドレス",
 	}
 
 	var got []string
