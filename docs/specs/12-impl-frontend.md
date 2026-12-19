@@ -44,7 +44,7 @@ frontend/
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
 │   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
-│   ├── comments.js         コメントペイン・●・ハイライトの出し入れと、付ける・直す・消す流れ（IMP-280。4.169.0）
+│   ├── comments.js         コメントペイン・●・ハイライトの出し入れと、付ける・直す・消す・まとめ直す・すべて消す流れ（IMP-280。4.169.0）
 │   ├── commentbubble.js    コメントの吹き出しと入力欄の組み立て・置き場所（状態を持たない。IMP-280。4.169.0）
 │   ├── commentpos.js       控えた文字と行の対応（探す・選択から作る。IMP-281。4.169.0）
 │   ├── commentmark.js      コメントのハイライト（CSS Custom Highlight API。IMP-281。4.169.0）
@@ -216,7 +216,9 @@ export function initToolbar(deps) { /* … */ }
         </div>
         <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
         <article id="markdown" class="markdown-body"></article>
-        <div id="commentpane" class="comment-pane" hidden></div>
+        <div id="commentpane" class="comment-pane" hidden>
+          <button id="btn-commentmenu" class="comment-menu" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+        </div>
         <button id="commentbtn" class="comment-float" type="button" hidden></button>
         <div id="commentbubble" class="comment-bubble" role="dialog" hidden></div>
         <div id="state-screen" class="state-screen" hidden></div>
@@ -258,12 +260,12 @@ export function initToolbar(deps) { /* … */ }
 - **`#viewer-frame` は v1.1.0 で足した受け皿である**（UI-055, DSP-126）。スクロールしない器として `#viewer` を包み、**編集モードの枠と右下のラベル（`#editmode-badge`）をスクロールに流されない位置に置く。** `#viewer` の中に置くと、`#searchbar` と同じく内容と一緒に流れる（下記）。**`#viewer` がスクロールする唯一の器であることは変わらない**（UI-051）。
   - `#viewer-frame` は `position: relative`（枠とラベルの位置の基準。DSP-126）とし、**これまで `.viewer` が `main` の中で持っていた伸縮（`flex: 1; min-width: 0`）を引き受ける。** 中の `#viewer` は `#viewer-frame` の幅と高さいっぱいに広げる。**本文ペインの寸法とスクロールの振る舞いを v1.0.0 から変えない。**
 - **行番号の列（`#linenumbers`）は `#viewer` の中、`#markdown` の前に置く**（UI-056, DSP-130。4.116.0）。`#viewer` はスクロールする唯一の器で `position: relative` を持つため、その中に絶対配置で置いた列と番号は、本文と一緒に縦に流れる（UI-056 の「本文と一緒に縦にスクロールする」。下の検索バーの受け皿とは逆に、流れることが目的である）。**`#markdown` の中に置かない**——本文の差し替え（IMP-220 の手順 1）で消え、検索（IMP-241）・全選択（IMP-249）・コピーの対象になる。`aria-hidden="true"` で読み上げから外す（FR-028）。
-- **コメントペイン（`#commentpane`）・吹き出し（`#commentbubble`）・`Comment` のボタン（`#commentbtn`）は `#viewer` の中、`#markdown` の後ろに置く**（UI-059, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、絶対配置で本文と一緒に縦に流れる。**`#markdown` の中には置かない**——再描画で消え、検索・全選択・コピーの対象になるためである。ペインを出している間は `#viewer` に `has-comments` のクラスを付け、本文の右の余白は CSS が取る（DSP-030）。
+- **コメントペイン（`#commentpane`）・吹き出し（`#commentbubble`）・`Comment` のボタン（`#commentbtn`）は `#viewer` の中、`#markdown` の後ろに置く**（UI-059, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、絶対配置で本文と一緒に縦に流れる。**上端のボタン（`#btn-commentmenu`。4.170.0）はペインの最初の子とし、`position: sticky` で見えている範囲の上端にとどめる**（●はその後ろに足す。●を作り直すときにボタンを消さない）。**`#markdown` の中には置かない**——再描画で消え、検索・全選択・コピーの対象になるためである。ペインを出している間は `#viewer` に `has-comments` のクラスを付け、本文の右の余白は CSS が取る（DSP-030）。
 - **図の見た目の枚（`#diagramstyle`）は、ツリーの並べ替えの枚と同じく `#app` の直下に置き**、`#btn-diagramstyle` の下に位置を求めて出す（UI-028, IMP-256。4.169.0）。
 - **コメント（`#btn-comments`）は `disabled` を持った状態で読み込む**（Markdown の文書を表示するまで押せない側に倒す。UI-021。4.169.0）。**図の見た目（`#btn-diagramstyle`）は `disabled` を付けずに読み込み、`GitHub view` を入れている間だけ `disabled` にする。**
 - **図の保存の枚（`#pngpanel`）は 1 つだけ置き、開くときに置き場所へ移す**（IMP-254。4.116.0）——本文から開いたら `#viewer` の中（開いたボタンに付いて本文と一緒にスクロールする。UI-058）、拡大画面から開いたら `#expand-view` の中（拡大画面の上。UI-058）。閉じたら `#app` の直下（上の骨格の位置）へ戻す。**どちらでも `#markdown` の中には置かない**（同じ文書の再描画で消えないように。検索と全選択の対象にしないように）。
 - **`#expand-view` と `#contextmenu` を `#overlay` の中に入れない。** `#overlay` は情報ダイアログとエディタ選択ダイアログの暗幕であり、全面を覆う（IMP-251）。拡大画面はステータス領域を覆わず（UI-104）、右クリックメニューは情報ダイアログの**上に**出る（ライセンス欄。FR-063）。重なり順は DSP-015 が定める。
-- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`、4.169.0 で `btn-comments` / `btn-diagramstyle` / `commentpane` / `commentbtn` / `commentbubble` / `diagramstyle`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
+- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`、4.169.0 で `btn-comments` / `btn-diagramstyle` / `commentpane` / `commentbtn` / `commentbubble` / `diagramstyle`、4.170.0 で `btn-commentmenu`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
 - **`scripts/domids` が読むのは `index.html` だけであり、JavaScript で作る id は検査されない。** v1.1.0 で足したモジュール（IMP-228, IMP-229, IMP-249, IMP-253, IMP-260〜IMP-263）と v1.2.0 で足したモジュール（IMP-264〜IMP-266, IMP-270, IMP-271。4.116.0 の IMP-254, IMP-255, IMP-267, IMP-268, IMP-272 と、4.131.0 の IMP-234, IMP-269, IMP-273 も）は JavaScript で `id` を作らず、要素はクラスで探す（PlantUML の保存のための描き直しが描かせる器の id は、IMP-233 の 2 の連番を使う。WaveDrom の SVG は多くの `id` を持つが、`<img>` の中にあり画面の DOM に出ない。IMP-234）。
 - **画面の id（`index.html` と JavaScript が作る要素）は `user-content-` で始めない**（AR-053）。この接頭辞は文書から生まれる id のためのものである（IMP-117）。**`$(id)`（`util.js`）で画面の要素を探してよいのは、この規則があるからである**——文書から生まれる id（Mermaid のラベルの id を含む。IMP-231）は接頭辞で始まり、画面の id と同じ値にならない（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。**CSS の id セレクタ（`#app` など）も、同じ id を持つすべての要素に効く**ため、この規則が要る。
 - **`#btn-edit` と `#btn-editmode` は `disabled` を持った状態で読み込む。** 押せるかどうかは起動後の状態から決める（UI-021。`#btn-edit` は `welcome` では押せず、`#btn-editmode` は起動時に `unavailable`。DSP-320）。**確定するまで押せない側に倒す。**
@@ -346,6 +348,7 @@ UI-022 を実装する。
 | `icon-actual-size` | 図と画像の「原寸表示」ボタン（UI-053, DSP-124）。**拡大画面の `1:1` は文字のボタンであり、使わない**（DSP-173） | `arrow-both` |
 | `icon-expand` | 図と画像の「拡大画面」ボタン（UI-053, DSP-124） | `screen-full` |
 | `icon-comments` | ツールバー「コメント」（UI-020, FR-160。4.169.0） | `comment` |
+| `icon-more` | コメントペインの上端のボタン（UI-059, FR-162。4.170.0） | `kebab-horizontal` |
 | `icon-diagramstyle` | ツールバー「図の見た目」（UI-020, FR-073。4.169.0）。**`icon-diagram` を参照で共用する**（同じ絵柄。上の「シンボルは 1 つだけ定義して共用する」） | `workflow` |
 | `icon-githubview` | ツールバー「`GitHub view`」（UI-020, FR-072。4.131.0。利用者の判断。**GitHub のマーク（`mark-github`）は使わない**——UI-020） | `repo` |
 | `icon-treeup` | ファイルツリーの「上へ」（UI-035, FR-039。4.131.0） | `arrow-up` |
@@ -370,7 +373,7 @@ UI-022 を実装する。
 | `icon-link` | 見出しのアンカー（MD-020, IMP-227, DSP-023） | `link` |
 
 - **v1.2.0 で足した 8 つのシンボル（`arrow-left` / `arrow-right` / `strikethrough` / `paintbrush` / `workflow` / `file-media` / `filter` / `link-external`）は、2026-11-07 に unpkg の 19.33.0 で実在を確かめ**（実現性検討の付録 A.4）、取り込むときに原本を `frontend/icons/` に置いた。
-- **4.169.0 で足す 1 つのシンボル（`comment`）も、下と同じに `@primer/octicons` 19.33.0 から取り込み、原本を `frontend/icons/` に置く。**
+- **4.169.0 で足す `comment` と、4.170.0 で足す `kebab-horizontal` の 2 つのシンボルも、下と同じに `@primer/octicons` 19.33.0 から取り込み、原本を `frontend/icons/` に置く。**
 - **4.131.0 で足す 2 つのシンボル（`repo` / `arrow-up`）も、下と同じに `@primer/octicons` 19.33.0 から取り込み、原本を `frontend/icons/` に置く。**
 - **4.116.0 で足す 3 つのシンボル（`list-ordered` / `file-code` / `download`）も、取り込む前に `@primer/octicons` 19.33.0 に上の名前で実在することを確かめる**（下の「シンボルを足すとき」）。原本を `frontend/icons/` に置く。
 - **v1.1.0 で足した 8 つのシンボルも、取り込む前に `@primer/octicons` 19.33.0 に上の名前で実在することを確かめた**（4.105.0 で過去形にした）。**シンボルを足すときは同じく確かめ、** 無ければ同じ版の中から意味の近いものを選び、この表を直す（版を上げて取りに行かない。上の「BR-042 の管理対象には加えない」と同じ理由）。
@@ -1719,6 +1722,7 @@ export function isContextMenuOpen()    // 右クリックメニュー・ツリ�
 export function closeContextMenu()     // フォーカスを戻して閉じ（サブメニューも）、true を返す。開いていなければ何もせず false
 export function closeSubmenu(byKey = true)  // Text color のサブメニューだけを閉じて Text color へフォーカスを戻し、true。開いていなければ false（4.93.0）。byKey が偽（マウスで閉じた）なら印を付けない（4.143.0）
 export function openColorList(button, options)  // ツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085。4.75.0）。options.byKey はキーで押したか（4.130.0）
+export function openButtonMenu(button, items)   // ボタンの下に項目のメニューを出す（コメントペインの上端のボタン。UI-059。4.170.0）
 
 // js/menukeys.js — メニューの中のキーと「キーで選んだ項目」の印（4.143.0。IMP-011 の 400 行の目安で分けた）
 export function initMenuKeys(roots)            // マウスが項目の上で動いたら印を外すよう配線する
@@ -1754,7 +1758,7 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 | --- | --- | --- | --- |
 | 1 | `input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input` | 入力欄（コードブロックの編集欄は 4.75.0、コメントの入力欄は 4.169.0） | `Cut` / `Copy` / `Paste` / `Select all` |
 | 2 | `.about-licenses` | ライセンス欄 | `Copy` / `Select all` |
-| 2a | `.comment-dot`（4.169.0） | コメントペインの●（**3 の `#viewer button` より先に見る**） | コメントが 1 つなら `Edit` / `Delete`。**2 つ以上なら、メニューを出さずに `deps.openCommentBubble(dot)` を呼ぶ**（FR-160, UI-059。IMP-280） |
+| 2a | `.comment-dot`（4.169.0） | コメントペインの●（**3 の `#viewer button` より先に見る**） | コメントが 1 つなら `Edit` / `Delete`。**2 つ以上なら、メニューを出さずに `deps.openCommentBubble(dot)` を呼ぶ**（FR-160, UI-059。IMP-280）。**上端のボタン（`#btn-commentmenu`）の右クリックでは何も出さない**（3 の行。4.170.0） |
 | 3 | `#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle, #commentbubble, #commentpane`（後の 3 つは 4.169.0） | 検索バーの入力欄以外の部分、本文中のボタン（コピー・図と画像（PNG 保存を含む）・並べ替え・編集・編集欄の `Save` / `Cancel`）、フィルターの枚、**並べ替えの枚と図の保存の枚**（4.116.0。保存の枚は本文から開くと `#viewer` の中に置く（IMP-254）ため、ここで除かないと 4 の本文ペインのメニューが出る） | 出さない |
 | 4 | `#viewer` | 本文ペイン | （リンクの上なら `Copy link address` / 区切り）/ **編集モードなら修飾の項目（`Strikethrough` / `Text color ▸`。使えなければ淡色）/ 区切り** / **コメントペインを出していれば `Add comment` / 区切り**（4.169.0） / `Copy` / `Select all`（区切りは UI-085, DSP-141。4.76.0） |
 | 5 | `#tree .tree-item, #tree-root-name` | ファイルツリーの項目とツリールートの名前の行（4.75.0。FR-036） | IMP-270 の項目（ファイル・ディレクトリ・ツリールートの名前の行で違う） |
@@ -1845,6 +1849,7 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 - **`Text color` はサブメニュー（`#contextsubmenu`）を持つ。** 項目の右に矢印（`icon-chevron-right`）を出し、`→`・`Enter`・マウスを乗せることで、`Text color` の項目の右に 7 色と `Default` を出す（ウィンドウの右端を越えるなら左に出す）。開いたらフォーカスをサブメニューの最初の項目へ移す。`←` か `Esc`（IMP-244 の (1)）でサブメニューだけを閉じて `Text color` の項目へフォーカスを戻す。マウスが本メニューの別の項目へ移ったら閉じる。
 - 各色の項目には、色の見本（`span.color-swatch.md-color-<名前>`。いまのテーマの色。DSP-141）と名前（`S.colorRed` など）を出す。**選択の全体が同じ色なら、その項目に印（`icon-check`、`aria-checked="true"`。`role="menuitemradio"`）を付ける**。`Strikethrough` は全体が取り消し線なら印を付ける（`role="menuitemcheckbox"`）。
 - **ツールバーの文字色のボタン（`#btn-color`）は `openColorList(button)` を呼び、同じ一覧を `#contextmenu` に出す**（ボタンの下。右クリックメニューのサブメニューと同じ見た目と操作。UI-085）。**開いている一覧は、そのボタンをもう一度押すと閉じる**（4.93.0）——ボタンの `pointerdown` はメニューの外の `pointerdown` として一覧を閉じるため、続く `click` を 1 回だけ見送る。見送らないと、閉じた直後に開き直し、ボタンを押しても一覧が閉じない。**開く前に本文の選択範囲を控え**（BUG-019）、フォーカスを一覧へ移し、`↑` / `↓` / `Enter` で選ぶ。閉じる契機は本メニューと同じ。閉じたらフォーカスを開く前の位置（本文の選択を保つため、ボタンではなく開く前のフォーカス要素）へ戻す。**右クリックメニューと同時には開かない**（同じ要素を使う）。`#btn-color` の `aria-expanded` を開閉に合わせる。**開いている間は `#contextmenu` に `is-color-list` を付け、閉じたら外す**（幅の最小値が右クリックメニューと違う。DSP-141。4.76.0）。
+- **コメントペインの上端のボタンのメニューも `#contextmenu` を使い回す**（4.170.0。UI-059, FR-162）。`openButtonMenu(button, items)` を設け、`openColorList` と同じに、ボタンの下に出す・もう一度押すと閉じる・閉じたらボタンへフォーカスを戻す・`aria-expanded` を合わせる。選択範囲は控えない。**右端はボタンの右端にそろえる**（ペインは本文の右端にあり、左へ伸ばさないと窓の外へ出る）。項目（`{ label, disabled, run }`）は `comments.js` が渡す。
 - **色の名前と値は IMP-265 の一覧から採る**（FR-147。文言は `strings.js`）。
 
 ## 12.6 状態画面・ダイアログと図の保存の枚（IMP-250 系）
@@ -2303,7 +2308,7 @@ export function undoEdit()   // 編集モードでなければ false
 export function redoEdit()
 ```
 
-- **`state.editMode` が偽でも、コメントペインを出している間（IMP-280 の `isCommentPaneShown()`）は呼ぶ**（FR-144。4.169.0）。コメントの操作だけを戻すことは Go 側が決める（IMP-109）。**戻り値に `comments` があれば（IMP-316）、`document:changed` は届かない**ので、`applyCommentResult(result)`（IMP-280）で一覧と●を合わせる。
+- **`state.editMode` が偽でも、コメントペインを出している間（IMP-280 の `isCommentPaneShown()`）は呼ぶ**（FR-144。4.169.0）。コメントの操作だけを戻すことは Go 側が決める（IMP-109）。**戻り値に `comments` があれば（IMP-316）、`document:changed` は届かない**（本文の行番号が動く操作の取り消しでは `comments` は空で、`document:changed` が届く。4.170.0）ので、`applyCommentResult(result)`（IMP-280）で一覧と●を合わせる。
 - `state.editMode` もコメントペインも無ければ `false` を返す（IMP-244。既定の動作を止めない）。**真なら呼んで、応答を待たずに `true` を返す**（`toggleEditMode` と同じ理由）。
 - `api.undoEdit()` / `api.redoEdit()` を呼ぶ。**見た目を先に変えない。** どこが変わるかをフロントエンドは知らない（`Patch` は Go 側にある。IMP-108）。表示は `document:changed` で届く。
 - `error` なら `notify` する。`changed` が偽（取り消すものが無い）なら何もしない（FR-144 の「通知しない」）。**`stale` なら何もしない**（通知しない。取り消しは鍵を持たないため、編集モードでなくなっていた・状態画面へ移っていた場合に当たる。FR-143）。
@@ -2346,7 +2351,7 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 | 〃 | 編集モードの終了（ボタン・`Ctrl+Shift+M`） | IMP-260 の `toggleEditMode` |
 | 〃 | 表の並べ替え | IMP-229 |
 | 〃 | `GitHub view` の切り替え（4.131.0。行の並びと図の中身が入れ替わるため） | IMP-269 |
-| 〃 | コメントを付ける・直す・消す（4.169.0） | IMP-280 |
+| 〃 | コメントを付ける・直す・消す（4.169.0）・まとめ直す・すべて消す（4.170.0） | IMP-280 |
 | 〃 | **コメントの入力欄が開いている間だけ**: 編集モードの開始（本文が描き直されるため）、コメントペインを隠す操作（4.169.0） | IMP-260 の `toggleEditMode`、IMP-280 の `toggleComments` |
 | 〃 | ドロップ | **Go 側**（`SetEditBoxOpen`。IMP-245, IMP-313）。拒んだ知らせ（`error` イベントの `edit-busy`）を受けて、ここと同じく警告を出す |
 | **保留する**（`holdIfEditing()`） | `document:changed`（外部の更新・自分の書き込みの直後）、`document:opened`（知らせが Go に届く前のドロップ）、状態画面の種別の `error`、`document:removed` | `main.js` の購読と `navigate.js` |
@@ -2789,11 +2794,11 @@ export function openPaths()                        // 開いている項目の d
 
 ### IMP-280: コメントペインと吹き出し **MUST**
 
-FR-160 / FR-161 / UI-059 / DSP-132 / DSP-133 を実装する（4.169.0）。配置は `js/comments.js`（状態と流れ）と `js/commentbubble.js`（組み立てと置き場所）。**コメントの読み取り・書く形・書き込みは Go が行う**（IMP-139, IMP-199）。ここは、一覧を描いた本文の上に置き、利用者の操作を Go へ渡すだけとする。
+FR-160 / FR-161 / FR-162 / UI-059 / DSP-132 / DSP-133 を実装する（4.169.0。FR-162 は 4.170.0）。配置は `js/comments.js`（状態と流れ）と `js/commentbubble.js`（組み立てと置き場所）。**コメントの読み取り・書く形・書き込みは Go が行う**（IMP-139, IMP-199）。ここは、一覧を描いた本文の上に置き、利用者の操作を Go へ渡すだけとする。
 
 ```js
 // js/comments.js — import の制約は IMP-200
-export function initComments(deps)          // { api, notify, focusViewer, openMenu }。#btn-comments・ペイン・吹き出し・#commentbtn を配線する
+export function initComments(deps)          // { api, notify, focusViewer, openMenu, openButtonMenu }。#btn-comments・ペイン・吹き出し・#commentbtn・#btn-commentmenu を配線する
 export function toggleComments()            // ボタンと Ctrl+Shift+K の共通の入口（IMP-244）
 export function prepareComments(doc)        // IMP-220 の手順 0c。一覧を写し、ペインを出すかを決める（本文を差し替える前）
 export function attachComments(root)        // IMP-220 の手順 10b。位置を求めて置く
@@ -2805,6 +2810,7 @@ export function addCommentAt(range)         // 選んだ文字に付ける入力
 export function openCommentBubble(dot)      // ●を押した・2 つ以上の●を右クリックした
 export function closeCommentBubble(restoreFocus)  // 読むだけの吹き出しを閉じる。閉じたら true
 export function editComment(index) / deleteComment(index)   // 吹き出しのボタンと●のメニュー
+export function moveCommentsToEnd() / deleteAllComments()   // 上端のボタンのメニュー（FR-162。4.170.0）
 export function applyCommentResult(result)  // Go の応答（CommentResultDTO / EditResultDTO.comments）を写して置き直す
 ```
 
@@ -2841,7 +2847,15 @@ export function applyCommentResult(result)  // Go の応答（CommentResultDTO /
 
 **消す**: `refuseIfEditing()` の後、●から先に除いて見せ、`api.deleteComment(index, state.commentRev)` を呼ぶ。失敗したら戻して `notify`。確認は出さない（FR-161）。吹き出しに残りがあれば出し直し、無ければ閉じて本文ペインへフォーカスを移す。
 
-**応答の写し方**（`applyCommentResult`）: `rev` が `state.commentRev` より小さければ写さない。`state.comments` / `state.commentRev` / `state.doc.lineCount` を写し、`updateStatus()` と位置の求め直しを行う。**`renderDocument` は呼ばない**（FR-161 の「本文を描き直さない」）。
+**まとめ直しとすべて削除**（FR-162。4.170.0）
+
+- `#btn-commentmenu` の `click` で `deps.openButtonMenu(button, items)` を呼ぶ。項目は `S.commentMoveAll` と `S.commentDeleteAll` の 2 つで、`state.comments` が空か `state.editable` が偽なら淡色にする。**点線の丸と「行を押して付ける」は、ボタンの上では働かせない**（ペインの `pointermove` と `click` は、ボタンの中なら何もしない）。
+- どちらも `refuseIfEditing()` の後に呼ぶ。読む吹き出しが開いていれば閉じる。
+- **まとめ直し**: `locateAll`（IMP-281）の結果から、一覧の順に行の番号の並びを作る（見つからないものは、`locateAll` が返す「書いてある行番号」のまま。文書の行数を超えていれば最後の行にする——超えた番号を Go は受け付けない。IMP-139）。`api.moveCommentsToEnd(lines, state.commentRev)` を呼ぶ。●は動かないので、先に見せるものは無い。**閉じた折りたたみの中のものも番号を渡す**（位置は求めてある。出していないだけである）。
+- **すべて削除**: ●とハイライトを先に消して見せ、`api.deleteAllComments(state.commentRev)` を呼ぶ。失敗したら戻す。
+- **知らせ**: `changed` が真なら、`count` から `S.commentsMoved(count)` / `S.commentsDeleted(count)`（まとめ直しで `count` が 0 なら `S.commentsRenumbered`）を情報で出す。まとめ直しで `changed` も `stale` も偽で `error` が無ければ `S.commentsInPlace` を出す。`stale` は知らせない。`error` は `notify`（`comment-rejected` は警告）。終えたら `focusViewer()`。
+
+**応答の写し方**（`applyCommentResult`）: **`redraw` が真なら何も写さない**——本文の行番号が動いており、新しい一覧は `document:changed` と一緒に届く（4.170.0。途中のコメントを消した・行数を変えて直したときも。入力欄が開いていた間に届いた描画は控えてあり、入力欄を閉じると当たる。IMP-264）。`rev` が `state.commentRev` より小さければ写さない。`state.comments` / `state.commentRev` / `state.doc.lineCount` を写し、`updateStatus()` と位置の求め直しを行う。**`renderDocument` は呼ばない**（FR-161 の「本文を描き直さない」）。
 
 **`Comment` のボタン**（`#commentbtn`）
 
@@ -3026,6 +3040,13 @@ export const S = {
   commentAdd:     'Add comment',               // 右クリックメニューと、吹き出しの下のボタン
   commentEdit:    'Edit',
   commentDelete:  'Delete',
+  commentMenu:    'Comment actions',           // 上端のボタンのツールチップと aria-label（FR-162。4.170.0）
+  commentMoveAll: 'Move all to end',
+  commentDeleteAll: 'Delete all',
+  commentsMoved:  (n) => `Moved ${n} ${n === 1 ? 'comment' : 'comments'} to the end. Press Ctrl+Z to undo.`,   // UI-060
+  commentsDeleted:(n) => `Deleted ${n} ${n === 1 ? 'comment' : 'comments'}. Press Ctrl+Z to undo.`,
+  commentsRenumbered: 'Updated the line numbers of the comments. Press Ctrl+Z to undo.',
+  commentsInPlace: 'All comments are already at the end.',
   commentLine:    (line) => `Line ${line}`,
   commentDot:     (n, line) => (n === 1 ? `Comment on line ${line}` : `${n} comments on line ${line}`),  // ●の aria-label
   commentPlaceholder: 'Write a comment',

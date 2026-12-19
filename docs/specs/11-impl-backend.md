@@ -115,7 +115,7 @@ type Document struct {
     RefKey        string             // この描画の目印の鍵（IMP-120）。描画のたびに作り直す
     TextRefs      bool               // 修飾の目印（text:<n>）を付けて描画したか（IMP-120。編集モードの間だけ真）
     NoDiagrams    bool               // 図のファイルで、図が 1 つも無い（FR-025, FR-026。IMP-126, IMP-127）
-    Comments      []Comment          // 末尾のコメント（FR-160。IMP-139。4.169.0）。Markdown 以外と、無いときは空スライス
+    Comments      []Comment          // コメント（FR-160。IMP-139。4.169.0）。ファイルに書かれた順。Markdown 以外と、無いときは空スライス
 }
 
 // Editable は編集モードを開始できる文書かを返す（FR-140 の表）。
@@ -201,7 +201,7 @@ flowchart TD
 
 | `Kind` | 変換 | 読み込み | `Digest` と鍵 |
 | --- | --- | --- | --- |
-| `markdown` | `renderer.Render`（IMP-110）。**続けて `ParseComments` で末尾のコメントを読む**（IMP-139。4.169.0） | 上の図のとおり | 作る |
+| `markdown` | `renderer.Render`（IMP-110）。**続けて `ParseComments` でコメントを読む**（IMP-139。4.169.0） | 上の図のとおり | 作る |
 | `plantuml` | `renderer.RenderPlantUMLFile`（IMP-126） | 同上（FR-021 の正規化も同じ） | 作る（図の書き換え。FR-145） |
 | `mermaid` | `renderer.RenderMermaidFile`（IMP-127） | 同上 | 作る（同上） |
 | `wavedrom`（4.131.0） | `renderer.RenderWaveDromFile`（IMP-127） | 同上 | 作る（同上） |
@@ -452,7 +452,10 @@ type EditLog struct {
 // Entry は 1 回の操作の記録（4.169.0。それまでは Patch をそのまま持っていた）。
 type Entry struct {
     Change  Change
-    Comment bool // コメントだけの操作（FR-161）。本文を描き直さず、編集モードの外でも取り消せる（FR-144）
+    Comment bool // コメントだけの操作（FR-161, FR-162）。編集モードの外でも取り消せる（FR-144）
+    Reflow  bool // Comment のうち、本文の行番号が動くもの（途中のコメントを取り除いた・行数を変えた。IMP-139 の Reflows。4.170.0）。
+                 // 書いた後に同じ文書の再描画をする。取り消しとやり直しでも同じ（IMP-195, IMP-199）
+    Count   int  // まとめ直しで移した数・すべて削除で消した数（FR-162 の知らせ。4.170.0）。ほかの操作では 0
 }
 
 func NewEditLog(known [sha256.Size]byte) *EditLog
@@ -506,6 +509,8 @@ const (
     OpAddComment         // AddComment（FR-161。4.169.0）
     OpUpdateComment      // UpdateComment（同上）
     OpDeleteComment      // DeleteComment（同上）
+    OpMoveComments       // MoveCommentsToEnd（FR-162。4.170.0）
+    OpDeleteAllComments  // DeleteAllComments（同上）
 )
 
 // Op はフロントエンドから届いた 1 回の書き込みの指示。
@@ -519,7 +524,8 @@ type Op struct {
     // コメント（4.169.0。IMP-139）
     Comment    Comment // OpAddComment / OpUpdateComment: 書く内容
     Index      int     // OpUpdateComment / OpDeleteComment: 一覧の何番目か（0 起点。ファイルに書かれた順）
-    CommentRev uint64  // 上の 3 つ: この指示を作ったときに見ていた一覧の版
+    Lines      []int   // OpMoveComments: 一覧の順に、いま●が出ている行の番号（4.170.0）
+    CommentRev uint64  // コメントの 5 つ: この指示を作ったときに見ていた一覧の版
 }
 
 // EditSession は編集モードの状態（FR-140）。ゼロ値は「編集モードでない」。
@@ -607,10 +613,10 @@ func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.K
 
 | # | 確かめること | 当てはまらないとき |
 | --- | --- | --- |
-| 1 | `on` が真、`doc` が nil でない、`showing` が真。**コメントの 3 つは、`on` の代わりに `CanComment` が真で、`Op.CommentRev` が `crev` と一致すること。取り消しとやり直しは、`on` が偽でも `CanComment` が真なら通す**（4.169.0） | `ErrStale` |
+| 1 | `on` が真、`doc` が nil でない、`showing` が真。**コメントの 5 つは、`on` の代わりに `CanComment` が真で、`Op.CommentRev` が `crev` と一致すること。取り消しとやり直しは、`on` が偽でも `CanComment` が真なら通す**（4.169.0） | `ErrStale` |
 | 2 | `OpTask` / `OpCell` / `OpCode` / `OpFormat` なら、`ParseRef` で解け、**`Ref.Key` が `doc.RefKey` と一致し、`Ref.Kind` が `Op.Kind` に合う**（下の表。取り消し・やり直しは鍵を持たないため省く）。**`OpFormat` は、さらに `doc.Kind` が Markdown で、`doc.TextRefs` が真であること**（修飾の目印を付けた描画に対する指示であること。IMP-120） | `ErrStale`——指示を作った描画の後に、文書の切り替えか、自分の書き込み以外による再描画が起きている（FR-143）。**種類が食い違う指示（セルの目印でタスクを書き換える）も拒む** |
 | 4 | **`raw` の SHA-256 が `log.Known()` と一致する** | `ErrChanged`（書き込まない。FR-143） |
-| 5 | `OpTask` は `PlanTask`、`OpCell` は `PlanCell`、**`OpCode` は `PlanCode`（IMP-122）、`OpFormat` は `PlanFormat`（IMP-124）**、`OpUndo` は `log.Undo()`、`OpRedo` は `log.Redo()`。**コメントの 3 つは `PlanAddComment` / `PlanUpdateComment` / `PlanDeleteComment`（IMP-139）。`OpCode` は、`PlanCode` の後に `ShiftComments`（IMP-139）を足す。`on` が偽の取り消しとやり直しは、取り出した `Entry` の `Comment` が真のときだけ使う**（偽なら `changed` を偽にする。4.169.0） | `ErrBadRef` / `ErrRefNotFound` は `ErrStale`。**`ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` / `ErrNoCommentPlace`（4.169.0）はそのまま返す**（IMP-195 と IMP-199 がそれぞれ `edit-failed` / `edit-rejected` / `code-locked` / `format-rejected` / `comment-rejected` で通知する）。**`ErrBadComment` は `ErrStale`**（4.169.0）。変わらない・履歴が空なら `changed` が偽 |
+| 5 | `OpTask` は `PlanTask`、`OpCell` は `PlanCell`、**`OpCode` は `PlanCode`（IMP-122）、`OpFormat` は `PlanFormat`（IMP-124）**、`OpUndo` は `log.Undo()`、`OpRedo` は `log.Redo()`。**コメントの 5 つは `PlanAddComment` / `PlanUpdateComment` / `PlanDeleteComment` と、`PlanMoveComments` / `PlanDeleteAllComments`（後の 2 つは 4.170.0。IMP-139）。`OpCode` は、`PlanCode` の後に `ShiftComments`（IMP-139）を足す。`on` が偽の取り消しとやり直しは、取り出した `Entry` の `Comment` が真のときだけ使う**（偽なら `changed` を偽にする。4.169.0） | `ErrBadRef` / `ErrRefNotFound` は `ErrStale`。**`ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` / `ErrNoCommentPlace`（4.169.0）はそのまま返す**（IMP-195 と IMP-199 がそれぞれ `edit-failed` / `edit-rejected` / `code-locked` / `format-rejected` / `comment-rejected` で通知する）。**`ErrBadComment` は `ErrStale`**（4.169.0）。変わらない・履歴が空なら `changed` が偽 |
 
 **指示と目印の種類の対応**（2 の「合う」。4.75.0）
 
@@ -622,13 +628,14 @@ func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.K
 | `OpFormat` | `RefText` / `RefCell`（表のセルも修飾できる。FR-146） |
 
 - 番号は IMP-195 の手順の番号と揃えている（3 のファイルの読み込みは IMP-195 が行う）。
-- **`Commit` は、`OpTask` / `OpCell` / `OpCode` / `OpFormat` とコメントの 3 つ（4.169.0）なら `log.Record`、`OpUndo` なら `log.CommitUndo`、`OpRedo` なら `log.CommitRedo` を、`after` の SHA-256 で呼ぶ。** 書き込みに失敗したときは呼ばない（IMP-108 の「取り出す」と「確定する」を分ける）。
+- **コメントの 5 つの `Entry` は、`Comment` を真にし、`Reflow` を `Change.Reflows`（IMP-139）で決める**（4.170.0）。取り消しとやり直しでは、記録したときの値をそのまま使う（打ち消しても、行番号が動くかどうかは変わらない）。
+- **`Commit` は、`OpTask` / `OpCell` / `OpCode` / `OpFormat` とコメントの 5 つ（4.169.0 / 4.170.0）なら `log.Record`、`OpUndo` なら `log.CommitUndo`、`OpRedo` なら `log.CommitRedo` を、`after` の SHA-256 で呼ぶ。** 書き込みに失敗したときは呼ばない（IMP-108 の「取り出す」と「確定する」を分ける）。
 - **5 で `ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` を `ErrStale` にしない。** 確かめで拒んだのは、書き込む内容が構造を変える場合であり、古い指示ではない。黙って戻すと、**確定した入力が通知も無く消える**（FR-142, FR-145, FR-110）。
 - **`OpFormat` の見える文字の食い違い（IMP-124 の 2）は `ErrRefNotFound` で返り、`ErrStale` になる**（FR-146 の「古い指示として扱う」。通知しない）。
 - `CodeSource` は `CellSource` と同じ確かめ（`ErrChanged`）を行い、`document.CodeSource`（IMP-122）の結果を返す。`ErrBadRef` / `ErrRefNotFound` / `ErrNotEditable` は `ErrStale` とする。**`ErrLocked` はそのまま返す**（IMP-195 が `code-locked` の警告を出す。FR-145）。呼ぶ前に `Check`（`OpCode`）を通す。
 - `CellSource` は 4 と同じ確かめを行い（一致しなければ `ErrChanged`）、`document.CellSource` の結果を返す。`ErrBadRef` / `ErrRefNotFound` / `ErrNotEditable` は `ErrStale` とする（編集欄が開かないだけで済み、書き込みではないため通知しない）。呼ぶ前に `Check`（`OpCell`）を通す。
 - **`seq` は、`Stop` / `Loaded` / `Left` / `Removed` のたびと、`Start` が編集モードを始めたとき（偽を返した `Start` と、既に編集モードの間の `Start` を除く）に 1 増やす。** フロントエンドは、先に届いた新しい値を後から届いた古い値で上書きしない（IMP-260）。
-- **`crev` は、`Loaded` / `Left` / `Removed` のたびと、コメントの一覧を変える `Commit`（コメントの 3 つ・行番号をずらした `OpCode`・それらの取り消しとやり直し）のたびに 1 増やす**（4.169.0）。**文書をまたいで戻さない**——古い文書の一覧で作った指示が、番号だけ合って別のコメントに当たらないようにする。`seq` は、コメントの操作では増やさない（編集モードの状態を変えない）。
+- **`crev` は、`Loaded` / `Left` / `Removed` のたびと、コメントの一覧を変える `Commit`（コメントの 5 つ・行番号をずらした `OpCode`・それらの取り消しとやり直し）のたびに 1 増やす**（4.169.0）。**文書をまたいで戻さない**——古い文書の一覧で作った指示が、番号だけ合って別のコメントに当たらないようにする。`seq` は、コメントの操作では増やさない（編集モードの状態を変えない）。
 - **`Removed` は編集モードを終え、履歴を捨て、削除の印を立てる**（FR-140 の表の「削除された」）。
 - **`Discard` は `seq` を増やさない**（編集モードの状態を変えない）。**把握している内容を作り直さない**——作り直すと、読み直しに失敗して描画が古いまま（鍵も古いまま）なのに、次の書き込みが 4 を通ってしまう。次に読み込めたときに `Loaded` が作り直す。
 - **既に編集モードの間に `Start` を呼んでも、何も変えずに真を返す**（履歴を保つ。ボタンの二重押しで履歴が消えないようにする）。
@@ -707,7 +714,7 @@ func PlanCode(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref Ref, text 
 
 - **取り消しの記録は、書き換えた範囲の前後の文字列になる**（IMP-108 の `Patch`）。コードブロックと図の書き換えでは、1 回の記録がそのブロックの大きさになり、**Mermaid ファイルと WaveDrom ファイルではファイル全体になる**（FR-144 の例外。NFR-020。上限は設けない）。
 - 書き込みの指示は IMP-109 の `Check` と `Plan` を通る（鍵の照合と、把握している内容との一致）。
-- **Markdown の中のブロックを書き換えて行数が変わるときは、`Plan` が `ShiftComments`（IMP-139）を続けて呼び、末尾のコメントの行番号を同じ書き込みに含める**（FR-145, FR-161。4.169.0）。`PlanCode` 自身はコメントを知らない。
+- **Markdown の中のブロックを書き換えて行数が変わるときは、`Plan` が `ShiftComments`（IMP-139）を続けて呼び、コメントの行番号を同じ書き込みに含める**（FR-145, FR-161。4.169.0）。`PlanCode` 自身はコメントを知らない。
 
 ### IMP-124: 修飾の書き込み **MUST**
 
@@ -784,7 +791,7 @@ func PlanFormat(r *renderer.Renderer, raw []byte, ref Ref, op FormatOp) (p Patch
 
 ### IMP-139: コメントの読み書き **MUST**
 
-FR-160 / FR-161 / MD-093 / AR-031 を実装する（4.169.0）。配置は `internal/document` の `commentformat.go`（読み取りと書く形）・`comment.go`（付ける・直す・消す）・`commentshift.go`（行番号のずらし）・`commentsession.go`（IMP-109 のコメントの分）と、`internal/renderer/tailcomments.go`（末尾の注釈の位置）。**ファイルにも Wails にも触れない**（読み書きは IMP-199）。
+FR-160 / FR-161 / FR-162 / MD-093 / AR-031 を実装する（4.169.0。途中にあるコメントとまとめ直しは 4.170.0）。配置は `internal/document` の `commentformat.go`（読み取りと書く形）・`comment.go`（付ける・直す・消す）・`commentmove.go`（取り除き方・まとめ直し・すべて削除。4.170.0）・`commentshift.go`（行番号のずらし）・`commentsession.go`（IMP-109 のコメントの分）と、`internal/renderer/commentblocks.go`（注釈の位置）。**ファイルにも Wails にも触れない**（読み書きは IMP-199）。
 
 ```go
 // AnchorKind は、コメントが何を手掛かりに位置を決めるか（MD-093 の表）。
@@ -796,7 +803,7 @@ const (
     AnchorLine AnchorKind = "line" // 行の頭の文字（4 つ目の形。行全体へのコメント）
 )
 
-// Comment は末尾のコメント 1 つ。文字はどれもエスケープを解いたもの、改行は LF。
+// Comment はコメント 1 つ。文字はどれもエスケープを解いたもの、改行は LF。
 type Comment struct {
     Line   int        // 書いてある行番号（1 起点）
     Kind   AnchorKind
@@ -811,10 +818,10 @@ const (
     MaxContext = 40  // 前後の文字の、それぞれの上限
 )
 
-// ParseComments は、正規化後のテキストと末尾の注釈の範囲（renderer の TailComments）から、コメントを読む。
-// 後ろから順に見て、形の合わないものに当たったら、そこで止める（MD-093 の「読み方」の 2）。
-// spans は、読めたコメントの範囲だけを同じ順で返す。
-func ParseComments(text []byte, tail []renderer.Span) (list []Comment, spans []renderer.Span)
+// ParseComments は、正規化後のテキストと注釈のブロック（renderer の CommentBlocks）から、コメントを読む。
+// 形の合わないものは飛ばす（MD-093 の「読み方」の 2。4.170.0）。順はファイルに書かれた順。
+// at[i] は、list[i] が blocks.Items の何番目か。
+func ParseComments(text []byte, blocks renderer.CommentBlocks) (list []Comment, at []int)
 
 // Encode は c を MD-093 の形の注釈にする。newline は文の改行に使う改行コード。
 func (c Comment) Encode(newline string) string
@@ -823,21 +830,47 @@ func PlanAddComment(r *renderer.Renderer, raw []byte, c Comment) (Change, error)
 func PlanUpdateComment(r *renderer.Renderer, raw []byte, index int, c Comment) (ch Change, changed bool, err error)
 func PlanDeleteComment(r *renderer.Renderer, raw []byte, index int) (Change, error)
 
+// PlanMoveComments は、途中のコメントを末尾へ移し、すべての行番号を書き直す（FR-162。4.170.0）。
+// lines は一覧の順に、いま●が出ている行の番号（書く前の内容での行）。moved は移した数。
+func PlanMoveComments(r *renderer.Renderer, raw []byte, lines []int) (ch Change, moved int, changed bool, err error)
+
+// PlanDeleteAllComments は、すべてのコメントを取り除く（FR-162。4.170.0）。n は消した数。
+func PlanDeleteAllComments(r *renderer.Renderer, raw []byte) (ch Change, n int, err error)
+
+// Reflows は、ch を当てると本文の行番号が動くか（Entry.Reflow。IMP-108。4.170.0）。
+// 行数が変わる Patch の後ろに、本文（空白と、末尾に続けて並ぶ注釈のほかのもの）があれば真。
+// 末尾の最後のコメントと一緒に直前の空行を取り除くときは、後ろに本文が無いので偽。
+func (ch Change) Reflows(raw []byte, blocks renderer.CommentBlocks) bool
+
 // ShiftComments は、コードブロックの書き換え p（IMP-122）で行数が変わるとき、
-// 末尾のコメントの行番号を直す Patch を p の後ろに足した Change を返す。変わらなければ p だけ。
+// コメントの行番号を直す Patch を足した Change を返す。変わらなければ p だけ。
 func ShiftComments(r *renderer.Renderer, raw []byte, p Patch) (Change, error)
 ```
 
-**末尾の注釈の位置**（`renderer` の側。`Result.TailComments` と `Locations.TailComments`）
+**注釈の位置**（`renderer` の側。`Result.Comments` と `Locations.Comments`。4.170.0 で、末尾のものだけ（`TailComments`）から全部に改めた）
 
-1. 構文木の文書の子を後ろから見る。**脚注の一覧（変換器が末尾に足すノード。ソースの末尾ではない）は飛ばす。**
-2. 子が `HTMLBlock` で、ソースの中身（前後の空白を除く）が `<!--` で始まり `-->` で終わり、その間に `-->` を含まなければ、注釈のブロックとして数え、次の子へ進む。それ以外に当たったら止める。**一番外側の子だけを見る**ので、リスト・引用・閉じていないコードブロックの中のものは入らない。
-3. **数えたブロックの間と、最後のブロックの後ろのソースが、空白だけであることを確かめる。** リンク参照の定義と脚注の定義は、ソースの末尾にあっても構文木の並びに現れないためである。当てはまらなければ、空白でない所より後ろのブロックだけを残す。
-4. 範囲を、正規化後のテキストの上の位置（前処理のずれを足したもの。IMP-121）で、前から順に返す。
+```go
+// CommentBlock は、文書の一番外側に単独で置かれた注釈のブロック 1 つ。形（MD-093）は見ない。
+type CommentBlock struct {
+    Span      Span // 行の頭から、行末の改行の手前まで
+    AfterList bool // 前にある、注釈でない直近のブロックがリストか（取り除き方の 2）
+}
+
+// CommentBlocks は、注釈のブロックをファイルに書かれた順に持つ。
+// Items[Tail:] は、ファイルの最後まで続けて並ぶもの（形の合わない注釈も含む）。無ければ Tail == len(Items)。
+type CommentBlocks struct {
+    Items []CommentBlock
+    Tail  int
+}
+```
+
+1. 構文木の文書の子のうち、`HTMLBlock` で、ソースの中身（前後の空白を除く）が `<!--` で始まり `-->` で終わり、その間に `-->` を含まないものを、前から順に集める。**一番外側の子だけを見る**ので、リスト・引用・コードブロックの中のものは入らない。
+2. `Tail` は後ろから求める。**集めたブロックの間と、最後のブロックの後ろのソースが、空白だけである所まで**を末尾の並びとする。リンク参照の定義と脚注の定義は、ソースの末尾にあっても構文木の並びに現れないため、**構文木の並びではなくソースで確かめる。**
+3. 範囲は、正規化後のテキストの上の位置（前処理のずれを足したもの。IMP-121）とする。
 
 - **`Render` と `Locate` は、同じ関数でこれを求める**（IMP-121 の「2 か所に書かない」）。
-- **`Locations.Blocks` には、`TailComments` に入れたブロックを含めない**——コメントを付ける・消す書き込みの前後で、本文のブロックの並びだけを比べられるようにする。
-- **`TailComments` に入れたブロックには、行番号の目印（IMP-129 の `span.line-mark`）を付けない。** 画面に何も出ないブロックであり、付けると、脚注の一覧のある文書で、末尾の注釈の番号が脚注の位置に出る。**このため、コメントを足しても引いても、`Render` の `HTML` は末尾の空白を除いて同じになる**（本文を描き直さなくてよい根拠。FR-161。単体テストで見る）。
+- **`Locations.Blocks` には、集めたブロックを含めない**——コメントを付ける・消す・移す書き込みの前後で、本文のブロックの並びだけを比べられるようにする。
+- **末尾の並びのブロックには、行番号の目印（IMP-129 の `span.line-mark`）を付けない。** 画面に何も出ないブロックであり、付けると、脚注の一覧のある文書で、末尾の注釈の番号が脚注の位置に出る。**このため、末尾のコメントを足しても引いても、`Render` の `HTML` は末尾の空白を除いて同じになる**（本文を描き直さなくてよい根拠。FR-161。単体テストで見る）。**途中の注釈には、今までどおり付ける**——取り除くと後ろの行番号も動くので、どのみち描き直す。
 
 **読み取り**
 
@@ -855,25 +888,45 @@ func ShiftComments(r *renderer.Renderer, raw []byte, p Patch) (Change, error)
 **付ける・直す・消す**
 
 1. `raw` を IMP-106 の 1 と同じく正規化し、位置の対応表を作る。不正なバイト列があれば `ErrNotEditable`。
-2. `r.Locate` で `TailComments` を得て、`ParseComments` で今の一覧を読む。
+2. `r.Locate` で `Comments` を得て、`ParseComments` で今の一覧を読む。
 3. `Change` を作る。
-   - **付ける**: ファイルの最後に足す。最後の改行コード（無ければ LF）を `newline` とし、**読めたコメントが 1 つも無ければ**、末尾が改行で終わるように改行を足し、空行で終わっていなければさらに改行を 1 つ足してから、注釈と改行を書く。**あれば**、最後のコメントの行の次から、注釈と改行を書く（間に空行を置かない。最後のコメントの後ろの空行は、そのまま注釈の後ろに残さず、注釈をその前に入れる）
+   - **付ける**: ファイルの最後に足す。最後の改行コード（無ければ LF）を `newline` とし、**ファイルがコメントで終わっていなければ**（末尾の並びが無いか、その最後が形の合わない注釈。4.170.0）、末尾が改行で終わるように改行を足し、空行で終わっていなければさらに改行を 1 つ足してから、注釈と改行を書く。**終わっていれば**、そのコメントの行の次から、注釈と改行を書く（間に空行を置かない。最後のコメントの後ろの空行は、そのまま注釈の後ろに残さず、注釈をその前に入れる）
    - **直す**: `index` のコメントの範囲だけを置き換える。書く内容が同じなら `changed` を偽にする
-   - **消す**: `index` のコメントの行（行末の改行を含む）を取り除く。**最後の 1 つなら、並びの直前の空行も 1 つ取り除く**
+   - **消す**: `index` のコメントを、下の「取り除き方」で取り除く
+   - **直す・消すで行数が変わるときは、その下を指しているほかのコメントの行番号を、同じ `Change` で直す**（下の「行番号のずらし」。4.170.0）
    - `index` が一覧の外なら `ErrBadComment`（一覧の版の照合を通った後なので、通常は起きない）
    - 控える文字が `MaxQuote` / `MaxContext` を超える・行番号が 1 より小さいか文書の行数を超えるものは `ErrBadComment`。**改行・タブ・続く空白は半角空白 1 つに詰めてから書く**
 4. **確かめ**（FR-161。FR-143 の確かめのコメント版）: `Change` を当てた内容を `r.Locate` で解き直し、次をすべて満たさなければ **`ErrNoCommentPlace`** とする。
-   - **`Blocks` が書く前と同じ**（本文のブロックの並びが変わらない）
+   - **`Blocks` が書く前と同じ**（本文のブロックの並びが変わらない）。**取り除き方の 2 は、この比較では見つからない形（間の空いたリストの後ろに、字下げした段落が続く）も防ぐ**——比較だけに頼って 2 を省かない（4.170.0 の試作で 16 通りあった）
    - **読み直した一覧が、書こうとした一覧と同じ**（数・順・中身。**閉じていないコードブロックの中に入ると、一覧に現れない**）
 
-**行番号のずらし**（`ShiftComments`。FR-145, FR-161）
+**取り除き方**（`commentmove.go`。MD-093 の表。4.170.0）
+
+- 消す・まとめ直す・すべて消すの 3 つが、同じ関数を使う。取り除くものの印（`blocks.Items` ごとの真偽）を受け取り、間が空白だけのものをひとまとまりにして、まとまりごとに MD-093 の表の 1〜3 を上から当てはめる。
+  - 1 の「ファイルの末尾」は、まとまりの後ろが空白だけであること。直前の空行は、あれば 1 つだけ取り除く。
+  - 2 の「次の行」は、まとまりの後ろの、空行でない最初の行。**空白かタブで始まるか、リストの記号（`-` `*` `+`、または 1〜9 桁の数字と `.` か `)`。後ろが空白か行末）で始まり `AfterList` が真**なら、まとまりを `<!-- -->` の 1 行に替える。まとまりの前に何も無ければ（文書の頭か Front Matter の直後）、2 は当てはめない。
+  - 3 で空行を残すかどうかは、まとまりの直前の行と直後の行だけで決める。どちらかが残る注釈の行なら、空行を残さない。
+- 取り除いた後の確かめ（上の 4）に通らなければ、**取り除くものをすべて `<!-- -->` に替えて、もう一度確かめる**。中身の無い注釈は、どのブロックの間にあっても見え方を変えない（試作の 2,597 通りで 0 通り）。それでも通らなければ `ErrNoCommentPlace`。
+
+**まとめ直し**（`PlanMoveComments`。FR-162。4.170.0）
+
+1. `lines` の数が一覧と違う・1 より小さい・文書の行数を超えるものがあれば `ErrBadComment`。
+2. **ファイルの最後まで、形の合うコメントだけが続いている部分**を、動かさないもの（末尾の並び）とする。それより前のコメントを、動かすものとする。
+3. 動かすものが無ければ、行番号が `lines` と違うコメントの数字だけを直す。違うものが無ければ `changed` を偽にする。
+4. あれば、動かすものを「取り除き方」で取り除き、**動かさないものの先頭の直前に、書かれていた順に入れる**。動かさないものが無ければ、ファイルの末尾に「付ける」と同じ決まり（空行を挟む）で足す。**注釈の原文のバイト列をそのまま移し、替えるのは行番号の数字だけとする**——組み立て直すと、手で書いたものの中身が変わりうる。
+5. 書く行番号は、`lines` の値から、その行より上で減った行の数を引いたもの（残した `<!-- -->` と空行は引かない）。**取り除く行そのものを指していれば、その下の最初に残る行**（無ければ、最後に残る行）とする。
+6. 確かめ（上の 4）を行う。一覧は、数・順・文・控えた文字が書く前と同じで、行番号だけが 5 のとおりであること。**閉じていないコードブロックで終わる文書では、ここで `ErrNoCommentPlace` になる**（何も書かない）。
+
+**すべて削除**（`PlanDeleteAllComments`。FR-162。4.170.0）: すべてのコメントを「取り除き方」で取り除く。形の合わない注釈は残す。一覧が空なら `changed` が偽と同じに扱う（`n` が 0）。
+
+**行番号のずらし**（`ShiftComments` と、途中のコメントを直す・消すとき。FR-145, FR-161）
 
 - `p.Old` と `p.New` の行数（LF / CRLF / CR を 1 つと数える）の差を求め、0 なら `p` だけを返す。
 - 一覧のコメントのうち、行番号が **`p` の範囲の最後の行より大きいもの**に差を足す。**範囲の中の行を指すもの**は、新しい範囲の最後の行を超えたときだけ、最後の行に直す。どちらも**行番号の数字だけ**を書き換える（控えた文字も文も触らない）。
 - **書かれている行番号が実際の行とずれているコメント**（外部のエディタで動いた後のもの）も、書かれている番号で判断する——どのみち位置は控えた文字で決まる（FR-160）。
 - `PlanCode` の確かめ（IMP-122 の 9）は `p` だけを当てた内容で行う。**ずらした後の内容は、一覧の数と文が変わらないことだけを確かめる。**
 
-- **コメントを読むのは Markdown だけである**（FR-160）。図のファイルと画像ファイルでは `Comments` を空スライスにし、`TailComments` を求めない。
+- **コメントを読むのは Markdown だけである**（FR-160）。図のファイルと画像ファイルでは、`document` の `Comments` を空スライスにし、`renderer` の `CommentBlocks` を求めない。
 
 ## 11.3 renderer パッケージ（IMP-110 系）
 
@@ -898,7 +951,7 @@ type Result struct {
     NeedsKaTeX    bool
     NeedsPlantUML bool // AR-021, MD-085
     NoDiagrams    bool // 図のファイルで、図が 1 つも無い（IMP-126, IMP-127。FR-025, FR-026）
-    TailComments  []Span // 文書の末尾に続けて並ぶ注釈の範囲（IMP-139。Markdown だけ。4.169.0）
+    Comments      CommentBlocks // 文書の一番外側に単独で置かれた注釈（IMP-139。Markdown だけ。4.169.0。末尾だけでなく全部にしたのは 4.170.0）
 }
 
 // Options は変換の指定（4.75.0 で位置引数から改めた）。
@@ -1437,7 +1490,7 @@ type Locations struct {
     WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）
     Texts     int             // 修飾できるブロックの数（text:<n>。位置は IMP-123 が求める）
     Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124, IMP-139）
-    TailComments []Span       // 文書の末尾に続けて並ぶ注釈の範囲（IMP-139。Blocks には含めない。4.169.0）
+    Comments  CommentBlocks   // 文書の一番外側に単独で置かれた注釈（IMP-139。Blocks には含めない。4.169.0。全部にしたのは 4.170.0）
 }
 ```
 
@@ -1764,7 +1817,7 @@ func (ix lineIndex) Line(pos int) int
 - **生 HTML のブロックの目印は、書き手の要素に属性を足さず、直前に中身の無い `span` を置く**（書き手の HTML を組み立て直さない）。goldmark の既定の `HTMLBlock` の描画器と同じ出力の前に、目印を書く（`html.WithUnsafe()` の扱いは変えない。IMP-111）。目印は中身を持たず、高さを持たない。
   - **番号をどこに置くかは画面が決める**（IMP-267。Claude の案）: 目印の後ろの最初のノード（空白だけの文字と、**ほかの `span.line-mark` を除く**）が要素なら、その要素の位置に置く。**ただしその要素が鍵の合う自分の行の目印を持つなら、生 HTML の目印の番号は出さない**——生 HTML の要素がサニタイズで丸ごと落ちる（`<script>` など）と、後ろの段落の位置に生 HTML の行の番号が重なる（同じ高さなら小さいほうを出す規則（UI-056）で、段落の番号が隠れる）。後ろのノードが文字なら（サニタイズが要素だけを外して文字を残した）、目印そのものの位置に置く。後ろに何も無ければ出さない（生 HTML の閉じのタグだけのブロックなど）。
   - **生 HTML の表の目印は、ブラウザが表の前へ移す**（4.116.0 の独立したレビュー）。`<table>` / 空行 / `<tr>…</tr>` のように空行で分かれた生 HTML の表では、2 つ目以降の HTML のブロックの前の `span.line-mark` が表の中に置けない要素となり、HTML の構文解析器（foster parenting）が `<table>` の直前へ移す。**後ろの最初のノードを探すときにほかの `span.line-mark` を飛ばす**ので、移された目印はどれも表の位置に番号を置き、同じ高さなら小さいほうを出す規則（UI-056）で表の先頭の行の番号が出る（12 章の IMP-267 も同じ規則にする）。**Go の出力（HTML のブロックごとに目印が 1 つ）は単体テスト（UT-230 のケース 11）で、番号が表の先頭の行に 1 つだけ出ることは W1 / L1 の手動テストで見る**（4.118.0。利用者の判断。番号を置く先を決める処理は画面の内部にあり、描画スモークからは呼ばない）。
-- **文書の末尾に続けて並ぶ注釈のブロック（`TailComments`。IMP-139）には付けない**（4.169.0）。画面に何も出ず、コメントを書いても本文を描き直さずに済むようにするためである。**文書の途中の注釈のブロックは今までどおり付ける**（後ろに何も描かれなければ番号は出ない）。
+- **文書の末尾に続けて並ぶ注釈のブロック（`CommentBlocks` の `Tail` から後ろ。IMP-139）には付けない**（4.169.0）。画面に何も出ず、コメントを書いても本文を描き直さずに済むようにするためである。**文書の途中の注釈のブロックは今までどおり付ける**（後ろに何も描かれなければ番号は出ない）。
 - **差し替えるノード（Alert・数式・Mermaid・PlantUML・WaveDrom）は、元のノードの位置と中身の行を写す**（IMP-111）。写さないと位置が無く（`Pos()` が -1）、番号を出せない。
 - **行の目印は番号を持たず、`walkRefs` の数え方（IMP-120）に入らない。** `Locate`（IMP-121）と `Visible`（IMP-123）は行の目印を知らない。
 - **図のファイル**: PlantUML ファイル（IMP-126）は、各図の器に `@start…` の行（`Diagram.Span` の頭の行。原文の `span.line` は同じ行から順に当たる）。**Go が作る各図の見出し（`h2`。MD-086）には付けない**（図の器と同じ行の番号を 2 度出さない。UT-230 のケース 14。4.120.0。Claude の案）。図が 1 つも無いファイルのソースのコードブロックは、器に 1 行目を付け、各行を包む（FR-028 の「図が 1 つも無い PlantUML ファイルのソースはコードブロックとして各行」）。Mermaid ファイルと WaveDrom ファイル（IMP-127）は、器に先頭の空行を除いた最初の行（`data-source` と原文の 1 行目）。中身が空白だけのファイル（図を出さない）には付けない。**画像ファイル（IMP-128）には付けない**（FR-028）。
@@ -3253,7 +3306,7 @@ FR-140〜FR-147 を実装する（コメントの FR-161 は IMP-199。4.169.0�
 | 7 | `a.edit.Commit(op, entry, newContent)` を呼ぶ（IMP-109）。`Plan` が `widened` を返していたら、戻り値の `Notice` を `format-widened` にする（FR-146。警告） | — |
 | 8 | **監視のイベントを待たずに `openLocked`（`trigger: "edit"`、`refKey: current.RefKey`、`expectDigest: sha256(newContent)`）を呼び、`document:changed` を送る**（FR-014, AR-061）。**内容が書き込んだものと一致すれば鍵を引き継ぐ**（IMP-102, FR-143）。同意は IMP-192 の規則で引き継ぐ（FR-016） | 書き込みは成功として返す。**読み直しに失敗したら `error` イベント（`ErrorDTO`）を送る**（下記） |
 
-- **取り消しとやり直しで、取り出した `Entry` がコメントだけの操作（`Comment` が真。FR-161）だったときは、8 を行わない**（4.169.0）。本文が変わらないため、IMP-199 の手順 8 と同じく `current` の要約と一覧だけを合わせ、戻り値の `Comments`（IMP-316）に載せて返す。**編集モードでないときに取り消せるのは、この形だけである**（FR-144）。
+- **取り消しとやり直しで、取り出した `Entry` がコメントだけの操作で、本文の行番号が動かないもの（`Comment` が真で `Reflow` が偽。FR-161）だったときは、8 を行わない**（4.169.0。`Reflow` は 4.170.0。真なら 8 を行い、`document:changed` で一覧も届く）。本文が変わらないため、IMP-199 の手順 8 と同じく `current` の要約と一覧だけを合わせ、戻り値の `Comments`（IMP-316）に載せて返す。**編集モードでないときに取り消せるのは、`Comment` が真のものだけである**（FR-144）。
 - **読み直し（4 と 8）に失敗したら、監視のイベントと同じく `error` イベントで `ErrorDTO` を送る**（IMP-320）。状態画面になる失敗（しきい値をまたいだ・50 MB を超えた・変換に失敗した）では、`openLocked` が `edit.Left()` と `target` の書き換えと監視の解除を済ませており（IMP-192）、**送らないと Go 側だけが状態画面へ移り、画面は編集モードのまま残る**（以後の指示はすべて `Stale` で黙って戻り、セルは `.cell-pending` のまま残る。IMP-262）。表示を変えない失敗（削除・権限）では、フロントエンドはステータスに出すだけでよい。
 - **3 で解決した実体のパスを 6 に渡す。** `Replace` の 1（IMP-107）で改めて解決すると、その間にリンク先が変わった場合に、読んだファイルと書くファイルが食い違う。
 - **1 と 2 を省かない。** フロントエンドは見た目を先に変えてから呼ぶ（IMP-261, IMP-262）ため、呼び出しは描画より遅れて届きうる。**その間にドロップなどで文書が切り替わっていると、`current` は既に別の文書を指している**——鍵の照合がそれを止める（FR-143）。
@@ -3307,7 +3360,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 - **`ReadDir` も検査を通す。** 展開は読むだけで何も起動しないが、ツリーに出していないディレクトリ（`.git` など）の中身をフロントエンドへ返さない（FR-036。利用者の判断。実現性検討の表の 69）。
 - **`OpenContainingFolder` は、ファイルの親ディレクトリを開く。** 親はツリールートそのものでもよい（FR-036）。ファイルを選んだ状態にはしない（IMP-173）。
 - **ファイルマネージャの起動の失敗**（`opener.ErrNotFound` / `opener.ErrNotDir` / 起動できない）は `open-failed`（IMP-315）としてステータスに出す。
-- **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060。情報を出すのは、エディタの起動と、図の PNG の保存とその準備の途中だけである）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
+- **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060。情報を出すのは、エディタの起動と、図の PNG の保存とその準備の途中と、コメントのまとめ直し・すべて削除（4.170.0）だけである）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
 - **`CopyTreeRelativePath` は、ツリールートを `mu` の内側で 1 回だけ読み、検査と相対化の両方にその値を使う**（4.101.0）。別々に読むと、間にツリールートが変わったとき、検査を通したのと違うルートから相対化する。**相対化はフロントエンドで行わない**（IMP-300 の 2）。`DisplayPath` が `outside` を返したら（検査を通ったパスでは起きない）何もしない——絶対パスをコピーしない。
 - **ツリールートを変える**（`SetTreeRoot` / `SetTreeRootUp`。FR-030）:
   - **戻り値の表示用パスは、ステータス領域だけでなく、ツリーの強調と経路の展開にも使われる**（IMP-270, IMP-317。4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）。
@@ -3383,13 +3436,15 @@ func DialogDir(dir string) string
 
 ### IMP-199: コメントの処理 **MUST**
 
-FR-161 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0）。バインドメソッドの入口は `desktop/comment.go` に置く。**錠を取ること、ファイルを読み書きする関数を呼ぶことだけとし、判断は `document.EditSession`（IMP-109）と `document` のコメントの関数（IMP-139）が持つ**（IMP-012）。
+FR-161 / FR-162 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0。FR-162 は 4.170.0）。バインドメソッドの入口は `desktop/comment.go` に置く。**錠を取ること、ファイルを読み書きする関数を呼ぶことだけとし、判断は `document.EditSession`（IMP-109）と `document` のコメントの関数（IMP-139）が持つ**（IMP-012）。
 
 | メソッド（IMP-310） | `Op` |
 | --- | --- |
 | `AddComment(req)` | `OpAddComment` |
 | `UpdateComment(index, req)` | `OpUpdateComment` |
 | `DeleteComment(index, rev)` | `OpDeleteComment` |
+| `MoveCommentsToEnd(lines, rev)`（4.170.0） | `OpMoveComments` |
+| `DeleteAllComments(rev)`（4.170.0） | `OpDeleteAllComments` |
 
 処理は IMP-195 の書き込みの表と同じ順に行い、**次だけが違う。** 全体を `ioMu` で包むことも同じである。
 
@@ -3398,9 +3453,9 @@ FR-161 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0）。バインド�
 | 1, 2 | **編集モードかどうかを見ない。** コメントペインを出す設定（`cfg.CommentsVisible`）と、一覧の版（`CommentRev`）を見る（IMP-109 の 1） |
 | 4, 5 | `ErrNoCommentPlace` は `comment-rejected`（警告。IMP-315）。`ErrChanged` は IMP-195 と同じ（`edit-conflict`。読み直して `document:changed` を送る。**フロントエンドは、コメントの入力欄が開いている間は当てずに控える**。IMP-264） |
 | 7 | 同じ |
-| 8 | **`openLocked` を呼ばず、`document:changed` も送らない**（本文が変わらない。FR-161）。代わりに、`mu` の内側で `current` を、`Digest`・`Size`・`LineCount`・`Comments` だけを新しい内容のものに替えた写しに置き換える。**`HTML`・`RefKey`・`TextRefs` は変えない**——画面の目印がそのまま有効であり、続けて編集モードの操作ができる（FR-143） |
+| 8 | **`Entry.Reflow` が真なら、IMP-195 の 8 と同じく `openLocked`（`trigger: "edit"`、鍵を引き継ぐ）を呼んで `document:changed` を送り、戻り値の `Redraw` を真にする**（途中のコメントを取り除いた・行数を変えた。本文の行番号が動く。4.170.0）。**偽なら、`openLocked` を呼ばず、`document:changed` も送らない**（本文が変わらない。FR-161）。代わりに、`mu` の内側で `current` を、`Digest`・`Size`・`LineCount`・`Comments` だけを新しい内容のものに替えた写しに置き換える。**`HTML`・`RefKey`・`TextRefs` は変えない**——画面の目印がそのまま有効であり、続けて編集モードの操作ができる（FR-143） |
 
-- 戻り値は `CommentResultDTO`（IMP-324）とし、新しい一覧・版・総行数を載せる。
+- 戻り値は `CommentResultDTO`（IMP-324）とし、新しい一覧・版・総行数を載せる。**描き直すとき（`Redraw`）は載せない**——一覧は `document:changed` で届く（4.170.0）。まとめ直しとすべて削除では、移した数・消した数（`Count`）も返す（FR-162 の知らせ）。
 - **8 で `current.Digest` を新しくするので、150 ms 後に届く監視のイベントは「同じ内容」として送られない**（IMP-192）。
 - **ファイルに書く前に、`current` を先に変えない。** 書き込みに失敗したら、画面と Go 側の両方が書き込む前のままになる。
 - **コメントを読むだけの操作（吹き出しを開くなど）は Go を呼ばない。** 一覧は `DocumentDTO.Comments`（IMP-302）で届いている。

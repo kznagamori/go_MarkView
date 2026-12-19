@@ -59,7 +59,7 @@ type DocumentDTO struct {
     DocSeq        uint64             `json:"docSeq"`        // 表示している文書の版。文書が切り替わるたびに増える（同じ文書の再描画では変わらない。IMP-190, IMP-192）
 
     // コメント（FR-160。4.169.0）
-    Comments      []CommentDTO       `json:"comments"`      // 末尾のコメント。書かれた順（IMP-324）。無いとき・Markdown でないときは空配列
+    Comments      []CommentDTO       `json:"comments"`      // コメント。ファイルに書かれた順（IMP-324）。無いとき・Markdown でないときは空配列
     CommentRev    uint64             `json:"commentRev"`    // その一覧の版（IMP-109）。コメントの書き込みの指示に添える
 }
 
@@ -104,7 +104,7 @@ type ScrollDTO struct {
 | `NoDiagrams` | 真なら、本文の先頭に `No diagrams found.` を出す（FR-025, FR-026, FR-151。IMP-220） |
 | `TextRefs` | **真のときだけ修飾の操作を使える**（IMP-265）。編集モードを始めた直後は、目印付きの描き直し（IMP-195）が届くまで偽である |
 | `EditSeq` | **`Editable` / `EditMode` を写すかどうかの判断にだけ使う。** フロントエンドがそれまでに受け取った版（`DocumentDTO.EditSeq` と `EditModeDTO.Seq` の大きいほう）より小さければ、`Editable` / `EditMode` を写さない（本文の再描画はする。IMP-260）。**イベントとバインドメソッドの戻り値は到着順が決まっていない**ため、`SetEditMode` の結果の後に、それより前に作られた `document:changed` が届きうる |
-| `Comments` / `CommentRev`（4.169.0） | コメントペインの●とハイライトのもと（IMP-280）。**コメントの書き込みの後は `document:changed` が届かず、書き込みの戻り値（`CommentResultDTO` / `EditResultDTO.Comments`）で新しい一覧が届く**（FR-161）。どちらの経路でも、手元より小さい版は写さない |
+| `Comments` / `CommentRev`（4.169.0） | コメントペインの●とハイライトのもと（IMP-280）。**コメントの書き込みの後は `document:changed` が届かず、書き込みの戻り値（`CommentResultDTO` / `EditResultDTO.Comments`）で新しい一覧が届く**（FR-161）。**本文の行番号が動く操作（途中のコメントを消す・まとめ直すなど。`CommentResultDTO.Redraw`）だけは、`document:changed` で届く**（4.170.0）。どちらの経路でも、手元より小さい版は写さない |
 | `DocSeq`（4.116.0） | **図の PNG 保存（FR-123）の途中に文書が切り替わったかを見分けるためにだけ使う**（IMP-254, IMP-197）。保存を始めたときの値を `SaveDiagramPNG` に渡し（IMP-310）、Go 側が `App.docSeq` と比べて、違えば書かずに取りやめる。**`png:dialog` も受け取った値を運び、フロントエンドは今の保存の知らせかを見分ける**（IMP-320。4.117.0。利用者の判断）。**`RefKey` で代えない**——同じ文書の再描画でも変わるため、続けるべき保存（FR-123 の「同じ文書の再描画では続ける」）まで取りやめてしまう。**状態画面へ移ったときも Go 側の値は増える**（`DocumentDTO` は届かないが、画面の対象が変わる。IMP-192）。フロントエンドは届いた値を `state.doc.docSeq` に持ち（`state` に別の値を足さない。IMP-210）、状態画面へ移ったら保存を自分でも取りやめる（IMP-254 の `leavePngPanel`）。比べるのは等しいかどうかだけで、大小は見ない。**同じ文書の再描画で状態画面へ移ったときも増える**——図が無くなるので保存を取りやめる（FR-123, UI-058 に 4.116.0 で書き足した。利用者の判断） |
 
 | 経路 | `Trigger` |
@@ -384,6 +384,8 @@ type EditorResultDTO struct {
 | `AddComment(req CommentRequestDTO)` | 付ける行・控える文字・文・一覧の版（IMP-324） | `CommentResultDTO`（IMP-324。4.169.0） | FR-161, FR-143 |
 | `UpdateComment(index int, req CommentRequestDTO)` | 一覧の何番目か（0 起点）、直した後の内容 | `CommentResultDTO`（4.169.0） | FR-161, FR-143 |
 | `DeleteComment(index int, rev uint64)` | 一覧の何番目か、一覧の版 | `CommentResultDTO`（4.169.0） | FR-161, FR-143 |
+| `MoveCommentsToEnd(lines []int, rev uint64)` | 一覧の順に、いま●が出ている行の番号、一覧の版 | `CommentResultDTO`（4.170.0） | FR-162, FR-143 |
+| `DeleteAllComments(rev uint64)` | 一覧の版 | `CommentResultDTO`（4.170.0） | FR-162, FR-143 |
 | `SetEditBoxOpen(open bool)` | 編集欄が開いたら真、閉じたら偽 | — | FR-140 |
 | `ListEditors()` | — | `EditorListDTO` | FR-091 |
 | `ListEditorsForTree(path string)` | 絶対パス | `EditorListDTO` | FR-036, FR-091 |
@@ -411,11 +413,11 @@ type EditorResultDTO struct {
 - **`OpenFileDialog` の初めのディレクトリは `session.DialogDir(ツリールート)`（IMP-198）とする**（FR-010。4.130.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）。**Wails のエラーと取り消し（空文字）を分け、エラーは `dialog-failed` を返す**（IMP-308）。`BrowseEditor` も同じに分ける（一覧はそのまま返し、`EditorListDTO.Error` に入れる。IMP-309。出ているウィンドウは閉じない。IMP-252）。
 - **`OpenFileDialog` のフィルタは 5 つとする**（FR-010。4.75.0）。`Supported files`（既定。開けるファイルのすべての拡張子）・`Markdown files`・`Diagrams`（PlantUML・Mermaid・WaveDrom）・`Images`・`All files`。拡張子は `mdfile` の定義から組み立てる（IMP-105）。**開けないファイルを選んだときは `not-supported`** とし、ツリールートも表示も変えない（FR-010, IMP-192）。
 - **`SetEditBoxOpen` は、ドロップを拒むためにだけある**（FR-140。4.75.0）。値は `App.editBoxOpen`（IMP-190）に写し、ドロップの受け口（IMP-313）だけが読む。**フロントエンドは前の呼び出しの応答を待ってから次を送る**（到着順が入れ替わりうるため。`UpdateConfig` と同じ事情。IMP-264。4.76.0）。書き込みの判断には使わない（Go 側の判断は IMP-109）。**フロントエンドから渡すのは真偽値だけであり、パスも目印も渡さない。**
-- **`AddComment` / `UpdateComment` / `DeleteComment` は、書き込み先のパスを受け取らない**（FR-143。書くのは表示中のファイルの末尾だけ。IMP-199, IMP-139。4.169.0）。**`SetEditBoxOpen` は、コメントの入力欄を開いたときにも呼ぶ**（ドロップを拒む。FR-140）。
+- **コメントの 5 つ（`AddComment` / `UpdateComment` / `DeleteComment` / `MoveCommentsToEnd` / `DeleteAllComments`）は、書き込み先のパスを受け取らない**（FR-143。書くのは表示中のファイルの、決まった形の注釈だけ。IMP-199, IMP-139。4.169.0。後の 2 つは 4.170.0）。**`MoveCommentsToEnd` が受け取るのは行の番号だけで、どのコメントが途中にあるかは Go 側が決める**（一覧の版が違えば `Stale`、数が一覧と違うか行数の外の番号があっても `Stale`）。**`SetEditBoxOpen` は、コメントの入力欄を開いたときにも呼ぶ**（ドロップを拒む。FR-140）。
 - **`CanSetTreeRootUp` は、ツリールートが根（ファイルシステムの根・ドライブの根）でないかを返す**（UI-032）。フロントエンドはパスから根かどうかを判断しない（IMP-300 の 2）。
 - **`HistoryBack` / `HistoryForward` は、`ioMu` の中で IMP-191 の「戻る・進むの手順」を行う**（4.75.0）。開けなかったら、その項目を履歴から取り除き、`Error` を返す（BUG-023）。
 - **`SaveDiagramPNG` は、受け取った画像を確かめてから保存ダイアログを出す**（手順は IMP-197。4.116.0）。画像を作ってからダイアログを出すのは、保存先のパスをフロントエンドへ返さないためである（FR-123）。**保存ダイアログを出す直前に `png:dialog` を送る**（受け取った `docSeq` を運ぶ。IMP-320）。**画像を作った文書と画面の文書が違えば（`docSeq` が `App.docSeq` と違う）、書かずに `Canceled` を返す**——入口・保存ダイアログを出す直前・閉じた後の 3 回、`docSeq` と `showing` を比べる（IMP-197 の手順 1・4・6。FR-123 の「保存の途中に文書が切り替わったら、その保存を取りやめる」。4.117.0 で回数を IMP-197 と IMP-333 に合わせた。4.116.0 は 2 回と書いていた）。**`ioMu` を取らない**（表示中の文書の読み書きではない。IMP-190）。保存ダイアログを出している間に届く同じ文書の再描画は止めない（FR-123 の「同じ文書の再描画では続ける」）。**状態画面へ移ったときは `docSeq` が増える**（IMP-192）ので、書かずに `Canceled` を返す（図が無くなる。FR-123。4.116.0。利用者の判断）。**保存は 1 つずつ**であり、フロントエンドは結果が返るまで次を呼ばない（保存の途中は `#app` に `is-png-saving` を付け、すべての保存のボタンを淡色にする。IMP-254）。**ただし文書の切り替え（状態画面への移行を含む）で取りやめた保存は、結果を待たずに、新しい文書で次の保存を始めてよい**（4.117.0。利用者の判断）——取りやめた呼び出しは `docSeq` の確かめで書かずに終わり、その `png:dialog` は運ぶ `docSeq` で見分ける（IMP-254, IMP-320）。そのため Go 側では、取りやめた呼び出しと新しい呼び出しが重なりうる（錠で拒まない。IMP-197）。
-- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）とコメントの書き込みの 3 つ（`AddComment` / `UpdateComment` / `DeleteComment`。4.169.0）は `edit-failed`、図の PNG 保存（`SaveDiagramPNG`）は `png-failed`（`SavePNGResultDTO.Error`。IMP-318。4.116.0）とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。**検査で `ErrNotInTree` になったときは失敗にせず、空の一覧と `nil` を返す**（パニックの回復ではないが、通知しないものとして並べておく。IMP-196, IMP-308。4.105.0。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。**DTO に失敗の欄を持たないバインドメソッド（戻り値なし・真偽値・文字列・設定など）は、パニックを回復しても通知しない**（4.105.0 で一般化した。それまでは `CloseEditor` / `SetEditBoxOpen` / `NoteWindowSize` だけを挙げていた）——`SetScrollTop` / `UpdateConfig` / `NoteWindowSize` / `SetEditBoxOpen` / `CloseEditor` / `Quit` は何もしなかったものとし、`CanSetTreeRootUp` は偽、`GetTreeRoot` は空文字、`GetAbout` と `GetInitialState` はゼロ値を返す。**`GetInitialState` のゼロ値（`Document` が null、`StateKind` が空）を受け取ったフロントエンドは、操作案内（`welcome`）を出す**（IMP-211, IMP-250）。`CopyToClipboard` / `ReadClipboard` は Go の `error` として返す（`clipboard` / `paste`。IMP-308）。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
+- 各メソッドの入口で `recover` する（IMP-022, FR-111）。回復したパニックは `Error.Kind` が `render-error` の失敗として返す。**ただしエディタのメソッド（`ListEditors` / `ListEditorsForTree` / `BrowseEditor` / `OpenInEditor`）は `editor-failed`、編集モードの書き込みの 6 つ（`SetTask` / `SetCell` / `SetCode` / `ApplyFormat` / `UndoEdit` / `RedoEdit`）とコメントの書き込みの 5 つ（`AddComment` / `UpdateComment` / `DeleteComment` / `MoveCommentsToEnd` / `DeleteAllComments`。4.169.0。後の 2 つは 4.170.0）は `edit-failed`、図の PNG 保存（`SaveDiagramPNG`）は `png-failed`（`SavePNGResultDTO.Error`。IMP-318。4.116.0）とする。** ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）は通知しない（IMP-196）。**`ReadDir` は Go の `error` として返す**（IMP-308。展開せずにステータスに出る。4.89.0）。**検査で `ErrNotInTree` になったときは失敗にせず、空の一覧と `nil` を返す**（パニックの回復ではないが、通知しないものとして並べておく。IMP-196, IMP-308。4.105.0。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。**DTO に失敗の欄を持たないバインドメソッド（戻り値なし・真偽値・文字列・設定など）は、パニックを回復しても通知しない**（4.105.0 で一般化した。それまでは `CloseEditor` / `SetEditBoxOpen` / `NoteWindowSize` だけを挙げていた）——`SetScrollTop` / `UpdateConfig` / `NoteWindowSize` / `SetEditBoxOpen` / `CloseEditor` / `Quit` は何もしなかったものとし、`CanSetTreeRootUp` は偽、`GetTreeRoot` は空文字、`GetAbout` と `GetInitialState` はゼロ値を返す。**`GetInitialState` のゼロ値（`Document` が null、`StateKind` が空）を受け取ったフロントエンドは、操作案内（`welcome`）を出す**（IMP-211, IMP-250）。`CopyToClipboard` / `ReadClipboard` は Go の `error` として返す（`clipboard` / `paste`。IMP-308）。 これらの結果はステータス領域に出るものであり（IMP-315）、`render-error` の文言「Failed to render this document.」は状況と合わない。利用者は「エディタを開こうとしたのに文書の変換に失敗した」と受け取ることになる。
 - **文書を開くメソッド（`OpenFileDialog` / `OpenFromTree` / `OpenConfirmed` / `FollowLink` / `HistoryBack` / `HistoryForward` / `Reload`）で回復したパニックは、Go 側の状態も状態画面へ移す。** IMP-192 の「状態画面を出した」と同じ反映を行う——`showing` を偽にし、監視を外し、`edit.Left()` を呼び、確認待ちを消し、**`docSeq` を 1 増やす**（IMP-190, IMP-302。保存の途中の図の PNG を書かせない。4.116.0）。`ioMu` を取って行う。**表示履歴とツリールートは回復では動かさない**（パニックは想定外の失敗であり、どこまで進んだかを推し量らない。回復の時点までに動いたものはそのままにする）。**回復の後に `history:changed` を送る**（履歴の写しを Go 側にそろえる。IMP-323。4.76.0）。**画面の対象（`target`）は、そのメソッドが開こうとしていたパスが分かっていればそれ（ツリーの検査（IMP-135）を通ったパス・確認待ちのパス・履歴のエントリ・再読み込みの対象・ダイアログで選ばれたパス）、分からなければ空とする**（`FollowLink` と、戻る・進むで項目を得る前と、`OpenFromTree` で検査を通る前）。**フロントエンドから受け取ったツリーのパスを、検査の前に `target` にしない**——その後の `F5` と「エディタで開く」が、検査していないパスを使う（IMP-300 の 3、NFR-035 の 2。4.105.0 で実物に合わせた。それまでは「ツリーの選択」と書いていた）。空のときは `ErrorDTO.DisplayPath` も空になり、ウィンドウタイトルはアプリケーション名だけになる。**フロントエンドは `render-error` の状態画面を出す**（IMP-250）ため、Go 側を「前の文書を表示中」のまま残すと、監視のイベントや `F5` で状態画面が前の文書の表示に置き換わる（BUG-012 と同じ形の食い違い）。**前の文書を `target` に残さない**——`F5` と「エディタで開く」が画面に無い文書を指す（IMP-190）。**回復が錠を取れるように、`ioMu` と `mu` は途中でパニックが起きても `defer` で解く形で取る。**
 - **`SetEditMode` と `GetCellSource` と `GetCodeSource` は、回復したパニックを通知しない。** `edit-failed` の文言は「Failed to save: <path>」であり、保存していない操作には合わない。`SetEditMode` はその時点の `edit.On()` を返し（ボタンの表示が Go 側と揃う）、`GetCellSource` と `GetCodeSource` は `Stale` を真で返す（編集欄が開かないだけで済む）。
 - `Quit` は `Ctrl+Q`（UI-090）の受け口である。`Alt+F4` と閉じるボタンは OS とウィンドウマネージャが処理するためこの経路を通らない。**終了処理そのものは Wails に任せ、ここで設定を保存しない。** `OnBeforeClose` / `OnShutdown`（IMP-194）を通ることで、閉じるボタンで終了した場合とまったく同じ後始末になる。
@@ -530,7 +532,7 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 | **書き込む内容の確かめで拒んだ**（`document.ErrRejected`。セル・コードブロック・図。FR-143。4.75.0。v1.1.0 のセルは `edit-failed` だった） | `edit-rejected` | ステータス（警告） | `This change would alter the document structure and was not saved.` |
 | **前置きが行ごとに違うコードブロック**（`document.ErrLocked`。**`data-locked` のブロックをダブルクリックしたときはフロントエンドが作る**。IMP-264。FR-145。4.75.0） | `code-locked` | ステータス（警告） | `This code block cannot be edited in MarkView.` |
 | **修飾を分けられない・確かめで拒んだ**（`document.ErrCannotFormat`。FR-146, FR-147。4.75.0） | `format-rejected` | ステータス（警告） | `This formatting cannot be applied here.` |
-| **コメントを書くと文書の見え方が変わる**（`document.ErrNoCommentPlace`。閉じていないコードブロックなどで終わる文書。FR-161。IMP-139。4.169.0） | `comment-rejected` | ステータス（警告） | `Comments cannot be added here: the document ends inside an unclosed block.` |
+| **コメントを書くと文書の見え方が変わる**（`document.ErrNoCommentPlace`。閉じていないコードブロックなどで終わる文書。FR-161。IMP-139。4.169.0。まとめ直しも。FR-162） | `comment-rejected` | ステータス（警告） | `Comments cannot be added here: the document ends inside an unclosed block.` |
 | **手書きの取り消し線を全体で外した**（`EditResultDTO.Notice`。FR-146。4.75.0） | `format-widened` | ステータス（警告） | `The whole strikethrough was removed.` |
 | **編集欄が開いているため、操作を受け付けなかった**（FR-140。フロントエンドが決める。**ドロップのときだけ Go が作る**——IMP-313。IMP-264。4.75.0） | `edit-busy` | ステータス（警告） | `Save or cancel the open edit first.` |
 | **編集欄が開いている間に外部で変更された・その間に確定した**（FR-014, FR-145。フロントエンドだけで決める。4.75.0） | `edit-held` | ステータス（警告） | `The file changed on disk. Cancel the edit to see the changes.` |
@@ -575,7 +577,7 @@ type EditResultDTO struct {
     Error   *ErrorDTO `json:"error"`   // edit-conflict / edit-failed / edit-rejected / code-locked / format-rejected（IMP-195 の 3〜6）。成功と Stale では null
     Notice  string    `json:"notice"`  // 成功したが知らせることがある（"format-widened"。FR-146。4.75.0）。無ければ空
 
-    // Comments は、取り消し・やり直しがコメントだけの操作だったときの新しい一覧（FR-161。4.169.0）。
+    // Comments は、取り消し・やり直しがコメントだけの操作で、本文の行番号が動かなかったときの新しい一覧（FR-161。4.169.0）。
     // このとき document:changed は届かない。ほかのときは null
     Comments *CommentListDTO `json:"comments"`
 }
@@ -724,10 +726,10 @@ type HistoryDTO struct {
 
 ### IMP-324: コメントの DTO **MUST**
 
-FR-160 / FR-161 のコメントの受け渡しに使う型（4.169.0）。処理の中身は IMP-199 と IMP-139 が定める。
+FR-160 / FR-161 / FR-162 のコメントの受け渡しに使う型（4.169.0。FR-162 の分は 4.170.0）。処理の中身は IMP-199 と IMP-139 が定める。
 
 ```go
-// CommentDTO は末尾のコメント 1 つ（document.Comment と同じ。IMP-139）。文字はエスケープを解いたもの。
+// CommentDTO はコメント 1 つ（document.Comment と同じ。IMP-139）。文字はエスケープを解いたもの。
 type CommentDTO struct {
     Line   int    `json:"line"`   // 書いてある行番号（1 起点）。いまの位置ではない
     Kind   string `json:"kind"`   // "" | "text" | "line"（MD-093 の表）
@@ -755,7 +757,9 @@ type CommentResultDTO struct {
     Changed bool            `json:"changed"` // ファイルを書き換えたか
     Stale   bool            `json:"stale"`   // 見ていた一覧が古かった・ペインを出していない。通知しない
     Error   *ErrorDTO       `json:"error"`   // edit-conflict / edit-failed / comment-rejected
-    List    *CommentListDTO `json:"list"`    // 新しい一覧。Changed が真のときだけ
+    Redraw  bool            `json:"redraw"`  // 本文の行番号が動き、document:changed で描き直す（4.170.0。IMP-199 の 8）
+    Count   int             `json:"count"`   // まとめ直しで移した数・すべて削除で消した数（FR-162。4.170.0）
+    List    *CommentListDTO `json:"list"`    // 新しい一覧。Changed が真で Redraw が偽のときだけ
 }
 ```
 
@@ -961,7 +965,7 @@ sequenceDiagram
 
 ### IMP-334: コメントを付けるとき
 
-**本文を描き直さないことが、編集モードの書き込み（IMP-332）との違いである**（FR-161。4.169.0）。直す・消すも同じ形になる。
+**本文を描き直さないことが、編集モードの書き込み（IMP-332）との違いである**（FR-161。4.169.0）。直す・消すも同じ形になる。**途中にあるコメントを消す・まとめ直すなど、本文の行番号が動くものだけは、最後が IMP-332 と同じ形（`document:changed` で描き直す）になる**（FR-161, FR-162。4.170.0）。
 
 ```mermaid
 sequenceDiagram
