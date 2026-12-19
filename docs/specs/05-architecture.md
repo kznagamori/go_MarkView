@@ -112,7 +112,7 @@ go_MarkView/
 ├── console_*.go               親プロセスのコンソールへの接続（OS 別。IMP-193）
 ├── desktop/                   Wails との境界（package desktop。IMP-011, IMP-012）
 │   ├── app.go / lifecycle.go  App 型の状態とライフサイクル
-│   ├── bind.go / editor.go / editmode.go / clipboard.go / tree.go / history.go / png.go   Wails にバインドするメソッド（責務で分割。editmode.go は編集モード。IMP-195。tree.go はファイルツリーの操作。IMP-196。history.go は戻る・進むと履歴の知らせ。IMP-191, IMP-323。png.go は図の PNG 保存。IMP-197。4.117.0 で png.go を足し、link.go を下の行へ移した）
+│   ├── bind.go / editor.go / editmode.go / clipboard.go / tree.go / history.go / png.go / comment.go   Wails にバインドするメソッド（責務で分割。comment.go はコメント。IMP-199。4.169.0。editmode.go は編集モード。IMP-195。tree.go はファイルツリーの操作。IMP-196。history.go は戻る・進むと履歴の知らせ。IMP-191, IMP-323。png.go は図の PNG 保存。IMP-197。4.117.0 で png.go を足し、link.go を下の行へ移した）
 │   ├── open.go / open_commit.go / watch.go / drop.go / link.go   文書を開く共通処理・監視のイベント・ドロップ・リンク遷移の判定（IMP-312。FollowLink の入口は bind.go）
 │   ├── errors.go / recover.go / dto*.go   エラー分類・パニックの回復・境界の型
 │   └── webview_*.go           WebView の版の取得（OS 別。IMP-181）
@@ -134,7 +134,8 @@ go_MarkView/
 │   │   ├── editformatpatch.go 修飾の書き換えのまとめと確かめ（FR-146, FR-147）
 │   │   ├── write.go           一時ファイル + リネームによる書き込み（FR-143）
 │   │   ├── editlog.go         取り消し履歴（FR-144）
-│   │   └── editsession.go     編集モードの状態と判断（FR-140。IMP-109）
+│   │   ├── editsession.go     編集モードの状態と判断（FR-140。IMP-109）
+│   │   └── comment*.go        コメントの読み取り・書く形・書き換え（FR-160, FR-161。IMP-139。4.169.0）
 │   ├── renderer/              goldmark パイプライン
 │   │   ├── renderer.go
 │   │   ├── alerts.go          GitHub Alerts 拡張（MD-040）
@@ -171,7 +172,7 @@ go_MarkView/
 │       ├── mermaid/           mermaid-max.esm.min.mjs と chunks/（4.168.0。ライセンス表記込み）
 │       │   └── licenses/      中の elkjs（EPL-2.0）の全文（BR-042）
 │       ├── katex/             katex.min.js / katex.min.css / フォント
-│       ├── plantuml/          plantuml.js / viz-global.js（ライセンス表記込み）
+│       ├── plantuml/          plantuml.js / viz-global.js / themes.js（ライセンス表記込み。themes.js は 4.169.0。GPL のテーマを除いたもの。BR-042）
 │       │   └── licenses/      Viz.js / Graphviz / Expat の全文（BR-042。バンドルに入っていない）
 │       ├── wavedrom/          wavedrom.unpkg.min.js とスキン（4.131.0。ライセンス表記込み）
 │       │   └── licenses/      WaveDrom の中に入っているものの全文（BR-042）
@@ -208,6 +209,7 @@ go_MarkView/
 | KaTeX（JS + CSS + フォント） | 約 1.3 MB | 数式（MD-060） |
 | `plantuml.js` | 約 3.1 MB | PlantUML 図（MD-083） |
 | `viz-global.js` | 約 1.4 MB | PlantUML の Graphviz を要する図（MD-083） |
+| PlantUML のテーマの定義（`themes.js`。4.169.0） | 約 0.31 MB（除く前で 326,408 バイト。1.2026.10） | `!theme`（MD-083）。**原文に `!theme` がある図を描くときだけ読む** |
 | WaveDrom（`wavedrom.unpkg.min.js` とスキン 5 つ。4.131.0） | 約 0.31 MB（102,570 バイト + 227,000 バイト。3.11.1） | WaveDrom の図（MD-088） |
 | JSON5（`index.min.js`。4.131.0） | 約 0.03 MB（31,631 バイト。2.2.3） | WaveJSON の読み取り（MD-089） |
 | ライセンス全文 | 200 KB 未満 | 情報ウィンドウ（FR-101）。**`viz-global.js` が同梱する 3 件と、WaveDrom・JSON5 が同梱するもの（4.131.0）と、Mermaid が同梱する elkjs（4.168.0）はバンドルに入っていないため別に持つ**（BR-042） |
@@ -215,7 +217,7 @@ go_MarkView/
 
 - **概算サイズは、Mermaid（4.168.0）と WaveDrom・JSON5（4.131.0）を除いて `v1.2.0-rc.2` の実物の値である**（2026-11-29 に、タグの木で測定。Mermaid 12.3.0・KaTeX 0.19.1・PlantUML 1.2026.10。単位は 2 進接頭辞。[README](README.md) の「単位の表記」）。`mermaid.min.js` は 5,537,838 バイト、`plantuml.js` と `viz-global.js` は合わせて 4,683,894 バイト（4.47 MiB）である。**アプリ UI は当初の見込み（100 KB 未満）を大きく超えている**が、実行ファイル全体（NFR-021）に対しては小さく、目標を変える理由にはならない。Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 は BR-043 で更新されるため、値は版によって変わる——**Mermaid は 12.0.0（`v1.1.0-rc.1`）で約 3.4 MB から 5 MB を超え、13.0.0 で 1 つのファイルから 192 のファイルの集まりに変わった（4.168.0）。**（4.105.0 で更新した。4.104.0 までは v1.0.0 の値（2026-09-14 に測定。アプリ UI 約 210 KB、`mermaid.min.js` 約 3.4 MB、`plantuml.js` 約 3.7 MB）を載せていた）
 - Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の実ファイルはリポジトリで管理し、ビルド時に取得しない。バージョンの決定と更新の運用は BR-042・BR-043 に従う。
-- **PlantUML の配布物にある `emoji.js` と `openiconic.js` は同梱しない**（上の表の資産だけを埋め込む。BR-043 の「取り出すもの」。4.81.0 で書き足した）。
+- **PlantUML の配布物にある `emoji.js` と `openiconic.js` は同梱しない**（上の表の資産だけを埋め込む。BR-043 の「取り出すもの」。4.81.0 で書き足した）。**`themes.js` は 4.169.0 で同梱することにした**（利用者の判断。MD-083）。
 - **4.80.0 までは上の表に「内蔵の操作案内 Markdown」の行があったが、そのような資産は無い**（引数なし起動の操作案内は状態画面の文言であり、`strings.js` にある。FR-013, UI-052。4.81.0 で行を消した）。
 - **PlantUML の 2 ファイルは読み込む順序が決まっている**。`viz-global.js` を先に、`plantuml.js` を後に読む（IMP-233）。逆にすると Graphviz が見つからない。
 - CDN からの読み込み、実行ファイル外のファイル参照、自動ダウンロードのいずれも行わない。
@@ -230,6 +232,7 @@ go_MarkView/
 | Mermaid | 変換結果に `mermaid` ブロックが 1 つ以上含まれるとき |
 | KaTeX | 変換結果に数式要素が 1 つ以上含まれるとき |
 | PlantUML | 変換結果に `plantuml` / `puml` ブロックが 1 つ以上含まれるとき |
+| PlantUML のテーマの定義（`themes.js`。4.169.0） | 描く PlantUML の図の原文に、行の頭の `!theme`（`from` を伴わないもの）があるとき。**フロントエンドが原文を見て決める**（Go のフラグは足さない） |
 | WaveDrom と JSON5（4.131.0） | 変換結果に `wavedrom` ブロックが 1 つ以上含まれるとき |
 
 - 判定は Go 側の変換時に行い、フロントエンドへ「Mermaid が必要」「KaTeX が必要」「PlantUML が必要」「WaveDrom が必要」というフラグとともに HTML を渡す（IMP-302）。
@@ -281,10 +284,11 @@ sequenceDiagram
   - **例外は文字色のクラス（`md-color-<名前>`）だけとする。** サニタイズが通した `span` の `style`（値が文字色の一覧の 1 つの宣言だけのもの。MD-072）を外し、その値から 1 対 1 に決まるクラスを足す（FR-147, IMP-116）。書き手が `class` に書いた `md-color-*` は許可リストに無く落ちるため、色が付くのは許可した `style` を書いた `span` だけである（4.105.0 で実物に合わせた。IMP-116 は 4.75.0 からこの置き換えを行っていたが、本項は「増やさない」とだけ書いていた）。
   - **画像の `src` の書き換えは値を変えるだけで、属性を増やさない**（画像の記法と同じ規則。MD-072。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0）。
 - Mermaid・KaTeX・PlantUML・**WaveDrom（4.131.0）**のみ、性質上フロントエンドで実行する。**WaveJSON の読み取り（JSON5）もフロントエンドで行う**——WaveDrom の処理に渡すためのものであり、Markdown の解析ではない。Go 側は WaveJSON を解かず、原文をそのまま渡す（Mermaid と同じ）。
-- **`GitHub view`（FR-072）の切り替えで、変換をやり直さない**（4.131.0）。Go 側が出す HTML は 1 通りとし、見た目の違いはフロントエンドの CSS と、出しておいたものの見せ方で作る。**GitHub 用の HTML を別に作る経路を設けない。**
+- **`GitHub view`（FR-072）の切り替えで、変換をやり直さない**（4.131.0）。Go 側が出す HTML は 1 通りとし、見た目の違いはフロントエンドの CSS と、出しておいたものの見せ方で作る。**GitHub 用の HTML を別に作る経路を設けない。** **図の見た目の設定（FR-073。4.169.0）の切り替えも同じとする**——図を描き直すだけで、Go へは設定の保存のほかに何も頼まない。
 - **編集モードの書き換え（FR-141〜FR-144）で、書き換える位置をソース上に求める処理も Go 側で行う。** フロントエンドは Markdown のソースを解析せず、「どのチェックボックスか・どのセルか」と新しい文字列だけを Go へ渡す。セルの編集欄に入れるソース（FR-142）も Go 側から受け取る。**フロントで位置を求めると、Markdown パーサをフロントに積むのと同じことになる。**
 - **Front Matter の表（FR-029, MD-073）の組み立ても Go 側で行う**（4.114.0）。フロントエンドは YAML / TOML を解析しない。**行番号（FR-028）の位置も、Go 側が構文木から求めて目印として渡す**——フロントエンドは描いた後の位置を測って番号を置くだけで、Markdown のソースの行を数えない。
 - **コードブロックと図の書き換え（FR-145）と、選んだ文字の修飾（FR-146, FR-147）も同じとする**（4.73.0）。修飾では、フロントエンドは画面の選択を「ブロックの目印・見えている文字の中の位置・そのブロックの見えている文字の全体」として送り、**それをソースの位置へ対応付けるのも、タグを差し込む位置を決めるのも、書いた結果を解き直して確かめるのも Go 側である。** フロントエンドは HTML から Markdown へ戻す変換を持たない。
+- **コメント（FR-160, FR-161。4.169.0）の読み取り・書く形の組み立て（MD-093）・書き込む位置・書いた結果の確かめは、すべて Go 側で行う。** フロントエンドは、Go から受け取った「行番号・控えた文字・文」を、**描いた後の本文の見えている文字の中で探して**●とハイライトを置くだけとし、Markdown のソースも、末尾の注釈も読まない。書くときに Go へ渡すのは、行番号（行の目印から）・控える文字（見えている文字から）・文だけである。
 
 ### AR-032: 採用ライブラリ **SHOULD**
 
@@ -345,7 +349,7 @@ chroma はすべての言語定義を含めると数 MB のサイズ寄与とな
 >
 > **`v1.2.0-rc.2` の配布物（windows-amd64）では 28.12 MiB（29,485,568 バイト。2026-11-29）になり、余裕は 1.88 MiB と 2 MiB を切った**（主に Mermaid 12 の増分。AR-020。4.105.0 で書き足した）。chroma の寄与は余裕を上回る。それでも限定しない判断を変えないのは、上記 2 つの障害が解消されていないためである。**削るなら chroma より先に検討すべきものがある**（`emoji.js` は既に同梱していない。AR-020）。
 >
-> **4.125.0 で、上限を 32 MB に引き上げた**（NFR-021。利用者の判断）。`v1.2.0-rc.5` は 30.32 MiB であり、WaveDrom と JSON5（AR-020）を足しても上限に収まる見込みである。上の 30 MB は、それぞれの時点の値である。限定しない判断は変えない（4.132.0 で書き足した）。
+> **4.125.0 で上限を 32 MB に、4.169.0 で 36 MB に引き上げた**（NFR-021。利用者の判断）。`v1.2.0-rc.5` は 30.32 MiB であり、WaveDrom と JSON5（AR-020）を足しても上限に収まる見込みである。上の 30 MB は、それぞれの時点の値である。限定しない判断は変えない（4.132.0 で書き足した）。
 
 ## 5.5 ローカルファイルの配信（AR-040 系）
 

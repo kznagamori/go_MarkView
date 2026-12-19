@@ -43,6 +43,11 @@ frontend/
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
 │   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）
+│   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
+│   ├── comments.js         コメントペイン・●・ハイライトの出し入れと、付ける・直す・消す流れ（IMP-280。4.169.0）
+│   ├── commentbubble.js    コメントの吹き出しと入力欄の組み立て・置き場所（状態を持たない。IMP-280。4.169.0）
+│   ├── commentpos.js       控えた文字と行の対応（探す・選択から作る。IMP-281。4.169.0）
+│   ├── commentmark.js      コメントのハイライト（CSS Custom Highlight API。IMP-281。4.169.0）
 │   ├── copy.js             コードブロックのコピー
 │   ├── search.js           文書内検索
 │   ├── zoom.js             表示倍率
@@ -57,6 +62,10 @@ frontend/
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
 │   ├── ghlabels.js         GitHub view の Mermaid の図のラベルを、GitHub の図のページの許可リストで絞る（IMP-231。4.160.0）
+│   ├── diagramcolors.js    図の色の表（Light / Dark の 5 色と白黒。値だけ。DSP-275。4.169.0）
+│   ├── mermaidstyle.js     Mermaid に渡す設定の組み立てと、図が自分で指定した見た目の見分け（IMP-235。4.169.0 で lazy.js から分ける）
+│   ├── pumlstyle.js        PlantUML に差し込む見た目の指定と、!theme・エラー図の見分け（IMP-236。4.169.0）
+│   ├── diagramstyle.js     図の見た目の枚（IMP-256。4.169.0）
 │   ├── status.js           ステータス領域
 │   ├── overlay.js          情報ダイアログ・エディタ選択ダイアログ・状態画面（#overlay の開閉と Tab、各 API）
 │   ├── about.js            情報ダイアログの中身（IMP-251）
@@ -115,6 +124,12 @@ frontend/
   - **`treekeys.js` は、自前のモジュールのうち `treenodes.js` と `util.js` だけを import する**。開く・展開・折りたたみの処理は `initTreeKeys(actions)` で `filetree.js` から受ける（`filetree.js` を import しない）。`filetree.js` は `focusTree` を再 export する（`treeroot.js` と `main.js` が使う）。
   - **`menukeys.js` は `util.js` だけを import する**。項目の実行と選択範囲の当て直しは、`contextmenu.js` が渡す。
   - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
+- **4.169.0 で足すモジュールの import の制約**（`v1.2.0-rc.7` の追加要望。どれも 400 行の目安（IMP-011）を守り、循環を作らないため。2026-12-20 の時点で `lazy.js` 396 行・`puml.js` 399 行・`search.js` 401 行・`main.js` 397 行・`overlay.js` 398 行・`contextmenu.js` 392 行・`viewer.js` 394 行・`media.js` 394 行・`linenumbers.js` 376 行であり、既存のモジュールには呼び出しと配線だけを足す）:
+  - **`diagramcolors.js`・`mermaidstyle.js`・`pumlstyle.js` は、`state.js` も DOM も読まない。** `mermaidstyle.js` と `pumlstyle.js` が import してよいのは `diagramcolors.js` だけとする。描画スモーク（BR-054）が直接読んで、設定の値を確かめるためである。呼び出し側（`lazy.js` / `puml.js` / `wave.js`）が `state` の値を引数で渡す。
+  - **`diagramstyle.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js`・`sheets.js`・`diagramcolors.js`・`lazy.js`・`readpos.js`・`linenumbers.js` だけを import する。** 本文ペインへのフォーカス・保存の枚を閉じること・保存の途中かは `deps` で受ける。**import するのは `main.js` と `viewer.js`（IMP-220 の手順 11）だけとする。**
+  - **`linerows.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する。** `linenumbers.js` と `comments.js` が使う。**中身は IMP-267 の「見えているか」「置き方」のままで、変えるのは置き場所だけである。**
+  - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js` と `util.js` だけを import し、状態を持たない。**
+  - **`comments.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentpos.js`・`commentmark.js`・`commentbubble.js` だけを import する。** Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`search.js`（IMP-241）・`main.js` が `comments.js` を import する（**`comments.js` はこの 5 つを import しない**）。
 - **`ghlabels.js` は自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
@@ -153,7 +168,9 @@ export function initToolbar(deps) { /* … */ }
     <button id="btn-outline"  class="tb-btn tb-toggle" type="button" aria-pressed="true"></button>
     <button id="btn-linenumbers" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
     <button id="btn-frontmatter" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
+    <button id="btn-comments" class="tb-btn tb-toggle" type="button" aria-pressed="false" disabled></button>
     <button id="btn-githubview" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
+    <button id="btn-diagramstyle" class="tb-btn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
     <button id="btn-theme"    class="tb-btn" type="button"></button>
     <span class="tb-sep" aria-hidden="true"></span>
     <button id="btn-edit"     class="tb-btn" type="button" disabled></button>
@@ -199,6 +216,9 @@ export function initToolbar(deps) { /* … */ }
         </div>
         <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
         <article id="markdown" class="markdown-body"></article>
+        <div id="commentpane" class="comment-pane" hidden></div>
+        <button id="commentbtn" class="comment-float" type="button" hidden></button>
+        <div id="commentbubble" class="comment-bubble" role="dialog" hidden></div>
         <div id="state-screen" class="state-screen" hidden></div>
       </section>
       <div id="editmode-badge" class="editmode-badge" hidden></div>
@@ -218,6 +238,7 @@ export function initToolbar(deps) { /* … */ }
   <div id="treefilter" class="treefilter" role="dialog" hidden></div>
   <div id="treesort" class="treesort" role="dialog" hidden></div>
   <div id="pngpanel" class="pngpanel" role="dialog" hidden></div>
+  <div id="diagramstyle" class="diagramstyle" role="dialog" hidden></div>
   <div id="dropzone" class="dropzone" hidden></div>
   <div id="tooltip" class="tooltip" hidden></div>
 </div>
@@ -237,9 +258,12 @@ export function initToolbar(deps) { /* … */ }
 - **`#viewer-frame` は v1.1.0 で足した受け皿である**（UI-055, DSP-126）。スクロールしない器として `#viewer` を包み、**編集モードの枠と右下のラベル（`#editmode-badge`）をスクロールに流されない位置に置く。** `#viewer` の中に置くと、`#searchbar` と同じく内容と一緒に流れる（下記）。**`#viewer` がスクロールする唯一の器であることは変わらない**（UI-051）。
   - `#viewer-frame` は `position: relative`（枠とラベルの位置の基準。DSP-126）とし、**これまで `.viewer` が `main` の中で持っていた伸縮（`flex: 1; min-width: 0`）を引き受ける。** 中の `#viewer` は `#viewer-frame` の幅と高さいっぱいに広げる。**本文ペインの寸法とスクロールの振る舞いを v1.0.0 から変えない。**
 - **行番号の列（`#linenumbers`）は `#viewer` の中、`#markdown` の前に置く**（UI-056, DSP-130。4.116.0）。`#viewer` はスクロールする唯一の器で `position: relative` を持つため、その中に絶対配置で置いた列と番号は、本文と一緒に縦に流れる（UI-056 の「本文と一緒に縦にスクロールする」。下の検索バーの受け皿とは逆に、流れることが目的である）。**`#markdown` の中に置かない**——本文の差し替え（IMP-220 の手順 1）で消え、検索（IMP-241）・全選択（IMP-249）・コピーの対象になる。`aria-hidden="true"` で読み上げから外す（FR-028）。
+- **コメントペイン（`#commentpane`）・吹き出し（`#commentbubble`）・`Comment` のボタン（`#commentbtn`）は `#viewer` の中、`#markdown` の後ろに置く**（UI-059, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、絶対配置で本文と一緒に縦に流れる。**`#markdown` の中には置かない**——再描画で消え、検索・全選択・コピーの対象になるためである。ペインを出している間は `#viewer` に `has-comments` のクラスを付け、本文の右の余白は CSS が取る（DSP-030）。
+- **図の見た目の枚（`#diagramstyle`）は、ツリーの並べ替えの枚と同じく `#app` の直下に置き**、`#btn-diagramstyle` の下に位置を求めて出す（UI-028, IMP-256。4.169.0）。
+- **コメント（`#btn-comments`）は `disabled` を持った状態で読み込む**（Markdown の文書を表示するまで押せない側に倒す。UI-021。4.169.0）。**図の見た目（`#btn-diagramstyle`）は `disabled` を付けずに読み込み、`GitHub view` を入れている間だけ `disabled` にする。**
 - **図の保存の枚（`#pngpanel`）は 1 つだけ置き、開くときに置き場所へ移す**（IMP-254。4.116.0）——本文から開いたら `#viewer` の中（開いたボタンに付いて本文と一緒にスクロールする。UI-058）、拡大画面から開いたら `#expand-view` の中（拡大画面の上。UI-058）。閉じたら `#app` の直下（上の骨格の位置）へ戻す。**どちらでも `#markdown` の中には置かない**（同じ文書の再描画で消えないように。検索と全選択の対象にしないように）。
 - **`#expand-view` と `#contextmenu` を `#overlay` の中に入れない。** `#overlay` は情報ダイアログとエディタ選択ダイアログの暗幕であり、全面を覆う（IMP-251）。拡大画面はステータス領域を覆わず（UI-104）、右クリックメニューは情報ダイアログの**上に**出る（ライセンス欄。FR-063）。重なり順は DSP-015 が定める。
-- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
+- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`、4.169.0 で `btn-comments` / `btn-diagramstyle` / `commentpane` / `commentbtn` / `commentbubble` / `diagramstyle`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
 - **`scripts/domids` が読むのは `index.html` だけであり、JavaScript で作る id は検査されない。** v1.1.0 で足したモジュール（IMP-228, IMP-229, IMP-249, IMP-253, IMP-260〜IMP-263）と v1.2.0 で足したモジュール（IMP-264〜IMP-266, IMP-270, IMP-271。4.116.0 の IMP-254, IMP-255, IMP-267, IMP-268, IMP-272 と、4.131.0 の IMP-234, IMP-269, IMP-273 も）は JavaScript で `id` を作らず、要素はクラスで探す（PlantUML の保存のための描き直しが描かせる器の id は、IMP-233 の 2 の連番を使う。WaveDrom の SVG は多くの `id` を持つが、`<img>` の中にあり画面の DOM に出ない。IMP-234）。
 - **画面の id（`index.html` と JavaScript が作る要素）は `user-content-` で始めない**（AR-053）。この接頭辞は文書から生まれる id のためのものである（IMP-117）。**`$(id)`（`util.js`）で画面の要素を探してよいのは、この規則があるからである**——文書から生まれる id（Mermaid のラベルの id を含む。IMP-231）は接頭辞で始まり、画面の id と同じ値にならない（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。**CSS の id セレクタ（`#app` など）も、同じ id を持つすべての要素に効く**ため、この規則が要る。
 - **`#btn-edit` と `#btn-editmode` は `disabled` を持った状態で読み込む。** 押せるかどうかは起動後の状態から決める（UI-021。`#btn-edit` は `welcome` では押せず、`#btn-editmode` は起動時に `unavailable`。DSP-320）。**確定するまで押せない側に倒す。**
@@ -321,6 +345,8 @@ UI-022 を実装する。
 | `icon-filter` | ファイルツリーの見出しのフィルターボタン（UI-033。4.75.0） | `filter` |
 | `icon-actual-size` | 図と画像の「原寸表示」ボタン（UI-053, DSP-124）。**拡大画面の `1:1` は文字のボタンであり、使わない**（DSP-173） | `arrow-both` |
 | `icon-expand` | 図と画像の「拡大画面」ボタン（UI-053, DSP-124） | `screen-full` |
+| `icon-comments` | ツールバー「コメント」（UI-020, FR-160。4.169.0） | `comment` |
+| `icon-diagramstyle` | ツールバー「図の見た目」（UI-020, FR-073。4.169.0）。**`icon-diagram` を参照で共用する**（同じ絵柄。上の「シンボルは 1 つだけ定義して共用する」） | `workflow` |
 | `icon-githubview` | ツールバー「`GitHub view`」（UI-020, FR-072。4.131.0。利用者の判断。**GitHub のマーク（`mark-github`）は使わない**——UI-020） | `repo` |
 | `icon-treeup` | ファイルツリーの「上へ」（UI-035, FR-039。4.131.0） | `arrow-up` |
 | `icon-download` | 図の「PNG 保存」ボタンと、拡大画面の操作バーの PNG 保存のボタン（UI-053, UI-104, FR-123, DSP-124, DSP-173。4.116.0。アイコンは Claude の案） | `download` |
@@ -334,7 +360,7 @@ UI-022 を実装する。
 | `icon-chevron-right` / `icon-chevron-down` | ツリーの展開矢印（DSP-112）。**`icon-chevron-down` は検索バー「次へ」（DSP-160）でも使う**。**`icon-chevron-right` は `Text color` のサブメニューの矢印（DSP-141）にも使う**（4.76.0） | `chevron-right` / `chevron-down` |
 | `icon-search` | 検索バーの先頭（DSP-160） | `search` |
 | `icon-chevron-up` | 検索バー「前へ」（DSP-160） | `chevron-up` |
-| `icon-close` | 検索バー「閉じる」、情報ダイアログ「×」、エディタ選択ダイアログ「×」、拡大画面の閉じるボタン、ファイルツリーのフィルターの枚の閉じるボタン、並べ替えの枚と図の保存の枚の閉じるボタン（DSP-160, DSP-170, DSP-172, DSP-173, DSP-115, DSP-116, DSP-174。後の 2 つは 4.116.0） | `x` |
+| `icon-close` | 検索バー「閉じる」、情報ダイアログ「×」、エディタ選択ダイアログ「×」、拡大画面の閉じるボタン、ファイルツリーのフィルターの枚の閉じるボタン、並べ替えの枚と図の保存の枚と図の見た目の枚（4.169.0。DSP-175）の閉じるボタン（DSP-160, DSP-170, DSP-172, DSP-173, DSP-115, DSP-116, DSP-174。後の 2 つは 4.116.0） | `x` |
 | `icon-copy` / `icon-check` | コードブロックのコピーボタン（FR-061, DSP-252）。**`icon-check` は右クリックメニューと文字色の一覧の印（UI-085, DSP-141）にも使う** | `copy` / `check` |
 | `icon-note` | Alerts: NOTE（DSP-261） | `info` |
 | `icon-tip` | Alerts: TIP | `light-bulb` |
@@ -344,6 +370,7 @@ UI-022 を実装する。
 | `icon-link` | 見出しのアンカー（MD-020, IMP-227, DSP-023） | `link` |
 
 - **v1.2.0 で足した 8 つのシンボル（`arrow-left` / `arrow-right` / `strikethrough` / `paintbrush` / `workflow` / `file-media` / `filter` / `link-external`）は、2026-11-07 に unpkg の 19.33.0 で実在を確かめ**（実現性検討の付録 A.4）、取り込むときに原本を `frontend/icons/` に置いた。
+- **4.169.0 で足す 1 つのシンボル（`comment`）も、下と同じに `@primer/octicons` 19.33.0 から取り込み、原本を `frontend/icons/` に置く。**
 - **4.131.0 で足す 2 つのシンボル（`repo` / `arrow-up`）も、下と同じに `@primer/octicons` 19.33.0 から取り込み、原本を `frontend/icons/` に置く。**
 - **4.116.0 で足す 3 つのシンボル（`list-ordered` / `file-code` / `download`）も、取り込む前に `@primer/octicons` 19.33.0 に上の名前で実在することを確かめる**（下の「シンボルを足すとき」）。原本を `frontend/icons/` に置く。
 - **v1.1.0 で足した 8 つのシンボルも、取り込む前に `@primer/octicons` 19.33.0 に上の名前で実在することを確かめた**（4.105.0 で過去形にした）。**シンボルを足すときは同じく確かめ、** 無ければ同じ版の中から意味の近いものを選び、この表を直す（版を上げて取りに行かない。上の「BR-042 の管理対象には加えない」と同じ理由）。
@@ -385,6 +412,14 @@ export const state = {
   treeSortKey: 'name',     // ツリーの並べ替えの基準 'name' | 'created' | 'modified'（FR-038。4.116.0）
   treeSortDesc: false,     // ツリーの並べ替えを降順にするか（FR-038。4.116.0）
   gitHubView: false,       // GitHub と同じ見た目にするか（FR-072。ConfigDTO。4.131.0）
+  mermaidTheme: 'default', // 図の見た目と色（FR-073。ConfigDTO。4.169.0）。値は IMP-150
+  mermaidColor: '',
+  plantumlTheme: 'default',
+  plantumlColor: '',
+  wavedromTheme: 'default',
+  commentsVisible: false,  // コメントペインを出す設定か（FR-160。ConfigDTO。4.169.0）
+  comments: [],            // 表示中の文書のコメント（CommentDTO の並び。IMP-324。4.169.0）
+  commentRev: 0,           // その版（IMP-302, IMP-324）
 };
 ```
 
@@ -398,6 +433,8 @@ export const state = {
 - **`history` も Go 側の履歴の写しであり、`state` に置く**（IMP-323）。`configPatch` には含めない（NFR-042）。**`seq` が手元より小さい `HistoryDTO` は写さない。**
 - **`treeShowDiagrams` / `treeShowImages` は保存する設定であり、`configPatch` に含める**（UI-110, FR-037）。**起動時に `init.config` の値を写す**（IMP-211。4.76.0）——写さないと、枚のチェックボックスとツリーの中身（Go 側は保存値で絞る）が食い違い、最初の `saveConfig` が既定値を送って保存値を上書きする。
 - **`gitHubView` も保存する設定であり、`configPatch` に含める**（UI-110。4.131.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も `frontMatter` は利用者が選んだ値のまま持ち、書き換えない**（FR-029, FR-072）。
+- **`mermaidTheme` / `mermaidColor` / `plantumlTheme` / `plantumlColor` / `wavedromTheme` / `commentsVisible` も保存する設定であり、`configPatch` に含める**（UI-110。4.169.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も、図の見た目の値は利用者が選んだまま持つ**（FR-073）。
+- **`comments` と `commentRev` は Go 側の一覧の写しであり、`configPatch` には含めない**（4.169.0）。**`commentRev` が手元より小さいものは写さない**（コメントの書き込みの応答と `document:changed` の到着順は決まっていない。IMP-280）。
 - **`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc` も保存する設定であり、`configPatch` に含める**（UI-110。4.116.0）。起動時に `init.config` の値を写す（IMP-211。写さない場合に起きることはツリーのフィルターと同じ）。**保存しない次の値は `state` に置かない**（上の規則）: 図の保存の途中か（`pngpanel.js` のモジュール変数。IMP-254）、保存の枚の色（`Colors`。開くたびに `state.theme` から決める。FR-123）、PNG の上限（`InitialStateDTO` の値を `initPngPanel` に渡す。IMP-211）。**文書の版は `state.doc.docSeq`（`DocumentDTO` の写し。IMP-302）を読み、別に持たない**（4.116.0）。
 
 `state` を変更したあとの通知は、次の 1 関数を必ず経由する。
@@ -407,10 +444,10 @@ export const state = {
 export function configPatch()   // ConfigDTO（IMP-303）を組み立てる
 export function saveConfig()    // 現在の状態を Go 側へ通知する
 export function disableConfigSave() // このウィンドウでの保存を止める（IMP-211 のゼロ値。戻す手段は持たない。4.111.0 で書いた）
-export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 9 項目。4.131.0 で 1 つ増えた）を state へ写す（IMP-211。4.125.0）
+export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 15 項目。4.169.0 で 6 つ増えた）を state へ写す（IMP-211。4.125.0）
 ```
 
-- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 9 つ**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView`）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
+- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 15**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView` と、4.169.0 の 6 項目）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
 
 - **`api.updateConfig` を直接呼ばない。** バインドメソッドの呼び出しは Wails がメッセージごとに処理するため、立て続けに 2 つ投げると**到着順が入れ替わりうる**。実際に、ペインの開閉と別の設定変更を続けて行うと先に投げたほうが後に処理され、新しい値が古い値で上書きされた。`saveConfig` は前の応答を待ってから次を送ることで順序を保つ。
 - 送信待ちが既にあるときは新たに積まない。`ConfigDTO` は差分ではなく状態の全体であり、待っている 1 つが送信時点の最新を読めば足りる。
@@ -434,9 +471,11 @@ async function boot() {
   initBlockEdit(); initCellEdit(); initCodeEdit(); initFormat();      // 4.75.0（IMP-262, IMP-264, IMP-265）
   initTreeMenu(); initTreeFilter(init.extensions, { focusViewer });   // 4.75.0（IMP-270, IMP-271）
   initLineNumbers(); initFrontMatter({ closeSearch, focusViewer }); initTreeSort({ focusViewer });   // 4.116.0（IMP-267, IMP-268, IMP-272）
-  initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer }); // 4.131.0（IMP-269）。#app の data-view を、最初の renderDocument より前に当てる
+  initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle }); // 4.131.0（IMP-269。closeDiagramStyle は 4.169.0）。#app の data-view を、最初の renderDocument より前に当てる
   initTreeUp({ api, notify: notifyError, applyTreeAction, focusTree, isBlocked });                     // 4.131.0（IMP-273）
   initPngPanel({ maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide }, { api, notify: notifyError, focusViewer, isDialogOpen: () => isAboutOpen() || isEditorsOpen(), isExpandOpen }); // 4.116.0（IMP-254）。後の 2 つは 4.117.0
+  initDiagramStyle({ focusViewer, closePngPanel, isPngSaving });                                        // 4.169.0（IMP-256）
+  initComments({ api, notify: notifyError, focusViewer, openMenu });                                   // 4.169.0（IMP-280）
   applyHistory(init.history);                                         // toolbar.js。戻る・進むの淡色（IMP-323）
   initShortcuts();
   subscribe();                              // Go からのイベント購読（IMP-322）
@@ -474,6 +513,7 @@ export function renderDocument(doc) // doc: DocumentDTO
   - **図の保存の枚（IMP-254）は、真なら、保存の途中でなければ `closePngPanel(false)` で閉じる。保存の途中なら閉じない**（UI-058。作り始めた画像のまま保存を続ける。FR-123）。**偽なら `leaveDocument()` が閉じ、保存の途中なら取りやめる**（IMP-250）。**ツリーのフィルターの枚と並べ替えの枚は、どちらの場合も閉じない**（DSP-352, UI-033, UI-034）。行番号と Front Matter の見せ方は設定であり、控えも解除もしない（1b・0c・10a で当てる。4.116.0。0c は 4.125.0）。
 - **0b.** **`state.doc = doc` とし、`state.target` を `null` にする**（状態画面の対象を消す。IMP-250）。0a は差し替える前の DOM を**前の描画の鍵**で照合し、6b〜6d と 11 は新しい DOM を**新しい鍵**で照合する（`isOwnRef` は `state.doc.refKey` を読む。IMP-260）。**この位置から動かさない**——`F5` や更新検知では鍵が変わる（IMP-102）ため、前にずらすとチェックボックスの順番を控えられず、後ろにずらすと並べ替えと編集の印が付かない。
 - **0c.** **行番号の列を出すか・桁・列の幅を当てる**（IMP-267 の `prepareLineNumbers(doc)`。FR-028。4.125.0）。前の見張りを外し、列の表示と `#viewer` の `has-line-numbers` を切り替え、桁が変わっていれば列の幅を測る（目印は集めない。10a）。**9 より前、1 より前に行う**——9 のスクロール位置を、列のある組みで決めるためである。4.116.0 は列を 10a でまとめて当てており、文書を切り替えると `leaveDocument()` が外した列が 9 の後で付き、本文が狭まって折り返しが増え、**アンカーで開いた見出しが本文ペインの上端から下へずれた**（本文ペインが 561px のとき 1,203px。画面の外。P42 の独立したレビュー）。**1 より前に置くのは**、差し替える前の本文で測れば、差し替えた 1 MB の本文を幅を測るためだけに組み直させずに済むためである（P42 で、行番号を出したときの 1 MB の文書の表示の上乗せが、実機で約 0.15〜0.2 秒から約 0.04 秒に縮んだ。NFR-011）。位置の復元（`restore`）と `keep` はピクセルの位置を当てるため、列が後から付いてもずれなかった。
+  - **コメントペインの列も同じ所で当てる**（IMP-280 の `prepareComments(doc)`。FR-160。4.169.0）。`doc.comments` と `doc.commentRev` を `state` に写し、ペインを出すか（設定と文書の種類）を決めて `#viewer` の `has-comments` を切り替え、開いている吹き出しを閉じる（入力欄は、開いている間は `renderDocument` が呼ばれない。IMP-264）。
 - **0.** 検索を閉じる（IMP-241）。包んだ `<mark>` を解いてから差し替える。ここを飛ばすと、検索状態が前の文書の `<mark>` を指したまま残る（FR-080 の「検索対象文書の切り替え・再描画時は検索状態をリセットする」）。
 - **1.** `#markdown.innerHTML = doc.html` で**一度に**挿入する（AR-052）。分割挿入や逐次追加を行わない。**挿入した直後に、開いている `<details>`（`open` を書いたもの）を控える**（読み手が開閉を変えたかを、次の 0a で見分けるため。4.157.0）。
 - **1a.** **文書の種類を本文の器に写す**（4.75.0）。`#markdown` に、画像ファイル（`doc.kind === 'image'`）なら `is-image-file` のクラスを付け、それ以外では外す（市松模様と中央への配置。DSP-129）。**Markdown（`doc.kind === 'markdown'`）なら `is-markdown` を付け、それ以外では外す**（`GitHub view` の体裁を当てる相手。IMP-269, DSP-024。4.131.0）。**図のファイルで `doc.noDiagrams` が真なら、本文の先頭に `<p class="no-diagrams">` を差し込み、`textContent` で `S.noDiagrams` を入れる**（FR-025, FR-026）。**判断は `doc.kind` と `doc.noDiagrams` で行い、HTML の `class` を見ない**（IMP-302）。
@@ -494,6 +534,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **9.** スクロール位置を設定する（13 章 `ScrollDTO` の `mode` に従う）。
 - **10.** アウトライン（IMP-224）とステータス（DSP-150）を更新する。**`doc.warnings` があれば、最初のものの文言を警告の色で出す**（不正なバイト列の置き換え。FR-021, DSP-151, IMP-302。v1.0.0 からの実物を 4.132.0 で書いた）。**画像ファイルでは、文字コードと行数の代わりに大きさ（`doc.fileSize`）を出し、寸法は画像の読み込みを待って足す**（IMP-228。UI-060）。
 - **10a.** **差し替えた本文の行の目印を集めて見張る**（IMP-267 の `attachLineNumbers(#markdown)`。FR-028。4.116.0。列の表示と幅は 0c で当てた。4.125.0）。番号を置くのは次のフレーム以降であり（`requestAnimationFrame`）、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが変わるたびに置き直る（IMP-267 の `ResizeObserver`）。
+- **10b.** **コメントの位置を求め、●とハイライトを置く**（IMP-280 の `attachComments(#markdown)`。FR-160。4.169.0）。10a と同じく、置くのは次のフレーム以降とする。
 - **11.** **本文ペインへフォーカスを移す**（UI-051。`focusViewer()`）。**ただし 0a でチェックボックスの順番を控えていて、同じ順番のチェックボックスがあれば、そこへ移す**（FR-014, UI-051 の例外）。
 - **`GitHub view`（FR-072）の間も、手順の番号と順序は変えない**（4.131.0）。違うのは中身だけである: 1b は表の状態を当て（IMP-268）、6c は並べ替えのボタンを付けて状態を控えるが行を並べ直さず（IMP-229）、8 は PlantUML と WaveDrom のブロックを描かず原文のまま残す（IMP-269。資産も読まない）。
 
@@ -506,7 +547,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 | # | 条件 | 落とすと |
 | --- | --- | --- |
 | 1 | **`focus({ preventScroll: true })` とする** | フォーカス移動に伴うスクロールが、直前の手順 9（`ScrollDTO`。DSP-350）を打ち消しうる。`F5` で位置が維持されず（FR-015）、`Alt+←` で復元されない（FR-051） |
-| 2 | **ダイアログ（情報・エディタ選択）と拡大画面を表示している間、および開いているツリーのフィルターの枚・並べ替えの枚の中にフォーカスがある間（IMP-271 の `isTreeFilterFocused()`、IMP-272 の `isTreeSortFocused()`。並べ替えの枚は 4.116.0）は奪わない** | ダイアログと拡大画面は開いたままファイル更新の自動検知（FR-014）を受けうる。**背後の本文へフォーカスが移り、フォーカストラップ（IMP-251, IMP-252, IMP-253）が破れる。** フィルターの枚は文書の再描画と切り替えでも開いたまま残る（DSP-352, UI-033）ため、奪うと、チェックボックスを操作していた利用者のフォーカスが黙って本文へ移る（[BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md)。4.105.0 で足した）。**枚の中にフォーカスがあるまま `Alt+←` / `Alt+→` で文書が変わっても、フォーカスは枚に残す**（利用者の判断。`Esc` で枚を閉じると、フォーカスは開いたボタン（フィルターボタンか並べ替えボタン）へ戻る。IMP-271, IMP-272, IMP-244。並べ替えボタンは 4.117.0 で書き足した）。**枚が開いていても、フォーカスが枚の外（ツリーなど）にあれば奪う**——ツリーから開いた文書で `PageUp` / `PageDown` が効かなくなる（BUG-007 と同じ症状。IMP-248）。**ツリーの右クリックメニューの `Open`（IMP-270）は例外とし、枚の中にフォーカスがあっても本文ペインへ移す**（UI-051。4.109.0。メニューは閉じるときに枚の中へフォーカスを戻すため、`treemenu.js` が開く前にそのフォーカスを外して `focusViewer` を呼ぶ） |
+| 2 | **ダイアログ（情報・エディタ選択）と拡大画面を表示している間、および開いているツリーのフィルターの枚・並べ替えの枚の中にフォーカスがある間（IMP-271 の `isTreeFilterFocused()`、IMP-272 の `isTreeSortFocused()`。並べ替えの枚は 4.116.0）、図の見た目の枚の中にフォーカスがある間（IMP-256 の `isDiagramStyleFocused()`。4.169.0）は奪わない** | ダイアログと拡大画面は開いたままファイル更新の自動検知（FR-014）を受けうる。**背後の本文へフォーカスが移り、フォーカストラップ（IMP-251, IMP-252, IMP-253）が破れる。** フィルターの枚は文書の再描画と切り替えでも開いたまま残る（DSP-352, UI-033）ため、奪うと、チェックボックスを操作していた利用者のフォーカスが黙って本文へ移る（[BUG-039](../bugs/2026-11-30-bug-039-filter-panel-focus.md)。4.105.0 で足した）。**枚の中にフォーカスがあるまま `Alt+←` / `Alt+→` で文書が変わっても、フォーカスは枚に残す**（利用者の判断。`Esc` で枚を閉じると、フォーカスは開いたボタン（フィルターボタンか並べ替えボタン）へ戻る。IMP-271, IMP-272, IMP-244。並べ替えボタンは 4.117.0 で書き足した）。**枚が開いていても、フォーカスが枚の外（ツリーなど）にあれば奪う**——ツリーから開いた文書で `PageUp` / `PageDown` が効かなくなる（BUG-007 と同じ症状。IMP-248）。**ツリーの右クリックメニューの `Open`（IMP-270）は例外とし、枚の中にフォーカスがあっても本文ペインへ移す**（UI-051。4.109.0。メニューは閉じるときに枚の中へフォーカスを戻すため、`treemenu.js` が開く前にそのフォーカスを外して `focusViewer` を呼ぶ） |
 
 - **図の保存の枚は条件 2 に入れない**（UI-051。4.115.0）——手順 0a で閉じる。保存の途中の同じ文書の再描画では閉じずに残るが、その間の枚は操作できない（ボタンを押せなくしている。IMP-254）ため、本文ペインへ移してよい。保存ダイアログを閉じたら、フォーカスは開いたボタンへ戻る（UI-058）。**手順 11 で保存の途中の枚の中からフォーカスを外すときは、移す前に `pngpanel.js` の `onRenderTookFocus()` を呼んで控えさせる**——保存が終わった時点でフォーカスがまだ本文ペイン（`#viewer` そのもの）にあれば、開いたボタンへ戻す（IMP-254 の手順 7。その間に利用者がほかへ移していれば奪わない。UI-051。4.117.0。利用者の判断）。控えるのは手順 11 だけとする（枚を自動で閉じて本文ペインへ移すときは控えない。閉じさせた側へ移る。UI-058）。
 
@@ -922,6 +963,7 @@ export async function redrawDiagrams(root, gen)              // IMP-243 のテ�
 export async function drawMermaid(root, gen)    // Mermaid だけを描く（IMP-231）。gen を省くと自分で世代を進める（描画スモーク）
 export async function redrawMermaid(root, gen)  // Mermaid だけを描き直す（IMP-231）
 export async function switchDiagramView(root, needsMermaid, gen) // GitHub view の切り替えで図を合わせる（IMP-269。4.131.0）
+export async function switchDiagramStyle(root, kinds, gen)       // 図の見た目の設定が変わった種類だけを描き直す（IMP-256。4.169.0）
 export function drawMath(root)                  // 数式を描く（IMP-232）。手順 8 で doc.needsKaTeX のときに呼ぶ
 export async function renderMermaidImage(source, theme) // 図の PNG 保存のための描き直し（IMP-231, IMP-255。4.116.0）。SVG の文字列を返す
 
@@ -947,6 +989,7 @@ export { startDrawing } from "./drawing.js";                               // �
 - **その文書の Mermaid・PlantUML・WaveDrom（4.131.0）の知らせをすべて出し終えたら、`media.js` の `onAllDiagramsSettled()` を 1 度だけ呼ぶ**（`drawDiagrams` / `redrawDiagrams` がすべての描画を待ってから、世代が今のときだけ呼ぶ。3 種類は並行して描くため、1 つの関数の中では「すべてを出し終えた」が分からない）。 図を含まない文書でも、描画を起動しない代わりに呼ぶ（拡大画面が画像を開いていた場合の判断に要る。IMP-253）。
 - **`GitHub view`（FR-072）の間は、Markdown の文書（`state.doc.kind === 'markdown'`）の PlantUML と WaveDrom のブロックを描かず、資産も読まず、理由も出さない**（IMP-269。4.131.0）。描く関数の入口で `state.gitHubView` を見て戻る。**戻るときも、テーマの描き直しで固定した高さ（`is-redrawing`。DSP-370）は解く**——描き直しの途中に `GitHub view` を入れると、固定を解く「次の描画」が描かずに戻るため、図の高さの空白が残り、原文が見えなかった（4.149.0。P55 の独立したレビュー）。**そのブロックの `onDiagramSettled` は呼ばない**——「描けなかった」と知らせると、`media.js` が原寸表示の控えと図のボタンを捨て、切ったときに戻らない（FR-072）。**`onAllDiagramsSettled` も、`GitHub view` の間の Markdown の文書では、待つ集合に残った `plantuml:` と `wavedrom:` の鍵を捨てない**（切って描き終えたときに当て直す。IMP-228）。拡大画面が待ち続けることは無い（この間、これらの図は拡大画面で開けない）。PlantUML ファイルと WaveDrom ファイルでは描く。
 - **`GitHub view` の切り替えで図を合わせるのは、`lazy.js` の `switchDiagramView(root, needsMermaid, gen = startDrawing())` の 1 つとする**（IMP-269。4.131.0）。同じ世代で `redrawMermaid`（`needsMermaid` のとき）・`drawPlantUML`・`drawWaveDrom` を並行して呼び、すべてを待ってから `onAllDiagramsSettled` を 1 度だけ呼ぶ。入れるときは後の 2 つが何も描かずに戻り、切るときは原文の `pre` が残っているもの（まだ描いていないもの・テーマが変わって捨てたもの）だけを描く。**別々に呼ばない**——世代を省くと後の呼び出しが先の描画を止め、知らせが欠ける。
+- **図の見た目の設定が変わったときは、`switchDiagramStyle(root, kinds, gen = startDrawing())` を呼ぶ**（FR-073。4.169.0）。`kinds`（`mermaid` / `plantuml` / `wavedrom`）に入っている種類は描き直し（`redraw…`。高さの固定もテーマの切り替えと同じ）、**ほかの種類は、まだ描いていないものだけを続けて描く**（世代が進んで止まった分）。重い PlantUML の図を、Mermaid の設定を変えただけで描き直さないためである。どれも同じ世代で並行して呼び、すべてを待ってから `onAllDiagramsSettled` を 1 度だけ呼ぶ。
 - **描画するのは鍵の合う図のブロックだけとする**（IMP-260 の `isOwnRef(block, 'mermaid')` / `isOwnRef(block, 'plantuml')` / `isOwnRef(block, 'wavedrom')`）。描く原文は `ownSource(block)` から取り、**`data-source` を直接読まない。** 生 HTML で書いた `<div class="code-block" data-plantuml data-source="…">` は、Go 側の取り込み指令の検査（IMP-119, MD-084）を通っていない。鍵を見ないと、**検査を通らない PlantUML が処理系へ渡り、PlantUML を含まない文書でも資産を読む**（NFR-013, NFR-030。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。**鍵の合わないブロックは HTML のまま残し、知らせも出さない。**
 - **描画には世代の番号を付ける。** **世代は `drawing.js` が持ち、描画を始める側が `startDrawing()` を 1 回だけ呼んで番号を 1 増やす**——文書の描画（IMP-220 の手順 8。`viewer.js`）と、テーマの切り替えによる描き直し（`theme.js`）と、編集欄を取り消したときの、いまのテーマでの描き直し（IMP-264。`codeedit.js` は番号を省いて `redrawDiagrams` を呼び、`redrawDiagrams` の既定の引数で 1 回だけ進んで、3 種類の図に同じ番号が渡る）と、`GitHub view` の切り替え（`switchDiagramView`。上の項目。4.131.0）である（4.105.0 で 3 つ目を書き足した）。**返った番号を Mermaid・PlantUML・WaveDrom の描く関数のすべてに渡し、描く関数ごとに世代を進めない。** 手順 8 はどれも待たずに並べて起動するため、描く関数ごとに進めると、後から始めた側が先に始めた側の描画を止めてしまう（4.67.0。描く関数は、番号を省くと自分で世代を進める——描画スモークが単独で呼ぶため）。描く関数は、図を 1 つ描き終えるたびに、渡された番号が今の番号と同じかを確かめる。**違えば（その間に再描画か描き直しが始まった）、残りの図を描かず、`onDiagramSettled` も `onAllDiagramsSettled` も呼ばない。** PlantUML は 1 枚に数秒かかりうるため、外部エディタで保存を繰り返すと、前の描画の知らせが新しい描画の後に届く。区別しないと、**新しい描画の拡大画面を誤って閉じたり、DOM から外れた古い要素へ差し替えたりする**（FR-122, UC-03）。
 
@@ -985,8 +1028,9 @@ function mermaidConfig(theme, gitHubView) {
 }
 ```
 
+- **設定の組み立て（上の `mermaidConfig` と、下の `GITHUB_DIAGRAM` ほかの値）は、4.169.0 で `mermaidstyle.js`（IMP-235）へ移す。** 上のコードは、図の見た目の設定が `Default`（色なし）のときと `GitHub view` のときの中身であり、値は変えない。ほかの見た目の設定は IMP-235 が定める。
 - **資産は ES モジュールで、`import()` で読む**（4.168.0。AR-021）。`lazy.js` からの相対の `../vendor/mermaid/mermaid-max.esm.min.mjs` を動的に読み、既定の export を使う（`window.mermaid` は使わない）。本体は、描く図の種類に要る `chunks/` のファイルを自分で読む。**読み込めなければ、これまでと同じく原文を残して理由を添え、次の文書の描画で読み直す**（FR-023。`import()` は、失敗したファイルを次に呼んだときに取り直す。W1 で確かめた）。
-- **既定の表示では、見た目に関わる設定を渡さない**（MD-080。4.168.0。利用者の判断）。渡すのはテーマの名前だけで、書体・線の形（13 の既定は、角の丸い折れ線）・余白・影は Mermaid の既定のままにする。**テーマの名前は、既定と同じ `default` でも書く**——Light と Dark の対が見て分かるようにする。`initialize` は、呼ぶたびに前の設定をすべて置き換える（13.0.0 で確かめた。`GitHub view` から戻しても、前の設定は残らない）。
+- **既定の表示では、見た目に関わる設定を渡さない**（MD-080。4.168.0。利用者の判断。**図の見た目の設定が `Default` で色を選んでいないとき**。4.169.0）。渡すのはテーマの名前だけで、書体・線の形（13 の既定は、角の丸い折れ線）・余白・影は Mermaid の既定のままにする。**テーマの名前は、既定と同じ `default` でも書く**——Light と Dark の対が見て分かるようにする。`initialize` は、呼ぶたびに前の設定をすべて置き換える（13.0.0 で確かめた。`GitHub view` から戻しても、前の設定は残らない）。
 - **`output: { cssVariables: false }` を外さない**。13 の既定では、SVG の中の色が `var(--mermaid-…, 既定値)` と `color-mix()` で書かれる。決まった値で書かせるのは、PNG 保存（SVG を画面の外で画像に読む。IMP-255）と、描画スモークが色を比べるため（UT-816）。
 - **`GitHub view`（FR-072）で違うのは、上のテーマと `GITHUB_DIAGRAM` と、次の 3 つだけとする**（MD-080, DSP-024。4.131.0。4.168.0 で Mermaid 13 に合わせて書き直した）。**`GitHub view` が効くのは Markdown の文書と Mermaid ファイルの両方**である（FR-072）。
   1. **ラベルのタグを GitHub の許可リストで絞る**（`js/ghlabels.js`。4.160.0。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）: **ラベルを差し込んだ直後**（下の `bindFunctions` の後）に、`foreignObject` の中の HTML の要素のうち、GitHub の図のページが描いた後に通す許可リスト（`a` `b` `blockquote` `br` `dd` `div` `dl` `dt` `em` `h1`〜`h6` `hr` `i` `li` `ul` `ol` `p` `pre` `span` `strike` `strong` `table` `tbody` `td` `tfoot` `th` `thead` `tr`）に無いものを外し、中身を残す（`img` は消える）。**要素を減らすだけで、属性を足さず、文字を変えない**。PNG 保存の描き直しも同じにする
@@ -1028,7 +1072,7 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
   - **資産の読み込みが済んでいるかを条件にしない。** 初めての図の資産を読み込んでいる間に切り替えると、読み込みを待っていた文書の描画は世代が変わって描かずに戻る（IMP-230）。条件にすると、**図が原文のまま残る**（v1.0.0 には世代が無く、読み込みの後にそのまま描いていたため起きなかった）。読み込み中なら同じ読み込みを待ち（IMP-230）、鍵の合うブロックが無ければ資産を読まずに戻る（NFR-013）。
   - **描き直す図のブロックは、描き終えるまで描き直す前の高さに固定する**（DSP-370。`drawing.js` の `holdHeight` / `releaseHeight`。ブロックに `is-redrawing` を付け、高さを `--diagram-height` に入れる）。描画済みの SVG を原文の `<pre>` へ戻した時点で高さが変わり、図より下の本文が動くためである。**固定は `onDiagramSettled` を呼ぶ直前に解く**（成功・失敗のどちらでも）——原寸表示の判定と当て直しは図の本来の配置で測る（IMP-228）。世代が変わって描かずに戻ったブロックは解かない（次の描画が解くか、本文ごと差し替わる）。
   - **描けなかった図（理由を添えたブロック。`.mermaid-error` / `.plantuml-error` / `.wavedrom-error`）は描き直さない**（DSP-370）。原文のコードブロックは CSS だけで新しい配色に追随し、**描き直しても同じ原文からは描けない**（構文エラー・上限を超える図・未対応の図種別）。**PlantUML では、処理系が配置を計算し終えるまで数秒かかり、その間メインスレッドが止まる**（上限を超える図も計算し終えてから拒む。NFR-012 の例外。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）ため、描き直すとテーマを切り替えるたびに画面が止まる。読み込めなかった資産の読み直しは、次の文書の描画（`F5` を含む）で行う。（4.105.0 で理由を改めた。それまでは「描き直すと、PlantUML は描けないまま原文の `<pre>` を器に置き換えるため、理由が出るまで本文が動き、原文の中の検索のハイライトが外れる」としていたが、4.96.0 から描いている間も原文を残すため成り立たない。）
-- **図の PNG 保存のための描き直し**（FR-123。4.116.0。IMP-255）: `renderMermaidImage(source, theme)` は、`mermaid.initialize` を保存の色（`mermaidConfig(theme, state.gitHubView)`）で呼び直して `mermaid.render` で描き、**描いた SVG の文字列を返したうえで、表示中のテーマの設定へ戻す**。設定の残りは本文と同じにする（MD-081, BUG-021）。**13 は SVG の文字列にラベルの中身を入れない**（上記）ため、画面の外に置いた見えない器へ入れて `bindFunctions` を呼び、`GitHub view` ならラベルを絞ってから、`XMLSerializer` で文字列に戻す。器は必ず取り除く（4.168.0）。**`mermaid.initialize` はページ全体の設定であるため、本文の描画・テーマの描き直し・保存のための描き直しの「`initialize` と `render` の組」は、`lazy.js` の 1 つの順番待ち（約束の鎖）で 1 つずつ行う**（途中に別の描画が挟まると、本文の図が保存の色で描かれる）。描いた SVG は本文（`#markdown`）に入れず、`onDiagramSettled` / `syncHits` / `onAllDiagramsSettled` を呼ばず、描画の世代を進めない（本文の描画ではない）。`mermaid.render` に渡す id は `nextDiagramId` の連番（IMP-233 の 2）とする。**呼ぶのは色が表示中のテーマと違うときだけ**（同じなら画面の図をそのまま使う。FR-123）。
+- **図の PNG 保存のための描き直し**（FR-123。4.116.0。IMP-255）: `renderMermaidImage(source, theme)` は、`mermaid.initialize` を保存の色（`mermaidConfig(theme, state.gitHubView)`。4.169.0 からは、選んでいる図の見た目も渡す。IMP-235）で呼び直して `mermaid.render` で描き、**描いた SVG の文字列を返したうえで、表示中のテーマの設定へ戻す**。設定の残りは本文と同じにする（MD-081, BUG-021）。**13 は SVG の文字列にラベルの中身を入れない**（上記）ため、画面の外に置いた見えない器へ入れて `bindFunctions` を呼び、`GitHub view` ならラベルを絞ってから、`XMLSerializer` で文字列に戻す。器は必ず取り除く（4.168.0）。**`mermaid.initialize` はページ全体の設定であるため、本文の描画・テーマの描き直し・保存のための描き直しの「`initialize` と `render` の組」は、`lazy.js` の 1 つの順番待ち（約束の鎖）で 1 つずつ行う**（途中に別の描画が挟まると、本文の図が保存の色で描かれる）。描いた SVG は本文（`#markdown`）に入れず、`onDiagramSettled` / `syncHits` / `onAllDiagramsSettled` を呼ばず、描画の世代を進めない（本文の描画ではない）。`mermaid.render` に渡す id は `nextDiagramId` の連番（IMP-233 の 2）とする。**呼ぶのは色が表示中のテーマと違うときだけ**（同じなら画面の図をそのまま使う。FR-123）。
 - **`securityLevel: 'strict'` は、URL を指定した `click` のリンクを止めない**（11.17.2 で実測。ノードが SVG の `<a xlink:href>` で包まれる。13 では `<a href>`。`util.js` の `linkHref` は両方を読む）。止まるのはコールバックだけである。図の中のリンクは、IMP-223 が本文のリンクと同じ経路で扱う（MD-081, [BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。
 
 ### IMP-232: KaTeX の初期化 **MUST**
@@ -1092,6 +1136,7 @@ puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark
 - テーマ切り替え時は、`ownSource(block)`（保存しておいた `data-source`）から `{ dark: ... }` を変えて**描き直す**（FR-070, IMP-243）。**資産の読み込みが済んでいるかを条件にせず、描き直す図のブロックの高さを描き終えるまで固定し、描けなかった図は描き直さない**（IMP-231 と同じ）。
 - **図の PNG 保存のための描き直し**（FR-123。4.116.0。IMP-255）: `renderPlantUMLImage(source, dark)` は、`#app` の外に `hidden` の器を置いて（id は 2 の連番）`{ dark, maxSvgSize: 100000 }` で描かせ、上の 1 の完了の検知（`MutationObserver`・SVG 以外の猶予・タイムアウト）で SVG を受けて返し、器を外す。**本文の描画と同じく逐次に行う**（下の IMPORTANT。本文の図 1 枚の描画が終わってから描く）。SVG 以外が入ったら失敗とする（呼び出し側は `png-create`。IMP-315）。`onDiagramSettled` / `syncHits` を呼ばず、描画の世代を進めない。取り込み指令の検査は Go が済ませている（鍵の合うブロックの `ownSource` だけを描く。IMP-230）。**大きな図は描く間メインスレッドが止まる**（NFR-012 の例外。保存の途中は `Preparing the PNG...` を出している。IMP-254）。
 - **フロントエンドが図のソースから独自に HTML を組み立てて挿入しない**（IMP-220, MD-084）。DOM へ書くのは処理系であり、こちらは対象要素を用意して id を渡すだけにする。
+- **処理系へ渡す行の並びと `dark` は、IMP-236 の `planPlantUML` が決める**（図の見た目の設定。FR-073。4.169.0）。`ownSource(block)` の原文は変えず、渡す写しにだけ行を足す。**エラー図が返ってきたときの描き直しも、同じ図の順番待ちの中で続けて行う**（ほかの図を挟まない）。
 
 > [!IMPORTANT]
 > **SVG 以外が書き込まれたら、タイムアウトを待たずに切り上げる。** 処理系は「描けない」と
@@ -1137,7 +1182,7 @@ export function recolor(tree, theme, canvas)               // できた図の木
 | 1 | 原文が 1,000,000 文字を超えないことを確かめ（超えたら `S.waveTooLarge`。4.137.0）、`JSON5.parse(source)` で読む | `S.waveSyntax(文言)`（解析器の `message` から先頭の `JSON5: ` を除いたもの）。**構文エラー（`SyntaxError`）でない例外（深すぎる入れ子の `RangeError` など）は `S.waveFailed`**（4.145.0。行と桁を持たない文言を「読めない」理由として出さない） |
 | 2 | `diagramKind` で種類を決める（`signal` / `assign` / `reg` の配列があり、空でない。`signal` は入れ子のグループの中まで見て、信号が 1 つも無ければ空とみなす）。**`signal` → `assign` → `reg` の順に、真の値を持つ最初のキーで決め、そのキーが空でない配列でなければ空とみなす**（4.145.0。WaveDrom の `renderAny` と同じ順——別のキーで見積もり、WaveDrom が別のキーで描く食い違いを作らない。`{ signal: "x", reg: [...] }` は描かない） | `S.waveKind` |
 | 3 | `exceedsLimits` で大きさを見積もる（数を値へ書き戻す） | `S.waveTooLarge`。例外（深すぎる入れ子など）なら `S.waveFailed` |
-| 4 | `config.skin` を決める（形は原文、明暗はテーマ。MD-088）。波形なら、全角を含む信号の名前の幅を測って渡す（下記） | — |
+| 4 | `config.skin` を決める（形は原文、明暗はテーマ。MD-088。**図の見た目の設定が `mono` なら、形は `waveskin.js` の `monoShape(原文の形)` で決める**——`default` と知らない名前は `lowkey`、`lowkey` はそのまま、幅の形（`narrow` / `narrower` / `narrowerer`）は幅を保ったまま色だけを灰色に置き換える。MD-092。4.169.0）。波形なら、全角を含む信号の名前の幅を測って渡す（下記） | — |
 | 5 | `wavedrom.renderAny(0, value, skins, false, false)` で図の木を作り、**`exceedsDrawn` でできた図の大きさを確かめ**（4.137.0）、`recolor` で色を直し、`wavedrom.onml.stringify` で SVG の文字列にする | 上限を超えたら `S.waveTooLarge`、例外なら `S.waveFailed`。**できた図の幅か高さが 0 以下（負の `vspace` など）でも `S.waveFailed`**（4.145.0。大きさの無い画像を「描けた」としない） |
 
 - **`WaveDrom.ProcessAll`・`eva`・`RenderWaveForm`・`EditorRefresh` を呼ばない**（MD-089）。`eva` は原文を `new Function` で実行し、ほかの 3 つはそれを呼ぶか、本文の DOM を直接書き換える。**使うのは `renderAny` と `onml.stringify` の 2 つだけとし、呼び出しを `wave.js` の 1 か所に閉じ込める。**
@@ -1157,6 +1202,81 @@ export function recolor(tree, theme, canvas)               // できた図の木
 - **描画は逐次で、待ち時間を持たない**（1 枚 3〜24 ミリ秒。試作の実測）。描いている間に原文の器へ印を付ける工夫（IMP-233 の `data-pending`）は要らない。描画の世代（IMP-230）と `onDiagramSettled` / `onAllDiagramsSettled` の知らせ方は Mermaid と同じにする。
 - **テーマの切り替え**（IMP-243）では、描けた図を描き直す（高さの固定も Mermaid と同じ。DSP-370）。描けなかった図は描き直さない。**編集欄を開いているブロック（`.is-code-editing`）は飛ばす**（IMP-264。Mermaid・PlantUML と同じ）。
 - **JSON5 と WaveDrom はグローバル（`window.JSON5` / `window.wavedrom` / `window.WaveSkin`）に置かれる。** 固定の `id` を探さないこと（BR-043 の `domids`）は、3.11.1 の配布物のソースで確かめた。
+
+### IMP-235: Mermaid の見た目の設定 **MUST**
+
+FR-073 / MD-092 / DSP-275 を実装する（4.169.0）。配置は `js/mermaidstyle.js`（IMP-231 の設定の組み立ても、ここへ移す）。**DOM も `state` も読まない純粋な関数だけとする**（描画スモークが直接読む。BR-054）。
+
+```js
+// js/mermaidstyle.js — import してよいのは diagramcolors.js だけ（IMP-200）
+export function mermaidConfig({ dark, style, color, isChart })  // mermaid.initialize に渡す設定
+// style: 'default' | 'mono' | 'classic' | 'github'。color: '' か DSP-275 の名前（style が 'default' のときだけ使う）
+// isChart: 色で項目を見分けるグラフか（下の CHART_TYPES）
+export function effectiveStyle(setting, gitHubView, own)   // { style, color }。GitHub view の間は 'github'、
+                                                           // 図が自分で見た目を指定していれば 'default' の色なし（'github' を除く。MD-092）
+export function hasOwnStyle(source, parsed)                // 図が自分で見た目を指定しているか（下記）
+export const CHART_TYPES                                   // 色分けの並びを渡さない図の種類
+```
+
+| `style` | 渡す設定（共通の 4 つ（IMP-231）に足すもの） |
+| --- | --- |
+| `default`、色なし | `theme: dark ? 'dark' : 'default'` だけ（4.168.0 のまま） |
+| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 4 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）と、**`isChart` が偽のときだけ `borderColorArray` / `bkgColorArray`（同じ色を 12 個ずつ）** |
+| `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**Dark のグラフには、DSP-275 の灰色の並びを渡す** |
+| `classic` | `theme: dark ? 'classic-dark' : 'classic'` だけ |
+| `github` | IMP-231 の `GitHub view` の設定そのまま（`GITHUB_DIAGRAM` と `GITHUB_LIGHT` / `GITHUB_DARK`）。**ラベルの絞り込み（`ghlabels.js`）・線のラベルの枠・器の最低の高さ（`github.css` の規則）も同じにする**——器に `is-github` のクラスを付け、CSS は `#app[data-view="github"]` の代わりにこのクラスで当てる |
+
+- **`classText` と 2 つの並びを省かない**（実現性検討の試作で確かめた）。並びが無いとシーケンス図・クラス図・ER 図に図の種類ごとの色分けが残り、`classText` が無いと `Midnight` の Light でクラス図の文字が箱の地と同じ色になって読めない。
+- **グラフ（`CHART_TYPES`）に並びを渡さない。** 渡すと円グラフの項目がすべて同じ色になる。種類の名前は `mermaid.parse(source)` が返す `diagramType` で見る。`CHART_TYPES` は `pie`・`xychart`・`sankey`・`quadrantChart`・`journey`・`timeline`・`mindmap`・`gitGraph`・`gantt` と、それらの別名とする。**知らない種類は箱の図として扱う**（資産の更新で種類が増えたら、描画スモークの図と DSP-275 を見直す）。
+- **図が自分で指定した見た目の見分け**（`hasOwnStyle`。MD-092）: `mermaid.parse` の結果に設定（`config`）が入っていればそれを、無ければ原文の先頭の `---` の中の `config:` と `%%{init: …}%%` を見て、`theme`・`themeVariables`・`themeCSS`・`look` のどれかがあれば真とする。**どちらを使えるかは実装の初めに同梱の版で確かめ、使うほうを 1 つに決める**（Claude の案）。`mermaid.parse` が失敗した図（構文エラー）は偽とし、そのまま `render` に進めて、今までどおり理由を出す（FR-023）。
+- **`parse` を呼ぶのは、色を選んでいるときと `mono` のときだけとする。** 色なしの `default` と `classic` は、図が自分で書いた指定が元から勝つ（`themeVariables` を渡さない）ため、見分けなくてよい。今までの表示の速さを変えない。
+- **図ごとに設定が変わりうる**（グラフか・自分で指定しているか）ため、`renderOnce`（IMP-231）は**図 1 枚ごとに `initialize` と `render` を組で呼ぶ**。順番待ちは今までどおり `lazy.js` の 1 本とする。
+- PNG 保存の描き直し（IMP-255）と拡大画面は、同じ設定を使う。**`Colors` で選ぶのは `dark` だけである**（FR-123）。
+
+### IMP-236: PlantUML の見た目と `!theme` **MUST**
+
+FR-073 / FR-024 / MD-083 / MD-092 / DSP-275 を実装する（4.169.0）。配置は `js/pumlstyle.js`（純粋な関数だけ）と、呼び出し側の `js/puml.js`（IMP-233）。
+
+```js
+// js/pumlstyle.js — import してよいのは diagramcolors.js だけ（IMP-200）
+export function planPlantUML(lines, { dark, style, color }) // { lines, dark, inserted, lightGround }
+export function isErrorDiagram(svgText)                      // 処理系が返した図がエラー図か
+export function usesTheme(lines)                             // 行の頭に !theme（from を伴わないもの）があるか
+```
+
+**渡す行の組み立て**（`planPlantUML`）
+
+| `style` | 差し込む行（`@start…` の行のすぐ後ろ） | `dark` | `lightGround` |
+| --- | --- | --- | --- |
+| `default`、色なし | 無し | テーマのまま | 偽 |
+| `default`、色あり / `mono` | 下の 11 行 | テーマのまま | 偽 |
+| `classic` | `skin rose` | **偽**（Dark でも明るい色で描く。MD-092） | **テーマが Dark なら真** |
+
+```
+<style>
+root {
+LineColor <線>
+FontColor <箱の外の文字>
+}
+element {
+BackgroundColor <箱の地>
+LineColor <箱の枠>
+FontColor <箱の中の文字>
+}
+</style>
+```
+
+- 色の値は DSP-275 の表から取る。`@start…` の行が無ければ（Go 側の切り分け（IMP-126）では起きない）何も差し込まない。
+- **`lightGround` が真の図の器（`.plantuml-rendered`）には `is-light-ground` のクラスを付け、CSS で白い地を敷く**（DSP-272）。**SVG そのものは変えない**（PNG の `Transparent` に地を残さない）。拡大画面（IMP-253）は中身の器へ、PNG 保存（IMP-255）は地の色へ、同じ印を引き継ぐ。
+- **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
+- **差し込んだ行を、`ownSource`・コピー・編集欄・行番号のどこにも見せない**（渡す写しだけを変える）。
+
+**`!theme`**（MD-083, MD-085）
+
+- `usesTheme` が真の図を描く前に、`drawing.js` の `loadScript("vendor/plantuml/themes.js")` を待つ。ファイルは `globalThis.PLANTUML_THEMES` に定義を置き、処理系が描くときに引く。
+- **読み込めなければ、その図は描かずに `S.pumlFailed` の理由を出す**（原文は残す）。描くと、`!theme` が黙って無視された図になるためである（`v1.0.0` からの症状）。`!theme` の無い図はそのまま描く。
+- **`plantuml.js` を読んだ後に `themes.js` を読んでも効くことを、実装の初めに確かめる**（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる）。効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
+- **`!theme` の判定は、Go 側の取り込み指令の検査（IMP-119）とは別に行う**。`from` を伴うものは Go 側が拒んでおり、ここへは来ない。
 
 ## 12.5 操作（IMP-240 系）
 
@@ -1235,6 +1355,7 @@ export function syncHits(root)   // 図・数式を描き終えたときに件�
   - **探し直す前に、そのブロックに残る古い `<mark>` を解く**（4.93.0）。隠した中身の中のものと、確定で退避して失敗で戻した中身の中のもの（件数からは落ちているが要素は残っている）である。解かずに探すと `<mark>` の中を二重に包む。
 - **`hidden` 属性を持つ要素の中は走査から外す**（4.116.0）。**隠した Front Matter の表と原文**（IMP-268。見せ方が非表示なら器ごと、表なら原文、原文なら表を `hidden` にする）を数えると、見えていない文字が件数に入る（FR-080 の「非表示の間は対象にしない」）。**見えている Front Matter の表と原文は、ほかの本文と同じく探す**（FR-029, FR-080。利用者の判断）。上のコードブロックの編集欄で隠した元の中身も、この規則に含まれる。**行番号の列（`#linenumbers`）は `#markdown` の外にあり、走査に入らない**（FR-028）。
 - **検索の状態のリセット（FR-080）は、検索バーを閉じることである**（`closeSearch()`。DSP-361。4.115.0 で要求を実物に合わせた）。リセットの契機は、文書の切り替え・同じ文書の再描画（IMP-220 の手順 0）・表の並べ替え（IMP-229）・**Front Matter の見せ方の切り替え**（IMP-268。本文の文字が増減する。4.116.0）・**`GitHub view` の切り替え**（IMP-269。Markdown の文書のときだけ。PlantUML の原文などの文字が増減する。4.131.0）である。**行番号の切り替えではリセットしない**（本文の文字は変わらない。FR-028 の「検索の状態を保つ」）。
+- **検索を開く・閉じる・語を変える・件数を合わせる（`syncHits`）と本文の文字のノードが分かれるので、終えたら `comments.js` の `requestComments()` を呼び、コメントのハイライトの範囲を取り直す**（IMP-280, IMP-281。4.169.0）。コメントペイン・吹き出しは `#markdown` の外にあり、走査に入らない（FR-080）。
 - 大文字小文字を区別しない比較には `toLowerCase()` を用いる。正規表現でユーザ入力を直接使わない（メタ文字の混入を避けるため）。
 - 200 件を超えるヒットがある場合もハイライトは全件に付ける。件数表示は実数を出す。
 - **`syncHits(root)` は、図か数式を 1 つ描き終えたときに呼ぶ**（IMP-230, IMP-232。4.69.0。[BUG-017](../bugs/2026-09-18-bug-017-search-hits-before-rendering.md)）。検索を開いていなければ何もしない。
@@ -1321,6 +1442,7 @@ export function toggleTheme()      // 切り替えて反映し、保存する
 - **WaveDrom（IMP-234。4.131.0）も再描画が必要。** **`GitHub view` の間、隠している PlantUML と WaveDrom の図は描き直さず**、`GitHub view` を切った時点で今のテーマと違えば描き直す（IMP-269）。
 - Mermaid（IMP-231）・PlantUML（IMP-233）・WaveDrom（IMP-234。4.131.0）は再描画が必要。**どれも待たない。** 図の描画で画面全体の切り替えを遅らせない。PlantUML は Graphviz を要する図で 1 枚 1 秒近くかかる（NFR-011）。
 - **テーマを切り替えたら、保存の途中でなければ図の保存の枚を閉じる**（IMP-254 の `closePngPanel(false)`。UI-058。4.116.0）——枚の `Colors` の初めの値は表示中のテーマであり、図も描き直される。**保存の途中なら閉じない**（作り始めた画像のまま。FR-123）。**図の描き直し（`redrawDiagrams`）が終わったら、行番号の置き直しを頼む**（IMP-267 の `requestLineNumbers()`。描き直しの間は高さを固定している（DSP-370）ため、大きさの変化で気づけないことがある。FR-028）。
+- **図の見た目の設定（FR-073。4.169.0）は、テーマの切り替えで変えない。** 描き直す図は、IMP-235 と IMP-236 が今のテーマの値で設定を作り直す。**図の見た目の枚は閉じず**（UI-028）、色の見本だけが CSS で入れ替わる。コメントのハイライトと●も CSS だけで替わる。
 - **起動時の適用と切り替えを別の関数に分ける。** `applyTheme` は反映のみを行う。起動時にここが保存すると、利用者が選んでいないテーマが記録され、OS 設定への追従（FR-071）が失われる。
 - `toggleTheme` は `state.themeExplicit` を立ててから `saveConfig`（IMP-210）を呼ぶ。**この印が立つまで設定にテーマを書かない**（空文字を送り、Go 側は保存値を変えない。IMP-303。4.97.0）。
 - **属性を書き換える前後だけトランジションを止める。** ツールバーのボタンは背景色を 80ms でフェードさせるため（DSP-050）、そのままではテーマ切り替え時に ON のトグルの背景だけが遅れて追いつく。DSP-011 の「即時に完了させる」を満たすため、`#app` に一時的なクラスを付けて `transition: none` を効かせ、レイアウトを 1 度確定させてから外す。
@@ -1413,6 +1535,18 @@ export function initShortcuts(handlers)  // id をキーとする処理の表
 
 - 2 つとも入力欄の中でも働く（`PASS_THROUGH_IN_INPUT` に入れない）。**`gitHubView` は、編集欄が開いている間は拒む**（上の「拒む」の一覧に足す。`refuseIfEditing()`。FR-140）。`treeUp` は拒まない。**拡大画面・ダイアログ・右クリックメニュー・文字色の一覧の表示中は、どちらも働かせない**（UI-090, UI-035）。
 - **`frontMatter`（`Ctrl+Shift+F`）は、`state.gitHubView` が真の間は何もしない**（既定の動作は止める。FR-029。4.131.0）。
+
+**4.169.0 で足す割り当て**（UI-090）
+
+| id | キー | 処理 | 返り値 |
+| --- | --- | --- | --- |
+| `comments` | `Ctrl+Shift+K` | IMP-280 の `toggleComments()`。**ツールバーのボタンと同じ入口を通す** | なし（Markdown の文書を表示していないときは何もせず、既定の動作だけを止める） |
+
+- 入力欄の中でも働く（`PASS_THROUGH_IN_INPUT` に入れない）。**コメントの入力欄が開いている間は拒む**（`refuseIfEditing()`。FR-140）。セルとコードブロックの編集欄が開いている間は拒まない（保ったまま出し入れする）。
+- **`undo` / `redo` は、編集モードでなくても、コメントペインを出している間は `undoEdit()` / `redoEdit()` へ回す**（FR-144。判断は IMP-263）。
+- **入力欄の判定に `textarea.comment-input` を足す**（IMP-280。`Ctrl+Z` などを入力欄の中の取り消しとして実行する）。
+- **`Esc` の振り分け**: コメントの入力欄は (4) の編集欄（`cancelEditBox()`）、図の見た目の枚（`closeDiagramStyle(true)`）とコメントの吹き出し（`closeCommentBubble(true)`。読むだけのもの）は (5) に入れる（UI-090）。
+- ツールチップのキー表記は `comments` を `Ctrl+Shift+K` とする。**`Diagram style` は割り当てを持たない。**
 
 - **`lineNumbers` と `frontMatter` の 2 つは入力欄（検索バーの入力欄・セルとコードブロックの編集欄）の中でも働く**（UI-090。テキスト編集に関わるキーではない）。`PASS_THROUGH_IN_INPUT` に入れない。実現性検討の試作で、実機の Linux（WebKitGTK）では入力欄の中からも届き、既定の動作を止められた（W1 は実装の後の手動テストで見る）。**`Ctrl+F`（`search`）とは別の組み合わせである**（`Shift` の有無は修飾子で区別する。表を引く形は上の規則）。
 - **編集欄が開いていても拒まない**（FR-140 の表の「保ったまま」）。拡大画面・ダイアログ・右クリックメニューの表示中は、ほかの割り当てと同じく働かせない（UI-090）。
@@ -1618,10 +1752,11 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 
 | # | 判定（`event.target.closest(...)`） | 場所 | 項目 |
 | --- | --- | --- | --- |
-| 1 | `input.search-input, input.cell-editor, textarea.code-editor` | 入力欄（コードブロックの編集欄は 4.75.0） | `Cut` / `Copy` / `Paste` / `Select all` |
+| 1 | `input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input` | 入力欄（コードブロックの編集欄は 4.75.0、コメントの入力欄は 4.169.0） | `Cut` / `Copy` / `Paste` / `Select all` |
 | 2 | `.about-licenses` | ライセンス欄 | `Copy` / `Select all` |
-| 3 | `#searchbar, #viewer button, #treefilter, #treesort, #pngpanel` | 検索バーの入力欄以外の部分、本文中のボタン（コピー・図と画像（PNG 保存を含む）・並べ替え・編集・編集欄の `Save` / `Cancel`）、フィルターの枚、**並べ替えの枚と図の保存の枚**（4.116.0。保存の枚は本文から開くと `#viewer` の中に置く（IMP-254）ため、ここで除かないと 4 の本文ペインのメニューが出る） | 出さない |
-| 4 | `#viewer` | 本文ペイン | （リンクの上なら `Copy link address` / 区切り）/ **編集モードなら修飾の項目（`Strikethrough` / `Text color ▸`。使えなければ淡色）/ 区切り** / `Copy` / `Select all`（区切りは UI-085, DSP-141。4.76.0） |
+| 2a | `.comment-dot`（4.169.0） | コメントペインの●（**3 の `#viewer button` より先に見る**） | コメントが 1 つなら `Edit` / `Delete`。**2 つ以上なら、メニューを出さずに `deps.openCommentBubble(dot)` を呼ぶ**（FR-160, UI-059。IMP-280） |
+| 3 | `#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle, #commentbubble, #commentpane`（後の 3 つは 4.169.0） | 検索バーの入力欄以外の部分、本文中のボタン（コピー・図と画像（PNG 保存を含む）・並べ替え・編集・編集欄の `Save` / `Cancel`）、フィルターの枚、**並べ替えの枚と図の保存の枚**（4.116.0。保存の枚は本文から開くと `#viewer` の中に置く（IMP-254）ため、ここで除かないと 4 の本文ペインのメニューが出る） | 出さない |
+| 4 | `#viewer` | 本文ペイン | （リンクの上なら `Copy link address` / 区切り）/ **編集モードなら修飾の項目（`Strikethrough` / `Text color ▸`。使えなければ淡色）/ 区切り** / **コメントペインを出していれば `Add comment` / 区切り**（4.169.0） / `Copy` / `Select all`（区切りは UI-085, DSP-141。4.76.0） |
 | 5 | `#tree .tree-item, #tree-root-name` | ファイルツリーの項目とツリールートの名前の行（4.75.0。FR-036） | IMP-270 の項目（ファイル・ディレクトリ・ツリールートの名前の行で違う） |
 | — | 上のいずれでもない、または拡大画面の中 | — | 出さない |
 
@@ -1638,6 +1773,8 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 | `Paste` | **クリップボードにテキストがあるとき**（FR-063）。判定は下記の「`Paste` の可否」 |
 | `Select all` | 常に選べる |
 | `Strikethrough` / `Text color`（4.75.0） | **行ごと出すかどうか**は、編集モード（`state.editMode`）であること（FR-063。図のファイルでも出す）。**使えるか**は IMP-265 の `canFormat()`（修飾の目印付きの描画で、選択が空でなく、修飾できる 1 つのブロックに収まり、入力欄の外）。印（全体が取り消し線・全体が同じ色）は IMP-265 の `selectionState()`。**`Text color` だけは `canColor()` で決める**（`GitHub view` の間は淡色。FR-147。4.131.0） |
+| `Add comment`（4.169.0） | **行ごと出すかどうか**は、コメントペインを出していること（IMP-280 の `isCommentPaneShown()`）。**使えるか**は `canAddComment(range)`（選択が空でなく、控えられる文字があり、コメントを書ける文書。FR-161） |
+| `Edit` / `Delete`（●の上。4.169.0） | コメントを書ける文書であること（FR-161 の表）。実行は IMP-280 |
 | `Copy link address` | 行ごと出すかどうかの判定。`closest('a')` があり、下の「リンク先の求め方」で文字列が求まるとき。**鍵の合う `data-link` も `href` も持たない `<a>`（`<a name>` など）はリンクではないため出さない** |
 
 **`Paste` の可否**（FR-063）
@@ -1735,8 +1872,9 @@ export function leaveDocument()   // 文書の切り替えと状態画面への�
   - 拡大画面を閉じる（`onDocumentSwitched`。IMP-253）。
   - **図の保存の枚を閉じ、保存の途中なら取りやめる**（`pngpanel.js` の `leavePngPanel()`。FR-123, UI-058。4.116.0）。**行番号の列を空にして隠す**（`linenumbers.js` の `clearLineNumbers()`。状態画面と文書未表示には番号を出さない。FR-028。4.116.0）。
   - 並べ替えの状態を空にする（`tablesort.js` の `clearSort`。IMP-229）。原寸表示の状態を空にする（IMP-228）。修飾の控え（当て直す選択と `Range`）を捨てる（`format.js` の `clearFormatState`。IMP-265, DSP-352。4.76.0）。
+  - **コメントの吹き出しを閉じ、●とハイライトを消し、ペインを隠して、`state.comments` を空にする**（`comments.js` の `clearComments()`。`#btn-comments` を淡色にする。FR-160。4.169.0）。**図の見た目の枚は閉じない**（UI-028）。
   - `state.editable` と `state.editMode` を偽にして画面へ写す（IMP-260 の `leaveEditMode()`。`state.editSeq` は変えない）。
-- **`leaveDocument()` を `viewer.js` にも `overlay.js` にも置かない。** `viewer.js` は `overlay.js` を import しており（`hideStateScreen` ほか）、`overlay.js` から `viewer.js` の関数を呼ぶと循環参照になる（IMP-201）。**`docswitch.js` が import するモジュール（`editmode.js` / `contextmenu.js` / `search.js` / `expand.js` / `tablesort.js` / `media.js` / `format.js` / `pngpanel.js` / `linenumbers.js`。後の 2 つは 4.116.0）は、`viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない。**
+- **`leaveDocument()` を `viewer.js` にも `overlay.js` にも置かない。** `viewer.js` は `overlay.js` を import しており（`hideStateScreen` ほか）、`overlay.js` から `viewer.js` の関数を呼ぶと循環参照になる（IMP-201）。**`docswitch.js` が import するモジュール（`editmode.js` / `contextmenu.js` / `search.js` / `expand.js` / `tablesort.js` / `media.js` / `format.js` / `pngpanel.js` / `linenumbers.js` / `comments.js`。`pngpanel.js` と `linenumbers.js` は 4.116.0、`comments.js` は 4.169.0）は、`viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない。**
 - **v1.0.0 の `main.js` の `leaveDocument`（文書を離れる直前にスクロール位置を記録する。IMP-311）は `recordScroll` と呼び分ける**（`navigate.js` に置く）。同じ名前の関数が 2 つあると、呼ぶべきほうを取り違える。
 - **状態画面を出すのは `navigate.js` の `enterStateScreen` だけとする**（`OpenResultDTO` / `LinkResultDTO` / イベントの `ErrorDTO` と、起動時。起動時は `main.js` がこれを呼ぶ）。順序は、`leaveDocument()` → `state.doc = null` と `state.target` の設定 → `showStateScreen(kind, params)` → `updateStatus()` とする。
 - **状態画面の間も、ステータス領域の左に対象のファイルのパスを出す**（FR-016, UI-060, DSP-302）。`state.target` に `ErrorDTO` の `path` / `displayPath` / `outsideTree` / `targetKind`（IMP-307。`targetKind` は 4.76.0）を入れ、`status.js` の `updateStatus()` は **`state.doc ?? state.target`** のパスを出す（ツリー外なら絶対パスと `(outside tree)`。DSP-150）。**右の文字コード・行数は出さない**（描画していない）。`welcome` では `state.target` を `null` にする。**ツリーの強調（`filetree.js` の選択状態と、対象までの経路を開く処理。DSP-330）も同じく `state.doc ?? state.target` から決める**（DSP-302 の「対象ファイル」。ツリー外なら強調しない）。**v1.0.0 の `updateStatus()` とツリーの `markSelected` は `state.doc` しか見ておらず、状態画面の間も前の文書のパスと強調が残っていた**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。
@@ -1760,7 +1898,7 @@ export function isAboutOpen()
 
 - `#overlay` に描画する。**独立したウィンドウを開かない**（AR-060, UI-100）。
 - **`main.js` は `api.getAbout()` の応答を受け取って `showAbout` を呼ぶ直前に、拡大画面が開いていれば（`isExpandOpen()`）出さない。** 応答を待つ間に拡大画面を開けるためである。両者は同じ層（DSP-015 の 60）にあり、DOM では `#expand-view` が `#overlay` より後ろにあるため、後から出したダイアログが拡大画面の下に隠れる。
-- **開く入口で `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel'])` を呼ぶ**（UI-033, UI-034, UI-058。IMP-254。4.116.0）。保存の途中の保存の枚も閉じる（保存は続ける）。
+- **開く入口で `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ**（UI-033, UI-034, UI-058。IMP-254。4.116.0）。保存の途中の保存の枚も閉じる（保存は続ける）。
 - **Go を呼ぶのは `main.js` の役目とし、`overlay.js` は受け取った `AboutDTO` を描くだけにする**（IMP-201）。リンクの処理も `onLink` として受け取り、本文中のリンクとまったく同じ経路（IMP-312）へ渡す。**ダイアログの中身は `about.js` の `buildAboutDialog(about, handlers)` が組み立てる**（IMP-011。IMP-252 の `editors.js` と同じ形）。API はこの 4 つだけとし、`overlay.js` に置く。
 - 表示中は背後をフォーカストラップし、`Tab` / `Shift+Tab`（IMP-244 の `isTabKey` で判定する。4.130.0）がダイアログ外へ出ないようにする。端に来たときだけ折り返し、途中では既定の移動に任せる。**ただし右クリックメニュー（`#contextmenu`。IMP-249）へのフォーカスは外に出たとみなさない。**
 - **キーボードのショートカットも止める**（UI-100 の「背後のメインウィンドウの操作を受け付けない」）。暗幕はマウスしか塞がない。**通すのは `Esc` と `Ctrl+A` と、アプリケーションの終了（`Ctrl+Q`。UI-090。4.132.0。利用者の判断）だけとする**（`Ctrl+A` はライセンス欄を選ぶ。IMP-244 の `selectAll` の表が、開いているダイアログから場所を決める。FR-062。4.130.0）。止めるときも既定の動作は抑止する（`false` を返さない。IMP-244）。そうしないと `Ctrl` + `+` が WebView 自身のページ拡大として処理される。
@@ -1789,7 +1927,7 @@ export function isEditorsOpen()
 - **Go を呼ぶのは `editorflow.js` の役目とし（4.93.0 で `main.js` から分けた。IMP-200）、`overlay.js` は受け取った `EditorListDTO` を描くだけにする**（IMP-201）。`Browse` と `Open` の処理、**`Open` 以外で閉じたときの処理（`onCloseEditors`。下の `api.closeEditor()`。4.93.0）**は `deps` として受け取る（`main.js` の `initOverlay` が配線する）。**`editorflow.js` は応答を受け取って `showEditors` を呼ぶ直前に `isExpandOpen()` を確かめ、真なら出さない**（IMP-251 と同じ理由）。
 - **見出しの下に、開くファイルの名前（`EditorListDTO.fileName`）を `textContent` で出す**（UI-103, DSP-172。4.75.0）。**ウィンドウを開いた時点で Go が控えた対象の名前**であり、開いている間に文書が切り替わっても書き換えない（FR-091）。
 - **ツールバー・`Ctrl+E` からは `api.listEditors()`、ファイルツリーの `Open in editor...` からは `api.listEditorsForTree(path)` で一覧を得る**（IMP-310, IMP-270）。どちらも同じ `showEditors` で描く。**Go を呼ぶのはどちらも `editorflow.js` である**（ツリーのメニューは `deps.openEditorsForTree(path, opener)` を呼ぶ。IMP-270。4.93.0）。`editors` が空なら出さない（ツリーに出していないもの（IMP-196）と、ツールバーから開いたときに対象が文字のファイルでないもの（IMP-310））。
-- **どの入口（ツールバー・`Ctrl+E`・ツリーの `Open in editor...`）でも、出す前に `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel'])` を呼ぶ**（UI-033, UI-034, UI-058。IMP-254。4.116.0。`editorflow.js` が呼ぶ）。保存の途中の保存の枚も閉じる（保存は続ける）。
+- **どの入口（ツールバー・`Ctrl+E`・ツリーの `Open in editor...`）でも、出す前に `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ**（UI-033, UI-034, UI-058。IMP-254。4.116.0。`editorflow.js` が呼ぶ）。保存の途中の保存の枚も閉じる（保存は続ける）。
 - **`Cancel`・右上の閉じるボタン（`[x]`）・`Esc`・暗幕のクリックで閉じたら、`api.closeEditor()` を呼ぶ**（Go 側の控えを捨てる。IMP-310）。`Open` で閉じた場合は呼ばない（`OpenInEditor` が捨てる）。
 - 一覧は `<input type="radio" name="editor">` のリストとする。`available` が偽の行は `disabled` とし、`(not installed)` を添える（UI-103）。**行を消さない。**
 - 描画順は `EditorListDTO.editors` の順そのままとする。**フロントエンドで並べ替えない**（IMP-309）。
@@ -1834,6 +1972,7 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 - **複製しない理由は 2 つある。** (1) Mermaid の SVG は `id` を持ち、中の `<style>` と矢印（`url(#…)`）がその `id` を参照する。複製すると `id` が 2 つになり、参照の解決先が定まらない。(2) 画像を複製すると、FR-120 の「再取得しない」を WebView のキャッシュの振る舞いに委ねることになる（NFR-061）。同じ URL の画像はページの中で使い回されることが多いが（[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)。`no-store` でも使い回す）、それを当てにしない（4.81.0 で理由を改めた。4.80.0 までは「`no-store` なので取り直しが起きうる」としていた——BUG-026 で覆った前提である。IMP-162）。
 - 代わりの要素の大きさは、移す前の `getBoundingClientRect()` の幅と高さを CSS カスタムプロパティ（`--placeholder-width` / `--placeholder-height`）で与える。**本文のレイアウトを動かさない**（FR-122 の「本文のスクロール位置を保つ」）。
 - **Mermaid の SVG のインラインの `max-width` は、移すときに控えて外し、戻すときに戻す**（IMP-228 と同じ扱い）。
+- **PlantUML の `Classic` を Dark で描いた図（本文の器に `is-light-ground` がある。IMP-236）では、`.expand-content` にも同じ印を付け、中身の地を白くする**（MD-092, DSP-272。4.169.0）。閉じるときに外す。
 
 **倍率と位置**
 
@@ -1902,7 +2041,7 @@ export function onRenderTookFocus()         // IMP-220 の手順 11 が、保存
 export function placePngPanel()             // 本文から開いた枚の位置を求め直す（行番号・Front Matter・倍率の切り替えの後に main.js が呼ぶ）
 
 // js/sheets.js — 自前の他のモジュールを import しない
-export function registerSheet(name, close)  // name: 'treefilter' | 'treesort' | 'pngpanel' | 'menu'。close(restoreFocus) は閉じたら true
+export function registerSheet(name, close)  // name: 'treefilter' | 'treesort' | 'pngpanel' | 'menu' | 'diagramstyle' | 'commentbubble'（後の 2 つは 4.169.0）。close(restoreFocus) は閉じたら true
 export function willOpen(name)              // name を開く直前に呼ぶ。同時に開かないものを close(false) で閉じる（下の表）
 export function closeSheets(names)          // 拡大画面・情報ウィンドウ・エディタ選択ウィンドウを開く入口から
 ```
@@ -1914,10 +2053,13 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 | ツリーのフィルターの枚（IMP-271） | 並べ替えの枚、図の保存の枚 |
 | ツリーの並べ替えの枚（IMP-272） | フィルターの枚、図の保存の枚 |
 | 図の保存の枚（本 ID） | フィルターの枚、並べ替えの枚、右クリックメニュー（ツリーのメニュー・ツールバーの文字色の一覧を含む） |
-| 右クリックメニュー・ツリーのメニュー・文字色の一覧（IMP-249） | 図の保存の枚 |
+| 右クリックメニュー・ツリーのメニュー・文字色の一覧（IMP-249） | 図の保存の枚、**図の見た目の枚、コメントの吹き出し（読むだけのもの）**（4.169.0） |
+| **図の見た目の枚**（IMP-256。4.169.0） | フィルターの枚、並べ替えの枚、図の保存の枚、右クリックメニュー、コメントの吹き出し |
+| **コメントの吹き出し**（読むだけのもの。IMP-280。4.169.0） | 上の 4 つの枚すべてと、右クリックメニュー |
 
-- **後から開いた方を残す**（UI-058）。**3 つの枚（フィルター・並べ替え・図の保存）のうち開いているのは多くて 1 つ**で、**図の保存の枚と右クリックメニューも同時に開かない**。**右クリックメニューとツリーの 2 つの枚は同時に開ける**（UI-033, UI-034。上の表。4.117.0 で書き方を直した）。**図の保存の枚は、保存の途中でも閉じる**（保存は続ける。下の「保存の途中に枚を閉じる」）。開く側が閉じる側を import すると循環する（IMP-200）ため、登録簿（`sheets.js`）を間に置き、各モジュールは初期化で自分の閉じる関数を登録する。
-- 拡大画面（IMP-253）・情報ウィンドウ（IMP-251）・エディタ選択ウィンドウ（IMP-252。ツリーの `Open in editor...` を含む）を開く入口は `closeSheets(['treefilter', 'treesort', 'pngpanel'])` を呼ぶ（UI-033, UI-034, UI-058, FR-122）。拡大画面から開いた保存の枚は、これらを開く時点では開いていない（拡大画面の表示中は背後を操作できない）。
+- **フィルターの枚・並べ替えの枚・図の保存の枚を開いたときも、図の見た目の枚とコメントの吹き出しを閉じる**（4.169.0）。**コメントの入力欄は排他に入れない**——入力を捨てないためで、開いている間の扱いは IMP-264 が決める。
+- **後から開いた方を残す**（UI-058）。**4 つの枚（フィルター・並べ替え・図の保存・図の見た目（4.169.0））とコメントの吹き出しのうち、開いているのは多くて 1 つ**で、**図の保存の枚と右クリックメニューも同時に開かない**。**右クリックメニューとツリーの 2 つの枚は同時に開ける**（UI-033, UI-034。上の表。4.117.0 で書き方を直した）。**図の保存の枚は、保存の途中でも閉じる**（保存は続ける。下の「保存の途中に枚を閉じる」）。開く側が閉じる側を import すると循環する（IMP-200）ため、登録簿（`sheets.js`）を間に置き、各モジュールは初期化で自分の閉じる関数を登録する。
+- 拡大画面（IMP-253）・情報ウィンドウ（IMP-251）・エディタ選択ウィンドウ（IMP-252。ツリーの `Open in editor...` を含む）を開く入口は `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ（UI-033, UI-034, UI-058, FR-122）。拡大画面から開いた保存の枚は、これらを開く時点では開いていない（拡大画面の表示中は背後を操作できない）。
 - **自動で閉じるときのフォーカス**: 閉じる枚の中にフォーカスがあれば、**隠す前に**移す——本文から開いた枚は `deps.focusViewer()` で本文ペインへ（続けて開くものが自分の中へ移す。IMP-271 と同じ）、拡大画面から開いた枚は `expand-png`（見えていれば）か拡大画面の操作バーの最初のボタンへ（`focusViewer` は拡大画面の表示中は何もしない。IMP-220）。UI-058 の「閉じさせた側へ移る」。
 
 **開く**
@@ -1939,7 +2081,7 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 
 | 契機 | 保存の途中でないとき | 保存の途中のとき |
 | --- | --- | --- |
-| 同じ文書の再描画（IMP-220 の手順 0a）、テーマの切り替え（IMP-243）、`GitHub view` の切り替え（IMP-269。4.131.0） | 閉じる | **閉じない**（呼び出し側が `isPngSaving()` を見る。UI-058） |
+| 同じ文書の再描画（IMP-220 の手順 0a）、テーマの切り替え（IMP-243）、`GitHub view` の切り替え（IMP-269。4.131.0）、図の見た目の変更（IMP-256。4.169.0） | 閉じる | **閉じない**（呼び出し側が `isPngSaving()` を見る。UI-058） |
 | ほかの枚・右クリックメニュー・文字色の一覧を開いた（`willOpen`）、拡大画面を開いた（本文から開いた枚。FR-122）・閉じた（拡大画面から開いた枚。IMP-253）、情報ウィンドウ・エディタ選択ウィンドウを開いた（`closeSheets`）、その図の編集欄を開いた（`onBlockEditing`。IMP-264） | 閉じる | **閉じる。保存は続ける**（下記） |
 | 文書の切り替えと状態画面への移行（`leavePngPanel`。IMP-250） | 閉じる | **保存を取りやめて閉じる**（FR-123, UI-058。状態画面は 4.116.0 で要求に書き足した。利用者の判断） |
 
@@ -1992,11 +2134,35 @@ export async function makePng(svg, options)  // options: { scale, colors: 'light
 - **PNG を作る canvas を GPU で描かせない**（手順 4 の `willReadFrequently: true`。4.126.0。利用者の判断）。W1（WebView2）の実機で、GPU の canvas は WebView2 の GPU のプロセスに画像の大きさの十数倍のメモリを取らせた——2,800 万画素の `1x` で MarkView 全体が 2.3 GB を超えた（CPU の canvas では 631 MB。6,209 万画素でも山は 1 GB 以下で、増えたのは画像の大きさほど）。WebKitGTK（CI のランナー）でも、既定の canvas は作るたびにメモリが増えて戻らなかった（CPU の canvas は作る間だけ増えて戻る）。かかる時間はどちらも変わらない。保存は 1 回描いて PNG にするだけで、GPU の得が無い。**DOM 検査のヘッドレスの Edge（`--disable-gpu`）はもともと CPU で描くため、外しても振る舞いでは気づけない**（90.6.5 の PNG の上限の行）。本文の表示とスクロールは今までどおり GPU を使う。
 - **WaveDrom の図**（FR-123。4.131.0）: 画面には `img` しか無いため、**色が表示中のテーマと同じでも、`renderWaveDromImage(source, colors, { transparent })`（IMP-234）で SVG の文字列を作り直す**（1 枚 3〜24 ミリ秒）。文字列の `width` / `height` を倍率に合わせて書き換え（`DOMParser` の `image/svg+xml` で読み、画面の DOM には入れない）、手順 3 から後は同じに進む。`Transparent` では、矢印の上の文字の下敷きも塗らない。
 - **Mermaid の図は、`GitHub view` の間は見えている見た目（GitHub に合わせた設定）で作る**（FR-072。4.131.0）。描き直すときも `mermaidConfig(colors, state.gitHubView)` を使う（IMP-231）。**影が図の端で切れないことを、実装の時点で確かめる**（切れるなら、書き出す SVG の `viewBox` に影の分の余白を足す）。
+- **図の見た目の設定（FR-073。4.169.0）は、表示中のものをそのまま使う**: 描き直すときも IMP-235 / IMP-236 / IMP-234 に同じ見た目を渡し、`dark` だけを選んだ色に合わせる。**PlantUML の `Classic`（`is-light-ground`）は、`Colors` が `Dark` でも `Fill` の地を Light の `--canvas-default` にする**（MD-092）。`Colors` を変えても図が同じになるので、描き直さない。
 - **画素数は、使う SVG（描き直したならその SVG）の本来の大きさから求める**。枚に出した画素数（表示中の図から求めた。IMP-254）とわずかに違いうるが、枚の表示は直さない（上限は Go が確かめ直す。IMP-185, IMP-197。Claude の案）。
 - 大きさの上限は、呼び出し側（IMP-254）が開くときと選ぶたびに確かめる。ここでは確かめ直さない。
 - **PNG に出ないもの**（FR-123）: 図が参照する外部の画像（4.167.0 までは Mermaid のラベルの中の数式も——12 は KaTeX の HTML で描き、CSS とフォントが SVG の外にあった。13 は図形で描くので出る。4.168.0）。画像として読んだ SVG は外のものを読まない。図そのものが地の矩形を描くもの（PlantUML の `skinparam backgroundColor` など）は、`Transparent` でもその色が残る（Claude の案）。いずれも利用者向け文書の「困ったとき」に書く（NFR-071）。
 - かかる時間: 普通の図は数十 ms、縦に約 4 万 px の図（PlantUML の 4 倍）でも W1 で 0.3 秒、実機の Linux で 1.8 秒（実現性検討の試作）。**描き直しは、PlantUML の大きな図では数秒メインスレッドを止める**（IMP-233。NFR-012 の例外）。
 - 作った文字列は保持しない（呼び出し側が Go へ渡したら捨てる）。
+
+### IMP-256: 図の見た目の枚 **MUST**
+
+FR-073 / UI-028 / UI-020 / UI-021 / DSP-175 を実装する（4.169.0）。配置は `js/diagramstyle.js`。**枚の作りはツリーの並べ替えの枚（IMP-272）と同じとし、違うのは中身と、描き直すことだけである。**
+
+```js
+// js/diagramstyle.js — import の制約は IMP-200
+export function initDiagramStyle(deps)            // { focusViewer, closePngPanel, isPngSaving }。枚を組み立て、registerSheet('diagramstyle', closeDiagramStyle)
+export function toggleDiagramStyle()              // #btn-diagramstyle
+export function isDiagramStyleOpen()
+export function isDiagramStyleFocused()           // IMP-220 の手順 11、IMP-244 の Esc の (5)、IMP-264 の canTakeFocus
+export function closeDiagramStyle(restoreFocus)   // 利用者が閉じたら true
+export function syncDiagramStyleButton()          // GitHub view の入・切でボタンの淡色を合わせる（IMP-269）
+```
+
+- **ボタン**: `#btn-diagramstyle`。`aria-expanded` は枚の開閉、`disabled` は `state.gitHubView`。ツールチップと `aria-label` は `S.tipDiagramStyle`（状態で変えない。UI-024）。
+- **枚の中身**（UI-028, DSP-175）: 見出しの行（`S.styleTitle` と閉じるボタン）と、種類ごとの組 3 つ。組は見出し（`S.styleMermaid` / `S.stylePlantUML` / `S.styleWaveDrom`）を名前に持つ `role="radiogroup"` に、見た目のラジオボタン（`name` は `style-mermaid` ほか）を並べる。Mermaid と PlantUML には、`Color` の行（別の `radiogroup`。値は空文字と 5 色。見た目は色の見本で、`input` は見えないが `Tab` と方向キーで選べる形。`aria-label` は色の名前）と、選んでいる色の名前（`S.styleNone` か色の名前）を置く。**見た目が `default` でなければ、`Color` の行の `input` を `disabled` にする。**
+- **選んだら**（`change`）: `state` の値を書き換え、`saveConfig()`（IMP-210）を呼び、描き直しを頼む。**描き直すのは、変えた種類の図だけとする**（`switchDiagramStyle(#markdown, [kind])`。IMP-230）。描き直しは `keepReadingPosition`（IMP-267）の中で行い、`Promise` を渡す（図の大きさが変わるため）。終わったら行番号とコメントの置き直しを頼む（`requestLineNumbers()` と、`main.js` が渡す `requestComments`）。
+  - **描き直さなくてよいとき**: `GitHub view` の間（ボタンが淡色で、ここへは来ない）、文書に鍵の合うその種類の図が無いとき（`switchDiagramStyle` が資産を読まずに戻る）。
+  - **続けて選ばれたら、後の呼び出しが前の描画の世代を止める**（IMP-230）。最後に選んだものになる。
+  - **図の保存の枚は閉じる**（保存の途中は閉じない。テーマの切り替えと同じ。IMP-254）。編集欄を開いている図は飛ばし、閉じたときに今の見た目で描く（IMP-264 の「テーマが変わっていれば描き直す」に、図の見た目の違いを足す）。
+- **開く前に `willOpen('diagramstyle')`。** 位置はボタンの下に左端をそろえ、ウィンドウの右端から 8px 以内に収める（`resize` で求め直す。**収まらない幅なら閉じる**。UI-028）。`Tab` は枚の中に閉じ込めない（モーダルではない）。
+- **利用者が閉じるのは `Esc`（IMP-244 の (5)）・閉じるボタン・`#btn-diagramstyle` だけとし、外のクリックでは閉じない**（UI-028）。文書の描画と切り替えでは閉じない。
 
 ## 12.7 編集モードと、行番号・Front Matter の切り替え（IMP-260 系）
 
@@ -2137,7 +2303,8 @@ export function undoEdit()   // 編集モードでなければ false
 export function redoEdit()
 ```
 
-- `state.editMode` が偽なら `false` を返す（IMP-244。既定の動作を止めない）。**真なら呼んで、応答を待たずに `true` を返す**（`toggleEditMode` と同じ理由）。
+- **`state.editMode` が偽でも、コメントペインを出している間（IMP-280 の `isCommentPaneShown()`）は呼ぶ**（FR-144。4.169.0）。コメントの操作だけを戻すことは Go 側が決める（IMP-109）。**戻り値に `comments` があれば（IMP-316）、`document:changed` は届かない**ので、`applyCommentResult(result)`（IMP-280）で一覧と●を合わせる。
+- `state.editMode` もコメントペインも無ければ `false` を返す（IMP-244。既定の動作を止めない）。**真なら呼んで、応答を待たずに `true` を返す**（`toggleEditMode` と同じ理由）。
 - `api.undoEdit()` / `api.redoEdit()` を呼ぶ。**見た目を先に変えない。** どこが変わるかをフロントエンドは知らない（`Patch` は Go 側にある。IMP-108）。表示は `document:changed` で届く。
 - `error` なら `notify` する。`changed` が偽（取り消すものが無い）なら何もしない（FR-144 の「通知しない」）。**`stale` なら何もしない**（通知しない。取り消しは鍵を持たないため、編集モードでなくなっていた・状態画面へ移っていた場合に当たる。FR-143）。
 - **入力欄にフォーカスがあるときは、ここへ来ない**（IMP-244 が、入力欄の中の取り消しとやり直しを `execCommand` で実行する。FR-144。4.130.0。4.129.0 までは WebView の既定の動作に任せていた）。
@@ -2148,8 +2315,8 @@ export function redoEdit()
 FR-140 / FR-142 / FR-145 / UI-053 / UI-055 / UI-090 / DSP-128 を実装する（4.75.0）。
 
 ```js
-// js/blockedit.js — 編集欄の共通の部品（セル・コードブロック）
-export function initBlockEdit(deps)   // { api, notify, focusViewer, isModalOpen, isSheetFocused, applyHeld(item) }（isSheetFocused はフィルターの枚・並べ替えの枚・図の保存の枚の中にフォーカスがあるか。4.116.0 で isTreeFilterFocused から広げた）
+// js/blockedit.js — 編集欄の共通の部品（セル・コードブロックと、コメントの入力欄（IMP-280。4.169.0））
+export function initBlockEdit(deps)   // { api, notify, focusViewer, isModalOpen, isSheetFocused, applyHeld(item) }（isSheetFocused はフィルターの枚・並べ替えの枚・図の保存の枚・図の見た目の枚（4.169.0）の中にフォーカスがあるか。4.116.0 で isTreeFilterFocused から広げた）
 export async function openBox(target, handlers) // api.setEditBoxOpen(true) を待ち、出してよければ開いたと登録して true（同時に 1 つだけ。下記）
                                       // handlers: { cancel(), focus(), root() }（取り消す・フォーカスを戻す・中にフォーカスがあるかを見る要素。4.93.0）
 export function closeBox()            // 閉じたと登録し、控えたものを当てる。api.setEditBoxOpen(false)
@@ -2179,9 +2346,11 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 | 〃 | 編集モードの終了（ボタン・`Ctrl+Shift+M`） | IMP-260 の `toggleEditMode` |
 | 〃 | 表の並べ替え | IMP-229 |
 | 〃 | `GitHub view` の切り替え（4.131.0。行の並びと図の中身が入れ替わるため） | IMP-269 |
+| 〃 | コメントを付ける・直す・消す（4.169.0） | IMP-280 |
+| 〃 | **コメントの入力欄が開いている間だけ**: 編集モードの開始（本文が描き直されるため）、コメントペインを隠す操作（4.169.0） | IMP-260 の `toggleEditMode`、IMP-280 の `toggleComments` |
 | 〃 | ドロップ | **Go 側**（`SetEditBoxOpen`。IMP-245, IMP-313）。拒んだ知らせ（`error` イベントの `edit-busy`）を受けて、ここと同じく警告を出す |
 | **保留する**（`holdIfEditing()`） | `document:changed`（外部の更新・自分の書き込みの直後）、`document:opened`（知らせが Go に届く前のドロップ）、状態画面の種別の `error`、`document:removed` | `main.js` の購読と `navigate.js` |
-| **保ったまま行う** | 同一文書内のアンカーへの移動・テーマ・検索・ツリーの展開とフィルター・ペインの開閉・倍率・拡大画面を開く・情報ウィンドウ・エディタ選択ウィンドウ・ツリーのメニュー（`Open` 以外）・**行番号と Front Matter の見せ方の切り替え・ツリーの並び順の変更・図の PNG 保存（編集欄を開いていない図）**（この 4 つは 4.116.0）・**ツリールートを 1 つ上へ移すこと（ボタンと `Alt+↑`。IMP-273。4.131.0）**（FR-140 の表） | （何もしない） |
+| **保ったまま行う** | 同一文書内のアンカーへの移動・テーマ・検索・ツリーの展開とフィルター・ペインの開閉・倍率・拡大画面を開く・情報ウィンドウ・エディタ選択ウィンドウ・ツリーのメニュー（`Open` 以外）・**行番号と Front Matter の見せ方の切り替え・ツリーの並び順の変更・図の PNG 保存（編集欄を開いていない図）**（この 4 つは 4.116.0）・**ツリールートを 1 つ上へ移すこと（ボタンと `Alt+↑`。IMP-273。4.131.0）**・**図の見た目の変更（編集欄を開いている図は飛ばす。IMP-256。4.169.0）・コメントペインの出し入れ（コメントの入力欄が開いていないとき。IMP-280。4.169.0）**（FR-140 の表） | （何もしない） |
 
 - **拒んだら、何もせずに `edit-busy` の警告を出し（IMP-315）、フォーカスを編集欄へ戻す。** **ただし情報ウィンドウ・エディタ選択ウィンドウ・拡大画面の表示中（`deps.isModalOpen()`）は、フォーカスを動かさない**（FR-140）——フォーカストラップを破らない。
 - **編集モードを始めたときの描き直し**（IMP-195）は、編集欄が開いている間には届かない（始めるのは編集モードでない間、編集欄を開くのは編集モードの間だけで、終了は拒む）。表に入れない（4.76.0）。
@@ -2194,6 +2363,8 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 - **確定してよいか**（`canSubmit()`）: 外部の更新・切り替え・状態画面を控えていれば `edit-held`、削除の印があれば `edit-removed` の警告を出し直して `false` を返す（FR-145, FR-140）。**編集欄は閉じず、Go へ送らない。** 送っても Go 側は鍵の照合か編集モードの確かめで `Stale` にする（IMP-195）——**安全は Go 側が保ち、ここは知らせ方を決める。** 自分の書き込みの直後の再描画だけを控えているときは確定してよい（鍵は引き継がれている。IMP-102）。
 - **`openBox(target, handlers)` は `Promise<boolean>` を返す**（4.76.0。順序は IMP-245）。`api.setEditBoxOpen(true)` を待ち、応答の後で `target`（セルかブロック）がまだ DOM にあれば（`isConnected`）、開いたと登録して `true` を返す。**待つ間に文書が描かれたかは `isConnected` だけで見る**（4.93.0）——本文の描画は手順 1 で `#markdown` の中身を差し替えるため、描かれれば `target` は必ず外れる（4.92.0 までは「描画の世代が同じ」も求めていたが、同じことを 2 度見るだけだった）。そうでなければ `api.setEditBoxOpen(false)` を呼んで `false` を返す。**呼び出し側（IMP-262 と下のコードブロック）は、`true` が返ってから編集欄を DOM に置く**——待つ間、編集欄は見えない。**待つ間は「開きかけ」とし、`refuseIfEditing()` は拒むが、`holdIfEditing()` は控えない**（届いた描画はそのまま当て、上の `isConnected` の確かめで検知する）。`closeBox` は `false` を呼ぶ（IMP-310）。**`setEditBoxOpen` は、前の呼び出しの応答を待ってから送る**——立て続けの `false` と `true` の到着順が入れ替わらないようにする（IMP-210 の `saveConfig` と同じ事情）。Go 側はドロップを拒むためにだけ使う（IMP-313）。
 - **開いている編集欄の入力を、MarkView が黙って捨てる場面を作らない**（FR-140）。閉じるのは、確定の成功・内容が変わらない確定・`Cancel`・フォーカスのある `Esc` だけである（アプリケーションの終了を除く）。
+- **コメントの入力欄も `openBox` で登録する**（IMP-280。4.169.0）。編集モードでない間も同じであり、`target` には付ける相手の行の要素を渡す。`handlers.root()` は吹き出しの入力欄を返す。**`deps.applyHeld` などの扱いは、セルやコードブロックの編集欄と変わらない。**
+- **編集欄を取り消したときの「いまのテーマでの描き直し」は、図の見た目の設定（IMP-235, IMP-236。4.169.0）が変わっていたときにも行う。**
 - **編集欄を開いた・閉じたら、行番号の置き直しを頼む**（`openBox` が開いたと登録した後と `closeBox` の後に、IMP-267 の `requestLineNumbers()`。FR-028。4.116.0）。開いている編集欄のブロックの番号は出さない（IMP-267 の「見えているか」）。
 
 **コードブロックと図の編集欄**（`codeedit.js`。FR-145）
@@ -2318,7 +2489,7 @@ export function rangeAt(block, start, end)    // 見える文字の符号位置 
 
 ### IMP-267: 行番号の列 **MUST**
 
-FR-028 / UI-056 / DSP-130 を実装する（4.116.0）。配置は `js/linenumbers.js`（見ていた位置を保つ `keepReadingPosition` だけは `js/readpos.js`。4.142.0）。番号のもとになる目印（`data-line="<鍵>:<行>"`）は Go が付ける（IMP-129）。**行を数えるのは Go であり、ここでは目印の位置に番号を置くだけ**とする（AR-031。フロントエンドは原文の行を数えない）。
+FR-028 / UI-056 / DSP-130 を実装する（4.116.0）。配置は `js/linenumbers.js`（見ていた位置を保つ `keepReadingPosition` だけは `js/readpos.js`。4.142.0）。番号のもとになる目印（`data-line="<鍵>:<行>"`）は Go が付ける（IMP-129）。**行を数えるのは Go であり、ここでは目印の位置に番号を置くだけ**とする（AR-031。フロントエンドは原文の行を数えない）。**4.169.0 で、目印を見張ることと、見えている行の位置を求めることを `js/linerows.js` に出し、コメントペイン（IMP-280）と共用する**（行番号の列を隠していても、コメントペインのために見張る）。下の規則は変えない。
 
 ```js
 // js/linenumbers.js — 自前のモジュールのうち state.js・refs.js・readpos.js・util.js だけを import する（IMP-200）
@@ -2329,6 +2500,13 @@ export function attachLineNumbers(root)      // IMP-220 の手順 10a。差し�
 export function clearLineNumbers()           // IMP-250 の leaveDocument。列を空にして隠す
 export function requestLineNumbers()         // 置き直しを頼む（次のフレームで 1 回にまとめる）
 export function remeasureLineColumn()        // 列を出していて、前に測った倍率と違えば、列の幅をその場で測り直す（IMP-242。4.132.0）
+
+// js/linerows.js（4.169.0）— 自前のモジュールのうち refs.js・util.js だけを import する
+export function watchLines(root, client)     // client: { name, onRows }。root の鍵の合う目印を集めて見張る。使う側（'numbers' / 'comments'）ごとに登録し、誰もいなければ見張らない
+export function unwatchLines(name)
+export function requestRows()                // 次のフレームで 1 回だけ位置を求め、登録した全員の onRows(rows) を呼ぶ
+                                             // rows: [{ line, top, height, element }]（見えている範囲だけ。座標は #viewer の内容）
+export function rowOfLine(line)              // 見えている範囲に関わらず、その行の目印の要素と位置を返す（無い・見えないなら null）
 
 // js/readpos.js（4.142.0）
 export function keepReadingPosition(change, options)  // options: { proportional }（表示倍率だけが真を渡す。下記。4.132.0）。change() の前後で、見ていた本文の位置を保つ（IMP-268, IMP-269 と、IMP-242 の倍率（4.132.0）も使う）。change が Promise を返せば、それが終わるまで保つ（4.131.0）
@@ -2444,18 +2622,18 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 **見た目の切り替え**
 
 - `#app` に `data-view="github"` を付け外しする（`data-theme` と同じ形）。**CSS の上書きは `github.css` にまとめ**（DSP-024）、`#app[data-view="github"] .markdown-body.is-markdown …` の形で、**Markdown の文書の本文だけに当てる**——`#markdown` に、文書の種類が Markdown のときだけ `is-markdown` のクラスを付ける（IMP-220 の手順 1a。画像ファイルの `is-image-file` と同じく、判断は `doc.kind` で行う）。Mermaid ファイルに要るのは図の設定（IMP-231）だけで、CSS は当てない。
-- **ボタンの状態**: `#btn-githubview` の `aria-pressed`、`#btn-frontmatter` の `disabled` と `aria-pressed`（入れている間は偽。ツールチップは `S.tipFrontMatterTable`）、文字色のボタン（`deps.updateFormatButtons()`）。
+- **ボタンの状態**: `#btn-diagramstyle` の `disabled`（IMP-256 の `syncDiagramStyleButton()`。4.169.0）、`#btn-githubview` の `aria-pressed`、`#btn-frontmatter` の `disabled` と `aria-pressed`（入れている間は偽。ツールチップは `S.tipFrontMatterTable`）、文字色のボタン（`deps.updateFormatButtons()`）。
 
 **切り替え**（`toggleGitHubView()`）
 
 | # | 処理 |
 | --- | --- |
 | 1 | 編集欄が開いていれば `deps.refuseIfEditing()` で拒んで戻る（FR-140） |
-| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`）にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
+| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときは図の見た目の枚も閉じる**（`deps.closeDiagramStyle(false)`。UI-028。4.169.0）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`、`#btn-diagramstyle`（4.169.0））にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——2 つの表示では図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
 | 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
-| 6 | 行番号の置き直しを頼む（`requestLineNumbers()`。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
+| 6 | 行番号とコメント（IMP-280。4.169.0）の置き直しを頼む（`requestLineNumbers()` / `requestComments()`。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
 | 7 | 図の描き直しを起動する（待たない）: **Markdown の文書と Mermaid ファイルのときだけ、`lazy.js` の `switchDiagramView` を 1 回だけ呼ぶ**（IMP-230。**PlantUML・WaveDrom・画像のファイルと状態画面では呼ばない**——見せ方が変わらず、呼ぶと描画の世代が進み、描いている途中の図を捨てて描き直す。4.149.0。P55 の独立したレビュー）。Mermaid の図は新しい設定で描き直し（Mermaid ファイルでも）、切ったときは、まだ描いていない PlantUML と WaveDrom の図を描く。**描き終えたら、行番号の置き直しをもう一度頼む**（テーマの切り替えと同じ。描き直しの間は高さを固定しているため、大きさの変化で気づけないことがある。IMP-243。4.132.0） |
 | 8 | `saveConfig()`（IMP-210） |
 
@@ -2531,7 +2709,7 @@ export function closeTreeFilter(restoreFocus) // Esc・閉じるボタン・ボ�
 
 - **枚の中身**: 見出しの行（`.treefilter-head`）に見出し `Show in tree`（`.treefilter-title`。`S.filterTitle`）と閉じるボタン（`button.treefilter-close`。`icon-close`。`aria-label` は `S.close`）、その下に 3 つの選択肢（`label.treefilter-option` に `input[type=checkbox]` と文言の `span`）。文言は `S.filterMarkdown(exts)` / `S.filterDiagrams(exts)` / `S.filterImages(exts)`（`exts` は `ExtensionsDTO` の並びを `/` でつないだもの）。**拡張子をこのモジュールにも `strings.js` にも書かない**（FR-037 の「2 か所に書かない」）。`Markdown` は `checked` と `disabled`（淡色だが文言は読める濃さ。DSP-115）。各選択肢の `label` に `data-tip`（`S.tipFilterMarkdown` など。英日併記。UI-024）を置く。
 - **位置**（UI-033, DSP-115）: 開くとき、`#btn-treefilter` の `getBoundingClientRect()` から求める。**枚の右端をボタンの右端にそろえ、ボタンの下に置く。** 左端がウィンドウの左端から 8px より左へ出るなら、左端を 8px に寄せる。**`window` の `resize` とファイルツリーペインの幅の変化（`ResizeObserver`）で位置を求め直す。**
-- **開閉**: `#btn-treefilter` で開閉する（`aria-expanded`。押された見た目は DSP-115 がこれで選ぶ）。**利用者が閉じるのは `Esc`（IMP-244 の (5)）・閉じるボタン・フィルターボタンだけとし、外のクリックでは閉じない**（UI-033）。**自動で閉じる**: ファイルツリーペインを隠したとき（IMP-240）、拡大画面・情報ウィンドウ・エディタ選択ウィンドウを開いたとき（それぞれを開く入口で `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel'])` を呼ぶ。IMP-254。4.116.0 で `closeTreeFilter(false)` から改めた）、**並べ替えの枚（IMP-272）と図の保存の枚（IMP-254）を開いたとき**（同時に開かない。`sheets.js` の `willOpen`。UI-033。4.116.0）。**開くときは `willOpen('treefilter')` を呼び、並べ替えの枚と保存の枚を閉じる**（後から開いた方を残す。初期化で `registerSheet('treefilter', closeTreeFilter)` を登録する）。検索バー・右クリックメニューとは同時に開ける。
+- **開閉**: `#btn-treefilter` で開閉する（`aria-expanded`。押された見た目は DSP-115 がこれで選ぶ）。**利用者が閉じるのは `Esc`（IMP-244 の (5)）・閉じるボタン・フィルターボタンだけとし、外のクリックでは閉じない**（UI-033）。**自動で閉じる**: ファイルツリーペインを隠したとき（IMP-240）、拡大画面・情報ウィンドウ・エディタ選択ウィンドウを開いたとき（それぞれを開く入口で `sheets.js` の `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ。IMP-254。4.116.0 で `closeTreeFilter(false)` から改めた）、**並べ替えの枚（IMP-272）と図の保存の枚（IMP-254）を開いたとき**（同時に開かない。`sheets.js` の `willOpen`。UI-033。4.116.0）。**開くときは `willOpen('treefilter')` を呼び、並べ替えの枚と保存の枚を閉じる**（後から開いた方を残す。初期化で `registerSheet('treefilter', closeTreeFilter)` を登録する）。検索バー・右クリックメニューとは同時に開ける。
 - **フォーカス**: 開いたら `Diagrams` のチェックボックスへ移し、利用者が閉じたら `#btn-treefilter` へ戻す（UI-033）。**自動で閉じたときは、枚の中にフォーカスがあれば本文ペインへ移す**（`deps.focusViewer()`。4.93.0）。ダイアログ・拡大画面を開く入口では枚を閉じてから開くため、移ったフォーカスはすぐ開いたものへ移り、結果は「開いたものへ移る」と同じになる。ファイルツリーペインを隠して閉じたときは、開いたものが無いため本文ペインに残る（4.76.0）。並べ替えの枚・図の保存の枚を開いて閉じたときも、移ったフォーカスはすぐ開いた枚の中へ移る（4.116.0。UI-033 の「閉じさせた側へ移る」）。`treefilter.js` は `viewer.js` を import しない（循環しうる。IMP-220 の `deps.focusViewer` と同じ渡し方）。**`Tab` は枚の中に閉じ込めない**（モーダルではない。FR-110）。
 - **切り替え**（FR-037）: チェックボックスの `change` で `state.treeShowDiagrams` / `state.treeShowImages` を書き換え、**`await saveConfig()`（IMP-210）の後で、ツリーを展開の状態・強調・スクロール位置を保って読み直す**（`filetree.js` の `reloadTreeKeepingState()`。FR-035 の 5 番目の契機）。ボタンのツールチップ（`S.tipFilter`）も書き換える（IMP-247）。
   - `reloadTreeKeepingState()` は、展開している `li` の `data-path` の集合と `.pane-body` の `scrollTop` を控えて `loadTreeRoot` で組み直し、控えたディレクトリを上から順に展開し直してから、スクロール位置を戻す。**隠した種類だけを含むディレクトリは一覧から無くなり、展開し直さない。** 強調は `state.doc ?? state.target` から付け直す（IMP-250）。**表示中のファイルの種類を隠したら、強調する行は無くなる**（FR-031, FR-052。ステータス領域のパスは変えない）。**読み直しには世代の番号を持たせ、`ReadDir` の応答が届いた時点で番号が今のものでなければ捨てる**（フィルターと並べ替え（IMP-272）を続けて切り替えたとき、古い応答で組み直さない。4.116.0）。**`loadTreeRoot`（ツリールートの読み込み）も同じ番号を進め、自分の応答も同じく確かめる**（読み込みの途中に並べ替え・フィルターを選ぶと読み直しの応答が先に届き、読み込みの古い応答で行を二重に足していた。v1.2.0-rc.1 のフィルターから。4.126.0。P43 の独立したレビュー）。**読み直しの途中で次の読み直しが始まったら、最初に控えた展開とスクロール位置を引き継ぐ**（途中のツリーは組み直しの最中で、展開し直す前のディレクトリが閉じて見える。4.126.0 で実装に合わせた）。
@@ -2607,7 +2785,113 @@ export function openPaths()                        // 開いている項目の d
 - **`disabled` にする前にボタンにフォーカスがあれば、`deps.focusTree()` でツリーの `tabindex="0"` の項目（IMP-248）へ移す**（UI-035）。
 - ツールチップは `S.tipTreeUp` にキー `Alt+↑` を足す（IMP-247）。
 
-## 12.9 UI 文言（IMP-290 系）
+## 12.9 コメント（IMP-280 系）
+
+### IMP-280: コメントペインと吹き出し **MUST**
+
+FR-160 / FR-161 / UI-059 / DSP-132 / DSP-133 を実装する（4.169.0）。配置は `js/comments.js`（状態と流れ）と `js/commentbubble.js`（組み立てと置き場所）。**コメントの読み取り・書く形・書き込みは Go が行う**（IMP-139, IMP-199）。ここは、一覧を描いた本文の上に置き、利用者の操作を Go へ渡すだけとする。
+
+```js
+// js/comments.js — import の制約は IMP-200
+export function initComments(deps)          // { api, notify, focusViewer, openMenu }。#btn-comments・ペイン・吹き出し・#commentbtn を配線する
+export function toggleComments()            // ボタンと Ctrl+Shift+K の共通の入口（IMP-244）
+export function prepareComments(doc)        // IMP-220 の手順 0c。一覧を写し、ペインを出すかを決める（本文を差し替える前）
+export function attachComments(root)        // IMP-220 の手順 10b。位置を求めて置く
+export function clearComments()             // IMP-250 の leaveDocument
+export function requestComments()           // 置き直しを頼む（次のフレームで 1 回にまとめる）
+export function isCommentPaneShown()        // 設定が真で、Markdown の文書を表示しているか（IMP-244, IMP-249, IMP-263）
+export function canAddComment(range)        // IMP-249 の Add comment と #commentbtn
+export function addCommentAt(range)         // 選んだ文字に付ける入力欄を開く
+export function openCommentBubble(dot)      // ●を押した・2 つ以上の●を右クリックした
+export function closeCommentBubble(restoreFocus)  // 読むだけの吹き出しを閉じる。閉じたら true
+export function editComment(index) / deleteComment(index)   // 吹き出しのボタンと●のメニュー
+export function applyCommentResult(result)  // Go の応答（CommentResultDTO / EditResultDTO.comments）を写して置き直す
+```
+
+**出す・出さない**
+
+- ペインを出すのは、`state.commentsVisible` が真で、`state.doc?.kind === 'markdown'` のときだけとする（FR-160）。`#viewer` に `has-comments` を付け、`#commentpane` の `hidden` を外す。**`prepareComments` で、本文を差し替える前に当てる**（幅の分だけ折り返しが変わり、スクロール位置の決め方に効く。行番号の列と同じ理由。IMP-220 の手順 0c）。
+- `toggleComments()`: Markdown の文書を表示していなければ何もしない。**コメントの入力欄が開いていれば `refuseIfEditing()` で拒む**（セルとコードブロックの編集欄なら拒まない。FR-140）。`state.commentsVisible` を反転し、`keepReadingPosition`（IMP-267）の中で切り替え、`saveConfig()` を呼ぶ。**●か吹き出しの中にフォーカスがあれば、隠す前に `deps.focusViewer()`**（UI-051）。
+- **ボタン**: `#btn-comments` の `disabled`（Markdown の文書を表示していない）・`aria-pressed`（出しているか）・**`data-has-comments`（隠していて、一覧が空でない。黄色い点は CSS。DSP-101）**。点を出している間だけ、`aria-label` を `S.tipCommentsMarked` にする（ツールチップは変えない。UI-021）。
+
+**●の置き方**
+
+1. `locateAll`（IMP-281）で、一覧の 1 つずつについて行・範囲・見つかったかを求める。**一覧か本文の文字が変わったときだけ求め直し、置き直し（スクロールや幅の変化）では使い回す。**
+2. 見えている行の位置（`linerows.js` の `onRows`）から、縦の位置を決める。文字を選んで付けたものは範囲の最初の行（`Range.getClientRects()` の先頭。見えている範囲のものだけ測る）、ほかは行の番号の位置。**`rowOfLine` が見えない（閉じた折りたたみ・隠した Front Matter・開いている編集欄）ものには置かない**（FR-160）。
+3. 上から順に見て、前の●と重なる（中心の差が●の高さより小さい）ものは、前の●にまとめる。`button.comment-dot`（`type="button"`。`data-count`・`aria-label` は `S.commentDot(数, 行)`）を使い回して置く。数は 2 つ以上のときだけ `textContent` で入れる。**まとめたもののどれかが見つかっていれば普通の●、すべて見つからなければ `is-lost`**（中が白い）とする。
+4. **フォーカスのある●は、見えている範囲を外れても残す**（消すとフォーカスが `body` へ落ちる）。
+
+- 置き直す契機は行番号と同じとする（IMP-267。`linerows.js` を共有する）。加えて、検索（IMP-241）・修飾の仮の見た目（IMP-265）・編集欄の開閉（IMP-264）の後に `requestComments()` を受ける。
+- **点線の丸**: `#commentpane` の `pointermove` で、その高さにいちばん近い行を `rows` から求めて 1 つだけ出す。コメントを書けない文書（`state.editable` が偽。FR-161 の表）では出さない。`pointerleave` で消す。
+- ペインの `click` は、●でなければその行への入力欄を開く（`event.button` が 0 のときだけ）。●の高さなら●を押したことにする（FR-161）。**ダブルクリックの 2 回目を数えない**（入力欄が開いていれば `refuseIfEditing()`）。
+
+**吹き出し**（`commentbubble.js`）
+
+- `#commentbubble` は 1 つだけとし、読む・書くのどちらにも使う。位置は●の左に、上端を●にそろえ、**`#viewer` の見えている範囲の下にはみ出すなら上へずらす**（座標は `#viewer` の内容。IMP-254 の保存の枚と同じ求め方）。
+- 読む吹き出しを開く前に `willOpen('commentbubble')`。外の `pointerdown` で閉じる（`event.button` が 0 のときだけ。L1 のサイドボタンで閉じない。[BUG-064](../bugs/2026-12-13-bug-064-side-button-closes-menu-webkitgtk.md)）。**本文の文字の選択と `#commentbtn` は、閉じる契機に数える。**
+- **コメントの文・控えた文字は、必ず `textContent` で入れる**（FR-160, IMP-220）。改行は CSS（`white-space: pre-wrap`）で出す。
+
+**入力欄**（FR-161, UI-059）
+
+- 開く前に、コメントを書ける文書か（`state.editable` と `isCommentPaneShown()`）を見て、`refuseIfEditing()` で拒み、`openBox`（IMP-264）を待つ。**`textarea.comment-input`** と `Save`（空白だけの間は `disabled`）/ `Cancel`（`.edit-actions`）を置き、フォーカスを移す。付ける相手（`S.commentLine(行)` と控える文字）を上に出し、その範囲を仮にハイライトする（IMP-281）。
+- `Ctrl+Enter` で確定、`Enter` は改行（`stopPropagation()`。検索へ回さない）。**`Tab` は奪わない**（字下げに使わない。FR-161）。`Esc` はここで扱わない（IMP-244 の (4)）。IME の変換中は何もしない。
+- **確定**: `canSubmit()` が真なら、`markSubmitting(true)` で `Save` と入力欄を押せなくし、**●とハイライトを先に出して**（NFR-012）から、`api.addComment(req)` / `api.updateComment(index, req)` を呼ぶ。`req` は `CommentRequestDTO`（IMP-324）で、行番号・控える文字・文・`state.commentRev` を持つ。
+- **結果**: `error` も `stale` も無ければ、`applyCommentResult` → `closeBox()` → `focusViewer()`。**`stale` なら、入力欄を入力ごと残し、通知しない**（コードブロックの編集欄と同じ。FR-143, FR-145）。`error` なら入力欄を残して `notify`（`comment-rejected` は警告。IMP-315）。**先に出した●は、失敗したら消す。** `Promise` が拒否されたときは `stale` と同じに扱う。
+- **直すときの行番号と控える文字**（FR-161）: `locateAll` で見つかっていれば、いまの行の番号と、いまの本文から作り直した控え（`anchorFromRange` / `anchorFromLine`）を渡す。見つかっていなければ、受け取ったものをそのまま渡す。
+
+**消す**: `refuseIfEditing()` の後、●から先に除いて見せ、`api.deleteComment(index, state.commentRev)` を呼ぶ。失敗したら戻して `notify`。確認は出さない（FR-161）。吹き出しに残りがあれば出し直し、無ければ閉じて本文ペインへフォーカスを移す。
+
+**応答の写し方**（`applyCommentResult`）: `rev` が `state.commentRev` より小さければ写さない。`state.comments` / `state.commentRev` / `state.doc.lineCount` を写し、`updateStatus()` と位置の求め直しを行う。**`renderDocument` は呼ばない**（FR-161 の「本文を描き直さない」）。
+
+**`Comment` のボタン**（`#commentbtn`）
+
+- `selectionchange` では消すことだけを行い、出すのは `pointerup` と `keyup` の後（ドラッグの途中で出さない。UI-059）。条件は `canAddComment(range)`。位置は `Range.getClientRects()` の最後の矩形の右下とし、`#viewer` の内容の座標で置く。
+- **`mousedown` で `preventDefault()` し、フォーカスを動かさない。** 押したときに使う範囲は、出したときに控えた `Range` の複製とする（L1 は、要素へフォーカスを移すと選択を解除する。[BUG-019](../bugs/2026-09-21-bug-019-context-menu-copy-webkitgtk.md)）。
+
+### IMP-281: コメントの位置とハイライト **MUST**
+
+FR-160 / FR-161 / MD-093 / DSP-132 を実装する（4.169.0）。配置は `js/commentpos.js`（探す・控えを作る）と `js/commentmark.js`（ハイライト）。
+
+```js
+// js/commentpos.js — 自前のモジュールのうち refs.js・util.js だけを import する（描画スモークが直接読む。BR-054）
+export function buildIndex(root)                 // 本文の見えている文字を 1 本につなぎ、文字の位置 ↔ ノード・行の対応を持つ
+export function locateAll(index, comments)       // [{ line, range, lost }]。range は選んだ文字のものだけ
+export function anchorFromRange(index, range)    // { line, kind: 'text', before, quote, after }。控えられる文字が無ければ null
+export function anchorFromLine(index, line)      // { line, kind: 'line', quote } か { line, kind: '' }（文字の無い行）
+
+// js/commentmark.js
+export function showMarks(ranges, current)       // CSS Custom Highlight API。使えないエンジンでは何もしない
+export function clearMarks()
+```
+
+**文字の並べ方**（`buildIndex`）
+
+- `#markdown` のテキストノードを文書の順に集め、**続く空白と改行を半角空白 1 つに詰めて**つなぐ（控える文字と同じ形。MD-093）。行の目印（IMP-129）を持つまとまり（段落・見出し・リストの項目・表の 1 行・**1 つのコードブロック**。`refs.js` の `lineOf` で鍵を確かめる）の境目には区切りを入れ、**探すときに境目をまたがない**。コードブロックの中の改行は、ほかの空白と同じく半角空白 1 つに詰める（何行かをまとめて選んだものを探せる。FR-161）。
+- **入れないもの**: `svg` と `.katex`（描いた図と数式）、`hidden` の中（隠した Front Matter の片方、描き終えて隠した原文）、自前の部品の文字（検索の走査から外すもの（IMP-241）と同じ一覧）。**閉じた `<details>` の中は入れる**（位置は求めるが、●は見えるまで出さない）。
+- 行の番号は、その文字を含むまとまりの目印の行とする。コードブロックと原文は `span.line` の順番で 1 行ずつ数える（IMP-267 と同じ）。
+
+**探し方**（`locateAll`。FR-160）
+
+1. `kind` が空なら、書いてある行番号をそのまま使う（最後の行を超えたら最後の行）。
+2. `text` は `before + quote + after` を、`line` は `quote` を、つないだ文字の中ですべて探し、**書いてある行番号に最も近い所**を選ぶ（同じ近さなら前の方）。`line` は、まとまりの頭（コードブロックでは行の頭）にあるものだけを候補にする。
+3. 見つからなければ、`text` は `quote` だけで、`line` は頭の 12 字だけで探し直す。
+4. それでも無ければ `lost` を真にし、行は書いてある行番号とする。
+
+- **全部の一致を数え上げるので、短い文字がたくさん出る文書では時間がかかりうる。** 1 つのコメントで調べる候補は 5,000 までとする（Claude の案。超えた分は見ない）。実現性検討の測りでは、400 個のコメントで Windows 7 ms・Linux 8 ms だった。
+- **確かめた精度**（同じ検討。文書の途中に行を足した写しで、正しい行へ戻った割合）: 文字を選んだもの 1,199 / 1,200、行全体 1,684 / 1,690。行番号だけでは 2 割に満たない。
+
+**控えの作り方**
+
+- `anchorFromRange`: 選択の始まりのあるまとまり（FR-161 の「段落」）の中だけに詰め、先頭から 200 字で切る（FR-161 の「最初の段落に付ける」）。前後の空白を除いて空なら `null`。**文書の中で 1 度しか出なければ前後を付けない。** 何度も出るなら、前後を 1 字ずつ（それぞれ最大 40 字）足し、1 度になったら止める。
+- `anchorFromLine`: まとまりの頭（**コードブロックでは、押した行の頭**）から 24 字。同じ書き出しがほかにあれば 6 字ずつ、最大 60 字まで延ばす。文字が無ければ `kind` を空にする。
+
+**ハイライト**（`commentmark.js`）
+
+- `CSS.highlights` に `mv-comment` と `mv-comment-current` の 2 つを登録し、色は CSS の `::highlight()` で与える（DSP-132）。**本文に要素を足さない**——検索（IMP-241）と修飾（IMP-265, IMP-266）が本文の要素と文字を数えているためである。
+- **`CSS.highlights` が無いエンジンでは何もしない**（●だけが出る。FR-160）。判定は `'highlights' in CSS` で行い、エンジンの名前を見ない（NFR-061）。
+- 本文の文字のノードが分かれる・置き換わる処理の後は、範囲を取り直す（`requestComments()`）。登録し直すだけで、前の範囲を手で外さない。
+
+## 12.10 UI 文言（IMP-290 系）
 
 ### IMP-290: 文言の一元定義 **MUST**
 
@@ -2636,6 +2920,9 @@ export const S = {
   tipFrontMatterTable:  'Front matter: Table / Front Matter: 表',
   tipFrontMatterSource: 'Front matter: Source / Front Matter: 原文',
   tipGitHubView:        'GitHub view / GitHub の表示',                     // UI-024, FR-072（4.131.0）。状態で変えない
+  tipComments:          'Comments / コメント',                              // UI-024, FR-160（4.169.0）。状態で変えない
+  tipCommentsMarked:    'Comments / コメント (this document has comments)', // 黄色い点を出している間の aria-label（UI-021。4.169.0）
+  tipDiagramStyle:      'Diagram style / 図の見た目',                       // UI-024, FR-073（4.169.0）。ショートカットを持たない
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）
   tipFilter:         (kinds) => `Filter / フィルター (${kinds.join(', ')})`,  // kinds は下の kind* の並び
@@ -2720,6 +3007,29 @@ export const S = {
   pngTooLarge:    'Too large to save as PNG.',
   pngPreparing:   'Preparing the PNG...',      // 情報。保存ダイアログを出すまで消さない（UI-060）
   pngSaved:       (name) => `Saved ${name}`,   // 情報（UI-060）
+
+  // 図の見た目の枚（UI-028。4.169.0）。英語だけ（UI-024）
+  styleTitle:    'Diagram style',
+  styleMermaid:  'Mermaid',
+  stylePlantUML: 'PlantUML',
+  styleWaveDrom: 'WaveDrom',
+  styleDefault:  'Default',
+  styleMono:     'Mono',
+  styleClassic:  'Classic',
+  styleGitHub:   'GitHub',
+  styleColor:    'Color',
+  styleNone:     'None',                       // 色を選ばない
+  styleIndigo: 'Indigo', styleEmerald: 'Emerald', styleRose: 'Rose', styleAmber: 'Amber', styleMidnight: 'Midnight',
+
+  // コメント（UI-059。4.169.0）。英語だけ（UI-024）
+  commentButton:  'Comment',                   // 文字を選ぶと浮かぶボタン
+  commentAdd:     'Add comment',               // 右クリックメニューと、吹き出しの下のボタン
+  commentEdit:    'Edit',
+  commentDelete:  'Delete',
+  commentLine:    (line) => `Line ${line}`,
+  commentDot:     (n, line) => (n === 1 ? `Comment on line ${line}` : `${n} comments on line ${line}`),  // ●の aria-label
+  commentPlaceholder: 'Write a comment',
+  commentLost:    'The commented text was not found. Showing the line it was on.',
 
   // 図のファイル（FR-025, FR-026。4.75.0）
   noDiagrams:  'No diagrams found.',
@@ -2834,6 +3144,7 @@ export const S = {
   errEditRejected:  'This change would alter the document structure and was not saved.', // edit-rejected
   errCodeLocked:    'This code block cannot be edited in MarkView.',                      // code-locked
   errFormatRejected:'This formatting cannot be applied here.',                            // format-rejected
+  errCommentRejected:'Comments cannot be added here: the document ends inside an unclosed block.', // comment-rejected（FR-161。4.169.0）
   warnFormatWidened:'The whole strikethrough was removed.',                               // format-widened
   warnEditBusy:     'Save or cancel the open edit first.',                                // edit-busy
   warnEditHeld:     'The file changed on disk. Cancel the edit to see the changes.',      // edit-held
@@ -2883,7 +3194,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 
 - **`fmGitHubAlias`**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）: `Error in user YAML: Alias parsing is not enabled.`——**GitHub が出す文言をそのまま写す**（`GitHub view` で GitHub と同じに見せるため。UI-024 の英語の決まりにも合う）。
 
-## 12.10 アクセシビリティ（IMP-295 系）
+## 12.11 アクセシビリティ（IMP-295 系）
 
 ### IMP-295: 最低限の対応 **SHOULD**
 
@@ -2914,9 +3225,10 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 - **4.131.0 で足した部品**（規定はそれぞれの ID が持つ）:
   - `GitHub view` のボタン（`#btn-githubview`）は `aria-pressed`（入れているか）と、ツールチップと同じ文字列の `aria-label`（IMP-269, IMP-247）。入れている間の Front Matter のボタンは `disabled`
   - 「上へ」のボタン（`#btn-treeup`）は、ツールチップと同じ文字列の `aria-label`（IMP-273）。根にいるときは `disabled`
+  - **4.169.0 で足した部品**（規定はそれぞれの ID が持つ）: 図の見た目のボタン（`#btn-diagramstyle`）は `aria-haspopup="dialog"` と `aria-expanded`、枚（`#diagramstyle`）は `role="dialog"` と `aria-label`（`S.styleTitle`）、見た目と色の組は見出しを名前に持つ `role="radiogroup"`、**色の見本は色の名前を `aria-label` に持つ**（IMP-256）。コメントのボタン（`#btn-comments`）は `aria-pressed` と、黄色い点を出している間だけ変わる `aria-label`、●は `aria-label`（数と行）と `aria-expanded`、吹き出しは `role="dialog"` と `aria-label`（`S.commentLine(行)`）（IMP-280）
   - WaveDrom の図の `<img>` の `alt` は空でない文字列（`S.waveAlt`。`WaveDrom diagram`）とする（原文の `<pre>` は `hidden` で読み上げられないため。IMP-234）
 
-## 12.11 要求一覧
+## 12.12 要求一覧
 
 | ID | 概要 | 必須度 |
 | --- | --- | --- |
@@ -2941,6 +3253,8 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 | IMP-232 | KaTeX の初期化 | MUST |
 | IMP-233 | PlantUML の初期化と描画 | MUST |
 | IMP-234 | WaveDrom の読み取りと描画 | MUST |
+| IMP-235 | Mermaid の見た目の設定 | MUST |
+| IMP-236 | PlantUML の見た目と `!theme` | MUST |
 | IMP-240 | ペインの開閉とリサイズ | MUST |
 | IMP-241 | 検索 | MUST |
 | IMP-242 | 表示倍率 | MUST |
@@ -2957,6 +3271,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 | IMP-253 | 拡大画面 | MUST |
 | IMP-254 | 図の保存の枚 | MUST |
 | IMP-255 | 図を PNG にする | MUST |
+| IMP-256 | 図の見た目の枚 | MUST |
 | IMP-260 | 編集モードの切り替えと目印の照合 | MUST |
 | IMP-261 | チェックボックスの切り替え | MUST |
 | IMP-262 | セルの編集欄 | MUST |
@@ -2971,5 +3286,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 | IMP-271 | ファイルツリーのフィルター | MUST |
 | IMP-272 | ファイルツリーの並べ替えの枚 | MUST |
 | IMP-273 | ツリールートを 1 つ上へ移す | MUST |
+| IMP-280 | コメントペインと吹き出し | MUST |
+| IMP-281 | コメントの位置とハイライト | MUST |
 | IMP-290 | UI 文言の一元定義 | MUST |
 | IMP-295 | アクセシビリティの最低限の対応 | SHOULD |

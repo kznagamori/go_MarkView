@@ -62,6 +62,8 @@ go_MarkView/
 │   ├── dto_editor.go           外部エディタの型（IMP-309）
 │   ├── dto_editmode.go         編集モードの型（IMP-316）
 │   ├── dto_tree.go             ファイルツリーと、その操作と履歴の型（IMP-304, IMP-317, IMP-319, IMP-323。IMP-319 は 4.130.0）
+│   ├── comment.go              コメントを付ける・直す・消すバインドメソッド。錠・読み書きの呼び出しだけ（IMP-199, IMP-310。4.169.0）
+│   ├── dto_comment.go          コメントの型（IMP-324。4.169.0）
 │   ├── png.go                  図の PNG 保存のバインドメソッド。ダイアログと書き込みの呼び出しだけ（IMP-197, IMP-310。4.116.0）
 │   ├── dto_png.go              図の PNG 保存の結果の型（IMP-318。4.116.0）
 │   ├── webview_windows.go      WebView2 の版の取得（IMP-031, IMP-181）
@@ -95,6 +97,10 @@ go_MarkView/
 │   │   ├── write.go            一時ファイル + リネームによる置き換えと新しいファイルの作成（IMP-107。Create は 4.116.0）
 │   │   ├── editlog.go          取り消し履歴（IMP-108）
 │   │   ├── editsession.go      編集モードの状態と判断（IMP-109）
+│   │   ├── commentformat.go    コメントの読み取りと書く形（末尾の注釈の形。MD-093, IMP-139。4.169.0）
+│   │   ├── comment.go          コメントを付ける・直す・消すときの Patch と、書く前の確かめ（IMP-139。4.169.0）
+│   │   ├── commentshift.go     ブロックの書き換えで行数が変わったときの、コメントの行番号のずらし（IMP-139。4.169.0）
+│   │   ├── commentsession.go   コメントの書き込みの判断（EditSession のメソッド。IMP-109, IMP-139。4.169.0）
 │   │   └── *_test.go
 │   ├── renderer/               IMP-110 系
 │   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter を YAML も TOML も除く。4.116.0 から。IMP-111, IMP-121, IMP-125）
@@ -126,6 +132,7 @@ go_MarkView/
 │   │   ├── frontmatter.go      Front Matter の区間・器と原文の組み立て（IMP-125。4.116.0）
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
+│   │   ├── tailcomments.go     文書の末尾に並ぶ注釈の位置（TailComments。IMP-139。4.169.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
 │   │   └── *_test.go
@@ -189,7 +196,8 @@ go_MarkView/
 │   ├── icons/
 │   └── vendor/
 │       ├── vendor.json        名称・版・SPDX・全文の位置・取得元・取得日（BR-042）
-│       ├── plantuml/licenses/ Viz.js / Graphviz / Expat の全文（バンドルに入っていない）
+│       ├── plantuml/licenses/ Viz.js / Graphviz / Expat の全文（バンドルに入っていない）と、Apache-2.0 の全文（themes.js の一部。4.169.0）
+│       ├── plantuml/themes.js 組み込みのテーマの定義。GPL のものを除いたもの（4.169.0。BR-042, IMP-236）
 │       ├── wavedrom/          wavedrom.unpkg.min.js・skins/・LICENSE・licenses/（4.131.0。IMP-234）
 │       └── json5/             index.min.js・LICENSE.md・licenses/（4.131.0。IMP-234）
 ├── assets/                     アプリケーションアイコンの原本（UI-025, BR-013）
@@ -209,6 +217,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
+- **4.169.0 で足すもの**（`v1.2.0-rc.7` の追加要望）: `document` の `comment*.go`（IMP-139）、`renderer` の `tailcomments.go`（IMP-139）、`desktop` の `comment.go` と `dto_comment.go`（IMP-199, IMP-324）、`frontend/js/` の図の見た目とコメントのモジュール（IMP-200）、`frontend/vendor/plantuml/themes.js`（IMP-236）。**新しいパッケージは作らない。**
 - **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。
 - **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。
 - **Wails に依存するものはルートの `main.go`（`package main`）と `desktop/`（`package desktop`）に限る**（IMP-012）。`desktop` を `internal/` の下に置かない——`internal/` の各パッケージが Wails に依存しないという規則を、ディレクトリだけで読み取れるようにする。**ルートに残すのは `main.go` と `console_*.go` だけとする**（4.60.0。利用者の判断）。`go:embed` はパッケージのディレクトリより上を参照できないため、埋め込み（IMP-030）は `main.go` に置く。
@@ -256,7 +265,7 @@ flowchart TD
 - `applog`（IMP-023）を例外としているのは、「既定ではログを出さない」（NFR-041）が**判定を 1 か所に集めないと守れない**ためである。`MARKVIEW_DEBUG` の判定が散れば、そのうち 1 か所が漏れて配布物が出力を始める。実際に go-webview2 が標準ロガーへ直接書いていた件（IMP-023）を E2E-104 で検出しており、これは自前のコードでも同じように起こりうる。`mdfile` / `localurl` と同じく**標準ライブラリしか使わない葉**であり、**`applog` に依存を追加してはならない**。
 - `internal/` の各パッケージは Wails に依存しない。**Wails の API を呼んでよいのは `package main`（`main.go`）と `desktop` パッケージ（`desktop/` の `.go`。IMP-011）だけとする。** これにより、GUI なしのユニットテストが可能になる（NFR-070）。**「`main.go` と `app.go` の 2 つだけ」ではない。** `desktop/` は責務ごとに分割されており（`bind.go` / `editor.go` / `link.go` ほか）、ファイル名を数え上げる書き方では、追加されたファイルの扱いが読めなくなる。境界は**パッケージ**で引く。**`internal/` から `desktop` を import しない。**
 - **図の PNG 保存（FR-123。4.116.0）は、受け取った画像の確かめと保存の名前の規則を新しいパッケージ `internal/pngsave` に置き（IMP-185, IMP-186）、書き込みは `document` の `Replace`（上書き）と `Create`（新しいファイル。IMP-107）を使い、`desktop`（`png.go`。IMP-197）で組み合わせる**（利用者の判断）。`pngsave` は標準ライブラリだけを使い、**`internal/` のどのパッケージからも import しない**（`ostheme` と同じく `desktop` からだけ使う。上の 2 系統の例外の葉ではないため、ほかのパッケージが使うことになったら、この規則を改めてから使う）。**`.png` を足した名前が既にあるときに保存しない・上書きか新しいファイルかの判断も `pngsave` の関数（`Plan`。IMP-186）に置き、`desktop` は `os.Lstat` の結果を渡して呼ぶだけにする**（判断を `desktop` に置かない。UT-002。4.116.0 のレビューで直した）。**書き込みの手順（読み取り専用を置き換えない・リンクは実体・一時ファイルを残さない・権限）を `pngsave` に複製しない**——2 か所に書くと、判定が食い違う（[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md) と同じ形）。`desktop` から `document` を呼ぶのは `internal/` 同士の依存ではないため、2 系統の規則は変わらない。
-- **編集モードの書き換え処理と判断（IMP-106〜IMP-109、コードブロックと図の IMP-122、修飾の IMP-124）は `document` に置く。新しいパッケージ（`internal/editor` など）を作らない。** 位置を求めるには `renderer` の goldmark の構成が要り（IMP-121）、上の 2 系統のうち `renderer` を呼べるのは `document` だけである。**`internal/editor` という名前は特に使わない**——外部エディタの起動（IMP-171）と取り違えやすく、そちらを別パッケージに分けない理由（IMP-170）とも紛れる。
+- **編集モードの書き換え処理と判断（IMP-106〜IMP-109、コードブロックと図の IMP-122、修飾の IMP-124）と、コメントの読み取りと書き込みの判断（IMP-139。4.169.0）は `document` に置く。新しいパッケージ（`internal/editor` など）を作らない。** 位置を求めるには `renderer` の goldmark の構成が要り（IMP-121）、上の 2 系統のうち `renderer` を呼べるのは `document` だけである。**`internal/editor` という名前は特に使わない**——外部エディタの起動（IMP-171）と取り違えやすく、そちらを別パッケージに分けない理由（IMP-170）とも紛れる。
 - **判断を伴うロジックを `desktop`（`app.go` ほか）に置かない。** 履歴の操作（戻る・進むで開けなかった項目の取り除きを含む。IMP-191）、起動時の対象解決、表示用パスの算出、**ファイルのダイアログの初めのディレクトリ（IMP-198。4.130.0。`desktop` に直接書いていたため単体テストの対象から漏れ、[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md) が残っていた）**は `internal/session` に、**編集モードの状態と書き込みの判断は `internal/document`（IMP-109）に**、**ツリーの操作の検査は `internal/filetree`（IMP-135）に**置き、`desktop` のファイル（`app.go` / `history.go` / `editmode.go` / `tree.go` ほか）からは呼ぶだけにする。`desktop` に置いたロジックは `desktop` のテストとなり、テストバイナリに Wails（Linux では cgo と WebKitGTK）がリンクされるため、単体テストの前提（UT-002）が崩れる。
 
 ## 10.3 実装規約（IMP-020 系）
@@ -299,6 +308,10 @@ var (
     ErrLocked       = errors.New("code block cannot be edited")              // IMP-122（code-locked）
     ErrCannotFormat = errors.New("formatting cannot be applied")             // IMP-124（format-rejected）
     ErrExists       = errors.New("file already exists")                      // IMP-107 の Create（png-exists。4.116.0）
+
+    // コメント（IMP-139。4.169.0）
+    ErrNoCommentPlace = errors.New("comments cannot be added to the end of this document") // comment-rejected
+    ErrBadComment     = errors.New("malformed comment request")                            // 通知しない（stale と同じ扱い）
 )
 
 // internal/pngsave（IMP-185, IMP-186。4.116.0）
@@ -332,10 +345,10 @@ var (
 
 FR-111（異常終了の回避）を実装レベルで保証するため、以下の 2 点で `recover` を行う（ほかに、扱いの違う 2 か所が自分の中で回復する。下記。4.117.0）。
 
-1. `desktop` の各バインドメソッドの入口（バインドメソッドを持つファイル。いまは `bind.go` / `clipboard.go` / `editor.go` / `editmode.go` / `tree.go` / `history.go` / `png.go`（`png.go` は 4.116.0。4.117.0 で書き足した）。回復の関数は `recover.go`。IMP-011）。**扱いは IMP-310 に従う**（IMP-310 が正。4.76.0。4.105.0 で IMP-310 にそろえた——それまで `ReadDir` を通知しないものに含めて読め、`NoteWindowSize` が無く、`link.go` を入口に挙げていた（`FollowLink` の入口は `bind.go`））。
+1. `desktop` の各バインドメソッドの入口（バインドメソッドを持つファイル。いまは `bind.go` / `clipboard.go` / `editor.go` / `editmode.go` / `tree.go` / `history.go` / `png.go`（`png.go` は 4.116.0。4.117.0 で書き足した）/ `comment.go`（4.169.0）。回復の関数は `recover.go`。IMP-011）。**扱いは IMP-310 に従う**（IMP-310 が正。4.76.0。4.105.0 で IMP-310 にそろえた——それまで `ReadDir` を通知しないものに含めて読め、`NoteWindowSize` が無く、`link.go` を入口に挙げていた（`FollowLink` の入口は `bind.go`））。
    - 文書を開くもの: 状態画面（UI-052）の `render-error`
    - エディタのメソッド（`ListEditorsForTree` を含む）: `editor-failed`
-   - 編集モードの書き込みの 6 つ: `edit-failed`
+   - 編集モードの書き込みの 6 つと、コメントの書き込みの 3 つ（`AddComment` / `UpdateComment` / `DeleteComment`。4.169.0）: `edit-failed`
    - 図の PNG 保存（`SaveDiagramPNG`）: `png-failed`（`SavePNGResultDTO.Error`。IMP-197, IMP-318。4.117.0 で書き足した）
    - Go の `error` を返すもの: `ReadDir` は Go の `error` として返す（展開せずにステータスに出る。IMP-308。4.89.0。**`ErrNotInTree` のときは空の一覧と nil**。[BUG-040](../bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。`CopyToClipboard` / `ReadClipboard` も Go の `error` として返す（`clipboard` / `paste`）
    - **通知しないもの**: `SetEditMode` とソースの取得（`GetCellSource` / `GetCodeSource`）、ツリーの操作（`OpenFromTree` と `ListEditorsForTree` と `ReadDir` を除く）、**DTO に失敗の欄を持たないバインドメソッド（戻り値なし・真偽値・文字列・設定など）は、パニックを回復しても通知しない**（4.105.0 で一般化した。それまでは `CloseEditor` / `SetEditBoxOpen` だけを挙げていた）——`SetScrollTop` / `UpdateConfig` / `NoteWindowSize` / `SetEditBoxOpen` / `CloseEditor` / `Quit` は何もしなかったものとし、`CanSetTreeRootUp` は偽、`GetTreeRoot` は空文字、`GetAbout` と `GetInitialState` はゼロ値を返す。**`GetInitialState` は回復するとゼロ値を返し、フロントエンドは操作案内（`welcome`）を出す**（IMP-310）
