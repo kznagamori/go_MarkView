@@ -694,39 +694,39 @@ flowchart LR
 ### 90.6.5 未割当の要求（TBD）と、下位の文書の追随 **MUST**
 
 > [!IMPORTANT]
-> **4.169.0 で、`v1.2.0-rc.6` の後に利用者が求めた追加要望 3 つ（配布の大きさの目標・図の見た目の設定・コメント）の要求 7 件を足し、実装仕様と表示仕様も同じ版で書いた**（利用者の指示。2026-12-20）。**単体テストの仕様（30・31 章）と E2E の仕様（40・41 章）は、まだ書いていない**——新設の 7 件を 31.10 と 40.5 で `TBD` とした。**この `TBD` が残っている間は、実装に着手しない。** コードは変えていない。
+> **4.169.0 で、`v1.2.0-rc.6` の後に利用者が求めた追加要望 3 つ（配布の大きさの目標・図の見た目の設定・コメント）の要求 7 件を足し、実装仕様と表示仕様も同じ版で書いた**（利用者の指示。2026-12-20）。**単体テストの仕様（30・31 章）と E2E の仕様（40・41 章）は、4.172.0 で追随させ、31.10 と 40.5 の `TBD` を無くした**（利用者の指示。単体テスト 162 → 174、E2E 142 → 155、手動テストのケース 115 → 128。4.171.0 までは、新設の 8 件が `TBD` だった）。コード・検証用データ・CI・利用者向け文書は変えていない。
 >
-> **41 章を改訂するため、`v1.2.0-rc.7` では手動テストを全件行う**（E2E-201。もともと rc.7 で 115 件を全件行う予定であり、やり直しは出ない）。
+> **41 章を改訂するため、`v1.2.0-rc.7` では手動テストを全件行う**（E2E-201。**128 件**。もともと rc.7 で全件行う予定であり、やり直しは出ない）。
 >
-> **4.170.0 で、コメントを文書のどこにあっても読むことに改め、まとめ直しとすべて削除（FR-162）を足した**（利用者の指示。2026-12-20。FR-160 / FR-161 / UI-059 / MD-093 と、その実装・表示の仕様も改めた）。FR-162 も 31.10 と 40.5 で `TBD` である。コードは変えていない。
+> **4.170.0 で、コメントを文書のどこにあっても読むことに改め、まとめ直しとすべて削除（FR-162）を足した**（利用者の指示。2026-12-20。FR-160 / FR-161 / UI-059 / MD-093 と、その実装・表示の仕様も改めた）。FR-162 の単体テストと E2E の仕様も 4.172.0 で書いた。コードは変えていない。
 >
 > **追随が要る下位の文書とコード**（**「未」の残る行は次の段階で必ず直す**。上位が正である）:
 >
-> | 改訂・新設した要求 | 単体テスト・描画スモーク・CI（見込み） | E2E（40・41 章）と検証用データ（見込み） | コード | 利用者向け文書・画面キャプチャ（NFR-073）・`CLAUDE.md` | 状態 |
+> | 改訂・新設した要求 | 単体テスト・描画スモーク・CI（**4.172.0 で、書いたケースの番号に改めた**） | E2E（40・41 章）と検証用データ（同じ） | コード | 利用者向け文書・画面キャプチャ（NFR-073）・`CLAUDE.md` | 状態 |
 > | --- | --- | --- | --- | --- | --- |
-> | 1.3.2 / NFR-021 / BR-060（大きさの目標 36 MB / 15 MB） | `.github/workflows/ci.yml` の警告の値 | E2E-107 のケース 1・2 の値（**いまは 32 MB と 12 MB のまま**） | `scripts/e2e/archive.go` の 2 つの定数 | `CLAUDE.md` のビルドの規約 | 未 |
-> | FR-024 / MD-083 / MD-084 / MD-085 / BR-042 / BR-043 / NFR-051（`!theme` と `themes.js`） | `scripts/vendorupdate` の GPL のテーマの除外（UT-818）、描画スモークの engine 部（UT-827）、ライセンスの一覧（BR-040） | E2E-239 / E2E-240、E2E-302（ライセンス）。`testdata/e2e/plantuml-limits.md` か新しい検証用データ | `scripts/vendorupdate`・`frontend/js/puml.js`・`pumlstyle.js`・`frontend/vendor/` | `docs/markdown.md`（「使えます」の所に、使えないテーマの名前）・`docs/troubleshooting.md`。`CLAUDE.md` の PlantUML の規約。**不具合の起票**（実装するときに次の番号で。利用者の判断） | 未 |
-> | FR-073 / UI-028 / MD-092（図の見た目の設定） | UT-502〜UT-505・UT-507（5 項目）、描画スモークの判定（UT-816 と新しい判定） | 新しいケース。E2E-234 / E2E-239 / E2E-432 / E2E-441 / E2E-442 / E2E-421〜E2E-425・E2E-283・E2E-311・E2E-313〜E2E-315 | `internal/config`・`desktop/dto_state.go`・`frontend/js/` の 4 モジュールと `lazy.js` / `puml.js` / `wave.js` / `waveskin.js` / `githubview.js`・`css/` | `docs/usage.md`・`docs/markdown.md`・`docs/settings.md`。**ツールバーの写るキャプチャのすべて**。`CLAUDE.md` の Mermaid・ツールバーの規約 | 未 |
-> | FR-160 / FR-161 / UI-059 / MD-093（コメント） | `internal/document` のコメントの読み取り・書く形・付ける / 直す / 消す・行番号のずらし・取り消し（新しいテスト）、**途中のコメントの読み取りと、直す・消す**（4.170.0）、`renderer` の `CommentBlocks`、UT-108・UT-110 系の `EditSession`、UT-230（末尾の注釈に目印を付けない）、UT-502〜UT-505・UT-507（1 項目）、描画スモークの位置の判定 | 新しい群のケース。E2E-371（メニュー）・E2E-381〜E2E-388（編集モードとの関係）・E2E-274（キー）・E2E-325 / E2E-328（受け取った文書）・E2E-412（行番号）。検証用データは、末尾にコメントのある文書・**途中にコメントのある文書**（4.170.0）・閉じていないコードブロックで終わる文書・外部で行を足した写し | `internal/document`・`internal/renderer`・`internal/config`・`desktop/comment.go`・`dto_comment.go`・`editmode.go`・`frontend/js/` の 5 モジュールと既存の配線 | `docs/usage.md`・`docs/settings.md`・`docs/troubleshooting.md`・`docs/markdown.md`（書く形と、ファイルに残ることの注意）とキャプチャ。`CLAUDE.md` の編集モード・プライバシーの規約 | 未 |
-> | FR-162（まとめ直しとすべて削除。4.170.0） | `internal/document` の `commentmove.go`（取り除き方の表・並び・行番号・確かめ・取り消し）。**取り除き方は、前後のブロックの組み合わせを表にし、取り除く前と後の `Render` の HTML（目印を除く）を比べる**（試作と同じ形。期待は「同じ」） | FR-160 / FR-161 と同じ群に新しいケース。検証用データは、リストや段落の間にコメントのある文書（取り除いても見え方が変わらないこと）・ほかの注釈が混ざった文書 | `internal/document`・`desktop/comment.go`・`dto_comment.go`・`frontend/js/comments.js`・`contextmenu.js`・`strings.js`・`index.html`・`css/` | `docs/usage.md`（上端のボタン）・`docs/markdown.md`（どこにあっても読むこと。`<!-- -->` が残ることがある）とキャプチャ | 未 |
-> | FR-140 / FR-143 / FR-144 / FR-145（書く経路が 1 つ増えた・履歴の持ち方・行番号のずらし） | UT-108（`Patch` / `Change`）・UT-110〜UT-114（履歴と判断）・UT-118（コードブロック） | E2E-387（取り消し）・E2E-401 | `internal/document` の `edit.go`・`editlog.go`・`editsession.go` | `CLAUDE.md` の編集モードの規約（「表示中のファイルを書き換える唯一の経路」の書き方） | 未 |
-> | UI-020 / UI-021 / UI-024 / UI-090 / UI-110（ボタン 2 つ・キー 1 つ・設定 6 つ） | UT-507 のケース 4（項目の数） | E2E-266・E2E-274・E2E-411・E2E-441（ボタンの数と位置）・E2E-311〜E2E-315 | `frontend/index.html`・`toolbar.js`・`shortcuts.js`・`strings.js` | `docs/usage.md` のツールバーの番号とショートカットの表、`docs/settings.md` の表 | 未 |
-> | BR-054（描画スモークの 3 行） | `scripts/smoke` と `testdata/smoke.md`。判定の単体テスト | E2E-109 | — | `CLAUDE.md` のコマンド | 未 |
-> | BR-055 / MD-093（GitHub がコメントと、中身の無い `<!-- -->` を出さないこと） | — | `testdata/showcase.md` に見本（末尾・途中・`<!-- -->`）を足し、push した後に `scripts/ghcompare` で見る | — | — | 未 |
+> | 1.3.2 / NFR-021 / BR-060（大きさの目標 36 MB / 15 MB） | `.github/workflows/ci.yml` の警告の値 | E2E-107 のケース 1・2（36 MB と 15 MB） | `scripts/e2e/archive.go` の 2 つの定数 | `CLAUDE.md` のビルドの規約 | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-024 / MD-083 / MD-084 / MD-085 / BR-042 / BR-043 / NFR-051（`!theme` と `themes.js`） | UT-818 のケース 21〜28（テーマの取捨）、UT-827 のケース 10〜14（`!theme` が効くこと。engine 部と assets 部）、UT-801 のケース 12（Apache-2.0 の記録） | E2E-455、E2E-302 の確認内容 10。`testdata/e2e/plantuml-theme.md`（新） | `scripts/vendorupdate`・`frontend/js/puml.js`・`pumlstyle.js`・`frontend/vendor/` | `docs/markdown.md`（「使えます」の所に、使えないテーマの名前）・`docs/troubleshooting.md`。`CLAUDE.md` の PlantUML の規約。**不具合の起票**（実装するときに次の番号で。利用者の判断） | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-073 / UI-028 / MD-092（図の見た目の設定） | UT-502 のケース 10・UT-503 のケース 11・12・UT-504 のケース 22〜26・UT-505 のケース 8・UT-507 のケース 4（設定 5 項目）、**UT-835**（描画スモークの style 部） | **E2E-451〜E2E-454**（G25）、E2E-311・E2E-313〜E2E-315、E2E-234・E2E-239・E2E-422 の前提条件。`testdata/e2e/diagram-style.md`（新） | `internal/config`・`desktop/dto_state.go`・`frontend/js/` の 4 モジュールと `lazy.js` / `puml.js` / `wave.js` / `waveskin.js` / `githubview.js`・`css/` | `docs/usage.md`・`docs/markdown.md`・`docs/settings.md`。**ツールバーの写るキャプチャのすべて**。`CLAUDE.md` の Mermaid・ツールバーの規約 | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-160 / FR-161 / UI-059 / MD-093（コメント） | UT-113 のケース 9〜13、UT-116 のケース 15・16、**UT-123〜UT-127・UT-130・UT-131・UT-233**、UT-230 のケース 28、UT-502〜UT-505・UT-507（`commentsVisible`）、**UT-836**（描画スモークの comments 部） | **E2E-461〜E2E-465・E2E-467・E2E-468**（G26）、E2E-274 の手順 13、E2E-311・E2E-313〜E2E-315、E2E-327 の手順 17、E2E-231 の手順 7。`testdata/e2e/generated/edit/comments*.md`・`testdata/e2e/generated/comments-400.md`・`testdata/e2e/generated/edit/bytes/comments-crlf.md` と、その期待する内容 | `internal/document`・`internal/renderer`・`internal/config`・`desktop/comment.go`・`dto_comment.go`・`editmode.go`・`frontend/js/` の 5 モジュールと既存の配線 | `docs/usage.md`・`docs/settings.md`・`docs/troubleshooting.md`・`docs/markdown.md`（書く形と、ファイルに残ることの注意）とキャプチャ。`CLAUDE.md` の編集モード・プライバシーの規約 | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-162（まとめ直しとすべて削除。4.170.0） | **UT-128**（取り除き方。決めた例と、前後のブロックの組み合わせで `Render` の HTML を比べる）、**UT-129**、UT-131 のケース 9・11・12・28 | **E2E-466**、E2E-468 の手順 5・6。`testdata/e2e/generated/edit/comments-mid.md`・`testdata/e2e/generated/edit/comments-unclosed.md` | `internal/document`・`desktop/comment.go`・`dto_comment.go`・`frontend/js/comments.js`・`contextmenu.js`・`strings.js`・`index.html`・`css/` | `docs/usage.md`（上端のボタン）・`docs/markdown.md`（どこにあっても読むこと。`<!-- -->` が残ることがある）とキャプチャ | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-140 / FR-143 / FR-144 / FR-145（書く経路が 1 つ増えた・履歴の持ち方・行番号のずらし） | **UT-123**（`Change`）、UT-113（`Entry`）、UT-114 のケース 14、UT-115（`shown` の引数）、UT-130、UT-131 のケース 6・13〜25 | E2E-463 の手順 8・9、E2E-464 の手順 7、E2E-467 の手順 9、E2E-387 の確認内容 5 | `internal/document` の `edit.go`・`editlog.go`・`editsession.go` | `CLAUDE.md` の編集モードの規約（「表示中のファイルを書き換える唯一の経路」の書き方） | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | UI-020 / UI-021 / UI-024 / UI-090 / UI-110（ボタン 2 つ・キー 1 つ・設定 6 つ） | UT-505 のケース 8・UT-507 のケース 4（項目の数 23） | E2E-266 の確認内容 1・15（並びと、最小の幅で 1 行に収まること）、E2E-274 の手順 13、E2E-451・E2E-461、E2E-311・E2E-313〜E2E-315 | `frontend/index.html`・`toolbar.js`・`shortcuts.js`・`strings.js` | `docs/usage.md` のツールバーの番号とショートカットの表、`docs/settings.md` の表 | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | BR-054（描画スモークの 3 行） | UT-811 のケース 15〜20、UT-827 のケース 10〜14、UT-835、UT-836。**部は 8 つになる**（`style` と `comments` を足す。06 章の BR-054 に書いた） | E2E-109 の 4・13・16・21・22。`testdata/smoke.md` に `<picture>`、`testdata/images/theme-light.png`・`testdata/images/theme-dark.png`（新） | — | `CLAUDE.md` のコマンド | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | BR-055 / MD-093（GitHub がコメントと、中身の無い `<!-- -->` を出さないこと） | UT-214（ゴールデンの差分の読み方） | E2E-231 の手順 7。`testdata/showcase.md` に見本（大きさを書いた画像・`<picture>`・途中と末尾のコメント・`<!-- -->`）を足し、push した後に `scripts/ghcompare` で見る（**GitHub の `<picture>` を包む部品（`themed-picture`）を、要素の違いとして挙げないように、道具の集め方も直す**） | — | — | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
 >
-> | BR-052 / BR-042（配布できないテーマが `themes.js` に残っていないこと。4.171.0） | `scripts/vendorupdate` の判定の単体テスト（UT-818 に足す）と、`ci.yml` の手順 | — | `scripts/vendorupdate`（取り込まずに調べる指定）・`.github/workflows/ci.yml` | `CLAUDE.md` のコマンド | 未 |
-> | FR-110（編集モードでないときの、コメントの入力欄の警告の文。4.171.0） | 対象外（画面の文言） | コメントの新しい群のケース | `frontend/js/strings.js`・`blockedit.js` | `docs/troubleshooting.md` に文言を載せていれば直す | 未 |
+> | BR-052 / BR-042（配布できないテーマが `themes.js` に残っていないこと。4.171.0） | UT-818 のケース 28（判定）と、`ci.yml` の手順 | — | `scripts/vendorupdate`（取り込まずに調べる指定）・`.github/workflows/ci.yml` | `CLAUDE.md` のコマンド | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
+> | FR-110（編集モードでないときの、コメントの入力欄の警告の文。4.171.0） | 対象外（画面の文言） | E2E-467 の手順 8・確認内容 10 | `frontend/js/strings.js`・`blockedit.js` | `docs/troubleshooting.md` に文言を載せていれば直す | **仕様は済**（4.172.0）。テスト・検証用データ・コード・文書は未 |
 >
 > **4.171.0 の横断レビューで起票した不具合 6 件**（どれも実装済みの機能のずれ。**`v1.2.0-rc.7` の実装で直す**。利用者の判断）:
 >
-> | 不具合 | 単体テスト・描画スモーク・CI（見込み） | E2E（40・41 章）と検証用データ（見込み） | コード | 状態 |
+> | 不具合 | 単体テスト・描画スモーク・CI（4.172.0） | E2E（40・41 章）と検証用データ（4.172.0） | コード | 状態 |
 > | --- | --- | --- | --- | --- |
-> | [BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)（TOML の Front Matter がある文書で、画像が壊れる。`v1.2.0-rc.6` だけ。配布物には入っていない） | UT-210・UT-227 に足す | E2E-413 か E2E-236 に、TOML と画像のある文書 | `internal/renderer`（`imageurl.go`・`renderer.go`。IMP-116, IMP-118, IMP-125） | 未 |
-> | [BUG-098](../bugs/2026-12-20-bug-098-comment-line-number.md)（注釈のすぐ後ろの表・リスト・引用の、先頭の行番号が注釈の行の番号になる。`v1.2.0-rc.5` から） | UT-230 に足す | E2E-412 に、注釈の後ろに表とリストのある文書 | `internal/renderer/lines.go`（IMP-129） | 未 |
-> | [BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)（`GitHub view` の TOML の中の裸の URL の範囲。`v1.2.0-rc.6` だけ） | UT-227 に足す | E2E-413 | `internal/renderer`（`frontmattergh.go`。IMP-125, IMP-138） | 未 |
-> | [BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)（生 HTML の画像の `50%`・`200px` の幅と `<picture>`。`v1.0.0` から） | UT-209（**ケース 54 の期待を改める**）・UT-210 に足す。描画スモークの画像の検査（UT-811）に `picture` を足すかは 31 章で決める | E2E-236（明暗の切り替えで画像が替わること。W1 / L1）。`testdata/showcase.md` に見本（BR-055） | `internal/renderer`・`frontend/js/` の `picturetheme.js`（新）・`media.js`・`mediasize.js`・`decorate.js`・`expand.js`・`viewer.js`・`theme.js`・`markdown.css`・`components.css` | 未 |
-> | [BUG-101](../bugs/2026-12-20-bug-101-tree-reopens-on-update.md)（更新のたびに、閉じたフォルダがツリーで開き直す。`v1.0.0` から） | 対象外（画面） | E2E-243 か E2E-244 に、閉じてから更新する手順 | `frontend/js/navigate.js`・`filetree.js`（IMP-211） | 未 |
-> | [BUG-102](../bugs/2026-12-20-bug-102-state-screen-zoom.md)（状態画面の文字に表示倍率が効かない。`v1.0.0` から） | 対象外（画面） | E2E-273・E2E-322 に、状態画面で倍率を変える手順 | `frontend/js/zoom.js`・`components.css`（IMP-242, DSP-180） | 未 |
+> | [BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)（TOML の Front Matter がある文書で、画像が壊れる。`v1.2.0-rc.6` だけ。配布物には入っていない） | UT-210 のケース 22〜24、UT-227 のケース 20 | E2E-413 の手順 12・確認内容 15・17。`testdata/e2e/frontmatter/toml-image.md`（新） | `internal/renderer`（`imageurl.go`・`renderer.go`。IMP-116, IMP-118, IMP-125） | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
+> | [BUG-098](../bugs/2026-12-20-bug-098-comment-line-number.md)（注釈のすぐ後ろの表・リスト・引用の、先頭の行番号が注釈の行の番号になる。`v1.2.0-rc.5` から） | UT-230 のケース 23〜28 | E2E-412 の手順 12・確認内容 15・16。`testdata/e2e/lines.md` に 11 節を足す | `internal/renderer/lines.go`（IMP-129） | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
+> | [BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)（`GitHub view` の TOML の中の裸の URL の範囲。`v1.2.0-rc.6` だけ） | UT-227 のケース 18・19 | E2E-413 の手順 12・確認内容 16 | `internal/renderer`（`frontmattergh.go`。IMP-125, IMP-138） | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
+> | [BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)（生 HTML の画像の `50%`・`200px` の幅と `<picture>`。`v1.0.0` から） | UT-209 のケース 83〜88（**ケース 54 から `<img width="50%">` を外した**）、UT-210 のケース 25〜31、UT-811 のケース 15〜20（描画スモークで、テーマの切り替えでの選び直しを見る） | E2E-236 の手順 13〜16・確認内容 16〜25、E2E-231 の手順 7。`testdata/e2e/README.md` の画像の節と `testdata/showcase.md` に見本 | `internal/renderer`・`frontend/js/` の `picturetheme.js`（新）・`media.js`・`mediasize.js`・`decorate.js`・`expand.js`・`viewer.js`・`theme.js`・`markdown.css`・`components.css` | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
+> | [BUG-101](../bugs/2026-12-20-bug-101-tree-reopens-on-update.md)（更新のたびに、閉じたフォルダがツリーで開き直す。`v1.0.0` から） | 対象外（画面） | E2E-243 の手順 5〜8・確認内容 3〜9 | `frontend/js/navigate.js`・`filetree.js`（IMP-211） | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
+> | [BUG-102](../bugs/2026-12-20-bug-102-state-screen-zoom.md)（状態画面の文字に表示倍率が効かない。`v1.0.0` から） | 対象外（画面） | E2E-273 の手順 11〜13・確認内容 14〜19 | `frontend/js/zoom.js`・`components.css`（IMP-242, DSP-180） | **仕様は済**（テストの仕様は 4.172.0）。テスト・検証用データ・コードは未 |
 >
 > **利用者向け文書で直すもの**（4.171.0 で気づいた）: `docs/troubleshooting.md` の「別名のある Front Matter は、`GitHub view` でも違いが残る」は 4.160.0 で変わった（`docs/markdown.md` は新しい決まりになっている）。BUG-100 を直したら、`docs/markdown.md` の生 HTML の画像の説明に `%` の幅と `<picture>` を足す。
 >
@@ -734,15 +734,18 @@ flowchart LR
 >
 > | 前提・決めること | 確かめ方 | 規定 |
 > | --- | --- | --- |
-> | `@start…` の行を省いた PlantUML のブロックで、原文の先頭に `<style>` と `skin rose` を差し込んでも効く（4.171.0） | 実装の初めに、同梱の版で描いて見る。効かなければ、`@startuml` を補ってから差し込む | IMP-236, MD-092 |
-> | Mermaid の図の題・凡例・線のラベルの文字が `textColor` を引き継ぐ（4.171.0） | 実装の初めに、5 色で描いて見る。引き継がないものは変数を渡す | IMP-235, DSP-275 |
+> | `@start…` の行を省いた PlantUML のブロックで、原文の先頭に `<style>` と `skin rose` を差し込んでも効く（4.171.0） | **確かめた**（同梱の 1.2026.10 を Chromium で描いた。4.172.0） | IMP-236, MD-092 |
+> | Mermaid の図の題・凡例・線のラベルの文字が `textColor` を引き継ぐ（4.171.0） | **確かめた。引き継がないものがあった**（シーケンス図の線と文字・`Note`・サブグラフ・グラフの題と軸）。渡す変数を、図の種類ごとに IMP-235 の表へ書いた（4.172.0） | IMP-235, DSP-275 |
+> | **`Midnight` の Light で、文字が読めない所が残らない**（4.172.0） | 残っているのは、Mermaid のシーケンス図の人型の下の名前・要求図の箱の中の文字・PlantUML の EBNF と正規表現の図の文字。**実装の初めに、変数・`themeCSS`・`<style>` の行で直せるかを確かめる。直せなければ、`Midnight` の Light の色を変えるか、制限として書くかを利用者に伺う**（描画スモークの UT-835 のケース 22 が見つける） | IMP-235, IMP-236, DSP-275 |
+> | 描画スモークの契機に `testdata/images/theme-light.png` と `testdata/images/theme-dark.png` を足す（4.172.0） | `.github/workflows/ci.yml` を、`<picture>` の見本と一緒に直す | BR-052 |
+> | `testdata/e2e/lines.md` の Alert の最後の行と、`testdata/e2e/frontmatter/toml.md` の最後の行を、HTML コメントから `<link>` に替える（4.172.0） | BUG-098 を直す前に検証用データを替える（替えないと、E2E-412 の確認内容 7 が何も見ないまま OK になる） | E2E-012, DSP-121 |
 > | `<source>` の `media` を書き換えるだけで、WebView が画像を選び直す（4.171.0） | W1 と L1（仮想の画面）で見る。選び直さなければ、`<img>` を置き直す | IMP-226 |
 > | コメントの位置を求め直すための見張り（`MutationObserver`）が、数式と図の多い 1 MB の文書でも 1 フレームに収まる（4.171.0） | W1 と L1 で測る。収まらなければ、間引くか、見えている範囲を先に求める | IMP-280, NFR-012 |
 > | コメントペインの高さを本文に合わせても、スクロールできる範囲が広がらない（4.171.0） | W1 と L1（仮想の画面）で見る | IMP-280, DSP-132 |
-> | `Mono` の Dark のグラフ（円グラフなど）の灰色の値 | **利用者が画面で見て決める** | DSP-275, MD-092 |
+> | `Mono` のグラフ（円グラフなど）の灰色の値。Light と Dark（Light は 4.172.0 で足した） | **利用者が画面で見て決める** | DSP-275, MD-092 |
 > | `Mono` の WaveDrom で、ビットの配置の欄の色（`type`）を残すか灰色にするか | **利用者が画面で見て決める** | MD-092 |
-> | `plantuml.js` を読んだ後に `themes.js` を読んでも `!theme` が効く | 実装の初めに、`!theme` の無い文書 → ある文書の順に開く。効かなければ、いつも一緒に読む形に改める | IMP-236, MD-085 |
-> | `mermaid.parse` の結果で、図の種類と、図が自分で書いた設定の両方が分かる | 実装の初めに同梱の版で確かめ、分からなければ原文の先頭を読む | IMP-235 |
+> | `plantuml.js` を読んだ後に `themes.js` を読んでも `!theme` が効く | **確かめた**（`!theme` の無い図を先に描いた後でも、`cerulean` と `plain` が効いた。同梱の 1.2026.10 を Chromium で描いた。4.172.0）。W1 と L1 は E2E-455 で見る | IMP-236, MD-085 |
+> | `mermaid.parse` の結果で、図の種類と、図が自分で書いた設定の両方が分かる | **確かめた**（`diagramType` と `config` を返す。例: フローチャートは `flowchart-v2`。同梱の 13.0.0。4.172.0）。**原文の先頭を読む方法は使わない** | IMP-235 |
 > | 検索のヒットとコメントのハイライトが重なったとき、`mark.search-hit::highlight(…)` で検索を前に出せる | W1 と L1（仮想の画面）で見る。効かなければ範囲から除く | DSP-161, IMP-281 |
 > | コメントのハイライトの下線が、WebView2 と WebKitGTK の両方で出る | 同上（実現性検討の試作では、仕組みが両方で働くことまで確かめた） | DSP-132 |
 > | `Ctrl+Shift+K` が WebView に取られず、入力欄の中でも働く | W1 / L1 で押す | IMP-244, UI-090 |
@@ -978,16 +981,16 @@ flowchart LR
 | MD-090 | WaveDrom の遅延読み込み | MUST | 済（4.131.0） | 済（4.133.0） | 済（4.133.0） |
 | MD-091 | WaveDrom ファイルの扱い | MUST | 済（4.131.0） | 済（4.133.0） | 済（4.133.0） |
 | BR-055 | GitHub との見た目の突き合わせ | SHOULD | —（90.6.2） | 済（4.133.0） | 済（4.133.0） |
-| FR-073 | 図の見た目の設定（`Diagram style`） | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| FR-160 | コメントの表示 | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| FR-161 | コメントの追加・編集・削除 | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| FR-162 | コメントのまとめ直しとすべて削除 | MUST | 済（4.170.0） | `TBD` | `TBD` |
-| UI-028 | 図の見た目の枚 | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| UI-059 | コメントペインと吹き出し | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| MD-092 | 図の見た目と色の決まり | MUST | 済（4.169.0） | `TBD` | `TBD` |
-| MD-093 | コメントの書き方 | MUST | 済（4.169.0） | `TBD` | `TBD` |
+| FR-073 | 図の見た目の設定（`Diagram style`） | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| FR-160 | コメントの表示 | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| FR-161 | コメントの追加・編集・削除 | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| FR-162 | コメントのまとめ直しとすべて削除 | MUST | 済（4.170.0） | 済（4.172.0） | 済（4.172.0） |
+| UI-028 | 図の見た目の枚 | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| UI-059 | コメントペインと吹き出し | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| MD-092 | 図の見た目と色の決まり | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
+| MD-093 | コメントの書き方 | MUST | 済（4.169.0） | 済（4.172.0） | 済（4.172.0） |
 
-要求を追加したときに `TBD` を置いたら、ここへ 1 行ずつ載せる（90.6.4 の `TBD` の検査）。**割り当てを済ませた列には、その版を書く**（4.73.0 の 12 件は 4.79.0 で 3 つの列とも済んだ。**4.114.0 で足した 8 件は、90.3 の列が 4.116.0 で、31.10 の列が 4.118.0 で、40.5 の列が 4.119.0 で済んだ**。**4.131.0 で足した 12 件は、31.10 と 40.5 の列が 4.133.0 で済んだ**）。**この一覧の `TBD` が残っている間は、その要求の実装に着手しない。** テストを先に書く運用（4.25.0, 4.36.0）を続けるためであり、`TBD` のまま実装すると `UI-051` や `FR-035` と同じ「担当の ID が無い条項」が検証の側に生まれる（90.6.4 の IMPORTANT）。
+要求を追加したときに `TBD` を置いたら、ここへ 1 行ずつ載せる（90.6.4 の `TBD` の検査）。**割り当てを済ませた列には、その版を書く**（4.73.0 の 12 件は 4.79.0 で 3 つの列とも済んだ。**4.114.0 で足した 8 件は、90.3 の列が 4.116.0 で、31.10 の列が 4.118.0 で、40.5 の列が 4.119.0 で済んだ**。**4.131.0 で足した 12 件は、31.10 と 40.5 の列が 4.133.0 で済んだ**。**4.169.0 と 4.170.0 で足した 8 件は、31.10 と 40.5 の列が 4.172.0 で済んだ**）。**この一覧の `TBD` が残っている間は、その要求の実装に着手しない。** テストを先に書く運用（4.25.0, 4.36.0）を続けるためであり、`TBD` のまま実装すると `UI-051` や `FR-035` と同じ「担当の ID が無い条項」が検証の側に生まれる（90.6.4 の IMPORTANT）。
 
 > [!IMPORTANT]
 > **4.73.0 で改訂した既存の要求に、実装仕様と表示仕様は 4.75.0 で、単体テストの仕様は 4.77.0 で、E2E の仕様は 4.79.0 で追随させた**（IMP / DSP / UT / E2E。改訂履歴の 4.75.0・4.77.0・4.79.0 の行。4.76.0・4.78.0・4.80.0 で横断レビューした）。**仕様書の外（検証用データ・スクリプト・文書）は、v1.2.0 の実装の段階（P21〜P30）で追随させた**——4.79.0 から 4.94.0 まで、この IMPORTANT に「追随が要るもの」の表（9 行）を置いていたが、**4.95.0 で、すべて済んだ表を外した**。上位が正であり（[README](README.md)）、**4.73.0〜4.94.0 で改めた分については、下の「実機で確かめると決めたもの」の表（rc の成果物で見るもの）のほかに、rc の前に追随が要るものは残っていない**（BR-080）。**4.100.0 以降に改めた分で残っているものは、この節の上の表にある**（4.105.0 で範囲を書いた。それまでは「v1.2.0 の分で」としており、上の表の「未」と食い違って読めた）。外した 9 行と、追随させた場所は次のとおり。

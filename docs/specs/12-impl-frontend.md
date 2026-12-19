@@ -1245,15 +1245,23 @@ export const CHART_TYPES                                   // 色分けの並び
 | `style` | 渡す設定（共通の 4 つ（IMP-231）に足すもの） |
 | --- | --- |
 | `default`、色なし | `theme: dark ? 'dark' : 'default'` だけ（4.168.0 のまま） |
-| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）と、**`isChart` が偽のときだけ `borderColorArray` / `bkgColorArray`（同じ色を 12 個ずつ）** |
-| `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**Dark のグラフには、DSP-275 の灰色の並びを渡す** |
+| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
+| `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**グラフには、Light でも Dark でも、DSP-275 の灰色の並びを渡す。`noteBkgColor` / `noteBorderColor` / `noteTextColor` も渡す**（どちらも 4.172.0。渡さないと `Note` が黄色のまま残る） |
 | `classic` | `theme: dark ? 'classic-dark' : 'classic'` だけ |
 | `github` | IMP-231 の `GitHub view` の設定そのまま（`GITHUB_DIAGRAM` と `GITHUB_LIGHT` / `GITHUB_DARK`）。**ラベルの絞り込み（`ghlabels.js`）・線のラベルの枠・Markdown の文書の中での器の最低の高さ（`github.css` の規則）も同じにする**——器に `is-github` のクラスを付け、CSS は `#app[data-view="github"]` の代わりに `.markdown-body.is-markdown .mermaid-rendered.is-github` で当てる（**Mermaid ファイルには効かない**。`GitHub view` と同じ。FR-072, DSP-024。4.171.0） |
 
+**色を選んだときに渡す変数**（4.172.0。同梱の Mermaid 13.0.0 で、箱の図 9 種類・グラフ 9 種類を 5 色の Light と Dark のうち 4 通りで描いて確かめた）
+
+| 図の種類 | 渡すもの |
+| --- | --- |
+| 箱の図（下の 2 行のほか。知らない種類を含む） | 上の行の変数のすべてと、**`signalColor` / `actorLineColor`（線）・`signalTextColor` / `loopTextColor` / `titleColor`（箱の外の文字）・`noteBkgColor`（箱の地）・`noteBorderColor`（箱の枠）・`noteTextColor`（箱の中の文字）**。並びは、`borderColorArray` が箱の枠、`bkgColorArray` が箱の地 |
+| フローチャート（`flowchart-v2` ほか）と状態遷移図（`stateDiagram`） | 同じ変数。**並びだけが違い、`borderColorArray` が線、`bkgColorArray` がサブグラフの地**（`clusterBkg` と同じ値）——Mermaid 13 のフローチャートは、サブグラフの色を `clusterBkg` より先に並びから取る。箱の地を渡すと、`Midnight` の Light でサブグラフの題が濃い地に沈み、ほかの色でも「サブグラフの地は透明」（DSP-275）にならない |
+| グラフ（`isChart` が真） | **`textColor` と `titleColor`（箱の外の文字）だけ。** ほかの変数を渡すと、`Midnight` の Light で、棒と折れ線の軸の文字が白い地に、マインドマップの根と Git グラフの枝の名前が濃い地に沈む |
+
 - **`classText` と 2 つの並びを省かない**（実現性検討の試作で確かめた）。並びが無いとシーケンス図・クラス図・ER 図に図の種類ごとの色分けが残り、`classText` が無いと `Midnight` の Light でクラス図の文字が箱の地と同じ色になって読めない。
-- **図の題・凡例・線のラベルの文字が `textColor` を引き継ぐかを、実装の初めに確かめる**（`titleColor`・`pieTitleTextColor`・`pieLegendTextColor` などの変数がある）。引き継がないものは、箱の外の文字の色を変数で渡す（DSP-275。4.171.0）。
+- 図の題・凡例・線のラベルの文字は、上の表の変数で箱の外の文字の色になる（4.171.0 で実装の初めに確かめるとしていたものを、4.172.0 で確かめた）。**`Midnight` の Light で読めない所が 2 つ残っている**——シーケンス図の人型（`actor`）の下の名前（箱の中の名前と同じ変数を使う）と、要求図（`requirementDiagram`）の箱の中の文字。**実装の初めに、変数か `themeCSS` で直せるかを確かめ、直せなければ利用者に伺う**（90.6.5）。
 - **グラフ（`CHART_TYPES`）に並びを渡さない。** 渡すと円グラフの項目がすべて同じ色になる。種類の名前は `mermaid.parse(source)` が返す `diagramType` で見る。`CHART_TYPES` は `pie`・`xychart`・`sankey`・`quadrantChart`・`journey`・`timeline`・`mindmap`・`gitGraph`・`gantt` と、それらの別名とする。**知らない種類は箱の図として扱う**（資産の更新で種類が増えたら、描画スモークの図と DSP-275 を見直す）。
-- **図が自分で指定した見た目の見分け**（`hasOwnStyle`。MD-092）: `mermaid.parse` の結果に設定（`config`）が入っていればそれを、無ければ原文の先頭の `---` の中の `config:` と `%%{init: …}%%` を見て、`theme`・`themeVariables`・`themeCSS`・`look` のどれかがあれば真とする。**どちらを使えるかは実装の初めに同梱の版で確かめ、使うほうを 1 つに決める**（Claude の案）。`mermaid.parse` が失敗した図（構文エラー）は偽とし、そのまま `render` に進めて、今までどおり理由を出す（FR-023）。
+- **図が自分で指定した見た目の見分け**（`hasOwnStyle`。MD-092）: `mermaid.parse` の結果に設定（`config`）が入っていればそれを見て、`theme`・`themeVariables`・`themeCSS`・`look` のどれかがあれば真とする。**使うのは `mermaid.parse` の結果（`config`）とする**（同梱の 13.0.0 で、`---` の `config:` も `%%{init: …}%%` も `config` に入ることを確かめた。4.172.0）。`mermaid.parse` が失敗した図（構文エラー）は偽とし、そのまま `render` に進めて、今までどおり理由を出す（FR-023）。
 - **`parse` を呼ばないのは、色なしの `default` と `github` のときだけとする**（4.171.0 で `classic` を見分ける側に移した）。色なしの `default` は、図が自分で書いた指定が元から勝つ（`themeVariables` を渡さない）ため、見分けなくてよく、今までの表示の速さも変わらない。**`classic` は見分ける**——`themeVariables` か `themeCSS` だけを書いた図は、`classic` ではなく `default` の上に重ねる（MD-092。書いた人の色と設定の色を混ぜない）。
 - **図ごとに設定が変わりうる**（グラフか・自分で指定しているか）ため、`renderOnce`（IMP-231）は**図 1 枚ごとに `initialize` と `render` を組で呼ぶ**。順番待ちは今までどおり `lazy.js` の 1 本とする。
 - PNG 保存の描き直し（IMP-255）と拡大画面は、同じ設定を使う。**`Colors` で選ぶのは `dark` だけである**（FR-123）。
@@ -1274,7 +1282,7 @@ export function usesTheme(lines)                             // 行の頭に !th
 | `style` | 差し込む行（`@start…` の行のすぐ後ろ） | `dark` | `lightGround` |
 | --- | --- | --- | --- |
 | `default`、色なし | 無し | テーマのまま | 偽 |
-| `default`、色あり / `mono` | 下の 11 行 | テーマのまま | 偽 |
+| `default`、色あり / `mono` | 下の 15 行（`Midnight` の Light は、後ろの行を足す。4.172.0 で 11 行から改めた） | テーマのまま | 偽 |
 | `classic` | `skin rose` | **偽**（Dark でも明るい色で描く。MD-092） | **テーマが Dark なら真** |
 
 ```
@@ -1288,10 +1296,40 @@ BackgroundColor <箱の地>
 LineColor <箱の枠>
 FontColor <箱の中の文字>
 }
+arrow {
+LineColor <線>
+FontColor <箱の外の文字>
+}
 </style>
 ```
 
-- 色の値は DSP-275 の表から取る。**`@start…` の行が無ければ、原文の先頭に差し込む**（4.171.0）。Markdown のブロックでは `@startuml` を省けて（IMP-119 は中身をそのまま渡す）、処理系が自分で補って描く（1.2026.10 の `plantuml.js` を読んで確かめた）。差し込まないと、図は出るのに設定だけが黙って効かない。**`<style>` と `skin rose` を先頭に置いても効くことを、実装の初めに確かめる**（90.6.5）。PlantUML ファイルの図（IMP-126）には、いつも `@start…` の行がある。
+- **`arrow` の 4 行を省かない**（4.172.0）。矢印も `element` の一種なので、無いと、線が枠の色に、矢印の文字が箱の中の文字の色になる（`root` の値は使われない。`Midnight` の Light では、矢印の文字が白い地に白で出た。同梱の 1.2026.10 で確かめた）。原文の `skinparam ArrowColor`・`-[#色]>`・`!theme` は、足した後も勝つ（同）。
+- **`Midnight` の Light だけ、`</style>` の前に次の行を足す**（入れ物と、箱の外に名前が出る部品を明るい地にする。DSP-275。4.172.0）。ほかの 9 通りでは足さない。シーケンス図・クラス図・アクティビティ図・コンポーネント図・配置図・状態遷移図・ユースケース図・ガント・マインドマップ・WBS・JSON・YAML・タイミング図で、文字がすべて読めることを確かめた。**EBNF と正規表現の図（`@startebnf` / `@startregex`）には、白い地に白い文字が残る**（実装の初めに、足す行で直せるかを確かめる。90.6.5）。
+
+```
+group,partition,package,frame,folder,rectangle,node,cloud,card,storage,artifact,stack,actor,boundary,control,entity,database,collections,queue {
+BackgroundColor #e0f2fe
+FontColor <箱の外の文字>
+}
+stateDiagram {
+state {
+body {
+BackgroundColor #e0f2fe
+FontColor <箱の外の文字>
+}
+}
+}
+ganttDiagram,timingDiagram {
+BackgroundColor #e0f2fe
+FontColor <箱の外の文字>
+timeline {
+BackgroundColor #e0f2fe
+FontColor <箱の外の文字>
+}
+}
+```
+
+- 色の値は DSP-275 の表から取る。**`@start…` の行が無ければ、原文の先頭に差し込む**（4.171.0）。Markdown のブロックでは `@startuml` を省けて（IMP-119 は中身をそのまま渡す）、処理系が自分で補って描く（1.2026.10 の `plantuml.js` を読んで確かめた）。差し込まないと、図は出るのに設定だけが黙って効かない。`<style>` と `skin rose` を先頭に置いても効く（同梱の 1.2026.10 で確かめた。4.172.0）。PlantUML ファイルの図（IMP-126）には、いつも `@start…` の行がある。
 - **`lightGround` が真の図の器（`.plantuml-rendered`）には `is-light-ground` のクラスを付け、CSS で白い地を敷く**（DSP-272）。**SVG そのものは変えない**（PNG の `Transparent` に地を残さない）。拡大画面（IMP-253）は中身の器へ、同じ印を引き継ぐ。**PNG 保存（IMP-255）は、印を見ずに、保存する色で決め直す**（4.171.0）。
 - **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。**描き直したエラー図の器には `is-light-ground` を付けない**（テーマのままの色で描いているため。4.171.0）。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
 - **差し込んだ行を、`ownSource`・コピー・編集欄・行番号のどこにも見せない**（渡す写しだけを変える）。
@@ -1300,7 +1338,7 @@ FontColor <箱の中の文字>
 
 - `usesTheme` が真の図を描く前に、`drawing.js` の `loadScript("vendor/plantuml/themes.js")` を待つ。ファイルは `globalThis.PLANTUML_THEMES` に定義を置き、処理系が描くときに引く。
 - **読み込めなければ、その図は描かずに `S.pumlFailed` の理由を出す**（原文は残す）。描くと、`!theme` が黙って無視された図になるためである（`v1.0.0` からの症状）。`!theme` の無い図はそのまま描く。
-- **`plantuml.js` を読んだ後に `themes.js` を読んでも効くことを、実装の初めに確かめる**（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる）。効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
+- `plantuml.js` を読んだ後に `themes.js` を読んでも効く（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる。同梱の 1.2026.10 を Chromium で描いて確かめた。4.172.0。W1 と L1 は E2E-455 で見る）。実機で効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
 - **`!theme` の判定は、Go 側の取り込み指令の検査（IMP-119）とは別に行う**。`from` を伴うものは Go 側が拒んでおり、ここへは来ない。
 
 ## 12.5 操作（IMP-240 系）
@@ -2951,7 +2989,7 @@ export function clearMarks()
 
 **控えの作り方**
 
-- `anchorFromRange`: 選択の始まりのあるまとまり（FR-161 の「段落」）の中だけに詰め、選んだ範囲の先頭から 200 字で切る（FR-161 の「最初の段落に入っている分」。**字は符号位置で数え、その境目で切る**。MD-093。4.171.0）。前後の空白を除いて空なら `null`。**文書の中で 1 度しか出なければ前後を付けない。** 何度も出るなら、前後を 1 字ずつ（それぞれ最大 40 字）足し、1 度になったら止める。
+- `anchorFromRange`: 選択の始まりのあるまとまり（FR-161 の「段落」）の中だけに詰め、選んだ範囲の先頭から 200 字で切る（FR-161 の「最初の段落に入っている分」。**字は符号位置で数え、その境目で切る**。MD-093。4.171.0）。前後の空白を除いて空なら `null`。**文書の中で 1 度しか出なければ前後を付けない。** 何度も出るなら、**前と後を 1 字ずつ一緒に足してから**（まとまりの端か 40 字に届いた側は、そこで止める）、1 度しか出ないかを確かめ、1 度になったら止める（例: 3 つの段落 `朝の…`・`昼の…`・`夜の…` にある `くり返し` のうち `昼のくり返し作業です。` のものは、`昼の[くり返し]作業` になる。片側ずつ足すと別の控えになり、ファイルに書かれる内容が決まらない。4.172.0）。
 - `anchorFromLine`: まとまりの頭（**コードブロックでは、押した行の頭**）から 24 字。同じ書き出しがほかにあれば 6 字ずつ、最大 60 字まで延ばす。文字が無ければ `kind` を空にする。
 
 **ハイライト**（`commentmark.js`）
