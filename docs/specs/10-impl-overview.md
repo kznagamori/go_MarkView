@@ -111,8 +111,12 @@ go_MarkView/
 │   │   ├── wavedrom.go         wavedrom ブロックの取り出し（IMP-115。4.131.0）
 │   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
 │   │   ├── highlight.go        chroma 設定とコードブロックのラッパ（IMP-114, IMP-115）
+│   │   ├── prelang.go          生 HTML の pre lang をコードブロックへ置き換える（IMP-115。4.160.0）
+│   │   ├── rawfilter.go        生 HTML を書き出すときの tagfilter と noscript の読み替え（IMP-111。4.160.0）
+│   │   ├── rawscan.go          その下で、タグとして読まれる所の区切りを求める（IMP-111。4.161.0）
 │   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
-│   │   ├── imageurl.go         画像 URL の書き換え（IMP-118）
+│   │   ├── imageurl.go         画像 URL の書き換え（IMP-118。source の srcset は 4.171.0）
+│   │   ├── drivelink.go        リンクのドライブ文字で始まる宛先（IMP-118, IMP-120。4.141.0）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
 │   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）
 │   │   ├── barelinkscan.go     その始まりと終わりの決まり（文字の並びだけを見る）
@@ -133,9 +137,11 @@ go_MarkView/
 │   │   ├── frontmatter.go      Front Matter の区間・器と原文の組み立て（IMP-125。4.116.0）
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
+│   │   ├── frontmattergh.go    GitHub view のための Front Matter（別名の印・TOML の本文。IMP-125。4.160.0）
 │   │   ├── commentblocks.go    文書の一番外側に単独で置かれた注釈の位置（CommentBlocks。IMP-139。4.169.0。末尾だけでなく全部を返すのは 4.170.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
+│   │   ├── sanitizepatterns.go その値の形の正規表現と、class の語の一覧（IMP-116。4.160.0）
 │   │   └── *_test.go
 │   ├── filetree/               IMP-130 系
 │   │   ├── filetree.go         Node 型、Read / Filter、表示する種類（IMP-134）
@@ -197,8 +203,10 @@ go_MarkView/
 │   ├── icons/
 │   └── vendor/
 │       ├── vendor.json        名称・版・SPDX・全文の位置・取得元・取得日（BR-042）
+│       ├── mermaid/           mermaid-max.esm.min.mjs・chunks/・LICENSE・THIRD_PARTY_NOTICES・licenses/（4.168.0。IMP-231）
+│       ├── katex/             katex.min.js・katex.min.css・fonts/・LICENSE（IMP-232）
 │       ├── plantuml/licenses/ Viz.js / Graphviz / Expat の全文（バンドルに入っていない）と、Apache-2.0 の全文（themes.js の一部。4.169.0）
-│       ├── plantuml/themes.js 組み込みのテーマの定義。GPL のものを除いたもの（4.169.0。BR-042, IMP-236）
+│       ├── plantuml/themes.js 組み込みのテーマの定義。配布できないもの（GPL など）を除いたもの（4.169.0。BR-042, IMP-236）
 │       ├── wavedrom/          wavedrom.unpkg.min.js・skins/・LICENSE・licenses/（4.131.0。IMP-234）
 │       └── json5/             index.min.js・LICENSE.md・licenses/（4.131.0。IMP-234）
 ├── assets/                     アプリケーションアイコンの原本（UI-025, BR-013）
@@ -486,17 +494,17 @@ GUI に依存しない層にユニットテストを用意する（NFR-070）。
 | --- | --- | --- |
 | `mdfile` | 拡張子と種類の判定（Markdown・図・画像。大小の別、多重拡張子、境界）、`IsText` / `IsOpenable`、画像の Content-Type の表、**ファイルとして扱えるかの判定（`NotFile`。`ModeIrregular` をファイルとみなす。BUG-034。4.105.0）**、**`.wavedrom`（4.131.0）** | FR-010, FR-025, FR-026, FR-027, FR-031, FR-143, FR-151 |
 | `localurl` | `/__local/` URL の組み立てと解読（**逆変換の対**。UT-808）、画像の版（`Version`。IMP-118） | AR-040, FR-014 |
-| `document` | BOM・改行コード・不正 UTF-8 の処理、サイズ判定、読み込みエラーの分類、**書き換え位置と生バイト列の対応・`Patch`・置き換え・取り消し履歴・編集モードの状態と判断（`EditSession`。IMP-109）・鍵の引き継ぎの条件（IMP-102）**、**コードブロックと図の書き換え（`PlanCode`。IMP-122）・修飾（`PlanFormat`。IMP-124）・画像ファイルの読み込み（中身を読まない。IMP-102）**（4.76.0）、**新しいファイルの作成（`Create`。既にあれば `ErrExists`。IMP-107。4.116.0）** | FR-021, FR-016, FR-110, FR-140〜FR-147, FR-027, FR-123, NFR-030 |
-| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・**WaveDrom 抽出**（4.131.0）・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）**、**Front Matter の区切りと表と原文・読めないときと上限（IMP-125）、行番号の目印（IMP-129）**（4.116.0。4.117.0 で書き足した）、**表の属性（MD-072）**（4.131.0） | MD-020〜MD-091, FR-022, FR-025〜FR-027, FR-028, FR-029, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030 |
+| `document` | BOM・改行コード・不正 UTF-8 の処理、サイズ判定、読み込みエラーの分類、**書き換え位置と生バイト列の対応・`Patch`・置き換え・取り消し履歴・編集モードの状態と判断（`EditSession`。IMP-109）・鍵の引き継ぎの条件（IMP-102）**、**コードブロックと図の書き換え（`PlanCode`。IMP-122）・修飾（`PlanFormat`。IMP-124）・画像ファイルの読み込み（中身を読まない。IMP-102）**（4.76.0）、**新しいファイルの作成（`Create`。既にあれば `ErrExists`。IMP-107。4.116.0）**、**コメントの読み取り・書く形・取り除き方・行番号のずらしと、書き込みの判断（IMP-139, IMP-109。4.169.0・4.170.0）** | FR-021, FR-016, FR-110, FR-140〜FR-147, FR-027, FR-123, NFR-030, FR-160, FR-161, FR-162, MD-093 |
+| `renderer` | GFM・Alerts・脚注・絵文字・数式・Mermaid 抽出・**PlantUML 抽出と指令の検査**・**WaveDrom 抽出**（4.131.0）・サニタイズ・アンカー生成・**文書の id の接頭辞（AR-053）**・**目印の付与（図のブロックを含む）と書き換え位置の特定**（`Render` と `Locate` の番号が一致すること。**脚注の中も**。BUG-027）、**見える文字の対応付け（IMP-123）・図のファイルと画像ファイルの変換（IMP-126〜IMP-128）**（4.76.0）、**画像 URL の書き換え（生 HTML の `img` を含む。BUG-033。4.105.0）**、**Front Matter の区切りと表と原文・読めないときと上限（IMP-125）、行番号の目印（IMP-129）**（4.116.0。4.117.0 で書き足した）、**表の属性（MD-072）**（4.131.0）・**注釈の位置（`CommentBlocks`。IMP-139。4.169.0）・`source` の `srcset`（IMP-116。4.171.0）** | MD-020〜MD-091, FR-022, FR-025〜FR-027, FR-028, FR-029, FR-141, FR-142, FR-145〜FR-147, AR-053, NFR-030, MD-093 |
 | `filetree` | フィルタ規則、除外ディレクトリ、並び順（**名前・作成日時・更新日時と向き。IMP-137。4.116.0**）、件数上限、**表示する種類（IMP-134）・ツリーの操作の検査（IMP-135）**（4.76.0）、**日時の取得（IMP-136。4.116.0）**、**ツリールートにできるかの確かめ（`CanRead`。IMP-131。4.131.0）** | FR-031, FR-032, FR-036, FR-037, FR-038, FR-039, NFR-030, NFR-035 |
-| `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0）、**行番号・Front Matter・PNG の倍率と背景・ツリーの並び順の既定値と丸め（4.116.0）**、**`GitHub view` の既定値（4.131.0）** | UI-112, UI-113, FR-037, FR-028, FR-029, FR-038, FR-123, FR-072 |
+| `config` | 保存先の解決、破損時のフォールバック、範囲外値の丸め、ツリーのフィルターの既定値（4.76.0）、**行番号・Front Matter・PNG の倍率と背景・ツリーの並び順の既定値と丸め（4.116.0）**、**`GitHub view` の既定値（4.131.0）**、**図の見た目の 5 項目とコメントペインの表示の既定値と丸め（4.169.0）** | UI-112, UI-113, FR-037, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
 | `watcher` | デバウンス、削除とリネームの区別、監視対象の切り替え、**実体のディレクトリの監視（IMP-141）** | FR-014, AR-070 |
 | `assetsrv` | 拡張子の許可・拒否、パス正規化、ヘッダ、配信してよいファイルか（`mdfile.NotFile`。BUG-034。4.105.0） | AR-041, NFR-031 |
 | `opener` | 引数の組み立てと起動前の検査（実際の起動は行わない） | FR-050, FR-036, FR-090 |
 | `ostheme` | レジストリ値と gsettings 出力の解釈（実際の問い合わせは行わない） | FR-071 |
 | `applog` | `MARKVIEW_DEBUG` の判定と出力先の切り替え（`"1"` 以外はすべて無効） | NFR-041 |
 | `buildinfo` | `vendor.json` の解析と環境情報の組み立て | BR-042, UI-100 |
-| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出（**ツリーでコピーする相対パスを含む**。UT-805。4.105.0 で書き足した）、**同じファイルの判定（`SameFile`。UT-809）**、**起動したウィンドウを画面に収める大きさ（`FitWindow`。UT-820。4.105.0。4.117.0 で書き足した）**、**ファイルのダイアログの初めのディレクトリ（`DialogDir`。IMP-198。4.130.0）** | FR-051, FR-013, FR-052, FR-140, FR-036, UI-011 |
+| `session` | 表示履歴（**戻る・進むで開けなかった項目の取り除き**。BUG-023。4.76.0）、起動時の対象解決、表示用パスの算出（**ツリーでコピーする相対パスを含む**。UT-805。4.105.0 で書き足した）、**同じファイルの判定（`SameFile`。UT-809）**、**起動したウィンドウを画面に収める大きさ（`FitWindow`。UT-820。4.105.0。4.117.0 で書き足した）**、**ファイルのダイアログの初めのディレクトリ（`DialogDir`。IMP-198。4.130.0）**、**外から入るパスを実物の綴りに直すこと（`ActualPath`。UT-832。4.144.0）** | FR-051, FR-013, FR-052, FR-140, FR-036, UI-011 |
 | `pngsave` | 受け取った PNG の確かめ（署名・IHDR・一辺と面積・大きさ）、保存の名前（`DefaultName` / `EnsureExt`）、書き込み方の判断（`Plan`）、図の種類（`ValidKind`）（IMP-185, IMP-186。4.116.0。4.117.0 で書き足した。`Plan` を `desktop` から移したのは単体テストの対象にするため） | FR-123, NFR-020, NFR-030 |
 | `scripts/domids`・`scripts/smoke`・`scripts/vendorupdate`・`scripts/jscheck`・`scripts/ghcompare`（**判定だけ**） | 同梱資産と画面の id の衝突、描画スモークの結果の判定（ページが返した事実から合否を決める関数）、同梱資産の更新でリリースを止める判定（ライセンスと告知の照合。UT-818。4.81.0 で書き足した）、**使われていない UI 文言と `Tab` の判定の場所（UT-830）**、**GitHub との違いの振り分けと要素の対応付け（UT-831。この道具は合否を出さないが、振り分けを誤ると本当の違いが埋もれる。利用者の判断）**（どちらも 4.133.0） | BR-043, BR-052, BR-054, BR-055, AR-053 |
 
