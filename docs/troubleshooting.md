@@ -140,9 +140,26 @@ sha256sum -c checksums.txt
 - 他の図や本文の描画は止まりません。
 - 同梱している Mermaid のバージョンは `F1`（アプリケーション情報）で確認できます。
   新しい記法を使っている場合、同梱版が対応していないことがあります。
-- `Mermaid could not lay out this diagram correctly in this environment. Reload (F5) to try again.` と出たときは、
-  **定義の誤りではありません。** パソコンの側の事情で図の配置が崩れたため、崩れた図の代わりに元のソースを出しています。
-  `F5` で読み直してください。何度読み直しても出るときは、そのパソコンではその図を正しく描けません。
+
+### Mermaid の図の色や形が、前の版と違う
+
+v1.2.0 から、Mermaid 13 の既定の見た目で描きます。ノードは薄い藍色になり、ごく薄い影が付き、線は角の丸い折れ線に
+なりました。前の見た目にしたいときは、図の先頭に次のように書きます（暗い配色は `classic-dark`）。
+
+````markdown
+```mermaid
+---
+config:
+  theme: classic
+  flowchart:
+    curve: basis
+---
+flowchart LR
+  A --> B
+```
+````
+
+`classic` と `classic-dark` は、Mermaid 13 で付いた名前です。`GitHub view` の間は、書かなくても近い配色になります。
 
 ### PlantUML の図が出ない
 
@@ -249,7 +266,7 @@ GitHub に上げたときの見え方は、`GitHub view` で確かめられま�
 
 ### `GitHub view` で見ても GitHub と少し違う
 
-コードの色、日本語の書体、一部の数式、Mermaid のシーケンス図の行の間隔などは、`GitHub view` でも GitHub と同じになりません
+コードの色、日本語の書体、一部の数式、Mermaid の図の細かい形（シーケンス図の行の間隔など）は、`GitHub view` でも GitHub と同じになりません
 （[対応する Markdown 記法](./markdown.md#github-view-でも-github-と同じにならないもの)）。
 それ以外で違うときは、GitHub の側が見た目を変えたか、MarkView の不具合です。報告してください（[報告する](#報告する)）。
 
@@ -687,9 +704,10 @@ MarkView をすべて終了してから消してください
   起きることがあります。小さい倍率で試してください。
 - `the file could not be written.`: 書き込みの途中で失敗しました（ディスクの空きなど）。元のファイルは壊れていません。
 
-### 保存した PNG に数式や画像が出ない
+### 保存した PNG に画像が出ない
 
-Mermaid のラベルの中の数式と、図が参照する外部の画像は PNG に出ません。画面で見えていても出ないのは仕様です。
+図が参照する外部の画像（ラベルに書いた `<img>` など）は PNG に出ません。画面で見えていても出ないのは仕様です。
+Mermaid のラベルの中の数式は、v1.2.0 から PNG にも出ます。
 
 ### 保存した PNG が「最近」の一覧やレジストリに残る
 
