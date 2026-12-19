@@ -2036,10 +2036,9 @@ export function ownFrontMatter(root)     // root の直下の、鍵の合う Fro
 - **編集モードを始めたら、Go 側が修飾の目印付きで描き直した `document:changed` が届く**（`trigger` が `reload`、`textRefs` が真。Markdown のときだけ。IMP-195）。それまでは `state.doc.textRefs` が偽であり、修飾の操作は使えない（IMP-265）。**終えたときは描き直さない**——残った目印は、編集モードでない間は使われない。
 - **状態画面（`showStateScreen`。IMP-250）を出すときも、`state.editable` と `state.editMode` を偽にして写す**（FR-140 の表。`leaveDocument()` が `leaveEditMode()` を呼ぶ）。
 
-**4.160.0 で足したもの**（[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）:
+**4.160.0 で足したもの**（[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)）:
 
 - 図とコードブロックの目印の番号の前の `h`（生 HTML の `<pre lang>` から作ったブロック。IMP-115）を、`isOwnRef` は `code` / `mermaid` / `plantuml` / `wavedrom` の形として受ける（描画・コピー・図のボタン・`GitHub view` の原文は、フェンス付きと同じに働く）。**書き換え（FR-145）の入口は `isEditableRef(element, kind)`（`isOwnRef` が真で、番号が `h` で始まらない）を使う**——`codeedit.js` の編集のボタンと、`editmode.js` の図の中のリンクを止める判定。`h` のブロックには編集のボタンを出さない
-- `applyPlainLinks(root)`: 鍵の合う `data-plain`（`<鍵>:www`。IMP-120）を持つ `a` に `gfm-text` のクラスを付け、`GitHub view` の間は `tabindex="-1"` を付ける（切ったら外す）。**`gfm-text` はフロントエンドだけが付けるクラスで、生 HTML では書けない**（サニタイズの `class` の許可の語に無い。IMP-116）。本文の描画（IMP-220）と `GitHub view` の切り替え（IMP-269）で呼ぶ。`GitHub view` の間は、`gfm-text` の `a` を押しても何もせず（IMP-223）、右クリックのメニューはリンクとして扱わない（IMP-249）
 
 ### IMP-261: チェックボックスの切り替え **MUST**
 
@@ -2471,7 +2470,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 
 **GitHub が変わったとき**（MD-002）は、`github.css`・`GITHUB_DIAGRAM`（IMP-231）・`genchroma` の `GitHub view` の組（IMP-114）のどれかを直す。違いを挙げる道具は BR-055。
 
-**4.160.0 で、切り替えで合わせるものに足した**: タグの直後の `www.` の自動リンクの見せ方（`refs.js` の `applyPlainLinks`。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）、Front Matter の別名と TOML の見せ方（`applyFrontMatter`。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。Mermaid の図は今どおり描き直す（ラベルのタグの絞り込みと、測るときの書体も変わる。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。コードブロックのコピーボタンの置き方は CSS だけで変わる（DSP-251。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)）。
+**4.160.0 で、切り替えで合わせるものに足した**: Front Matter の別名と TOML の見せ方（`applyFrontMatter`。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。Mermaid の図は今どおり描き直す（ラベルのタグの絞り込みと、測るときの書体も変わる。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。コードブロックのコピーボタンの置き方は CSS だけで変わる（DSP-251。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)）。
 
 ## 12.8 ファイルツリーの操作（IMP-270 系）
 

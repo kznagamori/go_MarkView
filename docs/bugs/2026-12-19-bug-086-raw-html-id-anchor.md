@@ -86,3 +86,4 @@ GitHub の Markdown API で確かめたところ、GitHub は**どの要素の `
 | 2026-12-19 | GitHub の Markdown API で、`<a id>`・`<a name>`・`<p id>`・`<span id>`・`<table id>`・`<td id>`・`<img id>` がどれも `user-content-` を付けて残ることを確かめた。MarkView ではどれも落ちることを確かめた |
 | 2026-12-19 | 利用者の判断で、BUG-086 として起票し、rc.6 で両方の表示に入れて直すことにした |
 | 2026-12-19 | 直した（利用者の指示）。仕様 4.160.0 を先に書き、単体テストを先に書いて赤を見てから直した。`sanitize.go`（`id` をどの要素にも、`a` の `name`。`user-content-` を付ける）・`util.js`（`findInDocument` が `<a name>` も探す）。UT-209 のケース 72・73、UT-219 のケース 14・15 |
+| 2026-12-19 | GitHub が `id` と `name` を残すことは、Markdown API の `gfm`（Issue とコメントの描き方）で確かめていた。ファイルの表示で確かめ直した（仕様 4.162.0。[BUG-089](2026-12-19-bug-089-github-view-www-autolink.md) の 8 章）: `testdata/showcase.md` の `id` と `name` は実物のページで同じだった。ほかの要素は 2 つのモードで同じだった。**前提は正しい** |

@@ -151,3 +151,4 @@ MD-040 は「引用ブロックの先頭行が以下の形式の場合、GitHub 
 | 2026-11-07 | v1.2.0 の実現性検討で、選択範囲を Alerts で包む操作を検討する途中、`alertTransformer` がすべての引用を見ることと、GitHub の公式文書の「Alerts cannot be nested within other elements.」に気づいた（包む操作は v1.2.0 から外したが、描画の食い違いは別の問題として残った） |
 | 2026-11-08 | GitHub の Markdown API と MarkView の変換器に同じ例を渡し、1 章の表の違いを確かめた。利用者と直し方を決め、調査報告として起票すると決めた |
 | 2026-11-08 | `alerts_test.go` が入れ子の Alert を期待値にしていることに気づいた（起票の準備で読み直した） |
+| 2026-12-19 | GitHub の描き方は、Markdown API の `gfm`（Issue とコメントの描き方）で確かめていた。ファイルの表示で確かめ直した（仕様 4.162.0。[BUG-089](2026-12-19-bug-089-github-view-www-autolink.md) の 8 章）: `testdata/showcase.md` の入れ子の例は、実物のページでも普通の引用だった。**前提は正しい** |

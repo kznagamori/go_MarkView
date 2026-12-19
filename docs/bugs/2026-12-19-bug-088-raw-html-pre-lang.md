@@ -92,3 +92,4 @@ GitHub の Markdown の変換は、フェンス付きのコードブロックを
 | 2026-12-19 | GitHub の Markdown API で `<pre lang="go">` が色付きのコードブロックになることに気づき、1 章の表の形を確かめた |
 | 2026-12-19 | 利用者の判断で、BUG-088 として起票し、rc.6 で両方の表示に入れて直すことにした |
 | 2026-12-19 | 直した（利用者の指示）。仕様 4.160.0 を先に書き、単体テストを先に書いて赤を見てから直した。`prelang.go`（同じ言語のフェンス付きのブロックを組み立て、同じ goldmark に通す。目印は `h` の番号）・`sanitize.go`・`refs.js`（`isEditableRef`）・`codeedit.js`・`editmode.js`。UT-209 のケース 76〜79、UT-108 のケース 15 |
+| 2026-12-19 | `<pre lang>` の扱いは、Markdown API の `gfm`（Issue とコメントの描き方）で確かめていた。ファイルの表示で確かめ直した（仕様 4.162.0。[BUG-089](2026-12-19-bug-089-github-view-www-autolink.md) の 8 章）: `go` は `testdata/showcase.md` の実物のページで、`math`（ブロックの数式）と `mermaid`（図）は公開ファイルで、1 章の表のとおりだった。**前提は正しい** |
