@@ -4,7 +4,7 @@
 // ボタンと「出すもの」（PlantUML と WaveDrom の原文・Front Matter の表・表の元の順）を合わせ、図の描き直しを起動する。
 //
 // **自前のモジュールのうち state.js・strings.js・refs.js・util.js・toolbar.js・linenumbers.js・readpos.js・lazy.js・
-// tablesort.js・frontmatter.js だけを import する**（IMP-200）。**このモジュールに依存するのは main.js だけ**で、ほかの
+// tablesort.js・frontmatter.js・githublinks.js だけを import する**（IMP-200）。**このモジュールに依存するのは main.js だけ**で、ほかの
 // モジュールは state.gitHubView を読む（lazy.js などが import すると循環する）。検索・図の保存の枚・編集欄・修飾のボタン・
 // 本文ペインへのフォーカスは deps で受ける。
 
@@ -16,6 +16,7 @@ import { keepReadingPosition } from "./readpos.js";
 import { plantUMLSource, switchDiagramView, waveDromSource } from "./lazy.js";
 import { suspendSort } from "./tablesort.js";
 import { applyFrontMatter, syncFrontMatterButton } from "./frontmatter.js";
+import { applyGitHubLinks, inGitHubLink } from "./githublinks.js";
 
 const NO_DEPS = {
   closeSearch() {},
@@ -81,6 +82,7 @@ export function toggleGitHubView() {
     // 5. Markdown の文書の、出すものを合わせる
     if (markdown) {
       applyFrontMatter(root);
+      applyGitHubLinks(root);
       suspendSort(state.gitHubView);
       applySourceView(root);
     }
@@ -152,11 +154,12 @@ function syncView() {
   deps.updateFormatButtons();
 }
 
-// hidesFocus は、これからの切り替えで隠れる・淡色になる部品にフォーカスがあるかを返す。入れるときは Front Matter と文字色の
+// hidesFocus は、これからの切り替えで隠れる・淡色になる・動かす部品にフォーカスがあるかを返す。入れるときは Front Matter と文字色の
 // ボタンと本文の中の HIDDEN_WHEN_ON、切るときは本文の中の HIDDEN_WHEN_OFF。本文の中の部品が隠れるのは Markdown の文書だけ。
 function hidesFocus(root, markdown) {
   const active = document.activeElement;
   if (!active || active === document.body) return false;
+  if (markdown && root.contains(active) && inGitHubLink(active)) return true; // 中の a を動かすとフォーカスが外れる（BUG-093）
   if (state.gitHubView) return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_OFF) !== null;
   if (active.id === "btn-frontmatter" || active.id === "btn-color") return true;
   return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_ON) !== null;

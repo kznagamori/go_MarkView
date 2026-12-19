@@ -1,6 +1,7 @@
 // refs.js — 目印の照合（IMP-260, IMP-120）。
 //
-// **目印（data-ref / data-link / data-line）の鍵を読むのはこのモジュールだけにする**（IMP-260。data-line は 4.116.0）。
+// **目印（data-ref / data-link / data-link-github / data-line）の鍵を読むのはこのモジュールだけにする**（IMP-260。data-line は
+// 4.116.0、data-link-github は 4.163.0）。
 // サニタイズを通った後の HTML では、生 HTML で書いた属性と、GFM や図のブロックに
 // Go 側が付けた属性を**形で区別できない**。区別できるのは、変換ごとに作る乱数の鍵
 // （state.doc.refKey。IMP-102）が合うかどうかだけである。照合を 1 か所でも忘れると、
@@ -96,6 +97,13 @@ export function ownRef(element, kind) {
 // 返す。生 HTML の `<a>` は目印を持たないため null になり、呼び出し側は href を使う（IMP-120）。
 export function ownLinkTarget(anchor) {
   return keyedValue(anchor, "data-link");
+}
+
+// ownGitHubLink は、GitHub のほうが広い範囲をリンクにする span（data-link-github。IMP-120, IMP-138。4.163.0）の鍵が合えば、
+// GitHub のリンクの文字 written と、足す a の data-link にする値 mark（`<鍵>:<文字>`）を、合わなければ null を返す（IMP-269）。
+export function ownGitHubLink(box) {
+  const written = keyedValue(box, "data-link-github");
+  return written === null ? null : { written, mark: box.getAttribute("data-link-github") };
 }
 
 // ownSource は鍵の合う図のブロック（mermaid / plantuml / wavedrom）なら data-source を、それ以外は null を返す

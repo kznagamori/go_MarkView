@@ -2,11 +2,15 @@ package renderer
 
 import (
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 
 	"golang.org/x/net/html"
 )
+
+// linkRangeSpan は GitHub view の広い範囲の囲み（data-link-github。IMP-120）。
+var linkRangeSpan = regexp.MustCompile(`(?s)<span data-link-github="[^"]*">(.*?)</span>`)
 
 // stripMarkers は出力 HTML から、目印の属性（data-ref / data-link / data-line / data-locked）と、
 // span.line-mark・div.front-matter の要素（中身ごと）を取り除いた HTML を返す（UT-230 のケース 19）。
@@ -18,6 +22,9 @@ import (
 // 同じにした。期待（目印を付けても構文木の形が変わらない）は変えていない）。
 func stripMarkers(t *testing.T, s string) string {
 	t.Helper()
+
+	// GitHub view の広い範囲の span（IMP-138。4.163.0）は、鍵のあるときだけ付く。囲みだけを外し、中は残す
+	s = linkRangeSpan.ReplaceAllString(s, "$1")
 
 	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true}
 	z := html.NewTokenizer(strings.NewReader(s))

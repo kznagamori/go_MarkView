@@ -105,7 +105,11 @@ func plainText(n ast.Node, source []byte) string {
 			}
 			return ast.WalkSkipChildren, nil
 		case *ast.Text:
-			b.WriteString(decodedString(v.Segment.Value(source)))
+			if v.IsRaw() { // 裸の URL の中（IMP-138）。綴りのまま表示される
+				b.Write(v.Segment.Value(source))
+			} else {
+				b.WriteString(decodedString(v.Segment.Value(source)))
+			}
 		case *ast.String:
 			b.Write(v.Value)
 		case *ast.AutoLink:

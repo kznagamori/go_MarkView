@@ -202,6 +202,7 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-ref").Matching(textRefPattern).
 		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
+	p.AllowAttrs(attrDataLinkGitHub).Matching(linkRefPattern).OnElements("span") // GitHub view の広い範囲（IMP-138）
 
 	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
 	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。

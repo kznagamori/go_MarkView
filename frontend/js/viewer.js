@@ -27,6 +27,7 @@ import { closeSearch } from "./search.js";
 import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.js";
 import { attachSortButtons, captureSort, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
+import { applyGitHubLinks } from "./githublinks.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
 import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
 import { updateStatus, showMessage } from "./status.js";
@@ -178,6 +179,9 @@ export function renderDocument(doc) {
   // 1b. Front Matter の見せ方を当てる（IMP-268。FR-029。4.116.0）。**1 と同じタスクの中で、描かせる前に行う**——
   //     Go は表と原文の両方を hidden を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
   applyFrontMatter(markdown);
+
+  // 1c. GitHub view の間なら、裸の URL のリンクを GitHub の範囲にする（IMP-269。4.163.0。BUG-093）。
+  applyGitHubLinks(markdown);
 
   // 2. 状態画面を隠す。
   hideStateScreen();

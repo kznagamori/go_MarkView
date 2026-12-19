@@ -168,6 +168,13 @@ func (b *textBuilder) visit(n ast.Node) ext {
 		}
 		return found(s)
 
+	case *bareLink:
+		// 裸の URL とメールアドレス（IMP-138）。子は文字のノードだけ。部品（中にタグを入れるとリンクの範囲が変わる）
+		start := len(b.tb.Visible)
+		e := b.children(v)
+		b.atom(start)
+		return e
+
 	case *ast.Image:
 		start := len(b.tb.Visible)
 		e, open, closing := b.linkExt(v, 2)

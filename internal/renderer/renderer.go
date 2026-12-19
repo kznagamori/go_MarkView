@@ -83,7 +83,6 @@ func New() *Renderer {
 				),
 				extension.Strikethrough, // 打消し線（MD-024）
 				extension.TaskList,      // タスクリスト（MD-022）
-				extension.Linkify,       // 裸の URL の自動リンク（MD-070）
 				// 脚注（MD-050）。戻りリンクの記号は goldmark 既定の
 				// U+21A9 + U+FE0E（異体字セレクタ付き）ではなく、GitHub と
 				// 同じ U+21A9 単独にする。セレクタが付くと白黒の記号として
@@ -108,6 +107,8 @@ func New() *Renderer {
 				plantUMLExtension{}, // PlantUML ブロックの取り出し（IMP-119, MD-083）
 
 				waveDromExtension{}, // WaveDrom ブロックの取り出し（IMP-115, MD-088。4.131.0）
+
+				bareLinkExtension{}, // 裸の URL とメールアドレスの自動リンク（IMP-138, MD-070。4.163.0。BUG-093）
 
 				refExtension{},   // 編集・並べ替え・リンクの目印（IMP-120）
 				fenceExtension{}, // 囲いの行の位置を構文木に残す（IMP-111, IMP-121）
@@ -228,9 +229,12 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		needsMermaid = needsMermaid || pre.mermaid
 		needsPlantUML = needsPlantUML || pre.plantuml
 		needsWaveDrom = needsWaveDrom || pre.wavedrom
+		// 生 HTML の文字の中の裸の URL（IMP-138。4.163.0。BUG-093）。pre を置き換えた後に行う（中をリンクにしない）
+		converted = linkHTMLText(converted, refKey)
 	}
 	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
-		converted = append(container, converted...)
+		// 表の値の裸の URL も（GitHub と同じ）。原文は pre の中なので変わらない
+		converted = append(linkHTMLText(container, refKey), converted...)
 		// TOML の本文（IMP-125。4.160.0）は生 HTML と同じ扱い（書き手の style・空白を含む URL・相対パスの画像がありうる）
 		if fm.Format == "toml" {
 			hasRawHTML = true

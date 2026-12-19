@@ -55,7 +55,7 @@ func newBodyMarkdown() goldmark.Markdown {
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 			extension.Strikethrough,
 			extension.TaskList,
-			extension.Linkify,
+			bareLinkExtension{},
 			emoji.Emoji,
 		),
 		goldmark.WithRendererOptions(

@@ -40,7 +40,7 @@ type refVisitor struct {
 	// **補われたセル（ソース上に存在しない。Lines().Len() == 0）も渡す**——列の番号を
 	// 数えるためである。付けるか・位置を持つかは受け手が決める（isSourceCell）。
 	cell func(n *extast.TableCell, table, row, col int)
-	// link はリンク（*ast.Link）と自動リンク（*ast.AutoLink）を受け取る。
+	// link はリンク（*ast.Link）と自動リンク（山括弧の *ast.AutoLink と、裸の URL の *bareLink）を受け取る。
 	link func(n ast.Node)
 
 	// code は文書の中で index 番目のフェンス付きのコードブロック（図と数式を除く）を受け取る
@@ -137,7 +137,7 @@ func walkRefs(doc ast.Node, v refVisitor) {
 			tables++
 			// セルの中に表もタスクも現れない。リンクだけは中にありうるため辿る。
 
-		case *ast.Link, *ast.AutoLink:
+		case *ast.Link, *ast.AutoLink, *bareLink:
 			if v.link != nil {
 				v.link(node)
 			}
@@ -265,9 +265,11 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 				// 参照リンクは定義に書かれた形、山括弧は外れた形になる。
 				dest = l.Destination
 			case *ast.AutoLink:
-				// URL() は www. に http:// を足すため使わない（UT-217 ケース 13）。
 				// メールアドレスの mailto: は href にだけ付き、ここには入らない。
 				dest = l.Label(source)
+			case *bareLink:
+				// www. に足した http:// とメールアドレスの mailto: は入らない（UT-217 ケース 13）。
+				dest = l.written
 			}
 			// 値のエスケープは描画器（html.RenderAttributes）が行う。
 			n.SetAttributeString(attrDataLink, append([]byte(prefix), dest...))
