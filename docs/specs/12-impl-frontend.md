@@ -42,6 +42,7 @@ frontend/
 │   ├── readpos.js          見ていた本文の位置を保つ（IMP-267 の keepReadingPosition。4.142.0 で linenumbers.js から分けた）
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
+│   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）
 │   ├── copy.js             コードブロックのコピー
 │   ├── search.js           文書内検索
 │   ├── zoom.js             表示倍率
@@ -104,7 +105,8 @@ frontend/
 - **`lazy.js` は `puml.js` の `ensurePlantUML` / `drawPlantUML` / `redrawPlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054）、`viewer.js` / `docswitch.js` / `expand.js` は `dismissDiagramTooltip`（IMP-231。4.130.0））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
-  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js` だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカスは `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
+  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカスは `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
+  - **`githublinks.js` は、自前のモジュールのうち `state.js`・`refs.js` だけを import する**（4.163.0）。`viewer.js` と `githubview.js` が使う。
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
 - **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
@@ -479,6 +481,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **1.** `#markdown.innerHTML = doc.html` で**一度に**挿入する（AR-052）。分割挿入や逐次追加を行わない。**挿入した直後に、開いている `<details>`（`open` を書いたもの）を控える**（読み手が開閉を変えたかを、次の 0a で見分けるため。4.157.0）。
 - **1a.** **文書の種類を本文の器に写す**（4.75.0）。`#markdown` に、画像ファイル（`doc.kind === 'image'`）なら `is-image-file` のクラスを付け、それ以外では外す（市松模様と中央への配置。DSP-129）。**Markdown（`doc.kind === 'markdown'`）なら `is-markdown` を付け、それ以外では外す**（`GitHub view` の体裁を当てる相手。IMP-269, DSP-024。4.131.0）。**図のファイルで `doc.noDiagrams` が真なら、本文の先頭に `<p class="no-diagrams">` を差し込み、`textContent` で `S.noDiagrams` を入れる**（FR-025, FR-026）。**判断は `doc.kind` と `doc.noDiagrams` で行い、HTML の `class` を見ない**（IMP-302）。
 - **1b.** **Front Matter の見せ方を当てる**（IMP-268 の `applyFrontMatter(#markdown)`。FR-029。4.116.0）。**1 と同じタスクの中で、描かせる前に行う**——Go は表と原文の両方を `hidden` を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
+- **1c.** **`GitHub view` の間なら、裸の URL のリンクを GitHub の範囲にする**（IMP-269 の `applyGitHubLinks(#markdown)`。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。検索・ボタン・行番号が本文を読む前に行う。
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
 - **4.** GitHub Alerts のアイコンを付与する（IMP-225）。
@@ -2019,9 +2022,10 @@ export function ownSource(block)         // 鍵の合う図のブロック（mer
 export function ownRef(element, kind)    // isOwnRef が真なら data-ref の値そのもの、偽なら null（IMP-261, IMP-262, IMP-264, IMP-265 が Go へ渡す。IMP-316）
 export function lineOf(element)          // data-line（<鍵>:<行>。IMP-129）の鍵が合えば行（1 以上の整数）、合わなければ 0（IMP-267。4.116.0）
 export function ownFrontMatter(root)     // root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が <鍵>:frontmatter。IMP-125）。無ければ null（IMP-268。4.116.0）
+export function ownGitHubLink(box)       // data-link-github（IMP-120）の鍵が合えば { written, mark }、合わなければ null（IMP-269。4.163.0）
 ```
 
-- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` の 6 関数（後の 2 つは 4.116.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
+- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` の 7 関数（後の 3 つは 4.116.0 と 4.163.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
 - **照合を `editmode.js` ではなく葉のモジュール（`refs.js`）に置くのは、`lazy.js` / `copy.js` / `media.js` からも使うためである。** これらが `editmode.js` を import すると、`editmode.js` の依存を通じて循環しうる（`viewer.js` → `lazy.js` → `editmode.js` → …）。**`refs.js` は `state.js` 以外を import しない。**
 - `data-ref` の値は `<鍵>:<種類>:<番号…>` とし、種類と番号の形は IMP-120 の表のとおりとする。**鍵と種類の両方が合うときだけ真とする。** `ownSource` は `data-mermaid` / `data-plantuml` / `data-wavedrom` の有無ではなく、鍵の合う `mermaid` / `plantuml` / `wavedrom` の目印で判断する。
 - `toggleEditMode()` は、`state.editable` が偽なら何もせず `false` を返す（UI-021 のボタンは淡色）。**編集モードを終える側で、編集欄が開いていれば IMP-264 の `refuseIfEditing()` で拒む**（FR-140）。真なら `api.setEditMode(!state.editMode)` を呼び、返った `EditModeDTO.on` を `state.editMode` へ入れて画面へ写す。**呼んだら応答を待たずに `true` を返す**（IMP-244 は戻り値が `false` でなければ既定の動作を止める。`Promise` を返すと、開始できない状態の `false` と区別できない）。**呼ぶ前に見た目を変えない**——開始できなかった場合に戻す処理が要り、得るものが無い。
@@ -2452,7 +2456,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`）にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——`neo` と `classic` は図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
-| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
+| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
 | 6 | 行番号の置き直しを頼む（`requestLineNumbers()`。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
 | 7 | 図の描き直しを起動する（待たない）: **Markdown の文書と Mermaid ファイルのときだけ、`lazy.js` の `switchDiagramView` を 1 回だけ呼ぶ**（IMP-230。**PlantUML・WaveDrom・画像のファイルと状態画面では呼ばない**——見せ方が変わらず、呼ぶと描画の世代が進み、描いている途中の図を捨てて描き直す。4.149.0。P55 の独立したレビュー）。Mermaid の図は新しい設定で描き直し（Mermaid ファイルでも）、切ったときは、まだ描いていない PlantUML と WaveDrom の図を描く。**描き終えたら、行番号の置き直しをもう一度頼む**（テーマの切り替えと同じ。描き直しの間は高さを固定しているため、大きさの変化で気づけないことがある。IMP-243。4.132.0） |
 | 8 | `saveConfig()`（IMP-210） |
@@ -2467,6 +2471,14 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 - **図の地と角丸の見た目（DSP-272 の「印の無い器を持つブロック」）は、`hidden` の器では外す**——`GitHub view` の間だけは、器が隠れていればコードブロックの見た目にする（DSP-024 で上書きする。編集欄を開いているときの規則（`hidden` で選ばない。IMP-233）は変えない）。
 - 右上のボタン（原寸表示・拡大画面・PNG 保存）は出さず、コピーボタンと（編集モードの間の）編集のボタンだけを出す（この 2 つは既定の表示と同じ見え方。UI-027, DSP-024）。原寸表示の状態は捨てず、切ると戻る（IMP-228）。
 - **`renderDocument` からは呼ばない。** `GitHub view` の間に文書を描くときは、手順 8 の描画が PlantUML と WaveDrom を飛ばす（IMP-230）ため、原文の `pre` がそのまま見えている。
+
+**裸の URL のリンクの範囲**（`js/githublinks.js` の `applyGitHubLinks(root)`。MD-003, IMP-138。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）
+
+- Go は、GitHub のほうが広い範囲をリンクにする所だけを `span[data-link-github]` で囲んでいる（IMP-120）。**入れるとき**は、`a` を 1 つ作り、`href` と `data-link` に GitHub の範囲の値を入れ、`span` の中身をすべてその中へ移す。**切るとき**は元へ戻す。
+- **中の `a` は、入れている間だけ `span` に替えておく**（`a` の中に `a` を置かない。クリックと右クリックが内側の URL を拾う）。**要素は作り直さずに動かす。** 切った後の HTML は、入れる前と 1 文字も違わない。
+- `href` は、`www.` に `http://` を足し、ASCII でない文字を `%` で書く（GitHub と同じ）。`Copy link address`（FR-063）は書かれたとおりの文字列を渡す。
+- **鍵の合う `span` だけを触る**（`refs.js` の `ownGitHubLink`。NFR-030）。
+- **範囲の中にフォーカスがあれば、切り替えの前に本文ペインへ移す**（手順 2）。要素を動かすとフォーカスが外れるためである（IMP-202）。
 
 **GitHub が変わったとき**（MD-002）は、`github.css`・`GITHUB_DIAGRAM`（IMP-231）・`genchroma` の `GitHub view` の組（IMP-114）のどれかを直す。違いを挙げる道具は BR-055。
 

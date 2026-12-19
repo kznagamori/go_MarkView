@@ -107,6 +107,10 @@ go_MarkView/
 │   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
 │   │   ├── imageurl.go         画像 URL の書き換え（IMP-118）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
+│   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）
+│   │   ├── barelinkscan.go     その始まりと終わりの決まり（文字の並びだけを見る）
+│   │   ├── barelinktree.go     読み終えた構文木の変換（広い範囲の囲み・メールアドレス・2 段目の URL）
+│   │   ├── barelinkhtml.go     生 HTML と Front Matter の表の中の裸の URL
 │   │   ├── fence.go            フェンスの囲いの行の記録と FenceLocation・前置きの組み立て（IMP-111, IMP-121, IMP-122）
 │   │   ├── locate.go           書き換え位置の特定（Locate。IMP-121）
 │   │   ├── linkend.go          リンクと画像の閉じの位置の記録（IMP-111, IMP-123）

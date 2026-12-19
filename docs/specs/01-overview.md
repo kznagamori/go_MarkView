@@ -80,6 +80,7 @@ CSS・JavaScript・フォント・アイコンといった描画資産はすべ�
 **例外として、既定の表示では、次のものが GitHub と見え方が違うことを受け入れる**（4.73.0。利用者の判断。Front Matter は 4.114.0、PlantUML と WaveDrom は 4.131.0 で書き足した）。`GitHub view` での扱いは MD-003 にある。文字色は、編集モードで付けた修飾（[FR-147](02-functional.md)）に関わるものであり、読み手が文書の構造を取り違えることはない。**4.73.0〜4.161.0 は、生 HTML のタグの直後の `www.` で始まる裸の URL も例外に数えていたが、GitHub のファイルの表示もこれをリンクにし、違いではなかった**（4.162.0。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）。
 
 - **文字色**（FR-147）。GitHub はサニタイズで `style` 属性を取り除くため、色は付かず文字だけが残る。
+- **裸の URL の後ろに空白なしで続く日本語**（[MD-070](04-markdown.md)。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。GitHub は空白まで 1 つのリンクにし（`（https://example.com/a）` の `）` も入る）、押すと開けないことが多い。MarkView は、既定の表示では日本語の手前で終える。`GitHub view` では GitHub と同じにする。
 - **PlantUML と WaveDrom の図**（[FR-024](02-functional.md), [FR-150](02-functional.md)）。GitHub は図にせず、コードブロックのまま出す。
 - **Front Matter（[MD-073](04-markdown.md)）。** GitHub は YAML の Front Matter をいつも表で出し、TOML は本文の文字として出す。**MarkView は既定では隠し、利用者の操作で表か原文で出す**（[FR-029](02-functional.md)）。表は GitHub と同じ形とするが、TOML も表にし、時差の無い日時と一部の数（16 進・8 進・区切り・60 進）の書き方は GitHub と違う。**別名を使った Front Matter は、GitHub は表にせずエラーを出すが、MarkView は既定の表示では表にする**（4.130.0 で確かめた。MD-073）。**`GitHub view` では、別名を使った YAML はエラーと原文で、TOML は本文の文字として、GitHub と同じに出す**（4.160.0。利用者の判断。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。
 

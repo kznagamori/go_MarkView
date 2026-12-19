@@ -121,10 +121,10 @@ flowchart LR
 | FR-060 | コピーボタンの表示 | IMP-115, IMP-221, IMP-228, IMP-268, IMP-125 | DSP-251, DSP-124, DSP-131, DSP-024 |
 | FR-061 | コピー動作 | IMP-221, IMP-310, IMP-115, IMP-116, IMP-119, IMP-120, IMP-260, IMP-230, IMP-233 | DSP-252 |
 | FR-062 | 選択範囲のコピー | IMP-244 | — |
-| FR-063 | 右クリックメニュー | IMP-249, IMP-120, IMP-116, IMP-310, IMP-193, IMP-260, IMP-315, IMP-251, IMP-220, IMP-102, IMP-202, IMP-265, IMP-270 | DSP-140, DSP-015, DSP-352, DSP-141, DSP-350 |
+| FR-063 | 右クリックメニュー | IMP-249, IMP-120, IMP-116, IMP-310, IMP-193, IMP-260, IMP-315, IMP-251, IMP-220, IMP-102, IMP-202, IMP-265, IMP-270, IMP-138 | DSP-140, DSP-015, DSP-352, DSP-141, DSP-350 |
 | FR-070 | テーマの切り替え | IMP-243, IMP-231, IMP-233, IMP-151, IMP-303, IMP-210, IMP-234, IMP-269 | DSP-011, DSP-370, DSP-041 |
 | FR-071 | 初回起動時のテーマ | IMP-151, IMP-175, IMP-303, IMP-210, IMP-243 | DSP-011 |
-| FR-072 | GitHub と同じ見た目（`GitHub view`） | IMP-269, IMP-150, IMP-151, IMP-303, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-229, IMP-230, IMP-231, IMP-232, IMP-241, IMP-243, IMP-244, IMP-247, IMP-249, IMP-255, IMP-264, IMP-265, IMP-267, IMP-268, IMP-290, IMP-302, IMP-321, IMP-114, IMP-153, IMP-295, IMP-254 | DSP-024, DSP-013, DSP-032, DSP-100, DSP-101, DSP-124, DSP-131, DSP-141, DSP-270, DSP-274, DSP-311, DSP-352, DSP-361, DSP-370, DSP-390, DSP-050, DSP-301, DSP-320, DSP-350, DSP-272, DSP-174 |
+| FR-072 | GitHub と同じ見た目（`GitHub view`） | IMP-269, IMP-150, IMP-151, IMP-303, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-229, IMP-230, IMP-231, IMP-232, IMP-241, IMP-243, IMP-244, IMP-247, IMP-249, IMP-255, IMP-264, IMP-265, IMP-267, IMP-268, IMP-290, IMP-302, IMP-321, IMP-114, IMP-153, IMP-295, IMP-254, IMP-138 | DSP-024, DSP-013, DSP-032, DSP-100, DSP-101, DSP-124, DSP-131, DSP-141, DSP-270, DSP-274, DSP-311, DSP-352, DSP-361, DSP-370, DSP-390, DSP-050, DSP-301, DSP-320, DSP-350, DSP-272, DSP-174 |
 | FR-080 | 文書内検索 | IMP-241, IMP-321, IMP-229, IMP-268, IMP-244, IMP-269 | DSP-160, DSP-161, DSP-360, DSP-361, DSP-352 |
 | FR-081 | 表示倍率の変更 | IMP-242, IMP-267 | DSP-021, DSP-350, DSP-130, DSP-311 |
 | FR-090 | 外部エディタで開く | IMP-170, IMP-171, IMP-190, IMP-192, IMP-309, IMP-310, IMP-331, IMP-196, IMP-202, IMP-105, IMP-307 | DSP-100, DSP-151 |
@@ -144,7 +144,7 @@ flowchart LR
 | FR-143 | 書き込みの規則 | IMP-107, IMP-106, IMP-195, IMP-190, IMP-102, IMP-024, IMP-332, IMP-109, IMP-310, IMP-316, IMP-192, IMP-320, IMP-100, IMP-315, IMP-194, IMP-122, IMP-124, IMP-264, IMP-105 | DSP-321, DSP-350 |
 | FR-144 | 元に戻す・やり直す | IMP-108, IMP-263, IMP-195, IMP-244, IMP-109, IMP-310, IMP-316, IMP-192, IMP-122, IMP-264 | DSP-321, DSP-352, DSP-350 |
 | FR-145 | コードブロックと図の書き換え | IMP-122, IMP-121, IMP-120, IMP-260, IMP-126, IMP-127, IMP-115, IMP-116, IMP-106, IMP-109, IMP-195, IMP-264, IMP-228, IMP-244, IMP-249, IMP-310, IMP-316, IMP-321, IMP-203, IMP-315, IMP-223, IMP-253, IMP-245 | DSP-128, DSP-124, DSP-126, DSP-320, DSP-321, DSP-352, DSP-151 |
-| FR-146 | 選んだ文字の取り消し線 | IMP-124, IMP-123, IMP-120, IMP-260, IMP-116, IMP-106, IMP-109, IMP-195, IMP-265, IMP-266, IMP-249, IMP-244, IMP-202, IMP-310, IMP-315, IMP-316, IMP-203, IMP-302 | DSP-103, DSP-140, DSP-141, DSP-151, DSP-321, DSP-352, DSP-350, DSP-126, DSP-121 |
+| FR-146 | 選んだ文字の取り消し線 | IMP-124, IMP-123, IMP-120, IMP-260, IMP-116, IMP-106, IMP-109, IMP-195, IMP-265, IMP-266, IMP-249, IMP-244, IMP-202, IMP-310, IMP-315, IMP-316, IMP-203, IMP-302, IMP-138 | DSP-103, DSP-140, DSP-141, DSP-151, DSP-321, DSP-352, DSP-350, DSP-126, DSP-121 |
 | FR-147 | 選んだ文字の文字色 | IMP-124, IMP-123, IMP-116, IMP-265, IMP-266, IMP-249, IMP-202, IMP-310, IMP-316, IMP-120, IMP-260, IMP-106, IMP-109, IMP-195, IMP-203, IMP-315, IMP-302, IMP-269 | DSP-010, DSP-121, DSP-141, DSP-103, DSP-321, DSP-370, DSP-352, DSP-151, DSP-126 |
 | FR-150 | WaveDrom 図の表示 | IMP-234, IMP-115, IMP-116, IMP-120, IMP-260, IMP-110, IMP-111, IMP-129, IMP-230, IMP-220, IMP-221, IMP-228, IMP-241, IMP-243, IMP-253, IMP-254, IMP-255, IMP-264, IMP-122, IMP-290, IMP-302 | DSP-274, DSP-124, DSP-251, DSP-021, DSP-370 |
 | FR-151 | WaveDrom ファイルの表示 | IMP-127, IMP-105, IMP-102, IMP-100, IMP-110, IMP-115, IMP-116, IMP-120, IMP-122, IMP-129, IMP-134, IMP-186, IMP-203, IMP-220, IMP-230, IMP-234, IMP-260, IMP-302, IMP-304, IMP-312 | DSP-273, DSP-274, DSP-112 |
@@ -207,7 +207,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | MD-001 | 準拠する仕様 | IMP-111 | DSP-001, DSP-012, DSP-024 |
 | MD-002 | 判定基準 | IMP-041 | DSP-001, DSP-024, DSP-012, DSP-121 |
-| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-114, IMP-229, IMP-231, IMP-232, IMP-268 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-270 |
+| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-114, IMP-229, IMP-231, IMP-232, IMP-268, IMP-138 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-270 |
 | MD-010 | フォント | — | DSP-020 |
 | MD-011 | 基本メトリクス | — | DSP-020, DSP-021 |
 | MD-020 | 見出し | IMP-117, IMP-227 | DSP-022, DSP-023, DSP-121 |
@@ -226,10 +226,10 @@ flowchart LR
 | MD-051 | 絵文字ショートコード | IMP-111 | DSP-020 |
 | MD-060 | 数式の記法 | IMP-113, IMP-232, IMP-269 | DSP-271, DSP-024 |
 | MD-061 | 数式の遅延読み込み | IMP-230 | — |
-| MD-070 | リンク | IMP-223, IMP-312, IMP-120, IMP-111 | DSP-121 |
+| MD-070 | リンク | IMP-223, IMP-312, IMP-120, IMP-111, IMP-138, IMP-269 | DSP-121 |
 | MD-071 | 画像 | IMP-118, IMP-228, IMP-312, IMP-128, IMP-226 | DSP-123 |
 | MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118 | DSP-121, DSP-122, DSP-024 |
-| MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269 | DSP-131 |
+| MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269, IMP-138 | DSP-131 |
 | MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269 | DSP-270, DSP-124, DSP-024, DSP-352, DSP-381 |
 | MD-081 | Mermaid のセキュリティ設定 | IMP-231, IMP-223 | — |
 | MD-082 | Mermaid の遅延読み込み | IMP-230, IMP-120, IMP-260 | — |
@@ -383,6 +383,7 @@ flowchart LR
 | IMP-127 | Mermaid ファイルと WaveDrom ファイルの変換 | FR-026, MD-087, FR-145, FR-028, FR-029, FR-151, MD-091, AR-030 |
 | IMP-128 | 画像ファイルの変換 | FR-014, FR-027, FR-053, MD-071, FR-028, FR-029 |
 | IMP-129 | 行番号の目印 | FR-028, UI-056, NFR-030, AR-031, NFR-011, FR-150, FR-151 |
+| IMP-138 | 裸の URL の自動リンク | MD-070, MD-003, MD-073, FR-063, FR-072, FR-146 |
 | IMP-130 | filetree 型定義 | FR-031, FR-038, UI-034 |
 | IMP-131 | 読み込み | FR-032, FR-035, NFR-020, FR-037, FR-038, FR-039 |
 | IMP-132 | フィルタ規則 | FR-031, FR-037, FR-038 |
@@ -465,7 +466,7 @@ flowchart LR
 | IMP-266 | 見える文字の数え方 | FR-146, FR-147, BR-054, NFR-061 |
 | IMP-267 | 行番号の列 | FR-028, UI-056, UI-021, UI-110, NFR-012, NFR-030, FR-081, NFR-061, UI-020, UI-115, FR-072 |
 | IMP-268 | Front Matter の切り替え | FR-029, UI-057, MD-073, FR-080, UI-021, UI-024, UI-110, NFR-030, FR-060, UI-020, UI-115, FR-072, MD-003, FR-110 |
-| IMP-269 | `GitHub view` の切り替え | FR-072, UI-027, MD-003, FR-023, FR-024, FR-029, FR-070, FR-080, FR-130, FR-140, FR-147, UI-020, UI-021, UI-053, UI-054, UI-057, UI-090, UI-110, UI-115, MD-060, MD-073, MD-080, MD-083, NFR-012 |
+| IMP-269 | `GitHub view` の切り替え | FR-072, UI-027, MD-003, FR-023, FR-024, FR-029, FR-070, FR-080, FR-130, FR-140, FR-147, MD-070, UI-020, UI-021, UI-053, UI-054, UI-057, UI-090, UI-110, UI-115, MD-060, MD-073, MD-080, MD-083, NFR-012 |
 | IMP-270 | ファイルツリーの右クリックメニュー | FR-030, FR-035, FR-036, FR-063, UI-031, UI-032, UI-051, FR-052, FR-039 |
 | IMP-271 | ファイルツリーのフィルター | FR-035, FR-037, UI-033, UI-090, UI-024, FR-031, FR-052, FR-110, FR-140, UI-115, UI-051 |
 | IMP-272 | ファイルツリーの並べ替えの枚 | FR-038, FR-035, UI-030, UI-034, UI-024, UI-033, UI-110, UI-114, FR-140, UI-051, UI-090, UI-115 |
@@ -608,7 +609,7 @@ flowchart LR
 | 表示仕様に対応があるもの | 144（4.131.0 で 9 件増えた。新設の 12 件のうち MD-089 / MD-090 / BR-055 を除く。4.132.0 で FR-021 に DSP-151 を足した） |
 | 実装・表示のいずれにも対応がないもの | 14（4.131.0 で BR-055 を足した） |
 | 実装・表示が未割当のもの（`TBD`。90.6.5） | **0** |
-| 実装仕様の総数（`IMP`） | 164（4.130.0 で IMP-198 / IMP-319、4.131.0 で IMP-234 / IMP-269 / IMP-273 を足した） |
+| 実装仕様の総数（`IMP`） | 165（4.130.0 で IMP-198 / IMP-319、4.131.0 で IMP-234 / IMP-269 / IMP-273、4.163.0 で IMP-138 を足した） |
 | 表示仕様の総数（`DSP`） | 91（4.131.0 で DSP-024 / DSP-117 / DSP-274 を足した） |
 
 ### 90.6.2 対応がない要求とその理由 **MUST**
@@ -728,6 +729,7 @@ flowchart LR
 > | BUG-090（`GitHub view` のコピーボタンの置き方と見た目が GitHub と違う。rc.6 の実装。4.160.0。`v1.2.0-rc.6` を打つ前の MD-003 の実現性検討で見つけ、利用者の判断で rc.6 に加えた） | — | E2E-231 の確認内容 | **済**（4.160.0。`github.css`・`tokens.css`。DSP-024, DSP-251, DSP-010。**コミットは `068247e`**） |
 > | BUG-091（`GitHub view` の Mermaid の図が GitHub の図のページと違う（ラベル・行の間隔・枠）。rc.6 の実装。4.160.0。`v1.2.0-rc.6` を打つ前の MD-003 の実現性検討で見つけ、利用者の判断で rc.6 に加えた） | UT-816 の 15〜19（描画スモークの github 部） | E2E-231 の確認内容 | **済**（4.160.0。`lazy.js`・`github.css`・`scripts/smoke`。MD-080, MD-081, IMP-231, DSP-024, DSP-270。**コミットは `068247e`（検査は `a609df9`）**） |
 > | BUG-092（`GitHub view` で、別名を使った YAML と TOML の Front Matter を表にする。rc.6 の実装。4.160.0。`v1.2.0-rc.6` を打つ前の MD-003 の実現性検討で見つけ、利用者の判断で rc.6 に加えた） | UT-227 の 12〜17、UT-209 の 74・75 | E2E-413 の確認内容。検証用データは `testdata/e2e/frontmatter/alias.md`・`toml.md` | **済**（4.160.0。表を組めない別名と、切るときのフォーカスは 4.161.0。`frontmattergh.go`・`frontmatter.go`・`frontmatter.js`・`githubview.js`・`copy.js`・`github.css`・`strings.js`。MD-073, IMP-125, IMP-221, IMP-268, IMP-290, DSP-131。**コミットは `1ff7b72`・`068247e`**） |
+> | BUG-093（裸の URL がリンクにならない所がある——全角の記号の直後・生 HTML の中・点の無いホスト・Front Matter の値。`v1.0.0` から。4.163.0。push した後の `ghcompare` と BUG-089 の確かめ直しで見つけ、利用者の判断で rc.6 に加えた） | UT-235、UT-120 の 29、UT-220 の 9、UT-826 の 18〜22（描画スモークの github 部） | E2E-231 の確認内容 48〜50 | **済**（4.163.0。`barelink*.go`（4 つ）・`githublinks.js` ほか。MD-070, MD-003, MD-073, IMP-138, IMP-120, IMP-260, IMP-269, DSP-024。**push した後の `ghcompare` で見本を見るまで、「未確認」の行は確かめ終えていない**。BR-055） |
 >
 > **4.132.0 の横断レビューで決めた、実物と違う振る舞いの追随**（どれも v1.0.0 からの実物。rc.6 の実装で直した。利用者の判断）:
 >
