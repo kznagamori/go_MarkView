@@ -196,20 +196,11 @@
   color: var(--success-fg);
 }
 
-/* --- Mermaid の図の枠と、文字を測るときの書体（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
+/* --- Mermaid の図の枠（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
    GitHub の図のページは、枠の高さを図の高さと 180px の大きいほうにし、図を左右の中央に置く。px で与え、倍率に追随しない
-   （図と同じ。DSP-021）。
-   **Mermaid は body の直下に一時の SVG を足して文字を測り、書体を指定しないものは body の書体を引き継ぐ。** GitHub の図の
-   ページの body の書体（12px）を、その SVG に当てる——シーケンス図の行の間隔が GitHub と同じになる。測った値は書体を鍵に
-   入れずに控えられるため、lazy.js の GITHUB_DIAGRAM で太さを "normal" にして鍵を分けてある。**本文の書体は替えない**
-   （画面がちらつかない）。#app の外の要素なので、#app[data-view] を :has で見る。Mermaid ファイルの図にも効く（FR-072） */
+   （図と同じ。DSP-021）。文字を測る SVG の書体の規則は、Mermaid 13 が SVG で測らないため外した（4.168.0） */
 #app[data-view="github"] .markdown-body.is-markdown .code-block > .mermaid-rendered {
   min-height: 180px;
-}
-
-body:has(> #app[data-view="github"]) > svg {
-  font-family: Helvetica, arial, freesans, clean, sans-serif;
-  font-size: 12px;
 }
 
 /* --- Front Matter（DSP-024, DSP-131。4.160.0。BUG-092） ---

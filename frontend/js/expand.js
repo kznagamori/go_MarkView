@@ -8,7 +8,6 @@
 // 本文ペインへのフォーカスは main.js が渡す deps.focusViewer で戻す（IMP-220）。
 
 import { buildBar, comboOf, commandOf } from "./expandbar.js";
-import { dismissDiagramTooltip } from "./lazy.js";
 import { naturalSize } from "./media.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
@@ -200,8 +199,6 @@ export function onDocumentSwitched() {
 // **本文のレイアウトを動かさない**（FR-122 の「本文のスクロール位置を保つ」）。Mermaid の SVG のインラインの
 // max-width は控えて外す（IMP-228 と同じ扱い）。
 function moveIn(target) {
-  // ノードに乗せたままキーで開くと、ツールチップが拡大画面の上に残る（IMP-231。BUG-059）
-  dismissDiagramTooltip(target);
   const rect = target.getBoundingClientRect();
   // 本来の大きさは本文にあるうちに測る——固有の大きさを持たない SVG の画像は、本文で描いている大きさを本来の
   // 大きさとみなす（IMP-228 の naturalSize。DSP-173）。外した後では描いている大きさが 0 になる
@@ -226,7 +223,6 @@ function moveIn(target) {
 // 指示なら捨てる**（IMP-253）。
 function restoreTarget(putBack) {
   const { target, placeholder, savedMaxWidth } = view;
-  dismissDiagramTooltip(target); // 図を動かす・捨てる前に（IMP-231。BUG-059）
   if (savedMaxWidth) target.style.maxWidth = savedMaxWidth;
 
   if (putBack && placeholder.isConnected) placeholder.replaceWith(target);

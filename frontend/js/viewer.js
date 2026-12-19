@@ -19,7 +19,7 @@ import { applyEditMode, isEditableBlock, isEditableCell } from "./editmode.js";
 import { restoreSelection } from "./format.js";
 import { renderOutline, observeHeadings, syncActive } from "./outline.js";
 import { attachCopyButtons } from "./copy.js";
-import { dismissDiagramTooltip, drawDiagrams, drawMath, startDrawing } from "./lazy.js";
+import { drawDiagrams, drawMath, startDrawing } from "./lazy.js";
 import { attachImageButtons, captureMedia, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
 import { isOwnRef } from "./refs.js";
@@ -134,8 +134,6 @@ export function renderDocument(doc) {
   //     **控えるより前に閉じる**——開く前のフォーカス（チェックボックス）へ戻してから、その順番を控える。
   //     **編集欄はここでは開いていない**（4.75.0）——開いている間は再描画を blockedit.js が控える（IMP-264）。
   closeContextMenu();
-  //     図のノードのツールチップもどちらの場合も消す（差し替えた後では消す契機が届かない。IMP-231。BUG-059）
-  dismissDiagramTooltip(markdown);
   const kept = doc.sameDocument ? captureRedraw(markdown) : null;
   if (!doc.sameDocument) leaveDocument();
   //     図の保存の枚は、同じ文書の再描画なら閉じる。**保存の途中なら閉じない**（作り始めた画像のまま。UI-058, IMP-254）。

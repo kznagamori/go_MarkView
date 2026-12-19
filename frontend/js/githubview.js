@@ -73,7 +73,7 @@ export function toggleGitHubView() {
   if (!deps.isPngSaving()) deps.closePngPanel(false);
   if (hidesFocus(root, markdown)) deps.focusViewer();
 
-  // 3. 反転し、読んでいた所を動かさずに 4〜7 を行う（FR-072）。図の描き直しの Promise を返す——neo と classic は図の高さが
+  // 3. 反転し、読んでいた所を動かさずに 4〜7 を行う（FR-072）。図の描き直しの Promise を返す——2 つの表示では図の高さが
   //    違い、描き終えるたびに下の本文が動く（IMP-267 の keepReadingPosition が、終わるまで同じ所へ戻す）
   state.gitHubView = !state.gitHubView;
   keepReadingPosition(() => {

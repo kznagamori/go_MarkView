@@ -249,10 +249,6 @@ export const S = {
     `PlantUML could not render this diagram. It may be unsupported or larger than ${maxPx.toLocaleString("en-US")} px.`,
   pumlFailed: "PlantUML rendering did not complete.",
 
-  // Mermaid が描く途中に測った大きさが、表示されている形と食い違った（MD-080, IMP-231。BUG-082。lazy.js の verifyLayout）。
-  // 崩れた図の代わりに出す
-  mermaidMisLaid: "Mermaid could not lay out this diagram correctly in this environment. Reload (F5) to try again.",
-
   // WaveDrom の図を描けなかった理由の 4 種（FR-150, MD-088, DSP-274。4.131.0）。message は JSON5 の解析器の文言から
   // 頭の「JSON5: 」を除いたもの（行と桁を含む。IMP-234）
   waveSyntax: (message) => `WaveDrom: ${message}. JavaScript expressions are not supported.`,

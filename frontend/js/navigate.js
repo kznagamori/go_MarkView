@@ -11,7 +11,6 @@ import { holdIfEditing, refuseIfEditing } from "./blockedit.js";
 import * as api from "./api.js";
 import { leaveDocument } from "./docswitch.js";
 import { loadTreeRoot, revealCurrent } from "./filetree.js";
-import { dismissDiagramTooltip } from "./lazy.js";
 import { observeHeadings, renderOutline } from "./outline.js";
 import { showStateScreen } from "./overlay.js";
 import { state } from "./state.js";
@@ -69,7 +68,6 @@ export function showError(error) {
 // **先頭で docswitch.js の leaveDocument を呼ぶ**——状態画面へ移ることは文書の切り替えであり
 // （1.7, DSP-352）、renderDocument の手順 0a と同じ後始末を通す（IMP-250）。
 export function enterStateScreen(kind, error) {
-  dismissDiagramTooltip($("markdown")); // 本文を空にする前に（IMP-231。BUG-059）
   leaveDocument();
   state.doc = null;
   state.target = screenTarget(kind, error);

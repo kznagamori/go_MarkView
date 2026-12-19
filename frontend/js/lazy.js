@@ -2,7 +2,7 @@
 //
 // 読み込みは frontend/vendor/ への相対パスで行う。**外部 URL を参照しない**（AR-020）。
 // 一度読み込んだら state.lazy に記録し、以降は読み直さない。**読み込み中の資産は、その読み込みを待つ**
-// （drawing.js の loadScript / loadStyle。同じ資産を 2 度実行しない）。
+// （drawing.js の loadScript / loadStyle。同じ資産を 2 度実行しない。Mermaid は ES モジュールなので import() が受け持つ）。
 //
 // 呼び出し側（viewer.js）が doc.needsMermaid / doc.needsKaTeX を見て呼ぶ。
 // **この条件分岐が NFR-013 の実体である。**
@@ -17,17 +17,14 @@
 // 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014。v1.0.0 はこの形だった）。
 // **鍵の合わないブロックは HTML のまま残し、理由も書き込まない。**
 
-import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
+import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, startDrawing } from "./drawing.js";
 import { onAllDiagramsSettled, onDiagramSettled } from "./media.js";
 import { drawPlantUML, redrawPlantUML } from "./puml.js";
 import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
-import { closeSheets } from "./sheets.js";
 import { state } from "./state.js";
-import { S } from "./strings.js";
-import { afterRendering, guardMeasuring, viewBoxMatchesContent } from "./freshmeasure.js";
-import { githubLabels, githubLabelsText } from "./ghlabels.js"; // GitHub view のラベルの絞り込み（IMP-231。4.160.0）
+import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub view の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 
 export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
@@ -45,20 +42,53 @@ function inMermaidTurn(fn) {
   return run;
 }
 
-// GitHub の図を描くページの設定（IMP-231, DSP-024。2026-12-13 に確かめ、2026-12-16 に neo と余白を確かめ直した）。GitHub view の
-// ときだけ足す。**値は DSP-024 の表と対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）。
-// **シーケンス図の 3 つの太さは、描く文字の太さ（400）と同じ "normal" を書いて、Mermaid が測った値の控えの鍵を既定の表示と
-// 分ける**（4.160.0。BUG-091）。GitHub view の間は、文字を測る一時の SVG に GitHub の図のページの書体を当てる（github.css）。
-// 控えの鍵に書体は入らないため、分けないと、先に描いた表示の値が使われる（4.147.0 で「書体を替えても効かない」と見た理由）。
+// GitHub の図（Mermaid 12 の neo）に寄せる設定（IMP-231, DSP-024。4.168.0）。GitHub view のときだけ足す。**値は DSP-024 の表と
+// 対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）。
+//
+// Mermaid 13 には 12 の neo と同じ見た目が無い（look の指定が無くなった）。12 の配色のテーマ（classic / classic-dark）に、
+// 12.4.1 の neo と並べて測った値を足す。**合わせられない所は MD-003 の 2 つ目の表に挙げてある**（シーケンス図の行の間隔ほか）。
 const GITHUB_DIAGRAM = {
-  flowchart: { diagramPadding: 48 },
-  sequence: { diagramMarginY: 40, messageFontWeight: "normal", noteFontWeight: "normal", actorFontWeight: "normal" },
+  fontFamily: '"trebuchet ms", verdana, arial, sans-serif', // 12 の既定の書体。13 の既定は Arimo・Arial
+  flowchart: { diagramPadding: 48, curve: "basis" },
+  sequence: { diagramMarginY: 40, height: 80 },
+  er: { diagramPadding: 8, entityPadding: 9.4 },
   gantt: { useWidth: 1200 },
   pie: { useWidth: 1200 },
 };
+const GITHUB_VARIABLES = {
+  arrowheadGap: 4,
+  arrowheadLength: 10.5,
+  arrowheadWidth: 12.78,
+  circleArrowheadSize: 14,
+  circleArrowheadGap: 3.15,
+  crossArrowheadSize: 10.4,
+  crossArrowheadGap: 2.96,
+  nodePaddingX: 16,
+  nodePaddingY: 12,
+  stadiumPaddingX: 40,
+  stadiumPaddingY: 24,
+  hexagonPaddingX: 70,
+  hexagonPaddingY: 32,
+  hexagonSlant: 3.5,
+  doubleCircleGap: 12,
+  doubleCirclePadding: 16,
+  circlePadding: 16,
+  circleMinDiameter: 44,
+  subroutinePaddingX: 28,
+  subroutinePaddingY: 12,
+  cylinderPaddingX: 24,
+  cylinderPaddingY: 24,
+  oddPaddingX: 42,
+  oddPaddingY: 24,
+  actorRadius: 6,
+  dropShadow: "drop-shadow(1px 2px 2px rgb(185 185 185))",
+};
+const GITHUB_LIGHT = { edgeLabelBackground: "rgba(232, 232, 232, 0.5)" };
+const GITHUB_DARK = { edgeLabelBackground: "rgba(88, 88, 88, 0.5)", useGradient: true }; // Dark は枠がグラデーションになる
 
-
-const MERMAID_JS = "vendor/mermaid/mermaid.min.js";
+// Mermaid（ES モジュール。4.168.0）。本体が、描く図の種類に要る chunks/ のファイルを、同じ場所から自分で読む（AR-021）。
+const MERMAID_JS = "../vendor/mermaid/mermaid-max.esm.min.mjs";
+let mermaid = null; // 読み込んだ Mermaid（既定の export）。window.mermaid は使わない
 const KATEX_JS = "vendor/katex/katex.min.js";
 const KATEX_CSS = "vendor/katex/katex.min.css";
 
@@ -97,85 +127,96 @@ export async function redrawDiagrams(root, gen = startDrawing()) {
 
 // ensureMermaid は未読込なら読み込み、テーマに合わせて初期化する（IMP-230, IMP-231）。
 export async function ensureMermaid() {
-  if (!state.lazy.mermaid) {
-    await loadScript(MERMAID_JS);
-    state.lazy.mermaid = true;
-  }
+  await loadMermaid();
   initMermaid(state.theme);
 }
 
+// loadMermaid は Mermaid を 1 度だけ読む。**読み込みの途中で重なっても、import() が同じモジュールを返す**。読めなければ
+// 例外のまま返し、次に描くときに読み直す（import() は、失敗したファイルを取り直す）。
+async function loadMermaid() {
+  if (state.lazy.mermaid) return;
+  mermaid = (await import(MERMAID_JS)).default;
+  state.lazy.mermaid = true;
+}
+
 // renderMermaidImage は図の PNG 保存のための描き直し（FR-123, IMP-231, IMP-255。4.116.0）。保存の色（theme: light /
-// dark）で initialize し直して描き、**SVG の文字列を返したうえで表示中のテーマの設定へ戻す**。本文には入れず、
-// onDiagramSettled / syncHits / onAllDiagramsSettled を呼ばず、描画の世代を進めない（本文の描画ではない）。
+// dark）で initialize し直して描き、**SVG の文字列を返したうえで表示中のテーマの設定へ戻す**。本文（#markdown）には
+// 入れず、onDiagramSettled / syncHits / onAllDiagramsSettled を呼ばず、描画の世代を進めない（本文の描画ではない）。
 // 呼ぶのは色が表示中のテーマと違うときだけ（IMP-255）。描けなければ例外（呼び出し側は png-create）。
+//
+// **Mermaid 13 の SVG の文字列には、ラベルの中身が無い**（mountDiagram）。画面の外の見えない器に入れてラベルを差し込み、
+// 文字列に戻す。
 export async function renderMermaidImage(source, theme) {
-  if (!state.lazy.mermaid) {
-    await loadScript(MERMAID_JS);
-    state.lazy.mermaid = true;
-  }
+  await loadMermaid();
   return inMermaidTurn(async () => {
+    const host = document.createElement("div");
+    host.className = "mermaid-offscreen";
     initMermaid(theme);
     try {
-      // 本文の図と同じく renderOnce（描く間の測定を守る。IMP-231）。保存の図は本文に入れないため、
-      // 2 段目（描画が済んだ後の確かめ）は行わない
-      const { svg } = await renderOnce(source);
-      return state.gitHubView ? githubLabelsText(svg) : svg; // 表示中の図と同じにラベルを絞る（4.160.0。BUG-091）
+      const drawn = await renderOnce(source);
+      document.body.appendChild(host);
+      mountDiagram(host, drawn);
+      return new XMLSerializer().serializeToString(host.querySelector(":scope > svg"));
     } finally {
+      host.remove();
       initMermaid(state.theme);
     }
   });
 }
 
-// renderOnce は図を 1 回描く。**描く間だけ、測定を guardMeasuring で包む**（IMP-231。古い形が返る WebView2 の BUG-082 と、
-// 表示スケールの誤差の BUG-083。freshmeasure.js）。**順番待ち（inMermaidTurn）の中で呼ぶ**——initialize と render の組を
-// 崩さず、包みが 2 つの描画で重ならない。id は描くたびに新しくし、Mermaid が body に残す作業用の要素を片付ける（画面の
-// 要素であり、文書の id（user-content- で始まる。AR-053）とは重ならない）。
-async function renderOnce(source) {
-  const id = nextDiagramId("mermaid");
-  const restore = guardMeasuring();
-  try {
-    return await window.mermaid.render(id, source);
-  } finally {
-    restore();
-    const leftover = document.getElementById(`d${id}`);
-    if (leftover) leftover.remove();
-  }
+// renderOnce は図を 1 回描く（本文の図・描き直し・PNG 保存のすべてがここを通る。IMP-231）。**順番待ち（inMermaidTurn）の中で
+// 呼ぶ**——initialize と render の組を崩さない。id は描くたびに新しくする（画面の要素であり、文書の id（user-content- で
+// 始まる。AR-053）とは重ならない）。
+function renderOnce(source) {
+  return mermaid.render(nextDiagramId("mermaid"), source);
+}
+
+// mountDiagram は、描いた図を器へ入れる（IMP-231。4.168.0）。**入れた後に bindFunctions を必ず呼ぶ**——Mermaid 13 の SVG の
+// 文字列には、HTML のラベルの置き場所だけがあり、無害化した中身はこの関数が差し込む。呼ばないと、ラベルの無い図になる。
+// **器は、呼ぶ前に画面の木につないでおく**（Mermaid が器の中の要素を探し、差し込む）。
+//
+// GitHub view の間は、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで絞り、線のラベルの箱の枠を外す（BUG-091）。
+function mountDiagram(holder, { svg, bindFunctions }) {
+  // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
+  // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
+  // これ以外に図を DOM へ入れる手段がない。
+  holder.innerHTML = svg;
+  if (bindFunctions) bindFunctions(holder);
+  if (!state.gitHubView) return;
+  githubLabels(holder);
+  githubEdgeBoxes(holder);
 }
 
 // initMermaid は Mermaid をテーマ（light / dark）に合わせて初期化する。設定の残りは本文と保存で同じにする（IMP-231）。
 function initMermaid(theme) {
-  window.mermaid.initialize(mermaidConfig(theme, state.gitHubView));
+  mermaid.initialize(mermaidConfig(theme, state.gitHubView));
 }
 
 // mermaidConfig は mermaid.initialize の設定を組み立てる（IMP-231。4.131.0）。本文の描画・テーマの描き直し・GitHub view の
-// 切り替え・PNG 保存のための描き直しのすべてがこれを使う。**既定の表示と GitHub view で違うのは look と GITHUB_DIAGRAM だけ**
-// （MD-080, DSP-024。設定の外では、ラベルの絞り込み（githubLabels）と、github.css の図の枠と測るときの書体。4.160.0）。
-// securityLevel は GitHub の antiscript に合わせない（MD-081。同梱の Mermaid では strict と同じ動き）。シーケンス図の行の間隔は
-// 4.160.0 から合わせる（GITHUB_DIAGRAM の太さと github.css の書体。BUG-091。4.147.0 では合わせていなかった）。
+// 切り替え・PNG 保存のための描き直しのすべてがこれを使う。**initialize は呼ぶたびに前の設定をすべて置き換える**。
+//
+// **既定の表示では、見た目に関わる設定を渡さない**（MD-080, DSP-270。4.168.0。利用者の判断）。渡すのはテーマの名前だけで、
+// 書体・線の形・余白・影は Mermaid 13 の既定のまま。資産の更新で既定が変われば見た目も変わる——黙って変わったことには、
+// 描画スモーク（UT-816）で気づく。
 function mermaidConfig(theme, gitHubView) {
-  // securityLevel は strict 固定（MD-081）。図の定義からスクリプトや
-  // クリックハンドラが実行されないようにする。
-  //
-  // **dompurifyConfig の SANITIZE_NAMED_PROPS を落とさない**（IMP-231, AR-053）。図のラベルには
-  // 書き手が HTML を書け（`A["<span id='tooltip'>x</span>"]`）、strict でもその id は SVG の中に
-  // 残り、画面の要素（#tooltip）や同梱資産の決め打ち（#status）を乗っ取る（BUG-011）。
-  // この設定で DOMPurify が id / name を user-content- 付きへ書き換える（Mermaid 11.17.2 で実測）。
-  // 資産を更新したら描画スモーク（BR-054）でこれが効いていることを確かめる。
-  //
-  // **look を省かない**（MD-080, DSP-270, BUG-021）。Mermaid 12.0.0 から図種別ごとの既定が
-  // neo になり、すべてのノードに灰色の影と枠のグラデーションが付く（Dark では光のにじみに見える）。
-  // 省くと同梱資産の更新だけで見た目が変わる。**既定の表示は classic に固定し、GitHub view では GitHub に合わせる**（いまは
-  // neo。BUG-047。4.131.0）。GitHub が変わったら GitHub view の側と描画スモークの期待値（scripts/smoke の githubLook）を変える。
-  return {
+  const dark = theme === "dark";
+  const common = {
     startOnLoad: false,
-    securityLevel: "strict",
-    theme: theme === "dark" ? "dark" : "default",
-    look: gitHubView ? "neo" : "classic",
-    dompurifyConfig: { SANITIZE_NAMED_PROPS: true },
-    ...(gitHubView ? GITHUB_DIAGRAM : {}),
+    securityLevel: "strict", // MD-081。図の定義からスクリプトやクリックハンドラを実行させない
+    htmlLabels: true, // ラベルに書いた HTML（<span>・表など）を描く。13 の既定は false で、タグが文字のまま出る
+    // 色を決まった値で書かせる。既定では var(--mermaid-…) と color-mix() になり、SVG を画面の外で画像に読む PNG 保存
+    // （IMP-255）と、色を比べる描画スモーク（UT-816）の前提が崩れる
+    output: { cssVariables: false },
+  };
+
+  if (!gitHubView) return { ...common, theme: dark ? "dark" : "default" };
+  return {
+    ...common,
+    ...GITHUB_DIAGRAM,
+    theme: dark ? "classic-dark" : "classic",
+    themeVariables: { ...GITHUB_VARIABLES, ...(dark ? GITHUB_DARK : GITHUB_LIGHT) },
   };
 }
-
 
 // ensureKaTeX は未読込なら JS と CSS を読み込む（IMP-230）。
 export async function ensureKaTeX() {
@@ -223,16 +264,6 @@ export async function drawMermaid(root, gen = startDrawing()) {
   }
 }
 
-// dismissDiagramTooltip は、root の中のノードが出している Mermaid のツールチップ（click の説明）を消す（IMP-231。
-// BUG-059）。**図を画面から取り除く・動かす前に呼ぶ。** 消す処理は Mermaid がノードの mouseout に付けており、ノードが
-// 無くなると届かず、ツールチップだけが画面に残る。Mermaid は出しているノードに hover のクラスを付ける。
-// **要素（body の末尾の .mermaidTooltip）は削除しない**——残った図が古い要素を持ち続け、二度と出なくなる。
-export function dismissDiagramTooltip(root) {
-  for (const node of root.querySelectorAll("g.hover")) {
-    node.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
-  }
-}
-
 // redrawMermaid はテーマ切り替え後に引き直す（IMP-231, FR-070）。
 //
 // 描画済みの SVG を原文（ownSource。Go 側が data-source に持たせた値）から作った <pre> へ
@@ -251,7 +282,6 @@ export async function redrawMermaid(root, gen = startDrawing()) {
     if (!rendered || block.classList.contains("is-code-editing")) continue;
 
     holdHeight(block);
-    dismissDiagramTooltip(rendered);
     const pre = document.createElement("pre");
     pre.className = "mermaid-source";
     pre.textContent = ownSource(block) ?? "";
@@ -301,70 +331,34 @@ async function drawOne(pre, gen) {
 
   try {
     // 呼び出し元が鍵の合うブロックに絞っているため、ownSource は文字列を返す。保存のための描き直しと重ねない
-    const { svg, bindFunctions } = await inMermaidTurn(() => renderOnce(ownSource(block) ?? ""));
+    const drawn = await inMermaidTurn(() => renderOnce(ownSource(block) ?? ""));
 
     // **描いている間に世代が変わっていれば、DOM へ反映しない**（IMP-230）。
     if (!isCurrentDrawing(gen)) return;
 
     const holder = document.createElement("div");
     holder.className = "mermaid-rendered";
-    // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
-    // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
-    // これ以外に図を DOM へ入れる手段がない。
-    holder.innerHTML = svg;
-    // GitHub view の間は、ラベルのタグを GitHub の図のページと同じ許可リストで絞る（IMP-231。4.160.0。BUG-091）
-    if (state.gitHubView) githubLabels(holder);
     // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
     holder.hidden = pre.hidden;
 
     pre.replaceWith(holder);
-    if (bindFunctions) bindFunctions(holder);
+    try {
+      mountDiagram(holder, drawn);
+    } catch (error) {
+      holder.replaceWith(pre); // ラベルを差し込めなければ、文字の無い図を残さず、原文と理由を出す（FR-023）
+      throw error;
+    }
 
     const stale = block.querySelector(".mermaid-error");
     if (stale) stale.remove();
     // 描き終えた図を知らせる（IMP-230, IMP-228）。**成功・失敗のどちらでも**、世代が今のときだけ。
     settleDiagram(block);
-    // 描画が済んだ後に、仕上がりを確かめる（2 段目。BUG-082）。**待たない**——文書の描画を止めない
-    verifyLayout(block, holder, gen);
   } catch (error) {
     if (isCurrentDrawing(gen)) {
       showBlockError(block, error);
       settleDiagram(block);
     }
   }
-  // 失敗時に Mermaid が body に残す作業用の要素は、renderOnce が描くたびに片付ける
-}
-
-// pendingChecks は、まだ済んでいない 2 段目の確かめ（whenLayoutVerified が待つ）。
-const pendingChecks = new Set();
-
-// verifyLayout は、描画が済んだ後に、Mermaid が描く途中に決めた枠と表示されている中身がそろっているかを確かめる
-// （2 段目。IMP-231, MD-080。BUG-082。freshmeasure.js の viewBoxMatchesContent）。**そろっていなければ、崩れた図を
-// 出さない**——原文の pre に戻し、理由を添えて（FR-023, DSP-270）、描き終えた知らせをもう一度出す（原寸表示・拡大・
-// PNG 保存のボタンが外れる。onDiagramSettled）。1 段目（withFreshBBox）が効いていれば、ここで見つかることは無い。
-// 見つかったら、1 段目でも防げない別の破れ方である。世代が変わった・器が外れた・編集欄で隠れている・拡大画面へ移って
-// いる図は確かめない。
-// **自動では描き直さない**（同じ環境ではたいてい同じく崩れる。一時の乱れなら F5 で直るため、理由の文で F5 を勧める）。
-// テーマの切り替えでも描き直さず、次の文書の描画（F5 を含む）でもう一度描く（DSP-370, IMP-231）。
-function verifyLayout(block, holder, gen) {
-  const check = afterRendering().then(() => {
-    if (!isCurrentDrawing(gen) || !holder.isConnected || holder.hidden) return;
-    const svg = holder.querySelector(":scope > svg");
-    if (!svg || viewBoxMatchesContent(svg)) return;
-
-    dismissDiagramTooltip(holder);
-    closeSheets(["pngpanel"]); // 待つ間に開いた保存の枚から、崩れた図を保存させない
-    holder.replaceWith(sourcePre("mermaid-source", ownSource(block) ?? "")); // 行番号が読む行の包みも付ける（IMP-267）
-    showBlockError(block, new Error(S.mermaidMisLaid));
-    settleDiagram(block);
-  });
-  pendingChecks.add(check);
-  check.finally(() => pendingChecks.delete(check));
-}
-
-// whenLayoutVerified は、いま予約されている 2 段目の確かめがすべて済むと解決する（描画スモークが待つ。BR-054）。
-export function whenLayoutVerified() {
-  return Promise.all([...pendingChecks]);
 }
 
 // settleDiagram は図 1 つを描き終えた（成功・失敗）ことを知らせる（IMP-230, IMP-228）。**描き直しの間に保っていた
@@ -388,7 +382,9 @@ function showBlockError(block, error) {
 
   const line = document.createElement("p");
   line.className = "mermaid-error";
-  line.textContent = error && error.message ? error.message : String(error);
+  // **1 行目だけを出す**（IMP-231。4.168.0）。Mermaid 13 の文言は、2 行目から原文の抜き書きと `^` の印が続く——すぐ下に
+  // 原文が出ており、1 行につなげると読みにくい
+  line.textContent = (error && error.message ? error.message : String(error)).split("\n")[0];
   // 編集欄を開いている間は隠す（取り消したときに codeedit.js が見せる。IMP-264）
   line.hidden = block.classList.contains("is-code-editing");
   block.insertBefore(line, block.firstChild);

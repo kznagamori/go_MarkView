@@ -15,7 +15,7 @@ import (
 // needsMermaidKey は、この変換で Mermaid ブロックを出力したかを記録する鍵。
 //
 // Mermaid はフロントエンドで描画する（AR-031）。含まない文書では
-// mermaid.min.js を読み込まない（NFR-013）。
+// Mermaid の資産を読み込まない（NFR-013）。
 var needsMermaidKey = parser.NewContextKey()
 
 // 図の種類の名前（Mermaid と WaveDrom。IMP-115, IMP-120, IMP-127）。**言語指定・data-lang・data-<種類>・

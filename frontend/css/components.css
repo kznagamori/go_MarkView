@@ -853,14 +853,6 @@
   border-radius: 0;
 }
 
-/* ノードのツールチップ（click の説明）。Mermaid が body の末尾に 1 つだけ置く。見た目は Mermaid のまま、**初めの位置
-   だけを決める**（DSP-270, IMP-231。BUG-057）——位置の指定が無いと #app の下に置かれ、ページが 6px 高くなる。出すときは
-   Mermaid が left / top を書き込む */
-.mermaidTooltip {
-  top: 0;
-  left: 0;
-}
-
 .mermaid-rendered {
   text-align: center; /* 本文幅の中央（DSP-270） */
 }
@@ -868,6 +860,26 @@
 .mermaid-rendered svg {
   max-width: 100%;
   height: auto;
+}
+
+/* 本文の文字の決まりを、図のラベルに及ぼさない（MD-080, DSP-270, IMP-231。4.168.0）。Mermaid 13 はラベルの幅を body の直下で
+   測る。本文の overflow-wrap などを引き継ぐと、描いた後に折り返しが増え、文字が箱からはみ出して切れる */
+.mermaid-rendered foreignObject {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: auto;
+  letter-spacing: normal;
+  text-indent: 0;
+}
+
+/* 図の PNG 保存で、色を変えて描き直す間だけ使う、画面の外の見えない器（lazy.js の renderMermaidImage。4.168.0）。
+   display: none にしない——ラベルを差し込めても、大きさを測れなくなる */
+.mermaid-offscreen {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* テーマの切り替えで描き直す間は、描き直す前の高さを保つ（DSP-370）。値は drawing.js の holdHeight が

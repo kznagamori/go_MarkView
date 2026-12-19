@@ -184,9 +184,12 @@ func TestBundled(t *testing.T) {
 
 	// UT-801 ケース 11: WaveDrom と JSON5 も最上位の資産で、Bundled 行に出る。中に含まれるもの（WaveDrom の 4 件と
 	// JSON5 の core-js）は出さないが、記録には残す（BR-042, UI-100。4.133.0）。
-	t.Run("WaveDrom と JSON5 を含む 13 件", func(t *testing.T) {
+	// **Mermaid の中のもの**は、名前に空白や `/` のあるものを含む（配布物の告知の見出しのまま。4.168.0）。
+	t.Run("WaveDrom・JSON5 と、Mermaid の中のものを含む 15 件", func(t *testing.T) {
 		setVendorJSON(t, `[
-			{"name":"Mermaid","version":"12.4.1","spdx":"MIT","license":"mermaid/LICENSE"},
+			{"name":"Mermaid","version":"13.0.0","spdx":"MIT","license":"mermaid/LICENSE"},
+			{"name":"@mathjax/src and @mathjax/mathjax-tex-font","version":"4.1.3","spdx":"Apache-2.0","license":"mermaid/THIRD_PARTY_NOTICES","bundledIn":"Mermaid"},
+			{"name":"non-layered-tidy-tree-layout / van der Ploeg (2014)","version":"","spdx":"MIT","license":"mermaid/THIRD_PARTY_NOTICES","bundledIn":"Mermaid"},
 			{"name":"KaTeX","version":"0.19.1","spdx":"MIT","license":"katex/LICENSE"},
 			{"name":"PlantUML","version":"1.2026.10","spdx":"MIT","license":"plantuml/LICENSE"},
 			{"name":"Viz.js","version":"3.24.0","spdx":"MIT","license":"plantuml/licenses/viz-js-MIT.txt","bundledIn":"PlantUML"},
@@ -201,8 +204,8 @@ func TestBundled(t *testing.T) {
 			{"name":"core-js","version":"2.6.5","spdx":"MIT","license":"json5/licenses/core-js.txt","bundledIn":"JSON5"}
 		]`)
 
-		if got := Vendors(); len(got) != 13 {
-			t.Errorf("Vendors の件数 = %d, want 13（記録は絞り込まない）", len(got))
+		if got := Vendors(); len(got) != 15 {
+			t.Errorf("Vendors の件数 = %d, want 15（記録は絞り込まない）", len(got))
 		}
 
 		got := Bundled()
