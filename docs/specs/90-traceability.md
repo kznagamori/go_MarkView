@@ -731,6 +731,7 @@ flowchart LR
 > | BUG-092（`GitHub view` で、別名を使った YAML と TOML の Front Matter を表にする。rc.6 の実装。4.160.0。`v1.2.0-rc.6` を打つ前の MD-003 の実現性検討で見つけ、利用者の判断で rc.6 に加えた） | UT-227 の 12〜17、UT-209 の 74・75 | E2E-413 の確認内容。検証用データは `testdata/e2e/frontmatter/alias.md`・`toml.md` | **済**（4.160.0。表を組めない別名と、切るときのフォーカスは 4.161.0。`frontmattergh.go`・`frontmatter.go`・`frontmatter.js`・`githubview.js`・`copy.js`・`github.css`・`strings.js`。MD-073, IMP-125, IMP-221, IMP-268, IMP-290, DSP-131。**コミットは `1ff7b72`・`068247e`**） |
 > | BUG-093（裸の URL がリンクにならない所がある——全角の記号の直後・生 HTML の中・点の無いホスト・Front Matter の値。`v1.0.0` から。4.163.0。push した後の `ghcompare` と BUG-089 の確かめ直しで見つけ、利用者の判断で rc.6 に加えた） | UT-235、UT-120 の 29、UT-220 の 9、UT-826 の 18〜22（描画スモークの github 部） | E2E-231 の確認内容 48〜50 | **済**（4.163.0。`barelink*.go`（4 つ）・`githublinks.js` ほか。MD-070, MD-003, MD-073, IMP-138, IMP-120, IMP-260, IMP-269, DSP-024。**push した後の `ghcompare` で見本を見るまで、「未確認」の行は確かめ終えていない**。BR-055） |
 > | BUG-094（行き先の無い `<a>` の文字がリンクの色で出る。`title` だけが残る形は `v1.0.0` から、`<a name>`・`<a id>` は 4.160.0（BUG-086 の直し）から。4.164.0。push した後の `ghcompare` で見つけ、利用者の判断で rc.6 に加えた） | 対象外（CSS の値。BR-055 の道具が見る。見本は UT-214） | E2E-231 の確認内容 51 | **済**（4.164.0。`markdown.css`・`scripts/ghcompare/collect.js`。DSP-121, MD-072, BR-055。**push した後の `ghcompare` で、足した見本を見る**） |
+> | BUG-095（GitHub と比べる道具が表の題の文字を挙げる。4.165.0。push した後の `ghcompare` で見つけ、利用者の判断で rc.6 に加えた） | 対象外（ページの中で動く集め方。振り分けは UT-831 のまま） | 対象外（開発用の道具。配布物に関わらない） | **済**（4.165.0。`scripts/ghcompare/collect.js`。BR-055） |
 >
 > **4.132.0 の横断レビューで決めた、実物と違う振る舞いの追随**（どれも v1.0.0 からの実物。rc.6 の実装で直した。利用者の判断）:
 >
