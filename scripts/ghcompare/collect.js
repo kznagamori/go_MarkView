@@ -101,10 +101,12 @@ function codeBox(el) {
   return el.matches("pre") ? el : null;
 }
 
-// transparent は、出さずに中身だけを並べる包みか（GitHub の画像を元の画像へつなぐリンクと、display: contents の要素と、
+// transparent は、出さずに中身だけを並べる包みか（GitHub の表の包みと、画像を元の画像へつなぐリンクと、display: contents の要素と、
 // GitHub が落として文字だけを残すタグ（MD-003 の 1 つ目の表。GitHub view では体裁を付けない。DSP-024））。
 function transparent(el) {
   if (getComputedStyle(el).display === "contents") return true;
+  // GitHub は表をこの要素で包み、表の題（caption。タグは落とす）の文字を、包みの中の表の前に置く（BUG-095）
+  if (gh && el.matches("markdown-accessiblity-table")) return true;
   if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption")) return true;
   // GitHub view が文字として見せている自動リンク（refs.js の gfm-text。GitHub ではリンクにならない。4.160.0。BUG-089）は、
   // 要素として数えず、中の文字を周りの文字と同じに集める
