@@ -195,9 +195,52 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 			writeLineAttr(w, v)
 			_, _ = w.WriteString(`></span>`)
 		}
-		gmhtml.DefaultWriter.SecureWrite(w, filterRawHTML(raw)) // tagfilter（IMP-111。BUG-084）
+		// **文書が改行なしで終わるとき、改行を補う**（IMP-111。BUG-107）。`<script` のような書きかけのタグで終わると、後ろに
+		// 続けて書く脚注の一覧の器（`<div class="footnotes">`）と 1 つのタグに読まれ、両方が消える。tagfilter も、名前の後ろに
+		// 区切りが無いので当たらない
+		if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+			raw = append(raw, '\n')
+		}
+		out := filterRawHTML(raw) // tagfilter（IMP-111。BUG-084）
+		gmhtml.DefaultWriter.SecureWrite(w, out)
+		// 文書の終わりの、閉じていない注釈も閉じる（同じ理由。後ろの脚注の一覧が注釈の続きとして読まれる）。当てた後で見る——
+		// 文字にしたタグの後ろの注釈も、注釈として読まれる
+		if endsDocument(n) {
+			_, _ = w.WriteString(unclosedComment(out))
+		}
 	}
 	return ast.WalkContinue, nil
+}
+
+// endsDocument は、生 HTML のブロックが文書の終わりにあるか（一番外側の最後で、後ろには Go が足す脚注の一覧しか無い）を返す。
+// リストや引用の中は含めない——そこで閉じていない注釈は、後ろの本文も飲み込む（書かれたとおりに出す）。
+func endsDocument(n ast.Node) bool {
+	next := n.NextSibling()
+	return n.Parent().Kind() == ast.KindDocument && (next == nil || next.Kind() == extast.KindFootnoteList)
+}
+
+// unclosedComment は、raw（改行で終わる）が閉じていない注釈で終わっていれば、それを閉じる文字列を返す。無ければ空。
+//
+// 注釈かどうかはトークナイザに任せる（属性の値の中の `<!--` は注釈ではない。`<?…`・`<!X…` の形も注釈として読み、`>` で
+// 終わる）。**閉じた注釈の後ろには必ず改行の文字のトークンが来る**ので、最後のトークンが注釈なら、閉じていない。
+func unclosedComment(raw []byte) string {
+	if !bytes.Contains(raw, []byte("<!")) && !bytes.Contains(raw, []byte("<?")) {
+		return ""
+	}
+	closing := ""
+	for z := html.NewTokenizer(bytes.NewReader(raw)); ; {
+		switch z.Next() {
+		case html.ErrorToken:
+			return closing
+		case html.CommentToken, html.DoctypeToken:
+			closing = ">"
+			if bytes.HasPrefix(z.Raw(), []byte("<!--")) {
+				closing = "-->"
+			}
+		default:
+			closing = ""
+		}
+	}
 }
 
 // onlyComments は、生 HTML のブロックの中身 raw が注釈（`<!-- … -->`）と空白だけでできているかを返す（IMP-129, FR-028）。

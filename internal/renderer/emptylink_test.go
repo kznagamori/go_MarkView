@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// 本ファイルは、行き先が空か `#` だけのリンク（UT-209 のケース 89〜92。4.175.0。BUG-106）を見る。
+// 本ファイルは、行き先が空か `#` だけのリンク（UT-209 のケース 89〜92。4.175.0。BUG-106）と、改行の無い文書の終わりで書きかけに
+// なった生 HTML（UT-209 のケース 93〜96。4.175.0。BUG-107）を見る。
 
 // TestRender_Sanitize_EmptyHref は、行き先が空か `#` だけのリンクの href が残ることを見る（UT-209 のケース 89〜91。
 // 根拠: MD-070, FR-050 / IMP-116。BUG-106）。
@@ -49,4 +50,50 @@ func TestRender_Sanitize_EmptyHref_NoMark(t *testing.T) {
 			t.Errorf("印が残っている:\n%s", first)
 		}
 	}
+}
+
+// TestRender_UnfinishedHTMLAtEnd は、文書の終わりに書きかけのタグや閉じていない注釈があっても、脚注の一覧が残ることを見る
+// （UT-209 のケース 93〜96。根拠: MD-072, MD-051 / IMP-111。BUG-107）。
+func TestRender_UnfinishedHTMLAtEnd(t *testing.T) {
+	const doc = "本文[^1]\n\n[^1]: 注の文\n\n<div>\n"
+	tests := []struct {
+		name, source string
+		want         string
+		not          string // 空なら見ない
+	}{
+		{"93 script", doc + "<script", "&lt;script", "<script"},
+		{"93 title", doc + "<title", "&lt;title", "<title"},
+		{"93 閉じのタグ", doc + "</xmp", "&lt;/xmp", ""},
+		{"94 改行のある同じ文書", doc + "<script\n", "&lt;script", "<script"},
+		// 95: 閉じていない注釈で終わる。後ろの脚注の一覧が注釈の続きとして読まれ、消えていた
+		{"95 閉じていない注釈", "本文[^1]\n\n[^1]: 注の文\n\n<!-- 書きかけ", "本文", "書きかけ"},
+		{"95 改行で終わる", "本文[^1]\n\n[^1]: 注の文\n\n<!-- 書きかけ\n\n続き\n", "本文", "書きかけ"},
+		{"95 終わりのハイフン 2 つ", "本文[^1]\n\n[^1]: 注の文\n\n<!-- 書きかけ --\n", "本文", "書きかけ"},
+		{"95 ブロックの途中から", doc + "文字 <!-- 書きかけ\n", "文字", "書きかけ"},
+		{"95 文字にしたタグの後ろ", "本文[^1]\n\n[^1]: 注の文\n\n<title><!-- 書きかけ\n", "&lt;title", "書きかけ"},
+		{"95 処理命令", "本文[^1]\n\n[^1]: 注の文\n\n<?php 書きかけ\n", "本文", "書きかけ"},
+		{"96 閉じた注釈", "本文[^1]\n\n[^1]: 注の文\n\n<!-- 注釈 -->\n", "本文", "--&gt;"},
+		{"96 属性の値の中の形", doc + "<b title=\"<!-- x\">文字</b>\n", "文字</b>", ""},
+		{"94 書き終えた生 HTML", doc + "文字</div>", "文字</div>", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := renderBaseKey(t, tt.source, t.TempDir())
+			for _, want := range []string{tt.want, `class="footnotes"`, "注の文"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("%q が無い:\n%s", want, out)
+				}
+			}
+			if tt.not != "" && strings.Contains(out, tt.not) {
+				t.Errorf("%q がある:\n%s", tt.not, out)
+			}
+		})
+	}
+
+	// 96: 引用の中の閉じていない注釈には手を付けない（書かれたとおりに出す。後ろの本文も注釈の続きになる）
+	t.Run("96 引用の中", func(t *testing.T) {
+		if out := renderBaseKey(t, "> <!-- 書きかけ\n\n後ろの段落\n", t.TempDir()); strings.Contains(out, "後ろの段落") {
+			t.Errorf("注釈を閉じている:\n%s", out)
+		}
+	})
 }
