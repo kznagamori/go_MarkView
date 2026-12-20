@@ -4,6 +4,7 @@
 // モジュールをすべて import する**ので、ここを import してよいのは main.js だけとする（循環させない。IMP-200）。
 
 import { cancelEditBox } from "./blockedit.js";
+import { closeCommentBubble, isCommentBubbleFocused, isCommentBubbleOpen } from "./comments.js";
 import { closeContextMenu, closeSubmenu } from "./contextmenu.js";
 import { closeDiagramStyle, isDiagramStyleFocused, isDiagramStyleOpen } from "./diagramstyle.js";
 import { closeExpand } from "./expand.js";
@@ -20,6 +21,8 @@ const ESC_SHEETS = [
   { open: isTreeFilterOpen, focused: isTreeFilterFocused, close: closeTreeFilter },
   { open: isTreeSortOpen, focused: isTreeSortFocused, close: closeTreeSort },
   { open: isDiagramStyleOpen, focused: isDiagramStyleFocused, close: closeDiagramStyle }, // 4.169.0
+  // 読むだけの吹き出し（UI-059。4.169.0）。コメントの入力欄は (4) の編集欄
+  { open: isCommentBubbleOpen, focused: isCommentBubbleFocused, close: closeCommentBubble },
   { open: () => isPngPanelOpen() && !isPngPanelFromExpand() && !isPngSaving(), focused: isPngPanelFocused, close: closePngPanel },
 ];
 

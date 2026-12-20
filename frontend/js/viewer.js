@@ -31,6 +31,7 @@ import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
 import { applyPictureTheme } from "./picturetheme.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
+import { attachComments, prepareComments } from "./comments.js";
 import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
 import { updateStatus, showMessage } from "./status.js";
 import { $, findInDocument, linkHref, openAncestorDetails } from "./util.js";
@@ -164,6 +165,8 @@ export function renderDocument(doc) {
   //     9 のスクロール位置を列のある組みで決める（後から列を付けると本文が狭まり、アンカーや復元した位置が下へ
   //     ずれた）。差し替える前に測るので、新しい本文を測るためだけに組み直させない。目印を集めるのは 10a。
   prepareLineNumbers(doc);
+  //     コメントの一覧を写し、コメントペインを出すかも、同じ理由でここで決める（IMP-280。FR-160。4.169.0）
+  prepareComments(doc);
 
   // 0. 検索を閉じる（FR-080, IMP-241）。包んだ <mark> を解いてから
   //    差し替える。ここを飛ばすと、検索状態が前の文書の <mark> を
@@ -269,6 +272,9 @@ export function renderDocument(doc) {
   //      次のフレーム以降であり、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが
   //      変わるたびに置き直る（ResizeObserver）。
   attachLineNumbers(markdown);
+
+  // 10b. コメントの位置を求め、●とハイライトを置く（IMP-280。FR-160。4.169.0）。10a と同じく、置くのは次のフレーム以降
+  attachComments(markdown);
 
   // 11. 本文ペインへフォーカスを移す（UI-051, IMP-220）。**ただし同じ文書で、控えたチェックボックスと
   //     同じ順番のものがあれば、そこへ移す**（FR-014, UI-051 の例外）。保存の途中の枚の中から移すときは、移す前に

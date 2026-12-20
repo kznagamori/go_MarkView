@@ -710,16 +710,16 @@
   color: var(--fg-muted);
 }
 
-/* 編集欄の Save / Cancel（DSP-128。セルとコードブロックで共通。4.75.0）。右寄せで左から Cancel・Save、間隔 8px。
+/* 編集欄の Save / Cancel（DSP-128。セル・コードブロック・コメントの入力欄で共通。4.75.0・4.169.0）。右寄せで左から Cancel・Save、間隔 8px。
    本文中に足したボタンであり、寸法は px で与えて倍率に追随させない（DSP-021） */
-.markdown-body .edit-actions {
+:is(.markdown-body, .comment-bubble) .edit-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
   z-index: var(--z-copy);
 }
 
-.markdown-body .edit-actions > button {
+:is(.markdown-body, .comment-bubble) .edit-actions > button {
   height: 24px;
   padding: 0 var(--space-2);
   font-family: inherit;
@@ -731,23 +731,30 @@
 }
 
 /* Save は主スタイル、Cancel は副次スタイル（DSP-182） */
-.markdown-body .edit-actions > .edit-save {
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save {
   color: var(--fg-on-emphasis);
   background: var(--accent-emphasis);
   border: none;
 }
 
-.markdown-body .edit-actions > .edit-save:hover {
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save:hover:not(:disabled) {
   filter: brightness(0.92);
 }
 
-.markdown-body .edit-actions > .edit-cancel {
+/* 入力が空白だけの間と、確定の応答を待つ間の Save（コメントの入力欄。DSP-133）。状態画面のボタンの「押した後」と同じ（DSP-182） */
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save:disabled {
+  color: var(--fg-subtle);
+  background: var(--neutral-muted);
+  cursor: default;
+}
+
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-cancel {
   color: var(--fg-default);
   background: var(--canvas-subtle);
   border: 1px solid var(--border-default);
 }
 
-.markdown-body .edit-actions > .edit-cancel:hover {
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-cancel:hover {
   background: var(--neutral-muted);
 }
 

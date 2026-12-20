@@ -41,7 +41,7 @@ export const SHORTCUTS = [
   { id: "quit", keys: ["Ctrl+q"], label: "Ctrl+Q" },
 
   // v1.1.0（UI-090, IMP-244）。editMode はツールバーのボタンと同じ入口（IMP-260 の toggleEditMode）を通す。
-  // undo / redo は編集モードでなければ false を返し、既定の動作を止めない（IMP-263）。
+  // undo / redo は、編集モードでもコメントペインを出してもいなければ false を返し、既定の動作を止めない（IMP-263）。
   //
   // **Shift+F10 とアプリケーションキーは載せない。** WebView がこれらのキーで contextmenu イベントを
   // 出すため、右クリックと同じ経路（IMP-249）で受ける。
@@ -62,6 +62,10 @@ export const SHORTCUTS = [
   // GitHub view（FR-072, UI-090, IMP-244。4.131.0）。ツールバーのボタンと同じ入口（IMP-269 の toggleGitHubView）を通す。
   // 入力欄の中でも働く。**編集欄が開いている間は拒む**（toggleGitHubView の入口の refuseIfEditing。FR-140）
   { id: "gitHubView", keys: ["Ctrl+Shift+g"], label: "Ctrl+Shift+G" },
+
+  // コメントペイン（FR-160, UI-090, IMP-244。4.169.0）。ツールバーのボタンと同じ入口（IMP-280 の toggleComments）を通す。入力欄の中でも
+  // 働く。**コメントの入力欄が開いている間は拒む**（toggleComments の入口。FR-140）
+  { id: "comments", keys: ["Ctrl+Shift+k"], label: "Ctrl+Shift+K" },
 
   // 右クリックメニューの Select all と同じ範囲を選ぶ（FR-062, IMP-244。4.130.0。BUG-065）。ボタンは無い
   { id: "selectAll", keys: ["Ctrl+a"], label: "" },
@@ -87,14 +91,14 @@ const PASS_THROUGH_IN_INPUT = new Set(["copySelection", "selectAll"]);
 // **ファイルの書き込みの取り消し（IMP-263）へは回さない。**
 const RUN_IN_INPUT = new Set(["undo", "redo"]);
 
-// TEXT_INPUTS は「入力欄」として扱う要素（UI-090, IMP-244）。検索バーの入力欄とセル・コードブロックの編集欄だけとする
-// （コードブロックの編集欄は 4.75.0。外すと、編集欄の中の Ctrl+Z がファイルの書き込みの取り消しへ回る）。
+// TEXT_INPUTS は「入力欄」として扱う要素（UI-090, IMP-244）。検索バーの入力欄とセル・コードブロックの編集欄とコメントの入力欄だけと
+// する（コードブロックの編集欄は 4.75.0、コメントの入力欄は 4.169.0。外すと、中の Ctrl+Z がファイルの書き込みの取り消しへ回る）。
 //
 // **チェックボックスとラジオボタンを入力欄に数えない。** v1.0.0 は input 要素をすべて入力欄とみなしていた。
 // v1.1.0 では再描画の後にフォーカスがチェックボックスへ戻る（IMP-220 の手順 11）ため、そのままでは
 // チェックボックスを切り替えた直後の Ctrl+Z / Ctrl+Y が素通しされ、既定の動作にも何も無いため黙って
 // 何も起きない（FR-144）。
-const TEXT_INPUTS = "input.search-input, input.cell-editor, textarea.code-editor";
+const TEXT_INPUTS = "input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input";
 
 // SEARCH_MOVES は検索の移動（Enter / Shift+Enter）。**検索バーの入力欄・本文ペインそのもの（#viewer）・body（どの部品にも
 // フォーカスが無い）のときだけ移動へ回す**（FR-080, UI-090, IMP-244。4.115.0 / 4.116.0。**v1.0.0〜v1.2.0-rc.4 の振る舞いを

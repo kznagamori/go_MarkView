@@ -1,13 +1,15 @@
 // blockedit.js — 編集欄の共通の部品（FR-140 の表, FR-142, FR-145, UI-055, UI-090, IMP-264）。
 //
-// セルの編集欄（celledit.js。IMP-262）とコードブロックの編集欄（codeedit.js）に共通する、**開いている間の扱い
+// セルの編集欄（celledit.js。IMP-262）・コードブロックの編集欄（codeedit.js）・コメントの入力欄（commentedit.js。IMP-280。4.169.0）に
+// 共通する、**開いている間の扱い
 // （拒む・保留・確定の待ち・開き直し）の判断を、このモジュールだけに置く。** 呼び出し側は入口で
 // refuseIfEditing / holdIfEditing を呼ぶだけにする。
 //
-// **celledit.js / codeedit.js / editmode.js / viewer.js / navigate.js / main.js を import しない**（いずれもこの
+// **celledit.js / codeedit.js / commentedit.js / editmode.js / viewer.js / navigate.js / main.js を import しない**（いずれもこの
 // モジュールを呼ぶ。IMP-200）。控えたものを当てるのは main.js が渡す deps.applyHeld。
 
 import { requestLineNumbers } from "./linenumbers.js";
+import { state } from "./state.js";
 
 const NO_DEPS = { api: null, notify() {}, focusViewer() {}, isModalOpen: () => false, isSheetFocused: () => false, applyHeld() {} };
 let deps = NO_DEPS;
@@ -172,17 +174,17 @@ export function markSubmitting(on) {
 
 // warnHeld は控えたものの警告を 1 つだけ出す（DSP-151 は前のメッセージを置き換える。4.76.0）。順に、削除なら
 // removed-editing、不正なバイト列を含んだ再描画（editable が偽）なら encoding-editing、それ以外の外部の更新・
-// 切り替え・状態画面なら edit-held。**自分の書き込みの直後は出さない。確定の応答を待つ間は、再描画の警告を出さない**
+// 切り替え・状態画面なら edit-held。**編集モードでない間（コメントの入力欄だけが開いている）は、前の 2 つの文言が変わる**（4.171.0）。**自分の書き込みの直後は出さない。確定の応答を待つ間は、再描画の警告を出さない**
 // （4.81.0。知らせは確定の応答が決める）——**削除は再描画ではなく、待つ間も知らせる**（IMP-264）。
 function warnHeld(item) {
   if (submitting && item.type !== "removed") return;
   if (item.type === "removed") {
-    deps.notify({ ...item.error, kind: "removed-editing" });
+    deps.notify({ ...item.error, kind: "removed-editing", editMode: state.editMode });
     return;
   }
   if (item.type === "doc" && item.doc.trigger === "edit" && item.doc.sameDocument === true) return;
   if (item.type === "doc" && item.doc.sameDocument === true && item.doc.editable === false) {
-    deps.notify({ kind: "encoding-editing" });
+    deps.notify({ kind: "encoding-editing", editMode: state.editMode });
     return;
   }
   deps.notify({ kind: "edit-held" });

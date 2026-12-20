@@ -7,25 +7,27 @@
 // import しない**（IMP-250, IMP-249）。Go の呼び出し・通知・修飾の操作・ツリーの項目は main.js が deps で渡す。
 // **目印の鍵を読まない**——書かれたとおりのリンク先は refs.js の ownLinkTarget に聞く（IMP-260）。
 //
-// **右クリックメニューの Text color のサブメニュー（#contextsubmenu）と、ツールバーの文字色の一覧（#contextmenu を
-// 使い回す）もここで開閉する**（UI-085, DSP-141。4.75.0）。項目の要素と位置は menuparts.js が作り、メニューの中のキーと
+// **右クリックメニューの Text color のサブメニュー（#contextsubmenu）と、ボタンの下に出すメニュー（#contextmenu を使い回す。ツールバーの
+// 文字色の一覧と、コメントペインの上端のボタンのメニュー）もここで開閉する**（UI-085, DSP-141。4.75.0・4.170.0）。項目の要素と位置は menuparts.js が作り、メニューの中のキーと
 // 「キーで選んだ項目」の印は menukeys.js が持つ。
 
 import { S } from "./strings.js";
 import { $, isUnknownButton } from "./util.js";
 import { isExpandOpen } from "./expand.js";
-import { hasAction, restoreRange, runAction } from "./menuactions.js";
+import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "./menuactions.js";
 import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
 import { registerSheet, willOpen } from "./sheets.js";
-import { buildItems, colorItems, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn, setEnabled } from "./menuparts.js";
+import { buildItems, colorItems, createItem, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn } from "./menuparts.js";
 
 // PLACES は場所の判定（IMP-249 の表）。**上から順に見て、最初に当たったものを採る**——入力欄は本文ペインの
 // 中にもある（セルの編集欄。FR-063）。kind が null の行（検索バーの入力欄以外の部分と本文中のボタン）では
 // 出さない。
 const PLACES = [
-  { selector: "input.search-input, input.cell-editor, textarea.code-editor", kind: "input" },
+  { selector: "input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input", kind: "input" },
   { selector: ".about-licenses", kind: "licenses" },
-  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle", kind: null },
+  // コメントペインの●（FR-063。4.169.0）。**下の #viewer button より先に見る**。項目と実行は comments.js（deps.comments）
+  { selector: ".comment-dot", kind: "comment" },
+  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle, #commentbubble, #commentpane", kind: null },
   { selector: "#viewer", kind: "viewer" },
   // ファイルツリーの項目とツリールートの名前の行（FR-036。4.75.0）。項目と実行は treemenu.js（deps.treeMenu）
   { selector: "#tree .tree-item, #tree-root-name", kind: "tree" },
@@ -38,13 +40,14 @@ const NO_DEPS = {
   notify() {},
   treeMenu: { items: () => [], run: async () => {} },
   format: { enabled: () => false, canFormat: () => false, canColor: () => false, selectionState: () => ({ strike: false, color: null }), colors: [] },
+  comments: { isCommentPaneShown: () => false, commentOfDot: () => null, openCommentBubble() {} },
 };
 let deps = NO_DEPS;
 
 // menu は開いているメニューの状態。閉じていれば null。
 //   kind: input / licenses / viewer、place: 場所の要素（入力欄・ライセンス欄・#viewer）、
 //   focus: 開く前のフォーカス要素、start / end: 入力欄の選択範囲、link: 書かれたとおりのリンク先（無ければ null）、
-//   pasteText: Paste で入れる文字列（readClipboard の応答で控える）
+//   pasteText: Paste で入れる文字列（readClipboard の応答で控える）、button: ボタンの下に出したメニューの、そのボタン
 let menu = null;
 
 // rightPressed は、右ボタンの pointerdown の後にまだ contextmenu が来ていないかを表す。**偽のまま contextmenu が
@@ -52,17 +55,18 @@ let menu = null;
 // することがあり、座標では見分けられない。
 let rightPressed = false;
 
-// suppressed は、開いている文字色の一覧をそのボタンの pointerdown で閉じたときのボタン。続く click で開き直さない
+// suppressed は、ボタンの下に出したメニューを、そのボタンの pointerdown で閉じたときのボタン。続く click で開き直さない
 // （ボタンをもう一度押すと閉じる）。次の pointerdown で外す。
 let suppressed = null;
 
 // initContextMenu は右クリックメニューを配線する（IMP-249）。
 //
-// given: { copyText(text), readClipboard(), notify(error), treeMenu, format }。**v1.1.0 の cancelCellEdit は外した**——
+// given: { copyText(text), readClipboard(), notify(error), treeMenu, format, comments }。**v1.1.0 の cancelCellEdit は外した**——
 // メニューの外のクリックで閉じても、編集欄を取り消さない（UI-085, FR-142。4.73.0）。
 //   copyText は失敗したら ErrorDTO を、成功したら null を返す（api.js の copyToClipboard）。
 //   readClipboard は { text, error } を返す（api.js の readClipboard。失敗の error は kind が paste）。
 //   treeMenu は { items(place), run(action, place) }（treemenu.js の treeMenuItems / runTreeAction。IMP-270）。
+//   comments は comments.js の公開する関数（4.169.0。IMP-280）。
 //   format は { enabled(), canFormat(), canColor(), selectionState(), toggleStrike(), applyColor(name), colors }（format.js。IMP-265）。
 export function initContextMenu(given) {
   deps = { ...NO_DEPS, ...given };
@@ -133,11 +137,41 @@ export function closeSubmenu(byKey = true) {
   return true;
 }
 
-// openColorList はツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085, DSP-141）。#contextmenu を
-// 使い回し、右クリックメニューと同時には開かない。**開く前に本文の選択範囲を控える**（BUG-019）。閉じたら
-// フォーカスを開く前の要素へ戻す（ボタンではなく、本文の選択を保つため。押したときにフォーカスは移していない）。
+// openColorList はツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085, DSP-141）。**開く前に本文の選択範囲を控える**
+// （BUG-019）。閉じたらフォーカスを開く前の要素へ戻す（ボタンではなく、本文の選択を保つため。押したときにフォーカスは移していない）。
 // options.byKey はボタンをキーで押したか（最初の項目に「キーで選んだ」印を付ける。4.130.0）。
 export function openColorList(button, options) {
+  openBelow(button, () => {
+    const active = document.activeElement;
+    const selection = getSelection();
+    return {
+      kind: "colors",
+      focus: active instanceof HTMLElement && active !== document.body ? active : null,
+      range: selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null,
+      elements: colorItems(deps.format.colors, deps.format.selectionState().color),
+      byKey: Boolean(options && options.byKey),
+    };
+  });
+}
+
+// openButtonMenu はボタンの下に項目のメニューを出す（コメントペインの上端のボタン。UI-059。4.170.0）。items: [{ label, disabled, run() }]。
+// 選択範囲は控えず、閉じたらフォーカスをボタンへ戻す。右端はボタンの右端にそろえる（本文の右端にあり、左へ伸ばさないと窓から出る）。
+// options.byKey は、ボタンをキーで押したか（openColorList と同じ）。
+export function openButtonMenu(button, items, options) {
+  openBelow(button, () => ({
+    kind: "button",
+    focus: button,
+    range: null,
+    runs: items.map((item) => item.run),
+    elements: items.map((item, i) => createItem("run", item.label, !item.disabled, String(i))),
+    alignRight: true,
+    byKey: Boolean(options && options.byKey),
+  }));
+}
+
+// openBelow は #contextmenu を使い回し、ボタンの下にメニューを出す。**もう一度押したら閉じる**（pointerdown で閉じた直後の click では
+// 開かない）。右クリックメニューと同時には開かない。make は、ほかの枚を閉じた後に、開く前の状態と項目を作る。
+function openBelow(button, make) {
   if (suppressed === button) {
     suppressed = null;
     return;
@@ -146,20 +180,15 @@ export function openColorList(button, options) {
   if (isExpandOpen()) return;
 
   willOpen("menu"); // 図の保存の枚を閉じてから、開く前のフォーカスを控える（IMP-249, IMP-254）
-  const active = document.activeElement;
-  const selection = getSelection();
-  const current = { kind: "colors", place: button, start: 0, end: 0, pasteText: "", link: null, sub: null };
-  current.focus = active instanceof HTMLElement && active !== document.body ? active : null;
-  current.range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
-
+  const { elements, byKey, alignRight, ...current } = make();
   const root = $("contextmenu");
-  root.classList.add("is-color-list");
-  root.append(...colorItems(deps.format.colors, deps.format.selectionState().color));
-  menu = current;
+  root.classList.toggle("is-color-list", current.kind === "colors");
+  root.append(...elements);
+  menu = { place: button, button, start: 0, end: 0, pasteText: "", link: null, sub: null, ...current };
   root.hidden = false;
   button.setAttribute("aria-expanded", "true");
-  placeBelow(root, button);
-  focusFirst(root, Boolean(options && options.byKey));
+  placeBelow(root, button, alignRight);
+  focusFirst(root, byKey);
 }
 
 function hide() {
@@ -170,7 +199,7 @@ function hide() {
   root.hidden = true;
   root.replaceChildren();
   root.classList.remove("is-color-list");
-  if (current && current.kind === "colors") current.place.setAttribute("aria-expanded", "false");
+  if (current && current.button) current.button.setAttribute("aria-expanded", "false");
 }
 
 function hideSubmenu() {
@@ -228,7 +257,10 @@ function onContextMenu(event) {
   const found = PLACES.find((entry) => target.closest(entry.selector));
   if (!found || !found.kind) return;
 
-  open(found.kind, target.closest(found.selector), target, event, fromKeyboard);
+  const place = target.closest(found.selector);
+  // 2 つ以上のコメントをまとめた●では、メニューではなく吹き出しを開く（どれを直すか・消すかを、中で選ぶ。FR-160, UI-059）
+  if (found.kind === "comment" && !deps.comments.commentOfDot(place)) deps.comments.openCommentBubble(place);
+  else open(found.kind, place, target, event, fromKeyboard);
 }
 
 function open(kind, place, target, event, fromKeyboard) {
@@ -261,45 +293,9 @@ function open(kind, place, target, event, fromKeyboard) {
   // 時点で選択が画面から消え、Copy が空のままになる（BUG-019）
   focusFirst(root, fromKeyboard);
 
-  if (kind === "input") loadPaste(current);
-  for (const { element, ready } of pending) enableWhenReady(current, element, ready);
-}
-
-// enableWhenReady は、使えない状態で出した項目を、応答が真なら使える状態にする（Set parent as tree root。IMP-270）。
-// **応答が届く前にメニューが閉じていたら何もしない。** 使える状態へ変えるときにフォーカスを動かさない（Paste と同じ）。
-async function enableWhenReady(current, element, ready) {
-  let ok = false;
-  try {
-    ok = (await ready()) === true;
-  } catch {
-    ok = false;
-  }
-  if (menu === current && ok) setEnabled(element, true);
-}
-
-// loadPaste はクリップボードを読み、テキストがあれば Paste を使える状態にする（IMP-249）。
-//
-// **読んだ文字列を控え、Paste を選んだときに読み直さない。** メニューはウィンドウがフォーカスを失うと
-// 閉じるため、開いている間に他のアプリケーションでクリップボードが変わることはない。
-async function loadPaste(current) {
-  let result;
-  try {
-    result = await deps.readClipboard();
-  } catch {
-    result = { text: "", error: { kind: "paste" } };
-  }
-
-  // 応答が届く前に閉じていたら（開き直していたら）何もしない
-  if (menu !== current) return;
-
-  const { text, error } = result || {};
-  if (error) deps.notify(error);
-  if (error || typeof text !== "string" || text === "") return;
-
-  current.pasteText = text;
-  // 使える状態へ変えるときにフォーカスを動かさない（既に ↓ で移っている場合がある）
-  const item = $("contextmenu").querySelector('[data-action="paste"]');
-  if (item) setEnabled(item, true);
+  const isOpen = () => menu === current;
+  if (kind === "input") loadPaste(current, deps, isOpen);
+  for (const { element, ready } of pending) enableWhenReady(element, ready, isOpen);
 }
 
 function onPointerDown(event) {
@@ -311,8 +307,8 @@ function onPointerDown(event) {
   suppressed = null;
   if (!menu || $("contextmenu").contains(event.target) || $("contextsubmenu").contains(event.target)) return;
 
-  // 開いている文字色の一覧を、そのボタンで閉じたら、続く click で開き直さない
-  if (menu.kind === "colors" && event.target instanceof Node && menu.place.contains(event.target)) suppressed = menu.place;
+  // ボタンの下に出したメニューを、そのボタンで閉じたら、続く click で開き直さない
+  if (menu.button && event.target instanceof Node && menu.button.contains(event.target)) suppressed = menu.button;
 
   // **フォーカスは戻さない**（押した先へ移る。UI-085）。**編集欄から開いていても取り消さない**（FR-142。4.73.0）
   hide();
@@ -382,6 +378,12 @@ async function run(item) {
   if (current.kind === "tree") {
     closeContextMenu();
     await deps.treeMenu.run(action, current.place);
+    return;
+  }
+
+  if (current.kind === "button") {
+    closeContextMenu();
+    await current.runs[Number(value)]();
     return;
   }
 

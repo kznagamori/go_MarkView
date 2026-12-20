@@ -144,6 +144,8 @@ export function isUnknownButton(event) {
 //
 // 実行できなかったとき・結果が目当ての文字列と違ったときだけ setRangeText に落とす（取り消しには載らない）。
 export function replaceInInput(input, start, end, text) {
+  // 確定の応答を待つ間のコメントの入力欄（readOnly）には入れない。setRangeText は readOnly でも効き、入れた文字は確定で捨てられる
+  if (input.readOnly) return;
   // 入力欄の値の規則に先にそろえる（改行は \n だけ。1 行の入力欄は改行を持てない）。そろえないと結果と比べられない
   const wanted = input.localName === "textarea" ? text.replace(/\r\n?/g, "\n") : text.replace(/[\r\n]/g, "");
   // 何も変わらない。delete を呼ぶと、カーソルの前の 1 文字が消える
@@ -297,6 +299,28 @@ export function placeUnder(sheet, button, side = "right") {
   const left = side === "left" ? Math.min(rect.left, window.innerWidth - 8 - sheet.offsetWidth) : rect.right - sheet.offsetWidth;
   sheet.style.left = `${Math.max(8, left)}px`;
   sheet.style.top = `${rect.bottom + 4}px`;
+}
+
+// overlayScrollbarWidth は、**本文の上に重なる形のスクロールバー**が、マウスを受け取る幅（px）を返す。場所を取る形なら 0（IMP-280）。
+//
+// WebKitGTK のスクロールバーは本文に重なり、見えていない間も、右端の 21px の押下を受け取る（L1 で測った）。右端に置く部品は、この
+// 幅の分だけ左へ寄せないと押せない。**見えない試しの器を置いて、その場で測って捨てる**——エンジンの名前でも、CSS の値でも分からない。
+export function overlayScrollbarWidth() {
+  const size = 100;
+  const box = document.createElement("div");
+  box.style.cssText = `position:fixed;left:0;top:0;width:${size}px;height:${size}px;overflow-y:scroll;opacity:0;z-index:2147483647`;
+  const inner = document.createElement("div");
+  inner.style.height = `${size * 3}px`;
+  box.appendChild(inner);
+  document.body.appendChild(box);
+  try {
+    if (box.offsetWidth !== box.clientWidth) return 0;
+    let width = 0;
+    while (width < size / 2 && document.elementFromPoint(size - 0.5 - width, size / 2) === box) width += 1;
+    return width;
+  } finally {
+    box.remove();
+  }
 }
 
 // themeCanvasColor はテーマ（'light' | 'dark'）の --canvas-default の値を返す（DSP-010）。読めなければ "transparent"。

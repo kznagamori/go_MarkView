@@ -1,10 +1,11 @@
 // menuactions.js — 右クリックメニューの項目の実行（FR-063, IMP-249, AR-062）。
 //
 // **場所の判定・メニューの組み立て・開閉は `contextmenu.js` が持つ。** ここが持つのは
-// 「押されたときに何をするか」だけである（IMP-011 の 400 行の目安で分けた）。
+// 「押されたときに何をするか」と、応答を待って項目を使えるようにすることだけである（IMP-011 の 400 行の目安で分けた）。
 //
 // **クリップボードへの格納は `deps`（`api.js`）を通す**——このモジュールは Go を直接呼ばない。
 
+import { setEnabled } from "./menuparts.js";
 import { $, replaceInInput } from "./util.js";
 
 const CELL_EDITOR = "input.cell-editor";
@@ -21,6 +22,10 @@ const ACTIONS = {
     restoreRange(current);
     deps.format.applyColor(value);
   },
+  // コメント（IMP-280。4.169.0）。選んだ範囲は、開く前に控えたものを渡す
+  addComment: (current, deps) => deps.comments.addCommentAt(current.range),
+  editComment: ({ comment }, deps) => deps.comments.editComment(comment.item, comment.rev),
+  deleteComment: ({ comment }, deps) => deps.comments.deleteComment(comment.item, comment.rev),
   copy: (current, deps) => (current.kind === "input" ? inputCommand(current, "copy", deps) : copySelection(current, deps)),
   cut: (current, deps) => inputCommand(current, "cut", deps),
   paste: (current) => paste(current),
@@ -96,7 +101,7 @@ async function inputCommand(current, name, deps) {
 
 // paste は控えた文字列を、入力欄の控えた範囲へ入れる。**書式は持ち込まない**（FR-063）。
 // **セルの編集欄では改行を半角空白へ置き換える**（FR-142。編集欄の paste と同じ置き換え。IMP-262）。
-// **コードブロックの編集欄では改行をそのまま入れる**（FR-145）。1 回の取り消しで戻せる（replaceInInput。FR-144。BUG-050）。
+// **コードブロックの編集欄とコメントの入力欄では改行をそのまま入れる**（FR-145, FR-161）。1 回の取り消しで戻せる（replaceInInput。FR-144。BUG-050）。
 // input イベントも出る（検索はインクリメンタルなため。IMP-241）。
 function paste(current) {
   const input = current.place;
@@ -139,4 +144,41 @@ function command(name) {
   } catch {
     return false;
   }
+}
+
+// enableWhenReady は、使えない状態で出した項目を、応答が真なら使える状態にする（Set parent as tree root。IMP-270）。
+// **応答が届く前にメニューが閉じていたら何もしない**（isOpen）。使える状態へ変えるときにフォーカスを動かさない（Paste と同じ）。
+export async function enableWhenReady(element, ready, isOpen) {
+  let ok = false;
+  try {
+    ok = (await ready()) === true;
+  } catch {
+    ok = false;
+  }
+  if (isOpen() && ok) setEnabled(element, true);
+}
+
+// loadPaste はクリップボードを読み、テキストがあれば Paste を使える状態にする（IMP-249）。
+//
+// **読んだ文字列を控え、Paste を選んだときに読み直さない。** メニューはウィンドウがフォーカスを失うと
+// 閉じるため、開いている間に他のアプリケーションでクリップボードが変わることはない。
+export async function loadPaste(current, deps, isOpen) {
+  let result;
+  try {
+    result = await deps.readClipboard();
+  } catch {
+    result = { text: "", error: { kind: "paste" } };
+  }
+
+  // 応答が届く前に閉じていたら（開き直していたら）何もしない
+  if (!isOpen()) return;
+
+  const { text, error } = result || {};
+  if (error) deps.notify(error);
+  if (error || typeof text !== "string" || text === "") return;
+
+  current.pasteText = text;
+  // 使える状態へ変えるときにフォーカスを動かさない（既に ↓ で移っている場合がある）
+  const item = $("contextmenu").querySelector('[data-action="paste"]');
+  if (item) setEnabled(item, true);
 }

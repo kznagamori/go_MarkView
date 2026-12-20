@@ -22,6 +22,7 @@ export function initToolbar(deps) {
   // 行番号は状態で文言を変えない（UI-024）。Front Matter はいまの見せ方で変わるため frontmatter.js が設定する（IMP-268）
   setTip($("btn-linenumbers"), S.tipLineNumbers, "lineNumbers");
   setTip($("btn-githubview"), S.tipGitHubView, "gitHubView"); // 状態で文言を変えない（UI-024。4.131.0）
+  // コメントのボタンのツールチップ・淡色・黄色い点は comments.js が合わせる（IMP-280。4.169.0）
   setTip($("btn-diagramstyle"), S.tipDiagramStyle, ""); // ショートカットは持たない。配線と淡色は diagramstyle.js（IMP-256。4.169.0）
   setTip($("btn-edit"), S.tipOpenInEditor, "edit");
   // 表記は shortcuts.js の editMode（Ctrl+Shift+M）から付く（IMP-244, IMP-290）
@@ -45,6 +46,7 @@ export function initToolbar(deps) {
   // 行番号と Front Matter（IMP-202, IMP-267, IMP-268。4.116.0）。Ctrl+Shift+L / Ctrl+Shift+F と同じ入口を通す
   bind("btn-linenumbers", deps.onLineNumbers);
   bind("btn-frontmatter", deps.onFrontMatter);
+  bind("btn-comments", deps.onComments); // Ctrl+Shift+K と同じ入口（IMP-280。4.169.0）
   bind("btn-githubview", deps.onGitHubView); // Ctrl+Shift+G と同じ入口（IMP-269。4.131.0）
   bind("btn-edit", deps.onEdit);
   // 編集モードの切り替え（IMP-260 の toggleEditMode）は P18 で渡す。**それまでボタンは disabled のまま**

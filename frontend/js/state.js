@@ -54,6 +54,10 @@ export const state = {
   plantumlColor: "",
   wavedromTheme: "default", // "default" | "mono"
   commentsVisible: false, // コメントペインを出す設定か（FR-160）
+  // 表示中の文書のコメントの写し（CommentDTO の並び）と、その版（IMP-302, IMP-324。4.169.0）。**版が手元より小さいものは写さない**
+  // （コメントの書き込みの応答と document:changed の到着順は決まっていない。IMP-280）。configPatch には含めない
+  comments: [],
+  commentRev: 0,
 };
 
 // SAVED_KEYS は init.config から state へ写す、保存する設定の項目（IMP-211）。テーマ・ペイン（applyPanes が写す）と
@@ -118,6 +122,12 @@ let saveDisabled = false;
 // ゼロ値を返したとき、boot が 1 度だけ呼ぶ。**戻す手段は持たない**（そのウィンドウを閉じるまで保存しない）。
 export function disableConfigSave() {
   saveDisabled = true;
+}
+
+// isConfigSaveDisabled は、設定を保存しないウィンドウかを返す。**コメントペインは出さない**（IMP-280）——出す設定が Go 側に届かず、
+// 書き込みがすべて拒まれる。
+export function isConfigSaveDisabled() {
+  return saveDisabled;
 }
 
 // saveConfig は現在の状態を Go 側へ通知する（UI-114, IMP-310）。

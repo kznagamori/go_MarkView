@@ -64,6 +64,14 @@
   --search-hit: #fff8c5;
   --search-hit-current: #ffd33d;
 
+  /* コメントの●とハイライト（DSP-010, DSP-132。4.169.0） */
+  --comment-dot: #f2c94c;
+  --comment-dot-border: #9a6700;
+  --comment-dot-fg: #3b2300;
+  --comment-mark: #fff3bf;
+  --comment-mark-line: #d4a72c;
+  --comment-mark-current: #ffd75e;
+
   /* 文字色（FR-147, DSP-010。4.75.0）。**Light の値はファイルに書く値そのもの**であり、Go 側の
      renderer.TextColors（IMP-123）と同じ値を書く。**他のトークン（--danger-fg など）を参照して定義しない**
      ——GitHub の配色に追随して他のトークンを変えたとき、ファイルに書いた値と Light で描く色が食い違う */
@@ -128,6 +136,9 @@
 
   /* --- ペインの見出しのボタン（DSP-115）。検索バーのボタンと同じ寸法（DSP-160） --- */
   --pane-btn-size: 24px;
+
+  /* コメントペインの幅（DSP-030, DSP-132。倍率で変えない） */
+  --comment-pane-width: 32px;
 
   /* --- 間隔の基準（DSP-031）。中間値を使わない --- */
   --space-1: 4px;
@@ -213,6 +224,13 @@
 
   --search-hit: #3b2300;
   --search-hit-current: #9e6a03;
+
+  --comment-dot: #f2c94c;
+  --comment-dot-border: #d29922;
+  --comment-dot-fg: #3b2300;
+  --comment-mark: #4d3b00;
+  --comment-mark-line: #d4a72c;
+  --comment-mark-current: #7a5d00;
 
   /* 文字色の Dark で描く値（FR-147。ファイルには書かない。1 つの色で白地と Dark の地の両方の
      コントラスト比 4.5 を満たす色は無い） */

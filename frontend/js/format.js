@@ -34,8 +34,8 @@ const DEFAULT_COLOR = "default";
 // KINDS は修飾できるブロックの目印の種類（IMP-265 の使える条件の 3。段落・見出しなどの text と表のセル）
 const KINDS = ["text", "cell"];
 // TYPING は入力欄（検索バー・編集欄。FR-146 の「入力欄の中では働かない」。IMP-244 の入力欄と同じ）
-const TYPING = "input.search-input, input.cell-editor, textarea.code-editor";
-const TYPING_AREAS = "#searchbar, .cell-editor-box, .code-editor-box";
+const TYPING = "input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input";
+const TYPING_AREAS = "#searchbar, .cell-editor-box, .code-editor-box, #commentbubble";
 const BUTTONS = ["btn-strike", "btn-color"];
 // STRUCK は取り消し線の要素（~~ と <del> は del、手書きの <s> と <strike>。IMP-265 の「外す操作とみなす」）
 const STRUCK = "del, s, strike";

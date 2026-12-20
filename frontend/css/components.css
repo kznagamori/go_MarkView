@@ -50,6 +50,23 @@
   cursor: default;
 }
 
+/* コメントのボタンの黄色い点（DSP-101, UI-021。4.169.0）。ペインを隠していて、文書にコメントがある間だけ（comments.js が印を付ける） */
+#btn-comments {
+  position: relative;
+}
+
+#btn-comments[data-has-comments]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--comment-dot);
+  border: 1px solid var(--comment-dot-border);
+  border-radius: 50%;
+}
+
 /* --- ツールチップ（DSP-102） ---
    位置と遅延は tooltip.js が与える（IMP-247）。 */
 
@@ -1266,6 +1283,11 @@
   background: var(--canvas-subtle);
 }
 
+/* コメントペインを出している間は、その幅だけ左へ寄せる（●と重ねない。UI-059, DSP-160。4.169.0） */
+.viewer.has-comments .searchbar {
+  right: calc(var(--space-4) + var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px));
+}
+
 /* --- ヒットの強調（DSP-161） --- */
 
 /* **.markdown-body を付けて詳細度を上げる。** markdown.css が
@@ -1281,6 +1303,12 @@
 .markdown-body mark.search-hit-current {
   background: var(--search-hit-current);
   box-shadow: 0 0 0 1px var(--attention-fg);
+}
+
+/* コメントのハイライトと重なった文字では、検索のヒットの地を見せる（DSP-161, DSP-132。4.169.0。下線は残る） */
+.markdown-body mark.search-hit::highlight(mv-comment),
+.markdown-body mark.search-hit::highlight(mv-comment-current) {
+  background-color: transparent;
 }
 
 /* --- 情報ダイアログ（DSP-170, DSP-171） --- */
@@ -1666,6 +1694,11 @@
   pointer-events: none;
 }
 
+/* コメントペインを出している間は、その幅だけ左へ寄せる（●と重ねない。DSP-126, UI-059。4.169.0） */
+.viewer.has-comments ~ .editmode-badge {
+  right: calc(12px + var(--viewer-scrollbar-width, 0px) + var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px));
+}
+
 /* --- 拡大画面（DSP-173, UI-104, IMP-253） --- */
 
 /* ダイアログ（DSP-170）と違い、暗幕の上の枠ではなく**ステータス領域を除く画面いっぱいの不透明な面**。
@@ -2038,6 +2071,279 @@
    （その分だけ本文が狭まる。UI-056）。左右のパディングは変えない */
 .viewer.has-line-numbers > .markdown-body {
   margin-left: max(var(--line-col-width, 0px), (100% - var(--content-max-width)) / 2);
+}
+
+/* --- コメントペインと●・ハイライト（DSP-132, UI-059, IMP-280, IMP-281。4.169.0） ---
+
+   ペインは行番号の列と同じく、#viewer の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる（IMP-202）。**高さは本文の下端まで**
+   （--comment-pane-height は commentdots.js の fitPane が入れる）。本文が短ければ本文ペインの下端まで——絶対配置の 100% は、見えている
+   1 画面分の高さである。
+
+   **WebKitGTK のスクロールバーは本文に重なり、見えていない間も右端の押下を受け取る**ので、その幅（--overlay-scrollbar-width。
+   comments.js が起動時に 1 度測る。場所を取る形のスクロールバーなら 0）だけ左へ寄せる（4.179.0）。幅と●は倍率に追随しない */
+
+.comment-pane {
+  position: absolute;
+  top: 0;
+  right: var(--overlay-scrollbar-width, 0px);
+  z-index: var(--z-content);
+  width: var(--comment-pane-width);
+  height: max(100%, var(--comment-pane-height, 0px));
+  user-select: none;
+  cursor: pointer;
+}
+
+/* コメントを書けない文書（FR-161）。読むことはできる */
+.comment-pane.is-readonly {
+  cursor: default;
+}
+
+/* 本文は今どおり中央。**右の余白がペインの幅より狭いときだけ、その分だけ本文を狭める**（行番号の列と同じ考え方。UI-050, UI-056） */
+.viewer.has-comments > .markdown-body {
+  margin-right: max(var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px), (100% - var(--content-max-width)) / 2);
+}
+
+/* 上端のボタン（FR-162）。見えている範囲の上端から 4px にとどまり、下を通る●を透かさない */
+.comment-menu {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 4px 0 0 4px;
+  padding: 0;
+  color: var(--fg-muted);
+  background: var(--canvas-default);
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.comment-menu:hover {
+  color: var(--fg-default);
+  background: linear-gradient(var(--neutral-muted), var(--neutral-muted)), var(--canvas-default);
+}
+
+.comment-menu[aria-expanded="true"] {
+  color: var(--accent-fg);
+  background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--canvas-default);
+}
+
+/* ●。中心を、対応する行の中央にそろえる（--dot-top は commentdots.js） */
+.comment-dot,
+.comment-ghost {
+  position: absolute;
+  top: var(--dot-top, 0px);
+  left: 8px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.comment-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--comment-dot-fg);
+  background: var(--comment-dot);
+  border: 1px solid var(--comment-dot-border);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 元の文字が見つからないもの。中が白い（地が見える） */
+.comment-dot.is-lost {
+  color: var(--fg-default);
+  background: transparent;
+}
+
+.comment-dot:hover {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+/* 吹き出しを開いている●の輪（1px 離す） */
+.comment-dot[aria-expanded="true"] {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 1px;
+}
+
+/* マウスを乗せている間、押すと付く高さに出す点線の丸 */
+.comment-ghost {
+  border: 1px dashed var(--comment-dot-border);
+  pointer-events: none;
+}
+
+/* 付けた文字のハイライト（IMP-281。CSS Custom Highlight API）。文字の色は変えない。**効かないエンジンでは何も塗らない** */
+::highlight(mv-comment) {
+  background-color: var(--comment-mark);
+  text-decoration: underline 2px var(--comment-mark-line);
+}
+
+::highlight(mv-comment-current) {
+  background-color: var(--comment-mark-current);
+  text-decoration: underline 2px var(--comment-mark-line);
+}
+
+/* --- コメントの吹き出し・入力欄・Comment のボタン（DSP-133, UI-059, IMP-280。4.169.0） ---
+
+   どれも #viewer の中に置き、本文の上に重ねて、一緒にスクロールする。大きさは倍率に追随しない（画面の部品）。高さの % は、#viewer の
+   見えている高さに対する割合になる */
+
+.comment-bubble {
+  position: absolute;
+  top: var(--bubble-top, 8px);
+  right: calc(var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px) + 4px);
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 48px - var(--overlay-scrollbar-width, 0px)));
+  max-height: 60%;
+  padding: 12px;
+  overflow-y: auto;
+  color: var(--fg-default);
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 14px;
+  line-height: var(--line-height-app);
+}
+
+/* 入力欄は、自分の上限（本文ペインの 40 %）で中をスクロールするので、器の上限は見えている範囲までとする */
+.comment-bubble.is-input {
+  max-height: calc(100% - 16px);
+}
+
+.comment-item + .comment-item,
+.comment-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-muted);
+}
+
+.comment-line {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.comment-quote {
+  margin-top: 4px;
+  padding-left: 8px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  border-left: 3px solid var(--comment-mark-line);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-lost {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--attention-fg);
+}
+
+/* コメントの文は素の文字。改行はそのまま出す（FR-160） */
+.comment-text {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 8px;
+}
+
+/* Edit・Delete・Add comment（副次スタイル。DSP-182）。**Delete を赤くしない**（取り消せる） */
+.comment-action {
+  height: 24px;
+  padding: 0 var(--space-2);
+  color: var(--fg-default);
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.comment-action:hover {
+  background: var(--neutral-muted);
+}
+
+.comment-action:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* 入力欄。最小 3 行。高さは中身に合わせる（commentbubble.js の fitInput） */
+.comment-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(3em * var(--line-height-app) + 12px + 4px);
+  height: var(--comment-input-height, auto);
+  max-height: var(--comment-input-max, none);
+  margin: 8px 0;
+  padding: 6px 8px;
+  color: var(--fg-default);
+  background: var(--canvas-default);
+  border: 2px solid var(--accent-fg);
+  border-radius: var(--radius-control);
+  font: inherit;
+  resize: none;
+}
+
+/* 枠そのものがフォーカスを示すため、フォーカスリングを重ねない（DSP-016 の例外） */
+.comment-input:focus-visible {
+  outline: none;
+}
+
+.comment-input::placeholder {
+  color: var(--fg-subtle);
+}
+
+/* 確定の応答を待つ間 */
+.comment-input:read-only {
+  color: var(--fg-muted);
+}
+
+/* 文字を選ぶと、選択の終わりのそばに浮かぶ Comment のボタン（位置は commentfloat.js） */
+.comment-float {
+  position: absolute;
+  top: var(--float-top, 0px);
+  left: var(--float-left, 0px);
+  z-index: var(--z-treefilter);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--fg-default);
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-family: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.comment-float:hover {
+  background: linear-gradient(var(--neutral-muted), var(--neutral-muted)), var(--canvas-overlay);
 }
 
 /* --- Front Matter の表と原文（DSP-131, UI-057, IMP-268。4.116.0） ---

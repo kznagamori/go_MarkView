@@ -46,13 +46,14 @@ import { isExpandOpen } from "./expand.js";
 import { andPlace, initPngWiring } from "./pngwire.js";
 import { closePngPanel, isPngPanelFocused, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
-import { initContextMenu, isContextMenuOpen } from "./contextmenu.js";
+import { initContextMenu, isContextMenuOpen, openButtonMenu } from "./contextmenu.js";
+import * as comments from "./comments.js";
 import { selectAllIn } from "./menuactions.js";
 import { COLORS, applyColor, canColor, canFormat, initFormat, selectionState, toggleStrike, updateFormatButtons } from "./format.js";
 import { holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
-import { initEditMode, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
+import { endEditModeStarting, initEditMode, isEditModeStarting, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
 import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
@@ -73,10 +74,11 @@ const PASS_IN_DIALOG = new Set(["close", "quit", "selectAll"]);
 // shortcuts.js が実行する**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
 // shortcuts.js が扱う**（IMP-244, IMP-249, IMP-253）。
 //
-// 行番号・Front Matter・GitHub view・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
+// 行番号・Front Matter・コメントペイン・GitHub view・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
 const toggleLines = andPlace(toggleLineNumbers);
 const toggleFront = andPlace(toggleFrontMatter);
 const toggleGitHub = andPlace(toggleGitHubView);
+const toggleCommentPane = andPlace(comments.toggleComments);
 const SHORTCUT_HANDLERS = guardAll({
   open: () => openViaDialog(),
   reload: () => reloadCurrent(),
@@ -102,6 +104,7 @@ const SHORTCUT_HANDLERS = guardAll({
   lineNumbers: toggleLines, // 4.116.0。編集欄が開いていても拒まない（IMP-244）
   frontMatter: toggleFront,
   gitHubView: toggleGitHub, // 4.131.0。編集欄が開いていれば拒む（toggleGitHubView の入口。IMP-244）
+  comments: toggleCommentPane, // 4.169.0。コメントの入力欄が開いていれば拒む（toggleComments の入口。IMP-244）
   selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
   treeUp: () => goUp(), // 4.131.0。編集欄が開いていても拒まない（IMP-244）
 });
@@ -192,6 +195,7 @@ async function boot() {
     onFileTree: toggleFileTree,
     onLineNumbers: toggleLines,
     onFrontMatter: toggleFront,
+    onComments: toggleCommentPane,
     onGitHubView: toggleGitHub,
     onEdit: showEditorDialog,
     onEditMode: () => toggleEditMode(),
@@ -225,6 +229,8 @@ async function boot() {
   initTableSort({ closeSearch });
   // 編集モード（IMP-260〜IMP-263）。書き込みの失敗はステータス領域に出す（DSP-321）
   initEditMode({ api, notify: notifyError, focusViewer });
+  // コメントペイン（IMP-280。4.169.0）。最初の renderDocument より前に配線する
+  comments.initComments({ api, notify: notifyError, focusViewer, openButtonMenu, isEditModeStarting });
   // 編集欄の共通の部品（IMP-264）とセルの編集欄（IMP-262）。控えたものは届いたときと同じ処理で当てる
   const isTreeSheetFocused = () => isTreeFilterFocused() || isTreeSortFocused();
   const isSheetFocused = () => isTreeSheetFocused() || isPngPanelFocused() || isDiagramStyleFocused();
@@ -243,6 +249,7 @@ async function boot() {
     readClipboard: api.readClipboard,
     notify: notifyError,
     treeMenu: { items: treeMenuItems, run: runTreeAction },
+    comments, // Add comment と、●のメニュー（IMP-280。4.169.0）
     format: { enabled: () => state.editMode, canFormat, canColor, selectionState, toggleStrike, applyColor, colors: COLORS },
   });
   // 戻る・進むの淡色（IMP-323）。起動時の値は InitialStateDTO.History で受け取る——購読より前に起きた
@@ -272,7 +279,8 @@ async function boot() {
 function subscribe() {
   // **編集欄が開いている間は、画面を差し替えるものを控える**（IMP-264 の「保留する」）。閉じた時点で applyHeld が当てる
   const onDocument = (doc) => {
-    if (!holdIfEditing({ type: "doc", doc })) showDocument(doc);
+    if (holdIfEditing({ type: "doc", doc })) comments.noteCommentRender(); // 控えたものは 1 つにまとまるので、届いた時点で数える
+    else showDocument(doc);
   };
   api.on(api.EVENT.documentOpened, onDocument);
   api.on(api.EVENT.documentChanged, onDocument);
@@ -281,7 +289,7 @@ function subscribe() {
   // 次に読み込めるまで開始させない（IMP-260, IMP-320, FR-140 の表）。編集欄が開いていれば控え、閉じた時点で終える
   api.on(api.EVENT.documentRemoved, (error) => {
     if (holdIfEditing({ type: "removed", error })) return;
-    leaveEditMode();
+    applyRemoved();
     notifyError(error);
   });
 
@@ -292,12 +300,23 @@ function subscribe() {
   // 編集欄が開いていれば押して拒んだときと同じく警告を出し、フォーカスを編集欄へ戻す（ダイアログ・拡大画面の
   // 表示中は動かさない。refuseIfEditing）。閉じた後に届いたら警告だけ
   api.on(api.EVENT.error, (error) => {
+    // 読み直しに失敗した（描き直しは届かない）。待っているものをやめる（IMP-260, IMP-280）。ドロップを拒んだ知らせは別のこと
+    if (error && error.kind !== "edit-busy") {
+      endEditModeStarting();
+      comments.endCommentWait();
+    }
     if (error && isStateScreenError(error) && holdIfEditing({ type: "state", error })) return;
     if (error && error.kind === "edit-busy" && refuseIfEditing()) return;
     showError(error);
   });
   // 戻れるか・進めるか（IMP-323）。seq の古い値は applyHistory が捨てる
   api.on(api.EVENT.historyChanged, applyHistory);
+}
+
+// applyRemoved は、表示中のファイルが削除されたことを画面へ写す。編集モードを終え、コメントを書けなくする（FR-140, FR-161）。
+function applyRemoved() {
+  leaveEditMode();
+  comments.endCommentWait();
 }
 
 // applyHeld は、編集欄を閉じた時点で控えたものを当てる（IMP-264）。**届いたときと同じ処理へ渡す**——再描画は
@@ -308,7 +327,7 @@ function applyHeld(item) {
 
   if (item.type === "doc") showDocument(item.doc);
   else if (item.type === "state") showError(item.error);
-  else if (item.type === "removed") leaveEditMode();
+  else if (item.type === "removed") applyRemoved();
 }
 
 // toggleFileTree はツリーペインを開閉し、**表示になったらツリーを読み直す**

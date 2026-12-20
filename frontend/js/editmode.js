@@ -11,6 +11,7 @@
 import { isEditBoxFocused, isEditBoxOpen, refuseIfEditing } from "./blockedit.js";
 import { markEditableCells } from "./celledit.js";
 import { markEditableBlocks } from "./codeedit.js";
+import { applyCommentList, isCommentPaneShown, isCommentPending, sendHistory } from "./comments.js";
 import { updateFormatButtons } from "./format.js";
 import { isEditableRef, isOwnRef, ownRef } from "./refs.js";
 import { state } from "./state.js";
@@ -18,6 +19,9 @@ import { S } from "./strings.js";
 import { $ } from "./util.js";
 
 let deps = { api: null, notify() {}, focusViewer() {} };
+
+// starting は、始める呼び出しをしてから、目印付きの描き直し（IMP-195）を当てるまでの間か（isEditModeStarting）。
+let starting = false;
 
 // initEditMode は編集モードを配線する（IMP-260）。given: { api, notify(error), focusViewer() }。
 //   api は api.js（setEditMode / setTask / getCellSource / setCell / undoEdit / redoEdit）。
@@ -37,22 +41,37 @@ export function initEditMode(given) {
 // （shortcuts.js は false でなければ既定の動作を止める）。結果は届いた時点で写す。
 export function toggleEditMode() {
   if (!state.editable) return false;
-  // **編集欄が開いていれば、終えることを拒む**（FR-140。開くときは編集欄が開いていない）
-  if (state.editMode && refuseIfEditing()) return true;
+  // **編集欄が開いていれば拒む**（FR-140）。始める側で開いているのは、コメントの入力欄だけ（本文が描き直される。4.169.0）
+  if (refuseIfEditing()) return true;
 
+  starting = !state.editMode;
   deps.api
     .setEditMode(!state.editMode)
     .then(applyModeResult)
-    .catch(() => {});
+    .catch(() => (starting = false));
   return true;
 }
 
+// isEditModeStarting は、編集モードを始めている途中かを返す（IMP-260。4.171.0）。**この間は、コメントの入力欄を開かせない**（IMP-280）
+// ——開けると、始めたときの描き直しを外部の更新とみなし（IMP-264）、ファイルは変わっていないのに警告が出て、確定もできなくなる。
+export function isEditModeStarting() {
+  return starting;
+}
+
+// endEditModeStarting は、描き直しが届かないと分かったとき（error イベント。読み直しの失敗）に、途中をやめる。
+export function endEditModeStarting() {
+  starting = false;
+}
+
 // applyEditMode は DocumentDTO の編集モードの状態を写す（IMP-220 の手順 6d, IMP-260）。
+//
+// **始めたときの描き直しはここへ届く**ので、始めている途中（isEditModeStarting）を終える。
 //
 // **Go 側の値を正とし、フロントエンドが持っていた値で上書きしない**（IMP-302）。ただし版（editSeq）が
 // 手元より小さければ、到着順が入れ替わった古い値として写さない。**本文は差し替わっているため、画面への
 // 反映（チェックボックスとセルの印）は版に関わらず行う。**
 export function applyEditMode(doc) {
+  starting = false;
   if (doc.editSeq >= state.editSeq) {
     state.editSeq = doc.editSeq;
     state.editable = doc.editable === true;
@@ -67,6 +86,7 @@ export function applyEditMode(doc) {
 // Go 側は既に終えており、次に読み込めるまで開始させない（IMP-195, FR-140 の表）。**editSeq は変えない**
 // ——次に届く DocumentDTO / EditModeDTO の版と比べる基準であり、戻すと遅れて届いた古い値を写してしまう。
 export function leaveEditMode() {
+  starting = false;
   state.editable = false;
   state.editMode = false;
   render();
@@ -89,32 +109,35 @@ export function isEditableBlock(element) {
   return Boolean(block) && ["mermaid", "plantuml", "wavedrom"].some((kind) => isEditableRef(block, kind)); // h の図は編集できない（4.160.0）
 }
 
-// undoEdit / redoEdit は直前の書き込みを取り消す・やり直す（IMP-263, FR-144）。編集モードでなければ false
-// （IMP-244。既定の動作を止めない）。
+// undoEdit / redoEdit は直前の書き込みを取り消す・やり直す（IMP-263, FR-144）。**編集モードでなくても、コメントペインを出している間は
+// 呼ぶ**（コメントの操作だけを戻すことは Go 側が決める。4.169.0）。どちらでもなければ false（IMP-244。既定の動作を止めない）。
 //
 // **見た目を先に変えない**——どこが変わるかをフロントエンドは知らない（Patch は Go 側にある。IMP-108）。
 // 表示は document:changed で届く。取り消すものが無い（changed が偽）・古い指示（stale）は通知しない。
 export function undoEdit() {
-  return sendHistory(() => deps.api.undoEdit());
+  return runHistory(() => deps.api.undoEdit());
 }
 
 export function redoEdit() {
-  return sendHistory(() => deps.api.redoEdit());
+  return runHistory(() => deps.api.redoEdit());
 }
 
-function sendHistory(call) {
-  if (!state.editMode) return false;
+function runHistory(call) {
+  if (!state.editMode && !isCommentPaneShown()) return false;
   // **編集欄が開いている間（開きかけを含む）は、ファイルの取り消し・やり直しを受け付けない**（FR-144, FR-140）。
   // 中にフォーカスがあれば入力欄の扱い（IMP-244。入力欄は shortcuts.js が実行し、Save / Cancel では何もしない）、
   // 外なら拒む
   if (isEditBoxFocused()) return false;
   if (refuseIfEditing()) return true;
+  // コメントの書き込みの応答を待つ間は受け付けない（IMP-280 の「1 つずつ」）
+  if (isCommentPending()) return true;
 
-  call()
-    .then((result) => {
-      if (result && result.error) deps.notify(result.error);
-    })
-    .catch(() => {});
+  sendHistory(call).then((result) => {
+    if (!result) return;
+    if (result.error) deps.notify(result.error);
+    // コメントだけの操作が戻ったときは、本文が描き直されない（document:changed は届かない）。一覧と●を合わせる
+    applyCommentList(result.comments);
+  });
   return true;
 }
 
@@ -125,6 +148,8 @@ function sendHistory(call) {
 //   運ばないため、その前に送った SetEditMode(true) の結果（版は手元より大きい）が後から届くと、状態画面や
 //   削除の後に枠とラベルとボタンの ON が出る（FR-140, DSP-320）。
 function applyModeResult(result) {
+  // 始めなかったか、図のファイル（目印付きの描き直しが無い。IMP-195）なら、ここで途中を終える。Markdown なら、描き直しを当てるまで続く
+  if (!result || !result.on || !state.doc || state.doc.kind !== "markdown") starting = false;
   if (!result || result.seq < state.editSeq) return;
   if (result.on && !state.editable) return;
 

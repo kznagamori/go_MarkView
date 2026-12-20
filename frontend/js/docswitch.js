@@ -17,6 +17,7 @@ import { onDocumentSwitched } from "./expand.js";
 import { leaveEditMode } from "./editmode.js";
 import { clearFormatState } from "./format.js";
 import { clearLineNumbers } from "./linenumbers.js";
+import { clearComments } from "./comments.js";
 import { leavePngPanel } from "./pngpanel.js";
 
 // leaveDocument は前の文書に結び付いた画面の状態を解く（IMP-250）。**足すときもこの関数の中に置き、
@@ -55,4 +56,8 @@ export function leaveDocument() {
   // 行番号の列を空にして隠す（IMP-267。FR-028。4.116.0）。状態画面と文書未表示には番号を出さない。文書の切り替えでは
   // 新しい文書の renderDocument の手順 10a が出し直す。
   clearLineNumbers();
+
+  // コメントの吹き出し・●・ハイライトを消し、ペインを隠して、一覧を空にする（IMP-280。FR-160。4.169.0）。応答を待っている操作の結果は
+  // 捨てる。新しい文書では、renderDocument の手順 0c と 10b が出し直す。
+  clearComments();
 }

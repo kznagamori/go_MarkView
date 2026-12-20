@@ -100,7 +100,16 @@ export function buildItems(current, deps) {
     elements.push(checkable(createItem("strike", S.menuStrikethrough, usable), "menuitemcheckbox", marks.strike), submenuItem(colorUsable), createSeparator());
   }
 
-  if (current.kind === "tree") {
+  // コメントペインを出している間だけ、行ごと出す（FR-063, FR-161。4.169.0）
+  if (current.kind === "viewer" && deps.comments.isCommentPaneShown()) {
+    elements.push(createItem("addComment", S.commentAdd, deps.comments.canAddComment(current.range)), createSeparator());
+  }
+
+  if (current.kind === "comment") {
+    current.comment = deps.comments.commentOfDot(current.place); // 選んだときではなく、開いたときに指していたもの
+    const usable = deps.comments.canWriteComments() && !deps.comments.isCommentBusy();
+    elements.push(createItem("editComment", S.commentEdit, usable), createItem("deleteComment", S.commentDelete, usable));
+  } else if (current.kind === "tree") {
     // ファイルツリー（IMP-270）。**右クリックだけでは項目を選ばず、開かず、強調も動かさない**（FR-036）
     for (const entry of deps.treeMenu.items(current.place)) {
       if (entry === null) {
@@ -190,13 +199,13 @@ export function placeBeside(sub, item, main) {
   sub.style.top = `${clamp(item.getBoundingClientRect().top, sub.offsetHeight, window.innerHeight)}px`;
 }
 
-// placeBelow は文字色の一覧をボタンの下 4px に、左端をボタンの左端にそろえて置く（右端で収まらなければ右端を
-// そろえる。DSP-141）。
-export function placeBelow(root, button) {
+// placeBelow はボタンの下に出すメニューをボタンの下 4px に、左端をボタンの左端にそろえて置く（右端で収まらなければ右端を
+// そろえる。DSP-141）。alignRight なら、いつも右端をそろえる（コメントペインの上端のボタン。DSP-132）。
+export function placeBelow(root, button, alignRight = false) {
   const rect = button.getBoundingClientRect();
   const width = root.offsetWidth;
   let left = rect.left;
-  if (left + width > window.innerWidth - MARGIN) left = rect.right - width;
+  if (alignRight || left + width > window.innerWidth - MARGIN) left = rect.right - width;
 
   root.style.left = `${Math.max(MARGIN, left)}px`;
   root.style.top = `${clamp(rect.bottom + BELOW_GAP, root.offsetHeight, window.innerHeight)}px`;

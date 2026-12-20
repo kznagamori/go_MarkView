@@ -32,6 +32,8 @@ export const S = {
   tipFrontMatterHidden: "Front matter: Hidden / Front Matter: 非表示",
   tipFrontMatterTable: "Front matter: Table / Front Matter: 表",
   tipFrontMatterSource: "Front matter: Source / Front Matter: 原文",
+  tipComments: "Comments / コメント", // UI-024, FR-160（4.169.0）。状態で変えない
+  tipCommentsMarked: "Comments / コメント (this document has comments)", // 黄色い点を出している間の aria-label（UI-021）
   tipGitHubView: "GitHub view / GitHub の表示", // UI-024, FR-072（4.131.0）。状態で変えない
   tipDiagramStyle: "Diagram style / 図の見た目", // UI-024, FR-073（4.169.0）。状態で変えない。ショートカットを持たない
 
@@ -99,11 +101,23 @@ export const S = {
   styleGitHub: "GitHub",
   styleColor: "Color",
   styleNone: "None", // 色を選ばない
-  styleIndigo: "Indigo",
-  styleEmerald: "Emerald",
-  styleRose: "Rose",
-  styleAmber: "Amber",
-  styleMidnight: "Midnight",
+  styleIndigo: "Indigo", styleEmerald: "Emerald", styleRose: "Rose", styleAmber: "Amber", styleMidnight: "Midnight",
+
+  // コメント（UI-059。4.169.0）。英語だけ（UI-024）
+  commentButton: "Comment", // 文字を選ぶと浮かぶボタン
+  commentAdd: "Add comment", // 右クリックメニューと、吹き出しの下のボタン
+  commentEdit: "Edit", commentDelete: "Delete",
+  commentMenu: "Comment actions", // 上端のボタン（FR-162）
+  commentMoveAll: "Move all to end", commentDeleteAll: "Delete all",
+  commentsMoved: (n) => `Moved ${n} ${n === 1 ? "comment" : "comments"} to the end. Press Ctrl+Z to undo.`, // UI-060
+  commentsDeleted: (n) => `Deleted ${n} ${n === 1 ? "comment" : "comments"}. Press Ctrl+Z to undo.`,
+  commentsRenumbered: "Updated the line numbers of the comments. Press Ctrl+Z to undo.",
+  commentsInPlace: "All comments are already at the end.",
+  commentLine: (line) => `Line ${line}`,
+  commentQuote: (text, more) => `"${text}${more ? "…" : ""}"`, // 控えた文字。more は、行の頭だけを控えたもの
+  commentDot: (n, line) => (n === 1 ? `Comment on line ${line}` : `${n} comments on line ${line}`), // ●の aria-label
+  commentPlaceholder: "Write a comment",
+  commentLost: "The commented text was not found. Showing the line it was on.",
 
   // ファイルツリーの並べ替えの枚と、項目のツールチップ（UI-034。4.116.0）。t はローカルの時刻の YYYY-MM-DD HH:mm
   // （util.js の formatMinute。IMP-247）。**Created: の後は空白 2 つ**（2 行の日時の頭をそろえる。UI-034）
@@ -287,12 +301,14 @@ export const S = {
   errEditRejected: "This change would alter the document structure and was not saved.", // edit-rejected
   errCodeLocked: "This code block cannot be edited in MarkView.", // code-locked
   errFormatRejected: "This formatting cannot be applied here.", // format-rejected
+  errCommentRejected: "Comments cannot be added here: the document ends inside an unclosed block.", // comment-rejected（FR-161。4.169.0）
   warnFormatWidened: "The whole strikethrough was removed.", // format-widened
   warnEditBusy: "Save or cancel the open edit first.", // edit-busy
   warnEditHeld: "The file changed on disk. Cancel the edit to see the changes.", // edit-held
   warnEditRemoved: "The file was deleted. The edit cannot be saved.", // edit-removed
-  warnRemovedEditing: (p) => `File was deleted: ${p}. Edit mode ends when you close the edit.`, // removed-editing（FR-110）
-  warnEncodingEditing: "Some characters were replaced. Edit mode ends when you close the edit.", // encoding-editing（FR-110）
+  // removed-editing と encoding-editing（FR-110）。編集モードでない間は、後ろの文を替える（4.171.0）
+  warnRemovedEditing: (p, editMode) => `File was deleted: ${p}. ${editMode ? "Edit mode ends when you close the edit." : "Your comment cannot be saved."}`,
+  warnEncodingEditing: (editMode) => `Some characters were replaced. ${editMode ? "Edit mode ends when you close the edit." : "Your comment cannot be saved."}`,
   warnEncoding: "Some characters were replaced.",
   // 図の PNG 保存（IMP-315。4.116.0）。いずれもエラー（UI-060）。name はベース名（Go はパスを返さない。FR-123）
   errPngCreate: "Cannot save the PNG: the image could not be created.", // png-create（フロントエンドだけで決める。IMP-255）
@@ -326,13 +342,14 @@ const statusText = {
   "edit-rejected": () => S.errEditRejected,
   "code-locked": () => S.errCodeLocked,
   "format-rejected": () => S.errFormatRejected,
+  "comment-rejected": () => S.errCommentRejected,
   "format-widened": () => S.warnFormatWidened,
   "edit-busy": () => S.warnEditBusy,
   // 以下の 4 つはフロントエンドだけが作る（編集欄はフロントエンドにしか無い。IMP-315）
   "edit-held": () => S.warnEditHeld,
   "edit-removed": () => S.warnEditRemoved,
-  "removed-editing": (e) => S.warnRemovedEditing(e.path),
-  "encoding-editing": () => S.warnEncodingEditing,
+  "removed-editing": (e) => S.warnRemovedEditing(e.path, e.editMode),
+  "encoding-editing": (e) => S.warnEncodingEditing(e.editMode),
   // 図の PNG 保存（IMP-315。4.116.0）。png-create だけはフロントエンドが作る（IMP-254）
   "png-create": () => S.errPngCreate,
   "png-invalid": () => S.errPngInvalid,
@@ -349,6 +366,7 @@ const WARNING_KINDS = new Set([
   "code-locked",
   "format-rejected",
   "format-widened",
+  "comment-rejected",
   "edit-busy",
   "edit-held",
   "edit-removed",

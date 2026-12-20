@@ -6,24 +6,26 @@
 //
 // **後から開いた方を残す**（UI-058）。**右クリックメニューとツリーの 2 つの枚は同時に開ける**（UI-033, UI-034）。
 
-// EXCLUDES は「開くもの → 閉じるもの」（IMP-254 の表）。menu は右クリックメニュー・ツリーのメニュー・文字色の一覧
+// EXCLUDES は「開くもの → 閉じるもの」（IMP-254 の表）。menu は右クリックメニュー・ツリーのメニュー・文字色の一覧・コメントペインの
+// 上端のメニュー。commentbubble は読むだけの吹き出し（**コメントの入力欄は閉じない**——入力を捨てない。FR-140。4.169.0）
 const EXCLUDES = {
-  treefilter: ["treesort", "pngpanel", "diagramstyle"],
-  treesort: ["treefilter", "pngpanel", "diagramstyle"],
-  pngpanel: ["treefilter", "treesort", "menu", "diagramstyle"],
-  menu: ["pngpanel", "diagramstyle"],
-  diagramstyle: ["treefilter", "treesort", "pngpanel", "menu"],
+  treefilter: ["treesort", "pngpanel", "diagramstyle", "commentbubble"],
+  treesort: ["treefilter", "pngpanel", "diagramstyle", "commentbubble"],
+  pngpanel: ["treefilter", "treesort", "menu", "diagramstyle", "commentbubble"],
+  menu: ["pngpanel", "diagramstyle", "commentbubble"],
+  diagramstyle: ["treefilter", "treesort", "pngpanel", "menu", "commentbubble"],
+  commentbubble: ["treefilter", "treesort", "pngpanel", "menu", "diagramstyle"],
 };
 
 // ALL_SHEETS は、拡大画面・情報ウィンドウ・エディタ選択ウィンドウを開くときに閉じる枚のすべて（UI-028, UI-033, UI-034, UI-058）。
 // **枚を足したら、EXCLUDES とここに足す。**
-export const ALL_SHEETS = ["treefilter", "treesort", "pngpanel", "diagramstyle"];
+export const ALL_SHEETS = ["treefilter", "treesort", "pngpanel", "diagramstyle", "commentbubble"];
 
 // 名前 → close(restoreFocus)。閉じたら true を返す関数
 const registry = new Map();
 
 // registerSheet は閉じる関数を登録する（各モジュールの初期化から 1 度）。name: 'treefilter' | 'treesort' |
-// 'pngpanel' | 'menu' | 'diagramstyle'。
+// 'pngpanel' | 'menu' | 'diagramstyle' | 'commentbubble'。
 export function registerSheet(name, close) {
   registry.set(name, close);
 }
