@@ -135,7 +135,7 @@ frontend/
   - **`picturetheme.js`（4.171.0。IMP-226）は自前の他のモジュールを import しない。** `viewer.js`（手順 1d）と `decorate.js`（`switchPictures`）が使う（4.175.0 で実物に合わせた。`theme.js` は `decorate.js` の `switchPictures` を呼ぶ）。
 - **4.175.0 で分けたモジュールの import の制約**（`v1.2.0-rc.7` の不具合の修正。どれも 400 行の目安（IMP-011）を守るためで、中身は元の節のまま）:
   - **`imageframe.js` は、自前のモジュールのうち `util.js` だけを import し、状態を持たない**（`media.js` が使う）。
-  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js` と `state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
+  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（`usesTheme`。4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
   - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
   - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
   - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js` と `util.js` だけを import し、状態を持たない。**
@@ -1356,10 +1356,12 @@ FontColor <箱の外の文字>
 
 **`!theme`**（MD-083, MD-085）
 
-- `usesTheme` が真の図を描く前に、`drawing.js` の `loadScript("vendor/plantuml/themes.js")` を待つ。ファイルは `globalThis.PLANTUML_THEMES` に定義を置き、処理系が描くときに引く。
+- `usesTheme` が真の図を描く前に、`drawing.js` の `loadScript("vendor/plantuml/themes.js")` を待つ。ファイルは `globalThis.PLANTUML_THEMES` に定義を置き、処理系が描くときに引く。**待つのは `pumlengine.js` の `ensureThemes(lines)` の 1 か所とし、本文の図（`puml.js`）と PNG 保存のための描き直し（`renderPlantUMLImage`）の両方が、描く前に呼ぶ**（4.176.0。`!theme` の無い図では、すぐに戻る）。
+- **順番待ち（IMP-233 の `inTurn`）の外で待つ**（4.176.0）。中で待つと、読む間、切り替えた先の文書の図まで止める（読み込みを 1.5 秒遅らせた検査で、次の文書の図が 1.3 秒遅れた。外に出した後は 0.1 秒）。
+- **`usesTheme` は、行の頭の空白を許し、大文字の `!THEME` は数えない**（4.176.0）。処理系は大文字のものを構文エラーの図にする（同梱の 1.2026.10）。Go 側の取り込み指令の検査（IMP-119）が大文字と小文字を区別しないのは、拒む側だからである。
 - **読み込めなければ、その図は描かずに `S.pumlFailed` の理由を出す**（原文は残す）。描くと、`!theme` が黙って無視された図になるためである（`v1.0.0` からの症状）。`!theme` の無い図はそのまま描く。
-- `plantuml.js` を読んだ後に `themes.js` を読んでも効く（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる。同梱の 1.2026.10 を Chromium で描いて確かめた。4.172.0。W1 と L1 は E2E-455 で見る）。実機で効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
-- **`themes.js` に無い名前を書くと、処理系は自分でも、ページの直下の `themes.js` を読みに行って失敗する**（404。4.173.0。同梱の 1.2026.10）。図は `Cannot load theme …` のエラー図になり、ほかの図は変わらない。**同じ名前のファイルをページの直下に置かない。** アイコンと絵文字の `openiconic.js` / `emoji.js` と同じ形である（UT-827 のケース 9）。
+- `plantuml.js` を読んだ後に `themes.js` を読んでも効く（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる。同梱の 1.2026.10 を Chromium で描いて確かめた。4.172.0。W1 の本物の実行ファイルと、W1・L1 の DOM 検査でも効いた。4.176.0。手動テストは E2E-455）。実機で効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
+- **`themes.js` に無い名前を書くと、処理系は自分でも、ページの直下の `themes.js` を読みに行って失敗する**（404。4.173.0。同梱の 1.2026.10。本物の実行ファイルでも 404 になり、エラー図が出る。4.176.0）。図は `Cannot load theme …` のエラー図になり、ほかの図は変わらない。**同じ名前のファイルをページの直下に置かない。** アイコンと絵文字の `openiconic.js` / `emoji.js` と同じ形である（UT-827 のケース 9）。
 - **`!theme` の判定は、Go 側の取り込み指令の検査（IMP-119）とは別に行う**。`from` を伴うものは Go 側が拒んでおり、ここへは来ない。
 
 ## 12.5 操作（IMP-240 系）

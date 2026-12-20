@@ -236,7 +236,7 @@ Mermaid・KaTeX・PlantUML・WaveDrom・JSON5（後の 2 つは 4.131.0）は、
 >
 > 取得したパッケージのライセンスが**許容する一覧（NFR-051）に無い場合は、その資産を更新せず、リリースを中止する**（`reason` は `license-rejected`。下の表）。**取得に失敗した場合（`fetch-failed`）とは扱いが違う。** 取得の失敗は一時的な事情でありコミット済みの版で続けてよいが、**上流のライセンスが変わったことは人が判断すべき事態**であり、rc を作らずに止めて気づかせる。人が原因を確かめて対処してから rc を打ち直す（4.44.0 で決定。**`release.yml` は `reason` がこの 2 つのとき `vendor-update` ジョブを失敗させ、ビルドもリリースも作らない**（`Stop on rejected assets`。4.63.0）。**`scripts/vendorupdate` には版を固定する手段が無い**（常に `latest` を取る。下の NOTE）。それまでは「継続する」と書いており、同じ節の表と `scripts/vendorupdate` の「中止を意味する」と食い違っていた）。**自動更新は通常版を上げる方向へ動くため即座の危険は無いが、この検査が無いと上流のライセンス変更が黙って入る。** Mermaid / KaTeX には無かった問題である。
 
-**PlantUML の `themes.js` は、取り込むときに、配布できないテーマの行を除く**（ライセンスが GPL のものと、許容する一覧に読み替えられないもの。1.2026.10 では GPL の `sunlust` の 1 つ。BR-042。4.169.0）。`vendor.json` に残した `removedThemes` と、今回除いたものを比べ、違えば取り込みのログとリリースノートに書く。**これはリリースを止めない。** パッケージ全体のライセンスの検査（上）は別に行う。
+**PlantUML の `themes.js` は、取り込むときに、配布できないテーマの行を除く**（ライセンスが GPL のものと、許容する一覧に読み替えられないもの。1.2026.10 では GPL の `sunlust` の 1 つ。BR-042。4.169.0）。`vendor.json` に残した `removedThemes` と、今回除いたものを比べ、違えば取り込みのログとリリースノートに書く。**これはリリースを止めない。** パッケージ全体のライセンスの検査（上）は別に行う。**PlantUML の版が変わっていなくても、ほかの資産を更新するときは除く**——入れ替えは 5 つまとめて行うので、取得したばかりの `themes.js` が置かれる（4.176.0）。**テーマの行が 1 つも読み取れなければ（上流で形が変わった）、入れ替える前に止め、リリースを中止する**（`reason` は `notice-mismatch`。ライセンスを確かめていないものを配ることになる。Mermaid の告知の見出しが読み取れないときと同じ。4.176.0）。
 
 **`viz-global.js` の告知を `vendor.json` と照合する。** PlantUML を更新したら、そのバンドルに含まれる `viz-global.js` の先頭の告知を読み、次を確かめる。**Mermaid や KaTeX と違い、この 3 件は全文を取りに行かない**（BR-042）ため、同梱の構成が変わったことをここで捕まえる。
 
@@ -343,7 +343,7 @@ go run ./scripts/vendorupdate -dir <path>  # 別の場所へ出して確かめ�
 | 置き換え方 | 一時ディレクトリへ取得し、**全部そろってから**置き換える。置く前に既存を消す（版によってフォントの構成が変わりうるため） |
 | 告知の照合 | **`viz-global.js` の先頭を読み、`vendor.json` の `bundledIn` の一覧・著作権表示・Viz.js の版と突き合わせる**（上記）。PlantUML を取得したときだけ行う。**WaveDrom・JSON5 の中のものの照合（表の 4。4.131.0）は、そのどちらかを取得したときに行う**。**Mermaid の中のものの照合（表の 5。4.168.0）は、Mermaid を取得したときに行う** |
 | 決め打ち id の検査 | **`scripts/vendorupdate` は行わない。** 資産を置き換えた後にワークフローが `scripts/domids` を実行する（上記）。**資産の更新の有無によらず CI でも毎回走る**（BR-052） |
-| 失敗時の終了コード | **0。** 取得の失敗でリリースを中止しないため、呼び出し側が判断できるよう `updated` と `reason`（`updated` / `already-latest` / `fetch-failed` / **`license-rejected`** / **`notice-mismatch`**）と、**除いたテーマが前の版から変わったときは、その増減**（リリースノートに書くため。BR-051。4.171.0）を返す。**後ろの 2 つは中止を意味する**（取得の失敗とは扱いが違う。`release.yml` が `vendor-update` ジョブを失敗させる）。**決め打ち id の衝突は別の工程で判定する**ため、ここには現れない |
+| 失敗時の終了コード | **0。** 取得の失敗でリリースを中止しないため、呼び出し側が判断できるよう `updated` と `reason`（`updated` / `already-latest` / `fetch-failed` / **`license-rejected`** / **`notice-mismatch`**）と、**除いたテーマが前の版から変わったときは、その増減**（リリースノートに書くため。BR-051。4.171.0。`themes_added` / `themes_gone`。変わらなければ空。4.176.0）を返す。**後ろの 2 つは中止を意味する**（取得の失敗とは扱いが違う。`release.yml` が `vendor-update` ジョブを失敗させる）。**決め打ち id の衝突は別の工程で判定する**ため、ここには現れない |
 
 ## 6.4 リリース成果物（BR-020 系）
 
@@ -456,7 +456,7 @@ Release の本文には少なくとも以下を含める。
 
 - SHA-256 チェックサムの確認方法
 - **同梱した Mermaid / KaTeX / PlantUML / WaveDrom / JSON5 のバージョン**。自動更新（BR-043）が行われた場合は更新前後のバージョンを、取得に失敗した場合はその旨と使用したバージョンを記載する
-- **PlantUML のテーマのうち、ライセンスの理由で除いたものが前の版から変わったときは、その名前**（BR-042, BR-043。4.169.0。本項へは 4.171.0 で書き写した）
+- **PlantUML のテーマのうち、ライセンスの理由で除いたものが前の版から変わったときは、その名前**（BR-042, BR-043。4.169.0。本項へは 4.171.0 で書き写した）。**名前は上流のファイルから読んだ文字なので、英数字と `_` `.` `-` のほかを `?` に替えて渡し、ワークフローのスクリプトへは埋め込まずに環境変数で渡す**（4.176.0）
 
 #### 変更点の基準とするタグ
 
@@ -496,7 +496,7 @@ Release の本文には少なくとも以下を含める。
 | 描画スモークテスト（BR-054） | **描画に関わるパス**に変更を含むとき実行（`frontend/vendor/`, `frontend/js/`（全体）, `frontend/css/tokens.css`, `frontend/css/markdown.css`, `frontend/css/github.css`（4.131.0）, `frontend/css/base.css` と `frontend/css/components.css` と `frontend/index.html`（画面の枠と図の体裁。枠からのはみ出しの検査が当てにする。4.130.0）, `internal/renderer/`, `internal/localurl/`, `internal/applog/`, `internal/mdfile/` と `internal/document/`（4.173.0。コメントの控えを Go の書く形に通す検査が `document` を呼ぶ。UT-836 のケース 8。`mdfile` は `renderer` の依存で、前から抜けていた）, `scripts/smoke/`, `testdata/smoke.md`, `testdata/e2e/plantuml-limits.md`, `testdata/e2e/png.md`, `testdata/e2e/docs/img/sample.png`, `testdata/e2e/images/nosize.svg`, `testdata/images/theme-light.png` と `testdata/images/theme-dark.png`（`<picture>` の選び直し。4.172.0）, `go.mod`, `go.sum`）。**スモークが呼ぶ本番のモジュールと変換と、検証用の文書が読む画像を、すべて契機に含める**——含めないと、検査の対象を直した PR でスモークが走らない。**`frontend/js/` は個別のファイルで挙げない。** スモークが動的に読む `viewer.js` / `lazy.js` / `tablesort.js` / `refs.js` は他のモジュールを import しており、**そのどれか 1 つが壊れても読み込みが失敗する。**（`visible.js` も動的に読む。これは他を import しない。IMP-266。4.77.0） CSS と `index.html` はスモークのページの枠（`scripts/smoke` は本番の `index.html` に本文を差し込む。4.135.0。`chroma.css` は色だけで、どの検査も当てにしないため含めない）、`internal/` は `renderer`・`document` とその依存（`go list -deps ./scripts/smoke` で確かめる）、`testdata/e2e/docs/img/sample.png` と `testdata/e2e/images/nosize.svg` は `testdata/smoke.md` の読める画像（消すと画像の検査が落ちる。SVG は 4.80.0 で足し、4.81.0 で契機に加えた）、`go.mod` / `go.sum` は goldmark・bluemonday の版（上げると目印と `id` の出力が変わりうる） | 失敗 |
 | **依存の既知の脆弱性**（NFR-034） | `go run golang.org/x/vuln/cmd/govulncheck@<固定した版> ./...`（Linux は `-tags webkit2_41`）。**呼んでいる関数に届く脆弱性があれば失敗**（4.62.0。利用者の判断）。**Linux と Windows の両方で実行する**——ビルド制約で片方の OS にしか入らない依存（`go-webview2`、`golang.org/x/sys/windows` など）は、もう片方では調べられない。**標準ライブラリも対象であり、ビルドに使う Go の版（BR-001 の `toolchain`）で結果が変わる**。版は Wails CLI と同じく固定する | 失敗 |
 | **使われていない UI 文言**（4.130.0。[BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md)） | `frontend/js/strings.js` の項目（`S.<名前>`）のうち、どこからも参照されていないものが無いこと。`go run ./scripts/jscheck` が見る（4.133.0 で置き場所を決めた。判定は UT-830）。**参照には、`strings.js` の中の対応表（知らせの種別から文言を引く表。`errorText` / `warningText` が使う）からのものも数える。** 数えないのは、定義の行と、コメントの中のものだけとする（コメントは 4.134.0。使う処理を消して説明だけが残った形を見逃さない）。**文言だけを用意して使う処理を書き忘れる形**（BUG-044 の `Rendering...`、[BUG-028](../bugs/2026-11-09-bug-028-pane-title-empty.md) のペインの見出し）を機械で見つける。**毎回実行する** | 失敗 |
-| **配布できない PlantUML のテーマ**（4.171.0。利用者の判断） | `frontend/vendor/plantuml/themes.js` に、ライセンスが許容する一覧（NFR-051）に無いテーマ（GPL のものと、読み替えられないもの）の行が残っていないこと。**毎回実行する**——取り込みの道具（`scripts/vendorupdate`）は除くが、人が手で差し替えたときに残っていても、ほかに気づく所が無い。判定は取り込みのときと同じ関数を使う（BR-042 の「PlantUML のテーマ」）。`themes.js` を同梱するとき（`v1.2.0-rc.7` の実装）に足す | 失敗 |
+| **配布できない PlantUML のテーマ**（4.171.0。利用者の判断） | `frontend/vendor/plantuml/themes.js` に、ライセンスが許容する一覧（NFR-051）に無いテーマ（GPL のものと、読み替えられないもの）の行が残っていないこと。**毎回実行する**——取り込みの道具（`scripts/vendorupdate`）は除くが、人が手で差し替えたときに残っていても、ほかに気づく所が無い。判定は取り込みのときと同じ関数を使う（BR-042 の「PlantUML のテーマ」）。`go run ./scripts/vendorupdate -check-themes`（4.176.0 で、`themes.js` の同梱と一緒に足した） | 失敗 |
 | **`Tab` キーの判定の場所**（4.130.0。[BUG-052](../bugs/2026-12-13-bug-052-shift-tab-key-webkitgtk.md)） | `frontend/js/` で `event.key` を `"Tab"` と比べている所が、`util.js` の 1 か所だけであること（IMP-244。WebKitGTK は `Shift+Tab` の `key` を `"Unidentified"` で届けるため、`key` だけの判定は L1 で働かない）。同じ `go run ./scripts/jscheck` が見る（4.133.0。判定は UT-830）。**その 1 か所が `event.code` も見ていることも確かめる**（場所だけを見ると、直しが半分でも通る。4.135.0）。**毎回実行する** | 失敗 |
 | **決め打ち id の交差**（BR-042, BR-043） | `go run ./scripts/domids`。同梱資産が `getElementById` で決め打ちする id と、`frontend/index.html` の id が交差しないこと。**どちらも `user-content-` で始まらないこと**（AR-053）。**毎回実行する**（衝突は資産と `index.html` のどちらからも生まれる） | 失敗 |
 
