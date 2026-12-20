@@ -738,6 +738,7 @@ flowchart LR
 > | [BUG-109](../bugs/2026-12-20-bug-109-ghcompare-div-text.md)（開発用の道具。`ghcompare` が `<div>` に直に書いた文字を比べない。**4.175.0 で足した**） | 対象外（ページ側の集め方） | 対象外（道具） | `scripts/ghcompare/collect.js`（BR-055） | **済**（4.175.0） |
 > | [BUG-110](../bugs/2026-12-20-bug-110-image-buttons-table-scrollbar.md)（表の最後の行に低い画像があると、表に縦のスクロールバーが出る。`v1.1.0` から。**4.175.0 で足した**） | 対象外（画面） | E2E-236 の手順 18・確認内容 27。`testdata/e2e/README.md` | `frontend/js/mediabuttons.js`・`markdown.css`（IMP-228, DSP-124） | **済**（4.175.0） |
 > | [BUG-111](../bugs/2026-12-20-bug-111-toml-body-unclosed-html.md)（TOML の Front Matter に閉じていない HTML があると、本文が消える。`v1.2.0-rc.6` だけ。配布物には入っていない。**4.175.0 で足した**） | UT-227 のケース 22・23 | 対象外（単体テストだけ） | `internal/renderer/frontmattergh.go`（IMP-125） | **済**（4.175.0） |
+> | [BUG-112](../bugs/2026-12-20-bug-112-link-state-screen-edit-box.md)（リンクの応答を待つ間に編集欄を開くと、入力が消え、その後の操作が断られる。`v1.2.0-rc.1` から。**4.180.0 で足した**） | 対象外（画面） | 対象外（応答の遅いリンク先が要り、決まった手順にできない） | `frontend/js/navigate.js`（IMP-250, IMP-264） | **済**（4.180.0） |
 >
 > **利用者向け文書で直すもの**（4.171.0 で気づいた）: `docs/troubleshooting.md` の「別名のある Front Matter は、`GitHub view` でも違いが残る」は 4.160.0 で変わった（`docs/markdown.md` は新しい決まりになっている）。BUG-100 を直したら、`docs/markdown.md` の生 HTML の画像の説明に `%` の幅と `<picture>` を足す。
 >
