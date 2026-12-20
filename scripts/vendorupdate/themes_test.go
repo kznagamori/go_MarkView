@@ -93,6 +93,44 @@ func TestStripThemes(t *testing.T) {
 		}
 	})
 
+	// ライセンスの行を読み取れないものは、空欄（MIT）とみなさずに除く
+	for _, license := range []string{"License: GPL 3+", "license : GPL 3+", " license: GPL 3+", "licence: GPL 3+"} {
+		t.Run("32 綴りの違う行 "+license, func(t *testing.T) {
+			if !strip(t, "a theme", license) {
+				t.Error("残った（空欄とみなしている）")
+			}
+		})
+	}
+	t.Run("32 定義が --- で始まらない・閉じていない", func(t *testing.T) {
+		for name, line := range map[string]string{
+			"前に 1 行": `g.PLANTUML_THEMES["x"]="# note\n---\nname: x\nlicense: GPL 3+\n---\n";` + "\r\n",
+			"閉じていない": `g.PLANTUML_THEMES["x"]="---\nname: x\nauthor: someone\n";` + "\r\n",
+		} {
+			_, removed, err := stripThemes([]byte(themesFile(themeLine("other", "a theme", "license: MIT"), line)))
+			if err != nil || !slices.Equal(removed, []string{"x"}) {
+				t.Errorf("%s: 除いた名前 = %q, エラー = %v, want x を除く", name, removed, err)
+			}
+		}
+	})
+
+	// ほかのテーマが読めても、読めない行が 1 つでもあれば止める
+	t.Run("33 一部の行だけ形が変わった", func(t *testing.T) {
+		gpl := `---\nname: x\nlicense: GPL 3+\n---\n`
+		for name, line := range map[string]string{
+			"引用符が '":        `g.PLANTUML_THEMES['x']="` + gpl + `";`,
+			"値の引用符が '":      `g.PLANTUML_THEMES["x"]='` + gpl + `';`,
+			"点で書く":          `g.PLANTUML_THEMES.x="` + gpl + `";`,
+			"globalThis から": `globalThis.PLANTUML_THEMES["x"]="` + gpl + `";`,
+			"行末に注釈":         `g.PLANTUML_THEMES["x"]="` + gpl + `"; // GPL`,
+			"2 つを 1 行に":     `g.PLANTUML_THEMES["x"]="` + gpl + `"; g.PLANTUML_THEMES["y"]="` + gpl + `";`,
+		} {
+			src := themesFile(themeLine("other", "a theme", "license: MIT"), line+"\r\n")
+			if _, _, err := stripThemes([]byte(src)); err == nil {
+				t.Errorf("%s: エラーが無い（配布できないテーマが残る）", name)
+			}
+		}
+	})
+
 	t.Run("25 テーマの行が 1 つも無い", func(t *testing.T) {
 		for name, src := range map[string]string{
 			"空":      "",
