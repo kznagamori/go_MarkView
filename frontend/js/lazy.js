@@ -26,7 +26,8 @@ import { syncHits } from "./search.js";
 import { state } from "./state.js";
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub view の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 
-export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";
+export { drawPlantUML, redrawPlantUML } from "./puml.js";
+export { ensurePlantUML, renderPlantUMLImage } from "./pumlengine.js";
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js"; // IMP-234（4.131.0）
 export { sourceElement as plantUMLSource } from "./puml.js"; // 原文の pre を作り直す（IMP-269）
 export { sourceElement as waveDromSource } from "./wave.js"; // 同上
