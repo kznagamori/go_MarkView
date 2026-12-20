@@ -36,7 +36,8 @@ frontend/
 │   ├── treeup.js           ツリールートを 1 つ上へ移すボタンと Alt+↑（IMP-273。4.131.0）
 │   ├── treeroot.js         ツリールートが変わったことの画面への反映（IMP-270, IMP-319。4.142.0 で main.js から分けた）
 │   ├── outline.js          アウトラインペイン
-│   ├── viewer.js           本文の挿入と後処理の順序・リンク・スクロール・フォーカス・再描画で引き継ぐ状態
+│   ├── viewer.js           本文の挿入と後処理の順序・リンク・スクロール・フォーカス
+│   ├── redraw.js           同じ文書の再描画で引き継ぐ状態の控えと当て直し（IMP-220 の 0a・1・6a・11。4.175.0 で viewer.js から分けた）
 │   ├── decorate.js         本文の飾り付け（Alerts のアイコン・読み込みに失敗した画像・見出しのアンカー。IMP-225〜IMP-227）
 │   ├── linenumbers.js      行番号の列（IMP-267。4.116.0）
 │   ├── readpos.js          見ていた本文の位置を保つ（IMP-267 の keepReadingPosition。4.142.0 で linenumbers.js から分けた）
@@ -58,7 +59,8 @@ frontend/
 │   ├── tooltip.js          ツールチップ（ツールバー・本文中のボタン・拡大画面。IMP-247）
 │   ├── dnd.js              ドラッグ＆ドロップ
 │   ├── lazy.js             Mermaid / KaTeX / PlantUML / WaveDrom の遅延ロード（呼び出し側が import する唯一の入口）
-│   ├── puml.js             PlantUML の読み込みと描画（lazy.js が再 export する。IMP-233）
+│   ├── puml.js             本文の PlantUML のブロックの描画（lazy.js が再 export する。IMP-233）
+│   ├── pumlengine.js       PlantUML の処理系の読み込みと 1 枚の描画・捨てる図（lazy.js が再 export する。IMP-233。4.175.0 で puml.js から分けた）
 │   ├── wave.js             WaveDrom の読み込み・読み取り・描画（lazy.js が再 export する。IMP-234。4.131.0）
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
@@ -74,7 +76,8 @@ frontend/
 │   ├── editorflow.js       エディタで開く流れ（一覧を Go から得て出す・Browse・Open・閉じたときの控えの破棄。IMP-252, IMP-270。4.93.0）
 │   ├── media.js            図と画像のボタン・原寸表示（IMP-228）
 │   ├── mediabuttons.js     図と画像のボタンの組み立てと、小さい画像のボタンの置き場所（IMP-228。4.91.0）
-│   ├── mediasize.js        図と画像の本来の大きさ（IMP-228 の naturalSize。4.142.0 で media.js から分けた）
+│   ├── mediasize.js        図と画像の本来の大きさと、原寸表示の見た目（IMP-228 の naturalSize と setActual。4.142.0 で media.js から分けた。setActual は 4.175.0）
+│   ├── imageframe.js       画像を包む器の組み立て（align と % の幅の写し）と、大きさを持たない画像の見分け（IMP-228。4.175.0 で media.js から分けた）
 │   ├── tablesort.js        表の表示上の並べ替え（IMP-229）
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
@@ -111,7 +114,7 @@ frontend/
 - **`editorflow.js` は `main.js` を import しない**（4.93.0）。`main.js` はツリーのメニューの配線（IMP-270）を足すと 400 行の目安を超えるため、エディタで開く流れ（`showEditorDialog` / `openEditorsForTree` / `browseEditor` / `openInEditor` / `closeEditorDialog`）を分けた。**`overlay.js` / `editors.js` は描くだけ**（IMP-201, IMP-252）という分担は変えない。
 - **`navigate.js` は `main.js` を import しない**（`main.js` が配線のために `navigate.js` を import する）。`main.js` が 400 行の目安を超えたため、文書を開く経路（ダイアログ・ツリー・リンク・履歴・再読み込み・確認画面の `Open anyway`）と、その結果（`OpenResultDTO` / `LinkResultDTO` / イベントの `DocumentDTO` / `ErrorDTO`）の反映を分けた。
 - **`decorate.js` は `viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（`viewer.js` が `renderDocument` の手順 4〜6 で呼ぶ）。`viewer.js` が 400 行の目安を超えたため、手順の順序を持たない飾り付け（IMP-225 / IMP-226 / IMP-227）を分けた。**`viewer.js` は `markBrokenImages` を再 export する**——描画スモーク（BR-054）は `viewer.js` を動的に読んでこの関数を呼び、`viewer.js` の連結の失敗を 1 件の失敗として捉える（UT-811 のケース 8）。`decorate.js` を直接読むと、その失敗が見えなくなる。
-- **`lazy.js` は `puml.js` の `ensurePlantUML` / `drawPlantUML` / `redrawPlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。**`diagramstyle.js` は `switchDiagramStyle` を使う**（IMP-256。4.169.0。本項へは 4.171.0 で書き足した）。
+- **`lazy.js` は `puml.js` の `drawPlantUML` / `redrawPlantUML` と、`pumlengine.js` の `ensurePlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233。`pumlengine.js` は 4.175.0 で `puml.js` から分けた）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。**`diagramstyle.js` は `switchDiagramStyle` を使う**（IMP-256。4.169.0。本項へは 4.171.0 で書き足した）。
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
   - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカス・**図の見た目の枚を閉じることとボタンの淡色（4.169.0）**は `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
@@ -129,7 +132,12 @@ frontend/
   - **`diagramcolors.js`・`mermaidstyle.js`・`pumlstyle.js` は、`state.js` も DOM も読まない。** `mermaidstyle.js` と `pumlstyle.js` が import してよいのは `diagramcolors.js` だけとする。描画スモーク（BR-054）が直接読んで、設定の値を確かめるためである。呼び出し側（`lazy.js` / `puml.js` / `wave.js`）が `state` の値を引数で渡す。
   - **`diagramstyle.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js`・`sheets.js`・`diagramcolors.js`・`lazy.js`・`readpos.js`・`linenumbers.js` だけを import する。** 本文ペインへのフォーカス・保存の枚を閉じること・保存の途中かは `deps` で受ける。**import するのは `main.js` と `viewer.js`（IMP-220 の手順 11）だけとする。**
   - **`linerows.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する。** `linenumbers.js` と `comments.js` が使う。**中身は IMP-267 の「見えているか」「置き方」のままで、変えるのは置き場所だけである。**
-  - **`picturetheme.js`（4.171.0。IMP-226）は自前の他のモジュールを import しない。** `viewer.js` と `theme.js` が使う。
+  - **`picturetheme.js`（4.171.0。IMP-226）は自前の他のモジュールを import しない。** `viewer.js`（手順 1d）と `decorate.js`（`switchPictures`）が使う（4.175.0 で実物に合わせた。`theme.js` は `decorate.js` の `switchPictures` を呼ぶ）。
+- **4.175.0 で分けたモジュールの import の制約**（`v1.2.0-rc.7` の不具合の修正。どれも 400 行の目安（IMP-011）を守るためで、中身は元の節のまま）:
+  - **`imageframe.js` は、自前のモジュールのうち `util.js` だけを import し、状態を持たない**（`media.js` が使う）。
+  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js` と `state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
+  - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
+  - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
   - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js` と `util.js` だけを import し、状態を持たない。**
   - **`comments.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentpos.js`・`commentmark.js`・`commentbubble.js` だけを import する。** Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`search.js`（IMP-241）・`main.js` が `comments.js` を import する（**`comments.js` はこの 5 つを import しない**）。
 - **`ghlabels.js` は自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
@@ -562,7 +570,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 export function focusViewer()   // #viewer へ focus({ preventScroll: true })。ダイアログと拡大画面の表示中と、フィルターの枚・並べ替えの枚・図の見た目の枚（4.169.0）の中にフォーカスがある間は何もしない
 ```
 
-- **本文ペインへフォーカスを移す箇所は、すべてこの関数を通す**（手順 11、IMP-244 の `Esc` による編集の取り消し、IMP-253 の拡大画面を閉じたとき、IMP-260 / IMP-262 / IMP-264 の編集欄を閉じたとき、**サイドペインを隠すとき（IMP-240。4.132.0）**、**IMP-268 の Front Matter と IMP-269 の `GitHub view` で、隠す・淡色にする部品の中にフォーカスがあったとき**、IMP-271 のフィルターの枚を自動で閉じたとき（枚の中にフォーカスがあった場合）、**IMP-272 の並べ替えの枚と IMP-254 の図の保存の枚を自動で閉じたとき（同じ）と、保存の枚を閉じて戻す先のボタンが無いとき**（4.116.0）、**IMP-256 の図の見た目の枚を自動で閉じたとき（同じ）、IMP-280 のコメントペインを隠すとき・入力欄を閉じたとき・上端のメニューを終えたとき**（4.169.0））。上の 2 つの条件を 1 か所で満たすためである。（4.105.0 で IMP-271 を書き足した。）
+- **本文ペインへフォーカスを移す箇所は、すべてこの関数を通す**（手順 11、IMP-244 の `Esc` による編集の取り消し、IMP-253 の拡大画面を閉じたとき、**IMP-250 の状態画面を出したとき（4.175.0）**、IMP-260 / IMP-262 / IMP-264 の編集欄を閉じたとき、**サイドペインを隠すとき（IMP-240。4.132.0）**、**IMP-268 の Front Matter と IMP-269 の `GitHub view` で、隠す・淡色にする部品の中にフォーカスがあったとき**、**IMP-226 で、選び直した画像が読めず、ボタンのある器ごと置き換えたとき**（4.175.0）、IMP-271 のフィルターの枚を自動で閉じたとき（枚の中にフォーカスがあった場合）、**IMP-272 の並べ替えの枚と IMP-254 の図の保存の枚を自動で閉じたとき（同じ）と、保存の枚を閉じて戻す先のボタンが無いとき**（4.116.0）、**IMP-256 の図の見た目の枚を自動で閉じたとき（同じ）、IMP-280 のコメントペインを隠すとき・入力欄を閉じたとき・上端のメニューを終えたとき**（4.169.0））。上の 2 つの条件を 1 か所で満たすためである。（4.105.0 で IMP-271 を書き足した。）
 - **他のモジュールへは `main.js` が `deps.focusViewer` として渡す。** `editmode.js` / `expand.js` / `blockedit.js` / `celledit.js` / `codeedit.js` / `treefilter.js` / `treemenu.js` / `treesort.js` / `pngpanel.js` / `frontmatter.js` / `githubview.js` / `panes.js` / `diagramstyle.js` / `comments.js`（後の 2 つは 4.169.0。`treemenu.js` は 4.109.0、`treesort.js`・`pngpanel.js`・`frontmatter.js` は 4.116.0、`githubview.js` は 4.131.0、`panes.js` は 4.132.0）が `viewer.js` を import すると循環しうる（`viewer.js` は描画の後処理のために多くのモジュールを import する。IMP-201）。
 - 拡大画面の判定（`isExpandOpen()`）があるため、**拡大画面を閉じる処理は、閉じた状態にしてからこの関数を呼ぶ**（IMP-253）。**フィルターの枚を自動で閉じて本文へ移すとき（IMP-271）も、枚の中にフォーカスがあるかを控えてから枚を閉じ、閉じた状態にしてから呼ぶ**（4.105.0。BUG-039）。判定のために `viewer.js` は `treefilter.js` の `isTreeFilterFocused` を import する（`treefilter.js` は `viewer.js` を import しない。IMP-271）。並べ替えの枚の `isTreeSortFocused`（`treesort.js`。IMP-272）と、図の見た目の枚の `isDiagramStyleFocused`（`diagramstyle.js`。IMP-256。4.169.0）も同じ（4.116.0）。
 
@@ -647,7 +655,8 @@ export function linkHref(anchor)  // 書かれたリンク先。HTML の <a> は
 ```
 
 - `#markdown` に 1 つだけリスナを置き、イベント委譲で処理する。リンクごとにリスナを付けない。
-- `event.target.closest('a')` で対象を求め、**リンク先が書かれていれば（`linkHref(anchor)`）常に `preventDefault()` を呼ぶ**。WebView 内でのページ遷移を一切発生させないため（AR-060）。
+- `event.target.closest('a')` で対象を求め、**リンク先が書かれていれば（`linkHref(anchor)` が `null` でなければ。空文字も）常に `preventDefault()` を呼ぶ**。WebView 内でのページ遷移を一切発生させないため（AR-060）。
+  - **行き先が空のリンク（`href=""`）は、既定の動作を止めて何もしない**（FR-050。4.175.0。[BUG-106](../bugs/2026-12-20-bug-106-empty-link-destination.md)）。**止め忘れると、WebView がいまのページを開き直し、文書が消える**（空の行き先は、いまのページを指す）。中ボタン（`auxclick`）でも同じ。
   - **`href` 属性だけを見ない。** SVG の `<a>` はリンク先を `xlink:href` に持つ（SVG 2 の `href` があればそちらを先に読む）。Mermaid 12 までは `click` で URL を指定したノードを `<a xlink:href>` で包んでおり（13 は `<a href>`。PlantUML の図も `xlink:href` を使いうる）、`href` だけを見ると既定の動作が残り、**WebView の中で遷移して戻れなくなった**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。
   - **図の中のリンク（MD-081）も同じ経路を通す**——`click` の URL のノードも、ラベルに書いた HTML の `<a href>` も、書かれたリンク先を Go へ渡す（FR-050）。
   - **拡大画面（`#expand-view`）にもリスナを置き、図の中のリンクの既定の動作だけを止めて何もしない**（UI-104）。図を本文の外へ移すため、`#markdown` のリスナは届かない（IMP-253）。**`expand.js` ではなく `viewer.js` に置く**——止める規則を 1 か所にまとめる。
@@ -659,7 +668,7 @@ export function linkHref(anchor)  // 書かれたリンク先。HTML の <a> は
   - クリックが `.media-actions`（IMP-228）の中で起きた。画像をリンクで囲んだ記法でも、ボタンの操作ではリンク先へ移らない（UI-053）
   - **編集モードの間に、鍵の合う `data-ref` を持つセル（`th` / `td`）の中で起きた**（FR-050 の例外、FR-142）。ダブルクリックの 1 回目で文書が切り替わるのを防ぐ。判定は IMP-260 の `isEditableCell(element)` を使い、ここで鍵を読まない
   - **編集モードの間に、鍵の合う図のブロックの中で起きた**（図の中のリンク。FR-050 の例外、FR-145。4.74.0）。判定は IMP-260 の `isEditableBlock(element)` を使う
-- 同一文書内のアンカー（`#...`）のみフロントエンドで処理し、該当見出しへスクロールする。それ以外は `href` の生値を Go 側へ渡し、判断を委ねる（IMP-312）。**編集欄が開いている間は、Go へ渡すリンクを種類を問わず拒む**（IMP-264 の `refuseIfEditing()`。外部の URL と開けないファイルへのリンクも拒む——画面の側ではリンク先の種類を判定しない。同一文書内のアンカーは拒まない。FR-140。4.76.0。利用者の判断）。フロントエンドでスキームやパスの解釈を行わない。
+- 同一文書内のアンカー（`#...`）のみフロントエンドで処理し、該当見出しへスクロールする。**`#` だけなら、`#viewer` の先頭へ移る**（FR-050。4.175.0。BUG-106。見つからない知らせを出さない）。**`#top`（大文字と小文字を区別しない）も、`findInDocument` で見つからなければ同じ**。それ以外は `href` の生値を Go 側へ渡し、判断を委ねる（IMP-312）。**編集欄が開いている間は、Go へ渡すリンクを種類を問わず拒む**（IMP-264 の `refuseIfEditing()`。外部の URL と開けないファイルへのリンクも拒む——画面の側ではリンク先の種類を判定しない。同一文書内のアンカーは拒まない。FR-140。4.76.0。利用者の判断）。フロントエンドでスキームやパスの解釈を行わない。
 - **移動先は `util.js` の `findInDocument(fragment)` で探す**（AR-053）。**`document.getElementById` をフラグメントにそのまま使わない**——本文に無い id（`#overlay` など）が画面の要素に当たる（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。
 
   ```js
@@ -730,7 +739,7 @@ export function markBrokenImages(root)   // viewer.js が再 export する（描
 ```
 
 - `root.querySelectorAll('img')` を走査し、各要素に `error` を配線する。**`img` が `<picture>` の直接の子なら、置き換えるのは `<picture>` の要素ごととする**（4.171.0）。`error` で、**その `<img>` を `<span class="img-broken">` へ置き換える**（DSP-123）。
-- **置き換えたら、`img` の `data-media-index`（IMP-220 の手順 5a で IMP-228 の `numberImages` が振った番号）を `span` へ写し、`media.js` の `onImageBroken(span)` を呼ぶ**（IMP-228）。拡大画面が開いていた画像の読み込みに失敗したことを、拡大画面へ知らせるためである（IMP-253）。
+- **置き換えたら、`img` の `data-media-index`（IMP-220 の手順 5a で IMP-228 の `numberImages` が振った番号）を `span` へ写し、`media.js` の `onImageBroken(span)` を呼ぶ**（IMP-228）。拡大画面が開いていた画像の読み込みに失敗したことを、拡大画面へ知らせるためである（IMP-253）。**選び直した `<picture>` が読めなかったときは、もう器（`.media-image`）に包まれているので、器ごと置き換える**（ボタンだけを残さない）。器の中のボタンにフォーカスがあれば、本文ペインへ移す（IMP-220 の `focusViewer`）。拡大画面へ移していれば、先に閉じて本文へ戻してから置き換える（`media.js` の `leaveExpand`）。（4.175.0）
 - **配線した時点ですでに失敗しているものを別途拾う。** `img.complete` で `img.decode()` が拒否されたら、その場で置き換える（4.75.0。v1.1.0 は `naturalWidth === 0` で判定していた）。**`naturalWidth` を失敗の判定に使わない**——固有の大きさを持たない SVG は、読み込みに成功しても `naturalWidth` が 0 になりうる（画像ファイルの表示と、URL の版で再描画のたびに同じ画像を使い回す場面で起きる。FR-027, IMP-118）。`naturalWidth` は寸法を出すかどうかの判断にだけ使う（IMP-228）。
 - **本文から外れた画像（次の描画で差し替えられた前の本文の画像。`isConnected` が偽）では何もしない**（4.91.0）。`decode()` の拒否と `error` は描画の後に届く。外れた画像の番号を `onImageBroken` へ渡すと、**新しい本文の同じ番号の画像が対象から外れ、拡大画面が閉じる**（IMP-228 の図の `isConnected` と同じ守り。v1.1.0 からの潜在的な欠陥で、`decode()` が非同期なので起きやすくなる）。前の本文の画像は、外れても親（段落）を持ったままなので、親の有無では見分けられない。
 - **代替テキストは自前で描く。** `span.textContent = img.alt` とする。**`alt` は文書由来の文字列であり、`innerHTML` に渡してはならない**（IMP-220）。
@@ -748,8 +757,8 @@ export function applyPictureTheme(root, theme)   // root の中の picture > sou
 
 - **どの `<source>` を使うかは WebView に任せ、明暗の条件だけをアプリのテーマに読み替える。** `media` の中の `(prefers-color-scheme: dark)` と `(prefers-color-scheme: light)` を、いまのテーマに合うなら常に成り立つ条件（`(min-width: 0px)`）に、合わないなら決して成り立たない条件（`(max-width: 0px)`）に置き換える。`(prefers-color-scheme: no-preference)` と、知らない値は成り立たない側とする。**ほかの条件（`(max-width: 600px)` など）と `,`・`and`・`not` には触れない**——部分の置き換えなので、組み合わせた条件もそのまま働く
 - 元の `media` は要素ごとに控え（`WeakMap`）、いつも控えから作り直す。**属性に控えを書かない**（書き手が同じ形を書ける）
-- **呼ぶのは 2 か所**: 本文を挿した直後（IMP-220 の手順 1d）と、テーマの切り替え（IMP-243）。`media` を書き換えると、WebView が選び直して画像を読む。**選び直した後の画像も、読み込みの失敗（上）と本来の大きさ（IMP-228）を見直す**
-- **読めない画像の表示に置き換えた `<picture>` は、元の要素を控えておき、テーマの切り替えで元へ戻してから選び直させる**（読めるほうの画像があれば出る。また失敗すれば、また置き換わる）。幅の条件による選び直しでは戻さない（`F5` で戻る）。下の NOTE の「`load` で元に戻す経路は持たない」は、`<picture>` を除く
+- **呼ぶのは 2 か所**: 本文を挿した直後（IMP-220 の手順 1d）と、テーマの切り替え（IMP-243）。`media` を書き換えると、WebView が選び直して画像を読む（**W1 と L1 で確かめた**。4.175.0。選び直した画像が決まるのは、W1 ではいまのタスクの終わり、L1 ではすぐである。結果が前と同じ画像でも、`media` の文字列が変われば `load` か `error` がもう一度来る）。**選び直した後の画像も、読み込みの失敗（上）と本来の大きさ（IMP-228）を見直す**
+- **読めない画像の表示に置き換えた `<picture>` は、元の要素を控えておき、テーマの切り替えで元へ戻してから選び直させる**（読めるほうの画像があれば出る。また失敗すれば、また置き換わる）。幅の条件による選び直しでは戻さない（`F5` で戻る）。**テーマの切り替えで戻すのは `decorate.js` の `switchPictures(root, theme)` が受け持つ**（4.175.0。`applyPictureTheme` を呼ぶ前に元の要素へ戻す）。**明暗の条件が無いものは選び直しが起きず、`error` も来ないので、選ばれた画像が変わらないものは、その場で置き換え直す。** 代替テキストの中の検索のヒットは、外したら件数から除き、また出したら数え直す（IMP-241 の `syncHits`）。下の NOTE の「`load` で元に戻す経路は持たない」は、`<picture>` を除く
 - **`decode()` が拒否されても、`currentSrc` が変わっていれば失敗とみなさず、`load` か `error` を待つ**——選び直しの途中の `decode()` は、読める画像でも拒否される
 - WebView2 と WebKitGTK の両方で、`media` の書き換えだけで選び直すことを、実装の初めに確かめる（90.6.5）
 
@@ -858,15 +867,17 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
   </span>
   ```
 
-- **`img` が `<picture>` の直接の子なら、`<picture>` の要素ごと包む**（`span.media-frame > picture > img`。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。`img` だけを包むと `picture` の直接の子でなくなり、`<source>` が効かなくなる。番号（`data-media-index`）・`align`・大きさを読む相手は、今までどおり中の `img` である。**本来の大きさを測る画像（下の `naturalSize`）には、`img.src` ではなく `img.currentSrc`（選ばれた画像）を読ませる。** 選ばれた候補の添え書きが `2x` の形なら、測る画像の `srcset` に同じ添え書きを付けて渡す（付けないと、画素の数のまま 2 倍の大きさに測られ、縮んでいない画像に原寸表示のボタンが出る）。 選び直し（テーマの切り替え・幅の条件）で `currentSrc` が変わったら、`load` で測り直してボタンと原寸表示の幅を決め直す
-- **`width` が `%` の `img` は、割合を器に写す**（4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）: 器に `is-percent` を付け、`--media-percent` に、値の頭の数だけを読んで `<数>%` の形にして入れる（`50%/` のような値をそのまま入れると、CSS では無効になる）。CSS が器の幅をその割合にし、中の画像を器の幅いっぱいにする（DSP-124）。器は中身に合わせて縮む `inline-block` なので、`img` に割合を付けたままでは「自分の大きさの割合」になり、大きさが決まらない。`200px` の形の値は、ブラウザが数字として読むので何もしない
+- **`img` が `<picture>` の直接の子なら、`<picture>` の要素ごと包む**（`span.media-frame > picture > img`。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。`img` だけを包むと `picture` の直接の子でなくなり、`<source>` が効かなくなる。番号（`data-media-index`）・`align`・大きさを読む相手は、今までどおり中の `img` である。**本来の大きさを測る画像（下の `naturalSize`）には、`img.src` ではなく `img.currentSrc`（選ばれた画像）を読ませる。** 選ばれた候補の添え書きが `2x` の形なら、測る画像の `srcset` に同じ添え書きを付けて渡す（付けないと、画素の数のまま 2 倍の大きさに測られ、縮んでいない画像に原寸表示のボタンが出る）。 選び直し（テーマの切り替え・幅の条件）で `currentSrc` が変わったら、`load` で測り直してボタンと原寸表示の幅を決め直す（`load` が来ても `currentSrc` が同じなら何もしない。4.175.0）。**固有の大きさを持たない画像かも、器の `is-fluid` を外してから見分け直す**——付けたまま測ると本文の幅いっぱいに描かれているので、「大きさがある」と誤り、幅 0 に縮む。**拡大画面へ移している間は見分けず、閉じたときに決め直す**（`expand.js` が `scheduleUpdate` を呼ぶ）。再描画の後に拡大画面へ残っている前の本文の画像は、選び直しても包まない
+- **`width` が `%` の `img` は、割合を器に写す**（4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）: 器に `is-percent` を付け、`--media-percent` に、値の頭の数だけを読んで `<数>%` の形にして入れる（`50%/` のような値をそのまま入れると、CSS では無効になる）。CSS が器の幅をその割合にし、中の画像を器の幅いっぱいにする（DSP-124）。器は中身に合わせて縮む `inline-block` なので、`img` に割合を付けたままでは「自分の大きさの割合」になり、大きさが決まらない。`200px` の形の値は、ブラウザが数字として読むので何もしない。**左右の余白（`hspace`）も器へ写す**（`--media-hspace`。4.175.0。中の画像は器の幅いっぱいなので、残すと器からはみ出す）
 - **生 HTML の `img` が `align="left"` / `align="right"` を持つなら、包むときに器（`.media-image`）へ写す**（例: `is-align-left` / `is-align-right` のクラス。名前は実装で決めてよい。4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。MD-072, IMP-116）。**回り込むのは器とする**——包むと `img` は `inline-block` の器の中に入り、`img` の回り込みは器の中に閉じて本文に効かない（包む前は効いていた）。見た目は DSP-121 / DSP-124 が定める。**`align="center"` は写さない**（HTML の既定どおり、`img` 単体では左右に寄らない）。**`align` の値を読むだけで、`img` の属性は書き換えない**（値の形は IMP-116 が縛る）。**値は小文字にそろえてから比べる**（IMP-116 が 4.131.0 で `LEFT` なども通すようになった）。
 - **固有の大きさを持たない画像（`width` / `height` の無い SVG）は、器（`.media-image`）に `is-fluid` を付けて本文の幅いっぱいに描く**（FR-022, DSP-124。4.91.0。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）。`inline-block` の器は中身に合わせて縮み、大きさを持たない SVG はその中で幅 0 になる（包む前は本文の幅いっぱいに描かれる。v1.1.0 は見分けず、Markdown に埋め込んだ同じ SVG が見えなかった）。
   - **見分けるのは、`naturalWidth` が 0 か、包んだ後に器が描かれているのに画像の幅が 0 に縮んだもの**とする（包んだ直後に測る）。**`naturalWidth` だけでは見分けられない**——Chromium（WebView2）は 300 と返す（ヘッドレスの Edge 157 で測った）。
   - **器が描かれていない（`getClientRects()` が空。閉じた `<details>` の中をエンジンが配置しない場合）ときは決めずに残し**、判定のやり直しの契機（下の「縮小表示中の判定」）で決める。
   - **書き手が `width` / `height` を書いた画像（生 HTML。数字・`px`・`%`。IMP-116）は見分けず、その大きさで描く。**
 - **画像が小さく、ボタンが画像に収まらないときは、ボタンの器に `is-outside` を付けて画像の右上の外側に出す**（DSP-124。4.81.0。画像ファイルの `.ico` など）。`mediabuttons.js` の `placeImageButtons` が、ボタンの表示を決めるたびに置き直す。
-  - **収まるかは、ボタンを通常の位置に置いて測る**（ボタンの寸法と余白を JavaScript に書き写さない）。上端は画像の上端にそろえ、その位置を `--media-actions-top` に入れる（行の高さより小さい画像は、器の上端より下に描かれる）。
+  - **置く前に計算で決める。いちど置いてみて測り、戻すやり方にしない**（4.175.0。[BUG-105](../bugs/2026-12-20-bug-105-image-buttons-horizontal-scroll-webkitgtk.md)）。WebKitGTK（2.52.6）は、外側に出したものを戻しても、はみ出していた幅を器が持ち続け、本文や表が横に動かせるままになる（それまでは、外側に置いて測ってから戻していた）。**決めるまでの間は、はみ出しに数えられない置き方（`is-placing`。`position: fixed`）にしておく**——作ったときから付けておき、決めたら外す。
+  - ボタンの寸法は測り、余白と間隔（`top`・`right`・`column-gap`）は CSS の計算後の値を 1 度だけ読む（JavaScript に書き写さない）。**置き場所を決めること（`planImageButtons`。読むだけ）と、置くこと（`placeImageButtons`。書くだけ。変わらなければ書かない）を分け、まとめて決め直すときは、すべて読んでから書く**（NFR-012）——画像ごとに読み書きを繰り返すと 1 枚ごとに配置の計算が走り、画像 200 枚の文書で幅を変えるたびに、L1 で 1 秒近く止まった。ボタンが 2 つとも隠れていれば、決めない。幅が狭まって外側から内側へ戻すときだけは、器を組み直す（知らせが届くまでにはみ出した幅が、L1 で残るため）。外側へ出すときの上端は画像の上端にそろえ、その位置を `--media-actions-top` に入れる（行の高さより小さい画像は、器の上端より下に描かれる）。
+  - **画像が表の中にあり、ボタンの下端が表の下端（枠を除く）を越えるなら、越える分だけ上へずらす**（4.175.0。[BUG-110](../bugs/2026-12-20-bug-110-image-buttons-table-scrollbar.md)）。表は横にスクロールする器なので、はみ出すと縦のスクロールバーが出て、中身の幅が狭くなる。
   - **外側に出す余地が無ければ（ボタンが画像を含む要素の右端を越える）内側のまま**とする（4.91.0）。本文の幅に縮めた、縦に短い横長の画像では本文の中でも収まらないが、外側に出すと本文ペインが横にはみ出す（UI-050）。親がインラインの要素（画像を囲むリンク）なら余地を測れないため、内側のまま。
 - 図は `.mermaid-rendered` / `.plantuml-rendered` の要素そのものに `media-frame` のクラスを足す。ボタンはその外側の `.code-block` に置く（上記）。
 - **`media-frame` は「原寸表示で横にスクロールする器」だけに付け、ボタンをその中に置かない。** スクロールする器の中の絶対配置は内容と一緒に流れる（IMP-202 の検索バーと同じ事情）。**ボタンは必ずスクロールしない親（図は `.code-block`、画像は `.media-image`）に置く**（DSP-124）。
@@ -991,7 +1002,8 @@ export function drawMath(root)                  // 数式を描く（IMP-232）�
 export async function renderMermaidImage(source, theme) // 図の PNG 保存のための描き直し（IMP-231, IMP-255。4.116.0）。SVG の文字列を返す
 
 // 再 export（IMP-200。呼び出し側は lazy.js だけを import する）
-export { ensurePlantUML, drawPlantUML, redrawPlantUML, renderPlantUMLImage } from "./puml.js";  // IMP-233（renderPlantUMLImage は 4.116.0。IMP-255）
+export { drawPlantUML, redrawPlantUML } from "./puml.js";                          // IMP-233
+export { ensurePlantUML, renderPlantUMLImage } from "./pumlengine.js";            // IMP-233（renderPlantUMLImage は 4.116.0。IMP-255。置き場所は 4.175.0）
 export { ensureWaveDrom, drawWaveDrom, redrawWaveDrom, renderWaveDromImage } from "./wave.js";   // IMP-234（4.131.0）
 export { sourceElement as plantUMLSource } from "./puml.js";               // 原文の pre を作り直す（IMP-269。4.131.0）
 export { sourceElement as waveDromSource } from "./wave.js";               // 同上
@@ -1127,7 +1139,7 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
 FR-024 / MD-083 / MD-084 を実装する。**Mermaid とは API の形が違うため、同じやり方では書けない。**
 
 ```js
-// js/puml.js（lazy.js が再 export する。IMP-200。4.105.0 で置き場所を実物に合わせた）
+// js/pumlengine.js（読み込みと 1 枚の描画）と js/puml.js（本文のブロックの描画）。lazy.js が再 export する（IMP-200。4.175.0 で 2 つに分けた）
 // 順序を守る。viz-global.js がグローバルに Viz を置き、plantuml.js がそれを見る。
 await loadScript("vendor/plantuml/viz-global.js");   // 1。drawing.js の loadScript（IMP-230）
 const puml = await import(new URL("vendor/plantuml/plantuml.js", document.baseURI).href);  // 2。動的 import はモジュールからの相対で解くため、文書からの相対に直す
@@ -1149,13 +1161,14 @@ puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark
 - **本物の図を描く前に、捨てる図を描かせて、処理系の覚えている「前の図の種類」をシーケンス図に戻す**（MD-083。4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。原文は `@startuml`・`participant A`・`A -> A`・`@enduml` の 4 行とする。**`participant` を省かない**（いまの版では 4 行なら前の種類に引きずられないが、境目が変わっても、ほかの種類として読まれない形にしておく）。
   - **本文の図・描き直し・エラー図の描き直し（IMP-236）・PNG 保存のための描き直しのすべてで行う。** 原文の行の数では省かない——境目の 10 行は処理系の版で変わりうる。時間は 1 回 4〜10 ms（W1 の実測）。
   - 器は `#app` の外に `hidden` で置き（id は 2 の連番）、描き終えるのを待ってから外す。待つ仕組みは 1 と同じ。**描けなくても、待つ時間を過ぎても、そのまま本物を描く。** 同じ図の順番待ちの中で行い、間にほかの図を挟まない。
+  - L1 の仮想の画面では 1 回 30 ms ほどだった（4.175.0）。捨てる図を待つ間に世代が変わることがあるので、描き終えたら、本物を描く前にもう一度確かめる。
   - シーケンス図は、もともと最初に試される種類なので、ほかの種類の図の結果は変わらない。直前の図 8 種類と、後の図 9 種類の組み合わせで、直前の図に関わらず同じ図になることを確かめた（同梱の 1.2026.10）。
 - 描画対象は `.code-block[data-plantuml] pre.plantuml-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。**`data-puml-error` を持つブロックは描画しない**（IMP-119 が拒んだもの）。
 - **描画結果は `.plantuml-rendered` の中へ入れ、描かなかった理由は `.plantuml-error` へ出す。** Mermaid の `.mermaid-rendered` / `.mermaid-error`（IMP-231）と同じ形にそろえる。**この 2 つの名前は描画スモークテストが見る**（BR-054, E2E-109）ため、変えるときは `scripts/smoke/collect.js`（ページ側で結果を集める関数。4.66.0 で `harness.js` から分けた）も同じ変更で直す。
 - 描画に失敗したブロックは、元のソースをコードブロックとして残し、理由を併記する。**1 つの失敗が他のブロックの描画を止めない**（IMP-231 と同じ）。
 - **取り込み指令で拒まれたブロックの理由は、資産を読まずに表示する**（IMP-119, DSP-272）。それらは `needsPlantUML` を立てないため、**`needsPlantUML` を条件に描画関数を呼ぶと理由が出ない。** 描画関数を「描くものが無ければ資産を読まずに戻る」形にし、**条件を付けずに呼ぶ**。NFR-013 は早期の戻りで保たれる。**「描くもの」は鍵の合うブロックで数える**——生 HTML の偽のブロックで資産を読まない（IMP-230, BUG-014）。
 - **構文エラーは失敗ではない。** PlantUML はエラーを描いた SVG を返すので、**そのまま出す**（FR-024）。行番号と該当行を含むため、こちらで書き直すより情報量が多い。
-- **図の大きさの上限は `maxSvgSize` で必ず明示する（省かない）**（MD-083。4.64.0）。**値は 100000**（4.96.0。v1.2.0-rc.1 までは 4096。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）。1.2026.8 から処理系の既定が 8192 px になり、省くと同梱資産の更新だけで描ける大きさが変わる。**1.2026.7 以前はこの指定を無視する**（4096 px の固定）。値は `puml.js` の定数に置き（UI 文言ではない）、理由の文言（`pumlUnsupported`）へも渡す（IMP-290）。
+- **図の大きさの上限は `maxSvgSize` で必ず明示する（省かない）**（MD-083。4.64.0）。**値は 100000**（4.96.0。v1.2.0-rc.1 までは 4096。[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）。1.2026.8 から処理系の既定が 8192 px になり、省くと同梱資産の更新だけで描ける大きさが変わる。**1.2026.7 以前はこの指定を無視する**（4096 px の固定）。値は `pumlengine.js` の定数に置き（UI 文言ではない）、理由の文言（`pumlUnsupported`）へも渡す（IMP-290）。
 - **処理系は配置を計算し終えてから大きさを確かめる**（実測。BUG-030）。上限を超える図も、描ける図と同じだけ計算に時間がかかる（JSON 26,983 px で、拒むまで 5,532 ms・描くまで 5,595 ms）。**上限は描画の待ち時間を縛らず、計算した図を画面に出すかだけを決める**——値は画面に出す手間で決めた（MD-083）。**計算の間はメインスレッドが止まる**（Graphviz を使わない図は全体が 1 つのタスク。NFR-012 の例外）。
 - **描き終えるまで原文を出しておく**（DSP-272。4.96.0。BUG-030）。器（`.plantuml-rendered`）は `hidden` にして原文の `<pre>` の後ろに置き、処理系にはそこへ描かせる。**SVG が入ったら原文と入れ替える**（器の `hidden` は原文の `hidden` を引き継ぐ。編集欄を開いている間は隠したまま。IMP-264）。**描けなければ器を外して理由を添える**（原文はそのまま。中の検索のヒットも残る。IMP-241）。描き直し（IMP-243）が描きかけのブロック（原文がまだある）に当たったら、器だけを外して原文から描き直す。待っている間に世代が変わったら、器を外して何も書かない。**隠した器へ描かせても、得られる図は変わらない**（8 種類の図で大きさと時間が同じだった。実測）。v1.2.0-rc.1 までは描き始めに原文を器へ置き換えており、処理系が細切れに動く間（Graphviz の図）は図の場所が空になっていた（線 1,000 本の class 図で 3 フレーム。直した後は 0）。Mermaid（IMP-231）は前から描き終えるまで原文を残している。
   - **図の地と角丸（DSP-272）に変えるのは、描き終えた器を持つブロックだけとする**（4.105.0。[BUG-037](../bugs/2026-11-30-bug-037-plantuml-drawing-look.md)）。描いている間は隠した器もブロックの直下にあるため、「器を持つブロック」で選ぶと（`.code-block:has(> .plantuml-rendered)`）、原文がコードブロックの地の色と角丸（DSP-250）を数秒の間失う。**描いている間だけ器に印を付け**（例: `data-pending`。印の名前は実装で決めてよい）、**SVG が入って原文と入れ替えるとき（描けずに器を外すときは器ごと消える）に外す。図の見た目に変えるのは、印の無い器を持つブロックだけとする**（例: `.code-block:has(> .plantuml-rendered:not([data-pending]))`）。描いている間の原文は普通のコードブロックの見た目のままにする。**編集欄の取り消し（IMP-264）は、印の付いた器の `hidden` を外さない**（4.109.0）。
@@ -1179,7 +1192,7 @@ puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark
 > [!IMPORTANT]
 > **描画は逐次行う。** Graphviz を要する図は 1 枚 400〜700 ms かかる（NFR-011）。**完了検知の監視対象が図の数だけ同時に存在する状態を作らない**。逐次であれば、図と図の間では操作が効く（処理系は図 1 枚の計算の間メインスレッドを止める。NFR-012 の例外。4.95.0 までは「コルーチンで細切れに実行するため UI は固まらない（最大停止 4 ms）」としていた。BUG-030）。
 >
-> **順番待ち（`puml.js` の約束の鎖。本文の図 1 枚ずつと、保存のための描き直し）では、順番が来た時点で描画の世代が今のものか・原文が本文にあるかを確かめてから描き、描かせている器が文書から外れたら完了を待たずに終える**（`waitForPlantUML` の `"gone"`。器そのものが外れたことは `MutationObserver` では分からないため、100 ms ごとに `isConnected` を見る。器だけが外れたときは理由を書かない。4.126.0。P43 の独立したレビュー）。`plantuml.js` は描き終えたときに出力先を `getElementById` で探し、無ければ何も書かない——描いている途中の文書の切り替え・テーマの切り替え（描きかけの器を外す）で外れた器はタイムアウト（10 秒）まで何も起きず、順番待ちの後ろの図（次の文書・描き直し・保存のための描き直し）をその間止めた。
+> **順番待ち（`pumlengine.js` の約束の鎖（`inTurn`）。本文の図 1 枚ずつと、保存のための描き直し）では、順番が来た時点で描画の世代が今のものか・原文が本文にあるかを確かめてから描き、描かせている器が文書から外れたら完了を待たずに終える**（`waitForPlantUML` の `"gone"`。器そのものが外れたことは `MutationObserver` では分からないため、100 ms ごとに `isConnected` を見る。器だけが外れたときは理由を書かない。4.126.0。P43 の独立したレビュー）。`plantuml.js` は描き終えたときに出力先を `getElementById` で探し、無ければ何も書かない——描いている途中の文書の切り替え・テーマの切り替え（描きかけの器を外す）で外れた器はタイムアウト（10 秒）まで何も起きず、順番待ちの後ろの図（次の文書・描き直し・保存のための描き直し）をその間止めた。
 
 ### IMP-234: WaveDrom の読み取りと描画 **MUST**
 
@@ -1849,7 +1862,7 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 | `Strikethrough` / `Text color`（4.75.0） | **行ごと出すかどうか**は、編集モード（`state.editMode`）であること（FR-063。図のファイルでも出す）。**使えるか**は IMP-265 の `canFormat()`（修飾の目印付きの描画で、選択が空でなく、修飾できる 1 つのブロックに収まり、入力欄の外）。印（全体が取り消し線・全体が同じ色）は IMP-265 の `selectionState()`。**`Text color` だけは `canColor()` で決める**（`GitHub view` の間は淡色。FR-147。4.131.0） |
 | `Add comment`（4.169.0） | **行ごと出すかどうか**は、コメントペインを出していること（IMP-280 の `isCommentPaneShown()`）。**使えるか**は `canAddComment(range)`（選択が空でなく、控えられる文字があり、コメントを書ける文書。FR-161） |
 | `Edit` / `Delete`（●の上。4.169.0） | コメントを書ける文書であること（FR-161 の表）。実行は IMP-280 |
-| `Copy link address` | 行ごと出すかどうかの判定。`closest('a')` があり、下の「リンク先の求め方」で文字列が求まるとき。**鍵の合う `data-link` も `href` も持たない `<a>`（`<a name>` など）はリンクではないため出さない** |
+| `Copy link address` | 行ごと出すかどうかの判定。`closest('a')` があり、下の「リンク先の求め方」で文字列が求まるとき。**鍵の合う `data-link` も `href` も持たない `<a>`（`<a name>` など）はリンクではないため出さない。行き先が空のリンク（`[文字]()`）も、写すものが無いので出さない**（4.175.0） |
 
 **`Paste` の可否**（FR-063）
 
@@ -1951,7 +1964,7 @@ export function leaveDocument()   // 文書の切り替えと状態画面への�
   - `state.editable` と `state.editMode` を偽にして画面へ写す（IMP-260 の `leaveEditMode()`。`state.editSeq` は変えない）。
 - **`leaveDocument()` を `viewer.js` にも `overlay.js` にも置かない。** `viewer.js` は `overlay.js` を import しており（`hideStateScreen` ほか）、`overlay.js` から `viewer.js` の関数を呼ぶと循環参照になる（IMP-201）。**`docswitch.js` が import するモジュール（`editmode.js` / `contextmenu.js` / `search.js` / `expand.js` / `tablesort.js` / `media.js` / `format.js` / `pngpanel.js` / `linenumbers.js` / `comments.js`。`pngpanel.js` と `linenumbers.js` は 4.116.0、`comments.js` は 4.169.0）は、`viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない。**
 - **v1.0.0 の `main.js` の `leaveDocument`（文書を離れる直前にスクロール位置を記録する。IMP-311）は `recordScroll` と呼び分ける**（`navigate.js` に置く）。同じ名前の関数が 2 つあると、呼ぶべきほうを取り違える。
-- **状態画面を出すのは `navigate.js` の `enterStateScreen` だけとする**（`OpenResultDTO` / `LinkResultDTO` / イベントの `ErrorDTO` と、起動時。起動時は `main.js` がこれを呼ぶ）。順序は、`leaveDocument()` → `state.doc = null` と `state.target` の設定 → `showStateScreen(kind, params)` → `updateStatus()` とする。
+- **状態画面を出すのは `navigate.js` の `enterStateScreen` だけとする**（`OpenResultDTO` / `LinkResultDTO` / イベントの `ErrorDTO` と、起動時。起動時は `main.js` がこれを呼ぶ）。順序は、`leaveDocument()` → `state.doc = null` と `state.target` の設定 → `showStateScreen(kind, params)` → `updateStatus()` とする。**`showStateScreen` の後に、`#viewer` を先頭へ戻す**（4.175.0。大きな倍率では状態画面がスクロールするため（DSP-180）、前の文書の位置が残ると、途中から見える）。**最後に、本文ペインへフォーカスを移す**（IMP-220 の `focusViewer()`。UI-051。4.175.0）。
 - **状態画面の間も、ステータス領域の左に対象のファイルのパスを出す**（FR-016, UI-060, DSP-302）。`state.target` に `ErrorDTO` の `path` / `displayPath` / `outsideTree` / `targetKind`（IMP-307。`targetKind` は 4.76.0）を入れ、`status.js` の `updateStatus()` は **`state.doc ?? state.target`** のパスを出す（ツリー外なら絶対パスと `(outside tree)`。DSP-150）。**右の文字コード・行数は出さない**（描画していない）。`welcome` では `state.target` を `null` にする。**ツリーの強調（`filetree.js` の選択状態と、対象までの経路を開く処理。DSP-330）も同じく `state.doc ?? state.target` から決める**（DSP-302 の「対象ファイル」。ツリー外なら強調しない）。**v1.0.0 の `updateStatus()` とツリーの `markSelected` は `state.doc` しか見ておらず、状態画面の間も前の文書のパスと強調が残っていた**（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。
 - **状態画面を出したら、アウトラインを空にして `No headings` を出し、見出しの見張りも外す**（UI-052, FR-040。4.130.0。[BUG-066](../bugs/2026-12-13-bug-066-outline-on-state-screen.md)）。`navigate.js` の `enterStateScreen` が、`showStateScreen` の後に `outline.js` の `renderOutline([])` と `observeHeadings(#markdown, [])` を呼ぶ（その後でステータス領域とツリーの強調を合わせる）。**4 つの状態（`welcome` を含む）と、起動時に状態画面で始まる場合**（`main.js` も同じ入口を通る）**のすべてに当たる。** `outline.js` は `strings.js` と `util.js` だけを import するため、循環しない。**v1.0.0 から、UI-052 の要求がどの IMP にも割り当てられておらず、前の文書の見出しが残っていた。**
 - `confirm-large` の `Open anyway` の押下で `api.openConfirmed(path)` を呼ぶ（IMP-310, IMP-314）。**呼ぶ前に、ボタンを `disabled` にして文言を `S.rendering`（`Rendering...`）に変える**（処理中であることを示す。二度押しも防ぐ。FR-016, UI-052, DSP-181。4.81.0。利用者の判断）。本文が出れば状態画面ごと消え、別の状態画面になれば描き直される。**応答で何も変わらなかったとき（`OpenResultDTO` の `document` も `error` も空。確認待ちでなかった等。IMP-314）は、元の文言に戻して押せるようにする。** **理由をステータス領域に出すだけの失敗（待つ間にファイルが消えた等）で確認画面が残ったときも、呼び出しそのものが失敗した（`Promise` が拒否された）ときも元に戻す。** `disabled` にするとフォーカスが外れるため、戻したらフォーカスもボタンへ戻す（**ほかへ移っていれば奪わない**。もう一度押すと外側の本文ペインへ落ちるので、ボタンを含む要素にあるときは戻す。4.142.0）。画面を差し替えたかは、`navigate.js` の `openConfirmed` が真偽で返す（4.130.0。[BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md)——`v1.2.0-rc.5` までは文言だけが用意され、使う処理も淡色の見た目も無かった）。
@@ -2089,7 +2102,7 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 **再描画と文書の切り替え**（FR-122, DSP-352）
 
 - **同じ文書の再描画**（IMP-220 の手順 0a で `sameDocument` が真）では閉じない。本文が差し替わると、移していた要素の元の位置（代わりの要素）が消える。**移していた要素は拡大画面に残したまま、同じ鍵の対象を待つ。**
-- `onTargetSettled(key, target)` で**開いている鍵と同じ鍵**が届いたら、`target` が図か読み込めた画像なら新しい要素と差し替え（古い要素は捨てる）、`scale` / `x` / `y` を保つ。**描画に失敗した・読み込めなかった知らせなら閉じる**（FR-120 の「描画が終わってから判断する」）。
+- `onTargetSettled(key, target)` で**開いている鍵と同じ鍵**が届いたら、`target` が図か読み込めた画像なら新しい要素と差し替え（古い要素は捨てる）、`scale` / `x` / `y` を保つ。**描画に失敗した・読み込めなかった知らせなら閉じる**（FR-120 の「描画が終わってから判断する」）。**届いたのが移している要素そのものなら（`<picture>` が幅の条件で選び直した）、本来の大きさを測り直して器に合わせ、`fit` なら合わせ直し、そうでなければ倍率と位置を保つ**（4.175.0）。
 - **「開いている鍵の知らせがまだ届いていない」は、`onImagesNumbered` を受けた時点から数える。** 同じ文書の再描画は必ず手順 5a（`numberImages`）を通るため、これを再描画が始まった合図とし、以後に同じ鍵の `onTargetSettled` が来たかを控える。開く前の描画の遅れた `onAllDiagramsSettled`（開いた時点で他の図がまだ描画中だった）では閉じない。
 - **同じ鍵の対象が文書に無い**（再描画後の図や画像の数が減った）ことは、図なら `onAllDiagramsSettled`（IMP-228, IMP-230）を受けた時点で、開いている鍵の知らせがまだ届いていないことから分かる。画像なら `onImagesNumbered(count)`（IMP-228 の `numberImages`。IMP-220 の手順 5a）で、開いている番号が `count` 以上であることから分かる。そこで閉じる。**画像はあっても読み込みを待つ**（成否は `onTargetSettled` で届く）。
 - 差し替えた後に閉じた場合、新しい要素を新しい代わりの要素の位置へ戻す。**差し替えの前に閉じた場合は、古い要素を戻さず捨てる**（元の位置はもう無い）。

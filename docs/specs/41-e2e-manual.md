@@ -313,7 +313,7 @@ flowchart TD
   4. **手順 3 の `Diagrams` で、`testdata/e2e/diagrams` の `.puml` / `.plantuml` / `.mmd` / `.mermaid` / `.wavedrom`（4.131.0）が出て、`testdata/e2e/diagrams/part.iuml` は出ない**（FR-010 の表）
   5. **手順 4 で、表示（`testdata/showcase.md`）もツリールート（`testdata`）も変わらず、ステータス領域に `Not a supported file:` で始まり `notes.txt`（`testdata/e2e/notes.txt`）を含む英語のメッセージが出る**（FR-010, FR-110）
   6. フィルタの名前が英語である（UI-024）
-  7. **手順 3 の `Supported files` で、`testdata/e2e/diagrams` の図のファイル（`testdata/e2e/diagrams/part.iuml` を除く）と、`testdata/e2e/images` の 3 つ（`testdata/e2e/images/alpha.png` / `testdata/e2e/images/nosize.svg` / `testdata/e2e/images/broken.png`）が出る。`Images` でも `testdata/e2e/images` の 3 つが出る**（FR-010。`Supported files` は開けるファイルの 3 種類のすべて。4.80.0）
+  7. **手順 3 の `Supported files` で、`testdata/e2e/diagrams` の図のファイル（`testdata/e2e/diagrams/part.iuml` を除く）と、`testdata/e2e/images` の 4 つ（`testdata/e2e/images/alpha.png` / `testdata/e2e/images/nosize.svg` / `testdata/e2e/images/broken.png` / `testdata/e2e/images/space name.png`）が出る。`Images` でも `testdata/e2e/images` の 4 つが出る**（FR-010。`Supported files` は開けるファイルの 3 種類のすべて。4.80.0。4 つ目は 4.160.0 で足した画像で、ここに書き漏れていた。4.175.0）
   8. **手順 5 で、ファイル選択ダイアログが出る**（ツリールートがリンクのフォルダでも開く。FR-010。4.133.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)——`v1.2.0-rc.5` までは、ボタンを押しても何も起きなかった）
   9. 手順 5 のダイアログの初めの場所が、`testdata/e2e/generated/edit/linkdir`（または、それが指す `testdata/e2e/generated/edit/history`）である（FR-010。4.133.0）
 
@@ -617,7 +617,7 @@ flowchart TD
 ### E2E-236: 画像
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-022, FR-014, FR-015, MD-002, MD-071, MD-072, AR-040, NFR-061, DSP-123, DSP-124
+- **関連要求**: FR-022, FR-014, FR-015, FR-120, MD-002, MD-071, MD-072, AR-040, NFR-061, UI-050, DSP-123, DSP-124
 - **概要**: ローカル画像とリモート画像の表示と、読み込み失敗時の体裁と、書き換えた画像が再描画で新しくなることと、大きさを持たない SVG が本文の幅いっぱいに出ることと、生 HTML の `<img>` で相対パスを書いた画像が表示され、`<p align="center">` の中では中央に寄ることと、生 HTML の画像の `%`・`px` の大きさと、明暗で出し分ける画像（`<picture>`）が効くことを確認する
 - **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している（画像の節に、相対パスのローカル画像・存在しない画像・リモート画像・大きさを持たない SVG・生 HTML の画像がある）。テーマは Light にしておく（Dark だったら `Ctrl+Shift+T` で変える。手順 14〜16。4.172.0）。**W1 と L1 の両方で実施する**
 - **手順**:
@@ -637,6 +637,8 @@ flowchart TD
   14. 続けて「明暗で出し分ける画像」の 1 つ目（`testdata/images/theme-light.png` と `testdata/images/theme-dark.png`）と 2 つ目（`testdata/e2e/docs/img/sample.png` と `testdata/e2e/docs/img/wide.svg`）を見る。`Ctrl+Shift+T` で Dark にして見て、もう一度押して Light に戻す。**OS のテーマは変えない**（4.172.0）
   15. `Ctrl+Shift+T` で Dark にし、「明暗で出し分ける画像」の 2 つ目（Dark では `testdata/e2e/docs/img/wide.svg`）の原寸表示のボタンを押して戻し、拡大画面のボタンを押して見てから `Esc` で閉じる。Light に戻す（4.172.0）
   16. `Ctrl+Shift+T` で Dark にし、「明暗で出し分ける画像」の 3 つ目（暗い側の `testdata/images/nosuch-dark.png` が無いもの）を見る。Light に戻して、もう一度見る（4.172.0）
+  17. 画像の節の「低い画像とボタン」の 1 つ目の画像（`testdata/images/low.png`）の上で、横にスクロールする（`Shift` を押しながらホイールを回すか、タッチパッドで横に動かす）（4.175.0）
+  18. 続けて 2 つ目の、表の最後の行の小さな画像（`testdata/e2e/docs/img/medium.png` を幅 40 で書いたもの）と、表の右端を見る（4.175.0）
 - **確認内容**:
   1. 手順 1 で、`testdata/e2e/docs/img/sample.png` が画像として表示される
   2. 手順 1 で、本文幅を超える `testdata/e2e/docs/img/sample.png` が縮小されている
@@ -663,6 +665,8 @@ flowchart TD
   23. 手順 13 で、`width="50%"` の画像の幅が、ウィンドウの幅を変えると一緒に変わる（FR-022。4.172.0。BUG-100）
   24. 手順 14 で、テーマを切り替えてもスクロールの位置が動かない（文書を読み直さない。FR-022。4.172.0）
   25. **手順 16 で、Light に戻すと、3 つ目の画像が `testdata/images/theme-light.png`（`LIGHT` の文字）に戻る**（破線の枠のままなら NG。FR-022。4.172.0。BUG-100）
+  26. **手順 17 で、本文が横に動かない**（`testdata/images/low.png`。右に何も無い帯が出たら NG。UI-050。4.175.0。[BUG-105](../bugs/2026-12-20-bug-105-image-buttons-horizontal-scroll-webkitgtk.md)。`v1.2.0-rc.6` までは L1 で動いた）
+  27. **手順 18 で、表の右端に縦のスクロールバーが出ていない**（`testdata/e2e/docs/img/medium.png` を縮めた画像の表。DSP-124。4.175.0。[BUG-110](../bugs/2026-12-20-bug-110-image-buttons-table-scrollbar.md)。`v1.2.0-rc.6` までは W1 で出た）
 
 > [!IMPORTANT]
 > **確認内容 13 は v1.1.0 では NG になる**（ヘッドレスの Edge で、v1.1.0 のフロントエンドが同じ SVG を 0 × 0 で描くことを確かめた。BUG-029 の 7.1。配布物の実機では未確認）。**v1.1.0 の検証用データには SVG が 1 つも無く、どの手動テストも大きさを持たない画像を見ていなかった。**
@@ -681,7 +685,7 @@ flowchart TD
 
 > [!NOTE]
 > **`testdata/e2e/docs/img/sample.png` は縮小表示になるため、v1.1.0 からは右上に原寸表示と拡大画面のボタンが出る**（FR-120）。
-> **ボタンはここで見ない。** E2E-351〜E2E-353 が受け持つ。**画像をファイルとして開いたときの表示は E2E-393 が見る**（FR-027）。
+> **ボタンはここで見ない**（低い画像のボタンによるはみ出しを見る手順 17・18 を除く。4.175.0）。E2E-351〜E2E-353 が受け持つ。**画像をファイルとして開いたときの表示は E2E-393 が見る**（FR-027）。
 
 ### E2E-237: 日本語の表示
 - **環境**: W1 / L1
@@ -1339,7 +1343,7 @@ flowchart TD
 ### E2E-264: 外部リンクと、画像と開けないファイルへのリンク
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-050, FR-053, FR-027, FR-051, FR-110, AR-060, UI-013, UI-060, FR-025, NFR-035, FR-031
+- **関連要求**: FR-050, FR-053, FR-027, FR-051, FR-063, FR-110, AR-060, MD-070, UI-013, UI-060, FR-025, NFR-035, FR-031
 - **概要**: 外部 URL が既定のブラウザへ、開けないファイルへのリンクが既定のアプリケーションへ、ディレクトリへのリンクがファイルマネージャへ委譲され、画像へのリンクは MarkView で開くことと、委譲できないときは本文を残したまま通知されることを確認する
 - **前提条件**: `MarkView testdata/e2e` で起動し、`testdata/e2e/README.md` を表示している（「リンク」の節に、`https://` のリンク、`./docs/img/sample.png` へのリンク `図を MarkView で開く`、`./notes.txt` へのリンク `notes.txt を既定のアプリケーションで開く`、`./diagrams/part.iuml` へのリンク `取り込み用の断片を開く`、`./docs/img/nosuch.png` へのリンク `存在しない画像を開く`、`./docs/`（`testdata/e2e/docs`）へのリンク `docs フォルダを開く`（4.133.0）がある。「途中まで読み進めたところ」の節に `./docs/design.md` へのリンク `docs/design.md を開く` がある。E2E-012）
 - **手順**:
@@ -1353,6 +1357,8 @@ flowchart TD
   8. MarkView を終了し、`go run ./scripts/gentestdata -edit` を実行してから、`MarkView testdata/e2e/generated/edit/abslink.md` で起動し直す（絶対パスで書いたリンクが 2 つと、大文字と小文字の違うリンクが 1 つある。E2E-012）。ファイルツリーを表示し、`絶対パスで開く` のリンクをクリックして、ツリーを見る。`Alt+←` で戻り、`無い絶対パスを開く` のリンクをクリックする。**W1 では、続けて `綴りの違うパスで開く` のリンクもクリックして、ツリーを見る**（4.144.0）
   9. `Ctrl+O` で `testdata/e2e/README.md` を開き（手順 8 で別の文書を表示しているため。4.172.0）、「リンク」の節の `空白を含むパスへのリンク` を押す。`Alt+←` で `testdata/e2e/README.md` へ戻る（4.160.0）
   10. `testdata/e2e/README.md` の「リンク」の節の `id で付けた目印へ` と `name で付けた目印へ` を、それぞれ押す（4.160.0）
+  11. 「リンク」の節の `行き先が空のリンク` と `文書の先頭へ` の文字の色を見てから、`行き先が空のリンク` を左ボタンと中ボタンで押す。その上で右クリックし、`Esc` で閉じる（4.175.0）
+  12. `文書の先頭へ` を押す。続けて `リンク` の節へ戻り、`#top のリンク` を押す（4.175.0）
 - **確認内容**:
   1. 外部 URL が**既定のブラウザ**で開く。MarkView のウィンドウ内で遷移しない
   2. **手順 2 で、`testdata/e2e/docs/img/sample.png` が MarkView の本文ペインに画像ファイルとして開く。OS の既定の画像ビューアは開かない**（FR-053, FR-027。4.73.0）。タイトルが `sample.png - MarkView`（`testdata/e2e/docs/img/sample.png`）、ステータス領域の左が W1 では `docs\img\sample.png`、L1 では `docs/img/sample.png`（ツリールート `testdata/e2e` からの相対パス）になる（UI-013, UI-060）。`Alt+←` で `testdata/e2e/README.md` へ戻る（FR-051）
@@ -1368,6 +1374,9 @@ flowchart TD
   12. **手順 8 の `綴りの違うパスで開く` で、`testdata/e2e/generated/edit/table.md` が開き、ツリーでその行が強調される**（W1。FR-031, FR-050。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）。L1 では、この確認を「対象外」とし、備考に残す（大文字と小文字を区別するため、リンク先が無い）
   13. **手順 9 で、`testdata/e2e/images/space name.png` が MarkView の画像ファイルとして開く**（FR-053。GitHub と同じくリンクになる。MD-072。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）
   14. **`id で付けた目印へ` と `name で付けた目印へ` で、それぞれ生 HTML の `<a id>` と `<a name>` の所へ移る**（GitHub と同じ。MD-072, IMP-223。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)。4.159.0 までは移らなかった）
+  15. 手順 11 で、`行き先が空のリンク` と `文書の先頭へ` が、ほかのリンクと同じ色と下線で出ている（GitHub と同じ。MD-070。4.175.0。[BUG-106](../bugs/2026-12-20-bug-106-empty-link-destination.md)。`v1.2.0-rc.6` まではただの文字だった）
+  16. **手順 11 で、`行き先が空のリンク` を押しても何も起きない**——`testdata/e2e/README.md` を表示したままで、ステータス領域に何も出ず、スクロールの位置も動かない（FR-050。**本文が消えたら NG**）。右クリックメニューに `Copy link address` が無い（FR-063。4.175.0。BUG-106）
+  17. **手順 12 で、どちらでも `testdata/e2e/README.md` の先頭へ移る**（FR-050。4.175.0。BUG-106。`Link target not found:` が出たら NG）
 
 > [!NOTE]
 > **手順 3 は L1 だけで行う。** W1 の委譲（`rundll32.exe`）は起動そのものが失敗しないため、この経路を作れない。W1 では確認内容 4 を「対象外」とし、備考に残す。
@@ -1536,7 +1545,7 @@ flowchart TD
   9. 続けて `docs/specs/12-impl-frontend.md` のまま、行番号のボタンを押して行番号を出し、手順 8 で控えた行が本文ペインの上端に来るようにスクロールし直す。`Ctrl` + `+` を 3 回押してから `Ctrl+0` で戻す。行番号を隠す
   10. `Ctrl+O` で `testdata/showcase.md` を開き、文書の先頭のまま `Ctrl` + `+` を 3 回押して `Ctrl+0` で戻す
   11. `Ctrl+O` で `testdata/e2e/generated/large-12mb.md` を開く（確認画面）。`Ctrl` + `+` を 5 回押して 150 % にし、`Ctrl` + `-` を 8 回押して 70 % にし、`Ctrl+0` で戻す。そのたびに確認画面を見る（4.172.0）
-  12. 確認画面のまま、ウィンドウを最小（640 × 480）にして、`Ctrl` + `+` を 300 % になるまで押す。本文ペインを一番上と一番下までスクロールする。`Ctrl+0` で戻し、ウィンドウの大きさを戻す
+  12. 確認画面のまま、ウィンドウを最小（640 × 480）にして、`Ctrl` + `+` を 300 % になるまで押す。本文ペインを一番上と一番下までスクロールする（**どこも押さずに `End` と `Home` でも試す**。4.175.0）。`Ctrl+0` で戻し、ウィンドウの大きさを戻す
   13. `Ctrl` + `+` を 2 回押して 120 % にしてから、`Ctrl+O` で `testdata/e2e/README.md` を開く。`Ctrl+0` で戻す。MarkView を終了し、`MarkView testdata/e2e/generated/edit` で起動して（操作案内が出る）、`Ctrl` + `+` を 3 回押し、`Ctrl+0` で戻す
 - **確認内容**:
   1. 本文の文字が拡大・縮小する
@@ -1558,6 +1567,7 @@ flowchart TD
   17. 手順 12 で、`Ctrl+0` で戻して収まるようになると、確認画面が中央に戻る（DSP-180。4.172.0）
   18. 手順 13 で、確認画面で変えた 120 % が、次に開いた `testdata/e2e/README.md` の本文にも効いている（FR-081。4.172.0）
   19. 手順 13 で、操作案内の文字も大きくなる（UI-052。4.172.0。BUG-102）
+  20. **手順 12 で、どこも押さなくても、`End` と `Home` で確認画面がスクロールする**（UI-051, UI-052。4.175.0。BUG-102。`v1.2.0-rc.6` までは、開き方によってフォーカスがどこにも無かった）
 
 > [!NOTE]
 > **確認内容 8 は「変わらないこと」を見ている。** 倍率が変えるのは文字の大きさと、
