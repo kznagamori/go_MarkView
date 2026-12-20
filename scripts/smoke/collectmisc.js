@@ -19,6 +19,10 @@ export async function collectEngine(lazy, root, report) {
       svg: svgs.length,
       text: svgs.map((svg) => svg.textContent || "").join("\n"),
       error: line ? (line.textContent || "").trim() : "",
+      // 図の中の塗りと線の色（!theme が効いたかを比べる。値は決めない。UT-827 のケース 10〜12。4.172.0）
+      colors: [...new Set(svgs.flatMap((svg) => [...svg.querySelectorAll("*")].flatMap((e) => [e.getAttribute("fill"), e.getAttribute("stroke"), e.style.fill, e.style.stroke])))]
+        .filter((color) => color && color !== "none")
+        .sort(),
     };
   });
 }
@@ -118,3 +122,40 @@ export async function collectScale(lazy, root, report) {
     });
   }
 }
+
+const PICTURE_LIMIT_MS = 5000;
+const PICTURE_STEP_MS = 50;
+const PICTURE_STEPS = 6; // 続けてこの回数、選ばれた画像が変わらず読み終えていれば、落ち着いたとみなす
+
+// collectPicture は、<picture> を Light → Dark → Light と切り替えたときに選ばれた画像を返す（UT-811 のケース 15〜20。
+// 4.172.0。BUG-100）。**切り替えは本番の applyPictureTheme だけで行う**（WebView は media の書き換えを見て選び直す。
+// IMP-226）。はじめの Light は、本文を挿した直後（drawDocument の初め）に当ててある。
+export async function collectPicture(apply, root, report) {
+  const out = report.picture;
+  const picture = root.querySelector("picture");
+  if (!picture) return;
+
+  const parent = picture.parentElement;
+  const find = () => {
+    const img = parent.querySelector("picture > img");
+    return { img, file: img ? decodeURIComponent((img.currentSrc.split("?")[0] || "").split("/").pop()).split("/").pop().split("\\").pop() : "" };
+  };
+
+  for (const [i, theme] of ["light", "dark", "light"].entries()) {
+    if (i > 0) apply(root, theme);
+    const limit = performance.now() + PICTURE_LIMIT_MS;
+    let last = "";
+    for (let steps = 0; steps < PICTURE_STEPS && performance.now() < limit; ) {
+      await new Promise((resolve) => setTimeout(resolve, PICTURE_STEP_MS));
+      const { img, file } = find();
+      steps = (!img || img.complete) && file === last ? steps + 1 : 0;
+      last = file;
+    }
+    const { img, file } = find();
+    out.stages.push({ theme, current: file, naturalWidth: img ? img.naturalWidth : 0, broken: !img && parent.querySelector(".img-broken") !== null });
+  }
+}
+
+// themesLoaded は、PlantUML のテーマの定義を読み込んだかを返す（UT-827 のケース 14。MD-085。4.172.0）。
+export const themesLoaded = () =>
+  performance.getEntriesByType("resource").some((entry) => new URL(entry.name).pathname.endsWith("/vendor/plantuml/themes.js"));

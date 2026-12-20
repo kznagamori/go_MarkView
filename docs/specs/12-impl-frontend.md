@@ -1135,7 +1135,7 @@ const puml = await import(new URL("vendor/plantuml/plantuml.js", document.baseUR
 puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark", maxSvgSize: 100000 });
 ```
 
-**実装で押さえる点は 5 つある。**
+**実装で押さえる点は 6 つある。**
 
 | # | 処理系の振る舞い | 実装への帰結 |
 | --- | --- | --- |
@@ -1144,7 +1144,12 @@ puml.render(lines /* string[] */, targetElementId, { dark: state.theme === "dark
 | 3 | `renderToString` も export されているが、**どの引数の組でも `undefined` を返す** | 現状使えない。`render()` 経由でのみ取得する |
 | 4 | **Graphviz を要する図を Graphviz 無しで描こうとすると、処理系ごと止まる。** その図だけでなく**以降のすべての描画が返ってこなくなる** | **`viz-global.js` の読み込みに失敗したら、PlantUML の描画を一切行わない。** 全ブロックをソースのまま残し、理由を表示する |
 | 5 | **描画のたびに `document.getElementById('status')` を決め打ちで探し、見つけた要素の `textContent` を自分のログで上書きする。** 渡した要素とは無関係に、ページ全体を対象にする | **ページ側で `status` という id を使わない**（IMP-202 は `statusbar` とする）。**こちらから止める手立ては無い**——`plantuml.js` は改変できない（BR-042） |
+| 6 | **10 行以上の原文では、前に描けた図の種類の読み手を、先に試す**（コメントの行は数えない。1.2026.7・1.2026.8・1.2026.10 で確かめた。4.173.0）。クラス図の後の `Alice -> Bob: …` は、クラス図としても読めるので、クラス図になる | **図を 1 つ描くたびに、その直前に、捨てるシーケンス図を 1 つ描かせる**（下記。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)） |
 
+- **本物の図を描く前に、捨てる図を描かせて、処理系の覚えている「前の図の種類」をシーケンス図に戻す**（MD-083。4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。原文は `@startuml`・`participant A`・`A -> A`・`@enduml` の 4 行とする。**`participant` を省かない**（いまの版では 4 行なら前の種類に引きずられないが、境目が変わっても、ほかの種類として読まれない形にしておく）。
+  - **本文の図・描き直し・エラー図の描き直し（IMP-236）・PNG 保存のための描き直しのすべてで行う。** 原文の行の数では省かない——境目の 10 行は処理系の版で変わりうる。時間は 1 回 4〜10 ms（W1 の実測）。
+  - 器は `#app` の外に `hidden` で置き（id は 2 の連番）、描き終えるのを待ってから外す。待つ仕組みは 1 と同じ。**描けなくても、待つ時間を過ぎても、そのまま本物を描く。** 同じ図の順番待ちの中で行い、間にほかの図を挟まない。
+  - シーケンス図は、もともと最初に試される種類なので、ほかの種類の図の結果は変わらない。直前の図 8 種類と、後の図 9 種類の組み合わせで、直前の図に関わらず同じ図になることを確かめた（同梱の 1.2026.10）。
 - 描画対象は `.code-block[data-plantuml] pre.plantuml-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。**`data-puml-error` を持つブロックは描画しない**（IMP-119 が拒んだもの）。
 - **描画結果は `.plantuml-rendered` の中へ入れ、描かなかった理由は `.plantuml-error` へ出す。** Mermaid の `.mermaid-rendered` / `.mermaid-error`（IMP-231）と同じ形にそろえる。**この 2 つの名前は描画スモークテストが見る**（BR-054, E2E-109）ため、変えるときは `scripts/smoke/collect.js`（ページ側で結果を集める関数。4.66.0 で `harness.js` から分けた）も同じ変更で直す。
 - 描画に失敗したブロックは、元のソースをコードブロックとして残し、理由を併記する。**1 つの失敗が他のブロックの描画を止めない**（IMP-231 と同じ）。
@@ -1245,7 +1250,7 @@ export const CHART_TYPES                                   // 色分けの並び
 | `style` | 渡す設定（共通の 4 つ（IMP-231）に足すもの） |
 | --- | --- |
 | `default`、色なし | `theme: dark ? 'dark' : 'default'` だけ（4.168.0 のまま） |
-| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
+| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）・**`compositeBackground` / `compositeTitleBackground`（状態遷移図の複合状態の地と題の地。`clusterBkg` と同じ値）・`labelBoxBorderColor`（シーケンス図の `loop` の見出しの枠。箱の枠）**（4.173.0。渡さないと、既定の色が 1 つだけ残る。仮の実装で UT-835 を動かして分かった）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
 | `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**グラフには、Light でも Dark でも、DSP-275 の灰色の並びを渡す。`noteBkgColor` / `noteBorderColor` / `noteTextColor` も渡す**（どちらも 4.172.0。渡さないと `Note` が黄色のまま残る） |
 | `classic` | `theme: dark ? 'classic-dark' : 'classic'` だけ |
 | `github` | IMP-231 の `GitHub view` の設定そのまま（`GITHUB_DIAGRAM` と `GITHUB_LIGHT` / `GITHUB_DARK`）。**ラベルの絞り込み（`ghlabels.js`）・線のラベルの枠・Markdown の文書の中での器の最低の高さ（`github.css` の規則）も同じにする**——器に `is-github` のクラスを付け、CSS は `#app[data-view="github"]` の代わりに `.markdown-body.is-markdown .mermaid-rendered.is-github` で当てる（**Mermaid ファイルには効かない**。`GitHub view` と同じ。FR-072, DSP-024。4.171.0） |
@@ -1259,7 +1264,8 @@ export const CHART_TYPES                                   // 色分けの並び
 | グラフ（`isChart` が真） | **`textColor` と `titleColor`（箱の外の文字）だけ。** ほかの変数を渡すと、`Midnight` の Light で、棒と折れ線の軸の文字が白い地に、マインドマップの根と Git グラフの枝の名前が濃い地に沈む |
 
 - **`classText` と 2 つの並びを省かない**（実現性検討の試作で確かめた）。並びが無いとシーケンス図・クラス図・ER 図に図の種類ごとの色分けが残り、`classText` が無いと `Midnight` の Light でクラス図の文字が箱の地と同じ色になって読めない。
-- 図の題・凡例・線のラベルの文字は、上の表の変数で箱の外の文字の色になる（4.171.0 で実装の初めに確かめるとしていたものを、4.172.0 で確かめた）。**`Midnight` の Light で読めない所が 2 つ残っている**——シーケンス図の人型（`actor`）の下の名前（箱の中の名前と同じ変数を使う）と、要求図（`requirementDiagram`）の箱の中の文字。**実装の初めに、変数か `themeCSS` で直せるかを確かめ、直せなければ利用者に伺う**（90.6.5）。
+- 図の題・凡例・線のラベルの文字は、上の表の変数で箱の外の文字の色になる（4.171.0 で実装の初めに確かめるとしていたものを、4.172.0 で確かめた）。**`Midnight` の Light で読めない所が 2 つ残っている**——シーケンス図の人型（`actor`）の下の名前（箱の中の名前と同じ変数を使う）と、要求図（`requirementDiagram`）の箱の中の文字。**実装の初めに、変数か `themeCSS` で直せるかを確かめ、直せなければ利用者に伺う**（90.6.5）。**人型の名前は直せる**（4.173.0。仮の実装で確かめた）: `themeCSS` では効かないが、`bindFunctions` でラベルを差し込んだ後に、`.actor-man` の中の `.html-label` の色を箱の外の文字の色に替えればよい。**要求図は残っている**。
+- **`xychart` の軸と題の文字は、`textColor` / `titleColor` を渡しても既定の色のままである**（4.173.0。同梱の 13.0.0）。どの色の設定でも、Light でも Dark でも読めるので、そのままにする。
 - **グラフ（`CHART_TYPES`）に並びを渡さない。** 渡すと円グラフの項目がすべて同じ色になる。種類の名前は `mermaid.parse(source)` が返す `diagramType` で見る。`CHART_TYPES` は `pie`・`xychart`・`sankey`・`quadrantChart`・`journey`・`timeline`・`mindmap`・`gitGraph`・`gantt` と、それらの別名とする。**知らない種類は箱の図として扱う**（資産の更新で種類が増えたら、描画スモークの図と DSP-275 を見直す）。
 - **図が自分で指定した見た目の見分け**（`hasOwnStyle`。MD-092）: `mermaid.parse` の結果に設定（`config`）が入っていればそれを見て、`theme`・`themeVariables`・`themeCSS`・`look` のどれかがあれば真とする。**使うのは `mermaid.parse` の結果（`config`）とする**（同梱の 13.0.0 で、`---` の `config:` も `%%{init: …}%%` も `config` に入ることを確かめた。4.172.0）。`mermaid.parse` が失敗した図（構文エラー）は偽とし、そのまま `render` に進めて、今までどおり理由を出す（FR-023）。
 - **`parse` を呼ばないのは、色なしの `default` と `github` のときだけとする**（4.171.0 で `classic` を見分ける側に移した）。色なしの `default` は、図が自分で書いた指定が元から勝つ（`themeVariables` を渡さない）ため、見分けなくてよく、今までの表示の速さも変わらない。**`classic` は見分ける**——`themeVariables` か `themeCSS` だけを書いた図は、`classic` ではなく `default` の上に重ねる（MD-092。書いた人の色と設定の色を混ぜない）。
@@ -1331,6 +1337,7 @@ FontColor <箱の外の文字>
 
 - 色の値は DSP-275 の表から取る。**`@start…` の行が無ければ、原文の先頭に差し込む**（4.171.0）。Markdown のブロックでは `@startuml` を省けて（IMP-119 は中身をそのまま渡す）、処理系が自分で補って描く（1.2026.10 の `plantuml.js` を読んで確かめた）。差し込まないと、図は出るのに設定だけが黙って効かない。`<style>` と `skin rose` を先頭に置いても効く（同梱の 1.2026.10 で確かめた。4.172.0）。PlantUML ファイルの図（IMP-126）には、いつも `@start…` の行がある。
 - **`lightGround` が真の図の器（`.plantuml-rendered`）には `is-light-ground` のクラスを付け、CSS で白い地を敷く**（DSP-272）。**SVG そのものは変えない**（PNG の `Transparent` に地を残さない）。拡大画面（IMP-253）は中身の器へ、同じ印を引き継ぐ。**PNG 保存（IMP-255）は、印を見ずに、保存する色で決め直す**（4.171.0）。
+- **差し込むと原文が 10 行を超えるので、短い図でも、前に描いた図の種類に引きずられるようになる**（4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。捨てる図を先に描かせる（IMP-233 の 6）。
 - **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。**描き直したエラー図の器には `is-light-ground` を付けない**（テーマのままの色で描いているため。4.171.0）。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
 - **差し込んだ行を、`ownSource`・コピー・編集欄・行番号のどこにも見せない**（渡す写しだけを変える）。
 
@@ -1339,6 +1346,7 @@ FontColor <箱の外の文字>
 - `usesTheme` が真の図を描く前に、`drawing.js` の `loadScript("vendor/plantuml/themes.js")` を待つ。ファイルは `globalThis.PLANTUML_THEMES` に定義を置き、処理系が描くときに引く。
 - **読み込めなければ、その図は描かずに `S.pumlFailed` の理由を出す**（原文は残す）。描くと、`!theme` が黙って無視された図になるためである（`v1.0.0` からの症状）。`!theme` の無い図はそのまま描く。
 - `plantuml.js` を読んだ後に `themes.js` を読んでも効く（1 つ目の文書に `!theme` が無く、2 つ目の文書にあるとき、この順になる。同梱の 1.2026.10 を Chromium で描いて確かめた。4.172.0。W1 と L1 は E2E-455 で見る）。実機で効かなければ、PlantUML の資産と一緒にいつも読む形に改め、MD-085 と AR-021 を直す。
+- **`themes.js` に無い名前を書くと、処理系は自分でも、ページの直下の `themes.js` を読みに行って失敗する**（404。4.173.0。同梱の 1.2026.10）。図は `Cannot load theme …` のエラー図になり、ほかの図は変わらない。**同じ名前のファイルをページの直下に置かない。** アイコンと絵文字の `openiconic.js` / `emoji.js` と同じ形である（UT-827 のケース 9）。
 - **`!theme` の判定は、Go 側の取り込み指令の検査（IMP-119）とは別に行う**。`from` を伴うものは Go 側が拒んでおり、ここへは来ない。
 
 ## 12.5 操作（IMP-240 系）

@@ -27,6 +27,13 @@ const (
 	OpRedo                 // RedoEdit（FR-144）
 	OpCode                 // SetCode（FR-145。4.75.0）
 	OpFormat               // ApplyFormat（FR-146, FR-147。4.75.0）
+
+	// コメント（IMP-139。4.169.0）。TODO(v1.2.0): 宣言だけ。Check と Plan はまだ受け付けない（UT-131 が赤）。
+	OpAddComment        // AddComment（FR-161）
+	OpUpdateComment     // UpdateComment（FR-161）
+	OpDeleteComment     // DeleteComment（FR-161）
+	OpMoveComments      // MoveCommentsToEnd（FR-162。4.170.0）
+	OpDeleteAllComments // DeleteAllComments（FR-162。4.170.0）
 )
 
 // Op はフロントエンドから届いた 1 回の書き込みの指示。
@@ -36,6 +43,12 @@ type Op struct {
 	Checked bool     // OpTask
 	Text    string   // OpCell / OpCode
 	Format  FormatOp // OpFormat（IMP-124）
+
+	// コメント（4.169.0。IMP-139）
+	Comment    Comment // OpAddComment / OpUpdateComment: 書く内容
+	Index      int     // OpUpdateComment / OpDeleteComment: 一覧の何番目か（0 起点。ファイルに書かれた順）
+	Lines      []int   // OpMoveComments: 一覧の順に、いま●が出ている行の番号（4.170.0）
+	CommentRev uint64  // コメントの 5 つ: この指示を作ったときに見ていた一覧の版
 }
 
 // EditSession は編集モードの状態（FR-140）。ゼロ値は「編集モードでない」。
@@ -163,7 +176,10 @@ func (s *EditSession) Discard() {
 // 自分の書き込み以外による再描画が起きている（FR-143）。**生 HTML で偽装した目印も、鍵が
 // 合わないためここで止まる**（NFR-030, UT-115 ケース 3）。種類の食い違う指示（セルの目印で
 // タスクを書き換える）も拒む（ケース 19・22・24）。
-func (s *EditSession) Check(doc *Document, showing bool, op Op) error {
+//
+// shown は、コメントペインを出す設定か（4.169.0）。TODO(v1.2.0): まだ見ない（コメントの 5 つと、編集モードの外の
+// 取り消しは実装で足す。UT-131 のケース 3・7 が赤）。
+func (s *EditSession) Check(doc *Document, showing, shown bool, op Op) error {
 	if !s.on || doc == nil || !showing {
 		return ErrStale
 	}
@@ -184,7 +200,7 @@ func (s *EditSession) Check(doc *Document, showing bool, op Op) error {
 	}
 }
 
-// Plan は読んだ生バイト列 raw に対する Patch を作る（IMP-195 の 4, 5）。kind は表示中の文書の種類。
+// Plan は読んだ生バイト列 raw に対する Entry（書き換えと、コメントだけの操作か）を作る（IMP-195 の 4, 5）。kind は表示中の文書の種類。
 //
 //  4. **raw の SHA-256 が Known と一致する**こと。違えば ErrChanged（書き込まない。FR-143）
 //  5. OpTask は PlanTask、OpCell は PlanCell、OpCode は PlanCode（IMP-122）、OpFormat は PlanFormat
@@ -196,20 +212,21 @@ func (s *EditSession) Check(doc *Document, showing bool, op Op) error {
 // （FR-142, FR-145, FR-110。IMP-195 が edit-failed / edit-rejected / code-locked / format-rejected で
 // 通知する。UT-115 のケース 26・27）。変わらない・履歴が空なら changed は偽。
 // widened は、手書きの取り消し線を全体で外した（FR-146。IMP-124）。
-func (s *EditSession) Plan(r *renderer.Renderer, raw []byte, kind mdfile.Kind, op Op) (p Patch, changed, widened bool, err error) {
+func (s *EditSession) Plan(r *renderer.Renderer, raw []byte, kind mdfile.Kind, op Op) (e Entry, changed, widened bool, err error) {
 	if !s.on || s.log == nil {
-		return Patch{}, false, false, ErrStale
+		return Entry{}, false, false, ErrStale
 	}
 	if sha256.Sum256(raw) != s.log.Known() {
-		return Patch{}, false, false, ErrChanged
+		return Entry{}, false, false, ErrChanged
 	}
 
 	switch op.Kind {
 	case OpTask, OpCell, OpCode, OpFormat:
 		ref, err := ParseRef(op.Ref)
 		if err != nil || !refFits(op.Kind, ref.Kind) {
-			return Patch{}, false, false, ErrStale
+			return Entry{}, false, false, ErrStale
 		}
+		var p Patch
 		switch op.Kind {
 		case OpTask:
 			p, changed, err = PlanTask(r, raw, ref, op.Checked)
@@ -221,34 +238,36 @@ func (s *EditSession) Plan(r *renderer.Renderer, raw []byte, kind mdfile.Kind, o
 			p, changed, widened, err = PlanFormat(r, raw, ref, op.Format)
 		}
 		if err != nil {
-			return Patch{}, false, false, staleOr(err)
+			return Entry{}, false, false, staleOr(err)
 		}
-		return p, changed, widened, nil
+		// TODO(v1.2.0): Markdown の OpCode で行数が変わるときは、ShiftComments でコメントの行番号も直す（UT-131 の
+		// ケース 15 が赤）。
+		return Entry{Change: Change{p}}, changed, widened, nil
 
 	case OpUndo:
-		p, ok := s.log.Undo()
-		return p, ok, false, nil
+		e, ok := s.log.Undo()
+		return e, ok, false, nil
 
 	case OpRedo:
-		p, ok := s.log.Redo()
-		return p, ok, false, nil
+		e, ok := s.log.Redo()
+		return e, ok, false, nil
 
 	default:
-		return Patch{}, false, false, ErrStale
+		return Entry{}, false, false, ErrStale
 	}
 }
 
 // Commit は書き込みに成功した後に呼び、履歴を確定する（IMP-195 の 7）。after は書き込んだ内容。
 //
 // **書き込みに失敗したときは呼ばない**（IMP-108 の「取り出す」と「確定する」を分ける）。
-func (s *EditSession) Commit(op Op, p Patch, after []byte) {
+func (s *EditSession) Commit(op Op, e Entry, after []byte) {
 	if s.log == nil {
 		return
 	}
 	h := sha256.Sum256(after)
 	switch op.Kind {
 	case OpTask, OpCell, OpCode, OpFormat:
-		s.log.Record(p, h)
+		s.log.Record(e, h)
 	case OpUndo:
 		s.log.CommitUndo(h)
 	case OpRedo:

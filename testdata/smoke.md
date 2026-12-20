@@ -178,7 +178,8 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 > 書き換える。IMP-116, IMP-118。BUG-033。v1.2.0-rc.3）を、4 枚目は「代替テキストが本文として読めること」を、5 枚目は
 > 「代替テキストが空でも壊れないこと」を受け持ちます。**代替テキストの文字列は `scripts/smoke` が名前で探します**——変えるときは
 > 両方を直します。**3 枚目は段落で包まない**（行の頭から書いた HTML ブロックにする）——段落の中に置くと、修飾できるブロックの
-> 並び（`scripts/smoke/layout.go`）と見える文字の照合（UT-817）に生 HTML の画像が入る。
+> 並び（`scripts/smoke/layout.go`）と見える文字の照合（UT-817）に生 HTML の画像が入る。**3 枚目のすぐ後ろの `<picture>` は、
+> この 5 枚に数えない**——アプリのテーマを切り替えるたびに、その側の画像が選び直されることを見る（IMP-226。BUG-100）。
 
 正常に読める画像:
 
@@ -191,6 +192,12 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 生 HTML の `<img>` に相対パスで書いた画像（読める画像。[BUG-033](../docs/bugs/2026-11-30-bug-033-raw-html-img-relative.md)）:
 
 <img src="e2e/docs/img/sample.png" alt="生 HTML で書いた読める画像">
+
+<picture>
+<source media="(prefers-color-scheme: dark) and (max-width: 1px)" srcset="images/nosuch-dark.png">
+<source media="(prefers-color-scheme: dark)" srcset="images/theme-dark.png">
+<img src="images/theme-light.png" alt="picture sample">
+</picture>
 
 読み込みに失敗する画像（代替テキストあり）:
 

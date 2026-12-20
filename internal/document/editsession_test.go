@@ -14,9 +14,9 @@ import (
 //
 // 4.75.0 で Plan に文書の種類（kind）と widened が足された（IMP-109）。v1.1.0 のケースは
 // Markdown だけを扱い widened を見ないため、ここで包む。v1.2.0 のケースは Plan を直接呼ぶ。
-func planMD(s *EditSession, r *renderer.Renderer, raw []byte, op Op) (Patch, bool, error) {
-	p, changed, _, err := s.Plan(r, raw, mdfile.KindMarkdown, op)
-	return p, changed, err
+func planMD(s *EditSession, r *renderer.Renderer, raw []byte, op Op) (Entry, bool, error) {
+	e, changed, _, err := s.Plan(r, raw, mdfile.KindMarkdown, op)
+	return e, changed, err
 }
 
 // loadDoc は content のファイルを dir に作り、document.Load で読んだ文書とパスを返す。
@@ -70,7 +70,7 @@ func commitWrite(t *testing.T, s *EditSession, r *renderer.Renderer, path string
 	t.Helper()
 
 	raw := readRaw(t, path)
-	p, changed, err := planMD(s, r, raw, op)
+	e, changed, err := planMD(s, r, raw, op)
 	if err != nil {
 		t.Fatalf("前提: Plan がエラーを返した: %v", err)
 	}
@@ -78,11 +78,11 @@ func commitWrite(t *testing.T, s *EditSession, r *renderer.Renderer, path string
 		t.Fatalf("前提: Plan の changed が偽: %+v", op)
 	}
 
-	after := splice(t, raw, p)
+	after := spliceAll(t, raw, e.Change)
 	if err := os.WriteFile(path, after, 0o644); err != nil {
 		t.Fatalf("前提: 書き込めない: %v", err)
 	}
-	s.Commit(op, p, after)
+	s.Commit(op, e, after)
 	return after
 }
 

@@ -41,14 +41,14 @@ func TestEditSession_Check(t *testing.T) {
 	t.Run("1: 編集モードでない", func(t *testing.T) {
 		doc, _ := loadDoc(t, r, t.TempDir(), "a.md", judgeDoc)
 		var s EditSession
-		if err := s.Check(doc, true, taskOp(doc.RefKey, 0, true)); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, true, false, taskOp(doc.RefKey, 0, true)); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
 
 	t.Run("2: showing が偽", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		if err := s.Check(doc, false, taskOp(doc.RefKey, 0, true)); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, false, false, taskOp(doc.RefKey, 0, true)); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
@@ -56,14 +56,14 @@ func TestEditSession_Check(t *testing.T) {
 	// ケース 3: 生 HTML で偽装した目印も、ここで止まる（NFR-030）
 	t.Run("3: 鍵が doc.RefKey と違う目印", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		if err := s.Check(doc, true, taskOp(otherKey(doc), 0, true)); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, true, false, taskOp(otherKey(doc), 0, true)); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
 
 	t.Run("4: 形の崩れた目印", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		if err := s.Check(doc, true, Op{Kind: OpTask, Ref: "bad", Checked: true}); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, true, false, Op{Kind: OpTask, Ref: "bad", Checked: true}); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
@@ -72,7 +72,7 @@ func TestEditSession_Check(t *testing.T) {
 	t.Run("19: OpTask にセルの目印", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
 		op := Op{Kind: OpTask, Ref: doc.RefKey + ":cell:0:1:0", Checked: true}
-		if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
@@ -80,24 +80,24 @@ func TestEditSession_Check(t *testing.T) {
 	t.Run("19: OpCell にタスクの目印", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
 		op := Op{Kind: OpCell, Ref: doc.RefKey + ":task:0", Text: "9"}
-		if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 			t.Errorf("Check のエラー = %v, want ErrStale", err)
 		}
 	})
 
 	t.Run("5: 鍵の合う目印", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		if err := s.Check(doc, true, taskOp(doc.RefKey, 0, true)); err != nil {
+		if err := s.Check(doc, true, false, taskOp(doc.RefKey, 0, true)); err != nil {
 			t.Errorf("Check のエラー = %v, want nil", err)
 		}
-		if err := s.Check(doc, true, cellOp(doc.RefKey, 0, 1, 0, "9")); err != nil {
+		if err := s.Check(doc, true, false, cellOp(doc.RefKey, 0, 1, 0, "9")); err != nil {
 			t.Errorf("セルの Check のエラー = %v, want nil", err)
 		}
 	})
 
 	t.Run("6: 取り消し（目印を持たない）", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		if err := s.Check(doc, true, Op{Kind: OpUndo}); err != nil {
+		if err := s.Check(doc, true, false, Op{Kind: OpUndo}); err != nil {
 			t.Errorf("Check のエラー = %v, want nil", err)
 		}
 	})
@@ -110,12 +110,12 @@ func TestEditSession_Plan(t *testing.T) {
 
 	t.Run("7: raw が把握している内容と違う", func(t *testing.T) {
 		s, doc, _ := startedSession(t, r, judgeDoc)
-		p, _, err := planMD(s, r, []byte("- [ ] changed outside\n"), taskOp(doc.RefKey, 0, true))
+		e, _, err := planMD(s, r, []byte("- [ ] changed outside\n"), taskOp(doc.RefKey, 0, true))
 		if !errors.Is(err, ErrChanged) {
 			t.Errorf("Plan のエラー = %v, want ErrChanged", err)
 		}
-		if p.Old != nil || p.New != nil {
-			t.Errorf("Patch を返した: %+v", p)
+		if len(e.Change) != 0 || e.Comment || e.Reflow || e.Count != 0 {
+			t.Errorf("Entry = %+v, want 空（書き換えを返さない）", e)
 		}
 	})
 
@@ -191,12 +191,12 @@ func TestEditSession_Plan(t *testing.T) {
 		s, doc, path := startedSession(t, r, table)
 		after := commitWrite(t, s, r, path, cellOp(doc.RefKey, 0, 1, 0, "12345"))
 
-		p, _, err := planMD(s, r, after, cellOp(doc.RefKey, 0, 1, 1, "9"))
+		e, _, err := planMD(s, r, after, cellOp(doc.RefKey, 0, 1, 1, "9"))
 		if err != nil {
 			t.Fatalf("右のセルの Plan がエラーを返した: %v", err)
 		}
 		const want = "| a | b |\n| --- | --- |\n| 12345 | 9 |\n"
-		if got := string(splice(t, after, p)); got != want {
+		if got := string(spliceAll(t, after, e.Change)); got != want {
 			t.Errorf("書き換えた結果 = %q, want %q", got, want)
 		}
 	})
@@ -275,7 +275,7 @@ func TestEditSession_KeyCarryOver(t *testing.T) {
 		// 1 回目の前の描画で作った目印を、2 回目にも使う。
 		op1, op2 := taskOp(doc.RefKey, 0, true), taskOp(doc.RefKey, 1, true)
 
-		if err := s.Check(doc, true, op1); err != nil {
+		if err := s.Check(doc, true, false, op1); err != nil {
 			t.Fatalf("前提: 1 回目の Check がエラーを返した: %v", err)
 		}
 		after1 := commitWrite(t, s, r, path, op1)
@@ -283,7 +283,7 @@ func TestEditSession_KeyCarryOver(t *testing.T) {
 		doc2 := reload(t, r, path, LoadOptions{RefKey: doc.RefKey, ExpectDigest: digestOf(after1)})
 		s.Loaded(doc2, true)
 
-		if err := s.Check(doc2, true, op2); err != nil {
+		if err := s.Check(doc2, true, false, op2); err != nil {
 			t.Fatalf("2 回目の Check のエラー = %v, want nil（ErrStale にならない）", err)
 		}
 		p, _, err := planMD(s, r, readRaw(t, path), op2)
@@ -291,11 +291,11 @@ func TestEditSession_KeyCarryOver(t *testing.T) {
 			t.Fatalf("2 回目の Plan がエラーを返した: %v", err)
 		}
 		// 1 回目の後の内容で位置を求め直す
-		if p.Offset != 11 {
-			t.Errorf("2 回目の Offset = %d, want 11", p.Offset)
+		if p.Change[0].Offset != 11 {
+			t.Errorf("2 回目の Offset = %d, want 11", p.Change[0].Offset)
 		}
 		const want = "- [x] a\n- [x] b\n"
-		if got := string(splice(t, after1, p)); got != want {
+		if got := string(spliceAll(t, after1, p.Change)); got != want {
 			t.Errorf("2 回目の結果 = %q, want %q", got, want)
 		}
 	})
@@ -304,7 +304,7 @@ func TestEditSession_KeyCarryOver(t *testing.T) {
 		s, doc, path := startedSession(t, r, original)
 		op1, op2 := taskOp(doc.RefKey, 0, true), taskOp(doc.RefKey, 1, true)
 
-		if err := s.Check(doc, true, op1); err != nil {
+		if err := s.Check(doc, true, false, op1); err != nil {
 			t.Fatalf("前提: 1 回目の Check がエラーを返した: %v", err)
 		}
 		commitWrite(t, s, r, path, op1)
@@ -312,7 +312,7 @@ func TestEditSession_KeyCarryOver(t *testing.T) {
 		doc2 := reload(t, r, path, LoadOptions{})
 		s.Loaded(doc2, true)
 
-		if err := s.Check(doc2, true, op2); !errors.Is(err, ErrStale) {
+		if err := s.Check(doc2, true, false, op2); !errors.Is(err, ErrStale) {
 			t.Errorf("2 回目の Check のエラー = %v, want ErrStale（外部の再読み込みと同じ扱い）", err)
 		}
 	})

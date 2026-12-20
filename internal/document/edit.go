@@ -155,6 +155,32 @@ func (p Patch) Inverse() Patch {
 	return Patch{Offset: p.Offset, Old: bytes.Clone(p.New), New: bytes.Clone(p.Old)}
 }
 
+// Change は 1 回の操作の書き換え（IMP-106。4.169.0）。書き換える所が 2 つ以上あるとき（コードブロックとコメントの
+// 行番号。IMP-139）のために、Patch を前から順に並べる。**後の Patch の Offset は、前の Patch を当てた後の内容の上の
+// 位置とする。**
+type Change []Patch
+
+// Apply は raw に c を前から順に当てた新しいバイト列を返す。1 つでも Old が合わなければ ErrChanged を返し、
+// 途中まで当てたものを返さない。文書の写しを Patch の数だけ作らない。
+//
+// TODO(v1.2.0): Patch が 1 つのとき（これまでの書き込み）だけが働くスタブ。実装で置き換える（UT-123 が赤）。
+func (c Change) Apply(raw []byte) ([]byte, error) {
+	if len(c) != 1 {
+		return nil, ErrChanged
+	}
+	return c[0].Apply(raw)
+}
+
+// Inverse は c を打ち消す Change を返す（並びを逆にし、それぞれを Inverse にする）。
+//
+// TODO(v1.2.0): Patch が 1 つのとき（これまでの書き込み）だけが働くスタブ。実装で置き換える（UT-123 が赤）。
+func (c Change) Inverse() Change {
+	if len(c) != 1 {
+		return nil
+	}
+	return Change{c[0].Inverse()}
+}
+
 // rawMap は正規化後のテキストの位置を、生バイト列の位置へ移す対応表（IMP-106 の手順 1）。
 //
 // 対応が崩れるのは、先頭の UTF-8 BOM（3 バイト）の除去と、CRLF の LF への

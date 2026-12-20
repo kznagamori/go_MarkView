@@ -22,6 +22,10 @@ type entry struct {
 	Source    string `json:"source"`
 	Fetched   string `json:"fetched"`
 	BundledIn string `json:"bundledIn,omitempty"`
+
+	// RemovedThemes は、ライセンスの理由で除いた PlantUML のテーマの名前（BR-042。PlantUML の行だけ。4.172.0）。
+	// **読み書きで落とさない**——落とすと、次の更新で増減を比べられない（BR-043）。
+	RemovedThemes []string `json:"removedThemes,omitempty"`
 }
 
 func readManifest(path string) ([]entry, error) {

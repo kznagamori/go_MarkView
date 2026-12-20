@@ -152,7 +152,7 @@ var smokeTextLayout = []string{
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（158 個。4.118.0。WaveDrom の節の
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（159 個。4.118.0。WaveDrom の節の
 // 20 個は 4.133.0、裸の URL の 3 個は 4.163.0。UT-815 のケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
@@ -179,10 +179,11 @@ var smokeLineLayout = []string{
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 35〜40: 数式の h2・段落 2・$$ の数式のブロック・段落・```math の数式のブロック
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 41〜54: 画像の h2・段落・IMPORTANT の Alert の div と p・説明と画像の段落 5 つ（生 HTML の img の HTML ブロックの
-	// 前の span.line-mark を挟む）・説明と画像の段落 4 つ
+	// 41〜55: 画像の h2・段落・IMPORTANT の Alert の div と p・説明と画像の段落 5 つ（生 HTML の img と <picture> の HTML
+	// ブロックの前の span.line-mark 2 つを挟む。<picture> は 4.172.0。**ここから後ろの番号は 1 つずつ大きい**）・説明と
+	// 画像の段落 4 つ
 	originGFM, originGFM, originGFM, originGFM,
-	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	originGFM, originGFM, originGFM, originGFM,
 	// 55〜63: 文書の id の h2・段落・IMPORTANT の Alert の div と p・Status の h3 と段落・ラベルの h3 と段落・図の器
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,

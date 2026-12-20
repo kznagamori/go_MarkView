@@ -68,6 +68,13 @@ func TestDefault(t *testing.T) {
 		{"ツリーは昇順", d.TreeSortDesc, false},
 		// FR-072, UI-110（IMP-151。UT-502 のケース 9 の値。4.133.0）
 		{"GitHub view は切", d.GitHubView, false},
+		// 4.169.0 の 6 項目（FR-073, FR-160, UI-110。IMP-151。UT-502 のケース 10 の値。4.172.0）
+		{"Mermaid の見た目は Default", d.MermaidTheme, "default"},
+		{"Mermaid の色は選ばない", d.MermaidColor, ""},
+		{"PlantUML の見た目は Default", d.PlantUMLTheme, "default"},
+		{"PlantUML の色は選ばない", d.PlantUMLColor, ""},
+		{"WaveDrom の見た目は Default", d.WaveDromTheme, "default"},
+		{"コメントペインを出さない", d.CommentsVisible, false},
 	}
 
 	for _, tt := range tests {
@@ -100,7 +107,7 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	// UI-110 に追加したときだけである。** editor は 4.6.0 で加わった
 	// （UI-116。実行ファイルの絶対パスであり、閲覧の痕跡ではない。NFR-042）。
 	//
-	// UT-505 ケース 8: キーの集合が次の 17 個と一致する（4.118.0。gitHubView は 4.133.0）。**図の PNG 保存の色・保存した
+	// UT-505 ケース 8: キーの集合が次の 23 個と一致する（4.118.0。gitHubView は 4.133.0、図の見た目とコメントペインの 6 つは 4.172.0）。**図の PNG 保存の色・保存した
 	// ディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**（FR-123, FR-038, UI-111, NFR-042。IMP-150）。
 	want := map[string]bool{
 		"theme":          true,
@@ -116,9 +123,13 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 		"treeSortKey": true, "treeSortDesc": true,
 		// GitHub と同じ見た目（FR-072。4.131.0）
 		"gitHubView": true,
+		// 図の見た目と、コメントペインを出すか（FR-073, FR-160。4.169.0）。コメントの内容は持たない
+		"mermaidTheme": true, "mermaidColor": true,
+		"plantumlTheme": true, "plantumlColor": true,
+		"wavedromTheme": true, "commentsVisible": true,
 	}
-	if len(want) != 17 {
-		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 17 個", len(want))
+	if len(want) != 23 {
+		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 23 個", len(want))
 	}
 
 	for k := range m {
@@ -240,6 +251,7 @@ func TestLoad_Fallback(t *testing.T) {
 			// UT-502 ケース 8: Default() の 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038 の既定。IMP-151）
 			checkNewDefaults(t, got)
 			checkGitHubViewOff(t, got) // UT-502 ケース 9
+			checkStyleDefaults(t, got) // UT-502 ケース 10
 		})
 	}
 
@@ -281,6 +293,7 @@ func TestLoad_Fallback(t *testing.T) {
 		}
 		checkNewDefaults(t, got)   // UT-502 ケース 8
 		checkGitHubViewOff(t, got) // UT-502 ケース 9
+		checkStyleDefaults(t, got) // UT-502 ケース 10
 	})
 }
 
@@ -436,6 +449,32 @@ func TestLoad_Partial(t *testing.T) {
 			},
 		},
 		{
+			// UT-503 ケース 11: v1.2.0-rc.6 の設定ファイル（4.169.0 の 6 項目のキーが無い。4.172.0）
+			name: "v1.2.0-rc.6 の設定ファイル",
+			content: `{"theme":"dark","outlineVisible":true,"fileTreeVisible":true,"outlineWidth":240,"fileTreeWidth":300,"windowWidth":1280,"windowHeight":860,"editor":"","treeShowDiagrams":true,"treeShowImages":false,` +
+				`"lineNumbers":true,"frontMatter":"source","gitHubView":true,"pngScale":3,"pngTransparent":false,"treeSortKey":"modified","treeSortDesc":true}`,
+			check: func(t *testing.T, c Config) {
+				checkStyleDefaults(t, c)
+				if c.Theme != "dark" || !c.GitHubView || c.FrontMatter != "source" || c.PNGScale != 3 || c.FileTreeWidth != 300 {
+					t.Errorf("他の項目 = (%q, %v, %q, %d, %d), want 書いた値の (dark, true, source, 3, 300)",
+						c.Theme, c.GitHubView, c.FrontMatter, c.PNGScale, c.FileTreeWidth)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 12: 6 項目を既定と違う値で書いた。**見た目が Default でなくても、色はそのまま残る**
+			// （Default に戻したときの色。FR-073。4.172.0）
+			name:    "4.169.0 の 6 項目を書いた",
+			content: `{"mermaidTheme":"default","mermaidColor":"rose","plantumlTheme":"classic","plantumlColor":"amber","wavedromTheme":"mono","commentsVisible":true}`,
+			check: func(t *testing.T, c Config) {
+				if c.MermaidTheme != "default" || c.MermaidColor != "rose" || c.PlantUMLTheme != "classic" ||
+					c.PlantUMLColor != "amber" || c.WaveDromTheme != "mono" || !c.CommentsVisible {
+					t.Errorf("6 項目 = (%q, %q, %q, %q, %q, %v), want 書いた値の (default, rose, classic, amber, mono, true)",
+						c.MermaidTheme, c.MermaidColor, c.PlantUMLTheme, c.PlantUMLColor, c.WaveDromTheme, c.CommentsVisible)
+				}
+			},
+		},
+		{
 			// UT-503 ケース 6: 図を隠した設定（既定の真に戻さない）
 			name:    "treeShowDiagrams が false",
 			content: `{"treeShowDiagrams":false}`,
@@ -495,11 +534,7 @@ func TestNormalize(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tests := []struct {
-		name string
-		in   Config
-		want Config
-	}{
+	tests := []normalizeCase{
 		// 真偽値は範囲の概念を持たないため Normalize の対象外である。
 		// ゼロ値の false を既定値の true へ戻すと、利用者が閉じた
 		// アウトラインが毎回開いてしまう（UT-503 の「false を明示した項目」）。
@@ -573,8 +608,10 @@ func TestNormalize(t *testing.T) {
 		{"LineNumbers が true", with(d, func(c *Config) { c.LineNumbers = true }), with(d, func(c *Config) { c.LineNumbers = true })},
 		{"PNGTransparent が true", with(d, func(c *Config) { c.PNGTransparent = true }), with(d, func(c *Config) { c.PNGTransparent = true })},
 		{"TreeSortDesc が true", with(d, func(c *Config) { c.TreeSortDesc = true }), with(d, func(c *Config) { c.TreeSortDesc = true })},
-		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })}, // 4.133.0
+		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })},                // 4.133.0
+		{"CommentsVisible が true", with(d, func(c *Config) { c.CommentsVisible = true }), with(d, func(c *Config) { c.CommentsVisible = true })}, // 4.172.0
 	}
+	tests = append(tests, styleCases(d)...) // ケース 22〜26
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

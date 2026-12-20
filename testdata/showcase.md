@@ -382,6 +382,33 @@ GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文
 
 <p>文字と <img src="images/sample.png" width="16" height="16" align="texttop"> 小さな画像（texttop）</p>
 
+大きさを `%` と `px` で書いた画像です。1 つ目は本文の幅の半分、2 つ目は 200px の幅の帯になります。
+
+<img src="images/sample.png" width="50%" height="24">
+
+<img src="images/sample.png" width="200px" height="24">
+
+明るい画面と暗い画面で、違う画像を出します。明るい画面では `LIGHT`、暗い画面では `DARK` と書いた画像です。
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="images/theme-dark.png">
+<img src="images/theme-light.png" width="120">
+</picture>
+
+コメントの前の段落
+
+<!-- L398 "コメントの前の段落": 途中に書いた注釈です。画面には出ません -->
+
+コメントの後の段落
+
+- 前のリスト
+- 前のリストの 2 つ目
+
+<!-- -->
+
+- 後のリスト
+- 後のリストの 2 つ目
+
 <pre lang="go">fmt.Println("生 HTML の pre lang")</pre>
 
 <div class="attacker-defined" style="color: red" onclick="alert(1)">
@@ -463,3 +490,6 @@ Renderer --> Result
   ["out", ["|", ["&", "a", "b"], "c"]]
 ] }
 ```
+
+<!-- L470 "ビットの配置": 文書の末尾に書いた注釈です。選んだ文字に付けた形です -->
+<!-- L468 "WaveDrom（MD-088）…": 行の全体に付けた形です -->

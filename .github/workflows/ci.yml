@@ -160,10 +160,13 @@ jobs:
           #     他のモジュールを import しており、どれか 1 つが壊れても読み込みが失敗する
           #   - CSS と index.html はスモークのページの枠（scripts/smoke は本番の index.html に本文を差し込む。
           #     枠からのはみ出しと GitHub view の検査が当てにする。chroma.css は色だけなので含めない）
-          #   - internal/ は renderer とその依存（go list -deps ./scripts/smoke で確かめる）
+          #   - internal/ は renderer と document（コメントの控えの往復。UT-836 のケース 8。4.173.0）と、その依存
+          #     （go list -deps ./scripts/smoke で確かめる）
           #   - testdata/e2e/docs/img/sample.png と testdata/e2e/images/nosize.svg は testdata/smoke.md の
           #     「読める画像」（SVG は固有の大きさを持たない画像。v1.2.0。消すと画像の検査が落ちる）
-          paths="frontend/vendor/ frontend/js/ frontend/index.html frontend/css/tokens.css frontend/css/base.css frontend/css/components.css frontend/css/markdown.css frontend/css/github.css internal/renderer/ internal/localurl/ internal/applog/ scripts/smoke/ testdata/smoke.md testdata/e2e/plantuml-limits.md testdata/e2e/png.md testdata/e2e/docs/img/sample.png testdata/e2e/images/nosize.svg go.mod go.sum"
+          #   - testdata/images/theme-light.png と theme-dark.png は、同じ文書の <picture>（テーマの切り替えでの
+          #     選び直しを見る。4.172.0。BUG-100）
+          paths="frontend/vendor/ frontend/js/ frontend/index.html frontend/css/tokens.css frontend/css/base.css frontend/css/components.css frontend/css/markdown.css frontend/css/github.css internal/renderer/ internal/localurl/ internal/applog/ internal/mdfile/ internal/document/ scripts/smoke/ testdata/smoke.md testdata/e2e/plantuml-limits.md testdata/e2e/png.md testdata/e2e/docs/img/sample.png testdata/e2e/images/nosize.svg testdata/images/theme-light.png testdata/images/theme-dark.png go.mod go.sum"
           if git diff --quiet "$base" "$head" -- $paths; then
             echo "描画に関わる変更なし"
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -197,21 +200,22 @@ jobs:
       # **閾値を超えても失敗させない**（BR-060）。資産の更新でリリースが
       # 機械的に止まると、利用者へ新しい版を届けられなくなる。
       #
-      # 閾値は NFR-021 の 32 MB（2 進接頭辞。1 MB = 1,048,576 バイト）。PlantUML の同梱で 25 MB から 30 MB へ、
-      # v1.2.0 の依存（照合の表・YAML・TOML）で 32 MB へ引き上げた。配布アーカイブの 12 MB はリリース CI の E2E-107 が見る。
+      # 閾値は NFR-021 の 36 MB（2 進接頭辞。1 MB = 1,048,576 バイト）。PlantUML の同梱で 25 MB から 30 MB へ、
+      # v1.2.0 の依存（照合の表・YAML・TOML）で 32 MB へ、Mermaid 13 と PlantUML のテーマで 36 MB へ引き上げた。
+      # 配布アーカイブの 15 MB はリリース CI の E2E-107 が見る。
       - name: Binary size (record only)
         run: |
           size=$(stat -c%s build/bin/MarkView)
-          limit=$((32 * 1024 * 1024))
+          limit=$((36 * 1024 * 1024))
           {
             echo "## Binary size (linux/amd64)"
             echo
             echo "| Item | Bytes | MiB | Limit |"
             echo "| --- | ---: | ---: | ---: |"
-            printf '| MarkView | %s | %s | 32 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
+            printf '| MarkView | %s | %s | 36 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$size" -gt "$limit" ]; then
-            echo "::warning::実行ファイルが 32 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
+            echo "::warning::実行ファイルが 36 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
           fi
 
   # Windows 側。ビルドが通ることと、Windows にしか入らない依存の脆弱性を見る（BR-052）。
@@ -260,8 +264,8 @@ jobs:
             echo
             echo "| Item | Bytes | MiB | Limit |"
             echo "| --- | ---: | ---: | ---: |"
-            printf '| MarkView.exe | %s | %s | 32 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
+            printf '| MarkView.exe | %s | %s | 36 MiB |\n' "$size" "$(awk -v s="$size" 'BEGIN{printf "%.1f", s/1048576}')"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$size" -gt $((32 * 1024 * 1024)) ]; then
-            echo "::warning::実行ファイルが 32 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
+          if [ "$size" -gt $((36 * 1024 * 1024)) ]; then
+            echo "::warning::実行ファイルが 36 MiB を超えている（${size} バイト）。NFR-021 を再評価する"
           fi

@@ -3,6 +3,7 @@
 //
 //	go run ./scripts/vendorupdate                 # frontend/vendor/ を更新する
 //	go run ./scripts/vendorupdate -dir /tmp/试し   # 別の場所へ出して確かめる
+//	go run ./scripts/vendorupdate -check-themes   # 取り込まずに、配布できないテーマが残っていないかを調べる（BR-052）
 //
 // **リリース CI がプレリリースタグで呼ぶ。** 開発者が明示的に更新しなくても、
 // rc を打つたびに新しい Mermaid が取り込まれる。ライセンスの再生成（BR-040）
@@ -78,7 +79,12 @@ func main() {
 func run() error {
 	dir := flag.String("dir", filepath.Join("frontend", "vendor"), "同梱資産の置き場")
 	timeout := flag.Duration("timeout", 3*time.Minute, "取得の打ち切り")
+	themesOnly := flag.Bool("check-themes", false, "取り込まずに、配布できない PlantUML のテーマが残っていないかだけを調べる（BR-052）")
 	flag.Parse()
+
+	if *themesOnly {
+		return checkThemes(*dir)
+	}
 
 	manifest := filepath.Join(*dir, "vendor.json")
 

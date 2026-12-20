@@ -37,18 +37,18 @@ func planCommit(t *testing.T, s *EditSession, r *renderer.Renderer, path string,
 	if err != nil {
 		t.Fatalf("前提: 読めない: %v", err)
 	}
-	p, changed, _, err := s.Plan(r, raw, kind, op)
+	e, changed, _, err := s.Plan(r, raw, kind, op)
 	if err != nil || !changed {
 		t.Fatalf("前提: Plan = changed %v, err %v", changed, err)
 	}
-	after, err := p.Apply(raw)
+	after, err := e.Change.Apply(raw)
 	if err != nil {
 		t.Fatalf("前提: Apply がエラーを返した: %v", err)
 	}
 	if err := os.WriteFile(path, after, 0o644); err != nil {
 		t.Fatalf("前提: 書けない: %v", err)
 	}
-	s.Commit(op, p, after)
+	s.Commit(op, e, after)
 	return after
 }
 
@@ -102,7 +102,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 			{Kind: OpCode, Ref: doc.RefKey + ":text:0", Text: "y"},
 			{Kind: OpCell, Ref: doc.RefKey + ":code:0", Text: "y"},
 		} {
-			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+			if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 				t.Errorf("Check(%+v) のエラー = %v, want ErrStale", op, err)
 			}
 		}
@@ -114,7 +114,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", "---\ntitle: t\n---\n"+codeDoc, LoadOptions{})
 		for _, ref := range []string{":frontmatter", ":frontmatter:0"} {
 			op := Op{Kind: OpCode, Ref: doc.RefKey + ref, Text: "y"}
-			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+			if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 				t.Errorf("Check(%s) のエラー = %v, want ErrStale", ref, err)
 			}
 		}
@@ -124,7 +124,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{TextRefs: true})
 		for _, ref := range []string{":code:0", ":task:0"} {
 			op := Op{Kind: OpFormat, Ref: doc.RefKey + ref, Format: FormatOp{Start: 0, End: 1, Visible: "段落", Style: FormatStyle{Strike: true}}}
-			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+			if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 				t.Errorf("Check(%s) のエラー = %v, want ErrStale", ref, err)
 			}
 		}
@@ -135,7 +135,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{})
 		for _, ref := range []string{":text:0", ":cell:0:1:0"} {
 			op := Op{Kind: OpFormat, Ref: doc.RefKey + ref, Format: FormatOp{Start: 0, End: 1, Visible: "1", Style: FormatStyle{Strike: true}}}
-			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+			if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 				t.Errorf("Check(%s) のエラー = %v, want ErrStale", ref, err)
 			}
 		}
@@ -148,7 +148,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 			// ため、Document を直接組み立てる（4.78.0）。
 			doc := &Document{Path: md.Path, Kind: kind, TextRefs: true, RefKey: md.RefKey, Digest: md.Digest}
 			op := Op{Kind: OpFormat, Ref: doc.RefKey + ":text:0", Format: FormatOp{Start: 0, End: 1, Visible: "段落", Style: FormatStyle{Strike: true}}}
-			if err := s.Check(doc, true, op); !errors.Is(err, ErrStale) {
+			if err := s.Check(doc, true, false, op); !errors.Is(err, ErrStale) {
 				t.Errorf("Check のエラー = %v, want ErrStale", err)
 			}
 		})
@@ -158,7 +158,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 	t.Run("21 OpCodeの目印", func(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{})
 		for _, ref := range []string{":code:0", ":mermaid:0", ":plantuml:0", ":wavedrom:0"} {
-			if err := s.Check(doc, true, Op{Kind: OpCode, Ref: doc.RefKey + ref, Text: "y"}); err != nil {
+			if err := s.Check(doc, true, false, Op{Kind: OpCode, Ref: doc.RefKey + ref, Text: "y"}); err != nil {
 				t.Errorf("Check(%s) のエラー = %v, want nil", ref, err)
 			}
 		}
@@ -169,7 +169,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 		s, doc, _ := startedFile(t, r, "a.md", codeDoc, LoadOptions{TextRefs: true})
 		for _, ref := range []string{":text:0", ":cell:0:1:0"} {
 			op := Op{Kind: OpFormat, Ref: doc.RefKey + ref, Format: FormatOp{Start: 0, End: 1, Visible: "段落", Style: FormatStyle{Strike: true}}}
-			if err := s.Check(doc, true, op); err != nil {
+			if err := s.Check(doc, true, false, op); err != nil {
 				t.Errorf("Check(%s) のエラー = %v, want nil", ref, err)
 			}
 		}
@@ -184,7 +184,7 @@ func TestEditSession_CheckV120(t *testing.T) {
 func TestEditSession_PlanV120(t *testing.T) {
 	r := renderer.New()
 
-	plan := func(t *testing.T, s *EditSession, path string, kind mdfile.Kind, op Op) (Patch, bool, bool, error) {
+	plan := func(t *testing.T, s *EditSession, path string, kind mdfile.Kind, op Op) (Entry, bool, bool, error) {
 		t.Helper()
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -278,7 +278,7 @@ func TestEditSession_PlanV120(t *testing.T) {
 		if err != nil || !changed {
 			t.Fatalf("取り消しの Plan = changed %v, err %v", changed, err)
 		}
-		if got, err := undo.Apply(after); err != nil || string(got) != string(before) {
+		if got, err := undo.Change.Apply(after); err != nil || string(got) != string(before) {
 			t.Errorf("取り消した結果 = %q, %v, want %q", got, err, before)
 		}
 	})
@@ -291,7 +291,7 @@ func TestEditSession_PlanV120(t *testing.T) {
 		if err != nil || !changed {
 			t.Fatalf("取り消しの Plan = changed %v, err %v", changed, err)
 		}
-		if got, err := undo.Apply(after); err != nil || string(got) != string(before) {
+		if got, err := undo.Change.Apply(after); err != nil || string(got) != string(before) {
 			t.Errorf("取り消した結果 = %q, %v, want %q", got, err, before)
 		}
 	})

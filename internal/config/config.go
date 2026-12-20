@@ -84,6 +84,19 @@ type Config struct {
 	// ツリーの並び順（FR-038。4.116.0）。ツリールートごとに持たない（NFR-042）
 	TreeSortKey  string `json:"treeSortKey"`  // "name" | "created" | "modified"。既定 "name"
 	TreeSortDesc bool   `json:"treeSortDesc"` // 既定 false（昇順）
+
+	// 4.169.0 の 6 項目。`v1.2.0-rc.6` までの設定ファイルには無く、Default() を初期値として読むため既定値で始まる
+	// （IMP-151, UI-113）。TODO(v1.2.0): Default と Normalize はまだ知らない（UT-502〜UT-504 が赤）。
+
+	// 図の見た目（FR-073。IMP-150）。色は、見た目が "default" のときだけ使う（ほかでも値は残す）
+	MermaidTheme  string `json:"mermaidTheme"`  // "default" | "mono" | "classic" | "github"。既定 "default"
+	MermaidColor  string `json:"mermaidColor"`  // "" | "indigo" | "emerald" | "rose" | "amber" | "midnight"。既定 ""
+	PlantUMLTheme string `json:"plantumlTheme"` // "default" | "mono" | "classic"。既定 "default"
+	PlantUMLColor string `json:"plantumlColor"` // MermaidColor と同じ値。既定 ""
+	WaveDromTheme string `json:"wavedromTheme"` // "default" | "mono"。既定 "default"
+
+	// コメントペインを出すか（FR-160。IMP-150）。コメントの内容は持たない（文書の中にある）
+	CommentsVisible bool `json:"commentsVisible"` // 既定 false
 }
 
 // Default は UI-110 の既定値を返す（IMP-151）。

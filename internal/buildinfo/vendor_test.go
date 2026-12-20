@@ -134,7 +134,7 @@ func TestVendors(t *testing.T) {
 }
 
 // TestBundled は Bundled 行に出す資産の絞り込みを検証する
-// （UT-801 ケース 5〜7・11。根拠: BR-042, UI-100 / IMP-181）。
+// （UT-801 ケース 5〜7・11・12。根拠: BR-042, UI-100 / IMP-181）。
 //
 // 同梱物の中に含まれるもの（Viz.js / Graphviz / Expat）は bundledIn を持ち、
 // Bundled 行には出さない。**記録からは外さない**——ライセンス表示（FR-101）に
@@ -216,6 +216,55 @@ func TestBundled(t *testing.T) {
 		for i, name := range want {
 			if got[i].Name != name {
 				t.Errorf("%d 件目 = %q, want %q（書かれた順）", i, got[i].Name, name)
+			}
+		}
+	})
+
+	// UT-801 ケース 12: PlantUML のテーマの記録（BR-040, BR-042, NFR-051。4.172.0）。Apache-2.0 の全文の 1 件は
+	// bundledIn を持つので Bundled 行には出さず、**記録（ライセンスの一覧の元）には残す**。除いたテーマの名前は
+	// PlantUML の行だけが持つ。
+	t.Run("PlantUML のテーマの記録", func(t *testing.T) {
+		setVendorJSON(t, `[
+			{"name":"Mermaid","version":"13.0.0","spdx":"MIT","license":"mermaid/LICENSE"},
+			{"name":"@mathjax/src and @mathjax/mathjax-tex-font","version":"4.1.3","spdx":"Apache-2.0","license":"mermaid/THIRD_PARTY_NOTICES","bundledIn":"Mermaid"},
+			{"name":"non-layered-tidy-tree-layout / van der Ploeg (2014)","version":"","spdx":"MIT","license":"mermaid/THIRD_PARTY_NOTICES","bundledIn":"Mermaid"},
+			{"name":"KaTeX","version":"0.19.1","spdx":"MIT","license":"katex/LICENSE"},
+			{"name":"PlantUML","version":"1.2026.10","spdx":"MIT","license":"plantuml/LICENSE","removedThemes":["sunlust"]},
+			{"name":"Viz.js","version":"3.24.0","spdx":"MIT","license":"plantuml/licenses/viz-js-MIT.txt","bundledIn":"PlantUML"},
+			{"name":"Graphviz","version":"","spdx":"EPL-2.0","license":"plantuml/licenses/graphviz-EPL-2.0.txt","bundledIn":"PlantUML"},
+			{"name":"Expat","version":"","spdx":"MIT","license":"plantuml/licenses/expat-MIT.txt","bundledIn":"PlantUML"},
+			{"name":"PlantUML themes (Apache-2.0)","version":"","spdx":"Apache-2.0","license":"plantuml/licenses/themes-Apache-2.0.txt","bundledIn":"PlantUML"},
+			{"name":"WaveDrom","version":"3.11.1","spdx":"MIT","license":"wavedrom/LICENSE"},
+			{"name":"onml","version":"","spdx":"MIT","license":"wavedrom/licenses/onml.txt","bundledIn":"WaveDrom"},
+			{"name":"tspan","version":"","spdx":"MIT","license":"wavedrom/licenses/tspan.txt","bundledIn":"WaveDrom"},
+			{"name":"logidrom","version":"","spdx":"MIT","license":"wavedrom/licenses/logidrom.txt","bundledIn":"WaveDrom"},
+			{"name":"bit-field","version":"","spdx":"MIT","license":"wavedrom/licenses/bit-field.txt","bundledIn":"WaveDrom"},
+			{"name":"JSON5","version":"2.2.3","spdx":"MIT","license":"json5/LICENSE.md"},
+			{"name":"core-js","version":"2.6.5","spdx":"MIT","license":"json5/licenses/core-js.txt","bundledIn":"JSON5"}
+		]`)
+
+		all := Vendors()
+		if len(all) != 16 {
+			t.Errorf("Vendors の件数 = %d, want 16（記録は絞り込まない）", len(all))
+		}
+		for _, v := range all {
+			want := ""
+			if v.Name == "PlantUML" {
+				want = "sunlust"
+			}
+			if got := strings.Join(v.RemovedThemes, ","); got != want {
+				t.Errorf("%s の RemovedThemes = %q, want %q", v.Name, got, want)
+			}
+		}
+
+		got := Bundled()
+		want := []string{"Mermaid", "KaTeX", "PlantUML", "WaveDrom", "JSON5"}
+		if len(got) != len(want) {
+			t.Fatalf("Bundled の件数 = %d, want %d（%+v）", len(got), len(want), got)
+		}
+		for i, name := range want {
+			if got[i].Name != name {
+				t.Errorf("%d 件目 = %q, want %q", i, got[i].Name, name)
 			}
 		}
 	})

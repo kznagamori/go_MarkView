@@ -2,19 +2,20 @@
 // （E2E-012）。
 //
 //	go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る
-//	go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前）
+//	go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22・G26 の各ケースと、これを前提条件に書いたケースの前）
 //	go run ./scripts/gentestdata -clean   # 消す（generated/edit/ を含む）
 //
 // 巨大ファイルをコミットしないのは、クローンと CI のたびに数十 MB を運ぶ
 // ことになるためである。中身は決まった規則で作れるので、必要なときに
 // 生成すれば足りる。**生成物は .gitignore の対象**。
 //
-// 作るものはファイル 10 個とディレクトリ 2 つ（と、生成物である旨の README.md）。
+// 作るものはファイル 11 個とディレクトリ 2 つ（と、生成物である旨の README.md）。
 //
 //	large-12mb.md     10 MiB 超 50 MiB 以下。確認画面が出る（FR-016, E2E-322）
 //	large-60mb.md     50 MiB 超。上限超過の表示になる（FR-016, E2E-322）
 //	large-1mb.md      約 1 MiB。編集モードを始めたときの描き直しの時間（E2E-381。large1mb.go）
 //	long-sections.md  節の長い文書。アウトラインの強調（FR-042, E2E-253。longsections.go）
+//	comments-400.md   約 1 MiB で、コメントが 400 個ある文書（FR-160〜FR-162, E2E-468。comments400.go）
 //	large-12mb.png    10 MiB 超 50 MiB 以下の、画像として読める PNG（FR-027, E2E-395。images.go）
 //	large-60mb.png    50 MiB 超。中身は画像でない（FR-027, E2E-395。images.go）
 //	huge-pixels.png   30000 x 30000 px の 1 色の PNG（FR-027, FR-111, E2E-395。images.go）
@@ -30,9 +31,9 @@
 // 完了しなくてもよい**。時間がかかったうえで表示されるか、エラー表示に
 // なるか、どちらでも合格である（E2E-323）。
 //
-// **-edit は、編集モードとファイルを書き換える手順と図の PNG 保存と `GitHub view` の間の操作の検証用の
+// **-edit は、編集モードとファイルを書き換える手順と図の PNG 保存と `GitHub view` の間の操作とコメントの検証用の
 // generated/edit/ だけを作り直す**（edit.go。G18 の E2E-381〜E2E-388、G20 の E2E-401〜E2E-405、G22 の
-// E2E-421〜E2E-425、G23 の E2E-432・E2E-433、G24 の E2E-441・E2E-442 と、E2E-221・E2E-236・E2E-262・E2E-324・
+// E2E-421〜E2E-425、G23 の E2E-432・E2E-433、G24 の E2E-441・E2E-442、G26 の E2E-461〜E2E-467 と、E2E-221・E2E-236・E2E-262・E2E-324・
 // E2E-352・E2E-354・E2E-362・E2E-391・E2E-394 ほか。E2E-206）。ケースがファイルを書き換えるため、ケースごとに
 // 作り直す。大きなファイルは作り直さない。
 package main
@@ -95,6 +96,7 @@ func run() error {
 		{"large-60mb.md", func(w *bufio.Writer) error { return writeLarge(w, overMaxSize, "60 MiB") }},
 		{"large-1mb.md", writeLarge1MB},
 		{"long-sections.md", writeLongSections},
+		{"comments-400.md", writeComments400},
 		{"large-12mb.png", writeLargePNG},
 		{"large-60mb.png", writeOverMaxPNG},
 		{"huge-pixels.png", writeHugePixelsPNG},
@@ -185,6 +187,7 @@ E2E-012 により、巨大ファイルはリポジトリに含めず検証のた
 | ` + "`large-60mb.md`" + ` | 50 MiB 超。上限超過の表示になる（FR-016, E2E-322） |
 | ` + "`large-1mb.md`" + ` | 約 1 MiB。編集モードを始めたときの描き直しの時間を見る（E2E-381） |
 | ` + "`long-sections.md`" + ` | 節の長い文書。一気にスクロールしたときのアウトラインの強調を見る（FR-042, E2E-253） |
+| ` + "`comments-400.md`" + ` | 約 1 MiB で、コメントが 400 個ある文書（FR-160〜FR-162, E2E-468） |
 | ` + "`large-12mb.png`" + ` | 10 MiB 超 50 MiB 以下の、画像として読める PNG。確認画面が出る（FR-027, E2E-395） |
 | ` + "`large-60mb.png`" + ` | 50 MiB 超。上限超過の表示になる。中身は画像でない（FR-027, E2E-395） |
 | ` + "`huge-pixels.png`" + ` | 30000 x 30000 px の 1 色の PNG。固まらず落ちないことを見る（FR-027, FR-111, E2E-395） |
@@ -193,7 +196,7 @@ E2E-012 により、巨大ファイルはリポジトリに含めず検証のた
 | ` + "`slow-plantuml.md`" + ` | 描き終えるまで十数秒かかる PlantUML（FR-080, E2E-271。検索の語は ` + "`zzqpending`" + `） |
 | ` + "`sort/`" + ` | ファイルツリーの並べ替え。名前・作成日時・更新日時の順が、逆順も含めてどれも違う（FR-038, E2E-249） |
 | ` + "`many/`" + ` | 5,000 件のディレクトリ。更新日時は名前の順に 1 秒ずつ新しい（FR-032, FR-038, E2E-249） |
-| ` + "`edit/`" + ` | 編集モードと、ファイルを書き換える手順と、図の PNG 保存と、` + "`GitHub view`" + ` の間の操作の検証用（G18・G20・G22〜G24 ほか。E2E-206）。` + "`go run ./scripts/gentestdata -edit`" + ` が中身だけを作り直す。**G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前に実行する** |
+| ` + "`edit/`" + ` | 編集モードと、ファイルを書き換える手順と、図の PNG 保存と、` + "`GitHub view`" + ` の間の操作と、コメントの検証用（G18・G20・G22〜G24・G26 ほか。E2E-206）。` + "`go run ./scripts/gentestdata -edit`" + ` が中身だけを作り直す。**G18・G20・G22・G26 の各ケースと、これを前提条件に書いたケースの前に実行する** |
 
 確認画面を挟んでも、リンクの見出しへ移ることを見るためのリンクです（FR-016, FR-050, E2E-322）。
 

@@ -54,7 +54,12 @@ type Locations struct {
 	PlantUMLs []FenceLocation // plantuml:<n>
 	WaveDroms []FenceLocation // wavedrom:<n>（4.131.0）
 	Texts     int             // 修飾できるブロックの数（text:<n>。位置は IMP-123 が求める）
-	Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124）
+	Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124, IMP-139）
+
+	// Comments は、文書の一番外側に単独で置かれた注釈（IMP-139。Blocks には含めない。4.169.0・4.170.0）。
+	//
+	// TODO(v1.2.0): 宣言だけのスタブ。Blocks からも、まだ除いていない（UT-218 のケース 19 と UT-233 が赤）。
+	Comments CommentBlocks
 }
 
 // taskListPattern は GFM のタスクリストの正規表現（goldmark v1.8.5 の

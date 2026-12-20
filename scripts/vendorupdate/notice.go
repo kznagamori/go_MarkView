@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -168,7 +169,9 @@ func collate(vendorDir, vizPath string, entries []entry) (updated []entry, err e
 	}
 
 	// ---- 1. 同梱の構成
-	recorded := bundledNames(entries, plantUMLName)
+	// **テーマの 1 件（Apache-2.0 の全文）は数えない**（4.172.0）。告知の対象は viz-global.js の中のものであり、数えると、
+	// 正しい組み合わせで毎回リリースが止まる（UT-818 のケース 27）。
+	recorded := slices.DeleteFunc(bundledNames(entries, plantUMLName), func(name string) bool { return name == themesEntry })
 	named := got.projects()
 
 	if !sameStrings(recorded, named) {

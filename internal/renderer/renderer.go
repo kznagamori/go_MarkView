@@ -43,6 +43,11 @@ type Result struct {
 	// NoDiagrams は、図のファイルで図が 1 つも無いことを示す（IMP-126, IMP-127。FR-025, FR-026）。
 	// 図のファイルの変換（RenderPlantUMLFile / RenderMermaidFile / RenderWaveDromFile）が立てる。`No diagrams found.` の文言はフロントエンドが出す（IMP-290）。
 	NoDiagrams bool
+
+	// Comments は、文書の一番外側に単独で置かれた注釈（IMP-139。FR-160。4.169.0・4.170.0）。Markdown だけ。
+	//
+	// TODO(v1.2.0): 宣言だけのスタブ（UT-233 が赤）。
+	Comments CommentBlocks
 }
 
 // Options は変換の指定（IMP-110。4.75.0 で位置引数から改めた）。

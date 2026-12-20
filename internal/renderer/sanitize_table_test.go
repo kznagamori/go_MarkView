@@ -52,10 +52,10 @@ func TestRender_Sanitize_TableAttrs(t *testing.T) {
 		{"51 table の valign", `<table valign="top"><tr><td>x</td></tr></table>`, "table", "valign", "", true},
 		{"51 p の valign", `<p valign="top">x</p>`, "p", "valign", "", true},
 
-		// ケース 54: 通すのは 4 桁までの整数と、その後ろの % だけ。tr と p には通さない。img は今までどおり数字だけ。
+		// ケース 54: 通すのは 4 桁までの整数と、その後ろの % だけ。tr と p には通さない。**img の 50% は、落ちることを
+		// 正しい動きとしていたのでここから外した**（4.172.0。BUG-100。img はケース 83・84）。
 		{"54 tr の width", `<table><tr width="50"><td>x</td></tr></table>`, "tr", "width", "", true},
 		{"54 p の height", `<p height="50">x</p>`, "p", "height", "", true},
-		{"54 img の 50%", `<img src="a.png" width="50%">`, "img", "width", "", true},
 
 		// ケース 55: GitHub の実物で見た目が変わらないか、GitHub が落とすもの（MD-072）。nowrap は 4.160.0 から通す（ケース 67。BUG-085）。
 		{"55 table の cellpadding", `<table cellpadding="8" cellspacing="0" border="1"><tr><td>x</td></tr></table>`, "table", "cellpadding", "", true},

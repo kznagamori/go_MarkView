@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -17,11 +18,14 @@ import (
 //	github    GitHub view に入れる・切るを繰り返したときの見せ方（UT-826, UT-816）
 //	headings  見出しの多い文書の速さ（UT-829）
 //	scale     表示スケール 175 % での Mermaid のラベルと、題のある図（UT-834。4.159.0）
+//	style     図の見た目の設定を替えながら描き直したときの色（UT-835。4.172.0）
+//	comments  控えた文字から求めたコメントの位置と、控えの作り方（UT-836。4.172.0）
 //
 // engine / github / headings は 4.133.0 の仕様で足した（4.135.0 で部に分けた）。**github を assets と同じページで
 // 見ない**——「描かない図のために資産を読んでいない」ことは、図を一度も描いていないページでしか確かめられない。
-// engine を limits と分けるのは、同梱していない 2 つのファイルの読み込みの失敗を見逃してよいのが、engine の
-// 2 つの例だけだからである（UT-827 のケース 9）。
+// engine を limits と分けるのは、同梱していない 3 つのファイルの読み込みの失敗を見逃してよいのが、engine の
+// 3 つの例（アイコン・絵文字・無い名前のテーマ）だけだからである（UT-827 のケース 9）。**style を assets と分ける**のは、Mono などを当てて描くと、既定の色の
+// 検査（UT-816）とぶつかるためである。
 //
 // main.go が 400 行の目安（IMP-011）を超えたため分けた。
 
@@ -33,6 +37,8 @@ const (
 	modeGitHub   = "github"
 	modeHeadings = "headings"
 	modeScale    = "scale"
+	modeStyle    = "style"
+	modeComments = "comments"
 )
 
 // pass は 1 部ぶんの検証。**文書ごとに問いが違うため、検査も分ける。**
@@ -79,6 +85,20 @@ func smokePasses(docPath, limitsPath, pngPath string) []pass {
 			verify: verifyScaleDoc,
 			check:  checkScale,
 		},
+		{
+			mode:   modeStyle,
+			doc:    fmt.Sprintf("決めた図 %d 個を、見た目の設定 %d 段で", len(styleDiagrams), len(styleStages())),
+			load:   func() ([]byte, string, error) { return styleDoc(), ".", nil },
+			verify: verifyStyleDoc,
+			check:  checkStyle,
+		},
+		{
+			mode:   modeComments,
+			doc:    fmt.Sprintf("決めた文書（%d 行）とコメント %d 個", commentsLastLine, len(commentProbes)),
+			load:   func() ([]byte, string, error) { return commentsSource(), "testdata", nil },
+			verify: verifyCommentsDoc,
+			check:  checkComments,
+		},
 	}
 }
 
@@ -123,6 +143,27 @@ func verifyAssetsDoc(rendered renderer.Result, path string) error {
 	return nil
 }
 
+// selectPasses は、only（カンマ区切りの部の名前。空ならすべて）で動かす部を選ぶ。**知らない名前はエラーにする**——黙って
+// 飛ばすと、何も描かずに「合格」になる（UT-819 のケース 29。4.173.0）。
+func selectPasses(all []pass, only string) ([]pass, error) {
+	if only == "" {
+		return all, nil
+	}
+
+	var out []pass
+
+	for _, name := range strings.Split(only, ",") {
+		i := slices.IndexFunc(all, func(p pass) bool { return p.mode == name })
+		if i < 0 {
+			return nil, fmt.Errorf("部 %q は無い（-only）", name)
+		}
+
+		out = append(out, all[i])
+	}
+
+	return out, nil
+}
+
 // verifyLimitsDoc は PlantUML の制限の検証用文書が要件を満たすかを見る。
 func verifyLimitsDoc(rendered renderer.Result, path string) error {
 	if !rendered.NeedsPlantUML {
@@ -134,8 +175,4 @@ func verifyLimitsDoc(rendered renderer.Result, path string) error {
 	}
 
 	return nil
-}
-
-func countImages(html string) int {
-	return strings.Count(html, "<img ")
 }

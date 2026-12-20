@@ -43,12 +43,15 @@ import {
 import { collectMarks } from "./_smoke_marks.js";
 
 // 4.133.0 の検査（WaveDrom・GitHub view・処理系の動き・画面の枠・速さ。UT-825〜UT-829）。
-import { collectEngine, collectOverflow, collectScale, collectSpeed } from "./_smoke_misc.js";
+import { collectEngine, collectOverflow, collectPicture, collectScale, collectSpeed, themesLoaded } from "./_smoke_misc.js";
 import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
 // Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
 import { watchMeasuring } from "./_smoke_measure.js";
-
+// 図の見た目の設定（UT-835。4.172.0）。
+import { collectStyle } from "./_smoke_style.js";
+// コメントの位置と控え（UT-836。4.172.0）。
+import { collectComments } from "./_smoke_comments.js";
 // **本番のモジュールは動的に読む。** 静的 import にすると、モジュールの連結に
 // 失敗したときにページごと死に、結果が POST されず「終わらない」形の失敗に
 // なる。ここで捕まえれば、何が読めなかったかを Go 側へ返せる。
@@ -101,8 +104,16 @@ try {
   visibleError = error && error.message ? error.message : String(error);
 }
 
-const started = performance.now();
+// **picturetheme.js も動的に読む**（4.172.0）。読めなければ、<picture> の検査だけを失敗 1 件にする（UT-811）。
+let applyPictureTheme = null;
+let pictureError = "";
+try {
+  ({ applyPictureTheme } = await import("./js/picturetheme.js"));
+} catch (error) {
+  pictureError = error && error.message ? error.message : String(error);
+}
 
+const started = performance.now();
 // 描画中に起きた異常（BR-054 の「JavaScript のエラーが発生しない」）。**貯めるのは early.js**——<head> の先頭で
 // 登録しないと、ここに来るまでに起きた読み込みの失敗を取りこぼす。
 const errors = window.smokeErrors;
@@ -166,6 +177,22 @@ async function main() {
     // 4.168.0（assets 部と limits 部）と 4.159.0（scale 部）の検査。
     measure: { drawn: 0, bbox: 0, probe: 0 },
     scale: { dpr: 0, diagrams: [] },
+    // 4.172.0（assets 部の <picture> と themes.js、style 部）。
+    picture: { imported: false, error: pictureError, stages: [] },
+    themesLoaded: false,
+    style: { imported: false, error: "", stages: [] },
+    comments: {
+      imported: false,
+      error: "",
+      lines: 0,
+      drawn: 0,
+      before: [],
+      after: [],
+      selections: [],
+      anchors: [],
+      canHighlight: false,
+      highlights: [],
+    },
   };
 
   try {
@@ -174,6 +201,8 @@ async function main() {
     else if (config.mode === "github") await collectGitHub({ lazy, refs, state, tablesort }, root, diagramBlocks(root), report);
     else if (config.mode === "headings") await collectSpeed(root, config.headings || [], report);
     else if (config.mode === "scale") await collectScale(lazy, root, report);
+    else if (config.mode === "style") await collectStyle(lazy, state, root, config.styleStages || [], report);
+    else if (config.mode === "comments") await collectComments(lazy, state, root, config.comments, report);
     else await drawDocument(root, config, report);
   } catch (error) {
     report.fatal = error && error.message ? error.message : String(error);
@@ -196,6 +225,14 @@ async function drawDocument(root, config, report) {
   const mathSources = [...root.querySelectorAll(".math-inline, .math-block")].map(
     (element) => element.textContent,
   );
+
+  // <picture> をアプリのテーマに合わせる（IMP-220 の手順 1d。画像の配線より前。4.172.0）。
+  if (typeof applyPictureTheme === "function") {
+    report.picture.imported = true;
+    applyPictureTheme(root, "light");
+  } else if (!pictureError) {
+    report.picture.error = "picturetheme.js に applyPictureTheme がない（IMP-226 が未実装）";
+  }
 
   // **画像の配線は描画より前に行う**（IMP-220 の手順 6 は 8 より前）。
   // 遅らせると、配線までに読み込みが終わった画像を取りこぼす経路が
@@ -281,5 +318,8 @@ async function drawDocument(root, config, report) {
 
     // 図と数式をすべて描き終えた後の、画面の枠（UT-828）。
     collectOverflow(report);
+
+    report.themesLoaded = themesLoaded();
+    if (report.picture.imported) await collectPicture(applyPictureTheme, root, report);
   }
 }

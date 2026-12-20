@@ -32,6 +32,8 @@
 | `outside/external.md` | ツリールート外への遷移先（FR-052, E2E-265） |
 | `broken/invalid-utf8.md` | 不正な UTF-8 を含む（FR-021, E2E-323） |
 | `plantuml-limits.md` | PlantUML の描けないものと、対照の描ける図 3 つ（E2E-240） |
+| `plantuml-theme.md` | PlantUML の組み込みのテーマ（`!theme`）と、読めないテーマ（E2E-455） |
+| `diagram-style.md` | 図の見た目の設定（G25。E2E-451〜E2E-454） |
 | `mermaid.md` | Mermaid 図と、`click` を定義したノード、題と長いラベルのある図（E2E-234） |
 | `wavedrom.md` | WaveDrom 図と、描けない原文（G23。E2E-431, E2E-433） |
 | `media.md` | 図と画像の原寸表示と拡大画面（G15。E2E-351〜E2E-354） |
@@ -40,11 +42,11 @@
 | `id-collision.md` | 文書の id と画面の id の衝突（E2E-327） |
 | `markers.md` | 生 HTML で偽装した図とコードブロックの目印（E2E-328） |
 | `lines.md` | 行番号（G21。E2E-411, E2E-412） |
-| `frontmatter/` | Front Matter の表と原文、別名を使った YAML、読めないときと区切りの規則（G21。E2E-413, E2E-414） |
+| `frontmatter/` | Front Matter の表と原文、別名を使った YAML、画像のある TOML、読めないときと区切りの規則（G21。E2E-413, E2E-414） |
 | `png.md` | 図の PNG 保存（G22。E2E-421〜E2E-425）。**ケースは `go run ./scripts/gentestdata -edit` が `generated/edit/work/` へ写したものを開く** |
 | `node_modules/` `vendor/` `.hidden/` | **ツリーに出てはいけない**ディレクトリ（FR-031, E2E-241） |
 | `notes.txt` | 開けないファイル。**ツリーに出てはいけない**（FR-031）。リンクでは既定のアプリケーションで開く（E2E-264） |
-| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存と、`GitHub view` の間の操作の検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22〜G24 ほか。E2E-206）。コミットしない |
+| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存と、`GitHub view` の間の操作と、コメントの検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22〜G24・G26 ほか。E2E-206）。400 個のコメントの `generated/comments-400.md` も作る（E2E-468）。コミットしない |
 
 `testdata/showcase.md`（BR-053）は**複製しません**。記法の網羅はあちらが担い、
 ここは「ファイルとディレクトリの関係」を確かめるためのものです。
@@ -59,7 +61,7 @@
 
 ```bash
 go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る
-go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前）
+go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22・G26 の各ケースと、これを前提条件に書いたケースの前）
 go run ./scripts/gentestdata -clean   # 消す
 ```
 
@@ -168,6 +170,44 @@ README でよく使う、生 HTML の `<img>` で書いた画像です。**相�
 （E2E-236。BUG-087。v1.2.0-rc.5 までは出なかった）。
 
 <img src="images/space name.png" alt="空白を含むパスの画像">
+
+### 大きさを書いた生 HTML の画像
+
+`width` を書いた画像です。GitHub と同じく、**1 つ目は本文の幅の半分、2 つ目はいつも 200 px、3 つ目は本文の幅の 3 割で中央**
+に出るはずです（E2E-236。BUG-100。v1.2.0-rc.6 までは、割合で書いたものが原寸で出た）。
+
+<img src="docs/img/medium.png" width="50%" alt="幅を 50% と書いた画像">
+
+<img src="docs/img/medium.png" width="200px" alt="幅を 200px と書いた画像">
+
+<p align="center">
+  <img src="docs/img/medium.png" width="30%" alt="幅を 30% と書いた、中央の画像">
+</p>
+
+### 明暗で出し分ける画像
+
+`<picture>` で、明るいときと暗いときの画像を書き分けたものです。**OS ではなく MarkView のテーマに従う**はずです（E2E-236。BUG-100）。
+
+1 つ目は、Light で `LIGHT`、Dark で `DARK` の文字の画像になります。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/theme-dark.png">
+  <img src="../images/theme-light.png" alt="明暗で替わる画像">
+</picture>
+
+2 つ目は、どちらも本文の幅より大きい画像です。原寸表示と拡大画面でも、いま選ばれている方が出ます。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/wide.svg">
+  <img src="docs/img/sample.png" alt="明暗で替わる大きな画像">
+</picture>
+
+3 つ目は、暗いときの画像のファイルがありません。Dark では壊れた画像の枠になり、Light に戻すと `LIGHT` の画像に戻ります。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/nosuch-dark.png">
+  <img src="../images/theme-light.png" alt="暗いときだけ読めない画像">
+</picture>
 
 ## リンク
 

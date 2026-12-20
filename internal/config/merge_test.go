@@ -27,6 +27,13 @@ func other() Config {
 		TreeSortKey:    "modified",
 		TreeSortDesc:   true,
 		GitHubView:     true, // FR-072（4.133.0）
+		// 4.169.0 の 6 項目（FR-073, FR-160。4.172.0）
+		MermaidTheme:    "github",
+		MermaidColor:    "midnight",
+		PlantUMLTheme:   "mono",
+		PlantUMLColor:   "emerald",
+		WaveDromTheme:   "mono",
+		CommentsVisible: true,
 	}
 }
 
@@ -112,9 +119,16 @@ func TestMerge_EachField(t *testing.T) {
 		{"ツリーの並び順の基準", func(c *Config) { c.TreeSortKey = "created" }},
 		{"ツリーの並び順の向き", func(c *Config) { c.TreeSortDesc = true }},
 		{"GitHub と同じ見た目", func(c *Config) { c.GitHubView = true }}, // 4.131.0 の項目（4.133.0）
+		// 4.169.0 の 6 項目（UT-507 のケース 4 の値。4.172.0）
+		{"Mermaid の見た目", func(c *Config) { c.MermaidTheme = "mono" }},
+		{"Mermaid の色", func(c *Config) { c.MermaidColor = "rose" }},
+		{"PlantUML の見た目", func(c *Config) { c.PlantUMLTheme = "classic" }},
+		{"PlantUML の色", func(c *Config) { c.PlantUMLColor = "amber" }},
+		{"WaveDrom の見た目", func(c *Config) { c.WaveDromTheme = "mono" }},
+		{"コメントペインを出すか", func(c *Config) { c.CommentsVisible = true }},
 	}
-	if len(tests) != 17 {
-		t.Fatalf("表は %d 行、UT-507 のケース 4 は 17 項目", len(tests))
+	if len(tests) != 23 {
+		t.Fatalf("表は %d 行、UT-507 のケース 4 は 23 項目", len(tests))
 	}
 
 	if n := reflect.TypeFor[Config]().NumField(); n != len(tests) {

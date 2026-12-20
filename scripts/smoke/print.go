@@ -132,6 +132,26 @@ func printV133(got report, mode string) {
 		for _, d := range got.Scale.Diagrams {
 			fmt.Printf("           svg=%d scale=%.2f title=%q labels=%d %s\n", d.SVG, d.Scale, d.Title, len(d.Labels), d.Error)
 		}
+
+	case modeStyle:
+		// 図の見た目の設定（UT-835）。段ごとに、描けた図と、地と比べた文字の数（4.173.0）
+		fmt.Printf("  style    imported=%t stages=%d %s\n", got.Style.Imported, len(got.Style.Stages), got.Style.Error)
+
+		for _, stage := range got.Style.Stages {
+			drawn, texts := 0, 0
+			for _, f := range stage.Figures {
+				drawn += f.SVG
+				texts += len(f.Texts)
+			}
+
+			fmt.Printf("           %-20s svg=%d/%d texts=%d\n", stage.Name, drawn, len(stage.Figures), texts)
+		}
+
+	case modeComments:
+		// コメントの位置（UT-836。4.173.0）
+		fmt.Printf("  comments imported=%t lines=%d drawn=%d rounds=%d+%d selections=%d anchors=%d highlights=%v %s\n",
+			got.Comments.Imported, got.Comments.Lines, got.Comments.Drawn, len(got.Comments.Before), len(got.Comments.After),
+			len(got.Comments.Selections), len(got.Comments.Anchors), got.Comments.Highlights, got.Comments.Error)
 	}
 }
 

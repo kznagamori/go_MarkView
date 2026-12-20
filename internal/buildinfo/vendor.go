@@ -19,6 +19,10 @@ type VendorEntry struct {
 	Source    string `json:"source"`
 	Fetched   string `json:"fetched"`
 	BundledIn string `json:"bundledIn,omitempty"` // 同梱元の資産名。最上位なら空
+
+	// RemovedThemes は、取り込むときにライセンスの理由で除いた PlantUML のテーマの名前（BR-042, BR-043。4.169.0）。
+	// PlantUML の行だけが持つ。画面には出さない。
+	RemovedThemes []string `json:"removedThemes,omitempty"`
 }
 
 // vendorJSON は埋め込まれた vendor.json の中身。

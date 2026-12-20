@@ -56,6 +56,8 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkPlantUML(drawn)...)
 	failures = append(failures, checkMath(rendered, got)...)
 	failures = append(failures, checkBrokenImages(countImages(rendered.HTML), got)...)
+	failures = append(failures, checkPicture(got.Picture)...) // 4.172.0（picture.go）
+	failures = append(failures, checkThemesUnread(got)...)    // 4.172.0（engine.go）
 	failures = append(failures, checkIDNamespace(got.IDs)...)
 	failures = append(failures, checkTableSort(got.Sort)...)
 

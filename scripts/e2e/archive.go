@@ -20,8 +20,8 @@ import (
 
 // BR-060 / NFR-021 の閾値。**超えても失敗させない**（E2E-107）。
 const (
-	maxExeSize     int64 = 32 << 20 // 32 MiB（NFR-021。PlantUML の同梱で 25 → 30、v1.2.0 の依存で 30 → 32 に引き上げた）
-	maxArchiveSize int64 = 12 << 20 // 12 MiB
+	maxExeSize     int64 = 36 << 20 // 36 MiB（NFR-021。25 → 30 → 32 と引き上げ、4.169.0 で Mermaid 13 とテーマの分を 36 に）
+	maxArchiveSize int64 = 15 << 20 // 15 MiB（4.169.0 で 12 から）
 )
 
 // target は BR-020 が定める 4 種の成果物。

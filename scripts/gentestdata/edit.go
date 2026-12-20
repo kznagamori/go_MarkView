@@ -1,14 +1,14 @@
 package main
 
-// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20・G22 と、G23・G24 の一部と、ファイルを
+// edit.go — `-edit`: generated/edit/ の中身を作り直す（E2E-012。G18・G20・G22・G26 と、G23・G24 の一部と、ファイルを
 // 書き換える手順やダイアログの初めの場所を見る手順を持つケース。E2E-206）。
 //
 // **ディレクトリそのものは消さず、中身だけを作り直す。** MarkView が generated/edit/ の中の文書を
 // 表示したまま -edit を実行する手順がある（E2E-381 の手順 10、E2E-386 の手順 6）。ディレクトリごと
 // 消すと、Windows では監視のハンドルが残って消せないか作り直せず、Linux では監視が切れる。
 //
-// **消す前に、ファイルの属性とディレクトリの権限を戻す。** readonly.md と png/readonly.png は読み取り専用で
-// 作り、E2E-386 の手順 9 は locked/ の書き込みの権限を落とす。戻さないと 2 回目の -edit が消せない。
+// **消す前に、ファイルの属性とディレクトリの権限を戻す。** readonly.md・comments-readonly.md と png/readonly.png は読み取り
+// 専用で作り、E2E-386 の手順 9 は locked/ の書き込みの権限を落とす。戻さないと 2 回目の -edit が消せない。
 //
 // **サブディレクトリ（work/・history/・bytes/・locked/・png/・gone/）も、-edit のたびに消して作り直す**（clearDir。
 // E2E-012。png/ は 4.119.0、gone/ は 4.133.0）。図の PNG 保存のケースが work/ と png/ に保存した PNG と、残った
@@ -80,6 +80,9 @@ func editFiles(dir string) ([]editFile, error) {
 
 	// E2E-262: 見出しの無い 1 行の文書を 4 つ（BUG-023。editbugs.go）
 	files = append(files, historyFiles()...)
+
+	// G26: コメント（E2E-461〜E2E-467。editcomments.go。4.172.0）
+	files = append(files, commentFiles()...)
 
 	// E2E-236 / E2E-394: 画像の差し替え（BUG-026）と、E2E-352 / E2E-354 / E2E-362 / G22: コミットされたファイルの
 	// 写し（editwork.go）

@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectmeasure.js stub-app.js stub-runtime.js
+//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectmeasure.js collectstyle.js collectcomments.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -181,6 +181,16 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		// Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
 		s.serveAsset(w, "collectmeasure.js")
 
+		return
+
+	case "/_smoke_comments.js":
+		// コメントの位置と控え（UT-836。4.172.0）。
+		s.serveAsset(w, "collectcomments.js")
+		return
+
+	case "/_smoke_style.js":
+		// 図の見た目の設定（UT-835。4.172.0）。
+		s.serveAsset(w, "collectstyle.js")
 		return
 
 	case "/_smoke_misc.js":

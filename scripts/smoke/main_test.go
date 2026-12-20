@@ -435,6 +435,9 @@ func TestCountImages(t *testing.T) {
 		{"3 枚", `<img src="a" alt=""><img src="b" alt=""><img src="c" alt="">`, 3},
 		{"属性のない img は数えない", `<p><img></p>`, 0},
 		{"文字列 img は数えない", `<p>img タグの話</p>`, 0},
+		// UT-811 のケース 9: <picture> の中は数えない（checkPicture が別に見る。4.172.0）
+		{"picture の中は数えない", `<img src="a"><picture><source srcset="b"><img src="c"></picture><p><img src="d"></p>`, 2},
+		{"picture だけ", `<picture><img src="c"></picture>`, 0},
 	}
 
 	for _, tt := range tests {

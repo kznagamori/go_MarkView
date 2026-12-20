@@ -344,7 +344,9 @@ export async function settleImages(root, deadlineMs = 5000) {
 // **エンジン差そのものはここでは見えない**（Chromium 系でしか走らない。
 // BR-054, NFR-061）。見ているのは「自前で描いているか」だけである。
 export function collectImages(root, report) {
-  report.images.imgs = [...root.querySelectorAll("img")].map((img) => ({
+  // **<picture> の中の img は別に返す**（collectmisc.js の collectPicture。UT-811 のケース 15〜20。4.172.0）
+  const images = [...root.querySelectorAll("img")].filter((img) => img.closest("picture") === null);
+  report.images.imgs = images.map((img) => ({
     alt: img.getAttribute("alt") || "",
     className: img.className,
     complete: img.complete,

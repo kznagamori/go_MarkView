@@ -7,7 +7,8 @@ import (
 )
 
 // engineOK は、いまの処理系（1.2026.10）で描いたときの結果を作る（UT-827 のケース 1）。並びは engineExamples と同じ:
-// 構文エラー 2 つ・@enduml の無いシーケンス図・salt・ditaa・アイコン・絵文字。
+// 構文エラー 2 つ・@enduml の無いシーケンス図・salt・ditaa・クラス図とそのすぐ後のシーケンス図・`!theme` の 3 つ・
+// アイコン・絵文字。
 //
 // **PlantUML の SVG は空白を U+00A0 で書く**ため、エラーの語もその形で作る。
 func engineOK() []engineResult {
@@ -19,6 +20,13 @@ func engineOK() []engineResult {
 		{SVG: 1, Text: "Alice Bob hello hi"},
 		{SVG: 1, Text: "Login  MyName Cancel OK"},
 		{Error: reason},
+		// クラス図と、そのすぐ後のシーケンス図（名前の箱が上と下にある。BUG-103。4.173.0）
+		{SVG: 1, Text: "CBoxCLid"},
+		{SVG: 1, Text: "AliceBobAliceBobm1m2m3m4m5m6m7m8"},
+		// `!theme` の 3 つ（4.172.0）: 書かない図・cerulean の図（色が違う）・同梱しないテーマの図
+		{SVG: 1, Text: "Alice Bob hello", Colors: []string{"#181818", "#E2E2F0"}},
+		{SVG: 1, Text: "Alice Bob hello", Colors: []string{"#2FA4E7", "#FFF"}},
+		{SVG: 1, Text: "Cannot load theme sunlust Syntax Error?", Colors: []string{"#33FF02"}},
 		{Error: reason},
 		{Error: reason},
 	}
@@ -32,6 +40,11 @@ func TestCheckPlantUMLEngine(t *testing.T) {
 		noEnd              // @enduml の無いシーケンス図
 		salt
 		ditaa
+		class
+		afterClass   // クラス図のすぐ後の、宣言の無いシーケンス図
+		themeNone    // !theme の無い図
+		themeUsed    // !theme cerulean
+		themeRemoved // !theme sunlust
 		icon
 		emoji
 	)
@@ -94,14 +107,14 @@ func TestCheckPlantUMLEngine(t *testing.T) {
 			want:   []string{"ditaa（plantuml-limits.md の 8 節）: 図にならず、理由も出ない"},
 		},
 		{
-			name:   "7 例が 1 つ足りない（6 つ）なら落ちる",
-			mutate: func(r []engineResult) []engineResult { return r[:6] },
-			want:   []string{"結果が 6 件（7 件を期待"},
+			name:   "7・13 例が 1 つ足りない（11 個）なら落ちる",
+			mutate: func(r []engineResult) []engineResult { return append(r[:themeUsed], r[themeRemoved:]...) },
+			want:   []string{"結果が 11 件（12 件を期待"},
 		},
 		{
 			name:   "7 一覧に無い例があれば落ちる",
 			mutate: func(r []engineResult) []engineResult { return append(r, figure) },
-			want:   []string{"結果が 8 件（7 件を期待"},
+			want:   []string{"結果が 13 件（12 件を期待"},
 		},
 		{
 			name:   "8 アイコンを使った図が普通の図になれば落ちる（描けるようになった）",
@@ -114,7 +127,35 @@ func TestCheckPlantUMLEngine(t *testing.T) {
 			want:   []string{"絵文字（<:smile:>）: 普通の図になった"},
 		},
 		{
-			name: "1 いまの処理系の動きなら合格する",
+			name: "1・10 いまの処理系の動きなら合格する",
+		},
+		{
+			name:   "11 !theme を書いた図と書かない図の色が同じなら落ちる（themes.js が効いていない）",
+			mutate: func(r []engineResult) []engineResult { r[themeUsed].Colors = r[themeNone].Colors; return r },
+			want:   []string{"!theme が効いていない"},
+		},
+		{
+			name:   "12 除いたテーマの図が普通の図になれば落ちる（除いていないか、黙って無視している）",
+			mutate: func(r []engineResult) []engineResult { r[themeRemoved] = figure; return r },
+			want:   []string{"!theme sunlust（ライセンスの理由で同梱しないテーマ）: 普通の図になった"},
+		},
+		{
+			name:   "10 !theme を書いた図が描けなければ落ちる",
+			mutate: func(r []engineResult) []engineResult { r[themeUsed] = reason; return r },
+			want:   []string{"!theme cerulean: 図にならず、理由が出た"},
+		},
+		{
+			name: "15 クラス図のすぐ後のシーケンス図が、クラス図になれば落ちる（BUG-103 そのもの）",
+			mutate: func(r []engineResult) []engineResult {
+				r[afterClass] = engineResult{SVG: 1, Text: "CAliceCBobm1m2m3m4m5m6m7m8"}
+				return r
+			},
+			want: []string{"クラス図のすぐ後の、宣言の無いシーケンス図: シーケンス図になっていない"},
+		},
+		{
+			name:   "15 クラス図が描けなければ落ちる（前の図が無いまま通らない）",
+			mutate: func(r []engineResult) []engineResult { r[class] = reason; return r },
+			want:   []string{"クラス図: 図にならず、理由が出た"},
 		},
 		{
 			name:   "1 ditaa がエラー図になっても合格する（図にならないことだけを見る）",
@@ -138,7 +179,7 @@ func TestCheckPlantUMLEngine(t *testing.T) {
 	})
 }
 
-// TestDropMissingFiles は、同梱していない 2 つの資産の読み込みの失敗だけを見逃すことを検証する（UT-827 のケース 9）。
+// TestDropMissingFiles は、処理系が自分で読みに行く資産の読み込みの失敗だけを見逃すことを検証する（UT-827 のケース 9）。
 func TestDropMissingFiles(t *testing.T) {
 	const page = "resource: SCRIPT http://127.0.0.1:50000/"
 
@@ -152,7 +193,16 @@ func TestDropMissingFiles(t *testing.T) {
 			errors: []string{page + "vendor/plantuml/openiconic.js", page + "vendor/plantuml/emoji.js"},
 		},
 		{
-			name:   "9 viz-global.js の失敗は残る（除くのは 2 つの名前だけ）",
+			name:   "9 処理系がページの直下から読みに行く themes.js の失敗は残らない（知らないテーマの名前。4.172.0）",
+			errors: []string{page + "themes.js"},
+		},
+		{
+			name:   "9 本番が読む themes.js の失敗は残る",
+			errors: []string{page + "themes.js", page + "vendor/plantuml/themes.js"},
+			want:   []string{page + "vendor/plantuml/themes.js"},
+		},
+		{
+			name:   "9 viz-global.js の失敗は残る（除くのは決めた名前だけ）",
 			errors: []string{page + "vendor/plantuml/emoji.js", page + "vendor/plantuml/viz-global.js"},
 			want:   []string{page + "vendor/plantuml/viz-global.js"},
 		},
@@ -176,6 +226,13 @@ func TestDropMissingFiles(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCheckThemesUnread は、`!theme` の無い文書でテーマの定義を読まないことの判定を検証する（UT-827 のケース 14。MD-085。
+// 4.172.0）。
+func TestCheckThemesUnread(t *testing.T) {
+	expectExactly(t, checkThemesUnread(report{}), nil)
+	expectExactly(t, checkThemesUnread(report{ThemesLoaded: true}), []string{"themes.js）を読み込んだ"})
 }
 
 // TestSectionFence は、検証用文書から例の原文を取り出す関数を検証する（UT-827）。**節を取り違えると、別の図を見て

@@ -58,6 +58,12 @@ type Document struct {
 	RefKey        string             // この描画の目印の鍵（IMP-120）。描画のたびに作り直す
 	TextRefs      bool               // 修飾の目印（text:<n>）を付けて描画したか（IMP-120。編集モードの間だけ真）
 	NoDiagrams    bool               // 図のファイルで、図が 1 つも無い（FR-025, FR-026。IMP-126, IMP-127）
+
+	// Comments は文書の中のコメント（FR-160。IMP-100, IMP-139。4.169.0）。ファイルに書かれた順。Markdown のほかと、
+	// 1 つも無い文書では空スライス（nil にしない。IMP-302）。
+	//
+	// TODO(v1.2.0): 宣言だけのスタブ。Load が ParseComments で埋める（UT-116 のケース 15・16 が赤）。
+	Comments []Comment
 }
 
 // Editable は編集モードを開始できる文書かを返す（IMP-100, FR-140 の表）。

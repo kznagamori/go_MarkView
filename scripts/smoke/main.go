@@ -3,6 +3,7 @@
 //
 //	go run ./scripts/smoke
 //	go run ./scripts/smoke -browser "C:\Program Files\Google\Chrome\Application\chrome.exe"
+//	go run ./scripts/smoke -only engine,style   # 決めた部だけ（passes.go の名前）
 //
 // **これは「表示が正しいか」の検査ではない。** BR-043 により、リリースのたびに
 // Mermaid / KaTeX が最新安定版へ自動更新される。そのとき破壊的変更が入っていて
@@ -31,6 +32,8 @@
 // PlantUML の処理系の動き（UT-827）・画面の枠からのはみ出し（UT-828）・見出しの多い文書の速さ（UT-829）を足した。
 // 4.158.0 で、Mermaid が描く間の測定を守る対策を、壊れた描画エンジンを模擬して確かめる検査（UT-833。BUG-082）を、
 // 4.159.0 で、表示スケール 175 % で描く部（UT-834。BUG-083）を足した。
+// 4.172.0 の仕様で、`<picture>` の選び直し（UT-811）と、図の見た目の設定の部（UT-835）と、コメントの位置の部（UT-836）を
+// 足した。
 //
 // 1 部ごとに 60 秒で打ち切る（BR-054）。無限ループやハングは「失敗」ではなく「終わらない」
 // という形で現れるため、待ち時間そのものを合否に含める。
@@ -168,6 +171,7 @@ func run() error {
 	frontendDir := flag.String("frontend", "frontend", "配信するフロントエンドのディレクトリ")
 	browserPath := flag.String("browser", "", "使用するブラウザ（未指定なら自動で探す）")
 	timeout := flag.Duration("timeout", 60*time.Second, "1 部あたりの打ち切り時間（BR-054）")
+	only := flag.String("only", "", "動かす部の名前（カンマ区切り。直している間に使う。CI とリリースの前は付けずにすべて動かす）")
 	flag.Parse()
 
 	printVersions(*frontendDir)
@@ -186,9 +190,14 @@ func run() error {
 		return err
 	}
 
+	passes, err := selectPasses(smokePasses(*docPath, *limitsPath, *pngPath), *only)
+	if err != nil {
+		return err
+	}
+
 	total := 0
 
-	for _, p := range smokePasses(*docPath, *limitsPath, *pngPath) {
+	for _, p := range passes {
 		// ファイルがサーバーに届かなかったときだけ、その部をやり直す（delivery.go。BUG-080）。
 		count, err := retryPass(func() passResult {
 			count, lost, err := runPass(p, *frontendDir, browser, refKey, *timeout)
@@ -228,6 +237,11 @@ type pageConfig struct {
 	// WaveLimits は見積もりに渡す WaveJSON の原文（UT-825）、Headings は本文の見出し（outline.js に渡す。UT-829）。
 	WaveLimits []string      `json:"waveLimits"`
 	Headings   []pageHeading `json:"headings"`
+
+	// StyleStages は図の見た目の設定の段（UT-835。4.172.0）。**期待する色は渡さない。**
+	StyleStages []styleStage `json:"styleStages"`
+	// Comments は決めたコメントと選択（UT-836。4.172.0）。**期待する行と控えは渡さない。**
+	Comments commentsConfig `json:"comments"`
 }
 
 // pageHeading は見出し 1 つ（HeadingDTO。IMP-302）。
@@ -277,6 +291,7 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 
 	config, err := json.Marshal(pageConfig{
 		Mode: p.mode, RefKey: refKey, SortCases: sortCaseInputs(), WaveLimits: waveLimitInputs(), Headings: pageHeadings(rendered),
+		StyleStages: styleStages(), Comments: commentsInput(),
 	})
 	if err != nil {
 		return 0, nil, fmt.Errorf("ページへ渡す値を組み立てられない: %w", err)

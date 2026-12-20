@@ -36,6 +36,13 @@ type report struct {
 
 	Measure measureReport `json:"measure"` // assets 部（collectmeasure.js。4.168.0）
 	Scale   scaleReport   `json:"scale"`   // scale 部（4.159.0）
+	Style   styleReport   `json:"style"`   // style 部（4.172.0）
+
+	Comments commentsReport `json:"comments"` // comments 部（4.172.0）
+
+	Picture pictureReport `json:"picture"` // assets 部（picture.go。4.172.0）
+	// ThemesLoaded は、ページが PlantUML のテーマの定義（themes.js）を読み込んだか（assets 部。UT-827 のケース 14。4.172.0）。
+	ThemesLoaded bool `json:"themesLoaded"`
 }
 
 // imageReport は読み込みに失敗した画像の扱い（IMP-226, DSP-123）。

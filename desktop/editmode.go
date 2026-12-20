@@ -187,7 +187,7 @@ func (a *App) editSource(op document.Op, get func(*document.Document, []byte) (s
 
 	// 1, 2. 指示を作った描画がいまの描画か（IMP-109 の Check）。
 	current, showing := a.shownDocument()
-	if a.edit.Check(current, showing, op) != nil {
+	if a.edit.Check(current, showing, false, op) != nil {
 		return "", nil, true
 	}
 
@@ -224,8 +224,9 @@ func (a *App) writeEdit(op document.Op) EditResultDTO {
 	// 1, 2. **省かない。** フロントエンドは見た目を先に変えてから呼ぶ（IMP-261）ため、呼び出しは
 	// 描画より遅れて届きうる。その間にドロップなどで文書が切り替わっていると、current は既に
 	// 別の文書を指している——鍵の照合がそれを止める（FR-143）。Stale は通知しない。
+	// TODO(v1.2.0): 3 つ目（コメントペインを出す設定か）は、コメントの実装で cfg.CommentsVisible を渡す（IMP-195）。
 	current, showing := a.shownDocument()
-	if a.edit.Check(current, showing, op) != nil {
+	if a.edit.Check(current, showing, false, op) != nil {
 		return EditResultDTO{Stale: true}
 	}
 
@@ -238,10 +239,10 @@ func (a *App) writeEdit(op document.Op) EditResultDTO {
 	// 4, 5. 把握している内容と一致するかを確かめ、書き換えを作る（IMP-109 の Plan）。
 	// 構文解析は mu の外で行う（ioMu の内側ではある）。
 	// 種類は表示中の文書のもの（コードブロックと図の書き換えが Markdown と図のファイルで分かれる）。
-	var patch document.Patch
+	var entry document.Entry
 	changed, widened := false, false
 	if err == nil {
-		patch, changed, widened, err = a.edit.Plan(a.renderer, raw, current.Kind, op)
+		entry, changed, widened, err = a.edit.Plan(a.renderer, raw, current.Kind, op)
 	}
 	switch {
 	case errors.Is(err, document.ErrChanged):
@@ -260,7 +261,7 @@ func (a *App) writeEdit(op document.Op) EditResultDTO {
 
 	// 6. 新しい内容を作り、**3 で解決した実体のパスへ**書く。Replace の中で改めて解決すると、
 	// その間にリンク先が変わった場合に、読んだファイルと書くファイルが食い違う。
-	after, err := patch.Apply(raw)
+	after, err := entry.Change.Apply(raw)
 	if errors.Is(err, document.ErrChanged) {
 		return EditResultDTO{Error: a.resolveConflict(current)}
 	}
@@ -273,7 +274,7 @@ func (a *App) writeEdit(op document.Op) EditResultDTO {
 	}
 
 	// 7. 履歴を確定する。手書きの取り消し線を全体で外したら、成功のうえで知らせる（FR-146。警告）。
-	a.edit.Commit(op, patch, after)
+	a.edit.Commit(op, entry, after)
 	res := EditResultDTO{Changed: true}
 	if widened {
 		res.Notice = errKindFormatWidened
