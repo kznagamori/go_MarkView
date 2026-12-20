@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -31,6 +32,10 @@ type pairing struct {
 	// 表す（GitHub は TOML と、別名を使った YAML を表にしない。MD-073）。両側に表があって 1 つのセルだけが
 	// 多いときと見分けるために、並びの全体を持つ pair が決める。
 	frontMatterOnly bool
+
+	// brokenImageOnly は、両側とも、段落の中にあるのが読めない画像だけで、**段落の高さがその画像の高さで決まっている**ことを
+	// 表す（BUG-114）。段落と中の画像は別の要素として並ぶため、並びの全体を持つ pair が決める。
+	brokenImageOnly bool
 }
 
 // errNoElements は、比べる要素が無いことを表す番兵エラー（IMP-021）。
@@ -64,12 +69,40 @@ func pair(github, markview []element) ([]pairing, error) {
 	}
 
 	hasFrontMatter := slices.ContainsFunc(gh, func(e *element) bool { return e.in(inFrontMatter) })
+	ghBroken, mvBroken := brokenParagraphs(gh), brokenParagraphs(mv)
 	pairs := align(gh, mv)
 	for i := range pairs {
 		p := &pairs[i]
 		p.frontMatterOnly = p.kind == onlyMarkView && p.markview.in(inFrontMatter) && !hasFrontMatter
+		p.brokenImageOnly = ghBroken[p.github] && mvBroken[p.markview]
 	}
 	return pairs, nil
+}
+
+// brokenParagraphs は、中にあるのが読めない画像だけで、上端から下端までがその画像である段落を返す（brokenImageOnly）。
+//
+// 要素は本文の順に並ぶので、段落の中の要素は段落のすぐ後ろに続く（左上が段落の中にあるもの）。文字・読めている画像・
+// 余白のどれかが高さに加わっていれば入れない——**その違いは、読めない画像の見せ方では説明できない。**
+func brokenParagraphs(elements []*element) map[*element]bool {
+	found := map[*element]bool{}
+	for i, p := range elements {
+		if p.Tag != "p" || p.Text != "" {
+			continue
+		}
+		images := elements[i+1:]
+		if end := slices.IndexFunc(images, func(e *element) bool { return !p.Box.holds(e.Box) }); end >= 0 {
+			images = images[:end]
+		}
+		if len(images) == 0 || slices.ContainsFunc(images, func(e *element) bool { return !e.is(partBrokenImage) }) {
+			continue
+		}
+		top, bottom := images[0].Box.Y, images[0].Box.bottom()
+		for _, e := range images[1:] {
+			top, bottom = min(top, e.Box.Y), max(bottom, e.Box.bottom())
+		}
+		found[p] = math.Abs(top-p.Box.Y) <= sizeTolerance && math.Abs(bottom-p.Box.bottom()) <= sizeTolerance
+	}
+	return found
 }
 
 // compared は、比べないもの（決めた部品と、図と数式の中身）を除く。

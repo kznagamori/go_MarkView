@@ -19,27 +19,68 @@ async function until(fn, ms) {
 }
 
 const gh = OPTIONS.github;
-const root = document.querySelector(gh ? "article.markdown-body" : "#markdown");
-if (!root) return JSON.stringify({ error: "本文が見つからない（" + location.href + "）" });
+const PICK = gh ? "article.markdown-body" : "#markdown";
 
-// --- 描き終わるのを待つ ---
-if (gh) {
-  await until(() => [...root.querySelectorAll("math-renderer")].every((m) => m.querySelector("math")), 20000);
-} else {
-  await until(() => document.getElementById("app").dataset.view === "github" && root.classList.contains("is-markdown"), 20000);
-  if (OPTIONS.width) {
-    // 本文の文字の並ぶ幅を GitHub に合わせる（このページの中だけ。GitHub のページは本文の幅が 1012px より狭い）
-    const st = getComputedStyle(root);
-    const style = document.createElement("style");
-    style.textContent = `#viewer { --content-max-width: ${OPTIONS.width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight)}px !important; }`;
-    document.head.appendChild(style);
-  }
-  await until(() =>
-    [...root.querySelectorAll(".code-block[data-mermaid]")].every((b) => b.querySelector(".mermaid-rendered svg, .mermaid-error")) &&
-    [...root.querySelectorAll(".math-inline, .math-block")].every((m) => m.querySelector(".katex")), 30000);
+// --- 本文が落ち着き、描き終わるのを待つ ---
+//
+// **GitHub は、ページを読み込んだ少し後に、本文の要素を作り直すことがある**（BUG-114。2026-12-20 に 9 回開いて 5 回、
+// 0.2〜0.4 秒後）。初めに見つけた要素を持ったまま集めると、その要素はもうページに無く、1 件も集まらない。同じ要素が STEADY
+// ミリ秒続いてから使い、描き終わりを待つ間に作り直されたら、新しい要素で待ち直す。MarkView の本文の要素は作り直されない。
+const STEADY = gh ? 1500 : 0;
+
+// steady は、同じ要素が STEADY ミリ秒続いた本文を返す。20 秒待っても見つからないか、作り直され続けるなら null。
+async function steady() {
+  let el = null;
+  let since = 0;
+  const ok = await until(() => {
+    const now = document.querySelector(PICK);
+    if (now !== el) {
+      el = now;
+      since = performance.now();
+    }
+    return el !== null && performance.now() - since >= STEADY;
+  }, 20000);
+  return ok ? el : null;
 }
-await until(() => [...root.querySelectorAll("img")].every((img) => img.complete), 20000);
-await sleep(800);
+
+// drawn は、本文の図・数式・画像が描き終わるのを待つ。待つ間に本文が作り直されたら、そこで終わる（ready が待ち直す）。
+async function drawn(el) {
+  const wait = (fn, ms) => until(() => !el.isConnected || fn(), ms);
+  if (gh) {
+    await wait(() => [...el.querySelectorAll("math-renderer")].every((m) => m.querySelector("math")), 20000);
+  } else {
+    await wait(() => document.getElementById("app").dataset.view === "github" && el.classList.contains("is-markdown"), 20000);
+    if (OPTIONS.width) {
+      // 本文の文字の並ぶ幅を GitHub に合わせる（このページの中だけ。GitHub のページは本文の幅が 1012px より狭い）
+      const st = getComputedStyle(el);
+      const style = document.createElement("style");
+      style.textContent = `#viewer { --content-max-width: ${OPTIONS.width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight)}px !important; }`;
+      document.head.appendChild(style);
+    }
+    await wait(() =>
+      [...el.querySelectorAll(".code-block[data-mermaid]")].every((b) => b.querySelector(".mermaid-rendered svg, .mermaid-error")) &&
+      [...el.querySelectorAll(".math-inline, .math-block")].every((m) => m.querySelector(".katex")), 30000);
+  }
+  await wait(() => [...el.querySelectorAll("img")].every((img) => img.complete), 20000);
+  await sleep(800);
+}
+
+// ready は、落ち着いて描き終わった本文を返す。null なら集めない——**違い 0 件として終わらせない**（UT-831 の pair のケース 5）。
+async function ready() {
+  for (let tries = 0; tries < 5; tries++) {
+    const el = await steady();
+    if (!el) return null;
+    await drawn(el);
+    if (document.querySelector(PICK) === el) return el;
+  }
+  return null;
+}
+
+const root = await ready();
+if (!root) {
+  const why = document.querySelector(PICK) ? "本文が作り直され続け、落ち着かない" : "本文が見つからない";
+  return JSON.stringify({ error: why + "（" + location.href + "）" });
+}
 
 // --- 集める ---
 const PROPS = [

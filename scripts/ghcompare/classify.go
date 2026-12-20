@@ -91,6 +91,8 @@ var notCompared = []omission{
 	// 見本に入れていない書き方（Markdown API で見当を付けただけ。4.163.0。BUG-093）
 	{row: "裸の URL が飲み込む範囲の中の Markdown の記号"},
 	{row: "xmpp: の付いたアドレス"},
+	// 見本に入れていない書き方（<img> のものを公開ファイルで確かめた。4.183.0）。入れると、直さない違いが毎回出る
+	{row: "リストの項目や引用のすぐ次の行に、タグだけを書いたもの"},
 }
 
 // classify は、違いが受け入れたものなら MD-003 の 2 つ目の表の行の名前を返す。**空なら「確かめるもの」。**
@@ -123,8 +125,13 @@ func isWordColor(d difference, container string) bool {
 // **GitHub の側で読めている画像は受け入れない**——MarkView だけが読めていないなら、MarkView の不具合である
 // （BUG-033 の形）。MarkView の側にだけ枠があるときは受け入れる（UT-831 の classify のケース 7）。GitHub の
 // 画像と対応しなければ、その画像は「GitHub の側にだけあるもの」として別に出る。
+//
+// **段落の高さの違いも、その全部が中の読めない画像の高さで説明できるときだけ受け入れる**（brokenImageOnly。BUG-114）。
+// MarkView の枠は GitHub の印と代替テキストより高く、画像だけの段落も同じだけ高くなる。段落のほかの値（幅・行の高さ・余白）と、
+// 文字と一緒に並ぶ画像の段落は受け入れない——「読めない画像の段落だから」で広く受け入れると、行の高さや余白の拾い漏らしが隠れる。
 func isBrokenImage(d difference) bool {
-	return d.bothAre(partBrokenImage) || d.kind == onlyMarkView && d.markview.is(partBrokenImage)
+	return d.bothAre(partBrokenImage) || d.kind == onlyMarkView && d.markview.is(partBrokenImage) ||
+		d.kind == sizeDiffers && d.prop == "height" && d.brokenImageOnly
 }
 
 // Front Matter の値の書き方のうち、違いを受け入れるもの（MD-073 の「値の書き方」の表）。左が MarkView

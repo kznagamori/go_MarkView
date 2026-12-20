@@ -54,6 +54,13 @@ type box struct {
 	Height float64 `json:"height"`
 }
 
+func (b box) bottom() float64 { return b.Y + b.Height }
+
+// holds は、inner の左上が b の中にあるかを返す。
+func (b box) holds(inner box) bool {
+	return inner.X >= b.X && inner.X < b.X+b.Width && inner.Y >= b.Y && inner.Y < b.bottom()
+}
+
 const (
 	wordTag = "#word" // コードブロックと PlantUML の原文の中の単語
 	textTag = "#text" // 要素に包まれていない文字
