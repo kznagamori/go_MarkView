@@ -46,9 +46,10 @@ const LIGHT_TO_DARK = {
   "#a0a0a0": "#545d68", "#909090": "#636e7b", "#808080": "#768390",
 };
 
-// スキンの <style> の規則（セレクタと宣言）と、規則の中の色の宣言
+// スキンの <style> の規則（セレクタと宣言）と、規則の中の色の宣言。**色は rgb( … ) の形でも書かれている**（narrowerer の 1 か所。
+// 9 のマスが続くときに使われ、# の形だけを見ると Dark で薄い桃色が残った。4.177.0）
 const RULE = /([^{}]+)\{([^}]*)\}/g;
-const COLOR = /\b(fill|stroke|color)\s*:\s*(#[0-9a-f]+)/gi;
+const COLOR = /\b(fill|stroke|color)\s*:\s*(#[0-9a-f]+|rgb\([^)]*\))/gi;
 // マスと線の規則（.s1 など）。**dark のこの規則は足さない**（番号がずれている）
 const MARK_RULE = /^\.s\d+$/;
 
@@ -290,8 +291,15 @@ function styleIndex(skin) {
 
 // swapColor は色の宣言 1 つを Dark の色にする。表に無い色は変えない（DSP-274）。
 function swapColor(declaration, name, color) {
-  const dark = LIGHT_TO_DARK[color.toLowerCase()];
+  const dark = LIGHT_TO_DARK[hexColor(color)];
   return dark ? `${name}:${dark}` : declaration;
+}
+
+// hexColor は rgb( … ) の形の色を #rrggbb にする。# の形は小文字にするだけ。
+function hexColor(color) {
+  const parts = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(color);
+  if (!parts) return color.toLowerCase();
+  return "#" + parts.slice(1).map((part) => Number(part).toString(16).padStart(2, "0")).join("");
 }
 
 // recolor はできた図の木の、地・下敷き・矢印の色を直す（DSP-274, IMP-234）。木をそのまま書き換える。
