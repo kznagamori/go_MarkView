@@ -151,7 +151,7 @@ export async function followLink(href) {
   handleLink(await api.followLink(href));
 }
 
-// handleResult は OpenResultDTO を描画へ落とす（IMP-308）。
+// handleResult は OpenResultDTO を描画へ落とす（IMP-308）。**リンクの応答（document / error の形が同じ）もここを通る。**
 //
 // document も error も null のときは何も起きなかったことを意味する。
 // 表示を変えない（履歴の端、ダイアログの取り消し、確認待ちでない Open anyway など）。
@@ -176,15 +176,17 @@ function handleResult(result) {
 }
 
 // handleLink は LinkResultDTO を種類ごとに振り分ける（IMP-305）。
+//
+// **画面を差し替える応答（document と error）は handleResult に渡し、ここに同じ処理を書かない**（IMP-250。BUG-112）。
+// v1.2.0-rc.6 まではここにも書いており、error だけが、待つ間に開いた編集欄のために控えること（IMP-264）を忘れていた。
+//
+// **状態画面にするのは、状態画面の種別（リンク先が大きい・変換に失敗した）だけ**（IMP-223, IMP-315）。OS への委譲に失敗した
+// open-failed（許可されていないスキーム・既定のアプリケーションが無い）は、ほかの種別と同じくステータスに出して本文を残す
+// （FR-053。BUG-013）。分けるのは showError が持つ。
 function handleLink(result) {
   if (!result) return;
 
   switch (result.kind) {
-    case "document":
-      if (holdIfEditing({ type: "doc", doc: result.document })) return;
-      showDocument(result.document);
-      return;
-
     case "anchor":
       scrollToAnchor(result.anchor);
       return;
@@ -194,11 +196,7 @@ function handleLink(result) {
       return;
 
     default:
-      // **状態画面にするのは、状態画面の種別（リンク先の Markdown が大きい・変換に失敗した）だけ**
-      // （IMP-223, IMP-315）。OS への委譲に失敗した open-failed（許可されていないスキーム・既定の
-      // アプリケーションが無い）は、ほかの種別と同じくステータスに出して本文を残す（FR-053）。
-      // v1.0.0 は Go 側が委譲の失敗を render-error に写しており、状態画面が出て本文が消えた（BUG-013）。
-      showError(result.error);
+      handleResult(result);
   }
 }
 
