@@ -8,6 +8,7 @@ package renderer
 
 import (
 	"bytes"
+	"slices"
 
 	emoji "github.com/yuin/goldmark-emoji"
 	yaml "go.yaml.in/yaml/v3"
@@ -18,6 +19,8 @@ import (
 	gmrenderer "github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/util"
+	nethtml "golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // yamlHasAlias は、読める YAML の木に別名のノード（`*name`。`<<: *name` を含む）があるかを返す。読めなければ偽。
@@ -75,6 +78,9 @@ func newBodyMarkdown() goldmark.Markdown {
 // **裸の URL は、はじめから GitHub の範囲で 1 つのリンクにし、目印を付けない**（IMP-138。4.171.0。BUG-099）。この部分は
 // `GitHub view` でしか見せないので、既定の表示の範囲に分けておく必要が無い。生 HTML の中の URL もここで済ませる——器ごと通る
 // Render の linkHTMLText は既定の表示の範囲で見るが、済んだものは a の中か、リンクにならない文字なので変わらない。
+//
+// **開きと閉じを、この部分の中でそろえてから返す**（closeTags。IMP-125。4.175.0。BUG-111）。書き手の生 HTML をそのまま含む
+// ので、そろわないまま本文の前に置くと、閉じていない注釈が本文を丸ごと飲み込み、閉じていない div が本文を隠れた器の中に入れる。
 func renderFrontMatterBody(md goldmark.Markdown, fm *frontMatter) []byte {
 	if md == nil || fm == nil || fm.Format != "toml" {
 		return nil
@@ -82,10 +88,29 @@ func renderFrontMatterBody(md goldmark.Markdown, fm *frontMatter) []byte {
 	pc := parser.NewContext()
 	pc.Set(githubLinksKey, true)
 	var b bytes.Buffer
-	b.WriteString(`<div class="front-matter-body">`)
 	if err := md.Convert(fm.Text, &b, parser.WithContext(pc)); err != nil {
 		return nil
 	}
-	b.WriteString("</div>")
-	return linkHTML(b.Bytes(), "", true)
+	closed, err := closeTags(b.Bytes())
+	if err != nil {
+		return nil
+	}
+	return linkHTML(slices.Concat([]byte(`<div class="front-matter-body">`), closed, []byte("</div>")), "", true)
+}
+
+// closeTags は HTML の断片を木に組み直して書き出す。開きと閉じがそろい、余った閉じのタグと閉じていない注釈が外へ効かない。
+// 画面での見え方は変わらない（ブラウザも同じ決まりで木に組む）。サニタイズの前に使う——無害化はしない。
+func closeTags(fragment []byte) ([]byte, error) {
+	context := &nethtml.Node{Type: nethtml.ElementNode, Data: "div", DataAtom: atom.Div}
+	nodes, err := nethtml.ParseFragment(bytes.NewReader(fragment), context)
+	if err != nil {
+		return nil, err // 入れ子が深すぎるなど。呼び出し側は、この部分だけを出さない
+	}
+	var out bytes.Buffer
+	for _, n := range nodes {
+		if err := nethtml.Render(&out, n); err != nil {
+			return nil, err
+		}
+	}
+	return out.Bytes(), nil
 }
