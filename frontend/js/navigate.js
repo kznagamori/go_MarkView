@@ -10,7 +10,7 @@
 import { holdIfEditing, refuseIfEditing } from "./blockedit.js";
 import * as api from "./api.js";
 import { leaveDocument } from "./docswitch.js";
-import { loadTreeRoot, revealCurrent } from "./filetree.js";
+import { loadTreeRoot, markSelected, revealCurrent } from "./filetree.js";
 import { observeHeadings, renderOutline } from "./outline.js";
 import { showStateScreen } from "./overlay.js";
 import { state } from "./state.js";
@@ -35,9 +35,14 @@ export function isStateScreenError(error) {
 //
 // **描画とツリーの追随を 1 か所にまとめる。** 経路ごとに呼び分けると、
 // どれか 1 つで追随を書き忘れたときに気付けない。
+//
+// **経路を開くのは、表示する文書が替わったときだけとする**（FR-014, FR-032, IMP-211。BUG-101）。同じ文書の再描画（更新の
+// 検知・編集モードの書き込み）で開くと、利用者が閉じたフォルダが、保存のたびに開き直してスクロールする。F5 では、ツリーを
+// 読み直す側（loadTreeRoot）が開く。
 export function showDocument(doc) {
   renderDocument(doc);
-  revealCurrent();
+  if (doc.sameDocument) markSelected();
+  else revealCurrent();
 }
 
 // showError は ErrorDTO を表示先へ振り分ける（IMP-315）。

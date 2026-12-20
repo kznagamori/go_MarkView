@@ -324,8 +324,9 @@ function shownTarget() {
   return state.doc ?? state.target;
 }
 
-// markSelected は表示中の文書（状態画面の間はその対象）のノードだけを選択状態にする（DSP-330）。
-function markSelected() {
+// markSelected は表示中の文書（状態画面の間はその対象）のノードだけを選択状態にする（DSP-330）。同じ文書の再描画では、
+// これだけを呼ぶ（navigate.js の showDocument。BUG-101）。
+export function markSelected() {
   const shown = shownTarget();
   const current = shown && !shown.outsideTree ? shown.path : "";
 
