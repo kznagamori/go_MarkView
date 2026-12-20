@@ -10,7 +10,7 @@
 
 import { holdHeight, isCurrentDrawing, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
 import { onDiagramSettled } from "./media.js";
-import { PLANTUML_MAX_SVG_SIZE, ensurePlantUML, inTurn, paintPlantUML, primePlantUML } from "./pumlengine.js";
+import { PLANTUML_MAX_SVG_SIZE, ensurePlantUML, ensureThemes, inTurn, paintPlantUML, primePlantUML } from "./pumlengine.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { state } from "./state.js";
@@ -60,6 +60,15 @@ export async function drawPlantUML(root, gen = startDrawing()) {
   for (const pre of targets) {
     // **世代が変われば残りを描かない**（IMP-230）。
     if (!isCurrentDrawing(gen)) return;
+
+    // **テーマの定義を読めなければ、その図だけを描かずに理由を出す**（IMP-236。BUG-104）。!theme の無い図は描く
+    const block = pre.closest(".code-block");
+    if (!(await ensureThemes(sourceLines(block)))) {
+      if (!isCurrentDrawing(gen)) return;
+      showPlantUMLError(block, S.pumlFailed);
+      settleDiagram(block);
+      continue;
+    }
     await inTurn(() => drawOnePlantUML(pre, gen));
   }
 }
@@ -129,7 +138,7 @@ async function drawOnePlantUML(pre, gen) {
   holder.dataset.drawnTheme = state.theme; // 描いたテーマ（GitHub view を切ったときに比べる。IMP-269）
   pre.after(holder);
 
-  const outcome = await paintPlantUML(holder, (ownSource(block) ?? "").split("\n"), state.theme === "dark");
+  const outcome = await paintPlantUML(holder, sourceLines(block), state.theme === "dark");
 
   // **待っている間に世代が変わっていれば、結果を DOM へ反映しない**（IMP-230）。描き直し（テーマの切り替え）や
   // 文書の切り替えが始まっている。描かせていた器だけを外し、原文は新しい描画に任せる（redrawPlantUML も外す）。
@@ -195,6 +204,11 @@ function markRejected(root) {
 // sourceElement は原文（ownSource）から元のソース表示を作り直す（IMP-119, IMP-269）。行の包みは drawing.js の sourcePre。
 export function sourceElement(block) {
   return sourcePre("plantuml-source", ownSource(block) ?? "");
+}
+
+// sourceLines は、処理系へ渡す原文の行の並びを返す（ownSource の原文。IMP-233）。
+function sourceLines(block) {
+  return (ownSource(block) ?? "").split("\n");
 }
 
 // ownPlantUMLBlocks は、鍵の合う PlantUML のブロックのうち描くものを文書の順に返す（IMP-233）。

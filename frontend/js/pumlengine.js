@@ -2,7 +2,7 @@
 //
 // 図のブロックの扱い（どれを描くか・原文との入れ替え・理由・知らせ）は puml.js にある。puml.js が 400 行の目安（IMP-011）を
 // 超えるため、処理系に関わる所だけを分けた。**このモジュールは図のブロックも目印も見ない。** 自前のモジュールのうち
-// drawing.js と state.js だけを import する。
+// drawing.js・pumlstyle.js・state.js だけを import する（IMP-200）。
 //
 // 処理系の癖（IMP-233 の表）:
 //
@@ -11,13 +11,18 @@
 //   3. viz-global.js を先に読む          -> 逆にすると Graphviz が見つからない
 //   4. Graphviz 不在で描くと処理系が止まる -> 読めなければ一切描かない
 //   5. 前に描けた図の種類を覚えていて、次の図を先にその種類として読む -> 捨てる図を挟む
+//   6. テーマの定義を本体に持たず、無いと !theme を黙って無視する -> themes.js を読んでから描く
 
 import { loadScript, nextDiagramId } from "./drawing.js";
+import { usesTheme } from "./pumlstyle.js";
 import { state } from "./state.js";
 
 // **viz-global.js を先に、plantuml.js を後に**（IMP-230, IMP-233）。
 const PLANTUML_VIZ = "vendor/plantuml/viz-global.js";
 const PLANTUML_JS = "vendor/plantuml/plantuml.js";
+
+// 組み込みのテーマの定義（MD-083, IMP-236。BUG-104）。**!theme のある図を描くときだけ読む**（MD-085）。本体の後に読んでも効く。
+const PLANTUML_THEMES = "vendor/plantuml/themes.js";
 
 // 1 枚あたりの打ち切り。Graphviz を要する図は 1 枚 400〜700 ms かかりうる
 // （NFR-011）。**待たないという選択肢は無い**——render() が完了を教えないため、
@@ -95,6 +100,23 @@ export async function ensurePlantUML() {
   return true;
 }
 
+// ensureThemes は、原文に !theme があれば、テーマの定義を読む（IMP-236）。描いてよければ true を返す——!theme の無い図と、
+// 読み終えているときは、すぐに戻る（drawing.js の loadScript）。
+//
+// **読めなければ false を返し、呼び出し側はその図を描かない。** 描くと、処理系は !theme を黙って無視し、既定の見た目の図を
+// 返す——正しく描けた図と見分けが付かない（BUG-104 の形）。
+//
+// **順番待ち（inTurn）の外で呼ぶ。** 中で待つと、読む間、切り替えた先の文書の図まで止める。
+export async function ensureThemes(lines) {
+  if (!usesTheme(lines)) return true;
+  try {
+    await loadScript(PLANTUML_THEMES);
+  } catch {
+    return false;
+  }
+  return typeof window.PLANTUML_THEMES === "object";
+}
+
 // PRIMER は捨てる図の原文（IMP-233 の 6。BUG-103）。**participant を省かない**——ほかの種類の図としては読めない形にしておく。
 const PRIMER = ["@startuml", "participant A", "A -> A", "@enduml"];
 
@@ -112,6 +134,7 @@ export async function primePlantUML() {
 }
 
 // paintPlantUML は holder（文書の中の要素。id で探される）に 1 枚描かせ、終わり方を返す（waitForPlantUML の 4 通り）。
+// **呼ぶ前に ensureThemes を待つ**（捨てる図を除く）。
 //
 // **独自に HTML を組み立てて挿入しない**（IMP-220, MD-084）。DOM へ書くのは処理系であり、こちらは要素を用意して id を渡す
 // だけにする。**処理系が例外を投げたら "other"**（描けなかった）とする。**上限を超えた図は例外ではない**（BUG-010）——
@@ -141,12 +164,13 @@ function hiddenHolder() {
 // 終わってから描く（逐次）。onDiagramSettled / syncHits を呼ばず、描画の世代を進めない。SVG 以外が入ったら例外
 // （呼び出し側は png-create）。取り込み指令の検査は Go が済ませている（鍵の合うブロックの ownSource だけを渡される）。
 export async function renderPlantUMLImage(source, dark) {
-  if (!(await ensurePlantUML())) throw new Error("PlantUML is not available.");
+  const lines = source.split("\n");
+  if (!(await ensurePlantUML()) || !(await ensureThemes(lines))) throw new Error("PlantUML is not available.");
   return inTurn(async () => {
     await primePlantUML();
     const holder = hiddenHolder();
     try {
-      if ((await paintPlantUML(holder, source.split("\n"), dark)) !== "svg") throw new Error("PlantUML did not return an SVG.");
+      if ((await paintPlantUML(holder, lines, dark)) !== "svg") throw new Error("PlantUML did not return an SVG.");
       return holder.querySelector("svg");
     } finally {
       holder.remove();
