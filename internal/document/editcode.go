@@ -308,11 +308,12 @@ func relocate(r *renderer.Renderer, raw []byte, p Patch) (text []byte, locs rend
 }
 
 // sameStructure は、ブロックの並び（Blocks）と、タスク・表の形（行の数と各行のセルの数と、補われた
-// セルの位置）・コードブロック・図・修飾できるブロックの数が同じかを返す（IMP-122 の 9、IMP-124 の 9）。
+// セルの位置）・コードブロック・図・修飾できるブロック・一番外側の注釈の数が同じかを返す（IMP-122 の 9、IMP-124 の 9）。
 func sameStructure(a, b renderer.Locations) bool {
 	if !reflect.DeepEqual(a.Blocks, b.Blocks) || len(a.Tasks) != len(b.Tasks) || a.Texts != b.Texts ||
 		len(a.Codes) != len(b.Codes) || len(a.Mermaids) != len(b.Mermaids) || len(a.PlantUMLs) != len(b.PlantUMLs) ||
-		len(a.WaveDroms) != len(b.WaveDroms) || len(a.Tables) != len(b.Tables) {
+		len(a.WaveDroms) != len(b.WaveDroms) || len(a.Tables) != len(b.Tables) ||
+		len(a.Comments.Items) != len(b.Comments.Items) { // 注釈は Blocks に入らない（IMP-121）ので、数を別に比べる
 		return false
 	}
 	for i := range a.Tables {

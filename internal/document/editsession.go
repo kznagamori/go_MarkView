@@ -28,7 +28,7 @@ const (
 	OpCode                 // SetCode（FR-145。4.75.0）
 	OpFormat               // ApplyFormat（FR-146, FR-147。4.75.0）
 
-	// コメント（IMP-139。4.169.0）。TODO(v1.2.0): 宣言だけ。Check と Plan はまだ受け付けない（UT-131 が赤）。
+	// コメント（IMP-139。4.169.0）。判断は commentsession.go
 	OpAddComment        // AddComment（FR-161）
 	OpUpdateComment     // UpdateComment（FR-161）
 	OpDeleteComment     // DeleteComment（FR-161）
@@ -55,8 +55,9 @@ type Op struct {
 type EditSession struct {
 	on      bool
 	removed bool     // 監視が表示中のファイルの削除を送った。次に読み込めたら偽に戻す
-	log     *EditLog // on の間だけ非 nil（IMP-108）
+	log     *EditLog // 文書を表示している間は非 nil（IMP-108。4.169.0。それまでは on の間だけだった）
 	seq     uint64   // 状態を変えうる呼び出しのたびに増やす（IMP-302 の EditSeq）
+	crev    uint64   // コメントの一覧の版（4.169.0）。一覧が変わりうるたびに増やす（IMP-302 の CommentRev）
 }
 
 // On は編集モードかを返す。
@@ -83,7 +84,8 @@ func (s *EditSession) CanStart(doc *Document, showing bool) bool {
 // Start は CanStart が真なら編集モードを始めて真を返す。偽なら何も変えない。
 //
 // **既に編集モードの間に呼んでも、何も変えずに真を返す**（履歴を保つ。ボタンの二重押しで
-// 履歴が消えないようにする。UT-114 ケース 18）。
+// 履歴が消えないようにする。UT-114 ケース 18）。同じ内容の履歴（編集モードの前に行ったコメントの操作）も、作り直さずに
+// 続ける（4.169.0。FR-144 の「行った順に 1 つずつ」）。
 func (s *EditSession) Start(doc *Document, showing bool) bool {
 	if s.on {
 		return true
@@ -92,14 +94,24 @@ func (s *EditSession) Start(doc *Document, showing bool) bool {
 		return false
 	}
 	s.on = true
-	s.log = NewEditLog(doc.Digest)
+	if !s.knows(doc) {
+		s.log = NewEditLog(doc.Digest)
+	}
 	s.seq++
 	return true
 }
 
-// Stop は編集モードを終え、履歴を捨てる。
+// knows は、doc の内容が履歴の把握している内容と同じかを返す（同じなら、履歴をそのまま続けられる）。
+func (s *EditSession) knows(doc *Document) bool {
+	return s.log != nil && s.log.Known() == doc.Digest
+}
+
+// Stop は編集モードを終え、履歴のうち、末尾に続くコメントの操作だけを残して捨てる（KeepComments。4.169.0）。
 func (s *EditSession) Stop() {
-	s.end()
+	if s.on && s.log != nil {
+		s.log.KeepComments()
+	}
+	s.on = false
 	s.seq++
 }
 
@@ -107,26 +119,35 @@ func (s *EditSession) Stop() {
 //
 // 読み込みの後の扱い（IMP-109 の表。上から順に当てはめる）:
 //
-//	on が偽                                   変えない（始めない）
 //	same が偽（文書の切り替え）                終える
 //	same が真で doc.Editable() が偽           終える（読み直したら不正なバイト列を含んでいた）
 //	same が真で Digest が Known と一致しない   保つ。履歴だけを捨てて新しい Digest で作り直す
 //	same が真で一致する                       保つ（履歴も保つ）
 //
+// 編集モードでなければ始めない。履歴は、編集モードでなくても同じに扱う（コメントの操作の分。4.169.0）。
+//
 // **「編集モードを保つか」と「履歴を保つか」は別の軸である**（UT-114 ケース 12 と 13）。
 // 外部で変更された後に古い履歴を残すと、外部の変更の上から古い状態を書き戻す（FR-144）。
+//
+// **内容の同じ読み直し（自分の書き込みの直後・編集モードを始めたときの描き直し・F5）では、コメントの一覧の版を増やさ
+// ない**（4.171.0。UT-131 のケース 26）——増やすと、それより前に開いたコメントの入力欄の指示が、知らせも無くずっと
+// ErrStale になる。一覧が変わる書き込みの分は、Commit が増やしている。
 //
 // 読み込めた以上ファイルはあるため、削除の印を戻す。
 func (s *EditSession) Loaded(doc *Document, same bool) {
 	s.removed = false
 	s.seq++
 
-	switch {
-	case !s.on:
-	case !same, doc == nil, !doc.Editable():
+	if doc == nil {
 		s.end()
-	case doc.Digest != s.log.Known():
+		return
+	}
+	if !same || !doc.Editable() {
+		s.on = false
+	}
+	if !same || !s.knows(doc) {
 		s.log = NewEditLog(doc.Digest)
+		s.crev++
 	}
 }
 
@@ -137,6 +158,7 @@ func (s *EditSession) Loaded(doc *Document, same bool) {
 func (s *EditSession) Left() {
 	s.end()
 	s.seq++
+	s.crev++
 }
 
 // Removed は監視が表示中のファイルの削除を送ったときに呼ぶ（IMP-195, IMP-320）。
@@ -147,6 +169,7 @@ func (s *EditSession) Removed() {
 	s.end()
 	s.removed = true
 	s.seq++
+	s.crev++
 }
 
 // Deleted は削除の印が立っているか（Removed の後、まだ読み込めていないか）を返す（IMP-192）。
@@ -167,7 +190,9 @@ func (s *EditSession) Discard() {
 
 // Check は、指示がいまの描画に対して有効かを確かめる（IMP-195 の 1, 2）。ファイルを読む前に呼ぶ。
 //
-//  1. 編集モードで、doc があり、画面が doc を表示している
+//  1. doc があり、画面が doc を表示していて、編集モードである。**コメントの 5 つは、編集モードの代わりに、
+//     コメントを書けて（CanComment）、指示を作ったときの一覧の版が今と同じこと**（4.169.0）。取り消しとやり直しは、
+//     編集モードでなくても、コメントを書けるなら通す（コメントの操作の分。FR-144）
 //  2. OpTask / OpCell / OpCode / OpFormat なら、ParseRef で解け、鍵が doc.RefKey と一致し、目印の種類が
 //     Op の種類に合う（refFits。取り消し・やり直しは鍵を持たないため省く）。**OpFormat は、さらに
 //     doc が Markdown で、修飾の目印（TextRefs）を付けた描画であること**（IMP-120。UT-115 のケース 25）
@@ -177,15 +202,28 @@ func (s *EditSession) Discard() {
 // 合わないためここで止まる**（NFR-030, UT-115 ケース 3）。種類の食い違う指示（セルの目印で
 // タスクを書き換える）も拒む（ケース 19・22・24）。
 //
-// shown は、コメントペインを出す設定か（4.169.0）。TODO(v1.2.0): まだ見ない（コメントの 5 つと、編集モードの外の
-// 取り消しは実装で足す。UT-131 のケース 3・7 が赤）。
+// shown は、コメントペインを出す設定か（4.169.0）。**隠している間は、コメントを書き込む経路が働かない**（FR-161）。
+// **ペインを出していても、編集モードを始めていなければ、本文は書き換えられない**（FR-140。UT-131 のケース 6）。
 func (s *EditSession) Check(doc *Document, showing, shown bool, op Op) error {
-	if !s.on || doc == nil || !showing {
+	if doc == nil || !showing {
+		return ErrStale
+	}
+	if isCommentOp(op.Kind) {
+		if !s.CanComment(doc, showing, shown) || op.CommentRev != s.crev {
+			return ErrStale
+		}
+		return nil
+	}
+	if op.Kind == OpUndo || op.Kind == OpRedo {
+		if !s.on && !s.CanComment(doc, showing, shown) {
+			return ErrStale
+		}
+		return nil
+	}
+	if !s.on {
 		return ErrStale
 	}
 	switch op.Kind {
-	case OpUndo, OpRedo:
-		return nil
 	case OpTask, OpCell, OpCode, OpFormat:
 		ref, err := ParseRef(op.Ref)
 		if err != nil || ref.Key != doc.RefKey || !refFits(op.Kind, ref.Kind) {
@@ -204,7 +242,9 @@ func (s *EditSession) Check(doc *Document, showing, shown bool, op Op) error {
 //
 //  4. **raw の SHA-256 が Known と一致する**こと。違えば ErrChanged（書き込まない。FR-143）
 //  5. OpTask は PlanTask、OpCell は PlanCell、OpCode は PlanCode（IMP-122）、OpFormat は PlanFormat
-//     （IMP-124）、OpUndo は Undo、OpRedo は Redo
+//     （IMP-124）、OpUndo は Undo、OpRedo は Redo、コメントの 5 つは planComment（IMP-139）。**Markdown の OpCode は、
+//     行数が変わればコメントの行番号も直す**（ShiftComments。図のファイルはコメントを読まない。4.171.0）。**編集モードで
+//     なければ、取り消しとやり直しはコメントだけの操作に限る**（FR-144）
 //
 // ErrBadRef / ErrRefNotFound は ErrStale に写す（OpFormat の見える文字の食い違いもここ。FR-146 の
 // 「古い指示として扱う」）。**ErrNotEditable / ErrRejected / ErrLocked / ErrCannotFormat はそのまま
@@ -213,11 +253,16 @@ func (s *EditSession) Check(doc *Document, showing, shown bool, op Op) error {
 // 通知する。UT-115 のケース 26・27）。変わらない・履歴が空なら changed は偽。
 // widened は、手書きの取り消し線を全体で外した（FR-146。IMP-124）。
 func (s *EditSession) Plan(r *renderer.Renderer, raw []byte, kind mdfile.Kind, op Op) (e Entry, changed, widened bool, err error) {
-	if !s.on || s.log == nil {
+	body := !isCommentOp(op.Kind) && op.Kind != OpUndo && op.Kind != OpRedo
+	if s.log == nil || body && !s.on {
 		return Entry{}, false, false, ErrStale
 	}
 	if sha256.Sum256(raw) != s.log.Known() {
 		return Entry{}, false, false, ErrChanged
+	}
+	if isCommentOp(op.Kind) {
+		e, changed, err = planComment(r, raw, op)
+		return e, changed, false, err
 	}
 
 	switch op.Kind {
@@ -240,17 +285,23 @@ func (s *EditSession) Plan(r *renderer.Renderer, raw []byte, kind mdfile.Kind, o
 		if err != nil {
 			return Entry{}, false, false, staleOr(err)
 		}
-		// TODO(v1.2.0): Markdown の OpCode で行数が変わるときは、ShiftComments でコメントの行番号も直す（UT-131 の
-		// ケース 15 が赤）。
-		return Entry{Change: Change{p}}, changed, widened, nil
+		e.Change = Change{p}
+		if op.Kind == OpCode && changed && kind == mdfile.KindMarkdown {
+			if e.Change, err = ShiftComments(r, raw, p); err != nil {
+				return Entry{}, false, false, err
+			}
+		}
+		return e, changed, widened, nil
 
-	case OpUndo:
-		e, ok := s.log.Undo()
-		return e, ok, false, nil
-
-	case OpRedo:
-		e, ok := s.log.Redo()
-		return e, ok, false, nil
+	case OpUndo, OpRedo:
+		e, changed = s.log.Undo()
+		if op.Kind == OpRedo {
+			e, changed = s.log.Redo()
+		}
+		if !s.on && !e.Comment {
+			return Entry{}, false, false, nil
+		}
+		return e, changed, false, nil
 
 	default:
 		return Entry{}, false, false, ErrStale
@@ -266,63 +317,15 @@ func (s *EditSession) Commit(op Op, e Entry, after []byte) {
 	}
 	h := sha256.Sum256(after)
 	switch op.Kind {
-	case OpTask, OpCell, OpCode, OpFormat:
-		s.log.Record(e, h)
 	case OpUndo:
 		s.log.CommitUndo(h)
 	case OpRedo:
 		s.log.CommitRedo(h)
-	}
-}
-
-// CellSource は raw の中の ref のセルのソースを返す（GetCellSource。IMP-195）。
-//
-// Plan の 4 と同じ確かめを行う（一致しなければ ErrChanged）。ErrBadRef / ErrRefNotFound /
-// ErrNotEditable は ErrStale とする（編集欄が開かないだけで済み、書き込みではないため
-// 通知しない）。呼ぶ前に Check（OpCell）を通す。
-func (s *EditSession) CellSource(r *renderer.Renderer, raw []byte, ref string) (string, error) {
-	if !s.on || s.log == nil {
-		return "", ErrStale
-	}
-	if sha256.Sum256(raw) != s.log.Known() {
-		return "", ErrChanged
-	}
-	parsed, err := ParseRef(ref)
-	if err != nil || parsed.Kind != RefCell {
-		return "", ErrStale
-	}
-	src, err := CellSource(r, raw, parsed)
-	if err != nil {
-		return "", ErrStale
-	}
-	return src, nil
-}
-
-// CodeSource は raw の中の ref のコードブロック・図のソースを返す（GetCodeSource。IMP-122, IMP-195）。
-//
-// CellSource と同じ確かめを行い（一致しなければ ErrChanged）、document.CodeSource の結果を返す。
-// ErrBadRef / ErrRefNotFound / ErrNotEditable は ErrStale とする（編集欄が開かないだけで済み、通知
-// しない）。**ErrLocked はそのまま返す**（IMP-195 が code-locked の警告を出す。FR-145。UT-115 の
-// ケース 31）。呼ぶ前に Check（OpCode）を通す。
-func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.Kind, ref string) (string, error) {
-	if !s.on || s.log == nil {
-		return "", ErrStale
-	}
-	if sha256.Sum256(raw) != s.log.Known() {
-		return "", ErrChanged
-	}
-	parsed, err := ParseRef(ref)
-	if err != nil || !refFits(OpCode, parsed.Kind) {
-		return "", ErrStale
-	}
-	src, err := CodeSource(r, raw, kind, parsed)
-	switch {
-	case err == nil:
-		return src, nil
-	case errors.Is(err, ErrLocked):
-		return "", err
 	default:
-		return "", ErrStale
+		s.log.Record(e, h)
+	}
+	if touchesComments(e) {
+		s.crev++
 	}
 }
 

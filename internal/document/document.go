@@ -61,8 +61,6 @@ type Document struct {
 
 	// Comments は文書の中のコメント（FR-160。IMP-100, IMP-139。4.169.0）。ファイルに書かれた順。Markdown のほかと、
 	// 1 つも無い文書では空スライス（nil にしない。IMP-302）。
-	//
-	// TODO(v1.2.0): 宣言だけのスタブ。Load が ParseComments で埋める（UT-116 のケース 15・16 が赤）。
 	Comments []Comment
 }
 
@@ -82,6 +80,22 @@ func (d *Document) Editable() bool {
 		}
 	}
 	return true
+}
+
+// AfterComments は、本文が変わらない書き換え（コメントだけの操作で、Entry.Reflow が偽のもの）の後の内容 raw に合わせた、
+// d の写しを返す（IMP-199 の 8, FR-161。4.178.0）。**d は変えない。**
+//
+// 替えるのは Digest・Size・LineCount・Comments だけとする。**HTML・RefKey・TextRefs は変えない**——画面は描き直さず、
+// 目印がそのまま有効で、続けて編集モードの操作ができる（FR-143）。
+func (d *Document) AfterComments(r *renderer.Renderer, raw []byte) (*Document, error) {
+	text, _, locs, err := locate(r, raw)
+	if err != nil {
+		return nil, err
+	}
+	next := *d
+	next.Digest, next.Size, next.LineCount = sha256.Sum256(raw), int64(len(raw)), CountLines(text)
+	next.Comments, _ = ParseComments(text, locs.Comments)
+	return &next, nil
 }
 
 // WarningKind は警告の種別（IMP-100）。
@@ -230,6 +244,9 @@ func Load(r *renderer.Renderer, path string, opts LoadOptions) (*Document, error
 		// フロントエンドが null を場合分けせずに済む（Headings と同じ扱い）。
 		Warnings: []Warning{},
 	}
+	// 注釈を集めるのは Markdown の変換だけなので、図のファイルでは空になる（FR-160）。**Front Matter も含む正規化後の
+	// テキストを渡す**（注釈の位置はその上の値。IMP-121）
+	doc.Comments, _ = ParseComments(text, res.Comments)
 
 	if replaced {
 		doc.Warnings = append(doc.Warnings, Warning{Kind: WarnInvalidEncoding})
@@ -274,6 +291,7 @@ func loadImage(r *renderer.Renderer, abs string, info os.FileInfo) (*Document, e
 		Headings: res.Headings,
 		Digest:   sha256.Sum256([]byte(version)),
 		Warnings: []Warning{},
+		Comments: []Comment{}, // コメントを読むのは Markdown だけ（FR-160）
 	}, nil
 }
 

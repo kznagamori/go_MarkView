@@ -161,24 +161,49 @@ func (p Patch) Inverse() Patch {
 type Change []Patch
 
 // Apply は raw に c を前から順に当てた新しいバイト列を返す。1 つでも Old が合わなければ ErrChanged を返し、
-// 途中まで当てたものを返さない。文書の写しを Patch の数だけ作らない。
+// 途中まで当てたものを返さない。**raw は書き換えない。**
 //
-// TODO(v1.2.0): Patch が 1 つのとき（これまでの書き込み）だけが働くスタブ。実装で置き換える（UT-123 が赤）。
+// **文書の写しは 1 つしか作らない**（コメントが何百もある文書で、Patch の数だけ 50 MB を写さない）。1 つの buf の中に
+// 隙間を持ち、書き換える所まで隙間を動かして、Old の分を隙間に入れ、New を書く。当て終えた所が buf[:head]、まだの所が
+// buf[tail:] である。Patch が前から順（Inverse では後ろから順）に並んでいれば、動かす量の合計は文書 1 つ分で済む。
 func (c Change) Apply(raw []byte) ([]byte, error) {
-	if len(c) != 1 {
-		return nil, ErrChanged
+	size := len(raw)
+	for _, p := range c {
+		size += len(p.New)
 	}
-	return c[0].Apply(raw)
+	buf := make([]byte, size)
+	head, tail := 0, size-len(raw)
+	copy(buf[tail:], raw)
+
+	for _, p := range c {
+		// いまの内容の長さ。Offset+len(Old) を先に足すと、極端な Offset で int があふれうる
+		length := head + size - tail
+		if p.Offset < 0 || p.Offset > length || len(p.Old) > length-p.Offset {
+			return nil, ErrChanged
+		}
+		if n := p.Offset - head; n > 0 {
+			copy(buf[head:], buf[tail:tail+n])
+			head, tail = head+n, tail+n
+		} else if n < 0 {
+			copy(buf[tail+n:], buf[p.Offset:head])
+			head, tail = p.Offset, tail+n
+		}
+		if !bytes.HasPrefix(buf[tail:], p.Old) {
+			return nil, ErrChanged
+		}
+		tail += len(p.Old)
+		head += copy(buf[head:tail], p.New)
+	}
+	return buf[:head+copy(buf[head:], buf[tail:])], nil
 }
 
 // Inverse は c を打ち消す Change を返す（並びを逆にし、それぞれを Inverse にする）。
-//
-// TODO(v1.2.0): Patch が 1 つのとき（これまでの書き込み）だけが働くスタブ。実装で置き換える（UT-123 が赤）。
 func (c Change) Inverse() Change {
-	if len(c) != 1 {
-		return nil
+	out := make(Change, len(c))
+	for i, p := range c {
+		out[len(c)-1-i] = p.Inverse()
 	}
-	return Change{c[0].Inverse()}
+	return out
 }
 
 // rawMap は正規化後のテキストの位置を、生バイト列の位置へ移す対応表（IMP-106 の手順 1）。
