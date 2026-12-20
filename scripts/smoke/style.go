@@ -24,9 +24,17 @@ const (
 	roleOwn                       // 図が自分で見た目を書いている。選んだ色が 1 つも無い（MD-092）
 	rolePart                      // 1 つの箱だけに、図が色を書いている。ほかの箱は選んだ色（UT-835 のケース 9）
 	roleError                     // 誤りのある図（処理系のエラー図）
+	roleFixed                     // 処理系が見た目の指定を見ない図（salt）。どの設定でも同じ（Classic の地だけが変わる。4.177.0）
+	roleKept                      // 設定を当てない図（!theme・creole・中身の無いもの）。Classic でも Default の色なしと同じ（4.177.0）
 	roleWave                      // WaveDrom。形の指定なし
 	roleWaveSkin                  // WaveDrom。原文が幅の形を指定している
+	roleWaveReg                   // WaveDrom のビットの配置。欄に種類（type）の色がある（4.177.0）
 )
+
+// followsSetting は、図の色が、書いた人や処理系の決めた色ではなく、設定のとおりになるはずかを返す。
+func (r styleRole) followsSetting() bool {
+	return r != roleOwn && r != rolePart && r != roleError && r != roleFixed && r != roleKept
+}
 
 // styleDiagram は決めた図 1 つ。
 type styleDiagram struct {
@@ -35,6 +43,9 @@ type styleDiagram struct {
 	Source string
 	Role   styleRole
 	Own    []string // 図が自分で書いた色（roleOwn と rolePart）
+
+	// Solid は、塗りだけで形を見せる部品（開始の丸・fork の棒）を持つ PlantUML の図か（UT-835 のケース 27。4.177.0）
+	Solid bool
 
 	// Lifelines は、シーケンス図なら 2 回以上出る名前（engine.go の lifelineProblem。BUG-103。4.173.0）
 	Lifelines []string
@@ -54,13 +65,19 @@ const styleErrorLine = 3
 // 検査のために節を足せない（06 章 BR-054）。ラベルは英語にする（CI の Linux に日本語の書体が無くても読める）。
 var styleDiagrams = []styleDiagram{
 	{Name: "flowchart", Lang: "mermaid", Role: roleBox, Source: "flowchart LR\n  subgraph group1 [Group title]\n    A[Start box] -- edge label --> B{Choice}\n  end\n  B --> C[(Store)]"},
-	{Name: "sequenceDiagram", Lang: "mermaid", Role: roleBox, Source: "sequenceDiagram\n  title Sequence title\n  participant A as Alice\n  actor B as Bob\n  A->>B: message one\n  Note over A,B: note text\n  loop every day\n    B-->>A: message two\n  end"},
-	{Name: "classDiagram", Lang: "mermaid", Role: roleBox, Source: "classDiagram\n  namespace Shapes {\n    class Circle {\n      +int radius\n      +area() int\n    }\n  }\n  class Owner\n  Owner --> Circle : owns\n  note for Owner \"class note\""},
+	// 文字が箱の外にあるか、箱が無い形（4.177.0）
+	{Name: "箱の無い形の flowchart", Lang: "mermaid", Role: roleBox, Source: "flowchart LR\n  A[Box] --> B@{ shape: text, label: \"plain\" }\n  B --> C@{ shape: brace, label: \"comment\" }\n  C --> D@{ icon: \"x:y\", form: \"square\", label: \"below\", pos: \"b\" }"},
+	{Name: "sequenceDiagram", Lang: "mermaid", Role: roleBox, Source: "sequenceDiagram\n  autonumber\n  title Sequence title\n  participant A as Alice\n  actor B as Bob\n  participant S@{ \"type\" : \"database\" } as Store\n  A->>B: message one\n  Note over A,B: note text\n  loop every day\n    B-->>A: message two\n  end"},
+	{Name: "classDiagram", Lang: "mermaid", Role: roleBox, Source: "classDiagram\n  namespace Shapes {\n    class Circle {\n      +int radius\n      +area() int\n    }\n  }\n  class Owner\n  Owner \"1\" --> \"*\" Circle : owns\n  Contract ()-- Owner\n  note for Owner \"class note\""},
 	{Name: "erDiagram", Lang: "mermaid", Role: roleBox, Source: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n    int age\n  }"},
 	{Name: "stateDiagram", Lang: "mermaid", Role: roleBox, Source: "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : begin\n  state Busy {\n    Reading --> Writing\n  }\n  note right of Idle : state note"},
+	// 要求図と C4 は、テーマの色と別に決まった色を持つ（4.177.0）
+	{Name: "requirementDiagram", Lang: "mermaid", Role: roleBox, Source: "requirementDiagram\n  requirement test_req {\n    id: 1\n    text: the test text.\n    risk: high\n    verifymethod: test\n  }\n  element test_entity {\n    type: simulation\n  }\n  test_entity - satisfies -> test_req"},
+	{Name: "C4Context", Lang: "mermaid", Role: roleBox, Source: "C4Context\n  title System title\n  Person(user, \"Customer\", \"A customer\")\n  System(bank, \"Banking\", \"Lets customers\")\n  System_Ext(mail, \"Mail\", \"Sends mails\")\n  Rel(user, bank, \"Uses\")\n  Rel(bank, mail, \"Sends\")"},
 	{Name: "pie", Lang: "mermaid", Role: roleChart, Source: "pie title Pie title\n  \"Alpha\" : 40\n  \"Beta\" : 30\n  \"Gamma\" : 20\n  \"Delta\" : 10"},
 	{Name: "xychart", Lang: "mermaid", Role: roleChart, Source: "xychart-beta\n  title \"Chart title\"\n  x-axis [jan, feb, mar]\n  y-axis \"Amount\" 0 --> 10\n  bar [3, 7, 5]\n  line [2, 6, 8]"},
 	{Name: "gitGraph", Lang: "mermaid", Role: roleChart, Source: "gitGraph\n  commit\n  branch develop\n  commit\n  checkout main\n  commit"},
+	{Name: "timeline", Lang: "mermaid", Role: roleChart, Source: "timeline\n  title Timeline title\n  section One\n    2002 : Alpha\n    2004 : Beta : Gamma\n  section Two\n    2005 : Delta"},
 	{Name: "theme: forest", Lang: "mermaid", Role: roleOwn, Source: "---\nconfig:\n  theme: forest\n---\nflowchart LR\n  A[Own theme] --> B[Second]"},
 	// **3 つとも書く**——地だけを書くと、枠に残る既定の色が、Indigo の Dark の値と同じなので見分けられない
 	{Name: "themeVariables", Lang: "mermaid", Role: roleOwn, Own: []string{ownBox, ownBorder, ownLine},
@@ -69,20 +86,28 @@ var styleDiagrams = []styleDiagram{
 		Source: "flowchart LR\n  A[Painted]:::hot --> B[Plain]\n  classDef hot fill:" + ownBox + ",stroke:" + ownBorder + ",color:#000000"},
 
 	{Name: "PlantUML のシーケンス図", Lang: "plantuml", Role: roleBox, Source: "@startuml\ntitle Sequence title\nactor Alice\ndatabase Store\nparticipant Server\nAlice -> Server : message one\nnote right : note text\nalt yes\n  Server -> Store : message two\nelse no\n  Server --> Alice : message three\nend\n@enduml"},
-	{Name: "PlantUML の class 図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Shapes {\n  class Circle {\n    +radius : int\n  }\n}\nclass Owner\nOwner --> Circle : owns\n@enduml"},
+	{Name: "PlantUML の class 図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Shapes {\n  class Circle {\n    +radius : int\n  }\n}\nclass Owner\nOwner --> Circle : owns\nContract ()- Owner\n@enduml"},
 	// **クラス図のすぐ後に置く。** 短くても、色を当てると 10 行を超える——前の図の種類が残っていれば、クラス図になる
 	// （BUG-103。UT-835 のケース 24。4.173.0）
 	{Name: "@startuml を省いたブロック", Lang: "plantuml", Role: roleBox, Source: "Alice -> Bob : no start line\nBob --> Alice : reply", Lifelines: []string{"Alice", "Bob"}},
-	{Name: "PlantUML のアクティビティ図", Lang: "plantuml", Role: roleBox, Source: "@startuml\nstart\npartition Work {\n  if (ready) then (yes)\n    :do it;\n  else (no)\n    :wait;\n  endif\n}\nstop\n@enduml"},
-	{Name: "PlantUML のコンポーネント図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Server {\n  [Reader] --> [Writer] : inner arrow\n}\n[Client] --> [Reader] : outer arrow\n@enduml"},
-	{Name: "PlantUML の状態遷移図", Lang: "plantuml", Role: roleBox, Source: "@startuml\n[*] --> Idle\nIdle --> Busy : begin\nstate Busy {\n  Reading --> Writing : inner\n}\n@enduml"},
+	{Name: "PlantUML のアクティビティ図", Lang: "plantuml", Role: roleBox, Solid: true, Source: "@startuml\nstart\nfork\n  :one;\nfork again\n  :two;\nend fork\npartition Work {\n  if (ready) then (yes)\n    :do it;\n  else (no)\n    :wait;\n  endif\n}\nstop\n@enduml"},
+	{Name: "PlantUML のコンポーネント図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Server {\n  [Reader] --> [Writer] : inner arrow\n}\n[Client] --> [Reader] : outer arrow\ncomponent Hub {\n  port inlet\n  component Core\n}\n@enduml"},
+	{Name: "PlantUML の状態遷移図", Lang: "plantuml", Role: roleBox, Solid: true, Source: "@startuml\n[*] --> Idle\nIdle --> Busy : begin\nstate Busy {\n  state gate <<entryPoint>>\n  gate --> Reading\n  Reading --> Writing : inner\n}\n@enduml"},
 	{Name: "PlantUML のガント", Lang: "plantuml", Role: roleChart, Source: "@startgantt\n[Design] requires 5 days\n[Build] requires 8 days\n[Build] starts at [Design]'s end\n@endgantt"},
+	// 箱の中の文字と、箱の無い文字を、1 つの指定で決める図（4.177.0）
+	{Name: "PlantUML の EBNF", Lang: "plantuml", Role: roleChart, Source: "@startebnf\ntitle EBNF title\nletter = \"A\" | \"a\";\nword = letter , [ digits ] , ? special ? ;\n@endebnf"},
+	{Name: "PlantUML の正規表現", Lang: "plantuml", Role: roleChart, Source: "@startregex\ntitle Regex title\n(ab|cd)+[0-9a-f]{2,4}\\d?x*\n@endregex"},
 	{Name: "skinparam の図", Lang: "plantuml", Role: rolePart, Own: []string{ownBox, ownBorder},
 		Source: "@startuml\nskinparam ParticipantBackgroundColor " + ownBox + "\nskinparam ParticipantBorderColor " + ownBorder + "\nparticipant Own\nOwn -> Own : call\n@enduml"},
+	{Name: "PlantUML の salt", Lang: "plantuml", Role: roleFixed, Source: "@startsalt\n{\n  Name | \"text\"\n  [Cancel] | [OK]\n}\n@endsalt"},
+	{Name: "!theme の図", Lang: "plantuml", Role: roleKept, Source: "@startuml\n!theme cerulean\nAlice -> Bob : own theme\n@enduml"},
+	{Name: "creole の図", Lang: "plantuml", Role: roleKept, Source: "@startcreole\n== Title\ntext **bold**\n@endcreole"},
+	{Name: "中身の無い図", Lang: "plantuml", Role: roleKept, Source: "@startuml\n' only a comment\n@enduml"},
 	{Name: "誤りのある図", Lang: "plantuml", Role: roleError, Source: "@startuml\nAlice -> Bob : fine\nthis line is not plantuml\n@enduml"},
 
-	{Name: "WaveDrom（形の指定なし）", Lang: "wavedrom", Role: roleWave, Source: "{ signal: [{ name: \"clk\", wave: \"p....\" }, { name: \"data\", wave: \"x345x\", data: [\"a\", \"b\", \"c\"] }] }"},
+	{Name: "WaveDrom（形の指定なし）", Lang: "wavedrom", Role: roleWave, Source: "{ signal: [{ name: \"clk\", wave: \"p....\", node: \".a\" }, { name: \"data\", wave: \"x345x\", data: [\"a\", \"b\", \"c\"], node: \"...b\", over: \"2244\", under: \"6677\" }], edge: [\"a~>b arrow\"] }"},
 	{Name: "WaveDrom（narrow）", Lang: "wavedrom", Role: roleWaveSkin, Source: "{ signal: [{ name: \"clk\", wave: \"p....\" }, { name: \"data\", wave: \"x345x\", data: [\"a\", \"b\", \"c\"] }], config: { skin: \"narrow\" } }"},
+	{Name: "WaveDrom（ビットの配置）", Lang: "wavedrom", Role: roleWaveReg, Source: "{ reg: [{ bits: 7, name: \"op\", type: 2 }, { bits: 5, name: \"rd\", type: 3 }, { bits: 3, name: \"f3\", type: 4 }, { bits: 5, name: \"rs1\", type: 5 }, { bits: 5, name: \"rs2\", type: 6 }, { bits: 7, name: \"f7\", type: 7 }], config: { bits: 32 } }"},
 }
 
 // styleDoc は決めた図を 1 つの文書に並べる（並びは styleDiagrams と同じ）。
@@ -188,6 +213,19 @@ var stylePalette = map[string]styleColors{
 	"light/midnight": {"#0f172a", "#38bdf8", "#0284c7", "#f8fafc", "#0f172a"},
 	"dark/midnight":  {"#0f172a", "#38bdf8", "#38bdf8", "#f8fafc", "#f8fafc"},
 }
+
+// styleMonoInk は、PlantUML の Mono の箱の地と、線の色（DSP-275）。
+var styleMonoInk = map[bool][2]string{false: {"#ffffff", "#1f2328"}, true: {"#0d1117", "#e6edf3"}}
+
+// styleGrays は Mono の円グラフの、はじめの 4 つの項目の色（DSP-275。4.177.0。利用者が候補の画像から選んだ）。stylePalette と同じく、
+// diagramcolors.js から読み取らない。
+var styleGrays = map[bool][]string{
+	false: {"#9aa4ae", "#eaeef2", "#c4ccd4", "#7d8793"},
+	true:  {"#57606a", "#21262d", "#444c56", "#161b22"},
+}
+
+// styleRegTypes は、ビットの配置の図で使っている欄の種類（type）の数。
+const styleRegTypes = 6
 
 // styleReport は段ごとの事実（collectstyle.js と対になる）。
 type styleReport struct {

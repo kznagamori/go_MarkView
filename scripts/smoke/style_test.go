@@ -74,10 +74,16 @@ func okStyle() styleReport {
 			switch d.Role {
 			case roleChart:
 				f.Boxes = nil
-				for _, fill := range []string{"#57606a", "#d0d7de", "#8c959f", "#eaeef2"} {
-					f.Boxes = append(f.Boxes, styleBox{Fill: fill, Alpha: 70, Stroke: "#000000"})
+				fills := []string{"#9aa4ae", "#eaeef2", "#c4ccd4", "#7d8793"} // Mono の円グラフの灰色（Light）
+				if stage.Dark {
+					fills = []string{"#57606a", "#21262d", "#444c56", "#161b22"}
+				}
+				for _, fill := range fills {
+					f.Boxes = append(f.Boxes, styleBox{Fill: fill, Alpha: 100, Stroke: "#000000"})
 				}
 				f.Texts = f.Texts[1:]
+			case roleFixed, roleKept:
+				f = boxFigure(canvas, base)
 			case roleOwn:
 				f = boxFigure(canvas, [5]string{ownBox, ownBorder, ownLine, "#1f2240", "#1f2240"})
 			case rolePart:
@@ -98,16 +104,27 @@ func okStyle() styleReport {
 					if stage.Dark {
 						cells = []string{"#c9d1d9", "#1c2128", "#2d333b", "#373e47"}
 					}
-					f.Texts = append(f.Texts, styleText{Text: "clk", Color: "#0041c4", Ground: "#ffffff"}) // 信号の名前の青は残る
 				}
 				for _, c := range cells[1:] {
 					f.Boxes = append(f.Boxes, styleBox{Fill: c, Alpha: 100})
 				}
 				f.Lines = append(f.Lines, cells[0])
+			case roleWaveReg:
+				f = styleFigure{Width: 800, Texts: []styleText{{Text: "op", Color: "#000000", Ground: "#ffffff"}}}
+				if stage.Dark {
+					f.Texts[0] = styleText{Text: "op", Color: "#ebe8df", Ground: canvas}
+				}
+				for k, c := range []string{"#ff0000", "#aaff00", "#00ffd5", "#ffbf00", "#00ff19", "#006aff"} {
+					box := styleBox{Fill: c, Alpha: 10}
+					if stage.WaveDromTheme == "mono" {
+						box = styleBox{Fill: map[bool]string{false: "#000000", true: "#ffffff"}[stage.Dark], Alpha: 5 + 6*k}
+					}
+					f.Boxes = append(f.Boxes, box)
+				}
 			}
 
 			// PlantUML の Classic は、Dark でも Light と同じ色で、白い地の上に描く
-			if d.Lang == "plantuml" && d.Role != roleError && stage.PlantUMLTheme == "classic" {
+			if d.Lang == "plantuml" && d.Role != roleError && d.Role != roleKept && stage.PlantUMLTheme == "classic" {
 				f = boxFigure("#ffffff", [5]string{"#fefece", "#a80036", "#000000", "#000000", "#000000"})
 				if d.Role == rolePart {
 					f.Boxes = append(f.Boxes, styleBox{Fill: ownBox, Alpha: 100, Stroke: ownBorder})
@@ -119,6 +136,15 @@ func okStyle() styleReport {
 				f.Shadows, f.Tags, f.Height = []string{"drop-shadow(rgb(185, 185, 185) 1px 2px 2px)"}, []string{"b", "div"}, 330
 			}
 
+			if d.Solid { // 開始の丸
+				ink := colors[2]
+				if kind == stageMono {
+					ink = map[bool]string{false: "#1f2328", true: "#e6edf3"}[stage.Dark]
+				}
+				if stage.PlantUMLTheme != "classic" {
+					f.Boxes = append(f.Boxes, styleBox{Fill: ink, Alpha: 100, Stroke: ink})
+				}
+			}
 			f.Kind, f.SVG = d.Lang, 1
 			if len(d.Lifelines) > 0 {
 				f.Words = strings.Join(slices.Concat(d.Lifelines, d.Lifelines), " ") // シーケンス図の、上と下の名前の箱
@@ -173,6 +199,7 @@ func TestCheckDiagramStyle(t *testing.T) {
 		errFig = "誤りのある図"
 		wave   = "WaveDrom（形の指定なし）"
 		narrow = "WaveDrom（narrow）"
+		reg    = "WaveDrom（ビットの配置）"
 	)
 	tests := []struct {
 		name        string
@@ -209,6 +236,12 @@ func TestCheckDiagramStyle(t *testing.T) {
 		{"9 ほかの所に選んだ色が無い", "light/indigo", "classDef", func(f *styleFigure) { f.Lines = nil }, "#6366f1"},
 		{"10 Mono に鮮やかな色", "light/mono", "erDiagram", func(f *styleFigure) { f.Boxes[0].Stroke = "#6a6fdc" }, "鮮やかな色"},
 		{"10 WaveDrom の Mono に元の色", "light/mono", wave, func(f *styleFigure) { f.Boxes[0].Fill = "#ffffb4" }, "鮮やかな色"},
+		{"10 WaveDrom の Mono に信号の名前の青", "light/mono", wave, func(f *styleFigure) {
+			f.Texts = append(f.Texts, styleText{Text: "clk", Color: "#0041c4", Ground: "#ffffff"})
+		}, "#0041c4"},
+		{"10 WaveDrom の Mono に矢印の青（Dark）", "dark/mono", wave, func(f *styleFigure) { f.Lines = append(f.Lines, "#58a6ff") }, "#58a6ff"},
+		{"11 決めた灰色でない", "light/mono", "pie", func(f *styleFigure) { f.Boxes[0].Fill = "#57606a" }, "#9aa4ae"},
+		{"11 塗りが透けている（凡例の見本と違う濃さになる）", "dark/mono", "pie", func(f *styleFigure) { f.Boxes[0].Alpha = 70 }, "透けている"},
 		{"11 Mono の円グラフ（Light）", "light/mono", "pie", func(f *styleFigure) { f.Boxes[1].Fill = f.Boxes[0].Fill }, "見分けられない"},
 		{"11 Mono の円グラフ（Dark）", "dark/mono", "pie", func(f *styleFigure) { f.Boxes[3].Fill = f.Boxes[2].Fill }, "見分けられない"},
 		{"12 GitHub と GitHub view の色が違う", "dark/github", "flowchart", func(f *styleFigure) { f.Boxes[0].Fill = "#222222" }, "GitHub view の図と違う"},
@@ -240,6 +273,28 @@ func TestCheckDiagramStyle(t *testing.T) {
 		{"22 読めない文字", "light/midnight", seq, func(f *styleFigure) {
 			f.Texts = append(f.Texts, styleText{Text: "Bob", Color: "#f8fafc", Ground: "#ffffff", Base: "canvas"})
 		}, "Bob"},
+		{"22 線の色の丸の上の番号が、丸と見分けられない", "light/amber", seq, func(f *styleFigure) {
+			f.Texts = append(f.Texts, styleText{Text: "1", Color: "#2688f9", Ground: "#d97706", Base: "circle"})
+		}, "線の色の丸の上"},
+		{"27 開始の丸が白抜き", "light/indigo", "PlantUML の状態遷移図", func(f *styleFigure) { f.Boxes = f.Boxes[:1] }, "塗りつぶされていない"},
+		{"27 fork の棒が地に溶ける", "dark/mono", "PlantUML のアクティビティ図", func(f *styleFigure) {
+			f.Boxes = append(f.Boxes, styleBox{Fill: "#0d1117", Alpha: 100, Stroke: "#0d1117"})
+		}, "地に溶ける"},
+		{"27 棒に枠が無い", "light/rose", "PlantUML のアクティビティ図", func(f *styleFigure) {
+			f.Boxes = append(f.Boxes, styleBox{Fill: "#fff1f2", Alpha: 100})
+		}, "地に溶ける"},
+		{"28 !theme の図に選んだ色", "light/rose", "!theme の図", func(f *styleFigure) { f.Boxes[0].Fill = "#fff1f2" }, "設定を当てないはず"},
+		{"28 !theme の図に Classic の白い地", "dark/classic", "!theme の図", func(f *styleFigure) { f.LightGround = true }, "設定を当てないはず"},
+		{"28 差し込んだ行が文字として出る", "dark/mono", "creole の図", func(f *styleFigure) { f.Words = "<style>root {" + f.Words }, "<style>root"},
+		{"28 中身の無い図が空になる", "light/indigo", "中身の無い図", func(f *styleFigure) { *f = styleFigure{Kind: f.Kind, SVG: 1, Holder: f.Holder} }, "設定を当てないはず"},
+		{"26 効かないはずの図に色が付く", "dark/indigo", "PlantUML の salt", func(f *styleFigure) { f.Boxes[0].Fill = "#23254a" }, "見た目の指定を見ないはず"},
+		{"14 効かない図も、Dark の Classic では白い地", "dark/classic", "PlantUML の salt", func(f *styleFigure) { f.LightGround = false }, "白い地の印が無い"},
+		{"25 欄の種類が 1 つの灰色になる", "dark/mono", reg, func(f *styleFigure) {
+			for i := range f.Boxes {
+				f.Boxes[i].Alpha = 20
+			}
+		}, "濃さが 1 通り"},
+		{"25 欄に元の色が残る", "light/mono", reg, func(f *styleFigure) { f.Boxes[2] = styleBox{Fill: "#00ffd5", Alpha: 10} }, "#00ffd5"},
 		{"22 Mono のグラフの読めない文字", "dark/mono", "pie", func(f *styleFigure) {
 			f.Texts = append(f.Texts, styleText{Text: "40%", Color: "#cccccc", Ground: "#91979f", Base: "path"})
 		}, "40%"},

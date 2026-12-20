@@ -5,7 +5,6 @@ import (
 	"math"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -20,10 +19,6 @@ import (
 // minContrast は、文字とその下の地のコントラスト比の下限（UT-835 のケース 22。Claude の案）。
 const minContrast = 3.0
 
-// vividSpread は、鮮やかな色とみなす、赤・緑・青の成分の最大と最小の差（UT-835 のケース 10）。黒と灰色にも僅かな色みが
-// あるので、0 では比べない。
-const vividSpread = 40
-
 // 選んだ色のほかに、図に現れてよい色。
 const (
 	edgeLabelLight = "#ffffff" // Mermaid の線のラベルの下敷き（箱に数えない）
@@ -36,9 +31,6 @@ var waveMono = map[bool][]string{
 	false: {"#606060", "#eaeaea", "#d7d7d7", "#c0c0c0"},
 	true:  {"#c9d1d9", "#1c2128", "#2d333b", "#373e47"},
 }
-
-// waveNames は、WaveDrom の信号の名前と矢印の色。**Mono（lowkey の形）でも残る**（MD-092, DSP-275）。
-var waveNames = []string{"#0041c4", "#b8fffc", "#58a6ff"}
 
 func checkStyle(_ renderer.Result, _ goVisible, got report) []string {
 	return append(checkCommon(got), checkDiagramStyle(got.Style)...)
@@ -124,6 +116,12 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 		j.add(stage.Name, d.Name, "%s", problem)
 	}
 
+	if d.Solid && colored {
+		j.solids(stage, d, f, colors.Box, colors.Line)
+	} else if d.Solid && mono {
+		j.solids(stage, d, f, styleMonoInk[stage.Dark][0], styleMonoInk[stage.Dark][1])
+	}
+
 	switch d.Role {
 	case roleBox:
 		if colored {
@@ -132,6 +130,20 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 	case roleChart:
 		if d.Name == "pie" && (colored || mono) {
 			j.slices(stage, d, f)
+		}
+		if d.Name == "pie" && mono {
+			for _, c := range styleGrays[stage.Dark] {
+				var alphas []int
+				for _, box := range f.Boxes {
+					if box.Fill == c {
+						alphas = append(alphas, box.Alpha)
+					}
+				}
+				// 円と凡例の見本の両方が、透けずに決めた色であること（円だけが透けると、見本と違う濃さになる）
+				if len(alphas) == 0 || slices.Min(alphas) < 100 {
+					j.add(stage.Name, d.Name, "項目の灰色 %s が無いか、塗りが透けている（%v。DSP-275）", c, alphas)
+				}
+			}
 		}
 	case roleOwn:
 		if colored {
@@ -159,14 +171,17 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 		}
 	}
 
-	if mono && (d.Role == roleBox || d.Role == roleChart || d.Role == roleWave || d.Role == roleWaveSkin) {
+	if mono && d.Role.followsSetting() {
 		for _, c := range f.colors() {
-			if vivid(c) && !(d.Lang == "wavedrom" && slices.Contains(waveNames, c)) {
+			if vivid(c) {
 				j.add(stage.Name, d.Name, "白黒のはずの図に、鮮やかな色 %s がある（MD-092）", c)
 			}
 		}
 	}
-	if mono && d.Lang == "wavedrom" {
+	if mono && d.Role == roleWaveReg {
+		j.registers(stage, d, f)
+	}
+	if mono && (d.Role == roleWave || d.Role == roleWaveSkin) {
 		for _, c := range waveMono[stage.Dark] {
 			if !slices.Contains(f.colors(), c) {
 				j.add(stage.Name, d.Name, "灰色 %s が無い（lowkey の形と、その置き換え。DSP-275, MD-088）", c)
@@ -174,8 +189,8 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 		}
 	}
 
-	// 文字が読めるか（UT-835 のケース 22・23）。自分で見た目を書いた図とエラー図は除く——書いた人と処理系の選んだ色である
-	if (colored || mono) && d.Role != roleOwn && d.Role != rolePart && d.Role != roleError {
+	// 文字が読めるか（UT-835 のケース 22・23）。自分で見た目を書いた図とエラー図などは除く——書いた人と処理系の選んだ色である
+	if (colored || mono) && d.Role.followsSetting() {
 		if len(f.Texts) == 0 {
 			j.add(stage.Name, d.Name, "比べた文字が 1 つも無い（検査が何も見ていない）")
 		}
@@ -224,11 +239,15 @@ func (j *styleJudge) palette(stage styleStage, d styleDiagram, f styleFigure, c 
 			j.add(stage.Name, d.Name, "選んだ色の%s %s が、どこにも無い（設定が効いていない）", want.what, want.color)
 		}
 	}
-	// 箱の地の上の文字は「箱の中」、それ以外の地の上の文字は「箱の外」の色（DSP-275）
+	// 箱の地の上の文字は「箱の中」、線の色の丸の上の文字（シーケンス図の番号）は箱の地の色、それ以外の地の上の文字は
+	// 「箱の外」の色（DSP-275）
 	for _, text := range f.Texts {
 		want, where := c.Outer, "箱の外"
-		if text.Ground == c.Box {
+		switch text.Ground {
+		case c.Box:
 			want, where = c.Inner, "箱の中"
+		case c.Line:
+			want, where = c.Box, "線の色の丸の上"
 		}
 		if text.Color != want {
 			j.add(stage.Name, d.Name, "%sの文字 %q が %s（%s を期待。地は %s）", where, text.Text, text.Color, want, text.Ground)
@@ -250,6 +269,37 @@ func (j *styleJudge) slices(stage styleStage, d styleDiagram, f styleFigure) {
 	}
 }
 
+// solids は、塗りだけで形を見せる部品が、線の色で塗られているかを見る（UT-835 のケース 27。4.177.0）。**文字の検査では見つからない**
+// ——箱の地の色で塗ると、fork の棒は地に溶け、開始の丸は白抜きになって意味が変わる。
+func (j *styleJudge) solids(stage styleStage, d styleDiagram, f styleFigure, box, line string) {
+	filled := false
+	fork := strings.Contains(d.Source, "\nfork\n") // 状態の箱は、見出しの所を枠の見えない部品で塗るので、棒のある図だけを見る
+	for _, b := range f.Boxes {
+		filled = filled || b.Fill == line && b.Stroke == line
+		if fork && b.Fill == box && (b.Stroke == "" || b.Stroke == box) { // 処理系は、棒の枠を塗りと同じ色で書く
+			j.add(stage.Name, d.Name, "枠の見えない部品（fork の棒など）が、箱の地の色 %s で塗られている（地に溶ける。IMP-236）", box)
+		}
+	}
+	if !filled {
+		j.add(stage.Name, d.Name, "開始の丸が、線の色 %s で塗りつぶされていない（IMP-236）", line)
+	}
+}
+
+// registers は、Mono のビットの配置で、欄の種類（type）の色が、どれも違う濃さの黒か白になっているかを見る（UT-835 のケース 25。
+// 4.177.0）。1 つの灰色にまとめると、書いた人の付けた区別が消える。
+func (j *styleJudge) registers(stage styleStage, d styleDiagram, f styleFigure) {
+	ink := map[bool]string{false: "#000000", true: "#ffffff"}[stage.Dark]
+	var grades []int
+	for _, box := range f.Boxes {
+		if box.Fill == ink && !slices.Contains(grades, box.Alpha) {
+			grades = append(grades, box.Alpha)
+		}
+	}
+	if len(grades) < styleRegTypes {
+		j.add(stage.Name, d.Name, "欄の種類は %d つなのに、濃さが %d 通りしかない（%v。見分けられない。DSP-275）", styleRegTypes, len(grades), grades)
+	}
+}
+
 // compare は、段どうしを比べる（明暗ごと）。
 func (j *styleJudge) compare(dark bool, byName map[string][]styleFigure) {
 	at := func(name string) []styleFigure { return byName[stageName(dark, name)] }
@@ -264,6 +314,20 @@ func (j *styleJudge) compare(dark bool, byName map[string][]styleFigure) {
 		}
 
 		switch d.Role {
+		case roleFixed:
+			// ケース 26: 効かない図は、どの設定でもエラーにならず、元の見た目のまま
+			for _, name := range append([]string{stageMono}, styleColorNames...) {
+				if !sameColors(none, at(name)[i]) {
+					j.add(label(name), d.Name, "処理系が見た目の指定を見ないはずの図が変わった（利用者向け文書の「効かない図」を見直す。MD-092）")
+				}
+			}
+		case roleKept:
+			// ケース 28: 設定を当てない図は、Classic でも、Default の色なしとまったく同じ（差し込んだ行も出ない）
+			for _, name := range append([]string{stageMono, stageClassic}, styleColorNames...) {
+				if f := at(name)[i]; !sameColors(none, f) || f.Words != none.Words || f.LightGround {
+					j.add(label(name), d.Name, "設定を当てないはずの図が、Default の色なしと違う（MD-092）。図の中の文字は %.80q", f.Words)
+				}
+			}
 		case roleOwn:
 			// ケース 8: 図が自分で見た目を書いていれば、ほかの所は Default の色なしと同じ（github のときは見分けない）
 			for _, name := range append([]string{stageMono, stageClassic}, styleColorNames...) {
@@ -288,7 +352,7 @@ func (j *styleJudge) compare(dark bool, byName map[string][]styleFigure) {
 		}
 
 		// ケース 14: PlantUML の Classic は、Dark でも Light と同じ色で描き、白い地を敷く（エラー図は figure が見る）
-		if dark && d.Lang == "plantuml" && d.Role != roleError {
+		if dark && d.Lang == "plantuml" && d.Role != roleError && d.Role != roleKept {
 			if !sameColors(byName[stageName(false, stageClassic)][i], classic) {
 				j.add(label(stageClassic), d.Name, "Dark の Classic の色が Light と違う（この見た目に暗い色の版は無い。MD-092）")
 			}
@@ -319,65 +383,4 @@ func (j *styleJudge) compare(dark bool, byName map[string][]styleFigure) {
 	if len(github.Shadows) == 0 {
 		j.add(label(stageGitHub), name, "影が 1 つも無い（比べる検査が何も見ていない）")
 	}
-}
-
-// colors は、図に現れる色のすべて（塗り・枠・線・文字）。
-func (f styleFigure) colors() []string {
-	var out []string
-	add := func(c string) {
-		if c != "" && !slices.Contains(out, c) {
-			out = append(out, c)
-		}
-	}
-	for _, box := range f.Boxes {
-		add(box.Fill)
-		add(box.Stroke)
-	}
-	for _, line := range f.Lines {
-		add(line)
-	}
-	for _, text := range f.Texts {
-		add(text.Color)
-	}
-	return out
-}
-
-// sameColors は、2 つの図の形と文字の色が同じかを返す（並びは問わない）。
-func sameColors(a, b styleFigure) bool {
-	key := func(f styleFigure) []string {
-		var out []string
-		for _, box := range f.Boxes {
-			out = append(out, fmt.Sprintf("box %s %d %s", box.Fill, box.Alpha, box.Stroke))
-		}
-		for _, line := range f.Lines {
-			out = append(out, "line "+line)
-		}
-		for _, text := range f.Texts {
-			out = append(out, "text "+text.Text+" "+text.Color+" "+text.Ground)
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(key(a), key(b))
-}
-
-// parseHex は #rrggbb を 0〜255 の 3 つに分ける。読めなければ ok は偽。
-func parseHex(c string) (rgb [3]float64, ok bool) {
-	if len(c) != 7 || c[0] != '#' {
-		return rgb, false
-	}
-	for i := range rgb {
-		v, err := strconv.ParseUint(c[1+2*i:3+2*i], 16, 8)
-		if err != nil {
-			return rgb, false
-		}
-		rgb[i] = float64(v)
-	}
-	return rgb, true
-}
-
-// vivid は、鮮やかな色（灰色とみなせない色）かを返す。
-func vivid(c string) bool {
-	rgb, ok := parseHex(c)
-	return ok && max(rgb[0], rgb[1], rgb[2])-min(rgb[0], rgb[1], rgb[2]) > vividSpread
 }

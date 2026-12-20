@@ -203,6 +203,9 @@ function waveFigure(block, canvas) {
     }
   }
   figure.boxes = unique([...figure.boxes, ...marks]);
+  // 矢じり（<marker>）の塗り。figureOf は <defs> の中を飛ばすので、別に足す（4.177.0）
+  const heads = [...shadow.querySelectorAll("marker *")].map((shape) => rgba(getComputedStyle(shape).fill)).filter((fill) => fill && fill.a > 0);
+  figure.lines = [...new Set([...figure.lines, ...heads.map(hex)])];
   host.remove();
   return { ...figure, holder: img.closest(".wavedrom-rendered").dataset.smokeHolder || "", width: Number(img.getAttribute("width")) || 0 };
 }
