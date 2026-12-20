@@ -118,6 +118,7 @@ go_MarkView/
 │   │   ├── rawscan.go          その下で、タグとして読まれる所の区切りを求める（IMP-111。4.161.0）
 │   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
 │   │   ├── imageurl.go         画像 URL の書き換え（IMP-118。source の srcset は 4.171.0）
+│   │   ├── rootimage.go        一番外側に直に置いた生 HTML の画像を段落で包む（IMP-116。4.181.0）
 │   │   ├── drivelink.go        リンクのドライブ文字で始まる宛先（IMP-118, IMP-120。4.141.0）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
 │   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）
