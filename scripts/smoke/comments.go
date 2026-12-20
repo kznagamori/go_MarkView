@@ -88,10 +88,14 @@ var commentsDoc = []string{
 	"Same beginning of two paragraphs, number two.", // 71
 	"", // 72
 	"The hidden phrase is also outside, and Front value too.", // 73
-	"",                          // 74
-	"![dot](images/sample.png)", // 75
-	"",                          // 76
-	"Last paragraph.",           // 77
+	"",                                // 74
+	"![dot](images/sample.png)",       // 75
+	"",                                // 76
+	"Last paragraph.",                 // 77
+	"",                                // 78
+	"Twenty three characters long.",   // 79
+	"",                                // 80
+	"Twenty three characterset here.", // 81
 }
 
 // commentsLong は 200 字を超える段落（どこを取っても 1 度しか出ない）。commentsEmoji は、200 字目が絵文字の段落。
@@ -109,14 +113,23 @@ func numbered(prefix string, n int) string {
 	return strings.Join(words, " ")
 }
 
-const commentsLastLine = 77
+const commentsLastLine = 81
 
-// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜q）。
+// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜s）。
 type commentProbe struct {
 	Mark    string
 	Comment commentAnchor
-	Line    int  // 期待する行
-	Lost    bool // 元の文字が見つからない
+	Line    int    // 期待する行
+	Lost    bool   // 元の文字が見つからない
+	Text    string // 範囲の文字。空なら、控えた文字（Comment.Quote）と同じ
+}
+
+// wantText は、範囲の文字として期待するもの（空白を詰めたもの）。
+func (p commentProbe) wantText() string {
+	if p.Text != "" {
+		return p.Text
+	}
+	return p.Comment.Quote
 }
 
 // commentAnchor は、ページとやり取りするコメントの控え（IMP-281 の形。CommentDTO の位置の分）。
@@ -160,6 +173,8 @@ var commentProbes = []commentProbe{
 	{Mark: "o 改行をまたぐ文字", Comment: textAt(56, "", "終わりの文字を 次の行の", ""), Line: 56},
 	{Mark: "p Front Matter の値", Comment: textAt(2, "", "Front value", ""), Line: 2},
 	{Mark: "q 後ろの 10 字が変わった行の頭の文字", Comment: commentAnchor{Line: 19, Kind: "line", Quote: "Long opening sQQQQQQQQQQ"}, Line: 19},
+	{Mark: "r コードブロックの行の頭の文字", Comment: commentAnchor{Line: 31, Kind: "line", Quote: "third code line"}, Line: 33},
+	{Mark: "s 空白の続く控え（手で書かれたもの）", Comment: textAt(7, "one \n", "unique  \t phrase", ""), Line: 7, Text: "unique phrase"},
 }
 
 // commentSelection は決めた選択（UT-836 のケース 5）。From の Skip 文字目（UTF-16 の単位）から To の終わりまで。
@@ -184,6 +199,8 @@ var commentSelections = []commentSelection{
 	{Name: "Front Matter の値", From: "team", To: "team", Want: ptr(textAt(3, "", "team", ""))},
 	{Name: "図だけの選択", Block: ".code-block[data-mermaid]"},
 	{Name: "空白だけの選択", From: "Last paragraph.", Skip: 4, To: "Last "},
+	// 全角の空白は詰めない（空白とみなすのは MD-093 の 5 つだけ）。探す側も控えを詰めるので、o だけでは見分けられない
+	{Name: "全角の空白を含む選択", From: "全角\u3000空白の語", To: "全角\u3000空白の語", Want: ptr(textAt(56, "", "全角\u3000空白の語", ""))},
 }
 
 func ptr(a commentAnchor) *commentAnchor { return &a }
@@ -201,6 +218,9 @@ var commentLines = []commentLine{
 	{"同じ書き出しの段落が 2 つ", 69, commentAnchor{Line: 69, Kind: "line", Quote: "Same beginning of two paragraphs, number o"}},
 	{"画像だけの行", 75, commentAnchor{Line: 75}},
 	{"図の行", 52, commentAnchor{Line: 52}},
+	{"コードブロックの 2 行目", 32, commentAnchor{Line: 32, Kind: "line", Quote: "second code line"}},
+	// 24 字目が空白。除いた 23 字では次の段落にも当たるので、延ばす（**区別が付くかは、控える文字そのもので見る**）
+	{"24 字目が空白の段落", 79, commentAnchor{Line: 79, Kind: "line", Quote: "Twenty three characters long."}},
 }
 
 func commentsSource() []byte { return []byte(strings.Join(commentsDoc, "\n") + "\n") }

@@ -58,8 +58,8 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 					add("%s [%s]: 見つからない = %t（%t を期待）。返った行 %d", at, p.Mark, r.Lost, p.Lost, r.Line)
 				case r.Line != p.Line:
 					add("%s [%s]: %d 行目（%d 行目を期待）", at, p.Mark, r.Line, p.Line)
-				case p.Comment.Kind == "text" && !p.Lost && r.Text != p.Comment.Quote:
-					add("%s [%s]: 範囲の文字が %q（控えた文字 %q を期待。行は合っていても、別の所をハイライトする）", at, p.Mark, r.Text, p.Comment.Quote)
+				case p.Comment.Kind == "text" && !p.Lost && r.Text != p.wantText():
+					add("%s [%s]: 範囲の文字が %q（控えた文字 %q を期待。行は合っていても、別の所をハイライトする）", at, p.Mark, r.Text, p.wantText())
 				}
 			}
 		}

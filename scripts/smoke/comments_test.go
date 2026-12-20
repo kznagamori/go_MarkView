@@ -16,7 +16,7 @@ func okComments() commentsReport {
 		for _, p := range commentProbes {
 			r := commentResult{Line: p.Line, Lost: p.Lost}
 			if p.Comment.Kind == "text" && !p.Lost {
-				r.Text = p.Comment.Quote
+				r.Text = p.wantText()
 			}
 			out = append(out, r)
 		}
@@ -178,8 +178,8 @@ func TestCommentsDoc(t *testing.T) {
 		if p.Lost || p.Comment.Kind != "text" || strings.HasPrefix(p.Mark, "j") || strings.HasPrefix(p.Mark, "l") || strings.Contains(p.Mark, "改行") {
 			continue
 		}
-		if line := commentsDoc[p.Line-1]; !strings.Contains(line, p.Comment.Quote) {
-			t.Errorf("%s: %d 行目 %q に %q が無い", p.Mark, p.Line, line, p.Comment.Quote)
+		if line := commentsDoc[p.Line-1]; !strings.Contains(line, p.wantText()) {
+			t.Errorf("%s: %d 行目 %q に %q が無い", p.Mark, p.Line, line, p.wantText())
 		}
 	}
 	if n := len([]rune(commentsEmoji)); n < 201 || []rune(commentsEmoji)[199] != '😀' {
