@@ -17,7 +17,7 @@ GitHub 上の表示と見比べてください。違って見える箇所があ�
   MarkView は図にします（`GitHub view` の間は、GitHub と同じくコードのまま出します）。
 - **[生 HTML](#生-html) の文字色**: GitHub は `style` で付けた文字色を取り除きます。MarkView は色を付けます
   （`GitHub view` の間は付けません）。
-- 表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンは
+- 表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンと、コメントペインの●は
   MarkView の機能であり、GitHub の表示とは違います（[使い方](./usage.md#図と画像を大きく見る)）。
 
 `GitHub view` を切った既定の表示は、GitHub の見た目をもとに、見づらい所だけを変えています
@@ -41,6 +41,7 @@ GitHub 上の表示と見比べてください。違って見える箇所があ�
 - [WaveDrom 図](#wavedrom-図)
 - [リンクと画像](#リンクと画像)
 - [生 HTML](#生-html)
+- [コメント](#コメント)
 - [Front Matter](#front-matter)
 - [段落中の改行](#段落中の改行)
 
@@ -430,6 +431,7 @@ pie title 構成比
 ```
 
 **図はテーマに追従します。** `Ctrl+Shift+T` で切り替えて確かめてください。
+ツールバーの図の見た目のボタンで、白黒（`Mono`）や色を選ぶこともできます（[使い方](./usage.md#図の見た目を選ぶ)）。
 コピーボタンを押すと、描画された図ではなく**元の Mermaid ソース**がコピーされます。
 
 → [対応する Markdown 記法](./markdown.md#mermaid-図)
@@ -484,6 +486,16 @@ Renderer --> Result
 ```plantuml
 @startuml
 Alice -> : 宛先がない
+@enduml
+```
+
+**`!theme` に名前だけを書くと、PlantUML に組み込まれたテーマで描きます。**
+
+```plantuml
+@startuml
+!theme cerulean
+利用者 -> MarkView : ファイルを開く
+MarkView --> 利用者 : 表示
 @enduml
 ```
 
@@ -640,6 +652,32 @@ H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHu
 <tr><td>みかん</td><td colspan="2" align="center">集計中</td></tr>
 </table>
 
+画像の大きさは、`width` / `height` に数か `px`・`%` で書けます。こう書くと
+
+```markdown
+<img src="./img/sample.png" alt="本文の幅の半分の画像" width="50%">
+```
+
+こう出ます。`%` は、画像を置いた所の幅に対する割合です。
+
+<img src="./img/sample.png" alt="本文の幅の半分の画像" width="50%">
+
+`<picture>` を使うと、Light と Dark で違う画像を出せます。こう書くと
+
+```markdown
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./img/theme-dark.png">
+  <img src="./img/theme-light.png" alt="テーマの名前を書いた画像">
+</picture>
+```
+
+こう出ます。**`Ctrl+Shift+T` でテーマを切り替えると、`LIGHT` の画像と `DARK` の画像が入れ替わります。**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./img/theme-dark.png">
+  <img src="./img/theme-light.png" alt="テーマの名前を書いた画像">
+</picture>
+
 文字色は、`span` の `color` に決まった 7 色の値を書いたものだけが付きます。こう書くと
 
 ```markdown
@@ -668,6 +706,22 @@ H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHu
 <a id="showcase-mark"></a>ここが `<a id>` で付けた目印です。
 
 → [対応する Markdown 記法](./markdown.md#生-html)
+
+## コメント
+
+HTML のコメントは、本文に出ません。**決まった形のものは、MarkView ではコメントとして読めます。** この文書のファイルの末尾には、こう書いてあります
+
+```markdown
+<!-- L720 "この段落の「[印を付けた文字]」に": これがコメントの文です。 -->
+```
+
+`Ctrl+Shift+K` かツールバーのコメントのボタン（吹き出し）を押すと、本文の右端に黄色い●が出ます。●を押すと、コメントの文が読めます。
+
+この段落の「印を付けた文字」に、コメントが付いています。
+
+**GitHub では何も出ません。** ただし、ファイルの原文を見れば誰でも読めます。
+
+→ [対応する Markdown 記法](./markdown.md#コメント)
 
 ## Front Matter
 
@@ -735,3 +789,5 @@ description: docs/markdown.md に対応する実物の見本
 
 [^1]: 1 つ目の脚注です。本文の `[1]` から飛んできて、`↩` で戻れます。
 [^note]: 2 つ目の脚注です。ソースでは `[^note]` と名前を付けていますが、**表示は出現順の `[2]`** になります。
+
+<!-- L720 "この段落の「[印を付けた文字]」に": これがコメントの文です。 -->
