@@ -260,6 +260,7 @@ flowchart TD
     ASSET --> MDF
     OPEN --> MDF
     REND --> LURL["localurl"]
+    REND --> MDF
     DOC --> LURL
     ASSET --> LURL
     REND --> ALOG["applog"]
@@ -269,7 +270,7 @@ flowchart TD
 
 - `internal/` 同士の依存は、**`document` → `renderer`** と、**任意のパッケージ → `mdfile` / `localurl` / `applog`** の 2 系統のみとする。それ以外は作らない。共通で必要になった処理は、呼び出し側（`desktop`）で組み合わせる。
 - **`desktop` は `renderer` を直接使う**——変換器（`renderer.New`）を 1 つ作って保持し、`document.Load` と編集モードの判断（IMP-102, IMP-109, IMP-190）へ渡す。`internal/` 同士の依存ではないため上の 2 系統の外である（図の矢印は 4.105.0 で足した。それまでは描いていなかった）。
-- `mdfile`（IMP-105）を例外としているのは、開けるファイルの拡張子と種類の判定を `document`（IMP-102。種類ごとの読み込み）と `filetree`（IMP-132, IMP-135）と `session`（IMP-193）と `assetsrv`（IMP-161。画像の拡張子と Content-Type の表。4.75.0）が必要とするためである（`opener` は下の `NotFile` だけを使う。図の矢印は 4.117.0 で足した）。**ファイルとして扱えるかの判定（`NotFile`。`document` の読み込みと書き込み、`assetsrv` の配信、`opener` のエディタに渡す文書の検査、`filetree` の種類の判定）も同じ理由でここに置く**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。**`mdfile` は他のどのパッケージにも依存しない葉**であり、これを参照しても重い依存はテストバイナリに入らない。逆に判定を `document` に置くと、`document` 以外の使い手が `renderer` 経由で goldmark と chroma を引き込むことになる。**`mdfile` に依存を追加してはならない。** 依存を持たないことがこの例外の唯一の根拠である。
+- `mdfile`（IMP-105）を例外としているのは、開けるファイルの拡張子と種類の判定を `document`（IMP-102。種類ごとの読み込み）と `filetree`（IMP-132, IMP-135）と `session`（IMP-193）と `assetsrv`（IMP-161。画像の拡張子と Content-Type の表。4.75.0）が必要とするためである（`opener` は下の `NotFile` だけを使う。図の矢印は 4.117.0 で足した）。**`renderer` も使う**（`<source>` の `srcset` の候補のうち、配信できない拡張子のローカルの画像を落とすため。IMP-116。4.174.0 で図の矢印を足した）。**ファイルとして扱えるかの判定（`NotFile`。`document` の読み込みと書き込み、`assetsrv` の配信、`opener` のエディタに渡す文書の検査、`filetree` の種類の判定）も同じ理由でここに置く**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。**`mdfile` は他のどのパッケージにも依存しない葉**であり、これを参照しても重い依存はテストバイナリに入らない。逆に判定を `document` に置くと、`document` 以外の使い手が `renderer` 経由で goldmark と chroma を引き込むことになる。**`mdfile` に依存を追加してはならない。** 依存を持たないことがこの例外の唯一の根拠である。
 - `localurl`（AR-040）を例外としているのは、`/__local/` URL を**組み立てる側**（`renderer` の IMP-118）と**解く側**（`assetsrv` の IMP-161）が互いに依存できない一方（**`document` も画像ファイルの版 `Version` を使う**。IMP-102。4.75.0）、両者の規則は必ず一致していなければならないためである。食い違えばローカル画像がすべて 404 になる。逆変換の対を 1 か所に置くことで、片方だけが変わる事故を防ぐ。`mdfile` と同じく**依存を持たない葉**であり、**`localurl` に依存を追加してはならない**。
 - `applog`（IMP-023）を例外としているのは、「既定ではログを出さない」（NFR-041）が**判定を 1 か所に集めないと守れない**ためである。`MARKVIEW_DEBUG` の判定が散れば、そのうち 1 か所が漏れて配布物が出力を始める。実際に go-webview2 が標準ロガーへ直接書いていた件（IMP-023）を E2E-104 で検出しており、これは自前のコードでも同じように起こりうる。`mdfile` / `localurl` と同じく**標準ライブラリしか使わない葉**であり、**`applog` に依存を追加してはならない**。
 - `internal/` の各パッケージは Wails に依存しない。**Wails の API を呼んでよいのは `package main`（`main.go`）と `desktop` パッケージ（`desktop/` の `.go`。IMP-011）だけとする。** これにより、GUI なしのユニットテストが可能になる（NFR-070）。**「`main.go` と `app.go` の 2 つだけ」ではない。** `desktop/` は責務ごとに分割されており（`bind.go` / `editor.go` / `link.go` ほか）、ファイル名を数え上げる書き方では、追加されたファイルの扱いが読めなくなる。境界は**パッケージ**で引く。**`internal/` から `desktop` を import しない。**
