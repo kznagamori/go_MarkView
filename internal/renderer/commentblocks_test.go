@@ -42,7 +42,7 @@ func commentsOf(t *testing.T, source string) CommentBlocks {
 	return locs.Comments
 }
 
-// TestCommentBlocks は、注釈の集め方と範囲を検証する（UT-233 のケース 1〜10・13）。
+// TestCommentBlocks は、注釈の集め方と範囲を検証する（UT-233 のケース 1〜11・13〜19）。
 func TestCommentBlocks(t *testing.T) {
 	// 集めないもの（UT-013）
 	none := []struct{ name, source string }{
@@ -60,6 +60,8 @@ func TestCommentBlocks(t *testing.T) {
 		{"3: <!-->", "p\n\n<!-->\n"},
 		{"3: <!--->", "p\n\n<!--->\n"},
 		{"13: 空のファイル", ""},
+		{"16: 注釈の後ろに全角の空白", "p\n\n<!-- a -->\u3000\n"},
+		{"16: 注釈の後ろに改行しない空白", "p\n\n<!-- a -->\u00a0\n"},
 	}
 	for _, tt := range none {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,6 +84,10 @@ func TestCommentBlocks(t *testing.T) {
 		{"9: 前の注釈でないブロックがリストか",
 			"- a\n\n<!-- a -->\n<!-- b -->\n\np\n\n<!-- c -->\n", "[5,15)L [16,26)L [31,41) tail=2"},
 		{"9・13: 注釈だけの文書", "<!-- a -->\n", "[0,10) tail=0"},
+		// 頭の空白（3 つまで）は範囲に入る。1 つだけ字下げした注釈は、リストの外
+		{"15: 字下げした注釈", "- a\n\n <!-- a -->\n   <!-- b\nc -->  \n", "[5,16)L [17,34)L tail=0"},
+		// 全角の空白と NBSP は画面に 1 行分の高さで出る。空白とみなすと、後ろに本文があるのに「末尾」とする
+		{"16: 後ろに全角の空白だけの段落", "p\n\n<!-- a -->\n\n\u3000\n", "[3,13) tail=1"},
 		{"10: YAML の Front Matter", "---\na: 1\n---\np\n\n<!-- a -->\n", "[16,26) tail=0"},
 		{"10: TOML の Front Matter", "+++\na = 1\n+++\np\n\n<!-- a -->\n", "[17,27) tail=0"},
 	}
@@ -99,6 +105,54 @@ func TestCommentBlocks(t *testing.T) {
 			t.Error("注釈が 1 つも無い（見本には、途中と末尾のコメントがある。UT-214）")
 		}
 	})
+
+	// 17: 本文の始まり。注釈の前に本文があるかを見るのに使う（取り除き方の 2。IMP-139）
+	for source, want := range map[string]int{
+		"p\n": 0, "---\na: 1\n---\np\n": 13, "+++\na = 1\n+++\np\n": 14, "---\na: 1\n": 0,
+	} {
+		if got := locate(t, source).Body; got != want {
+			t.Errorf("17: %q: Body = %d, want %d", source, got, want)
+		}
+	}
+
+	// 18: 閉じていない注釈で終わる生 HTML があるか。**両方向である**——いつも真なら、コメントを付けるたびに文書を 2 回描き、
+	// 1 MB の文書で 1 秒近くかかる（NFR-012）
+	for source, want := range map[string]bool{
+		"</div>\n<!-- x\n\ny -->\n":       true,  // 空行でブロックが終わり、注釈が閉じていない
+		"- a\n\n  <!-- x\ny -->\n":        true,  // リストの項目の外の行で、ブロックが終わる
+		"<title><!-- x\n\ny\n":            true,  // 文字にするタグ（tagfilter）の後ろの注釈も、注釈として読まれる
+		"<div title=\"a\n\nb\">\n":        false, // 注釈ではない（タグの途中は見ない）
+		"p\n\n<!-- x\n":                   true,
+		"</div>\n<!-- x -->\n":            false,
+		"<div>\n\np\n\n</div>\n":          false, // 閉じていない要素は、途中ではない
+		"<p align=\"center\">a < b</p>\n": false,
+		"p <!-- x -->\n":                  false,
+		"p\n\n<!-- L1: x -->\n":           false,
+	} {
+		if got := locate(t, source).OpenComment; got != want {
+			t.Errorf("18: %q: OpenComment = %v, want %v", source, got, want)
+		}
+	}
+
+	// 19: 本文の指紋。注釈のほかが同じなら同じで、種類の並び（Blocks）が同じでも、深さか中身が違えば違う
+	digest := func(source string) string { return fmt.Sprintf("%x", locate(t, source).Digest) }
+	for _, tt := range []struct {
+		name, a, b string
+		same       bool
+	}{
+		{"注釈の有無", "p\n\n<!-- L1: x -->\n\nq\n", "p\n\nq\n", true},
+		{"Front Matter の有無", "---\na: 1\n---\np\n", "p\n", true},
+		{"段落の文字", "p\n", "q\n", false},
+		{"入れ子の深さ", "- a\n\n\n| a |\n| - |\n", "- a\n  | a |\n  | - |\n", false},
+		{"コードブロックの空の行", "- ```\n  a\n", "- ```\n  a\n\n\n", false},
+		{"中身の無いコードブロックの空の行", "- ```\n", "- ```\n\n\n", false},
+		{"図の末尾の空の行", "- ```mermaid\n  graph TD\n", "- ```mermaid\n  graph TD\n\n\n", true},
+		{"見出しの段", "# a\n", "## a\n", false},
+	} {
+		if got := digest(tt.a) == digest(tt.b); got != tt.same {
+			t.Errorf("19 %s: 指紋が同じか = %v, want %v", tt.name, got, tt.same)
+		}
+	}
 
 	t.Run("14: 図と画像のファイル", func(t *testing.T) {
 		r := New()

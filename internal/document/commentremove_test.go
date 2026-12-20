@@ -15,7 +15,7 @@ import (
 // removedComment は、取り除く 1 行のコメント。
 const removedComment = "<!-- L1: c -->"
 
-// TestRemoveComments_Examples は、取り除いた後に書かれる文字を検証する（UT-128 のケース 1〜11）。
+// TestRemoveComments_Examples は、取り除いた後に書かれる文字を検証する（UT-128 のケース 1〜11・17〜20）。
 func TestRemoveComments_Examples(t *testing.T) {
 	r := renderer.New()
 	const c = removedComment
@@ -33,6 +33,20 @@ func TestRemoveComments_Examples(t *testing.T) {
 		{"8: 後だけ空行", "p1\n" + c + "\n\np2\n", "p1\n\np2\n"},
 		{"9: 前がリストでない", "p\n\n" + c + "\n- b\n", "p\n\n- b\n"},
 		{"10: 隣がほかの注釈", "p\n\n<!-- TODO -->\n" + c + "\nq\n", "p\n\n<!-- TODO -->\nq\n"},
+		{"19: 次の行がほかの注釈", "p\n" + c + "\n<!-- TODO -->\nq\n", "p\n<!-- TODO -->\nq\n"},
+		// 前に何も無ければ、つながる相手が無い。文書の頭は、前が空行のものとして扱う
+		{"17: 文書の頭（次が空行）", c + "\n\np\n", "p\n"},
+		{"17: 文書の頭（次が空行でない）", c + "\np\n", "p\n"},
+		{"17: 文書の頭（次が字下げのコード）", c + "\n\n    code\n", "    code\n"},
+		{"17: Front Matter の直後（次が字下げのコード）", "---\na: 1\n---\n\n" + c + "\n\n    code\n", "---\na: 1\n---\n\n    code\n"},
+		// ただ取り除くと、後ろが Front Matter になって本文から消える。確かめで見つけて、中身の無い注釈に替える
+		{"18: 規則の外の形（取り除くと Front Matter になる）", c + "\n---\na: 1\n---\n", "<!-- -->\n---\na: 1\n---\n"},
+		{"18: 規則の外の形（取り除くと TOML の Front Matter になる）", c + "\n+++\na = 1\n+++\nfoo\n", "<!-- -->\n+++\na = 1\n+++\nfoo\n"},
+		// 前の `<!--` が空行で閉じずに終わっており、取り除くコメントの `-->` が閉じていた。ただ取り除くと、後ろの本文がすべて消える
+		{"20: 閉じていない注釈の後ろ", "</div>\n<!-- x\n\ny -->\n\n" + c + "\n\nbody\n", "</div>\n<!-- x\n\ny -->\n\n<!-- -->\n\nbody\n"},
+		{"20: リストの中の閉じていない注釈の後ろ", "- a\n\n  <!-- x\ny -->\n\n" + c + "\n\nbody\n", "- a\n\n  <!-- x\ny -->\n\n<!-- -->\n\nbody\n"},
+		{"20: 閉じた注釈の後ろ", "</div>\n<!-- x -->\n\n" + c + "\n\nbody\n", "</div>\n<!-- x -->\n\nbody\n"},
+		{"19: <!-- --> が要るまとまりと、要らないまとまり", "- a\n\n" + c + "\n- b\n\np1\n\n" + c + "\n\np2\n", "- a\n\n<!-- -->\n- b\n\np1\n\np2\n"},
 	}
 	for _, tt := range tests {
 		for _, v := range []struct{ name, doc, want string }{
@@ -61,6 +75,37 @@ func TestRemoveComments_Examples(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestRemoveComments_MixedNewlines は、CR だけの改行と LF が混ざった文書で、取り除いた所の前後が 1 つの CRLF につながらない
+// ことを検証する（UT-128 のケース 21。根拠: FR-143, FR-161 / IMP-139。4.178.0）。
+//
+// つながると、残したはずの空行が無くなり、行番号が 1 つ動いたのに、改行の数は変わらないので描き直さない。リストの項目の中へ
+// 表が入る形は、ブロックの並びの比較でも気づけない（入れ子の深さを持たない）。
+func TestRemoveComments_MixedNewlines(t *testing.T) {
+	r := renderer.New()
+	const c = removedComment
+
+	for _, tt := range []struct{ name, doc, want string }{
+		{"空行を 1 つ残す形", "# a\r" + c + "\nb\n", "# a\r<!-- -->\nb\n"},
+		{"行ごと取り除く形", "# a\r" + c + "\n\nb\n", "# a\r<!-- -->\n\nb\n"},
+		{"表がリストに入る形", "1. a\r" + c + "\n| a | b |\n| - | - |\n| 1 | 2 |\n", "1. a\r<!-- -->\n| a | b |\n| - | - |\n| 1 | 2 |\n"},
+		// 前後の空行を 1 つ減らす形で、つながるもの。中身の無い注釈に替えたので、ほかのコメントの番号は動かない
+		{"空行を減らす形", "a\r\r" + c + "\n\n\nb\n\n<!-- L6: z -->\n", "a\r\r<!-- -->\n\n\nb\n\n<!-- L6: z -->\n"},
+		{"つながらない形", "# a\n" + c + "\rb\n", "# a\n\rb\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ch, err := PlanDeleteComment(r, []byte(tt.doc), 0)
+			if err != nil {
+				t.Fatalf("エラー = %v, want nil", err)
+			}
+			after := spliceAll(t, []byte(tt.doc), ch)
+			if string(after) != tt.want {
+				t.Errorf("結果 = %q, want %q", after, tt.want)
+			}
+			sameBody(t, r, []byte(tt.doc), after, renderer.Options{})
+		})
 	}
 }
 

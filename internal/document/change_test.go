@@ -14,7 +14,7 @@ func pt(offset int, old, new string) Patch {
 	return Patch{Offset: offset, Old: []byte(old), New: []byte(new)}
 }
 
-// TestChange_Apply は、並べた Patch を前から順に当てることと、その逆を検証する（UT-123 のケース 1〜9）。
+// TestChange_Apply は、並べた Patch を前から順に当てることと、その逆を検証する（UT-123 のケース 1〜9・18）。
 //
 // **後の Patch の位置は、前の Patch を当てた後の内容の上の位置である**（IMP-106）。ケース 1 が要で、元の内容の上の位置と
 // して扱う実装は、Patch が 1 つのときと後ろから順に並べたとき（ケース 5）には正しく動き、コードブロックとコメントの
@@ -53,6 +53,7 @@ func TestChange_Apply(t *testing.T) {
 		{"5: 後ろが先", Change{pt(8, "ccc", "c"), pt(0, "aaa", "AAAA")}, "AAAA\nbbb\nc\n"},
 		{"6: 同じ所へ続けて足す", Change{pt(12, "", "x\n"), pt(14, "", "y\n")}, "aaa\nbbb\nccc\nx\ny\n"},
 		{"7: 空の Change", Change{}, base},
+		{"18: 前の Patch が書いた所に重なる", Change{pt(4, "bbb", "xyz"), pt(2, "a\nx", "-"), pt(3, "y", "YY")}, "aa-YYz\nccc\n"},
 	}
 	for _, tt := range applied {
 		t.Run(tt.name, func(t *testing.T) {

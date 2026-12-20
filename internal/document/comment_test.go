@@ -18,7 +18,7 @@ func sameBody(t *testing.T, r *renderer.Renderer, before, after []byte, opts ren
 	}
 }
 
-// bodyHTML は raw を変換した本文の HTML を、続く改行を 1 つに詰めて返す。
+// bodyHTML は raw を変換した本文の HTML を、空行と半角空白だけの行（字下げした注釈が残す）を除いて返す。
 func bodyHTML(t *testing.T, r *renderer.Renderer, raw []byte, opts renderer.Options) string {
 	t.Helper()
 
@@ -27,15 +27,17 @@ func bodyHTML(t *testing.T, r *renderer.Renderer, raw []byte, opts renderer.Opti
 	if err != nil {
 		t.Fatalf("Render がエラーを返した: %v", err)
 	}
-	s := res.HTML
-	for strings.Contains(s, "\n\n") {
-		s = strings.ReplaceAll(s, "\n\n", "\n")
+	var kept []string
+	for _, l := range strings.Split(res.HTML, "\n") {
+		if strings.Trim(l, " ") != "" {
+			kept = append(kept, l)
+		}
 	}
-	return strings.Trim(s, "\n")
+	return strings.Join(kept, "\n")
 }
 
 // TestPlanAddComment_Refuses は、書かないケースを検証する
-// （UT-126 のケース 1〜5。根拠: FR-161, MD-093, FR-110 / IMP-139。4.172.0）。
+// （UT-126 のケース 1〜5・19。根拠: FR-161, MD-093, FR-110 / IMP-139。4.172.0）。
 func TestPlanAddComment_Refuses(t *testing.T) {
 	r := renderer.New()
 	c := Comment{Line: 1, Text: "c"}
@@ -101,12 +103,32 @@ func TestPlanAddComment_Refuses(t *testing.T) {
 		}
 	})
 
+	t.Run("19: 種類と控えた文字が合わない", func(t *testing.T) {
+		for i, c := range []Comment{
+			{Line: 1, Quote: "q", Text: "c"},
+			{Line: 1, Kind: AnchorText, Text: "c"},
+			{Line: 1, Kind: AnchorText, Before: "b", Text: "c"},
+			{Line: 1, Kind: AnchorLine, Text: "c"},
+			{Line: 1, Kind: AnchorLine, Quote: "q", After: "a", Text: "c"},
+			{Line: 1, Kind: "other", Quote: "q", Text: "c"},
+		} {
+			if _, err := PlanAddComment(r, []byte("p\n"), c); !errors.Is(err, ErrBadComment) {
+				t.Errorf("%d: エラー = %v, want ErrBadComment", i, err)
+			}
+		}
+	})
+
 	t.Run("5: 書いたコメントが本文に入る文書", func(t *testing.T) {
 		for name, doc := range map[string]string{
 			"閉じていない ```":   "p\n\n```\nx\n",
 			"閉じていない ~~~":   "p\n\n~~~\nx\n",
 			"閉じていない <pre>": "p\n\n<pre>\nx\n",
 			"閉じていない <!--":  "p\n\n<!-- x\n",
+			// 一番外側でない所で閉じていない注釈が、脚注の一覧を隠している。コメントの `-->` が閉じると、現れる
+			// コメントの前に置く空行が、リストの項目の中のコードへ入る（一覧には現れ、ブロックの種類の並びも変わらない）
+			"リストの中の閉じていない ```":  "- ```\n  a\n",
+			"リストの中の空の ```":      "- ```",
+			"閉じていない <!-- が隠す脚注": "</div>\n<!-- x\n\ny\n\na[^1]\n\n[^1]: n\n",
 		} {
 			if _, err := PlanAddComment(r, []byte(doc), c); !errors.Is(err, ErrNoCommentPlace) {
 				t.Errorf("%s: エラー = %v, want ErrNoCommentPlace", name, err)
@@ -116,7 +138,7 @@ func TestPlanAddComment_Refuses(t *testing.T) {
 }
 
 // TestPlanAddComment は、書く所と空行・改行コード・空白の詰め方を検証する
-// （UT-126 のケース 6〜16・18。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
+// （UT-126 のケース 6〜16・18・20。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
 func TestPlanAddComment(t *testing.T) {
 	r := renderer.New()
 	const (
@@ -145,6 +167,10 @@ func TestPlanAddComment(t *testing.T) {
 		{"10: コメントの行が改行で終わらない", "p\n\n" + x, "p\n\n" + x + "\n" + c + "\n"},
 		{"11: コメントの後ろの空行を残す", "p\n\n" + x + "\n\n\n", "p\n\n" + x + "\n" + c + "\n\n\n"},
 		{"12: 形の合わない注釈で終わる", "p\n\n<!-- TODO -->\n", "p\n\n<!-- TODO -->\n\n" + c + "\n"},
+		{"20: コメントの後ろの、形の合わない注釈で終わる", "p\n\n" + x + "\n<!-- TODO -->\n", "p\n\n" + x + "\n<!-- TODO -->\n\n" + c + "\n"},
+		{"20: 空のファイル", "", c + "\n"},
+		{"20: 改行だけのファイル", "\n", "\n" + c + "\n"},
+		{"20: 空白だけの行で終わり、改行が無い", "p\n  ", "p\n  \n" + c + "\n"},
 		{"13: 途中にだけコメントがある", x + "\n\np\n", x + "\n\np\n\n" + c + "\n"},
 		{"14: CRLF", "p\r\n", "p\r\n\r\n" + c + "\r\n"},
 		{"14: CR", "p\r", "p\r\r" + c + "\r"},
@@ -207,25 +233,37 @@ func TestPlanAddComment_Endings(t *testing.T) {
 		{"リンク参照の定義", "[a]\n\n[a]: https://example.com\n"},
 		{"ブロックの数式", "$$\nx\n$$\n"},
 		{"閉じた <pre>", "<pre>\na\n</pre>\n"},
+		{"引用の中の閉じていない ```", "> ```\n> a\n"},               // 引用は空行で終わるので、コードに入らない
+		{"閉じていない <!-- が隠すものが無い", "</div>\n<!-- x\n\ny\n"}, // ケース 5 の脚注の形と対（確かめが厳しすぎない）
+		{"引用の中の空の ```", "> ```\n"},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			ch, err := PlanAddComment(r, []byte(tt.doc), c)
-			if err != nil {
-				t.Fatalf("PlanAddComment がエラーを返した: %v", err)
-			}
-			// ケース 18: 足すだけで、ほかのバイト列に触れない
-			if len(ch) != 1 || len(ch[0].Old) != 0 {
-				t.Fatalf("Change = %+v, want Old が空の Patch 1 つ", ch)
-			}
-			after := spliceAll(t, []byte(tt.doc), ch)
-			if len(after) <= len(tt.doc) {
-				t.Fatalf("何も足していない: %q", after)
-			}
-			// 鍵を渡して描く。**行番号の目印も変わらない**（描き直さなくてよい。FR-161）
-			sameBody(t, r, []byte(tt.doc), after, renderer.Options{RefKey: testKey})
-			sameComments(t, readComments(t, r, string(after)), []Comment{c})
-		})
+		// 最後の改行が無いものも同じに書ける（足した改行で、最後のブロックの中身が変わったとしない）
+		checkEnding(t, r, tt.name, tt.doc, c)
+		checkEnding(t, r, tt.name+"/改行で終わらない", strings.TrimSuffix(tt.doc, "\n"), c)
 	}
+}
+
+// checkEnding は、doc に c を付けられて、本文の HTML が変わらず、ほかのバイト列に触れないことを見る（UT-126 のケース 17・18）。
+func checkEnding(t *testing.T, r *renderer.Renderer, name, doc string, c Comment) {
+	t.Helper()
+
+	t.Run(name, func(t *testing.T) {
+		ch, err := PlanAddComment(r, []byte(doc), c)
+		if err != nil {
+			t.Fatalf("PlanAddComment がエラーを返した: %v", err)
+		}
+		// ケース 18: 足すだけで、ほかのバイト列に触れない
+		if len(ch) != 1 || len(ch[0].Old) != 0 {
+			t.Fatalf("Change = %+v, want Old が空の Patch 1 つ", ch)
+		}
+		after := spliceAll(t, []byte(doc), ch)
+		if len(after) <= len(doc) {
+			t.Fatalf("何も足していない: %q", after)
+		}
+		// 鍵を渡して描く。**行番号の目印も変わらない**（描き直さなくてよい。FR-161）
+		sameBody(t, r, []byte(doc), after, renderer.Options{RefKey: testKey})
+		sameComments(t, readComments(t, r, string(after)), []Comment{c})
+	})
 }
 
 // commentBase は UT-127 と UT-129 の基本の文書（12 行）。途中に a（0 番）、末尾に b（1 番）と c（2 番）。
@@ -256,7 +294,7 @@ func baseComment(i int, text string) Comment {
 }
 
 // TestPlanUpdateComment は、コメントを直す書き換えを検証する
-// （UT-127 のケース 1〜9・14〜16。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
+// （UT-127 のケース 1〜9・14〜16・18・20・21。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
 func TestPlanUpdateComment(t *testing.T) {
 	r := renderer.New()
 
@@ -301,6 +339,15 @@ func TestPlanUpdateComment(t *testing.T) {
 			strings.Replace(commentBase, `<!-- L7 "p2": b -->`, `<!-- L9 "p3": b -->`, 1)},
 		{"5: 途中の文を 2 行に（下を指すものも直る）", commentBase, 0, baseComment(0, "a\na2"),
 			lines("# T", "", "p1", "", `<!-- L3 "p1": a`, "a2 -->", "", "p2", "", "p3", "", `<!-- L8 "p2": b -->`, `<!-- L10 "p3": c -->`)},
+		// 直したコメント自身が下の行を指していれば、自身の番号も同じに動く（控えた文字の無いコメントは、番号だけが頼り）
+		{"20: 途中の文を 3 行に（自身も下を指す）",
+			lines("# T", "", "<!-- L6: one -->", "<!-- L6: other -->", "", "![img](a.png)", "", "p2"), 0,
+			Comment{Line: 6, Text: "one\ntwo\nthree"},
+			lines("# T", "", "<!-- L8: one", "two", "three -->", "<!-- L8: other -->", "", "![img](a.png)", "", "p2")},
+		{"20: 途中の 3 行を 1 行に（自身も下を指す）",
+			lines("# T", "", "<!-- L8: one", "two", "three -->", "<!-- L8: other -->", "", "![img](a.png)", "", "p2"), 0,
+			Comment{Line: 8, Text: "one"},
+			lines("# T", "", "<!-- L6: one -->", "<!-- L6: other -->", "", "![img](a.png)", "", "p2")},
 		{"6: 末尾の文を 2 行に（ほかは変わらない）", commentBase, 2, baseComment(2, "c\nc2"),
 			strings.Replace(commentBase, `"p3": c -->`, "\"p3\": c\nc2 -->", 1)},
 		{"7: 行数を超える行番号のものの、文だけ", lines("p", "", `<!-- L99 "無い文字": x -->`), 0,
@@ -322,6 +369,31 @@ func TestPlanUpdateComment(t *testing.T) {
 			checkInverse(t, []byte(tt.doc), ch) // ケース 15
 		})
 	}
+
+	// 手で書いた形（控えた文字の中の改行・文の前の余分な空白）。**文のほかを変えないときは、控えた文字を書き直さない**
+	t.Run("18: 手で書いた形の、文だけ", func(t *testing.T) {
+		raw := []byte(crlf("a\n  b\n\n<!-- L9 \"a\n  b\":  x -->\n"))
+		c := Comment{Line: 9, Kind: AnchorText, Quote: "a\n  b", Text: "x"}
+		if _, changed, err := PlanUpdateComment(r, raw, 0, c); err != nil || changed {
+			t.Errorf("同じ文: changed = %v, err = %v, want false, nil", changed, err)
+		}
+		c.Text = "y"
+		ch, changed, err := PlanUpdateComment(r, raw, 0, c)
+		if err != nil || !changed {
+			t.Fatalf("changed = %v, err = %v, want true, nil", changed, err)
+		}
+		if got, want := string(spliceAll(t, raw, ch)), crlf("a\n  b\n\n<!-- L9 \"a\n  b\": y -->\n"); got != want {
+			t.Errorf("結果 = %q\nwant %q", got, want)
+		}
+	})
+
+	t.Run("21: 空白の数だけが違う控えは、同じ中身", func(t *testing.T) {
+		raw := []byte(lines("a b", "", `<!-- L1 "a b": c -->`))
+		c := Comment{Line: 1, Kind: AnchorText, Quote: "a  b", Text: "c"}
+		if _, changed, err := PlanUpdateComment(r, raw, 0, c); err != nil || changed {
+			t.Errorf("changed = %v, err = %v, want false, nil（同じバイト列を書かない。FR-143）", changed, err)
+		}
+	})
 
 	t.Run("8: 行数を超える行番号を、別の値に", func(t *testing.T) {
 		doc := lines("p", "", `<!-- L99 "無い文字": x -->`)
@@ -345,7 +417,7 @@ func TestPlanUpdateComment(t *testing.T) {
 }
 
 // TestPlanDeleteComment は、コメントを消す書き換えと、ほかのコメントの行番号の直しを検証する
-// （UT-127 のケース 1・10〜17。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
+// （UT-127 のケース 1・10〜17・19。根拠: FR-161, MD-093, FR-143 / IMP-139。4.172.0）。
 func TestPlanDeleteComment(t *testing.T) {
 	r := renderer.New()
 
@@ -382,6 +454,9 @@ func TestPlanDeleteComment(t *testing.T) {
 		{"13: <!-- --> が残る（2 行にわたるもの）",
 			lines("- a", "", "<!-- L1: x", "x2 -->", "- b", "", "p", "", `<!-- L7 "p": y -->`), 0,
 			lines("- a", "", "<!-- -->", "- b", "", "p", "", `<!-- L6 "p": y -->`)},
+		{"19: 取り除く行を指していて、下に残る行が無い",
+			lines("p1", "", "<!-- L7: a -->", "", "p2", "", "<!-- L5: b -->"), 1,
+			lines("p1", "", "<!-- L5: a -->", "", "p2")},
 		{"17: 取り除く行を指すものは、その下の最初に残る行",
 			lines("# T", "", "p1", "", `<!-- L3 "p1": a -->`, "", "p2", "", "p3", "", "<!-- L5: b -->", "<!-- L6: c -->"), 0,
 			lines("# T", "", "p1", "", "p2", "", "p3", "", "<!-- L5: b -->", "<!-- L5: c -->")},

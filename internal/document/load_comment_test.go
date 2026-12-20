@@ -1,6 +1,9 @@
 package document
 
 import (
+	"crypto/sha256"
+	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -47,5 +50,44 @@ func TestLoad_Comments(t *testing.T) {
 				t.Errorf("Comments = %#v, want 空スライス", doc.Comments)
 			}
 		})
+	}
+}
+
+// TestDocument_AfterComments は、コメントを書いた後の文書の写しが、描いた本文と鍵を保ち、要約・大きさ・行数・一覧だけを
+// 新しくすることを検証する（UT-116 のケース 17。根拠: FR-161, FR-143 / IMP-199。4.178.0）。
+//
+// 要約を新しくし忘れると、自分の書き込みの監視のイベントで本文を描き直し、鍵や目印を替えると、続けて行った編集モードの
+// 操作が黙って戻される。
+func TestDocument_AfterComments(t *testing.T) {
+	r := renderer.New()
+	dir := t.TempDir()
+	const source = "# T\n\n- [ ] a\n"
+	before, err := Load(r, writeFile(t, dir, "a.md", source), LoadOptions{TextRefs: true})
+	if err != nil {
+		t.Fatalf("前提: Load がエラーを返した: %v", err)
+	}
+	was := *before
+
+	raw := []byte(bom + crlf(source+"\n<!-- L1: c -->\n"))
+	after, err := before.AfterComments(r, raw)
+	if err != nil {
+		t.Fatalf("AfterComments がエラーを返した: %v", err)
+	}
+
+	sameComments(t, after.Comments, []Comment{{Line: 1, Text: "c"}})
+	if after.Digest != sha256.Sum256(raw) || after.Size != int64(len(raw)) || after.LineCount != 5 {
+		t.Errorf("Digest・Size = %d・LineCount = %d, want 新しい内容のもの（%d・5）", after.Size, after.LineCount, len(raw))
+	}
+	// ほかは、どの欄も描いたときのまま
+	after.Comments, after.Digest, after.Size, after.LineCount = was.Comments, was.Digest, was.Size, was.LineCount
+	if !reflect.DeepEqual(*after, was) {
+		t.Errorf("ほかの欄が変わった: %+v\nwant %+v", *after, was)
+	}
+	if !reflect.DeepEqual(*before, was) {
+		t.Errorf("元の文書が変わった: %+v", *before)
+	}
+
+	if _, err := before.AfterComments(r, []byte("p\xFF\n")); !errors.Is(err, ErrNotEditable) {
+		t.Errorf("不正なバイト列: エラー = %v, want ErrNotEditable", err)
 	}
 }
