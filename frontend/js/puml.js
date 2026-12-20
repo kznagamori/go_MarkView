@@ -10,10 +10,10 @@
 
 import { holdHeight, isCurrentDrawing, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
 import { onDiagramSettled } from "./media.js";
-import { PLANTUML_MAX_SVG_SIZE, ensurePlantUML, ensureThemes, inTurn, paintPlantUML, primePlantUML } from "./pumlengine.js";
+import { PLANTUML_MAX_SVG_SIZE, ensurePlantUML, ensureThemes, inTurn, paintStyled, primePlantUML } from "./pumlengine.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
-import { state } from "./state.js";
+import { diagramLook, state } from "./state.js";
 import { S } from "./strings.js";
 
 // drawPlantUML は PlantUML ブロックを描画する（FR-024, IMP-233）。
@@ -135,10 +135,10 @@ async function drawOnePlantUML(pre, gen) {
   // 終えた図も、編集欄を開いている間は hidden で隠れる（DSP-128, IMP-264）。印を外すのは原文と入れ替える 1 か所だけ
   // （描けずに器を外す・世代が変わる・描き直しが描きかけの器を外すときは、器ごと消える）
   holder.dataset.pending = "";
-  holder.dataset.drawnTheme = state.theme; // 描いたテーマ（GitHub view を切ったときに比べる。IMP-269）
+  holder.dataset.drawnLook = diagramLook(); // 描いた見え方（GitHub view を切ったときと、編集欄を閉じたときに比べる。IMP-269, IMP-264）
   pre.after(holder);
 
-  const outcome = await paintPlantUML(holder, sourceLines(block), state.theme === "dark");
+  const { outcome, lightGround } = await paintStyled(holder, sourceLines(block), state.theme === "dark");
 
   // **待っている間に世代が変わっていれば、結果を DOM へ反映しない**（IMP-230）。描き直し（テーマの切り替え）や
   // 文書の切り替えが始まっている。描かせていた器だけを外し、原文は新しい描画に任せる（redrawPlantUML も外す）。
@@ -159,6 +159,8 @@ async function drawOnePlantUML(pre, gen) {
     holder.hidden = pre.hidden;
     // 描き終えた。印を外して図の地と角丸にする（BUG-037。外すのはここだけ）
     delete holder.dataset.pending;
+    // Classic を Dark で描いた図は、明るい色なので白い地を敷く（components.css。DSP-272, IMP-236）。**SVG は変えない**
+    holder.classList.toggle("is-light-ground", lightGround);
     pre.replaceWith(holder);
     const stale = block.querySelector(".plantuml-error");
     if (stale) stale.remove();

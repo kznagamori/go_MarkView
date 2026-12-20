@@ -477,6 +477,140 @@
   background: var(--accent-subtle);
 }
 
+/* --- 図の見た目の枚（DSP-175, UI-028, IMP-256。4.169.0） ---
+   外観はフィルターの枚（DSP-115）と同じで、幅と位置と中身だけが違う。位置は diagramstyle.js がボタンから求める（左端を
+   ボタンの左端に）。種類ごとの組を、境の線と上下 8px で分ける */
+.diagramstyle {
+  position: fixed;
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  padding: var(--space-2) 12px;
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.ds-head {
+  display: flex;
+  align-items: center;
+  height: var(--pane-btn-size);
+}
+
+.ds-title {
+  flex: 1;
+  font-weight: 600;
+  line-height: var(--pane-btn-size);
+}
+
+.ds-group + .ds-group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-muted);
+}
+
+.ds-name {
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.ds-styles,
+.ds-colors {
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+
+.ds-styles {
+  gap: 16px;
+}
+
+.ds-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-style > input {
+  flex: none;
+  margin: 0;
+}
+
+.ds-colors {
+  gap: var(--space-2);
+}
+
+.ds-color-label {
+  flex: none;
+  width: 48px;
+  color: var(--fg-muted);
+}
+
+/* 色の見本。塗りは箱の地、枠は箱の枠（DSP-275）。両方のテーマの値を diagramstyle.js が変数に置き、ここで選ぶ */
+.ds-swatch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ds-light-border);
+  border-radius: 4px;
+  background: var(--ds-light-box);
+}
+
+[data-theme="dark"] .ds-swatch {
+  border-color: var(--ds-dark-border);
+  background: var(--ds-dark-box);
+}
+
+/* 色を選ばない: 左下から右上への斜線。テーマの規則より後に置く */
+.ds-swatch.is-none,
+[data-theme="dark"] .ds-swatch.is-none {
+  border: 1px solid var(--border-default);
+  background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--danger-fg) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) var(--canvas-default);
+}
+
+.ds-swatch:hover {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+/* 選んでいる見本の輪（2px 離す）。色だけに頼らない——名前も右に出る（UI-028） */
+.ds-swatch:has(> input:checked) {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 2px;
+}
+
+/* フォーカスは、輪のさらに外側に出す（DSP-016。選んでいる見本と重ねても見分けられるように） */
+.ds-swatch:has(> input:focus-visible) {
+  box-shadow: 0 0 0 4px var(--canvas-overlay), 0 0 0 7px var(--accent-emphasis);
+}
+
+/* ラジオボタンそのものは見せない。見本の全面に重ねて、押す・Tab・方向キーを受ける */
+.ds-swatch > input {
+  position: absolute;
+  inset: -2px;
+  margin: 0;
+  opacity: 0;
+}
+
+.ds-color-name {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+/* 見た目が Default でない間は押せない。**選んでいた色の輪は残す**（戻すとその色になる。FR-073） */
+.ds-swatch:has(> input:disabled) {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+.ds-colors:has(input:disabled) > .ds-color-name {
+  color: var(--fg-subtle);
+}
+
 /* --- 図の保存の枚（DSP-174, UI-058, IMP-254。4.116.0） ---
    外観はフィルターの枚（DSP-115）と同じ。**本文から開いたら #viewer の中、拡大画面から開いたら #expand-view の中に
    置く**（pngpanel.js が移す）。位置（--pngpanel-left / --pngpanel-top）は pngpanel.js が器の内容の座標で求め、
@@ -941,6 +1075,18 @@
 .plantuml-rendered svg {
   max-width: 100%;
   height: auto;
+}
+
+/* 見た目の設定が Classic の図を Dark で描いたとき（FR-073, MD-092, DSP-272。4.169.0）。この見た目に暗い色の版は無く、明るい色で
+   描くので、図の地だけを白くする。**印は puml.js が付け、SVG は変えない**（PNG 保存の Transparent に地を残さない）。器の幅は
+   図に合わせる（本文の幅まで） */
+.plantuml-rendered.is-light-ground {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: #ffffff;
 }
 
 /* 描画しなかった理由。ソースはコードブロックのまま残す（FR-110, DSP-272）。
@@ -1623,6 +1769,11 @@
   transform: translate(var(--expand-x), var(--expand-y));
   background: var(--canvas-default);
   outline: 1px solid var(--border-muted);
+}
+
+/* Classic の PlantUML を Dark で描いた図（本文の器の is-light-ground。expand.js が引き継ぐ。DSP-272） */
+.expand-content.is-light-ground {
+  background: #ffffff;
 }
 
 /* 図と画像はその器いっぱいに描く。画像の image-rendering は既定のまま（ぼやけてよい。FR-122）。<picture> は要素ごと移し、

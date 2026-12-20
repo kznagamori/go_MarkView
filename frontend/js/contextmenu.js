@@ -25,7 +25,7 @@ import { buildItems, colorItems, keyboardPoint, linkTargetOf, placeAt, placeBelo
 const PLACES = [
   { selector: "input.search-input, input.cell-editor, textarea.code-editor", kind: "input" },
   { selector: ".about-licenses", kind: "licenses" },
-  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel", kind: null },
+  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle", kind: null },
   { selector: "#viewer", kind: "viewer" },
   // ファイルツリーの項目とツリールートの名前の行（FR-036。4.75.0）。項目と実行は treemenu.js（deps.treeMenu）
   { selector: "#tree .tree-item, #tree-root-name", kind: "tree" },

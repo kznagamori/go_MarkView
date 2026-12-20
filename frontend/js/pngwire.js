@@ -5,7 +5,7 @@
 // import しない**（main.js が initPngWiring を 1 回呼び、andPlace で切り替えを包む）。**pngpanel.js を import して
 // よいのは、ボタンを持つ側（media.js / expand.js）ではなくここ**である（IMP-200）。
 
-import { closeSheets } from "./sheets.js";
+import { ALL_SHEETS, closeSheets } from "./sheets.js";
 import { initMedia } from "./media.js";
 import { initExpand, onAllDiagramsSettled, onImagesNumbered, onTargetSettled, openExpand } from "./expand.js";
 import { diagramTarget } from "./mediabuttons.js";
@@ -34,7 +34,7 @@ export function initPngWiring(given) {
   // 図と画像のボタンから拡大画面を開き、対象の準備と数を拡大画面へ知らせる（IMP-228, IMP-253）。拡大画面を開くときは
   // 枚を閉じる（同時に開かない。保存の途中の保存の枚も閉じ、保存は続ける。FR-122, IMP-254）
   const onExpand = (target, key, opener) => {
-    closeSheets(["treefilter", "treesort", "pngpanel"]);
+    closeSheets(ALL_SHEETS);
     openExpand(target, key, opener);
   };
   // 本文の図の PNG 保存のボタン（IMP-228）。表示中の図の要素（svg。WaveDrom は img）を渡す（描き直しの間は無く、枚は

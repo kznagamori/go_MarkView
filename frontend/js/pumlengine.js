@@ -12,9 +12,11 @@
 //   4. Graphviz 不在で描くと処理系が止まる -> 読めなければ一切描かない
 //   5. 前に描けた図の種類を覚えていて、次の図を先にその種類として読む -> 捨てる図を挟む
 //   6. テーマの定義を本体に持たず、無いと !theme を黙って無視する -> themes.js を読んでから描く
+//
+// **図の見た目の設定（FR-073）は state から読む**——本文の図と PNG 保存のための描き直しが、同じ見た目になるようにする。
 
 import { loadScript, nextDiagramId } from "./drawing.js";
-import { usesTheme } from "./pumlstyle.js";
+import { isErrorDiagram, labelFix, planPlantUML, usesTheme } from "./pumlstyle.js";
 import { state } from "./state.js";
 
 // **viz-global.js を先に、plantuml.js を後に**（IMP-230, IMP-233）。
@@ -150,6 +152,38 @@ export async function paintPlantUML(holder, lines, dark) {
   return waiting;
 }
 
+// paintStyled は、図の見た目の設定（FR-073）を当てて holder に 1 枚描かせ、{ outcome, lightGround } を返す（IMP-236）。
+// outcome は paintPlantUML と同じ。lightGround は、図の地を白くするか（Classic を Dark で描いたとき）。lines は原文、dark は
+// テーマ（PNG 保存では保存の色）。
+//
+// **エラー図か、何も描かれていない図が返ってきたら、見た目の指定を差し込まずに描き直す**（MD-092）。エラー図は、差し込んだ行の
+// 分だけ行番号がずれる。中身の無い図（@startuml と @enduml だけなど）は、差し込むとエラーではなく空の図になり、理由が出ない
+// （4.177.0）。1 回だけ、同じ順番待ちの中で続けて行う。
+export async function paintStyled(holder, lines, dark) {
+  const style = state.plantumlTheme;
+  const setting = { dark, style, color: style === "default" ? state.plantumlColor : "" };
+  const plan = planPlantUML(lines, setting);
+  const outcome = await paintPlantUML(holder, plan.lines, plan.dark);
+  if (outcome !== "svg" || !plan.inserted) return { outcome, lightGround: plan.lightGround };
+  if (!isBlank(holder) && !isErrorDiagram(holder.textContent)) {
+    const fix = labelFix(lines, setting);
+    for (const text of fix ? holder.querySelectorAll(fix.selector) : []) {
+      if ((text.getAttribute("fill") || "").toLowerCase() === fix.from) text.setAttribute("fill", fix.to);
+    }
+    return { outcome, lightGround: plan.lightGround };
+  }
+
+  holder.replaceChildren();
+  await primePlantUML();
+  return { outcome: await paintPlantUML(holder, lines, dark), lightGround: false };
+}
+
+// isBlank は、処理系が何も描かなかったかを返す。Dark では、地の四角が 1 つだけ入る。
+function isBlank(holder) {
+  const drawn = holder.querySelector("svg :is(text, ellipse, circle, path, polygon, polyline, line, image)");
+  return drawn === null && holder.querySelectorAll("svg rect").length <= 1;
+}
+
 // hiddenHolder は #app の外に、描かせるための隠した器を置く（捨てる図と、PNG 保存のための描き直し）。使い終えたら外す。
 function hiddenHolder() {
   const holder = document.createElement("div");
@@ -159,8 +193,8 @@ function hiddenHolder() {
   return holder;
 }
 
-// renderPlantUMLImage は図の PNG 保存のための描き直し（FR-123, IMP-233, IMP-255。4.116.0）。**#app の外に hidden の器を
-// 置いて** { dark, maxSvgSize } で描かせ、1 の完了の検知で得た svg の要素を返して器を外す。本文の図 1 枚の描画が
+// renderPlantUMLImage は図の PNG 保存のための描き直し（FR-123, IMP-233, IMP-255。4.116.0）。**見た目は表示中のものと同じ**で、
+// 替えるのは明暗だけとする（FR-073）。**#app の外に hidden の器を置いて** 描かせ、1 の完了の検知で得た svg の要素を返して器を外す。本文の図 1 枚の描画が
 // 終わってから描く（逐次）。onDiagramSettled / syncHits を呼ばず、描画の世代を進めない。SVG 以外が入ったら例外
 // （呼び出し側は png-create）。取り込み指令の検査は Go が済ませている（鍵の合うブロックの ownSource だけを渡される）。
 export async function renderPlantUMLImage(source, dark) {
@@ -170,7 +204,7 @@ export async function renderPlantUMLImage(source, dark) {
     await primePlantUML();
     const holder = hiddenHolder();
     try {
-      if ((await paintPlantUML(holder, lines, dark)) !== "svg") throw new Error("PlantUML did not return an SVG.");
+      if ((await paintStyled(holder, lines, dark)).outcome !== "svg") throw new Error("PlantUML did not return an SVG.");
       return holder.querySelector("svg");
     } finally {
       holder.remove();

@@ -1,7 +1,7 @@
 // pngimage.js — 図を PNG にする（FR-123, IMP-255）。
 //
 // **import の制約**（IMP-200）: 自前のモジュールは lazy.js（保存のための描き直し。IMP-231, IMP-233）・media.js
-// （naturalSize。IMP-228）・state.js・util.js だけにする。mediabuttons.js / expand.js / expandbar.js と viewer.js /
+// （naturalSize。IMP-228）・pumlstyle.js（エラー図の見分け。IMP-236）・state.js・util.js だけにする。mediabuttons.js / expand.js / expandbar.js と viewer.js /
 // main.js / navigate.js / docswitch.js を import しない。import するのは pngpanel.js（IMP-254）。
 //
 // **data URL で読む**（FR-123 の NOTE）。blob URL（URL.createObjectURL）と createImageBitmap を使わない——Mermaid の
@@ -14,6 +14,7 @@
 
 import { renderMermaidImage, renderPlantUMLImage, renderWaveDromImage } from "./lazy.js";
 import { naturalSize } from "./media.js";
+import { followsSetting, isErrorDiagram } from "./pumlstyle.js";
 import { state } from "./state.js";
 import { themeCanvasColor } from "./util.js";
 
@@ -34,11 +35,17 @@ export function pngSize(svg, scale) {
 //
 // **WaveDrom の図**（4.131.0）では svg に表示中の img を受け、**色が表示中のテーマと同じでも、いつも source から SVG を作り
 // 直す**（画面には img しか無い。1 枚 3〜24 ミリ秒。IMP-234）。Transparent では矢印の上の文字の下敷きも塗らない。
+//
+// **図の見た目の設定（FR-073）は表示中のものと同じで、替わるのは明暗だけである。** PlantUML の Classic はいつも同じ明るい図
+// なので、色が違っても描き直さず、Fill の地もいつも Light の色にする（MD-092）。**エラー図と、設定を当てない図（!theme を
+// 書いた図など）は除く**——テーマの色で描いているため、ほかの図と同じに扱う。器の印（is-light-ground）では見分けない（アプリが Light のときは付かない）。
 export async function makePng(svg, options) {
+  const applied = options.kind === "plantuml" && followsSetting((options.source || "").split("\n")) && !isErrorDiagram(svg.textContent);
+  const classic = applied && state.plantumlTheme === "classic";
   // 1. 使う SVG: 色が表示中のテーマと同じなら画面の図（描き直さない）。違えば保存の色で描き直す（本文には入れない）
   let used = svg;
   if (options.kind === "wavedrom") used = await redrawWaveDrom(options);
-  else if (options.colors !== state.theme) used = await redraw(options);
+  else if (!classic && options.colors !== state.theme) used = await redraw(options);
 
   // 2. 複製して（表示中の図を変えない）、本来の大きさ × 倍率を width / height に書く（ベクタのまま目的の大きさで描かせる）
   const size = pngSize(used, options.scale);
@@ -73,7 +80,7 @@ export async function makePng(svg, options) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("The canvas is not available.");
     if (!options.transparent) {
-      context.fillStyle = themeCanvasColor(options.colors);
+      context.fillStyle = themeCanvasColor(classic ? "light" : options.colors);
       context.fillRect(0, 0, size.width, size.height);
     }
     context.drawImage(img, 0, 0, size.width, size.height);

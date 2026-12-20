@@ -19,9 +19,11 @@ import { initTreeMenu, runTreeAction, treeMenuItems } from "./treemenu.js";
 import { applyTreeAction, applyTreeRoot, refreshHeldPath } from "./treeroot.js";
 import { goUp, initTreeUp, refreshTreeUp } from "./treeup.js";
 import { browseEditor, closeEditorDialog, openEditorsForTree, openInEditor, showEditorDialog } from "./editorflow.js";
-import { closeTreeFilter, initTreeFilter, isTreeFilterFocused, isTreeFilterOpen } from "./treefilter.js";
-import { closeTreeSort, initTreeSort, isTreeSortFocused, isTreeSortOpen } from "./treesort.js";
-import { closeSheets } from "./sheets.js";
+import { initTreeFilter, isTreeFilterFocused } from "./treefilter.js";
+import { initTreeSort, isTreeSortFocused } from "./treesort.js";
+import { closeDiagramStyle, initDiagramStyle, isDiagramStyleFocused, syncDiagramStyleButton } from "./diagramstyle.js";
+import { ALL_SHEETS, closeSheets } from "./sheets.js";
+import { closeTop } from "./closetop.js";
 import {
   enterStateScreen,
   followLink,
@@ -36,18 +38,18 @@ import {
 } from "./navigate.js";
 import { initOutline } from "./outline.js";
 import { focusViewer, initViewer } from "./viewer.js";
-import { initSearch, openSearch, closeSearch, isSearchOpen, jump } from "./search.js";
+import { initSearch, openSearch, closeSearch, jump } from "./search.js";
 import { initShortcuts } from "./shortcuts.js";
-import { initOverlay, showAbout, hideAbout, isAboutOpen, hideEditors, isEditorsOpen } from "./overlay.js";
+import { initOverlay, showAbout, isAboutOpen, isEditorsOpen } from "./overlay.js";
 import { initDnd } from "./dnd.js";
-import { closeExpand, isExpandOpen } from "./expand.js";
+import { isExpandOpen } from "./expand.js";
 import { andPlace, initPngWiring } from "./pngwire.js";
-import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen, isPngSaving } from "./pngpanel.js";
+import { closePngPanel, isPngPanelFocused, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
-import { closeContextMenu, closeSubmenu, initContextMenu, isContextMenuOpen } from "./contextmenu.js";
+import { initContextMenu, isContextMenuOpen } from "./contextmenu.js";
 import { selectAllIn } from "./menuactions.js";
 import { COLORS, applyColor, canColor, canFormat, initFormat, selectionState, toggleStrike, updateFormatButtons } from "./format.js";
-import { cancelEditBox, holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
+import { holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
 import { initEditMode, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
@@ -211,7 +213,8 @@ async function boot() {
   initLineNumbers();
   initFrontMatter({ closeSearch, focusViewer });
   // GitHub view（IMP-269。4.131.0）。#app の data-view を、最初の renderDocument より前に当てる
-  initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer });
+  initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton });
+  initDiagramStyle({ focusViewer }); // 図の見た目の枚（IMP-256。4.169.0）
   initZoom();
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });
@@ -224,7 +227,7 @@ async function boot() {
   initEditMode({ api, notify: notifyError, focusViewer });
   // 編集欄の共通の部品（IMP-264）とセルの編集欄（IMP-262）。控えたものは届いたときと同じ処理で当てる
   const isTreeSheetFocused = () => isTreeFilterFocused() || isTreeSortFocused();
-  const isSheetFocused = () => isTreeSheetFocused() || isPngPanelFocused();
+  const isSheetFocused = () => isTreeSheetFocused() || isPngPanelFocused() || isDiagramStyleFocused();
   initBlockEdit({ api, notify: notifyError, focusViewer, isModalOpen: () => isDialogOpen() || isExpandOpen(), isSheetFocused, applyHeld });
   initCellEdit({ api, notify: notifyError, focusViewer });
   initCodeEdit({ api, notify: notifyError, focusViewer });
@@ -331,55 +334,6 @@ async function toggleFileTree() {
   await loadTreeRoot(state.treeRoot);
 }
 
-// ESC_SHEETS は Esc の (5) で数える枚（IMP-244）。開いているか・中にフォーカスがあるか・利用者が閉じる関数。
-// **保存の途中の図の保存の枚は数えない**（閉じず、検索バーへ進む。UI-090。4.116.0）。拡大画面から開いた枚は (2)
-const ESC_SHEETS = [
-  { open: isTreeFilterOpen, focused: isTreeFilterFocused, close: closeTreeFilter },
-  { open: isTreeSortOpen, focused: isTreeSortFocused, close: closeTreeSort },
-  { open: () => isPngPanelOpen() && !isPngPanelFromExpand() && !isPngSaving(), focused: isPngPanelFocused, close: closePngPanel },
-];
-
-// closeTop は Esc の受け口（UI-090）。**上に重なっているものから閉じる。**
-//
-// **振り分けは UI-090 の順序に固定し、この 1 か所に書く**（IMP-244）。1 回の押下で 1 つだけに働かせ、
-// 最初に当てはまったところで戻る。**他のモジュールは Esc を扱わない**——2 か所に書くと、
-// stopPropagation の有無で順序が入れ替わる。閉じるものがなければ false を返す。
-//
-//   (1) 右クリックメニュー
-//   (2) 拡大画面から開いた図の保存の枚（保存の途中なら何もしない）
-//   (3) 拡大画面・情報ダイアログ・エディタ選択ダイアログ
-//   (4) 編集欄にフォーカスがあれば取り消して、本文ペインへフォーカスを戻す
-//   (5) 枚（フィルター・並べ替え・本文から開いた図の保存）と検索バーのうち、フォーカスのある方。どちらにも無ければ
-//       枚を先に（4.73.0。IMP-271。並べ替えの枚と保存の枚は 4.116.0）
-//
-// **2 つのダイアログは同時に開かない**（IMP-252）ため、どちらを先に見ても
-// 結果は変わらない。開いていないほうは false を返して素通りする。
-function closeTop() {
-  // (1) サブメニューが開いていればサブメニューだけ。それ以外は開く前のフォーカスへ戻す（IMP-249）
-  if (closeSubmenu() || closeContextMenu()) return true;
-
-  // (2) 拡大画面から開いた図の保存の枚。**保存の途中なら何もせずに戻る**（拡大画面も閉じない。UI-090, IMP-254）
-  if (isPngPanelFromExpand()) return isPngSaving() || closePngPanel(true);
-
-  // (3) 拡大画面は情報ダイアログ・エディタ選択ダイアログと同時に開かない（IMP-251, IMP-253）
-  if (closeExpand()) return true;
-  if (hideAbout()) return true;
-  if (hideEditors()) return true;
-
-  // (4) 編集欄（セル・コードブロック）にフォーカスがあれば、取り消して本文ペインへ戻す（IMP-262, IMP-264, UI-055）。
-  //     **フォーカスが無ければ取り消さない**（4.73.0）——検索バーを閉じるつもりの Esc で入力を捨てない
-  if (cancelEditBox()) return true;
-
-  // (5) 利用者が閉じるので、枚は開いたボタンへフォーカスを戻す（IMP-271, IMP-272）。排他により開いている枚は多くて 1 つ
-  const searchFocused = isSearchOpen() && $("searchbar").contains(document.activeElement);
-  const sheet = ESC_SHEETS.find((entry) => entry.open());
-  if (sheet && (sheet.focused() || !searchFocused)) return sheet.close(true);
-  if (!isSearchOpen()) return false;
-
-  closeSearch();
-  return true;
-}
-
 // showAboutDialog は情報ダイアログを開く（FR-100, UI-100）。
 //
 // **Go を呼ぶのはここだけとし、overlay.js は受け取った値を描くだけにする**
@@ -390,7 +344,7 @@ async function showAboutDialog() {
   // **応答を待つ間に拡大画面が開いていれば出さない**（IMP-251）。同じ層（DSP-015）で #expand-view が
   // #overlay より後ろにあるため、出すと拡大画面の下に隠れる。
   if (isExpandOpen()) return;
-  closeSheets(["treefilter", "treesort", "pngpanel"]); // 同時に開かない（IMP-254, IMP-271, IMP-272）
+  closeSheets(ALL_SHEETS); // 同時に開かない（IMP-254, IMP-271, IMP-272）
   showAbout(about);
 }
 

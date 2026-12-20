@@ -14,6 +14,7 @@ import { hideStateScreen, isAboutOpen, isEditorsOpen } from "./overlay.js";
 import { isExpandOpen } from "./expand.js";
 import { isTreeFilterFocused } from "./treefilter.js";
 import { isTreeSortFocused } from "./treesort.js";
+import { isDiagramStyleFocused } from "./diagramstyle.js";
 import { closeContextMenu } from "./contextmenu.js";
 import { applyEditMode, isEditableBlock, isEditableCell } from "./editmode.js";
 import { restoreSelection } from "./format.js";
@@ -316,15 +317,15 @@ export function focusViewer() {
 }
 
 // isFocusHeldElsewhere は、本文へフォーカスを移してはならない画面（ダイアログ・拡大画面）が開いて
-// いるか、ツリーのフィルターの枚・並べ替えの枚の中にフォーカスがあるかを返す（IMP-220 の手順 11 の条件 2, UI-051。
-// 並べ替えの枚は 4.116.0）。**図の保存の枚は数えない**（手順 0a で閉じる。保存の途中の枚は操作できない。UI-051）。
+// いるか、ツリーのフィルターの枚・並べ替えの枚・図の見た目の枚の中にフォーカスがあるかを返す（IMP-220 の手順 11 の条件 2,
+// UI-051。後の 2 つは 4.116.0 と 4.169.0）。**図の保存の枚は数えない**（手順 0a で閉じる。保存の途中の枚は操作できない。UI-051）。
 //
 // **枚は「開いている」ではなく「中にフォーカスがある」で判定する**（BUG-039）。枚は再描画と文書の切り替えでも
 // 開いたまま残る（DSP-352）。開いているだけで奪わないと、枚を開いたままツリーから開いた文書で PageUp / PageDown が
 // 効かない（BUG-007 と同じ症状。IMP-248）。**別の文書へ切り替わっても、枚の中のフォーカスは残す**（利用者の判断）。
 // 枚を自動で閉じる経路（closeTreeFilter(false) / closeTreeSort(false)）は、閉じてからここを通るため当たらない。
 function isFocusHeldElsewhere() {
-  return isAboutOpen() || isEditorsOpen() || isExpandOpen() || isTreeFilterFocused() || isTreeSortFocused();
+  return isAboutOpen() || isEditorsOpen() || isExpandOpen() || isTreeFilterFocused() || isTreeSortFocused() || isDiagramStyleFocused();
 }
 
 // applyScroll は ScrollDTO の mode に従って位置を決める（IMP-302）。

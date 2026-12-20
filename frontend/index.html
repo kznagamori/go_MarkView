@@ -229,6 +229,14 @@
         <button id="btn-githubview" class="tb-btn tb-toggle" type="button" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-githubview" /></svg>
         </button>
+        <!--
+          図の見た目（UI-020 の左 11, FR-073。4.169.0）。GitHub view とテーマの間。枚（#diagramstyle）を開くボタン。**disabled を付けずに
+          読み込み、GitHub view を入れている間だけ淡色にする**（UI-021。diagramstyle.js の syncDiagramStyleButton）。絵はファイルツリー
+          の図のファイルと同じ（icon-diagram を共用する。IMP-203）
+        -->
+        <button id="btn-diagramstyle" class="tb-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-diagram" /></svg>
+        </button>
         <button id="btn-theme" class="tb-btn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-moon" /></svg>
         </button>
@@ -354,6 +362,8 @@
       <div id="treefilter" class="treefilter" role="dialog" hidden></div>
       <!-- ファイルツリーの並べ替えの枚（IMP-272, DSP-116。4.116.0）。フィルターの枚と同じ理由で外に置く -->
       <div id="treesort" class="treesort" role="dialog" hidden></div>
+      <!-- 図の見た目の枚（IMP-256, DSP-175。4.169.0）。ツールバーの #btn-diagramstyle の下に位置を求めて出す -->
+      <div id="diagramstyle" class="diagramstyle" role="dialog" hidden></div>
       <!--
         図の保存の枚（IMP-254, DSP-174。4.116.0）。1 つだけ置き、開くときに本文から開いたら #viewer の中、拡大画面から
         開いたら #expand-view の中へ移して出し、閉じたらここへ戻して隠す。#markdown の中には置かない

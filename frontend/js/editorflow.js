@@ -13,7 +13,7 @@ import { S } from "./strings.js";
 import { canEdit } from "./toolbar.js";
 import { isExpandOpen } from "./expand.js";
 import { showEditors } from "./overlay.js";
-import { closeSheets } from "./sheets.js";
+import { ALL_SHEETS, closeSheets } from "./sheets.js";
 import { showError } from "./navigate.js";
 import { showMessage } from "./status.js";
 
@@ -47,7 +47,7 @@ function present(list, opener) {
   if (!list || !Array.isArray(list.editors) || list.editors.length === 0) return;
   if (isExpandOpen()) return;
 
-  closeSheets(["treefilter", "treesort", "pngpanel"]);
+  closeSheets(ALL_SHEETS);
   showEditors(list, opener);
 }
 

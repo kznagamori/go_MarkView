@@ -286,14 +286,16 @@ export function formatMinute(ms) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-// placeUnder はツリーの枚（フィルター・並べ替え）を開いたボタンの下に置く（DSP-115, DSP-116, IMP-271, IMP-272）。
+// placeUnder はツリーの枚（フィルター・並べ替え）と図の見た目の枚を、開いたボタンの下 4px に置く（DSP-115, DSP-116, DSP-175,
+// IMP-271, IMP-272, IMP-256）。
 //
-// ボタンの下 4px に、**枚の右端をボタンの右端にそろえて**置く。左端がウィンドウの左端から 8px より左へ出るなら
-// 8px に寄せる（ペインの右へはみ出す）。幅は CSS が決める（320px。狭いウィンドウでは幅 − 16px）。枚は
-// position: fixed であり、ツリーと一緒にスクロールしない。
-export function placeUnder(sheet, button) {
+// ツリーの枚は**右端をボタンの右端にそろえ**、左へはみ出すなら左端を 8px に寄せる（ペインの右へはみ出す）。ツールバーの枚
+// （side が "left"）は**左端をボタンの左端にそろえ**、右へはみ出すなら右端から 8px に収める。幅は CSS が決める（狭いウィンドウ
+// では幅 − 16px）。枚は position: fixed であり、ツリーや本文と一緒にスクロールしない。
+export function placeUnder(sheet, button, side = "right") {
   const rect = button.getBoundingClientRect();
-  sheet.style.left = `${Math.max(8, rect.right - sheet.offsetWidth)}px`;
+  const left = side === "left" ? Math.min(rect.left, window.innerWidth - 8 - sheet.offsetWidth) : rect.right - sheet.offsetWidth;
+  sheet.style.left = `${Math.max(8, left)}px`;
   sheet.style.top = `${rect.bottom + 4}px`;
 }
 

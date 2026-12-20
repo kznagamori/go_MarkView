@@ -198,8 +198,9 @@
 
 /* --- Mermaid の図の枠（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
    GitHub の図のページは、枠の高さを図の高さと 180px の大きいほうにし、図を左右の中央に置く。px で与え、倍率に追随しない
-   （図と同じ。DSP-021）。文字を測る SVG の書体の規則は、Mermaid 13 が SVG で測らないため外した（4.168.0） */
-#app[data-view="github"] .markdown-body.is-markdown .code-block > .mermaid-rendered {
+   （図と同じ。DSP-021）。**data-view ではなく、GitHub の見た目で描いた印（is-github。lazy.js の mountDiagram）で選ぶ**——図の
+   見た目の設定が GitHub のときも同じ枠にする（FR-073, IMP-235。4.169.0）。Mermaid ファイルの図には当てない。文字を測る SVG の書体の規則は、Mermaid 13 が SVG で測らないため外した（4.168.0） */
+.markdown-body.is-markdown .code-block > .mermaid-rendered.is-github {
   min-height: 180px;
 }
 

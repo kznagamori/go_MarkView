@@ -33,6 +33,7 @@ export const S = {
   tipFrontMatterTable: "Front matter: Table / Front Matter: 表",
   tipFrontMatterSource: "Front matter: Source / Front Matter: 原文",
   tipGitHubView: "GitHub view / GitHub の表示", // UI-024, FR-072（4.131.0）。状態で変えない
+  tipDiagramStyle: "Diagram style / 図の見た目", // UI-024, FR-073（4.169.0）。状態で変えない。ショートカットを持たない
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）。
   // kinds は下の kind* の並び（表示している種類）
@@ -86,6 +87,23 @@ export const S = {
   // パスの項目は絶対パスと相対パスの 2 つ（FR-036, UI-032。4.101.0）。どちらのパスかを項目名で分かるようにする
   menuCopyAbsolutePath: "Copy absolute path",
   menuCopyRelativePath: "Copy relative path",
+
+  // 図の見た目の枚（UI-028。4.169.0）。英語だけ（UI-024）
+  styleTitle: "Diagram style",
+  styleMermaid: "Mermaid",
+  stylePlantUML: "PlantUML",
+  styleWaveDrom: "WaveDrom",
+  styleDefault: "Default",
+  styleMono: "Mono",
+  styleClassic: "Classic",
+  styleGitHub: "GitHub",
+  styleColor: "Color",
+  styleNone: "None", // 色を選ばない
+  styleIndigo: "Indigo",
+  styleEmerald: "Emerald",
+  styleRose: "Rose",
+  styleAmber: "Amber",
+  styleMidnight: "Midnight",
 
   // ファイルツリーの並べ替えの枚と、項目のツールチップ（UI-034。4.116.0）。t はローカルの時刻の YYYY-MM-DD HH:mm
   // （util.js の formatMinute。IMP-247）。**Created: の後は空白 2 つ**（2 行の日時の頭をそろえる。UI-034）

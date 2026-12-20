@@ -23,8 +23,9 @@ import { drawPlantUML, redrawPlantUML } from "./puml.js";
 import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
-import { state } from "./state.js";
-import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub view の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
+import { diagramLook, state } from "./state.js";
+import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
+import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
 
 export { drawPlantUML, redrawPlantUML } from "./puml.js";
 export { ensurePlantUML, renderPlantUMLImage } from "./pumlengine.js";
@@ -42,50 +43,6 @@ function inMermaidTurn(fn) {
   mermaidTurns = run.catch(() => {});
   return run;
 }
-
-// GitHub の図（Mermaid 12 の neo）に寄せる設定（IMP-231, DSP-024。4.168.0）。GitHub view のときだけ足す。**値は DSP-024 の表と
-// 対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）。
-//
-// Mermaid 13 には 12 の neo と同じ見た目が無い（look の指定が無くなった）。12 の配色のテーマ（classic / classic-dark）に、
-// 12.4.1 の neo と並べて測った値を足す。**合わせられない所は MD-003 の 2 つ目の表に挙げてある**（シーケンス図の行の間隔ほか）。
-const GITHUB_DIAGRAM = {
-  fontFamily: '"trebuchet ms", verdana, arial, sans-serif', // 12 の既定の書体。13 の既定は Arimo・Arial
-  flowchart: { diagramPadding: 48, curve: "basis" },
-  sequence: { diagramMarginY: 40, height: 80 },
-  er: { diagramPadding: 8, entityPadding: 9.4 },
-  gantt: { useWidth: 1200 },
-  pie: { useWidth: 1200 },
-};
-const GITHUB_VARIABLES = {
-  arrowheadGap: 4,
-  arrowheadLength: 10.5,
-  arrowheadWidth: 12.78,
-  circleArrowheadSize: 14,
-  circleArrowheadGap: 3.15,
-  crossArrowheadSize: 10.4,
-  crossArrowheadGap: 2.96,
-  nodePaddingX: 16,
-  nodePaddingY: 12,
-  stadiumPaddingX: 40,
-  stadiumPaddingY: 24,
-  hexagonPaddingX: 70,
-  hexagonPaddingY: 32,
-  hexagonSlant: 3.5,
-  doubleCircleGap: 12,
-  doubleCirclePadding: 16,
-  circlePadding: 16,
-  circleMinDiameter: 44,
-  subroutinePaddingX: 28,
-  subroutinePaddingY: 12,
-  cylinderPaddingX: 24,
-  cylinderPaddingY: 24,
-  oddPaddingX: 42,
-  oddPaddingY: 24,
-  actorRadius: 6,
-  dropShadow: "drop-shadow(1px 2px 2px rgb(185 185 185))",
-};
-const GITHUB_LIGHT = { edgeLabelBackground: "rgba(232, 232, 232, 0.5)" };
-const GITHUB_DARK = { edgeLabelBackground: "rgba(88, 88, 88, 0.5)", useGradient: true }; // Dark は枠がグラデーションになる
 
 // Mermaid（ES モジュール。4.168.0）。本体が、描く図の種類に要る chunks/ のファイルを、同じ場所から自分で読む（AR-021）。
 const MERMAID_JS = "../vendor/mermaid/mermaid-max.esm.min.mjs";
@@ -118,6 +75,18 @@ export async function switchDiagramView(root, needsMermaid, gen = startDrawing()
   if (isCurrentDrawing(gen)) onAllDiagramsSettled();
 }
 
+// switchDiagramStyle は、図の見た目の設定が変わった種類（kinds。'mermaid' / 'plantuml' / 'wavedrom'）だけを描き直す（FR-073,
+// IMP-230, IMP-256。4.169.0）。**ほかの種類は、まだ描いていないものだけを続けて描く**——描画の世代が進んで、描いている途中の
+// ものが止まるためである。重い PlantUML の図を、Mermaid の設定を変えただけで描き直さない（NFR-012）。知らせは drawDiagrams と同じ。
+export async function switchDiagramStyle(root, kinds, gen = startDrawing()) {
+  await Promise.allSettled([
+    kinds.includes("mermaid") ? redrawMermaid(root, gen) : drawMermaid(root, gen),
+    kinds.includes("plantuml") ? redrawPlantUML(root, gen) : drawPlantUML(root, gen),
+    kinds.includes("wavedrom") ? redrawWaveDrom(root, gen) : drawWaveDrom(root, gen),
+  ]);
+  if (isCurrentDrawing(gen)) onAllDiagramsSettled();
+}
+
 // redrawDiagrams はテーマの切り替えで図を描き直す（IMP-243, IMP-231, IMP-233, IMP-234）。知らせは drawDiagrams と同じ。
 //
 // **描き直した図にも原寸表示を当て直す**（onDiagramSettled。FR-121, DSP-370）。
@@ -129,7 +98,7 @@ export async function redrawDiagrams(root, gen = startDrawing()) {
 // ensureMermaid は未読込なら読み込み、テーマに合わせて初期化する（IMP-230, IMP-231）。
 export async function ensureMermaid() {
   await loadMermaid();
-  initMermaid(state.theme);
+  initMermaid();
 }
 
 // loadMermaid は Mermaid を 1 度だけ読む。**読み込みの途中で重なっても、import() が同じモジュールを返す**。読めなければ
@@ -141,8 +110,8 @@ async function loadMermaid() {
 }
 
 // renderMermaidImage は図の PNG 保存のための描き直し（FR-123, IMP-231, IMP-255。4.116.0）。保存の色（theme: light /
-// dark）で initialize し直して描き、**SVG の文字列を返したうえで表示中のテーマの設定へ戻す**。本文（#markdown）には
-// 入れず、onDiagramSettled / syncHits / onAllDiagramsSettled を呼ばず、描画の世代を進めない（本文の描画ではない）。
+// dark）で initialize し直して描き、**SVG の文字列を返したうえで表示中のテーマの設定へ戻す**。**見た目は表示中のものと同じ**で
+// （state から読む。FR-073）、替えるのは明暗だけとする。本文（#markdown）には入れず、onDiagramSettled / syncHits / onAllDiagramsSettled を呼ばず、描画の世代を進めない（本文の描画ではない）。
 // 呼ぶのは色が表示中のテーマと違うときだけ（IMP-255）。描けなければ例外（呼び出し側は png-create）。
 //
 // **Mermaid 13 の SVG の文字列には、ラベルの中身が無い**（mountDiagram）。画面の外の見えない器に入れてラベルを差し込み、
@@ -152,15 +121,14 @@ export async function renderMermaidImage(source, theme) {
   return inMermaidTurn(async () => {
     const host = document.createElement("div");
     host.className = "mermaid-offscreen";
-    initMermaid(theme);
     try {
-      const drawn = await renderOnce(source);
+      const drawn = await renderOnce(source, theme);
       document.body.appendChild(host);
       mountDiagram(host, drawn);
       return new XMLSerializer().serializeToString(host.querySelector(":scope > svg"));
     } finally {
       host.remove();
-      initMermaid(state.theme);
+      initMermaid();
     }
   });
 }
@@ -168,55 +136,64 @@ export async function renderMermaidImage(source, theme) {
 // renderOnce は図を 1 回描く（本文の図・描き直し・PNG 保存のすべてがここを通る。IMP-231）。**順番待ち（inMermaidTurn）の中で
 // 呼ぶ**——initialize と render の組を崩さない。id は描くたびに新しくする（画面の要素であり、文書の id（user-content- で
 // 始まる。AR-053）とは重ならない）。
-function renderOnce(source) {
-  return mermaid.render(nextDiagramId("mermaid"), source);
+//
+// **設定は図ごとに変わりうる**（グラフか・図が自分で見た目を書いているか。IMP-235）ので、1 枚ごとに initialize する。
+// 戻り値には、当てた見た目（look）を添える（mountDiagram が使う）。構文エラーの図は、調べられなくてもそのまま描かせ、
+// Mermaid の理由を出す（FR-023）。
+async function renderOnce(source, theme = state.theme) {
+  const setting = { style: state.mermaidTheme, color: state.mermaidColor };
+  let parsed = null;
+  if (!state.gitHubView && needsParse(setting)) parsed = await mermaid.parse(source, { suppressErrors: true });
+
+  const look = { dark: theme === "dark", ...effectiveStyle(setting, state.gitHubView, hasOwnStyle(parsed)), type: parsed ? parsed.diagramType : "" };
+  mermaid.initialize(mermaidConfig(look));
+  return { ...(await mermaid.render(nextDiagramId("mermaid"), source)), look };
 }
 
 // mountDiagram は、描いた図を器へ入れる（IMP-231。4.168.0）。**入れた後に bindFunctions を必ず呼ぶ**——Mermaid 13 の SVG の
 // 文字列には、HTML のラベルの置き場所だけがあり、無害化した中身はこの関数が差し込む。呼ばないと、ラベルの無い図になる。
 // **器は、呼ぶ前に画面の木につないでおく**（Mermaid が器の中の要素を探し、差し込む）。
 //
-// GitHub view の間は、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで絞り、線のラベルの箱の枠を外す（BUG-091）。
-function mountDiagram(holder, { svg, bindFunctions }) {
+// GitHub の見た目（GitHub view か、見た目の設定が GitHub。FR-073）では、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで
+// 絞り、線のラベルの箱の枠を外す（BUG-091）。器の is-github は、枠の最低の高さに使う（github.css。IMP-235）。
+function mountDiagram(holder, { svg, bindFunctions, look }) {
   // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
   // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
   // これ以外に図を DOM へ入れる手段がない。
   holder.innerHTML = svg;
   if (bindFunctions) bindFunctions(holder);
-  if (!state.gitHubView) return;
+  // 変数では色を分けられない文字（IMP-235 の labelFixes）。HTML のラベルは color、SVG の文字は fill で描かれる
+  for (const { selector, color, outside } of labelFixes(look)) {
+    for (const label of holder.querySelectorAll(selector)) {
+      if (!outside || isOutsideLabel(label)) Object.assign(label.style, { color, fill: color });
+    }
+  }
+  if (look.style !== "github") return;
+  holder.classList.add("is-github");
   githubLabels(holder);
   githubEdgeBoxes(holder);
 }
 
-// initMermaid は Mermaid をテーマ（light / dark）に合わせて初期化する。設定の残りは本文と保存で同じにする（IMP-231）。
-function initMermaid(theme) {
-  mermaid.initialize(mermaidConfig(theme, state.gitHubView));
+// isOutsideLabel は、フローチャートの部品の文字が、塗った箱の外にあるかを返す（IMP-235 の labelFixes）。箱の無い形（text・
+// brace など。はじめの形の塗りが none）・絵の名前（image と、形の無いもの）・絵の箱の上下に出る名前（icon）がそうなる。
+//
+// **SVG の中の位置の属性で見る**（Mermaid が書いた値）。描いた大きさを測ると、編集欄を開いて隠している間は 0 になる。
+function isOutsideLabel(label) {
+  const shape = label.closest(".node").firstElementChild;
+  if (shape.contains(label) || shape.localName === "image" || shape.getAttribute("fill") === "none") return true;
+  // 円か四角の上下の端。ほかの形は、名前が中にあるので 0 のまま
+  const [y, height, cy, r] = ["y", "height", "cy", "r"].map((name) => Number(shape.getAttribute(name)) || 0);
+  const [from, to] = r > 0 ? [cy - r, cy + r] : [y, y + height];
+  const place = /translate\([^,]+,\s*([-\d.]+)\)/.exec(label.closest(".node > g").getAttribute("transform") || "");
+  const top = place ? Number(place[1]) : 0;
+  const bottom = top + (Number(label.closest("foreignObject")?.getAttribute("height")) || 0);
+  return to > from && (top >= to || bottom <= from);
 }
 
-// mermaidConfig は mermaid.initialize の設定を組み立てる（IMP-231。4.131.0）。本文の描画・テーマの描き直し・GitHub view の
-// 切り替え・PNG 保存のための描き直しのすべてがこれを使う。**initialize は呼ぶたびに前の設定をすべて置き換える**。
-//
-// **既定の表示では、見た目に関わる設定を渡さない**（MD-080, DSP-270。4.168.0。利用者の判断）。渡すのはテーマの名前だけで、
-// 書体・線の形・余白・影は Mermaid 13 の既定のまま。資産の更新で既定が変われば見た目も変わる——黙って変わったことには、
-// 描画スモーク（UT-816）で気づく。
-function mermaidConfig(theme, gitHubView) {
-  const dark = theme === "dark";
-  const common = {
-    startOnLoad: false,
-    securityLevel: "strict", // MD-081。図の定義からスクリプトやクリックハンドラを実行させない
-    htmlLabels: true, // ラベルに書いた HTML（<span>・表など）を描く。13 の既定は false で、タグが文字のまま出る
-    // 色を決まった値で書かせる。既定では var(--mermaid-…) と color-mix() になり、SVG を画面の外で画像に読む PNG 保存
-    // （IMP-255）と、色を比べる描画スモーク（UT-816）の前提が崩れる
-    output: { cssVariables: false },
-  };
-
-  if (!gitHubView) return { ...common, theme: dark ? "dark" : "default" };
-  return {
-    ...common,
-    ...GITHUB_DIAGRAM,
-    theme: dark ? "classic-dark" : "classic",
-    themeVariables: { ...GITHUB_VARIABLES, ...(dark ? GITHUB_DARK : GITHUB_LIGHT) },
-  };
+// initMermaid は Mermaid を、表示中のテーマと見た目の設定で初期化する（IMP-231, IMP-235）。図ごとの違いは renderOnce が足す。
+function initMermaid() {
+  const look = effectiveStyle({ style: state.mermaidTheme, color: state.mermaidColor }, state.gitHubView, false);
+  mermaid.initialize(mermaidConfig({ dark: state.theme === "dark", ...look }));
 }
 
 // ensureKaTeX は未読込なら JS と CSS を読み込む（IMP-230）。
@@ -339,6 +316,7 @@ async function drawOne(pre, gen) {
 
     const holder = document.createElement("div");
     holder.className = "mermaid-rendered";
+    holder.dataset.drawnLook = diagramLook();
     // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
     holder.hidden = pre.hidden;
 

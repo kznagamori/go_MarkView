@@ -34,6 +34,23 @@ const LENGTH_KEYS = ["wave", "over", "under", "node"];
 // Dark の矢印の線と先（DSP-274）
 const DARK_ARROW = "#58a6ff";
 
+// Mono（白黒の見た目。FR-073, DSP-275。4.169.0）の値。**色を 1 つも残さない**（4.177.0。利用者の判断）。
+//
+// INK は信号の名前と矢印（もとは青）の色。LIGHT_TO_GRAY は、幅の形（narrow など）を指定した図の置き換えの表で、灰色は lowkey の
+// スキンの値。REG_* はビットの配置の欄の色（type 2〜7。WaveDrom が要素の style に書く色）と、その代わりに黒か白を塗る濃さ
+// （type の無い欄の 0.1 / 0.12 と見分けられる値）。
+const INK = { light: "#1f2328", dark: "#e6edf3" };
+const LIGHT_TO_GRAY = {
+  "#000": "#606060", "#000000": "#606060", // 線と塗り
+  "#ffffb4": "#eaeaea", "#ffe0b9": "#d7d7d7", "#b9e0ff": "#c0c0c0", // データのマス 3 / 4 / 5
+  "#ccfdfe": "#b0b0b0", "#cdfdc5": "#a0a0a0", "#f0c1fb": "#909090", "#f5c2c0": "#808080", // データのマス 6〜9
+};
+
+// LANE_MARKS は、上線と下線（over / under）の 2〜8 番の色（1 番は黒）。INK にする。
+const LANE_MARKS = /\b(fill|stroke)\s*:\s*#(?:e90000|3edd00|0074cd|ff15db|af9800|00864f|a076ff)\b/gi;
+const REG_TYPES = ["#ff0000", "#aaff00", "#00ffd5", "#ffbf00", "#00ff19", "#006aff"];
+const REG_GRAYS = { light: [0.04, 0.16, 0.22, 0.28, 0.34, 0.4], dark: [0.05, 0.18, 0.24, 0.3, 0.36, 0.42] };
+
 // Dark での色の置き換え（標準以外の形。DSP-274 の表）。**クラスの番号ではなく色の値で置き換える**——dark と narrowerer は
 // 番号が 1 つずれており、番号で対応を取ると白地に白文字のマスができた（IMP-234）。短い形と長い形の両方を持つ。
 const LIGHT_TO_DARK = {
@@ -50,6 +67,8 @@ const LIGHT_TO_DARK = {
 // 9 のマスが続くときに使われ、# の形だけを見ると Dark で薄い桃色が残った。4.177.0）
 const RULE = /([^{}]+)\{([^}]*)\}/g;
 const COLOR = /\b(fill|stroke|color)\s*:\s*(#[0-9a-f]+|rgb\([^)]*\))/gi;
+// 信号の名前と矢印の青（Light と、dark の規則の値）
+const BLUES = ["#0041c4", "#b8fffc"];
 // マスと線の規則（.s1 など）。**dark のこの規則は足さない**（番号がずれている）
 const MARK_RULE = /^\.s\d+$/;
 
@@ -257,8 +276,16 @@ export function exceedsDrawn(tree) {
   return false;
 }
 
+// monoShape は、見た目が Mono のときの波形の形を返す（MD-088, MD-092, IMP-234。4.169.0）。**幅の形は原文に従い**（幅が意味を
+// 持つことがある）、指定が無ければ lowkey（灰色の形。幅は標準と同じ）にする。
+export function monoShape(shape) {
+  return shape === "default" ? "lowkey" : shape;
+}
+
 // skinFor は形（SHAPES のどれか）とテーマ（'light' | 'dark'）からスキンを作る（MD-088, DSP-274, IMP-234）。skins は
-// 標準（window.wavedrom.waveSkin）と同梱の 5 つ（window.WaveSkin）を合わせたもの。
+// 標準（window.wavedrom.waveSkin）と同梱の 5 つ（window.WaveSkin）を合わせたもの。mono なら、色を灰色に置き換えてから
+// （lowkey はもともと灰色なので、信号の名前の青だけ）、Dark の表を当てる（DSP-275。4.169.0）。**shape は monoShape を通した
+// もの**を渡す。
 //
 // **写しを返す**——WaveDrom はスキンの <style> と <defs> の要素をそのまま図の木に入れ、recolor がそれを書き換える。写さないと
 // Dark で描いた矢じりの色が、後から Light で描く図に残る。
@@ -267,20 +294,23 @@ export function exceedsDrawn(tree) {
 //   - Dark の標準の形: WaveDrom の dark スキンのまま（形は標準と同じ）
 //   - Dark のほかの形: <style> の色の値を置き換えの表で置き換え、dark の文字と見出しの規則（.s + 番号の形でないもの）を
 //     後ろに足す。ほかの形のスキンは文字の色を指定しておらず、足さないと信号の名前が黒いまま残る
-export function skinFor(shape, theme, skins) {
-  if (theme !== "dark") return structuredClone(skins[shape]);
-  if (shape === "default") return structuredClone(skins.dark);
+export function skinFor(shape, theme, skins, mono = false) {
+  const dark = theme === "dark";
+  if (!dark && !mono) return structuredClone(skins[shape]);
+  if (dark && shape === "default") return structuredClone(skins.dark);
 
   const skin = structuredClone(skins[shape]);
   const at = styleIndex(skin);
-  const dark = skins.dark[styleIndex(skins.dark)][2];
-
-  const own = skin[at][2].replace(RULE, (rule, selector, body) => `${selector}{${body.replace(COLOR, swapColor)}}`);
-  let words = "";
-  for (const [rule, selector] of dark.matchAll(RULE)) {
-    if (!MARK_RULE.test(selector.trim())) words += rule;
+  let rules = skin[at][2];
+  if (mono && shape !== "lowkey") rules = recolorRules(rules, (color, name) => (name === "color" ? null : LIGHT_TO_GRAY[color]));
+  if (dark) {
+    rules = recolorRules(rules, (color) => LIGHT_TO_DARK[color]);
+    for (const [rule, selector] of skins.dark[styleIndex(skins.dark)][2].matchAll(RULE)) {
+      if (!MARK_RULE.test(selector.trim())) rules += rule;
+    }
   }
-  skin[at] = [skin[at][0], skin[at][1], own + words];
+  if (mono) rules = recolorRules(rules, (color) => (BLUES.includes(color) ? INK[theme] : null));
+  skin[at] = [skin[at][0], skin[at][1], rules];
   return skin;
 }
 
@@ -289,10 +319,16 @@ function styleIndex(skin) {
   return skin.findIndex((item) => Array.isArray(item) && item[0] === "style");
 }
 
-// swapColor は色の宣言 1 つを Dark の色にする。表に無い色は変えない（DSP-274）。
-function swapColor(declaration, name, color) {
-  const dark = LIGHT_TO_DARK[hexColor(color)];
-  return dark ? `${name}:${dark}` : declaration;
+// recolorRules はスキンの規則の色を置き換える。swap は #rrggbb（書かれたまま短い形もある）と宣言の名前から新しい色を返し、
+// 変えない色（表に無いもの）では空を返す（DSP-274, DSP-275）。
+function recolorRules(rules, swap) {
+  return rules.replace(RULE, (rule, selector, body) => {
+    const swapped = body.replace(COLOR, (declaration, name, color) => {
+      const to = swap(hexColor(color), name.toLowerCase());
+      return to ? `${name}:${to}` : declaration;
+    });
+    return `${selector}{${swapped}}`;
+  });
 }
 
 // hexColor は rgb( … ) の形の色を #rrggbb にする。# の形は小文字にするだけ。
@@ -309,15 +345,15 @@ function hexColor(color) {
 //     canvas が null なら塗らない（PNG 保存の Transparent。IMP-255）
 //   - Dark では、矢印の線と矢じり（#0041c4 と、先の無い線の #00f）を DSP-274 の色にし、要素の style に書き込まれた黒の
 //     線を、置き換えの表（DSP-274）と同じく #fff にする
+//   - mono なら、矢印と上線・下線を文字と同じ黒か白に、ビットの配置の欄の色（type）を黒か白の濃淡にする（DSP-275。4.177.0）
 //
 // **画面の色の値を、ここに書き写さない**（canvas は wave.js が見本の要素の計算後の値から読む）。
-export function recolor(tree, theme, canvas) {
-  const dark = theme === "dark";
+export function recolor(tree, theme, canvas, mono = false) {
   const stack = [[tree, ""]];
   while (stack.length > 0) {
     const [node, parentId] = stack.pop();
     const attrs = isObject(node[1]) ? node[1] : null;
-    if (attrs && typeof attrs.style === "string") attrs.style = restyle(node[0], attrs.style, parentId, dark, canvas);
+    if (attrs && typeof attrs.style === "string") attrs.style = restyle(node[0], attrs.style, parentId, theme, canvas, mono);
 
     const id = attrs && typeof attrs.id === "string" ? attrs.id : "";
     for (const child of node) if (Array.isArray(child)) stack.push([child, id]);
@@ -325,10 +361,16 @@ export function recolor(tree, theme, canvas) {
 }
 
 // restyle は要素 1 つの style 属性を直す（recolor の規則）。
-function restyle(tag, style, parentId, dark, canvas) {
+function restyle(tag, style, parentId, theme, canvas, mono) {
+  const dark = theme === "dark";
   if (tag === "rect" && parentId.startsWith("waves_")) return "stroke:none;fill:none";
   if (UNDERLAY.test(style)) return canvas ? `fill:${canvas};` : "fill:none;";
   if (GAP.test(style)) return canvas ? `fill:${canvas};fill-opacity:0.8;stroke:none` : "fill:none;stroke:none";
+  if (mono) {
+    const type = REG_TYPES.findIndex((color) => style.includes(`fill:${color}`));
+    if (type >= 0) style = style.replace(/fill-opacity:[\d.]+/, `fill-opacity:${REG_GRAYS[theme][type]}`).replace(`fill:${REG_TYPES[type]}`, "fill:#000");
+    for (const colored of [ARROW, LANE_MARKS]) style = style.replace(colored, (declaration, name) => `${name}:${INK[theme]}`);
+  }
   if (!dark) return style;
   return style.replace(ARROW, (declaration, name) => `${name}:${DARK_ARROW}`).replace(BLACK, (declaration, name) => `${name}:${LIGHT_TO_DARK["#000"]}`);
 }

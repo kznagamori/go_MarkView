@@ -22,6 +22,7 @@ export function initToolbar(deps) {
   // 行番号は状態で文言を変えない（UI-024）。Front Matter はいまの見せ方で変わるため frontmatter.js が設定する（IMP-268）
   setTip($("btn-linenumbers"), S.tipLineNumbers, "lineNumbers");
   setTip($("btn-githubview"), S.tipGitHubView, "gitHubView"); // 状態で文言を変えない（UI-024。4.131.0）
+  setTip($("btn-diagramstyle"), S.tipDiagramStyle, ""); // ショートカットは持たない。配線と淡色は diagramstyle.js（IMP-256。4.169.0）
   setTip($("btn-edit"), S.tipOpenInEditor, "edit");
   // 表記は shortcuts.js の editMode（Ctrl+Shift+M）から付く（IMP-244, IMP-290）
   setTip($("btn-editmode"), S.tipEditMode, "editMode");

@@ -226,6 +226,8 @@ function moveIn(target) {
   placeholder.className = "expand-placeholder";
   placeholder.style.setProperty("--placeholder-width", `${rect.width}px`);
   placeholder.style.setProperty("--placeholder-height", `${rect.height}px`);
+  // Classic の PlantUML を Dark で描いた図は、明るい色なので、拡大画面でも白い地を敷く（IMP-253, MD-092。4.169.0）
+  parts.content.classList.toggle("is-light-ground", target.closest(".plantuml-rendered.is-light-ground") !== null);
   unit.replaceWith(placeholder);
 
   view.savedMaxWidth = target.style ? target.style.maxWidth : "";
@@ -257,6 +259,7 @@ function hide() {
   endDrag();
   parts.root.hidden = true;
   parts.root.classList.remove("is-image-file");
+  parts.content.classList.remove("is-light-ground");
   $("statusbar").toggleAttribute("inert", false);
 }
 

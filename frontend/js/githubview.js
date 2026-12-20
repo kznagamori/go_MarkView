@@ -8,7 +8,7 @@
 // モジュールは state.gitHubView を読む（lazy.js などが import すると循環する）。検索・図の保存の枚・編集欄・修飾のボタン・
 // 本文ペインへのフォーカスは deps で受ける。
 
-import { saveConfig, state } from "./state.js";
+import { diagramLook, saveConfig, state } from "./state.js";
 import { isOwnRef } from "./refs.js";
 import { $, withoutTransitions } from "./util.js";
 import { requestLineNumbers } from "./linenumbers.js";
@@ -25,6 +25,8 @@ const NO_DEPS = {
   refuseIfEditing: () => false,
   updateFormatButtons() {},
   focusViewer() {},
+  closeDiagramStyle() {},
+  syncDiagramStyleButton() {},
 };
 
 // SOURCE_KINDS は GitHub view の間はコードのまま見せる図（FR-072）。器・原文・理由の行のクラスと、原文の pre を作り直す関数
@@ -50,7 +52,8 @@ const HIDDEN_WHEN_OFF = ".front-matter > .front-matter-source > .copy-btn";
 let deps = NO_DEPS;
 
 // initGitHubView は #app の data-view とボタンを state.gitHubView に合わせる（IMP-211。**最初の renderDocument より前に呼ぶ**）。
-// given: { closeSearch, closePngPanel(byUser), isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer }。
+// given: { closeSearch, closePngPanel(byUser), isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer,
+// closeDiagramStyle(byUser), syncDiagramStyleButton }（後の 2 つは 4.169.0）。
 export function initGitHubView(given) {
   deps = { ...NO_DEPS, ...given };
   syncView();
@@ -71,6 +74,8 @@ export function toggleGitHubView() {
   const markdown = isMarkdown();
   if (markdown) deps.closeSearch();
   if (!deps.isPngSaving()) deps.closePngPanel(false);
+  // 入れるときは図の見た目の枚も閉じる（ボタンが淡色になる。UI-028。4.169.0）。枚の中のフォーカスは本文ペインへ移る
+  if (!state.gitHubView) deps.closeDiagramStyle(false);
   if (hidesFocus(root, markdown)) deps.focusViewer();
 
   // 3. 反転し、読んでいた所を動かさずに 4〜7 を行う（FR-072）。図の描き直しの Promise を返す——2 つの表示では図の高さが
@@ -105,7 +110,7 @@ export function toggleGitHubView() {
 // PlantUML と WaveDrom を飛ばすので、原文の pre がそのまま見えている（IMP-230）。
 //
 //   入れる: 描いた器（描いている印の無いもの）に hidden を付け、その前に原文の pre を作り直して置く。理由の行を隠す
-//   切る:   作った pre を取り除いて器の hidden を外す。**描いたときのテーマが今と違えば器を捨てて pre を残す**（手順 7 の
+//   切る:   作った pre を取り除いて器の hidden を外す。**描いたときの見え方（テーマ）が今と違えば器を捨てて pre を残す**（手順 7 の
 //           描画が、まだ描いていない図として今のテーマで描く）。理由の行を見せる
 //
 // **鍵の合うブロックだけを触る**（isOwnRef。生 HTML の偽のブロックは描かれていない。NFR-030）。描いている印（data-pending）の
@@ -131,7 +136,7 @@ export function applySourceView(root) {
         box.before(make(block));
         box.hidden = true;
       } else if (pre && box.hidden) {
-        if (box.dataset.drawnTheme !== state.theme) box.remove();
+        if (box.dataset.drawnLook !== diagramLook()) box.remove();
         else {
           pre.remove();
           box.hidden = false;
@@ -143,7 +148,7 @@ export function applySourceView(root) {
 
 // syncView は #app の data-view とボタンの状態を合わせる（IMP-269 の「ボタンの状態」）。GitHub view のボタンの aria-pressed、
 // Front Matter のボタン（入れている間は淡色・押していない見た目・Table のツールチップ。frontmatter.js）、文字色のボタン
-// （入れている間は淡色。format.js の canColor）。
+// （入れている間は淡色。format.js の canColor）、図の見た目のボタン（同じく淡色。diagramstyle.js。4.169.0）。
 function syncView() {
   const app = $("app");
   if (state.gitHubView) app.dataset.view = "github";
@@ -152,16 +157,17 @@ function syncView() {
   $("btn-githubview").setAttribute("aria-pressed", String(state.gitHubView));
   syncFrontMatterButton();
   deps.updateFormatButtons();
+  deps.syncDiagramStyleButton();
 }
 
-// hidesFocus は、これからの切り替えで隠れる・淡色になる・動かす部品にフォーカスがあるかを返す。入れるときは Front Matter と文字色の
-// ボタンと本文の中の HIDDEN_WHEN_ON、切るときは本文の中の HIDDEN_WHEN_OFF。本文の中の部品が隠れるのは Markdown の文書だけ。
+// hidesFocus は、これからの切り替えで隠れる・淡色になる・動かす部品にフォーカスがあるかを返す。入れるときは Front Matter と文字色と
+// 図の見た目のボタンと本文の中の HIDDEN_WHEN_ON、切るときは本文の中の HIDDEN_WHEN_OFF。本文の中の部品が隠れるのは Markdown の文書だけ。
 function hidesFocus(root, markdown) {
   const active = document.activeElement;
   if (!active || active === document.body) return false;
   if (markdown && root.contains(active) && inGitHubLink(active)) return true; // 中の a を動かすとフォーカスが外れる（BUG-093）
   if (state.gitHubView) return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_OFF) !== null;
-  if (active.id === "btn-frontmatter" || active.id === "btn-color") return true;
+  if (["btn-frontmatter", "btn-color", "btn-diagramstyle"].includes(active.id)) return true;
   return markdown && root.contains(active) && active.closest(HIDDEN_WHEN_ON) !== null;
 }
 

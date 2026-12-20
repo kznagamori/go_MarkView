@@ -19,10 +19,10 @@ import { holdHeight, isCurrentDrawing, loadScript, releaseHeight, sourcePre, sta
 import { onDiagramSettled } from "./media.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
-import { state } from "./state.js";
+import { diagramLook, state } from "./state.js";
 import { S } from "./strings.js";
 import { themeCanvasColor } from "./util.js";
-import { diagramKind, exceedsDrawn, exceedsLimits, MAX_SOURCE, recolor, SHAPES, skinFor } from "./waveskin.js";
+import { diagramKind, exceedsDrawn, exceedsLimits, MAX_SOURCE, monoShape, recolor, SHAPES, skinFor } from "./waveskin.js";
 
 // **JSON5 → WaveDrom → スキン 5 つの順に読む**（IMP-234）。どれも <script> でグローバル（window.JSON5 / window.wavedrom /
 // window.WaveSkin）に置かれる。固定の id を探さないことは 3.11.1 の配布物のソースで確かめた（BR-043 の domids）。
@@ -160,8 +160,8 @@ async function drawOneWaveDrom(pre, gen, canvas) {
 
   const holder = document.createElement("div");
   holder.className = "wavedrom-rendered media-frame";
-  // 描いたときのテーマ（GitHub view を切ったときに、今のテーマと違えば描き直す。IMP-269）
-  holder.dataset.drawnTheme = state.theme;
+  // 描いたときの見え方（GitHub view を切ったときと、編集欄を閉じたときに、今と違えば描き直す。IMP-269, IMP-264）
+  holder.dataset.drawnLook = diagramLook();
   // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
   holder.hidden = pre.hidden;
   holder.appendChild(image);
@@ -173,8 +173,10 @@ async function drawOneWaveDrom(pre, gen, canvas) {
 }
 
 // waveSvg は 1 つの図の SVG の文字列と大きさを作る（IMP-234 の手順 1〜5）。描けなければ { reason }（MD-088 の文言）。
-// canvas は矢印の上の文字の下敷きの色（null なら塗らない）。
+// canvas は矢印の上の文字の下敷きの色（null なら塗らない）。**図の見た目の設定（FR-073）は state から読む**——本文の図と PNG
+// 保存のための描き直しが、同じ見た目になるようにする。
 function waveSvg(source, theme, canvas) {
+  const mono = state.wavedromTheme === "mono";
   // 1. 長さを確かめてから JSON5 で読む（式や関数は構文エラーになり、実行されない。MD-089）
   if (source.length > MAX_SOURCE) return { reason: S.waveTooLarge };
   let value;
@@ -194,13 +196,15 @@ function waveSvg(source, theme, canvas) {
     // 3. 大きさを見積もる（見積もりに使った数を value へ書き戻す）
     if (exceedsLimits(value, kind)) return { reason: S.waveTooLarge };
 
-    // 4. 形は原文の config.skin、明暗はアプリのテーマ（MD-088）。reg と assign は、テーマに合わせて標準か dark
-    const shape = SHAPES.includes(value.config.skin) ? value.config.skin : "default";
-    const name = kind === "signal" && shape !== "default" ? shape : theme === "dark" ? "dark" : "default";
+    // 4. 形は原文の config.skin、明暗はアプリのテーマ（MD-088）。reg と assign は、テーマに合わせて標準か dark。見た目が Mono なら、
+    //    波形は灰色の形にする（幅の形は原文のまま。IMP-234）
+    let shape = kind === "signal" && SHAPES.includes(value.config.skin) ? value.config.skin : "default";
+    if (mono && kind === "signal") shape = monoShape(shape);
+    const name = shape !== "default" ? shape : theme === "dark" ? "dark" : "default";
     value.config.skin = name;
     if (kind === "signal") measureNames(value.signal);
     const skins = { ...window.wavedrom.waveSkin, ...window.WaveSkin };
-    const skin = skinFor(kind === "signal" ? shape : "default", theme, skins);
+    const skin = skinFor(shape, theme, skins, mono && kind === "signal");
 
     // 5. 図の木を作り、できた図の大きさを確かめ、色を直して文字列にする
     const tree = window.wavedrom.renderAny(0, value, { [name]: skin }, false, false);
@@ -208,7 +212,7 @@ function waveSvg(source, theme, canvas) {
     const width = tree[1].width;
     const height = tree[1].height;
     if (!(width > 0 && height > 0)) return { reason: S.waveFailed };
-    recolor(tree, theme, canvas);
+    recolor(tree, theme, canvas, mono);
     return { svg: window.wavedrom.onml.stringify(tree), width, height };
   } catch {
     // 描く途中の例外（WaveDrom の中・深すぎる入れ子など）

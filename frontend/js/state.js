@@ -46,11 +46,22 @@ export const state = {
   treeSortKey: "name", // ツリーの並べ替えの基準 "name" | "created" | "modified"（FR-038）
   treeSortDesc: false, // ツリーの並べ替えを降順にするか（FR-038）
   gitHubView: false, // GitHub と同じ見た目にするか（FR-072）
+  // 4.169.0 の設定の 6 項目（UI-110。ConfigDTO）。扱いは上と同じ。値の一覧は IMP-150。**GitHub view の間も、図の見た目は
+  // 利用者が選んだ値のまま持つ**（FR-073）。色は、見た目が default のときだけ使う（ほかでも値は残す）
+  mermaidTheme: "default", // 図の見た目 "default" | "mono" | "classic" | "github"（FR-073）
+  mermaidColor: "", // "" | "indigo" | "emerald" | "rose" | "amber" | "midnight"
+  plantumlTheme: "default", // "default" | "mono" | "classic"
+  plantumlColor: "",
+  wavedromTheme: "default", // "default" | "mono"
+  commentsVisible: false, // コメントペインを出す設定か（FR-160）
 };
 
 // SAVED_KEYS は init.config から state へ写す、保存する設定の項目（IMP-211）。テーマ・ペイン（applyPanes が写す）と
 // 倍率（保存しない）を除いたもの。**configPatch の項目と同じ名前**であり、ConfigDTO（IMP-303）の JSON の名前に合わせる。
-const SAVED_KEYS = ["treeShowDiagrams", "treeShowImages", "lineNumbers", "frontMatter", "pngScale", "pngTransparent", "treeSortKey", "treeSortDesc", "gitHubView"];
+const SAVED_KEYS = [
+  "treeShowDiagrams", "treeShowImages", "lineNumbers", "frontMatter", "pngScale", "pngTransparent", "treeSortKey", "treeSortDesc", "gitHubView",
+  "mermaidTheme", "mermaidColor", "plantumlTheme", "plantumlColor", "wavedromTheme", "commentsVisible",
+];
 
 // copySavedConfig は起動時に init.config の保存する設定を state へ写す（IMP-211）。**写さないと、最初の saveConfig が
 // 既定値を送って保存値を上書きする**（Go 側の ReadDir は保存値で絞り・並べる）。GetInitialState のゼロ値のときは
@@ -74,7 +85,7 @@ export function copySavedConfig(config) {
 // **state.zoom は含めない。** 倍率は保存しないため Go 側に対応するフィールドが
 // なく、ConfigDTO にも無い（UI-111, UI-115, IMP-150, IMP-303）。
 //
-// **4.116.0 の 6 項目と gitHubView も送る**（UI-110, IMP-303）。Go は受け取った値をそのまま写す（往路と復路で同じ意味）ため、
+// **4.116.0 の 6 項目と gitHubView と、4.169.0 の 6 項目も送る**（UI-110, IMP-303）。Go は受け取った値をそのまま写す（往路と復路で同じ意味）ため、
 // 送らなければ JSON に無い項目がゼロ値になり、Normalize で既定値へ戻る（P41 の申し送り。課題 A20）。
 export function configPatch() {
   const patch = {
@@ -86,6 +97,13 @@ export function configPatch() {
   };
   for (const key of SAVED_KEYS) patch[key] = state[key];
   return patch;
+}
+
+// diagramLook は、図の見え方を決める設定（テーマと、図の見た目の 5 つ。FR-073）を 1 つの文字列にする（4.177.0）。**描いた器の
+// data-drawn-look に控え**（lazy.js・puml.js・wave.js）、今の見え方で描かれているかを後から見分ける——編集欄を閉じたとき
+// （IMP-264）と、GitHub view を切ったとき（IMP-269）。見え方が変わっても、その図だけを飛ばす場面があるためである。
+export function diagramLook() {
+  return [state.theme, state.mermaidTheme, state.mermaidColor, state.plantumlTheme, state.plantumlColor, state.wavedromTheme].join("/");
 }
 
 // 送信待ちの UpdateConfig。**同時に 1 つしか飛ばさない**（IMP-310）。

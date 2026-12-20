@@ -14,7 +14,7 @@ import { diagramKeyOf } from "./mediabuttons.js";
 import { onBlockEditing } from "./pngpanel.js";
 import { isEditableRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
-import { state } from "./state.js";
+import { diagramLook, state } from "./state.js";
 import { S } from "./strings.js";
 import { $, icon, isTabKey, replaceInInput } from "./util.js";
 
@@ -180,7 +180,7 @@ function buildEditor(block, ref, text) {
 
   const actions = document.createElement("div");
   actions.className = "edit-actions";
-  const current = { block, ref, box, textarea, hiddenNodes: [], theme: state.theme, pending: null };
+  const current = { block, ref, box, textarea, hiddenNodes: [], pending: null };
   actions.append(button("edit-cancel", S.cancel, () => cancel(current)), button("edit-save", S.save, () => commit(current)));
 
   box.append(textarea, actions);
@@ -311,7 +311,7 @@ async function commit(current) {
   if (!result.stale && !result.error) {
     showOriginal(current);
     finish(current);
-    redrawIfThemeChanged(current);
+    redrawIfLookChanged(current);
     return;
   }
 
@@ -351,11 +351,13 @@ function showOriginal(current) {
   syncHits(current.block);
 }
 
-// redrawIfThemeChanged は、編集欄を開いている間にテーマが変わっていれば、図をいまのテーマで描き直す（テーマの描き
-// 直しは編集中のブロックを飛ばしている。IMP-264, DSP-370）。**is-code-editing を外した後に呼ぶ**——付いたままだと
-// 描き直しがまた飛ばす。
-function redrawIfThemeChanged(current) {
-  if (current.theme !== state.theme && kindOf(current.block) !== "code" && current.block.isConnected) redrawDiagrams($("markdown"));
+// redrawIfLookChanged は、図が今と違う見え方（テーマ・図の見た目の設定）で描かれていれば、今の見え方で描き直す（どちらの描き直し
+// も編集中のブロックを飛ばしている。IMP-264, IMP-256, DSP-370）。**開いたときの設定ではなく、描いた図の控え（data-drawn-look）と
+// 比べる**——開いている間に描き終えた図は、開いたときとも閉じるときとも違う見え方でありうる（4.177.0）。
+// **is-code-editing を外した後に呼ぶ**——付いたままだと、描き直しがまた飛ばす。
+function redrawIfLookChanged(current) {
+  const drawn = current.block.querySelector(":scope > [data-drawn-look]:not([data-pending])");
+  if (drawn && drawn.dataset.drawnLook !== diagramLook() && current.block.isConnected) redrawDiagrams($("markdown"));
 }
 
 // cancel は取り消す（IMP-264。Cancel か、フォーカスのある Esc）。Go は呼ばない。本文ペインへ戻す。
@@ -365,7 +367,7 @@ function cancel(current) {
   current.box.remove();
   showOriginal(current);
   finish(current);
-  redrawIfThemeChanged(current);
+  redrawIfLookChanged(current);
   deps.focusViewer();
 }
 
