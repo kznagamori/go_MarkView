@@ -163,6 +163,7 @@ func (a *App) openOutcome(req openRequest) (*DocumentDTO, openOutcome, error) {
 		view.editable = a.edit.CanStart(doc, true)
 		view.editMode = a.edit.On()
 		view.editSeq = a.edit.Seq()
+		view.commentRev = a.edit.CommentRev()
 
 	case outcomeState:
 		a.edit.Left()

@@ -3,7 +3,7 @@ package desktop
 // 本ファイルは編集モード（FR-140〜FR-144）のバインドメソッドの戻り値を定める（IMP-316）。
 // 処理の中身は editmode.go（IMP-195）にある。外部エディタ（dto_editor.go）と混ぜない。
 //
-// **表示の更新はこれらの戻り値ではなく document:changed（IMP-320）で届く**（AR-061）。
+// **表示の更新はこれらの戻り値ではなく document:changed（IMP-320）で届く**（AR-061。例外は EditResultDTO.Comments）。
 // フロントエンドは、戻り値とイベントのどちらが先に届いても成り立つように書く（IMP-195）。
 //
 // **目印の値（ref）はフロントエンドが HTML から読んだ文字列をそのまま受け取り、Go 側で解く**
@@ -31,6 +31,9 @@ type EditResultDTO struct {
 	// Notice は、成功したが知らせることがあるときの種別（"format-widened"。FR-146）。無ければ空。
 	// **Changed が真のときだけ設定する**（IMP-316）。フロントエンドは警告として出す（IMP-315）。
 	Notice string `json:"notice"`
+	// Comments は、取り消し・やり直しがコメントだけの操作で、本文の行番号が動かなかったときの新しい一覧（FR-161。
+	// 4.169.0）。**このとき document:changed は届かない。** ほかのときは null。
+	Comments *CommentListDTO `json:"comments"`
 }
 
 // CellSourceDTO はセルの編集欄に入れるソース（FR-142, IMP-316）。

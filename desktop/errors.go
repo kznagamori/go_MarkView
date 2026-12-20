@@ -205,12 +205,13 @@ func newDialogFailedDTO() *ErrorDTO {
 	return &ErrorDTO{Kind: errKindDialogFailed, Message: "Cannot open the file dialog."}
 }
 
-// newEditErrorDTO は編集モードの書き込みの失敗を伝える（IMP-315, IMP-195, FR-143）。
+// newEditErrorDTO は、表示中のファイルへの書き込み（編集モードとコメント）の失敗を伝える（IMP-315, IMP-195, IMP-199, FR-143）。
 //
 //	document.ErrChanged      → edit-conflict（書き込む前にファイルが変更されていた）
 //	document.ErrRejected     → edit-rejected（書き込む内容の確かめで拒んだ。セル・コードブロック・図）
 //	document.ErrLocked       → code-locked（前置きが行ごとに違うコードブロック。FR-145）
 //	document.ErrCannotFormat → format-rejected（修飾を分けられない・確かめで拒んだ。FR-146）
+//	document.ErrNoCommentPlace → comment-rejected（書くと文書の見え方が変わる。FR-161, FR-162）
 //	それ以外                 → edit-failed（document.ErrPermission・不正なバイト列や位置の食い違いの
 //	                           document.ErrNotEditable・書き込みの失敗・回復したパニック）
 //
@@ -234,6 +235,9 @@ func newEditErrorDTO(path string, err error) *ErrorDTO {
 		kind, message = errKindCodeLocked, "This code block cannot be edited in MarkView."
 	case errors.Is(err, document.ErrCannotFormat):
 		kind, message = errKindFormatRejected, "This formatting cannot be applied here."
+	case errors.Is(err, document.ErrNoCommentPlace):
+		kind = errKindCommentRejected
+		message = "Comments cannot be added here: the document ends inside an unclosed block."
 	}
 	if kind != "" {
 		return &ErrorDTO{Kind: kind, Message: message, Path: path}

@@ -1,10 +1,7 @@
 package desktop
 
 import (
-	"crypto/sha256"
 	"errors"
-	"os"
-	"path/filepath"
 
 	"github.com/kznagamori/go_MarkView/internal/document"
 	"github.com/kznagamori/go_MarkView/internal/mdfile"
@@ -22,6 +19,8 @@ import (
 //
 // **書き込みの戻り値に DocumentDTO を載せない**（AR-061）。表示は document:changed だけで届き、
 // 戻り値とイベントの到着順は決まっていない（IMP-261）。
+//
+// 書き込みの手順（IMP-195 の表の 1〜8）は、コメントの書き込み（comment.go）と共に editwrite.go の write を使う。
 
 // SetEditMode は編集モードを始める・終える（IMP-310, IMP-195, FR-140）。
 //
@@ -45,7 +44,7 @@ func (a *App) SetEditMode(on bool) (res EditModeDTO) {
 	defer a.ioMu.Unlock()
 
 	if on {
-		current, showing := a.shownDocument()
+		current, showing, _ := a.shownDocument()
 		// Start は既に編集モードの間も真を返す（ボタンの二重押しで履歴を消さない。IMP-109）。
 		// 描き直すのは、いま始めたときだけにする。
 		wasOn := a.edit.On()
@@ -186,8 +185,8 @@ func (a *App) editSource(op document.Op, get func(*document.Document, []byte) (s
 	defer a.ioMu.Unlock()
 
 	// 1, 2. 指示を作った描画がいまの描画か（IMP-109 の Check）。
-	current, showing := a.shownDocument()
-	if a.edit.Check(current, showing, false, op) != nil {
+	current, showing, shown := a.shownDocument()
+	if a.edit.Check(current, showing, shown, op) != nil {
 		return "", nil, true
 	}
 
@@ -214,149 +213,12 @@ func (a *App) editSource(op document.Op, get func(*document.Document, []byte) (s
 	return text, nil, false
 }
 
-// writeEdit は書き込みの処理（IMP-195 の表の 1〜8）を行う。**呼び出し元は ioMu を持たないこと。**
+// writeEdit は write の結果を EditResultDTO へ写す（IMP-316）。**呼び出し元は ioMu を持たないこと。**
 //
-// **順序を変えない。** 番号は IMP-109 の判断の番号と揃えている。
+// Comments が null でないのは、取り消し・やり直しがコメントだけの操作で、本文の行番号が動かなかったときだけである
+// （document:changed は届かない。FR-161, IMP-195）。
 func (a *App) writeEdit(op document.Op) EditResultDTO {
-	a.ioMu.Lock()
-	defer a.ioMu.Unlock()
+	w := a.write(op)
 
-	// 1, 2. **省かない。** フロントエンドは見た目を先に変えてから呼ぶ（IMP-261）ため、呼び出しは
-	// 描画より遅れて届きうる。その間にドロップなどで文書が切り替わっていると、current は既に
-	// 別の文書を指している——鍵の照合がそれを止める（FR-143）。Stale は通知しない。
-	// TODO(v1.2.0): 3 つ目（コメントペインを出す設定か）は、コメントの実装で cfg.CommentsVisible を渡す（IMP-195）。
-	current, showing := a.shownDocument()
-	if a.edit.Check(current, showing, false, op) != nil {
-		return EditResultDTO{Stale: true}
-	}
-
-	// 3. 実体のパスを求めて読む。解決・読み込みの失敗は edit-failed。大きすぎるなら ErrChanged。
-	real, raw, err := readForEdit(current.Path)
-	if err != nil && !errors.Is(err, document.ErrChanged) {
-		return EditResultDTO{Error: newEditErrorDTO(current.Path, err)}
-	}
-
-	// 4, 5. 把握している内容と一致するかを確かめ、書き換えを作る（IMP-109 の Plan）。
-	// 構文解析は mu の外で行う（ioMu の内側ではある）。
-	// 種類は表示中の文書のもの（コードブロックと図の書き換えが Markdown と図のファイルで分かれる）。
-	var entry document.Entry
-	changed, widened := false, false
-	if err == nil {
-		entry, changed, widened, err = a.edit.Plan(a.renderer, raw, current.Kind, op)
-	}
-	switch {
-	case errors.Is(err, document.ErrChanged):
-		return EditResultDTO{Error: a.resolveConflict(current)}
-	case errors.Is(err, document.ErrStale):
-		return EditResultDTO{Stale: true}
-	case err != nil:
-		// 確かめで拒んだ（ErrRejected / ErrLocked / ErrCannotFormat）・不正なバイト列や位置の
-		// 食い違い（ErrNotEditable）。**黙って戻すと確定した入力が通知も無く消える**
-		// （FR-142, FR-110）。種別は newEditErrorDTO が分ける（IMP-315）。
-		return EditResultDTO{Error: newEditErrorDTO(current.Path, err)}
-	case !changed:
-		// 内容が変わらない・取り消すものが無い。何も書かない（FR-142, FR-144）。
-		return EditResultDTO{}
-	}
-
-	// 6. 新しい内容を作り、**3 で解決した実体のパスへ**書く。Replace の中で改めて解決すると、
-	// その間にリンク先が変わった場合に、読んだファイルと書くファイルが食い違う。
-	after, err := entry.Change.Apply(raw)
-	if errors.Is(err, document.ErrChanged) {
-		return EditResultDTO{Error: a.resolveConflict(current)}
-	}
-	if err == nil {
-		err = document.Replace(real, after)
-	}
-	if err != nil {
-		// **Commit を呼ばない**（履歴を動かさない。IMP-108）。
-		return EditResultDTO{Error: newEditErrorDTO(current.Path, err)}
-	}
-
-	// 7. 履歴を確定する。手書きの取り消し線を全体で外したら、成功のうえで知らせる（FR-146。警告）。
-	a.edit.Commit(op, entry, after)
-	res := EditResultDTO{Changed: true}
-	if widened {
-		res.Notice = errKindFormatWidened
-	}
-
-	// 8. **監視のイベントを待たずに読み直して送る**（FR-014, AR-061）。内容が書き込んだものと
-	// 一致すれば鍵を引き継ぐ（IMP-102）——引き継がないと、画面の目印が古くなって続けてクリック
-	// した指示が Stale で黙って戻る（FR-143）。同意は開く処理が引き継ぐ（FR-016）。
-	// 150 ms 後に届く監視のイベントは、内容が同じなので送らない（IMP-192）。
-	a.reloadAfterEdit(current, openRequest{
-		path:         current.Path,
-		src:          openFromReload,
-		trigger:      triggerEdit,
-		refKey:       current.RefKey,
-		expectDigest: sha256.Sum256(after),
-	})
-
-	return res
-}
-
-// resolveConflict は、書き込む前にファイルが変更されていたときの処理（IMP-195 の 4）を行い、
-// edit-conflict の ErrorDTO を返す。**呼び出し元は ioMu を持っていること。**
-//
-// 書き込まず、**取り消し履歴を捨ててから**読み直して document:changed を送る。履歴は読み直しに
-// 成功すれば edit.Loaded が作り直す（FR-143, FR-144）。**把握している内容は捨てない**
-// （Discard）——読み直しに失敗して描画が古いまま残ったとき、次の書き込みが要約の確かめを
-// 通ってしまう。
-func (a *App) resolveConflict(current *document.Document) *ErrorDTO {
-	a.edit.Discard()
-	a.reloadAfterEdit(current, openRequest{path: current.Path, src: openFromReload, trigger: triggerReload})
-
-	return newEditErrorDTO(current.Path, document.ErrChanged)
-}
-
-// reloadAfterEdit は書き込みの前後の読み直し（IMP-195 の 4 と 8）を行い、結果をイベントで送る。
-// **呼び出し元は ioMu を持っていること**（openLocked を呼ぶ）。
-//
-// **読み直しに失敗したら error イベントで ErrorDTO を送る**（IMP-320）。状態画面になる失敗
-// （しきい値をまたいだ・50 MB を超えた・変換に失敗した）では、openLocked が edit.Left() と
-// target の書き換えと監視の解除を済ませており（IMP-192）、**送らないと Go 側だけが状態画面へ
-// 移り、画面は編集モードのまま残る**（以後の指示はすべて Stale で黙って戻る）。
-func (a *App) reloadAfterEdit(current *document.Document, req openRequest) {
-	dto, err := a.openLocked(req)
-	switch {
-	case err != nil:
-		a.emit(eventError, newErrorDTO(current.Path, err))
-	case dto != nil:
-		a.emit(eventDocumentChanged, dto)
-	}
-}
-
-// shownDocument は表示中の文書と、画面がそれを表示しているかを控える（IMP-195 の 1）。
-func (a *App) shownDocument() (*document.Document, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return a.current, a.showing
-}
-
-// readForEdit は書き込みの前に表示中ファイルの実体を読む（IMP-195 の 3）。
-//
-// **大きさが document.MaxSize を超えていれば、読まずに ErrChanged を返す。** 把握している内容は
-// MaxSize 以下で読み込んだものであり、一致しえない。解決・大きさの取得・読み込みの失敗は、
-// そのままのエラーを返す（呼び出し元が edit-failed、または GetCellSource なら Stale にする）。
-func readForEdit(path string) (real string, raw []byte, err error) {
-	real, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		return "", nil, err
-	}
-
-	info, err := os.Stat(real)
-	if err != nil {
-		return "", nil, err
-	}
-	if info.Size() > document.MaxSize {
-		return real, nil, document.ErrChanged
-	}
-
-	raw, err = os.ReadFile(real)
-	if err != nil {
-		return "", nil, err
-	}
-
-	return real, raw, nil
+	return EditResultDTO{Changed: w.changed, Stale: w.stale, Error: w.err, Notice: w.notice, Comments: w.list}
 }

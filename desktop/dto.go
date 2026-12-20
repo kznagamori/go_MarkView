@@ -104,6 +104,9 @@ const (
 	errKindFormatWidened  = "format-widened"  // 手書きの取り消し線を全体で外した（EditResultDTO.Notice。FR-146）
 	errKindEditBusy       = "edit-busy"       // 編集欄が開いている間のドロップを拒んだ（IMP-313。FR-140）
 
+	// コメント（4.169.0）。ステータスに警告として出す。ほかの失敗は編集モードの書き込みと同じ種別を使う（IMP-315）。
+	errKindCommentRejected = "comment-rejected" // 書くと文書の見え方が変わる（document.ErrNoCommentPlace。FR-161, FR-162）
+
 	// ファイルのダイアログ（選択と、図の PNG 保存の保存ダイアログ）を開けない（FR-010, FR-091, FR-123。4.130.0。
 	// BUG-067）。**取り消しとは分ける**（取り消しは知らせない。IMP-308）。ステータスに出す
 	errKindDialogFailed = "dialog-failed"
@@ -199,6 +202,15 @@ type DocumentDTO struct {
 	// 行番号と Front Matter の見せ方と GitHub view の設定は載せない（どれも Go 側の変換を変えず、目印と器は常に
 	// HTML に含める。IMP-302, IMP-129, IMP-125）。
 	DocSeq uint64 `json:"docSeq"`
+
+	// v1.2.0-rc.7 の追加要望（FR-160。4.169.0）。
+
+	// Comments は文書の中のコメント。ファイルに書かれた順（IMP-324）。無いとき・Markdown でないときは空配列。
+	// **コメントの書き込みの後は document:changed が届かず、書き込みの戻り値で新しい一覧が届く**（FR-161）。
+	Comments []CommentDTO `json:"comments"`
+	// CommentRev はその一覧の版（EditSession.CommentRev）。コメントの書き込みの指示に添える。**0 や前の値を載せると、
+	// コメントの書き込みがすべて Stale になり、知らせも無く失敗する**（IMP-192）。
+	CommentRev uint64 `json:"commentRev"`
 }
 
 // documentView は DocumentDTO のうち、文書そのものではなく「どう表示するか」を決める値
@@ -214,6 +226,7 @@ type documentView struct {
 	editMode     bool   // EditSession.On
 	editSeq      uint64 // EditSession.Seq
 	docSeq       uint64 // App.docSeq（commit が mu の内側で決めた後の値。IMP-192）
+	commentRev   uint64 // EditSession.CommentRev
 }
 
 // OpenResultDTO は文書を開く操作の結果（IMP-308）。
@@ -318,6 +331,9 @@ func newDocumentDTO(doc *document.Document, v documentView) *DocumentDTO {
 		TextRefs:   doc.TextRefs,
 
 		DocSeq: v.docSeq,
+
+		Comments:   commentDTOs(doc.Comments),
+		CommentRev: v.commentRev,
 	}
 }
 
