@@ -80,7 +80,8 @@
   margin-top: 0;
 }
 
-.markdown-body > :nth-last-child(1 of :not(.line-mark)) {
+/* 表で終わるときは 0 にしない（GitHub と同じ 16px。GitHub は表を包みの中に置くため、包みの余白だけが消える。BUG-108） */
+.markdown-body > :nth-last-child(1 of :not(.line-mark)):not(table) {
   margin-bottom: 0;
 }
 
