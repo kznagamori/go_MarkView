@@ -16,7 +16,7 @@ import { showStateScreen } from "./overlay.js";
 import { state } from "./state.js";
 import { updateStatus, notifyError } from "./status.js";
 import { $ } from "./util.js";
-import { renderDocument, scrollToAnchor } from "./viewer.js";
+import { focusViewer, renderDocument, scrollToAnchor } from "./viewer.js";
 
 // ErrorDTO.Kind と状態画面の対応（IMP-315 の「表示先」）。
 // ここにない Kind はステータス領域に 1 行で出す。
@@ -78,10 +78,15 @@ export function enterStateScreen(kind, error) {
   state.target = screenTarget(kind, error);
 
   showStateScreen(kind, withConfirm(error));
+  // 倍率が大きいと、本文ペインより高くなってスクロールする（DSP-180）。前の文書の位置を残さず、上から見せる
+  $("viewer").scrollTop = 0;
   renderOutline([]);
   observeHeadings($("markdown"), []);
   updateStatus();
   revealCurrent();
+  // 文書を表示したときと同じく、本文ペインへフォーカスを移す（UI-051。BUG-102）。移さないと、本文のリンクから来たときに
+  // フォーカスがどこにも無くなり、収まらない状態画面を PageDown で動かせない
+  focusViewer();
 }
 
 // openViaDialog はファイル選択ダイアログから開く（FR-010）。
