@@ -182,14 +182,7 @@ func (htmlBlockRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer
 func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	n := node.(*ast.HTMLBlock)
 	if entering {
-		var raw []byte
-		for i := 0; i < n.Lines().Len(); i++ {
-			line := n.Lines().At(i)
-			raw = append(raw, line.Value(source)...)
-		}
-		if n.HasClosure() {
-			raw = append(raw, n.ClosureLine.Value(source)...)
-		}
+		raw := htmlBlockSource(n, source)
 		if v := lineAttr(n); v != "" && !onlyComments(raw) {
 			_, _ = w.WriteString(`<span class="line-mark"`)
 			writeLineAttr(w, v)
@@ -210,6 +203,19 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 		}
 	}
 	return ast.WalkContinue, nil
+}
+
+// htmlBlockSource は、生 HTML のブロック n のソース（各行と閉じの行）を返す。
+func htmlBlockSource(n *ast.HTMLBlock, source []byte) []byte {
+	var raw []byte
+	for i := 0; i < n.Lines().Len(); i++ {
+		line := n.Lines().At(i)
+		raw = append(raw, line.Value(source)...)
+	}
+	if n.HasClosure() {
+		raw = append(raw, n.ClosureLine.Value(source)...)
+	}
+	return raw
 }
 
 // endsDocument は、生 HTML のブロックが文書の終わりにあるか（一番外側の最後で、後ろには Go が足す脚注の一覧しか無い）を返す。
@@ -259,7 +265,7 @@ func onlyComments(raw []byte) bool {
 			return found
 		case tt == html.CommentToken && bytes.HasPrefix(z.Raw(), []byte("<!--")):
 			found = true
-		case tt == html.TextToken && len(bytes.Trim(z.Raw(), " \t\n\f\r")) == 0: // 全角の空白と NBSP は画面に出る
+		case tt == html.TextToken && len(bytes.Trim(z.Raw(), blankChars)) == 0: // 全角の空白と NBSP は画面に出る
 		default:
 			return false
 		}

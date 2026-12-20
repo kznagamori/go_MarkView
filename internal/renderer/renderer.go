@@ -20,6 +20,7 @@ import (
 	"github.com/yuin/goldmark/parser"
 	gmrenderer "github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
 
@@ -45,8 +46,6 @@ type Result struct {
 	NoDiagrams bool
 
 	// Comments は、文書の一番外側に単独で置かれた注釈（IMP-139。FR-160。4.169.0・4.170.0）。Markdown だけ。
-	//
-	// TODO(v1.2.0): 宣言だけのスタブ（UT-233 が赤）。
 	Comments CommentBlocks
 }
 
@@ -193,8 +192,11 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		pc.Set(lineInfoKey, &lineInfo{index: newLineIndex(original), shift: shift})
 	}
 
+	// goldmark の Convert と同じ 2 段。注釈の位置（IMP-139）を構文木から求めるために分ける。
 	var buf bytes.Buffer
-	if err := r.md.Convert(source, &buf, parser.WithContext(pc)); err != nil {
+	doc := r.md.Parser().Parse(text.NewReader(source), parser.WithContext(pc))
+	comments, _ := collectComments(doc, source, shift)
+	if err := r.md.Renderer().Render(&buf, source, doc); err != nil {
 		return Result{}, fmt.Errorf("cannot convert markdown: %w", err)
 	}
 
@@ -265,6 +267,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		NeedsMermaid:  needsMermaid,
 		NeedsPlantUML: needsPlantUML,
 		NeedsWaveDrom: needsWaveDrom,
+		Comments:      comments,
 	}, nil
 }
 

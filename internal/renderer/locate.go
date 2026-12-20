@@ -5,6 +5,7 @@ package renderer
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"regexp"
 
@@ -57,9 +58,16 @@ type Locations struct {
 	Blocks    []string        // 構文木の順のブロックの種類（ノードの Kind の名前）。書き込みの確かめに使う（IMP-122, IMP-124, IMP-139）
 
 	// Comments は、文書の一番外側に単独で置かれた注釈（IMP-139。Blocks には含めない。4.169.0・4.170.0）。
-	//
-	// TODO(v1.2.0): 宣言だけのスタブ。Blocks からも、まだ除いていない（UT-218 のケース 19 と UT-233 が赤）。
 	Comments CommentBlocks
+	// Body は、本文の始まり（Front Matter の長さ。無ければ 0）。注釈の前に本文があるかを見るのに使う（IMP-139。4.178.0）。
+	Body int
+	// Digest は、本文のブロック（Blocks と同じく、Comments を除く）の種類・深さ・中身の文字の指紋。コメントを書く前後で
+	// 同じことを確かめる（IMP-139。4.178.0）。**Blocks だけでは足りない**——リストの中の閉じていないコードブロックに空行が
+	// 入る・表がリストの項目の中へ入る・段落の文字が Front Matter になる、のどれも、種類の並びは変わらない。
+	Digest [sha256.Size]byte
+	// OpenComment は、生 HTML のブロックのどれかが、閉じていない注釈で終わっているか（opensComment）。このとき、コメントの
+	// 有無で後ろの本文が画面から消えたり現れたりしうるので、書く前の確かめで、描いた HTML も比べる（IMP-139。4.178.0）。
+	OpenComment bool
 }
 
 // taskListPattern は GFM のタスクリストの正規表現（goldmark v1.8.5 の
@@ -90,6 +98,7 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 	doc := r.md.Parser().Parse(text.NewReader(body), parser.WithContext(pc))
 
 	locs = Locations{
+		Body:  shift,
 		Tasks: []Span{}, Tables: []TableLocation{},
 		Codes: []FenceLocation{}, Mermaids: []FenceLocation{}, PlantUMLs: []FenceLocation{},
 		WaveDroms: []FenceLocation{},
@@ -100,6 +109,9 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 		}
 		return fenceLocation(fc, body, pc, shift)
 	}
+	digest := sha256.New()
+	var isComment map[ast.Node]bool
+	locs.Comments, isComment = collectComments(doc, body, shift)
 	walkRefs(doc, refVisitor{
 		code: func(n *ast.FencedCodeBlock, _ int) {
 			locs.Codes = append(locs.Codes, fence(n))
@@ -117,7 +129,15 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 			locs.Texts++
 		},
 		block: func(n ast.Node) {
+			// コメントを付ける・消す・移す書き込みの前後で、本文のブロックの並びだけを比べられるようにする（IMP-139）
+			if isComment[n] {
+				return
+			}
 			locs.Blocks = append(locs.Blocks, n.Kind().String())
+			writeBlock(digest, n, body)
+			if h, ok := n.(*ast.HTMLBlock); ok && opensComment(h, body) {
+				locs.OpenComment = true
+			}
 		},
 		task: func(n *extast.TaskCheckBox, _ int) {
 			locs.Tasks = append(locs.Tasks, taskSpan(n, body, shift))
@@ -139,6 +159,7 @@ func (r *Renderer) Locate(source []byte) (locs Locations, err error) {
 			t.Cells[row] = append(t.Cells[row], span)
 		},
 	})
+	digest.Sum(locs.Digest[:0])
 	return locs, nil
 }
 
