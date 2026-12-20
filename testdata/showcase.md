@@ -272,6 +272,8 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 
 行き先の無い <code>a</code>: <a name="showcase-name-text">文字を囲んだ目印</a>（本文と同じ色で、下線だけが付きます）と、<a title="行き先なし">title だけの a</a>（文字だけになります）。
 
+行き先が空のリンク: [空の行き先]() と <a href="">生 HTML の空の行き先</a>（リンクの色で出て、押しても何も起きません）。先頭へのリンク: [先頭へ](#) と <a href="#">生 HTML の先頭へ</a>。
+
 <div>生 HTML の中の裸の URL: （https://example.com/a） と https://example.com/bを見る と サイト：www.example.com/c と someone@example.com（メールは文字のまま）</div>
 
 ## 画像（MD-071）

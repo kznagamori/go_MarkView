@@ -58,16 +58,16 @@ export function initViewer(deps) {
 
 // onLinkClick は本文中のリンクを捕まえる（IMP-223, FR-050, AR-060）。
 //
-// **href があれば必ず preventDefault する。** WebView 内でのページ遷移を
-// 一切発生させない。判断は Go 側に置き、ここではスキームもパスも解釈しない
-// （IMP-300, IMP-312）。
+// **href があれば（空でも）必ず preventDefault する。** WebView 内でのページ遷移を一切発生させない——空の行き先
+// （`[文字]()`。BUG-106）の既定の動作は、いまのページを開き直すことである。判断は Go 側に置き、ここではスキームも
+// パスも解釈しない（IMP-300, IMP-312）。
 function onLinkClick(event) {
   const anchor = event.target.closest("a");
   if (!anchor) return; // 埋め込まれた画像のクリックでは何も起きない（FR-053）
 
   // 図の中のリンクも同じ経路を通す（FR-050, MD-081）。SVG の <a> は xlink:href に書かれる（BUG-015）
   const href = linkHref(anchor);
-  if (!href) return;
+  if (href === null) return;
 
   event.preventDefault();
 
@@ -78,6 +78,8 @@ function onLinkClick(event) {
   // **編集モードの間は、編集できるセルと図の中のリンクで遷移しない**（FR-142, FR-145, FR-050 の例外）。ダブルクリックの
   // 1 回目で文書が切り替わり、編集を始める前に編集モードが終わるためである。鍵は isEditableCell / isEditableBlock が照合する
   if (isEditableCell(anchor) || isEditableBlock(anchor)) return;
+
+  if (href === "") return; // 行き先が空のリンクは、押しても何も起きない（FR-050。BUG-106）
 
   // 同一文書内のアンカーだけはフロントエンドで処理する（IMP-223）。
   if (href.startsWith("#")) {
@@ -95,7 +97,7 @@ function onLinkClick(event) {
 // auxclick（中ボタンなど左ボタン以外のクリック。BUG-016）である。リンクでない所のクリックは止めない。
 function preventLinkDefault(event) {
   const anchor = event.target instanceof Element ? event.target.closest("a") : null;
-  if (anchor && linkHref(anchor)) event.preventDefault();
+  if (anchor && linkHref(anchor) !== null) event.preventDefault();
 }
 
 // scrollToAnchor は同一文書内の見出しへ移動する（FR-050）。
@@ -104,9 +106,19 @@ function preventLinkDefault(event) {
 //
 // **移動先は findInDocument で本文の中だけを探す**（IMP-223, AR-053）。v1.0.0 は
 // document.getElementById をフラグメントにそのまま使っており、本文に無い id（`#overlay` など）が
-// 画面の要素に当たった（BUG-011）。
+// 画面の要素に当たった（BUG-011）。**`#` だけのリンクは文書の先頭へ移る**（HTML の決まり。BUG-106）。
 export function scrollToAnchor(fragment) {
+  if (fragment === "") {
+    $("viewer").scrollTop = 0;
+    syncActive();
+    return;
+  }
+
   const target = findInDocument(fragment);
+  if (!target && fragment.toLowerCase() === "top") {
+    scrollToAnchor(""); // 目印が無ければ、`#top` も文書の先頭へ（HTML の決まり）
+    return;
+  }
   if (!target) {
     showMessage(S.errLinkNotFound(`#${fragment}`), "error");
     return;

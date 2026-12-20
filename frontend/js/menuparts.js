@@ -130,13 +130,13 @@ export function buildItems(current, deps) {
 //
 // 鍵の合う data-link があればその値、無ければ（生 HTML の <a>、鍵の合わない目印、図の中のリンク）書かれた
 // リンク先（util.js の linkHref。SVG の <a> は xlink:href）とする。**a.href（解決済みの URL）を使わない**——
-// 絶対パスは利用者のユーザー名を含みうる。**リンク先を持たない <a> はリンクではない**ため、Copy link address
-// の行を出さない。
+// 絶対パスは利用者のユーザー名を含みうる。**リンク先を持たない <a> と、行き先が空のリンク（`[文字]()`。BUG-106）には、
+// 写すものが無い**ため、Copy link address の行を出さない。
 export function linkTargetOf(anchor) {
   if (!anchor) return null;
 
   const written = ownLinkTarget(anchor);
-  return written !== null ? written : linkHref(anchor);
+  return (written !== null ? written : linkHref(anchor)) || null;
 }
 
 // selectionIn は選択範囲が空でなく、場所の中に収まっていればその Range を、そうでなければ null を返す。

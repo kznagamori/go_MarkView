@@ -61,11 +61,12 @@ func isTextColorValue(v string) bool {
 //   - `img` の `src` と `a` の `href` の値の前後の空白を除き、中の半角の空白を `%20` に置き換える（MD-072。4.160.0。
 //     BUG-087）。bluemonday は `RequireParseableURLs` の下で空白を含む URL を落とす。**スキームの検査は今どおり
 //     サニタイズが行う**（置き換えるのは空白だけ）。Go が出した URL は空白を含まないため変わらない
+//   - 行き先が空か `#` だけの `a` の href を、サニタイズを通る印に替える（emptyLinks。4.175.0。BUG-106）
 //   - `media` か `type` が書いてあって形に合わない `source` の `srcset` を消す（dropBadSource。4.171.0。BUG-100）
 //
 // 直さないトークンは Raw() のバイト列をそのまま書く（出力を変えない）。生 HTML が無い文書では呼ばない（style も
 // 空白を含む URL も、生 HTML からしか来ない）。
-func beforeSanitize(converted []byte) []byte {
+func beforeSanitize(converted []byte, links emptyLinks) []byte {
 	var out bytes.Buffer
 	out.Grow(len(converted))
 
@@ -91,7 +92,8 @@ func beforeSanitize(converted []byte) []byte {
 		case "img":
 			changed = escapeURLSpaces(&tok, "src")
 		case "a":
-			changed = escapeURLSpaces(&tok, "href")
+			spaced := escapeURLSpaces(&tok, "href")
+			changed = links.holdTag(&tok) || spaced
 		case "source":
 			changed = dropBadSource(&tok)
 		}

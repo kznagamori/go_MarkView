@@ -245,14 +245,18 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	}
 	// TOML の本文（IMP-125。4.160.0）は生 HTML と同じ扱い（書き手の style・空白を含む URL・相対パスの画像がありうる）
 	walk := walksAround(pc)
+	// 行き先が空か `#` だけのリンクの href は、サニタイズを通る形に替えておき、最後に戻す（emptylink.go。BUG-106）
+	links := newEmptyLinks()
 	if walk {
-		converted = beforeSanitize(converted)
+		converted = beforeSanitize(converted, links)
+	} else {
+		converted = links.hold(converted)
 	}
 	// 生 HTML の img の src も、同じ走査で画像の記法と同じ規則で書き換える（IMP-118。BUG-033）。
 	// 画像の記法から書き換えた URL には imageTransformer が印を付けており、走査はそれを外すだけにする。
 	mark, _ := pc.Get(imageMarkKey).(string)
 	images := rawImages{on: true, baseDir: baseDir, mark: mark}
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes(converted), walk, images)
+	sanitized := links.release(sanitizeAfter(r.policy.SanitizeBytes(converted), walk, images))
 
 	return Result{
 		HTML:          string(sanitized),
