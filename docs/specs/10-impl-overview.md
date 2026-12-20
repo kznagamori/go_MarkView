@@ -62,7 +62,8 @@ go_MarkView/
 │   ├── dto_editor.go           外部エディタの型（IMP-309）
 │   ├── dto_editmode.go         編集モードの型（IMP-316）
 │   ├── dto_tree.go             ファイルツリーと、その操作と履歴の型（IMP-304, IMP-317, IMP-319, IMP-323。IMP-319 は 4.130.0）
-│   ├── comment.go              コメントを付ける・直す・消す・まとめ直す・すべて消すバインドメソッド。錠・読み書きの呼び出しだけ（IMP-199, IMP-310。4.169.0）
+│   ├── editwrite.go            表示中のファイルへの書き込みの手順（IMP-195 の表の 1〜8）。編集モードとコメントのバインドメソッドが共に使う（4.178.0）
+│   ├── comment.go              コメントを付ける・直す・消す・まとめ直す・すべて消すバインドメソッド（IMP-199, IMP-310。4.169.0）
 │   ├── dto_comment.go          コメントの型（IMP-324。4.169.0）
 │   ├── png.go                  図の PNG 保存のバインドメソッド。ダイアログと書き込みの呼び出しだけ（IMP-197, IMP-310。4.116.0）
 │   ├── dto_png.go              図の PNG 保存の結果の型（IMP-318。4.116.0）
@@ -97,6 +98,7 @@ go_MarkView/
 │   │   ├── write.go            一時ファイル + リネームによる置き換えと新しいファイルの作成（IMP-107。Create は 4.116.0）
 │   │   ├── editlog.go          取り消し履歴（IMP-108）
 │   │   ├── editsession.go      編集モードの状態と判断（IMP-109）
+│   │   ├── editsource.go       編集欄の初期値を返すもの（EditSession の CellSource / CodeSource。IMP-109。4.178.0 で分けた）
 │   │   ├── commentformat.go    コメントの読み取りと書く形（MD-093, IMP-139。4.169.0）
 │   │   ├── comment.go          コメントを付ける・直す・消すときの Patch と、書く前の確かめ（IMP-139。4.169.0）
 │   │   ├── commentmove.go      途中のコメントの取り除き方と、まとめ直し・すべて削除の Change（IMP-139。4.170.0）

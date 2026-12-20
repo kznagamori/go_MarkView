@@ -114,6 +114,7 @@ go_MarkView/
 │   ├── app.go / lifecycle.go  App 型の状態とライフサイクル
 │   ├── bind.go / editor.go / editmode.go / clipboard.go / tree.go / history.go / png.go / comment.go   Wails にバインドするメソッド（責務で分割。comment.go はコメント。IMP-199。4.169.0。editmode.go は編集モード。IMP-195。tree.go はファイルツリーの操作。IMP-196。history.go は戻る・進むと履歴の知らせ。IMP-191, IMP-323。png.go は図の PNG 保存。IMP-197。4.117.0 で png.go を足し、link.go を下の行へ移した）
 │   ├── open.go / open_commit.go / watch.go / drop.go / link.go   文書を開く共通処理・監視のイベント・ドロップ・リンク遷移の判定（IMP-312。FollowLink の入口は bind.go）
+│   ├── editwrite.go           表示中のファイルへの書き込みの手順（編集モードとコメントが共に使う。IMP-195, IMP-199。4.178.0）
 │   ├── errors.go / recover.go / dto*.go   エラー分類・パニックの回復・境界の型
 │   └── webview_*.go           WebView の版の取得（OS 別。IMP-181）
 ├── go.mod / go.sum
@@ -134,7 +135,7 @@ go_MarkView/
 │   │   ├── editformatpatch.go 修飾の書き換えのまとめと確かめ（FR-146, FR-147）
 │   │   ├── write.go           一時ファイル + リネームによる書き込み（FR-143）
 │   │   ├── editlog.go         取り消し履歴（FR-144）
-│   │   ├── editsession.go     編集モードの状態と判断（FR-140。IMP-109）
+│   │   ├── editsession.go / editsource.go   編集モードの状態と判断（FR-140。IMP-109。editsource.go は編集欄の初期値。4.178.0）
 │   │   └── comment*.go        コメントの読み取り・書く形・書き換え（FR-160〜FR-162。IMP-139。4.169.0）
 │   ├── renderer/              goldmark パイプライン
 │   │   ├── renderer.go
