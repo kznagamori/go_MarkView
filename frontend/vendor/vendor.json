@@ -165,7 +165,10 @@
     "spdx": "MIT",
     "license": "plantuml/LICENSE",
     "source": "https://registry.npmjs.org/@plantuml/core/-/core-1.2026.10.tgz",
-    "fetched": "2026-12-19"
+    "fetched": "2026-12-20",
+    "removedThemes": [
+      "sunlust"
+    ]
   },
   {
     "name": "Viz.js",
@@ -192,6 +195,15 @@
     "license": "plantuml/licenses/expat-MIT.txt",
     "source": "https://raw.githubusercontent.com/libexpat/libexpat/master/expat/COPYING",
     "fetched": "2026-09-03",
+    "bundledIn": "PlantUML"
+  },
+  {
+    "name": "PlantUML themes (Apache-2.0)",
+    "version": "",
+    "spdx": "Apache-2.0",
+    "license": "plantuml/licenses/themes-Apache-2.0.txt",
+    "source": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+    "fetched": "2026-12-20",
     "bundledIn": "PlantUML"
   },
   {

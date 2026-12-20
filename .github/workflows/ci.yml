@@ -125,6 +125,14 @@ jobs:
       - name: UI strings and Tab key checks
         run: go run ./scripts/jscheck
 
+      # 配布できない PlantUML のテーマが、同梱した themes.js に残っていないこと（BR-042, BR-052, NFR-051）。
+      # 判定は取り込みのときと同じ関数で、UT-818 のケース 28 が見る。
+      #
+      # **毎回走らせる。** 取り込みの道具（scripts/vendorupdate）は除くが、人が手で差し替えたときに残っていても、
+      # ほかに気づく所が無い。ファイルを読むだけで、通信しない。
+      - name: PlantUML theme licenses
+        run: go run ./scripts/vendorupdate -check-themes
+
       - name: Build (linux/amd64)
         run: wails build -platform linux/amd64 -tags webkit2_41 -ldflags "-s -w" -o MarkView
 
