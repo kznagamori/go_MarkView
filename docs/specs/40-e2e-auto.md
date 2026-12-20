@@ -276,7 +276,7 @@ testdata/
 
   ```bash
   go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る
-  go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22 の各ケースと、これを前提条件に書いたケースの前）
+  go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22・G26 の各ケースと、これを前提条件に書いたケースの前）
   go run ./scripts/gentestdata -clean   # 消す
   ```
 
