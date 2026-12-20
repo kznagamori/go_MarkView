@@ -740,6 +740,7 @@ flowchart LR
 > | [BUG-111](../bugs/2026-12-20-bug-111-toml-body-unclosed-html.md)（TOML の Front Matter に閉じていない HTML があると、本文が消える。`v1.2.0-rc.6` だけ。配布物には入っていない。**4.175.0 で足した**） | UT-227 のケース 22・23 | 対象外（単体テストだけ） | `internal/renderer/frontmattergh.go`（IMP-125） | **済**（4.175.0） |
 > | [BUG-112](../bugs/2026-12-20-bug-112-link-state-screen-edit-box.md)（リンクの応答を待つ間に編集欄を開くと、入力が消え、その後の操作が断られる。`v1.2.0-rc.1` から。**4.180.0 で足した**） | 対象外（画面） | 対象外（応答の遅いリンク先が要り、決まった手順にできない） | `frontend/js/navigate.js`（IMP-250, IMP-264） | **済**（4.180.0） |
 > | [BUG-113](../bugs/2026-12-20-bug-113-image-only-line.md)（画像だけを書いた行が、横に並び、次の段落との間の余白も無い。`v1.0.0` から。**4.181.0 で足した**） | UT-209 のケース 97〜102 | E2E-231 の確認内容 58。`testdata/showcase.md` に見本 3 つ | `internal/renderer`（`rootimage.go`（新）・`renderer.go`。IMP-116） | **済**（4.181.0）。足した見本は、push した後に `ghcompare` で見る |
+> | [BUG-114](../bugs/2026-12-20-bug-114-ghcompare-remade-article.md)（開発用の道具。`ghcompare` がまれに「本文の要素が 1 つも無い」で止まる。受け入れた違いの 1 つが「確かめるもの」に毎回出る。**4.182.0 で足した**） | 振り分けは UT-831 の `classify` のケース 10・11。ページ側の待ち方は対象外 | 対象外（道具） | `scripts/ghcompare`（`collect.js`・`pair.go`・`classify.go`。BR-055） | **済**（4.182.0） |
 >
 > **利用者向け文書で直すもの**（4.171.0 で気づいた）: `docs/troubleshooting.md` の「別名のある Front Matter は、`GitHub view` でも違いが残る」は 4.160.0 で変わった（`docs/markdown.md` は新しい決まりになっている）。BUG-100 を直したら、`docs/markdown.md` の生 HTML の画像の説明に `%` の幅と `<picture>` を足す。
 >
