@@ -16,10 +16,7 @@ import (
 //
 // themes.js には、テーマの定義が 1 行に 1 つずつ（`g.PLANTUML_THEMES["<名前>"]="…";`）入っている。**テーマごとに作者と
 // ライセンスが違い、定義の先頭の `license:` の行に書かれている**（1.2026.10 では 44 種のうち 1 つが GPL）。配布できない
-// ものは、その行を丸ごと取り除く。残りの行は 1 バイトも変えない。
-//
-// TODO(v1.2.0): 取り込み（assets に themes.js を足し、stripThemes を通して removedThemes と増減を書く）と、ci.yml の手順
-// （-check-themes）は、themes.js を同梱する実装で足す。ここにあるのは判定だけである（UT-818 のケース 21〜28）。
+// ものは、その行を丸ごと取り除く。残りの行は 1 バイトも変えない。判定は UT-818 のケース 21〜28 が見る。
 
 // themesScript は frontend/vendor/ からの themes.js の位置。
 const themesScript = plantUMLDir + "/themes.js"
@@ -111,6 +108,67 @@ func stripThemes(script []byte) (kept []byte, removed []string, err error) {
 		return nil, nil, fmt.Errorf("themes.js からテーマの行を 1 つも読み取れない（形が変わった可能性。BR-042）")
 	}
 	return kept, removed, nil
+}
+
+// themeDiff は、除いたテーマの、前の記録からの増減（BR-051 のリリースノートに書く）。
+type themeDiff struct {
+	added []string // 新しく除いたもの
+	gone  []string // 除かなくなったもの（上流から消えたか、ライセンスが変わった）
+}
+
+// takeThemes は、取得した themes.js から配布できないテーマの行を除いて書き戻し、除いた名前を PlantUML の記録
+// （removedThemes）に入れて返す（BR-042, BR-043）。**入れ替え（install）の前に、いつも呼ぶ**——PlantUML の版が同じでも、
+// ほかの資産を更新すれば、取得したばかりの themes.js で入れ替わる。
+//
+// 除いたものが前と違っても、リリースは止めない（BR-043）。ログに出し、増減を返す。**読み取れなければエラー**——
+// ライセンスを確かめていないものを配ることになる（呼び出し側が notice-mismatch として中止する）。
+func takeThemes(staging string, entries []entry) ([]entry, themeDiff, error) {
+	path := filepath.Join(staging, filepath.FromSlash(themesScript))
+
+	script, err := os.ReadFile(path)
+	if err != nil {
+		return nil, themeDiff{}, fmt.Errorf("取得した themes.js を読めない: %w", err)
+	}
+	kept, removed, err := stripThemes(script)
+	if err != nil {
+		return nil, themeDiff{}, err
+	}
+	if err := os.WriteFile(path, kept, 0o644); err != nil {
+		return nil, themeDiff{}, fmt.Errorf("themes.js を書けない: %w", err)
+	}
+
+	updated := slices.Clone(entries)
+	self := findEntry(updated, plantUMLName)
+	if self == nil {
+		return nil, themeDiff{}, fmt.Errorf("vendor.json に %s の記録が無い", plantUMLName)
+	}
+
+	var diff themeDiff
+	diff.added, diff.gone = themeChanges(self.RemovedThemes, removed)
+	self.RemovedThemes = removed
+
+	fmt.Printf("\nライセンスの理由で除いた PlantUML のテーマ: %s\n", orDash(strings.Join(removed, ", ")))
+	if len(diff.added)+len(diff.gone) > 0 {
+		fmt.Printf("  前の記録からの違い: 新しく除いた %s / 除かなくなった %s\n",
+			orDash(strings.Join(diff.added, ", ")), orDash(strings.Join(diff.gone, ", ")))
+	}
+
+	return updated, diff, nil
+}
+
+// unsafeInName は、テーマの名前に使われる文字のほかのもの。
+var unsafeInName = regexp.MustCompile(`[^A-Za-z0-9_.-]`)
+
+// outputNames は、名前の並びを GITHUB_OUTPUT の 1 行に書ける形にする（BR-051）。
+//
+// **名前は上流のファイルから読んだ文字である。** 改行をそのまま書くと、ほかの項目（updated など）を書き足せてしまう。
+func outputNames(names []string) string {
+	safe := make([]string, 0, len(names))
+	for _, name := range names {
+		safe = append(safe, unsafeInName.ReplaceAllString(name, "?"))
+	}
+
+	return strings.Join(safe, ", ")
 }
 
 // checkThemes は、同梱した themes.js に、配布できないテーマが残っていないことを確かめる（-check-themes。BR-052）。

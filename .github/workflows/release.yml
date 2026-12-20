@@ -60,6 +60,8 @@ jobs:
       wavedrom_after: ${{ steps.vendor.outputs.wavedrom_after }}
       json5_before: ${{ steps.vendor.outputs.json5_before }}
       json5_after: ${{ steps.vendor.outputs.json5_after }}
+      themes_added: ${{ steps.vendor.outputs.themes_added }}
+      themes_gone: ${{ steps.vendor.outputs.themes_gone }}
 
     steps:
       # 付け替えのために履歴とタグを全部取る。
@@ -392,6 +394,10 @@ jobs:
           path: dist
 
       - name: Compose release notes
+        # **テーマの名前は上流のファイルから読んだ文字なので、スクリプトに埋め込まず、環境変数で渡す**（BR-051）。
+        env:
+          THEMES_ADDED: ${{ needs.vendor-update.outputs.themes_added }}
+          THEMES_GONE: ${{ needs.vendor-update.outputs.themes_gone }}
         run: |
           tag="${{ github.ref_name }}"
 
@@ -496,6 +502,15 @@ jobs:
                 echo "| PlantUML | ${{ needs.vendor-update.outputs.plantuml_before }} | ${{ needs.vendor-update.outputs.plantuml_after }} |"
                 echo "| WaveDrom | ${{ needs.vendor-update.outputs.wavedrom_before }} | ${{ needs.vendor-update.outputs.wavedrom_after }} |"
                 echo "| JSON5 | ${{ needs.vendor-update.outputs.json5_before }} | ${{ needs.vendor-update.outputs.json5_after }} |"
+                # ライセンスの理由で除いた PlantUML のテーマが、前の版から変わったとき（BR-042, BR-043, BR-051）
+                if [ -n "$THEMES_ADDED" ]; then
+                  echo
+                  echo "PlantUML の組み込みのテーマのうち、次のものは、ライセンスの理由で新しく同梱から除きました: ${THEMES_ADDED}"
+                fi
+                if [ -n "$THEMES_GONE" ]; then
+                  echo
+                  echo "これまで同梱から除いていた PlantUML のテーマのうち、次のものは、除く対象でなくなりました: ${THEMES_GONE}"
+                fi
                 ;;
               fetch-failed)
                 echo "**最新版の取得に失敗したため、資産は更新していません。** 上の表が実際に同梱しているバージョンです。"

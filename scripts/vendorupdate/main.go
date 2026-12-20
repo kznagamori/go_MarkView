@@ -118,7 +118,7 @@ func run() error {
 	if !ok {
 		fmt.Println("\n更新しない。コミット済みの版でビルドを続ける（BR-043）")
 
-		return emit(false, "fetch-failed", results)
+		return emit(false, "fetch-failed", results, themeDiff{})
 	}
 
 	// **ライセンスを確かめる**（BR-043, NFR-051）。許容しない版を掴んだら
@@ -127,13 +127,13 @@ func run() error {
 		fmt.Printf("\n許容しないライセンスの版を掴んだ: %s\n", strings.Join(bad, ", "))
 		fmt.Println("更新しない。リリースを中止する（BR-043, NFR-051）")
 
-		return emit(false, "license-rejected", results)
+		return emit(false, "license-rejected", results, themeDiff{})
 	}
 
 	if unchanged(results) {
 		fmt.Println("\nどれも最新版だった。更新しない")
 
-		return emit(false, "already-latest", results)
+		return emit(false, "already-latest", results, themeDiff{})
 	}
 
 	sources, err := readBundled(staging, results)
@@ -151,11 +151,17 @@ func run() error {
 	if err == nil {
 		current, err = collateMermaid(results, sources.mermaidNotices, current)
 	}
+
+	// **配布できない PlantUML のテーマを除く**（BR-042）。これも入れ替えの前に行う。
+	var themes themeDiff
+	if err == nil {
+		current, themes, err = takeThemes(staging, current)
+	}
 	if err != nil {
 		fmt.Println("\n告知と記録が食い違う。リリースを中止する（BR-043）")
 		fmt.Println(" ", err)
 
-		return emit(false, "notice-mismatch", results)
+		return emit(false, "notice-mismatch", results, themeDiff{})
 	}
 
 	if err := install(*dir, staging, results, current); err != nil {
@@ -165,7 +171,7 @@ func run() error {
 
 	fmt.Println("\n更新した")
 
-	return emit(true, "updated", results)
+	return emit(true, "updated", results, themes)
 }
 
 // install は staging の内容を本番へ移し、vendor.json を書き換える。
@@ -264,7 +270,9 @@ func unchanged(results []result) bool {
 // **「更新しなかった」を 2 通りに分ける。** BR-051 は取得に失敗した場合に
 // その旨をリリースノートへ書くことを求めており、「既に最新だった」と
 // 同じ扱いにはできない。
-func emit(updated bool, reason string, results []result) error {
+//
+// **除いたテーマの増減も渡す**（BR-043, BR-051）。変わらなければ、どちらも空の行になる。
+func emit(updated bool, reason string, results []result, themes themeDiff) error {
 	path := os.Getenv("GITHUB_OUTPUT")
 	if path == "" {
 		return nil
@@ -277,6 +285,8 @@ func emit(updated bool, reason string, results []result) error {
 		text += fmt.Sprintf("%s_before=%s\n", key, got.before)
 		text += fmt.Sprintf("%s_after=%s\n", key, orDash(got.after))
 	}
+
+	text += fmt.Sprintf("themes_added=%s\nthemes_gone=%s\n", outputNames(themes.added), outputNames(themes.gone))
 
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {

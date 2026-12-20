@@ -75,11 +75,12 @@ var assets = []asset{
 		name: plantUMLName,
 		pkg:  "@plantuml/core",
 		dir:  plantUMLDir,
-		// **emoji.js と openiconic.js は取らない**（AR-020）。同梱するのは
-		// 描画に要る 2 本だけである。
+		// **emoji.js と openiconic.js は取らない**（AR-020）。themes.js は、置く前に配布できないテーマの行を除く
+		// （themes.go の takeThemes。BR-042）。
 		files: map[string]string{
 			"plantuml.js":   "plantuml.js",
 			"viz-global.js": "viz-global.js",
+			"themes.js":     "themes.js",
 			"LICENSE":       "LICENSE",
 		},
 		preserve: []string{"licenses"},

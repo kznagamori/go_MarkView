@@ -105,6 +105,82 @@ func TestStripThemes(t *testing.T) {
 	})
 }
 
+// TestTakeThemes は、取り込みの手順（取得したファイルを書き換え、記録と増減を返す）を検証する
+// （UT-818 のケース 29・30。BR-042, BR-043。4.176.0）。
+func TestTakeThemes(t *testing.T) {
+	place := func(t *testing.T, script string) (dir, path string) {
+		t.Helper()
+		dir = t.TempDir()
+		path = filepath.Join(dir, "plantuml", "themes.js")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(script), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir, path
+	}
+	entries := func() []entry {
+		return []entry{{Name: "Mermaid", Version: "13.0.0"}, {Name: "PlantUML", Version: "1.2026.10", RemovedThemes: []string{"old"}}}
+	}
+
+	t.Run("29 除いて書き戻し、記録と増減を返す", func(t *testing.T) {
+		all, kept := fiveThemes()
+		dir, path := place(t, all)
+		given := entries()
+
+		got, diff, err := takeThemes(dir, given)
+		if err != nil {
+			t.Fatalf("エラー = %v, want nil", err)
+		}
+		if script, _ := os.ReadFile(path); string(script) != kept {
+			t.Errorf("取得したファイル = %q\nwant %q", script, kept)
+		}
+		if len(got) != 2 || strings.Join(got[1].RemovedThemes, ",") != "sunlust" || got[1].Version != "1.2026.10" {
+			t.Errorf("記録 = %+v, want PlantUML の removedThemes が sunlust だけ", got)
+		}
+		if got[0].Name != "Mermaid" || got[0].RemovedThemes != nil {
+			t.Errorf("ほかの行 = %+v, want 変わらない", got[0])
+		}
+		if strings.Join(diff.added, ",") != "sunlust" || strings.Join(diff.gone, ",") != "old" {
+			t.Errorf("増減 = %+v, want 足された sunlust と消えた old", diff)
+		}
+		if strings.Join(given[1].RemovedThemes, ",") != "old" {
+			t.Errorf("渡した一覧 = %+v, want 変わらない（中止したときに書き換わった記録を残さない）", given[1])
+		}
+	})
+
+	t.Run("30 読み取れない・無い", func(t *testing.T) {
+		dir, _ := place(t, "(function () {\nexport const THEMES = {};\n})();\n")
+		if _, _, err := takeThemes(dir, entries()); err == nil {
+			t.Error("形が変わった themes.js: エラーが無い（ライセンスを確かめずに取り込む）")
+		}
+		if _, _, err := takeThemes(t.TempDir(), entries()); err == nil {
+			t.Error("themes.js が無い: エラーが無い")
+		}
+	})
+}
+
+// TestOutputNames は、リリースノートへ渡す名前の形を検証する（UT-818 のケース 31。BR-051。4.176.0）。
+func TestOutputNames(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		in   []string
+		want string
+	}{
+		{"2 つ", []string{"sunlust", "foo-bar_2.0"}, "sunlust, foo-bar_2.0"},
+		{"改行で項目を書き足す", []string{"x\nupdated=true"}, "x?updated?true"},
+		{"シェルの記号", []string{"$(x)"}, "??x?"},
+		{"無し", nil, ""},
+	} {
+		t.Run("31 "+tt.name, func(t *testing.T) {
+			if got := outputNames(tt.in); got != tt.want {
+				t.Errorf("%q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestThemeChanges は、除いたテーマの増減を検証する（UT-818 のケース 26。BR-043, BR-051）。
 func TestThemeChanges(t *testing.T) {
 	for _, tt := range []struct {
