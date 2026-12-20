@@ -127,6 +127,12 @@ function ownText(el) {
   return text;
 }
 
+// hasBareText は、文字を直に（段落などに包まずに）持つ div か。**段落と同じく 1 つの要素として集める**（BUG-109）——生 HTML の
+// `<div>文字</div>` の文字は、どの要素のものでもなく、黙って比べられずにいた。文字を持たない div（包み）は、今までどおり出さない。
+function hasBareText(el) {
+  return el.matches("div") && [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() !== "");
+}
+
 function attrsOf(el) {
   const attrs = {};
   for (const a of el.attributes) {
@@ -253,7 +259,7 @@ function visit(parent, ins, bare) {
     if (el.matches(INLINE_HTML) && !inner.includes("inline-html")) inner.push("inline-html");
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
-    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert")) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
+    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert") || hasBareText(el)) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
     visit(el, inner, false);
   }
 }
