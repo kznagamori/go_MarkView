@@ -1606,9 +1606,15 @@
   outline: 1px solid var(--border-muted);
 }
 
-/* 図と画像はその器いっぱいに描く。画像の image-rendering は既定のまま（ぼやけてよい。FR-122） */
+/* 図と画像はその器いっぱいに描く。画像の image-rendering は既定のまま（ぼやけてよい。FR-122）。<picture> は要素ごと移し、
+   体裁は中の img に当てる（DSP-124。BUG-100） */
+.expand-content > picture {
+  display: contents;
+}
+
 .expand-content > svg,
-.expand-content > img {
+.expand-content > img,
+.expand-content > picture > img {
   display: block;
   width: 100%;
   height: 100%;

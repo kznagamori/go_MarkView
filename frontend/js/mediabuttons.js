@@ -76,6 +76,7 @@ export function diagramButtons(block, key, handlers) {
 export function createButtons(key, tag, handlers, withPng) {
   const actions = document.createElement(tag);
   actions.className = "media-actions";
+  if (!withPng) actions.classList.add("is-placing"); // 画像のボタン。placeImageButtons が置いたときに外す
   actions.dataset.mediaKey = key;
 
   const actualButton = button("media-btn-actual", S.tipActualSize, "icon-actual-size", () => handlers.onActual(key));
@@ -94,29 +95,70 @@ export function createButtons(key, tag, handlers, withPng) {
   return { actions, actualButton, expandButton };
 }
 
-// placeImageButtons は、画像が小さくボタンが画像に収まらないとき、ボタンを画像の右上の外側に、上端を画像に
-// そろえて出す（DSP-124。4.81.0。画像ファイルの .ico など）。entry は media.js の画像の対象
-// （{ outer, target, actions }）。ボタンの表示を決めた後に呼ぶ（隠れたボタンは幅を持たず、収まる側に入る）。
+// insets は画像のボタンの余白と間隔（{ top, right, gap }。px）。**CSS から 1 度だけ読む**（JavaScript に書き写さない。倍率でも
+// テーマでも変わらない。DSP-021）。読むのは、置き場所をまだ決めていない（上書きの無い）ボタンからである。
+let insets = null;
+
+// planImageButtons は、画像のボタンの置き場所を決めて返す（DSP-124）。**画面は変えない**（読むだけ）。画像が小さくボタンが収まら
+// ないときは、画像の右上の外側に、上端を画像にそろえて出す（4.81.0。画像ファイルの .ico など）。entry は media.js の画像の対象
+// （{ outer, target, actions }）。ボタンの表示を決めた後に呼ぶ。隠れていれば null（決めなくてよい）。
 //
-// **ボタンを通常の位置に置いて測る**——ボタンの寸法と余白を JavaScript に書き写さない。上端は画像の上端で
-// 決める（行の高さより小さい画像は、器の上端より下に描かれる）。
-export function placeImageButtons(entry) {
+// **置いてみてはみ出すかを見るのではなく、計算で決める**（BUG-105）。L1 の WebKitGTK（2.52.6）は、いちど外へ出したものを
+// 戻しても、はみ出した幅を器が持ち続け、本文や表が横に動かせるままになる。
+//
+// **読むこと（ここ）と書くこと（placeImageButtons）を分ける**（NFR-012）。画像ごとに読んで書くのを繰り返すと、1 枚ごとに
+// 配置の計算が走り、画像の多い文書で、幅を変えるたびに画面が止まる。
+export function planImageButtons(entry) {
   const { actions, target, outer } = entry;
-  actions.classList.remove("is-outside");
+  const { width, height } = actions.getBoundingClientRect();
+  if (width === 0) return null;
 
-  const box = target.getBoundingClientRect();
-  const row = actions.getBoundingClientRect();
-  if (row.left >= box.left && row.bottom <= box.bottom) return;
-
-  actions.style.setProperty("--media-actions-top", `${box.top - outer.getBoundingClientRect().top}px`);
-  actions.classList.add("is-outside");
-
-  // **外側に出す余地が無ければ内側のまま**（画像を含む要素の右端を越える。本文の幅に縮めた、縦に短い横長の
-  // 画像で起こる）。外側に出すと本文ペインが横にはみ出す（UI-050）。親がインラインの要素（リンク）なら余地を
-  // 測れないため、内側のまま
-  if (actions.getBoundingClientRect().right > outer.parentElement.getBoundingClientRect().right + 0.5) {
-    actions.classList.remove("is-outside");
+  if (!insets) {
+    const css = getComputedStyle(actions);
+    insets = { top: parseFloat(css.top) || 0, right: parseFloat(css.right) || 0, gap: parseFloat(css.columnGap) || 0 };
   }
+  const { top, right, gap } = insets;
+  const box = target.getBoundingClientRect();
+  const around = outer.getBoundingClientRect();
+  if (around.right - right - width >= box.left && around.top + top + height <= box.bottom) return { top: "", outside: false };
+
+  // **外側に出す余地が無ければ内側のまま**（画像を含む要素の右端を越える。本文の幅に縮めた、縦に短い横長の画像で起こる）。
+  // 外側に出すと本文ペインが横にはみ出す（UI-050）。親がインラインの要素（リンク）なら余地を測れないため、内側のまま
+  const outside = around.right + gap + width <= outer.parentElement.getBoundingClientRect().right + 0.5;
+  // 外側に出すときの上端は画像の上端（行の高さより小さい画像は、器の上端より下に描かれる）
+  const at = outside ? box.top - around.top : top;
+  const over = Math.max(0, around.top + at + height - bottomOfTable(outer));
+  return { top: `${at - over}px`, outside };
+}
+
+// placeImageButtons は planImageButtons が決めたとおりに置く（書くだけ）。**変わらなければ何も書かない。** 初めて置くまでは、
+// はみ出しに数えられない置き方（is-placing。position: fixed）のままである——初めに置いた時点ではみ出すだけでも、L1 では幅が残る。
+export function placeImageButtons(entry, plan) {
+  if (!plan) return;
+
+  const { actions, outer } = entry;
+  // 幅が狭まって外側に居られなくなったとき。知らせが届くまでの間にはみ出しており、L1 ではその幅が残るので、器を組み直す
+  const back = actions.classList.contains("is-outside") && !plan.outside;
+  if (actions.style.getPropertyValue("--media-actions-top") !== plan.top) actions.style.setProperty("--media-actions-top", plan.top);
+  actions.classList.toggle("is-outside", plan.outside);
+  actions.classList.remove("is-placing");
+  if (!back) return;
+
+  outer.style.display = "block";
+  outer.getBoundingClientRect();
+  outer.style.removeProperty("display");
+}
+
+// bottomOfTable は、画像の入っている表の下端（枠を除く）を返す。表の中でなければ無限大。
+//
+// **表の最後の行の低い画像では、ボタンが表の下へはみ出す分だけ上へずらす**（DSP-124。BUG-110）。表は横にスクロールする器
+// （overflow: auto）なので、はみ出すと縦のスクロールバーが出て、中身の幅が狭くなる。
+function bottomOfTable(outer) {
+  const table = outer.closest("table");
+  if (!table) return Infinity;
+
+  const { top, bottom } = table.getBoundingClientRect();
+  return Math.min(bottom, top + table.clientTop + table.clientHeight); // clientHeight は整数に丸められている
 }
 
 // button はツールチップと同じ読み上げ名を持つアイコンのボタンを作る（IMP-247, IMP-295）。

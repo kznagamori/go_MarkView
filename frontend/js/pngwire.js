@@ -40,7 +40,7 @@ export function initPngWiring(given) {
   // 本文の図の PNG 保存のボタン（IMP-228）。表示中の図の要素（svg。WaveDrom は img）を渡す（描き直しの間は無く、枚は
   // 開かない。IMP-254）
   const onSavePng = (key, block, button) => togglePngPanel({ block, key, svg: diagramTarget(block), opener: button, fromExpand: false });
-  initMedia({ onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng });
+  initMedia({ onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng, focusViewer });
 
   initExpand({
     focusViewer,

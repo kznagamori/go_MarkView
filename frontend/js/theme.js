@@ -12,6 +12,7 @@
 import { S } from "./strings.js";
 import { state, saveConfig } from "./state.js";
 import { setTip } from "./toolbar.js";
+import { switchPictures } from "./decorate.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { closePngPanel, isPngSaving } from "./pngpanel.js";
@@ -55,6 +56,9 @@ export function toggleTheme() {
   // 図の保存の枚を閉じる（色の初めの値は表示中のテーマで、図も描き直される）。**保存の途中なら閉じない**（作り始めた
   // 画像のまま。UI-058, FR-123, IMP-254。4.116.0）
   if (!isPngSaving()) closePngPanel(false);
+
+  // 生 HTML の <picture> を選び直させる（FR-022, IMP-226。BUG-100）
+  switchPictures($("markdown"), state.theme);
 
   // Mermaid と PlantUML と WaveDrom は配色を自前で持つため引き直す（IMP-231, IMP-234, IMP-243, DSP-370）。
   // **await しない。** 描画を待って画面全体の切り替えを遅らせない。

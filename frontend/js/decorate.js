@@ -10,9 +10,11 @@
 //
 // **Go を経由しない文字列を innerHTML に渡さない**（IMP-220）。UI 文言と alt は textContent で入れる。
 
-import { onImageBroken } from "./media.js";
+import { leaveExpand, onImageBroken } from "./media.js";
+import { applyPictureTheme } from "./picturetheme.js";
+import { syncHits } from "./search.js";
 import { S } from "./strings.js";
-import { DOC_ID_PREFIX, icon } from "./util.js";
+import { DOC_ID_PREFIX, icon, imageUnit } from "./util.js";
 
 // ALERT_ICONS は Alerts のクラス名とシンボル ID の対応（IMP-203, DSP-261）。
 const ALERT_ICONS = {
@@ -103,17 +105,53 @@ export function markBrokenImages(root) {
     //
     // **判定は decode() の拒否で行い、naturalWidth === 0 で行わない**（4.75.0）。固有の大きさを持たない
     // SVG は、読み込めても naturalWidth が 0 になりうる（画像ファイルと、版の変わらない再描画。FR-027, IMP-118）。
+    //
+    // **拒否されても、選ばれた画像が変わっていれば失敗とみなさず、load か error を待つ**（<picture> の選び直し。
+    // BUG-100）——選び直しの途中の decode() は、読める画像でも拒否される。
     if (img.complete) {
-      img.decode().catch(() => replaceBrokenImage(img));
+      const chosen = img.currentSrc;
+      img.decode().catch(() => {
+        if (img.currentSrc === chosen) replaceBrokenImage(img);
+      });
     }
   }
+}
+
+// 読めない画像の表示に置き換えた <picture>（span → { picture, img, chosen }）。本文を差し替えれば一緒に消える。
+const replaced = new WeakMap();
+
+// switchPictures はテーマの切り替えで <picture> を選び直させる（FR-022, IMP-226, IMP-243。BUG-100）。
+//
+// **読めない画像の表示に置き換えた <picture> は、元へ戻してから選び直させる**——もう一方の画像は読めるかもしれない。また
+// 失敗すれば error で置き換わる。**選び直しが起きなかったもの**（明暗の条件が無いなど。error も来ない）は、その場で置き換え直す。
+// 選ばれた画像が変わるのは、W1 ではこのタスクの終わり（マイクロタスク）、L1 ではすぐである。
+export function switchPictures(root, theme) {
+  const restored = [];
+  for (const span of root.querySelectorAll(".img-broken")) {
+    const kept = replaced.get(span);
+    if (!kept) continue;
+    span.replaceWith(kept.picture);
+    restored.push(kept);
+  }
+
+  applyPictureTheme(root, theme);
+  if (restored.length === 0) return;
+
+  syncHits(); // 外した文字（代替テキスト）の中の検索のヒットを、件数から除く（IMP-241）
+  queueMicrotask(() => {
+    for (const { img, chosen } of restored) {
+      if (img.currentSrc === chosen) replaceBrokenImage(img);
+    }
+  });
 }
 
 // replaceBrokenImage は img を .img-broken の span へ置き換える（IMP-226）。
 //
 // **load で元へ戻す経路は持たない。** 同じ src に対して error の後で load が
-// 発火することはなく、復帰は文書の再描画（F5。FR-015）で起こる。戻す経路を
-// 残すと、置き換えた span から img を復元する処理が要り、得るものが無い。
+// 発火することはなく、復帰は文書の再描画（F5。FR-015）で起こる。**<picture> だけは、テーマの切り替えで戻す**（switchPictures）。
+//
+// **<picture> の中の img なら、<picture> の要素ごと置き換える。** 選び直した画像が読めなかったときは、もう器（.media-image）に
+// 包まれているので、器ごと置き換える——ボタンだけが残らないように。
 //
 // **title は付けない。** すでに見えている文字と同じものを重ねるだけであり、
 // 読み上げにも寄与しない。
@@ -127,6 +165,10 @@ function replaceBrokenImage(img) {
   // 外れても親（段落）を持ったままなので、親の有無では見分けられない。
   if (!img.isConnected) return;
 
+  // 拡大画面へ移している画像（選び直しで読めなくなった）は、先に閉じて本文へ戻す（IMP-253）。戻らなければ、差し替えられた
+  // 前の本文の画像なので何もしない
+  if (img.closest("#expand-view") && !leaveExpand(img)) return;
+
   const span = document.createElement("span");
   span.className = "img-broken";
   // **textContent で入れる。** alt は文書由来の文字列であり、
@@ -137,6 +179,13 @@ function replaceBrokenImage(img) {
   const index = img.getAttribute("data-media-index");
   if (index !== null) span.setAttribute("data-media-index", index);
 
-  img.replaceWith(span);
-  onImageBroken(span);
+  const unit = imageUnit(img);
+  if (unit !== img) replaced.set(span, { picture: unit, img, chosen: img.currentSrc });
+
+  // 器ごと外すと、器の中のボタンにあったフォーカスが body へ落ちる。本文ペインへ移す（IMP-202, UI-051）
+  const box = unit.closest(".media-image") || unit;
+  const focused = box.contains(document.activeElement);
+  box.replaceWith(span);
+  onImageBroken(span, focused);
+  if (unit !== img) syncHits(span); // 選び直しで出した文字も、開いている検索の対象にする（IMP-241）
 }

@@ -223,6 +223,14 @@ export function span(className, text) {
   return element;
 }
 
+// imageUnit は、画像を動かすとき（包む・置き換える・拡大画面へ移す）の単位を返す（IMP-226, IMP-228, IMP-253。BUG-100）。
+//
+// **img が <picture> の直接の子なら <picture>、それ以外は img そのもの。** img だけを動かすと <source> が効かなくなり、
+// 選ばれた画像ではなく img の画像に替わる。
+export function imageUnit(img) {
+  return img.parentElement instanceof HTMLPictureElement ? img.parentElement : img;
+}
+
 // icon は SVG シンボル（IMP-203）を参照する <svg> を作る。
 //
 // 絵柄の定義は index.html が 1 か所に持ち、ここでは参照だけを組み立てる。

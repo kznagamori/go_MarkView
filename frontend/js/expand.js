@@ -8,10 +8,10 @@
 // 本文ペインへのフォーカスは main.js が渡す deps.focusViewer で戻す（IMP-220）。
 
 import { buildBar, comboOf, commandOf } from "./expandbar.js";
-import { naturalSize } from "./media.js";
+import { naturalSize, scheduleUpdate } from "./media.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $, isTabKey } from "./util.js";
+import { $, imageUnit, isTabKey } from "./util.js";
 
 // 倍率の範囲と 1 段（FR-122, UI-104）、方向キーの移動量、舞台に残す最小の幅、タッチパッドの細かいホイールを
 // 1 段にまとめる間隔（IMP-253）。
@@ -109,6 +109,7 @@ export function closeExpand() {
   const { key, opener } = view;
   restoreTarget(true);
   hide();
+  scheduleUpdate(); // 開いている間に <picture> が選び直した画像を、本文の中で決め直す（media.js。BUG-100）
 
   // **閉じた状態にしてから戻す**（focusViewer は拡大画面の表示中は何もしない。IMP-220）。再描画の後のボタンは
   // 画面の外にありうるため preventScroll（DSP-350）。
@@ -160,12 +161,28 @@ export function onTargetSettled(key, target) {
     closeExpand();
     return;
   }
-  if (target === view.target || !target.isConnected) return;
+  if (target === view.target) {
+    resize();
+    return;
+  }
+  if (!target.isConnected) return;
 
   // 古い要素は捨てる（元の位置はもう無い）。本来の大きさが変わりうるため測り直し、倍率と位置は保つ
   restoreTarget(false);
   moveIn(target);
   render();
+}
+
+// resize は、開いている <picture> が選び直して本来の大きさが変わったときに、器の大きさを合わせる（IMP-253。BUG-100）。
+// Fit の状態なら合わせ直し、そうでなければ倍率と位置を保つ。
+function resize() {
+  const size = naturalSize(view.target);
+  if (!size.width || !size.height || (size.width === view.width && size.height === view.height)) return;
+
+  view.width = size.width;
+  view.height = size.height;
+  if (view.fit) applyFit();
+  else moveTo(view.x, view.y);
 }
 
 // onImagesNumbered は IMP-228 の numberImages から（再描画の手順 5a）。開いている画像の番号が count 以上なら閉じる。
@@ -197,8 +214,10 @@ export function onDocumentSwitched() {
 // moveIn は要素を拡大画面へ移し、元の位置に同じ大きさの代わりの要素を置く（IMP-253）。
 //
 // **本文のレイアウトを動かさない**（FR-122 の「本文のスクロール位置を保つ」）。Mermaid の SVG のインラインの
-// max-width は控えて外す（IMP-228 と同じ扱い）。
+// max-width は控えて外す（IMP-228 と同じ扱い）。**<picture> の中の画像は、<picture> の要素ごと移す**（BUG-100）。大きさを
+// 測る相手は中の img のまま。
 function moveIn(target) {
+  const unit = imageUnit(target);
   const rect = target.getBoundingClientRect();
   // 本来の大きさは本文にあるうちに測る——固有の大きさを持たない SVG の画像は、本文で描いている大きさを本来の
   // 大きさとみなす（IMP-228 の naturalSize。DSP-173）。外した後では描いている大きさが 0 になる
@@ -207,7 +226,7 @@ function moveIn(target) {
   placeholder.className = "expand-placeholder";
   placeholder.style.setProperty("--placeholder-width", `${rect.width}px`);
   placeholder.style.setProperty("--placeholder-height", `${rect.height}px`);
-  target.replaceWith(placeholder);
+  unit.replaceWith(placeholder);
 
   view.savedMaxWidth = target.style ? target.style.maxWidth : "";
   if (view.savedMaxWidth) target.style.removeProperty("max-width");
@@ -216,7 +235,7 @@ function moveIn(target) {
   view.height = size.height || 1;
   view.target = target;
   view.placeholder = placeholder;
-  parts.content.replaceChildren(target);
+  parts.content.replaceChildren(unit);
 }
 
 // restoreTarget は移していた要素を代わりの要素の位置へ戻す。**戻す先が無い（再描画で消えた）か、戻さない
@@ -225,9 +244,10 @@ function restoreTarget(putBack) {
   const { target, placeholder, savedMaxWidth } = view;
   if (savedMaxWidth) target.style.maxWidth = savedMaxWidth;
 
-  if (putBack && placeholder.isConnected) placeholder.replaceWith(target);
+  const unit = imageUnit(target);
+  if (putBack && placeholder.isConnected) placeholder.replaceWith(unit);
   else {
-    target.remove();
+    unit.remove();
     placeholder.remove();
   }
 }

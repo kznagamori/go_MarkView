@@ -819,6 +819,11 @@
   border-style: none;
 }
 
+/* <picture> には体裁を付けない（DSP-124。BUG-100）。枠・大きさ・原寸表示の規則は、どれも中の img に当てる */
+.markdown-body picture {
+  display: contents;
+}
+
 /* --- 図のファイル（DSP-273, FR-025, FR-026） ---
    図が 1 つも無いときの文言。viewer.js が本文の先頭に差し込む（IMP-220 の 1a）。検索の走査から外す（IMP-241） */
 .markdown-body p.no-diagrams {
@@ -882,16 +887,21 @@
 }
 
 .markdown-body .media-image > .media-actions {
+  top: var(--media-actions-top, var(--space-2));
   right: var(--space-2);
 }
 
 /* 画像が小さく、ボタンが画像に収まらないときは、画像の右上の外側に、上端を画像にそろえて出す（DSP-124。4.81.0。
-   画像ファイルの .ico など）。収まるかと上端の位置（--media-actions-top）は media.js が測る——行の高さより小さい
-   画像は、器の上端より下に描かれる */
+   画像ファイルの .ico など）。収まるかと上端の位置（--media-actions-top）は mediabuttons.js が決める——行の高さより小さい
+   画像は、器の上端より下に描かれる。**外側との間隔は、ボタンどうしの間隔（gap）と同じにする**（mediabuttons.js が読む） */
 .markdown-body .media-image > .media-actions.is-outside {
-  top: var(--media-actions-top, 0px);
   right: auto;
   left: calc(100% + var(--space-1));
+}
+
+/* 置き場所を決めるまでの間。本文や表のはみ出しに数えられない置き方にする（BUG-105） */
+.markdown-body .media-image > .media-actions.is-placing {
+  position: fixed;
 }
 
 /* 見た目はコピーボタン（DSP-251）と同じ。**display: none にしない**（UI-053）。
@@ -988,15 +998,39 @@
   float: right;
 }
 
-.markdown-body .media-image:is(.is-align-left, .is-align-right) > .media-frame > img {
+.markdown-body .media-image:is(.is-align-left, .is-align-right) :is(.media-frame, .media-frame > picture) > img {
   float: none;
 }
 
 /* 中の img をブロックにして、**器の高さを画像の高さと同じにする**。行の中に置いたままだと、器が 1 行分の高さを持つ。
    左右に寄せた画像では画像の下にも文が回り込み（BUG-078）、文字との縦の位置を書いた画像（align="middle"・"absmiddle" など。
    media.js の is-align-inline）では、画像ではなく器の中央が文字にそろって、小さい画像ほど下にずれる（BUG-096） */
-.markdown-body .media-image:is(.is-align-left, .is-align-right, .is-align-inline):not(.is-fluid) > .media-frame > img {
+.markdown-body .media-image:is(.is-align-left, .is-align-right, .is-align-inline):not(.is-fluid) :is(.media-frame, .media-frame > picture) > img {
   display: block;
+}
+
+/* width が % の画像（生 HTML。media.js が is-percent を付け、割合を --media-percent に入れる。FR-022, DSP-124。BUG-100）。
+   **器の幅を割合にし、中の画像を器の幅いっぱいにする**——器は中身に合わせて縮むので、img の割合のままでは大きさが決まらない。
+   height には触れない（書き手が書いた高さを残す）。左右に寄せた画像では max-width: max-content を外す（残すと、本来の幅より
+   大きくなる割合で広がらない）。左右の余白（hspace）は器へ移す。**原寸表示の間は当てない**（器は本文の幅いっぱい） */
+.markdown-body .media-image.is-percent:not(:has(> .media-frame.is-actual)) {
+  width: var(--media-percent);
+  max-width: 100%;
+  margin-left: var(--media-hspace, 0);
+  margin-right: var(--media-hspace, 0);
+}
+
+.markdown-body .media-image.is-percent.is-align-left:not(:has(> .media-frame.is-actual)) {
+  margin-right: calc(var(--md-20) + var(--media-hspace, 0px));
+}
+
+.markdown-body .media-image.is-percent.is-align-right:not(:has(> .media-frame.is-actual)) {
+  margin-left: calc(var(--md-20) + var(--media-hspace, 0px));
+}
+
+.markdown-body .media-image.is-percent :is(.media-frame, .media-frame > picture):not(.is-actual, .is-actual > picture) > img {
+  width: 100%;
+  margin: 0;
 }
 
 /* 固有の大きさを持たない画像（width / height の無い SVG。media.js が is-fluid を付ける）は、器をブロックにして
@@ -1009,7 +1043,7 @@
   display: block;
 }
 
-.markdown-body .media-image.is-fluid > .media-frame > img {
+.markdown-body .media-image.is-fluid :is(.media-frame, .media-frame > picture) > img {
   width: 100%;
 }
 
@@ -1030,7 +1064,7 @@
 /* 本来の幅（--media-natural-width。media.js が論理ピクセルで入れる）で描く。倍率に追随しない（DSP-021）。
    Mermaid の SVG のインラインの max-width は media.js が控えて外している */
 .markdown-body .media-frame.is-actual > svg,
-.markdown-body .media-frame.is-actual > img {
+.markdown-body :is(.media-frame.is-actual, .media-frame.is-actual > picture) > img {
   max-width: none;
   width: var(--media-natural-width);
   height: auto;

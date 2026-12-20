@@ -28,6 +28,7 @@ import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.j
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
+import { applyPictureTheme } from "./picturetheme.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
 import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
 import { updateStatus, showMessage } from "./status.js";
@@ -192,6 +193,9 @@ export function renderDocument(doc) {
 
   // 1c. GitHub view の間なら、裸の URL のリンクを GitHub の範囲にする（IMP-269。4.163.0。BUG-093）。
   applyGitHubLinks(markdown);
+
+  // 1d. <picture> の明暗の条件をアプリのテーマに合わせる（IMP-226。BUG-100）。**1 と同じタスクの中で行う**（選ぶのはこの後）。
+  applyPictureTheme(markdown, state.theme);
 
   // 2. 状態画面を隠す。
   hideStateScreen();

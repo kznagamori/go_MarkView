@@ -11,11 +11,12 @@
 // import しない**（それぞれから呼ばれるため、循環する。IMP-250）。拡大画面（IMP-253）へは main.js が
 // 渡す deps で知らせる。
 
-import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, placeImageButtons } from "./mediabuttons.js";
-import { measureImage, naturalSize, rememberDiagramImage } from "./mediasize.js";
+import { classifyImage, frameImage } from "./imageframe.js";
+import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, placeImageButtons, planImageButtons } from "./mediabuttons.js";
+import { measureImage, naturalSize, rememberDiagramImage, setActual } from "./mediasize.js";
 import { state } from "./state.js";
 import { setImageSize } from "./status.js";
-import { $ } from "./util.js";
+import { $, imageUnit } from "./util.js";
 
 export { naturalSize } from "./mediasize.js"; // 拡大画面と PNG 保存も使う（IMP-253, IMP-255）
 
@@ -42,13 +43,13 @@ const brokenImages = new Set();
 // 縮小表示中の判定のやり直しを 1 フレームにまとめる（NFR-012）。
 let frameRequest = 0;
 
-const NO_DEPS = { onExpand() {}, onTargetSettled() {}, onImagesNumbered() {}, onAllDiagramsSettled() {}, onSavePng() {} };
+const NO_DEPS = { onExpand() {}, onTargetSettled() {}, onImagesNumbered() {}, onAllDiagramsSettled() {}, onSavePng() {}, focusViewer() {} };
 let deps = NO_DEPS;
 
 // initMedia は依存を受け取り、縮小表示中の判定をやり直す契機を配線する（IMP-211, IMP-228）。
 //
-// deps: { onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng }（前の 4 つは IMP-253 の同名。
-// onSavePng(key, block, button) は IMP-254 の togglePngPanel へ。4.116.0）。**描画スモークは呼ばない**。
+// deps: { onExpand, onTargetSettled, onImagesNumbered, onAllDiagramsSettled, onSavePng, focusViewer }（前の 4 つは IMP-253 の
+// 同名。onSavePng(key, block, button) は IMP-254 の togglePngPanel へ。4.116.0）。**描画スモークは呼ばない**。
 export function initMedia(given) {
   deps = Object.assign({}, NO_DEPS, given);
 
@@ -79,8 +80,10 @@ export function numberImages(root) {
 }
 
 // onImageBroken は IMP-226 が img を span.img-broken へ置き換えた直後に呼ばれる。**失敗した画像は対象に
-// しない**（FR-120）。待っていた原寸表示を捨て、拡大画面へ失敗を知らせる。
-export function onImageBroken(span) {
+// しない**（FR-120）。待っていた原寸表示を捨て、拡大画面へ失敗を知らせる。focused は、置き換えた器の中（画像のボタン）に
+// フォーカスがあったか（<picture> の選び直しで読めなくなったとき。BUG-100）。
+export function onImageBroken(span, focused) {
+  if (focused) deps.focusViewer();
   const number = indexOf(span);
   if (number === null) return;
 
@@ -92,18 +95,27 @@ export function onImageBroken(span) {
   deps.onTargetSettled(key, null);
 }
 
+// leaveExpand は、拡大画面へ移している画像を、閉じて本文へ戻す（<picture> の選び直しで読めなくなったとき。IMP-226,
+// IMP-253。BUG-100）。戻ったら true。再描画の後に残っている前の本文の画像なら、何もせず false。
+export function leaveExpand(img) {
+  const entry = entries.get(`image:${indexOf(img)}`);
+  if (!entry || entry.target !== img) return false;
+
+  deps.onTargetSettled(entry.key, null);
+  return entry.frame.contains(img);
+}
+
 // attachImageButtons は読み込みに成功した画像を包み、ボタンを置く（renderDocument の手順 6b）。
 //
 // **restoreMedia の後に呼ぶ。** 包んだ時点で原寸表示を当て直す。
 // 成功の判定は load か、配線時に済んでいれば `img.decode()` の解決（IMP-226 と同じく、済んだものを拾う）。
 // **naturalWidth > 0 で判定しない**——固有の大きさを持たない SVG は、読み込めても 0 になりうる（4.75.0）。
+// **<picture> の中の画像は、選び直すたびに load が来る**（テーマの切り替え・幅の条件。BUG-100）。いつも見張る。
 export function attachImageButtons(root) {
   for (const img of root.querySelectorAll(`img[${INDEX_ATTR}]`)) {
-    if (img.complete) {
-      img.decode().then(() => wrapImage(img), () => {});
-    } else {
-      img.addEventListener("load", () => wrapImage(img), { once: true });
-    }
+    const inPicture = imageUnit(img) !== img;
+    if (img.complete) img.decode().then(() => wrapImage(img), () => {});
+    if (inPicture || !img.complete) img.addEventListener("load", () => wrapImage(img), { once: !inPicture });
   }
 }
 
@@ -193,44 +205,58 @@ function isReduced(target) {
 // 包む（IMP-228）。**ボタンをスクロールする器（media-frame）の中に置かない**——中の絶対配置は内容と一緒に
 // 流れる（DSP-124）。
 function wrapImage(img) {
-  if (!img.isConnected || img.closest(".media-frame")) return;
+  if (!img.isConnected) return;
 
   const number = indexOf(img);
   if (number === null) return;
   const key = `image:${number}`;
 
-  const outer = document.createElement("span");
-  outer.className = "media-image";
-  // 生 HTML の img の align（left / right）は器へ写し、器が回り込む（IMP-228, DSP-121, DSP-124。BUG-041）。包むと img の
-  // 回り込みは inline-block の器の中に閉じ、本文に効かない。値は読むだけで、img の属性は書き換えない（値の形は IMP-116 が縛る。
-  // 大文字も通すので、小文字にして比べる）
-  const align = (img.getAttribute("align") || "").toLowerCase();
-  if (align === "left" || align === "right") outer.classList.add(`is-align-${align}`);
-  // 文字との縦の位置（top・middle・absmiddle など。center も）は、**包む前の img の計算後の vertical-align を器へ写す**
-  // （IMP-228。4.160.0。BUG-085）。包むと img の縦の位置は器の中に閉じる。値の読み替えはエンジンの規則のまま使う（表を持たない）。
-  // 器の高さを画像の高さにする印（is-align-inline）も付ける——器が 1 行分の高さを持つと、画像ではなく器の中央が文字にそろう（BUG-096）
-  else if (align) {
-    outer.classList.add("is-align-inline");
-    outer.style.verticalAlign = getComputedStyle(img).verticalAlign;
+  const wrapped = entries.get(key);
+  if (wrapped && wrapped.target === img) {
+    if (wrapped.source !== img.currentSrc) onReselected(wrapped); // 同じ画像の知らせが 2 度来ただけなら、何もしない
+    return;
   }
-  const frame = document.createElement("span");
-  frame.className = "media-frame";
+  // 再描画の後に拡大画面へ残っている前の本文の画像（<picture> の選び直し）も包まない（新しい画像を待っている。IMP-253）
+  if (img.closest(".media-frame, #expand-view")) return;
+
+  // 器の組み立て（align と % の幅の写しを含む）は imageframe.js
+  const { outer, frame } = frameImage(img);
   const buttons = createButtons(key, "span", handlers);
+  outer.appendChild(buttons.actions);
+  brokenImages.delete(number);
 
-  img.replaceWith(outer);
-  frame.appendChild(img);
-  outer.append(frame, buttons.actions);
-
-  const entry = { key, kind: "image", outer, frame, target: img, fluid: null, ...buttons };
-  // 本来の大きさは、画面に置いていない画像で測る（BUG-070）。後から分かったら、ボタンと原寸表示の幅を決め直す
-  measureImage(img, () => {
-    if (actual.has(key)) setActual(entry, true);
-    scheduleUpdate();
-    showFileSize(entry);
-  });
+  const entry = { key, kind: "image", outer, frame, target: img, source: img.currentSrc, fluid: null, ...buttons };
+  measure(entry);
   classifyImage(entry);
   settle(entry);
   showFileSize(entry);
+}
+
+// measure は本来の大きさを、画面に置いていない画像で測る（BUG-070）。後から分かったら、ボタンと原寸表示の幅を決め直す。
+function measure(entry) {
+  measureImage(entry.target, () => {
+    if (actual.has(entry.key)) setActual(entry, true);
+    scheduleUpdate();
+    showFileSize(entry);
+    if (imageUnit(entry.target) !== entry.target) deps.onTargetSettled(entry.key, entry.target);
+  });
+}
+
+// onReselected は、包んだ後の <picture> が選び直した（テーマの切り替え・幅の条件）画像の読み込みが済んだときに、大きさを測り
+// 直して、ボタン・原寸表示の幅・拡大画面の大きさを決め直す（IMP-228, IMP-253。BUG-100）。
+//
+// **大きさを持たない画像かは、印（is-fluid）を外してから見分け直す**——付けたままだと本文の幅いっぱいに描かれており、「大きさが
+// ある」と誤って決めて、幅 0 に縮む（BUG-029 の形）。**拡大画面へ移している間は見分けない**（拡大画面の幅で決めてしまう）。
+// 閉じたときに expand.js が scheduleUpdate を呼んで決め直す。
+function onReselected(entry) {
+  entry.source = entry.target.currentSrc;
+  entry.fluid = null;
+  entry.outer.classList.remove("is-fluid");
+  measure(entry);
+  if (entry.frame.contains(entry.target)) classifyImage(entry);
+  if (actual.has(entry.key)) setActual(entry, true);
+  scheduleUpdate();
+  deps.onTargetSettled(entry.key, entry.target);
 }
 
 // showFileSize は、画像ファイルの画像の本来の寸法をステータス領域へ出す（UI-060, DSP-150）。**固有の大きさを持たない
@@ -241,23 +267,6 @@ function showFileSize(entry) {
   if (!isImageFile() || entry.fluid !== false || !entry.frame.isConnected) return;
   const size = naturalSize(entry.target);
   setImageSize(size.width, size.height);
-}
-
-// classifyImage は、固有の大きさを持たない画像（width / height の無い SVG）を見分け、器を本文の幅いっぱいに
-// する（BUG-029, IMP-228, DSP-124）。**naturalWidth が 0 か、器が描かれているのに画像の幅が 0 に縮んだもの**。
-// 器（inline-block）は中身に合わせて縮むため、大きさを持たない SVG はその中で幅 0 になる（包む前は本文の幅
-// いっぱいに描かれる。GitHub と同じ）。**naturalWidth だけでは見分けられない**——Chromium は 300 と返す。
-// 器が描かれていない（閉じた <details> の中）ときは決めずに残し、scheduleUpdate（toggle と幅の変化）で決め直す。
-// **書き手が width / height を指定した画像（生 HTML。IMP-116 が数値だけ通す）は見分けず、その大きさで描く。**
-function classifyImage(entry) {
-  if (entry.fluid !== null) return;
-
-  const img = entry.target;
-  if (img.hasAttribute("width") || img.hasAttribute("height")) entry.fluid = false;
-  else if (img.naturalWidth === 0) entry.fluid = true;
-  else if (entry.outer.getClientRects().length === 0) return;
-  else entry.fluid = img.getBoundingClientRect().width === 0;
-  entry.outer.classList.toggle("is-fluid", entry.fluid);
 }
 
 // isImageFile は表示中の文書が画像ファイルか（FR-027）。**DocumentDTO.kind で決める**（IMP-228, IMP-302）。
@@ -314,59 +323,43 @@ function toggleActual(key) {
   }
 }
 
-// setActual は原寸表示の見た目を写す（IMP-228, DSP-124）。**幅と横スクロールは CSS が与える。**
-//
-// **Mermaid の SVG のインラインの max-width は、原寸表示に入るときに控えて外し、戻すときに戻す。**
-// 控えずに消すと、縮小表示へ戻したときに図が本文幅を超える。
-function setActual(entry, on) {
-  const { frame, target } = entry;
-
-  if (on) {
-    if (entry.savedMaxWidth === undefined && target.style && target.style.maxWidth !== "") {
-      entry.savedMaxWidth = target.style.maxWidth;
-      target.style.removeProperty("max-width");
-    }
-    frame.style.setProperty("--media-natural-width", `${naturalSize(target).width}px`);
-    frame.classList.add("is-actual");
-  } else {
-    frame.classList.remove("is-actual");
-    frame.style.removeProperty("--media-natural-width");
-    if (entry.savedMaxWidth !== undefined) {
-      target.style.maxWidth = entry.savedMaxWidth;
-      entry.savedMaxWidth = undefined;
-    }
-  }
-
-  entry.actualButton.setAttribute("aria-pressed", String(on));
-}
-
-// updateButtons はボタンの表示を決める（FR-120 の表。hidden で切り替える。IMP-202）。
+// showButtons はボタンの表示を決める（FR-120 の表。hidden で切り替える。IMP-202）。
 //
 // 原寸表示のボタンは「縮小表示中 **または** 原寸表示中」。拡大画面のボタンは、図なら常に、画像なら
 // 原寸表示のボタンと同じ条件。**画像ファイルの画像は、読み込めていれば常に**（FR-027。包むのは読み込めた画像だけ）。
-function updateButtons(entry) {
+function showButtons(entry) {
   const shown = actual.has(entry.key) || isReduced(entry.target);
   entry.actualButton.hidden = !shown;
   entry.expandButton.hidden = entry.kind === "image" ? !(shown || isImageFile()) : false;
-  // 画像が小さくボタンが収まらなければ、画像の右上の外側に出す（DSP-124。mediabuttons.js）
-  if (entry.kind === "image") placeImageButtons(entry);
+}
+
+// updateButtons は 1 つの対象のボタンの表示と置き場所を決める。画像が小さくボタンが収まらなければ、画像の右上の外側に
+// 出す（DSP-124。mediabuttons.js）。
+function updateButtons(entry) {
+  showButtons(entry);
+  if (entry.kind === "image") placeImageButtons(entry, planImageButtons(entry));
 }
 
 // scheduleUpdate は縮小表示中の判定のやり直しを次のフレームへまとめる（IMP-228, NFR-012）。**拡大画面へ
 // 移している対象（器の中に無い）は判定しない**——閉じたときにフォーカスを戻すボタンが隠れうる（IMP-253）。
-function scheduleUpdate() {
+export function scheduleUpdate() {
   if (frameRequest) return;
 
   frameRequest = requestAnimationFrame(() => {
     frameRequest = 0;
+    const images = [];
     for (const [key, entry] of [...entries]) {
       if (!entry.frame.isConnected) entries.delete(key);
       else if (entry.frame.contains(entry.target)) {
         // 閉じた <details> の中で包んだ画像は、描かれた時点で見分ける（BUG-029）
         if (entry.kind === "image") classifyImage(entry);
-        updateButtons(entry);
+        showButtons(entry);
+        if (entry.kind === "image") images.push(entry);
       }
     }
+    // **置き場所は、すべて読んでから、まとめて書く**（NFR-012）
+    const plans = images.map(planImageButtons);
+    images.forEach((entry, at) => placeImageButtons(entry, plans[at]));
   });
 }
 
