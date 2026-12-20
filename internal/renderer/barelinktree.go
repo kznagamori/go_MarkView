@@ -18,6 +18,7 @@ type bareLinkTransformer struct{}
 
 func (bareLinkTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	t := &bareLinker{source: reader.Source()}
+	t.githubOnly, _ = pc.Get(githubLinksKey).(bool)
 	if t.key, _ = pc.Get(refKeyKey).(string); t.key != "" {
 		wides, _ := pc.Get(wideLinksKey).([]wideLink)
 		t.wides = slices.SortedFunc(slices.Values(wides), func(a, b wideLink) int { return a.start - b.start })
@@ -31,6 +32,8 @@ type bareLinker struct {
 	key    string     // 目印の鍵。空なら広い範囲の span を付けない（見える文字と位置の組み立て（Locate・Visible）も空）
 	wides  []wideLink // まだ囲んでいない広い範囲（位置の順）
 	tags   skipTags
+
+	githubOnly bool // 2 段目のリンクも GitHub の範囲だけにする（githubLinksKey）
 }
 
 // visit は n の子を辿り、広い範囲を囲み、続けて並ぶ文字のノードをまとめて link に渡す。inRange は linkRange の中か。
@@ -179,6 +182,11 @@ func (t *bareLinker) link(run []*ast.Text, inRange bool) {
 	}
 	if len(hits) == 0 {
 		return
+	}
+	if t.githubOnly {
+		for i := range hits {
+			hits[i] = hits[i].githubOnly()
+		}
 	}
 
 	parent := run[0].Parent()

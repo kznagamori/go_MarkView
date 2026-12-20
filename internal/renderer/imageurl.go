@@ -1,6 +1,7 @@
 package renderer
 
-// このファイルは画像の URL の書き換え（IMP-118）と、Markdown の中の参照の解決（AR-042）を持つ。
+// このファイルは画像の URL の書き換え（IMP-118。<picture> の source の srcset を含む）と、Markdown の中の参照の解決
+// （AR-042）を持つ。
 // renderer.go が 400 行の目安（IMP-011）を超えたため分けた（v1.2.0）。
 
 import (
@@ -8,9 +9,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/localurl"
+	"github.com/kznagamori/go_MarkView/internal/mdfile"
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
@@ -46,14 +49,12 @@ func (imageTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 		return
 	}
 
-	// 生 HTML があれば、サニタイズの後の走査で生 HTML の img の src も書き換える（BUG-033）。その走査では、
+	// サニタイズの後の走査を行うなら（walksAround）、そこで生 HTML の img の src も書き換える（BUG-033）。その走査では、
 	// ここで書き換えた URL と書き手が生 HTML に書いた src を**形で見分けられない**（書き手も /__local/… を
 	// 書ける。UT-210 のケース 15・16）。**ここで書き換えたローカルの URL の末尾に変換ごとの乱数の印を付け、
 	// 走査で外す**——印の無い src だけを、書き手のものとして書き換える。書き手は印を知りようがない
-	// （生 HTML と GFM の区別は乱数の鍵でだけ行う。IMP-120 と同じ考え方。NFR-030）。生 HTML の有無は
-	// rawHTMLTransformer（優先度 90）が先に決めている。値が無ければ有るとみなす（Render と同じ）。
-	raw, known := pc.Get(hasRawHTMLKey).(bool)
-	needsMark := raw || !known
+	// （生 HTML と GFM の区別は乱数の鍵でだけ行う。IMP-120 と同じ考え方。NFR-030）。
+	needsMark := walksAround(pc)
 	mark := ""
 
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -118,6 +119,108 @@ func (ri rawImages) rewrite(tok *html.Token) int {
 	return result
 }
 
+// dropBadSource は、`media` か `type` が書いてあって、許す形に合わない `source` の `srcset` を消し、消したかを返す
+// （サニタイズの前の走査。IMP-116。BUG-100）。
+//
+// サニタイズは形に合わない属性だけを落とす。**条件の無い source が残ると、いつもそれが選ばれる**ので、要素ごと落としたい。
+// 書いてあったかはサニタイズの後では分からないため、ここで印として srcset を消しておく（srcset の無い source は、
+// サニタイズの後の走査（rewriteSource）が取り除く）。
+func dropBadSource(tok *html.Token) bool {
+	bad := false
+	for _, a := range tok.Attr {
+		switch a.Key {
+		case "media":
+			bad = bad || !sourceMediaPattern.MatchString(a.Val)
+		case "type":
+			bad = bad || !sourceTypePattern.MatchString(a.Val)
+		}
+	}
+	if !bad {
+		return false
+	}
+	tok.Attr = slices.DeleteFunc(tok.Attr, func(a html.Attribute) bool { return a.Key == "srcset" })
+	return true
+}
+
+// rewriteSource は source の srcset を組み立て直し、候補が残ったかを返す（偽なら、呼び出し側がタグごと取り除く。IMP-116,
+// IMP-118, MD-072。BUG-100）。同じ属性を 2 つ書いたものは、ブラウザと同じく初めのものだけを使う。
+func (ri rawImages) rewriteSource(tok *html.Token) bool {
+	i := slices.IndexFunc(tok.Attr, func(a html.Attribute) bool { return a.Key == "srcset" })
+	if !ri.on || i < 0 {
+		return false
+	}
+	tok.Attr[i].Val = ri.srcset(tok.Attr[i].Val)
+	seen := false
+	tok.Attr = slices.DeleteFunc(tok.Attr, func(a html.Attribute) bool {
+		again := a.Key == "srcset" && seen
+		seen = seen || a.Key == "srcset"
+		return again
+	})
+	return tok.Attr[i].Val != ""
+}
+
+// srcset は、値 s を HTML の決まりで候補（場所と添え書き）に分け、通してよいものだけを書き換えてつなぎ直す。
+//
+// 場所は空白までの並び。**場所が `,` で終わっていれば、末尾の `,` を除いてそこで候補が終わり、そうでなければ続く `,` までが
+// 添え書きになる**（`a.png, b.png 2x` は候補 2 つ）。
+func (ri rawImages) srcset(s string) string {
+	const space = " \t\n\f\r"
+	var out []string
+	for {
+		s = strings.TrimLeft(s, space+",")
+		if s == "" {
+			return strings.Join(out, ", ")
+		}
+		end := strings.IndexAny(s, space)
+		if end < 0 {
+			end = len(s)
+		}
+		loc, desc := s[:end], ""
+		s = s[end:]
+		if strings.HasSuffix(loc, ",") {
+			loc = strings.TrimRight(loc, ",")
+		} else {
+			desc, s, _ = strings.Cut(s, ",")
+			desc = strings.Trim(desc, space)
+		}
+		if desc != "" && !srcsetWidth.MatchString(desc) && !srcsetDensity.MatchString(desc) {
+			continue
+		}
+		u, ok := ri.sourceURL(loc)
+		if !ok {
+			continue
+		}
+		if desc != "" {
+			u += " " + desc
+		}
+		out = append(out, u)
+	}
+}
+
+// sourceURL は srcset の候補の場所を、img の src と同じ規則（rewriteImageURL）で書き換える。通さないものは偽。
+//
+//   - `data:` と、ドライブ文字で始まるもの（img の src の制限と同じ）は通さない
+//   - ローカルのものは、**拡張子が画像の配信できるもの（mdfile の表。IMP-105, IMP-161）だけを通す**——選ばれてから配信を
+//     拒まれると、img の画像へは戻らず、壊れた画像になる（FR-022）
+//   - `file:` や `javascript:` などのスキームは、ローカルのパスとして読む（画像の記法と同じ。配信されない）
+func (ri rawImages) sourceURL(loc string) (string, bool) {
+	switch {
+	case hasScheme(loc, "http://"), hasScheme(loc, "https://"):
+		return loc, true
+	case hasScheme(loc, "data:"), len(loc) >= 2 && loc[1] == ':' && isASCIILetter(loc[0]):
+		return "", false
+	}
+	if mdfile.KindOf(ResolveRef(loc, ri.baseDir)) != mdfile.KindImage {
+		return "", false
+	}
+	return rewriteImageURL(loc, ri.baseDir), true
+}
+
+// hasScheme は s が prefix で始まるか（大文字と小文字を区別しない）を返す。
+func hasScheme(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+}
+
 // rewriteImageURL は画像の src を WebView から取得できる形へ変換する（IMP-118）。
 //
 //	http:// https://   → そのまま（MD-071）
@@ -142,7 +245,7 @@ func rewriteImageURL(src, baseDir string) string {
 	}
 
 	for _, scheme := range remoteSchemes {
-		if len(src) >= len(scheme) && strings.EqualFold(src[:len(scheme)], scheme) {
+		if hasScheme(src, scheme) {
 			return src
 		}
 	}

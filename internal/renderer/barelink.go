@@ -81,6 +81,10 @@ func (bareLinkExtension) Extend(md goldmark.Markdown) {
 // wideLinksKey は、読むときに見つけた広い範囲（[]wideLink）を、変換ごとに parser.Context へ置く鍵。
 var wideLinksKey = parser.NewContextKey()
 
+// githubLinksKey は、既定の表示の終わりを当てず、GitHub の範囲だけをリンクにするか（bool。TOML の Front Matter の本文。
+// IMP-125, IMP-138。BUG-099）を parser.Context へ置く鍵。
+var githubLinksKey = parser.NewContextKey()
+
 // wideLink は、GitHub のリンクが既定の表示より広いもの。位置は本文の上の位置。
 type wideLink struct {
 	node        *bareLink // 既定の表示のリンク。既定ではリンクにしないものは nil
@@ -101,6 +105,7 @@ func (bareLinkParser) Parse(parent ast.Node, block text.Reader, pc parser.Contex
 	}
 	line, seg := block.PeekLine()
 	source := block.Source()
+	githubOnly, _ := pc.Get(githubLinksKey).(bool)
 	// 前の URL の、GitHub の範囲の中なら、その範囲だけを見て、既定の表示のリンクだけを作る（広い範囲は入れ子にしない）
 	stop, short := seg.Stop, false
 	if wides, _ := pc.Get(wideLinksKey).([]wideLink); len(wides) > 0 {
@@ -119,6 +124,9 @@ func (bareLinkParser) Parse(parent ast.Node, block text.Reader, pc parser.Contex
 		hit, ok := schemeLink(source[base:stop], seg.Start-base, short)
 		if !ok {
 			return nil
+		}
+		if githubOnly {
+			hit = hit.githubOnly()
 		}
 		n := newParsedLink(parent, pc, source, base, hit)
 		if n == nil {
@@ -144,6 +152,9 @@ func (bareLinkParser) Parse(parent ast.Node, block text.Reader, pc parser.Contex
 	if !ok {
 		return nil
 	}
+	if githubOnly {
+		hit = hit.githubOnly()
+	}
 	n := newParsedLink(parent, pc, source, seg.Start, hit)
 	if n == nil {
 		return nil
@@ -166,6 +177,8 @@ func isWWWLead(r rune) bool {
 
 // newParsedLink は hit（base からの位置）の既定の表示のリンクを作り、GitHub の範囲が広ければ控える。既定の表示では
 // リンクにしないものは nil（範囲だけを控える）。
+//
+// 範囲の決め方（githubLinksKey）は、呼び出し側が hit に当ててある。
 func newParsedLink(parent ast.Node, pc parser.Context, source []byte, base int, hit linkHit) ast.Node {
 	var n *bareLink
 	if hit.stop > hit.start {

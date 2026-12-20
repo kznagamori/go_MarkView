@@ -22,7 +22,19 @@ var (
 	valignPattern    = regexp.MustCompile(`(?i)^(?:top|middle|bottom|baseline)$`)
 	colspanPattern   = regexp.MustCompile(`^(?:1000|[1-9][0-9]{0,2})$`) // 1〜1000
 	rowspanPattern   = regexp.MustCompile(`^[0-9]{1,5}$`)               // 0（その区画の終わりまで）〜99999
-	tableSizePattern = regexp.MustCompile(`^[0-9]{1,4}%?$`)             // img の width / height は数字だけ
+	tableSizePattern = regexp.MustCompile(`^[0-9]{1,4}%?$`)
+)
+
+// 生 HTML の画像の大きさと、<picture> の出し分けの値（MD-072 の表, IMP-116。4.171.0。BUG-100）。
+//
+// 大きさの単位は CSS ではなく HTML の属性の読み方で効く（`px` は読み飛ばされ、`%` は包んでいる要素の幅に対する割合になる）。
+// 末尾の `/` は、引用符の無い `width=50%/>` で値に入るもの（ブラウザは読み飛ばす）。
+var (
+	imgSizePattern     = regexp.MustCompile(`^[0-9]{1,5}(?:\.[0-9]{1,3})?(?:px|%)?/?$`)
+	sourceMediaPattern = regexp.MustCompile(`^[A-Za-z0-9 ():,.\-/<>=]{1,200}$`)
+	sourceTypePattern  = regexp.MustCompile(`(?i)^image/[a-z0-9.+\-]{1,40}$`)
+	srcsetWidth        = regexp.MustCompile(`^[0-9]{1,5}w$`)                  // srcset の候補の添え書き（幅）
+	srcsetDensity      = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3})?x$`) // 〃（画素の密度）
 )
 
 // 表の外の属性の値（MD-072 の表, IMP-116。4.160.0。BUG-085・BUG-086）。語の値は ol の type を除き大文字と小文字を区別しない。

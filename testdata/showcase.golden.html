@@ -333,21 +333,21 @@
 <span class="line-mark" data-line="0123456789abcdef:381"></span><p>文字と <img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="16" height="16" align="absmiddle"> 小さな画像（absmiddle）</p>
 <span class="line-mark" data-line="0123456789abcdef:383"></span><p>文字と <img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="16" height="16" align="texttop"> 小さな画像（texttop）</p>
 <p data-line="0123456789abcdef:385">大きさを <code>%</code> と <code>px</code> で書いた画像です。1 つ目は本文の幅の半分、2 つ目は 200px の幅の帯になります。</p>
-<span class="line-mark" data-line="0123456789abcdef:387"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" height="24">
-<span class="line-mark" data-line="0123456789abcdef:389"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" height="24">
+<span class="line-mark" data-line="0123456789abcdef:387"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="50%" height="24">
+<span class="line-mark" data-line="0123456789abcdef:389"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="200px" height="24">
 <p data-line="0123456789abcdef:391">明るい画面と暗い画面で、違う画像を出します。明るい画面では <code>LIGHT</code>、暗い画面では <code>DARK</code> と書いた画像です。</p>
 <span class="line-mark" data-line="0123456789abcdef:393"></span><picture>
-
+<source media="(prefers-color-scheme: dark)" srcset="/__local/%2Fshowcase%2Fimages%2Ftheme-dark.png">
 <img src="/__local/%2Fshowcase%2Fimages%2Ftheme-light.png" width="120">
 </picture>
 <p data-line="0123456789abcdef:398">コメントの前の段落</p>
-<span class="line-mark" data-line="0123456789abcdef:400"></span>
+
 <p data-line="0123456789abcdef:402">コメントの後の段落</p>
 <ul>
 <li data-line="0123456789abcdef:404">前のリスト</li>
 <li data-line="0123456789abcdef:405">前のリストの 2 つ目</li>
 </ul>
-<span class="line-mark" data-line="0123456789abcdef:407"></span>
+
 <ul>
 <li data-line="0123456789abcdef:409">後のリスト</li>
 <li data-line="0123456789abcdef:410">後のリストの 2 つ目</li>
@@ -458,8 +458,8 @@ Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">  [&#34;out&#34;, [&#34;|&#34;, [&#34;&amp;&#34;, &#34;a&#34;, &#34;b&#34;], &#34;c&#34;]]
 </span></span><span class="line"><span class="cl">] }</span></span></pre>
 </div>
-<span class="line-mark" data-line="0123456789abcdef:494"></span>
-<span class="line-mark" data-line="0123456789abcdef:495"></span>
+
+
 <div class="footnotes" role="doc-endnotes">
 <hr>
 <ol>

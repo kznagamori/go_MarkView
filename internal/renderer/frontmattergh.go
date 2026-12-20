@@ -14,6 +14,7 @@ import (
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
 	gmrenderer "github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/util"
@@ -70,15 +71,21 @@ func newBodyMarkdown() goldmark.Markdown {
 
 // renderFrontMatterBody は、区切りの行を含めた原文（fm.Text）を本文として描いた `div.front-matter-body` を返す。
 // TOML だけ（GitHub は YAML を表にする）。描けなければ nil（器の残りは今どおり出す）。
+//
+// **裸の URL は、はじめから GitHub の範囲で 1 つのリンクにし、目印を付けない**（IMP-138。4.171.0。BUG-099）。この部分は
+// `GitHub view` でしか見せないので、既定の表示の範囲に分けておく必要が無い。生 HTML の中の URL もここで済ませる——器ごと通る
+// Render の linkHTMLText は既定の表示の範囲で見るが、済んだものは a の中か、リンクにならない文字なので変わらない。
 func renderFrontMatterBody(md goldmark.Markdown, fm *frontMatter) []byte {
 	if md == nil || fm == nil || fm.Format != "toml" {
 		return nil
 	}
+	pc := parser.NewContext()
+	pc.Set(githubLinksKey, true)
 	var b bytes.Buffer
 	b.WriteString(`<div class="front-matter-body">`)
-	if err := md.Convert(fm.Text, &b); err != nil {
+	if err := md.Convert(fm.Text, &b, parser.WithContext(pc)); err != nil {
 		return nil
 	}
 	b.WriteString("</div>")
-	return b.Bytes()
+	return linkHTML(b.Bytes(), "", true)
 }

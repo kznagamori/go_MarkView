@@ -12,6 +12,7 @@ import (
 	gmhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"golang.org/x/net/html"
 )
 
 // 本ファイルは行番号の目印（FR-028。IMP-129。4.116.0）の行の数え方と、付ける要素の決め方を持つ。
@@ -166,7 +167,8 @@ func writeTextLines(w blockWriter, text []byte) {
 // **書き手の要素に属性を足さず、直前に中身の無い `<span class="line-mark" data-line="…"></span>` を置く**
 // （書き手の HTML を組み立て直さない）。その後ろは goldmark の既定の描画器（html.WithUnsafe() のとき）と
 // 同じ出力にする（各行と閉じの行を SecureWrite で書く。html.WithUnsafe() の扱いは変えない。IMP-111）。
-// 閉じのタグだけのブロックにも目印を書く（番号を出すかは画面が決める。IMP-267）。
+// 閉じのタグだけのブロックにも目印を書く（番号を出すかは画面が決める。IMP-267）。**中身が注釈だけのブロックには書かない**
+// （onlyComments。4.171.0。BUG-098）。
 //
 // **tagfilter（filterRawHTML）は、各行と閉じの行をつないだブロック全体に 1 回だけ当てる**（4.161.0。レビューの指摘 K31）
 // ——行ごとに当てると、行をまたぐ属性の値の中の `<noscript>` をタグと取り違えて読み替える。行と閉じの行の間に書くものは
@@ -180,11 +182,6 @@ func (htmlBlockRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer
 func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	n := node.(*ast.HTMLBlock)
 	if entering {
-		if v := lineAttr(n); v != "" {
-			_, _ = w.WriteString(`<span class="line-mark"`)
-			writeLineAttr(w, v)
-			_, _ = w.WriteString(`></span>`)
-		}
 		var raw []byte
 		for i := 0; i < n.Lines().Len(); i++ {
 			line := n.Lines().At(i)
@@ -193,9 +190,37 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 		if n.HasClosure() {
 			raw = append(raw, n.ClosureLine.Value(source)...)
 		}
+		if v := lineAttr(n); v != "" && !onlyComments(raw) {
+			_, _ = w.WriteString(`<span class="line-mark"`)
+			writeLineAttr(w, v)
+			_, _ = w.WriteString(`></span>`)
+		}
 		gmhtml.DefaultWriter.SecureWrite(w, filterRawHTML(raw)) // tagfilter（IMP-111。BUG-084）
 	}
 	return ast.WalkContinue, nil
+}
+
+// onlyComments は、生 HTML のブロックの中身 raw が注釈（`<!-- … -->`）と空白だけでできているかを返す（IMP-129, FR-028）。
+//
+// 画面に何も出ないので、目印を置くと番号が後ろのブロックへ移る——表・リスト・引用は目印が中の要素に付くため、先頭の行の
+// 番号が、注釈の行の番号に替わっていた（BUG-098）。**一番外側かどうかも、コメントとして読む形か（IMP-139）も見ない。**
+//
+// 注釈の終わりはブラウザと同じに読む（トークナイザに任せる。`--!>` でも終わり、`<!-->` と `<!--->` は中身の無い注釈になる）。
+// `<?…?>` や `<!X …>` も注釈のトークンになるが、書かれた形が注釈ではないので数えない。
+func onlyComments(raw []byte) bool {
+	found := false
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	for {
+		switch tt := z.Next(); {
+		case tt == html.ErrorToken:
+			return found
+		case tt == html.CommentToken && bytes.HasPrefix(z.Raw(), []byte("<!--")):
+			found = true
+		case tt == html.TextToken && len(bytes.Trim(z.Raw(), " \t\n\f\r")) == 0: // 全角の空白と NBSP は画面に出る
+		default:
+			return false
+		}
+	}
 }
 
 // writeSegmentLines は構文木の行（コードブロックの中身）を 1 行ずつ包む。**中身の空行も 1 行として包む**

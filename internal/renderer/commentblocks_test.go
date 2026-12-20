@@ -212,6 +212,7 @@ func TestRender_LineMarkers_Comments(t *testing.T) {
 		{"27 後ろに要素", "<!-- a --><b>x</b>\n", 1},
 		{"27 要素の中の注釈", "<div><!-- a --></div>\n", 1},
 		{"27 後ろに文字", "<!-- a --> 文字\n", 1},
+		{"27 後ろに全角の空白", "<!-- a -->\u3000\n", 1}, // 画面では 1 行分の高さを持つ
 		{"27 閉じのタグだけ", "</div>\n", 1},
 		{"27 サニタイズで消えるタグだけ", "<link>\n", 1}, // E2E-412 の確認内容 7 の検証用データが使う形
 	} {
@@ -224,7 +225,7 @@ func TestRender_LineMarkers_Comments(t *testing.T) {
 }
 
 // TestRender_FrontMatterBody_Links は、TOML の本文の裸の URL を、はじめから GitHub の範囲でリンクにすることを検証する
-// （UT-227 のケース 18・19。根拠: MD-070, FR-072 / IMP-125, IMP-138。BUG-099）。
+// （UT-227 のケース 18・19・21。根拠: MD-070, FR-072 / IMP-125, IMP-138。BUG-099）。
 //
 // この部分は `GitHub view` でしか見せないので、既定の表示の範囲と、それを広げる目印は要らない。
 func TestRender_FrontMatterBody_Links(t *testing.T) {
@@ -251,6 +252,33 @@ func TestRender_FrontMatterBody_Links(t *testing.T) {
 			t.Errorf("%s の目印がある（広げる範囲は無い）\n%s", linkAttrGitHub, domRender(bodies[0]))
 		}
 	})
+
+	// 21: どの段・どの形の URL でも同じ（1 段目の `www.` と日本語のホスト、2 段目の角括弧と生 HTML の中、範囲の中の 2 つ目の
+	// URL）。**18 だけなら、`https://` の 1 段目だけを広げる実装が通る。**
+	for _, tt := range []struct{ name, toml, want string }{
+		{"21 www.", "# 注 www.example.com/aを見る", "www.example.com/aを見る"},
+		{"21 日本語のホスト", "# 注 https://日本語.jp/a を見る", "https://日本語.jp/a"},
+		{"21 閉じていない角括弧の後ろ", "# [注 https://example.com/aを見る", url},
+		{"21 生 HTML のブロックの中", "a = '''\n\n<div>https://example.com/aを見る</div>\n\n'''", url},
+		{"21 範囲の中の 2 つ目の URL", "# https://example.com/aとhttps://example.com/b", "https://example.com/aとhttps://example.com/b"},
+		{"21 2 段目でも 2 つ目の URL", "# [注 https://example.com/aとhttps://example.com/b", "https://example.com/aとhttps://example.com/b"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, fm := oneFrontMatter(t, tomlFM(tt.toml)+"# T\n")
+			bodies := domByClass(fm, "div", "front-matter-body")
+			if len(bodies) != 1 {
+				t.Fatalf("div.front-matter-body が %d 個, want 1\n%s", len(bodies), domRender(fm))
+			}
+			as := domByTag(bodies[0], "a")
+			if len(as) != 1 || domText(as[0]) != tt.want {
+				t.Errorf("a が %d 個で、文字は %q, want 1 個で %q\n%s", len(as), texts(as), tt.want, domRender(bodies[0]))
+			}
+			marked := func(n *html.Node) bool { _, ok := domAttr(n, "data-link"); return ok || isRange(n) }
+			if n := domFind(bodies[0], marked); len(n) != 0 {
+				t.Errorf("目印がある（TOML の本文には付けない。IMP-125）\n%s", domRender(bodies[0]))
+			}
+		})
+	}
 
 	// **TOML の中の決まりを、本文へ広げない**（UT-235 のケース 12 と同じ）
 	t.Run("19 本文の同じ行", func(t *testing.T) {

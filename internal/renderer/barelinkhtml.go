@@ -54,6 +54,12 @@ func (s *skipTags) read(tt html.TokenType, tok html.Token) {
 //
 // リンクの無い所は Raw() のバイト列をそのまま書く。**サニタイズの前に行う**（ここで足した a も同じ検査を通す。AR-031）。
 func linkHTMLText(converted []byte, key string) []byte {
+	return linkHTML(converted, key, false)
+}
+
+// linkHTML は linkHTMLText の中身。githubOnly が真なら、既定の表示の終わりを当てず、GitHub の範囲だけをリンクにする
+// （TOML の Front Matter の本文。IMP-125, IMP-138。BUG-099）。
+func linkHTML(converted []byte, key string, githubOnly bool) []byte {
 	if !mayHaveURL(converted) {
 		return converted
 	}
@@ -77,6 +83,11 @@ func linkHTMLText(converted []byte, key string) []byte {
 			if len(hits) == 0 {
 				out.Write(raw)
 				continue
+			}
+			if githubOnly {
+				for i := range hits {
+					hits[i] = hits[i].githubOnly()
+				}
 			}
 			writeHTMLLinks(&out, text, hits, 0, len(text), key)
 		case html.StartTagToken, html.SelfClosingTagToken, html.EndTagToken:

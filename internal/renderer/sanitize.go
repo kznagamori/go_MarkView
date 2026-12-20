@@ -101,7 +101,13 @@ func Policy() *bluemonday.Policy {
 
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowAttrs("src", "alt").OnElements("img")
-	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]+$`)).OnElements("img")
+	p.AllowAttrs("width", "height").Matching(imgSizePattern).OnElements("img")
+
+	// <picture> の出し分け（MD-072。4.171.0。BUG-100）。**srcset の URL は bluemonday が見ない**（v1.0.27 が見るのは src だけ）
+	// ので、サニタイズの後の走査で候補を 1 つずつ組み立て直す（rawImages.rewriteSource）。img の srcset は許さない。
+	p.AllowAttrs("media").Matching(sourceMediaPattern).OnElements("source")
+	p.AllowAttrs("type").Matching(sourceTypePattern).OnElements("source")
+	p.AllowAttrs("srcset").OnElements("source")
 
 	// どの要素にも許す属性（MD-072 の「表の外の属性」。4.160.0。BUG-085・BUG-086）。title の値は平文で、ツールチップに
 	// 出るだけである（4.159.0 までは a・img・abbr だけ。abbr は title がなければ意味を持たない）。id は見出しのアンカーと
@@ -233,6 +239,7 @@ func Policy() *bluemonday.Policy {
 //   - span の style を外し、色なら class に md-color-<名前> を足す（colorToClass。FR-147）
 //   - 生 HTML の img の src を、画像の記法と同じ規則で 1 回だけ書き換える（images。IMP-118。BUG-033）。
 //     画像の記法から書き換えた URL は末尾の印を外すだけにする（rawImages.rewrite）
+//   - source の srcset の候補を組み立て直し、1 つも残らなければタグごと取り除く（rawImages.rewriteSource。BUG-100）
 //
 // **1 回の走査で行い、開始タグと自己終了タグの両方を見る。** bluemonday は
 // `<div id="x"/>` を自己終了タグのまま出し、ブラウザはこれを開始タグとして扱う。
@@ -242,14 +249,14 @@ func Policy() *bluemonday.Policy {
 // **直さないトークンは Raw() のバイト列をそのまま書く。** 出力を変えない
 // （ゴールデンテストに目印と接頭辞以外の差分を出さない。UT-214）。
 //
-// hasRawHTML が偽なら走査を省く。生 HTML が無ければ、出力の id と input はすべて
+// walk（walksAround）が偽なら走査を省く。生 HTML も TOML の本文も無ければ、出力の id と input はすべて
 // 自分で出したものである（IMP-116。NFR-011）。**数を数えて省いてはならない**——
 // 生 HTML の <pre lang> の置き換え（prelang.go）は開きと閉じの間に Go が出したタスクと見出しを
 // 飲み込むため、id や `<input` の数は書き手が合わせられる（UT-219 ケース 12、UT-209 ケース 24。
 // 4.160.0 までは bluemonday が object などを中身ごと捨てることで合わせられた。4.161.0）。
-// 生 HTML の img も生 HTML が無ければ現れず、そのとき画像の記法の URL に印は付いていない（imageTransformer）。
-func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
-	if !hasRawHTML {
+// 生 HTML の img もそのときは現れず、画像の記法の URL に印は付いていない（imageTransformer が同じ関数で決める）。
+func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
+	if !walk {
 		return sanitized
 	}
 
@@ -294,8 +301,14 @@ func sanitizeAfter(sanitized []byte, hasRawHTML bool, images rawImages) []byte {
 		prefixed := prefixRawID(&tok)
 		colored := colorToClass(&tok)
 		image := imgUnchanged
-		if images.on && tok.Data == "img" {
+		switch {
+		case tok.Data == "img" && images.on:
 			image = images.rewrite(&tok)
+		case tok.Data == "source":
+			if !images.rewriteSource(&tok) {
+				continue // source も空要素
+			}
+			image = imgRewritten
 		}
 		if !prefixed && !colored {
 			switch image {
@@ -349,8 +362,25 @@ func prefixRawID(tok *html.Token) bool {
 // hasRawHTMLKey は、構文木に生 HTML があったかを parser.Context へ置く鍵。
 var hasRawHTMLKey = parser.NewContextKey()
 
+// tomlBodyKey は、TOML の Front Matter を本文として描いた部分（IMP-125 の front-matter-body）を出すかを
+// parser.Context へ置く鍵（Render が変換の前に置く）。
+var tomlBodyKey = parser.NewContextKey()
+
+// walksAround は、サニタイズの前と後の走査（beforeSanitize / sanitizeAfter）を行うかを返す（IMP-116）。行うのは、構文木に
+// 生 HTML があるときと、TOML の Front Matter があるとき（別の goldmark で描くため、この構文木からは中が分からない）。
+//
+// **画像の記法の URL に印を付けるか（imageTransformer）と、走査するか（Render）を、必ずこの 1 つの関数で決める**
+// （IMP-118。BUG-097）。走査だけを行うと、印の無い画像の記法の URL をもう一度書き換えて、画像が壊れる。
+//
+// 生 HTML の有無は rawHTMLTransformer（優先度 90）が決めている。値が無ければ、有るとみなす。
+func walksAround(pc parser.Context) bool {
+	raw, known := pc.Get(hasRawHTMLKey).(bool)
+	toml, _ := pc.Get(tomlBodyKey).(bool)
+	return raw || !known || toml
+}
+
 // rawHTMLTransformer は構文木に生 HTML（HTMLBlock / RawHTML）があるかを調べ、
-// Context に置く（sanitizeAfter の走査を省いてよいかの判断。IMP-116）。
+// Context に置く（走査を省いてよいかの判断（walksAround）。IMP-116）。
 type rawHTMLTransformer struct{}
 
 func (rawHTMLTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {

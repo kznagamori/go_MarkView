@@ -30,6 +30,13 @@ type linkHit struct {
 	inner []linkHit
 }
 
+// githubOnly は h を GitHub の範囲だけのリンクにする（既定の表示の終わりを当てない）。TOML の Front Matter の本文に使う
+// ——`GitHub view` でしか見せないので、既定の表示の範囲と、それを広げる目印が要らない（IMP-125, IMP-138。BUG-099）。
+func (h linkHit) githubOnly() linkHit {
+	h.stop, h.inner = h.full, nil
+	return h
+}
+
 // shortEnd は、ASCII でない文字の手前までの文字に同じ決まり（end）を当てた、既定の表示の終わりを返す。host はホスト（`www.`
 // を含む）の始まり。end は、渡した並びの中の start から始まるリンクの終わりを返す（リンクでなければ start）。
 //
