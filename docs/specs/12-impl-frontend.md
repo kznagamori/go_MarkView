@@ -69,6 +69,7 @@ frontend/
 │   ├── mermaidstyle.js     Mermaid に渡す設定の組み立てと、図が自分で指定した見た目の見分け（IMP-235。4.169.0 で lazy.js から分ける）
 │   ├── pumlstyle.js        PlantUML に差し込む見た目の指定と、!theme・エラー図の見分け（IMP-236。4.169.0）
 │   ├── diagramstyle.js     図の見た目の枚（IMP-256。4.169.0）
+│   ├── closetop.js         Esc の振り分け（IMP-244。4.177.0 で main.js から分けた）
 │   ├── status.js           ステータス領域
 │   ├── overlay.js          情報ダイアログ・エディタ選択ダイアログ・状態画面（#overlay の開閉と Tab、各 API）
 │   ├── about.js            情報ダイアログの中身（IMP-251）
@@ -130,12 +131,13 @@ frontend/
   - **`formatdom.js` は `visible.js` だけを import し、状態を持たない**。控え（`saved` / `kept`）と送る処理は `format.js` に残す。
 - **4.169.0 で足すモジュールの import の制約**（`v1.2.0-rc.7` の追加要望。どれも 400 行の目安（IMP-011）を守り、循環を作らないため。2026-12-20 の時点で `lazy.js` 396 行・`puml.js` 399 行・`search.js` 401 行・`main.js` 397 行・`overlay.js` 398 行・`contextmenu.js` 392 行・`viewer.js` 394 行・`media.js` 394 行・`linenumbers.js` 376 行であり、既存のモジュールには呼び出しと配線だけを足す）:
   - **`diagramcolors.js`・`mermaidstyle.js`・`pumlstyle.js` は、`state.js` も DOM も読まない。** `mermaidstyle.js` と `pumlstyle.js` が import してよいのは `diagramcolors.js` だけとする。描画スモーク（BR-054）が直接読んで、設定の値を確かめるためである。呼び出し側（`lazy.js` / `puml.js` / `wave.js`）が `state` の値を引数で渡す。
-  - **`diagramstyle.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js`・`sheets.js`・`diagramcolors.js`・`lazy.js`・`readpos.js`・`linenumbers.js` だけを import する。** 本文ペインへのフォーカス・保存の枚を閉じること・保存の途中かは `deps` で受ける。**import するのは `main.js` と `viewer.js`（IMP-220 の手順 11）だけとする。**
+  - **`diagramstyle.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`sheets.js`・`diagramcolors.js`・`lazy.js`・`readpos.js`・`linenumbers.js` だけを import する。** 本文ペインへのフォーカスは `deps` で受ける（4.177.0 で、保存の枚を閉じることと保存の途中かを外した。IMP-256）。**import するのは `main.js`・`closetop.js`・`viewer.js`（IMP-220 の手順 11）だけとする。**
+  - **`closetop.js`（4.177.0。`main.js` が 400 行に近いため分けた）は `Esc` の振り分け（IMP-244）だけを持つ。** 閉じる側のモジュール（`blockedit.js`・`contextmenu.js`・`diagramstyle.js`・`expand.js`・`overlay.js`・`pngpanel.js`・`search.js`・`treefilter.js`・`treesort.js`）と `util.js` を import し、**import するのは `main.js` だけとする**。
   - **`linerows.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する。** `linenumbers.js` と `comments.js` が使う。**中身は IMP-267 の「見えているか」「置き方」のままで、変えるのは置き場所だけである。**
   - **`picturetheme.js`（4.171.0。IMP-226）は自前の他のモジュールを import しない。** `viewer.js`（手順 1d）と `decorate.js`（`switchPictures`）が使う（4.175.0 で実物に合わせた。`theme.js` は `decorate.js` の `switchPictures` を呼ぶ）。
 - **4.175.0 で分けたモジュールの import の制約**（`v1.2.0-rc.7` の不具合の修正。どれも 400 行の目安（IMP-011）を守るためで、中身は元の節のまま）:
   - **`imageframe.js` は、自前のモジュールのうち `util.js` だけを import し、状態を持たない**（`media.js` が使う）。
-  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（`usesTheme`。4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
+  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
   - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
   - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
   - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js` と `util.js` だけを import し、状態を持たない。**
@@ -147,7 +149,7 @@ frontend/
   - **`frontmatter.js` は、自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`toolbar.js`（`setTip`。`theme.js` と同じ）だけを import する**（IMP-268）。検索を閉じる処理は `deps.closeSearch` で受ける（IMP-229 と同じ）。
   - **`treesort.js` は `viewer.js` と `treefilter.js` を import しない**（IMP-272）。フィルターの枚との排他は `sheets.js`、本文ペインへのフォーカスは `deps.focusViewer` で受ける（`treefilter.js` と同じ形）。`viewer.js`（IMP-220 の手順 11）と `main.js` が `treesort.js` を import する。
   - **`pngpanel.js` は、PNG 保存のボタンを持つ側（`media.js` / `mediabuttons.js` / `expand.js` / `expandbar.js`）と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-254）。ボタンが押されたときは、`main.js` が `deps` で `togglePngPanel` へつなぐ（IMP-228 / IMP-253 の import の制約を崩さない）。**ダイアログ（情報・エディタ選択）と拡大画面が開いているかは `deps.isDialogOpen` / `deps.isExpandOpen` で受ける**（`overlay.js` と `expand.js` を import しない。IMP-254 の手順 7。4.117.0）。**`pngpanel.js` を import するのは** `viewer.js`（IMP-220 の手順 0a と 11）・`docswitch.js`（IMP-250）・`theme.js`（IMP-243）・`codeedit.js`（IMP-264）・`main.js`（IMP-244 の `Esc` の (2) と (5)。**振り分けは v1.0.0 から `main.js` の `closeTop` にあり、`shortcuts.js` は `close` の割り当てを呼ぶだけで `pngpanel.js` を import しない**。4.126.0 で実装に合わせた）・`pngwire.js`（下の逃がし先）である（4.117.0 で `pngimage.js` の項目から移した）。**拡大画面から開いた枚の間に `S` だけを扱うのは `expand.js` の `handleExpandKey`**（`deps.isPngPanelFromExpand()` を見る。方向キーは扱わずに返す。IMP-253。4.126.0）。**`pngparts.js`（枚の中身の組み立てとラジオボタンの読み方。状態を持たない）は、自前のモジュールのうち `strings.js` と `util.js` だけを import し、`pngpanel.js` が import する**（`pngpanel.js` が 400 行を超えたため分けた。`menuparts.js` と同じ形。4.126.0）。
-  - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
+  - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）と、`pumlstyle.js`（`isErrorDiagram`。IMP-236。4.177.0）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
   - **400 行の目安を超えそうなモジュールの逃がし先**（Claude の案。実装で行数を見て決めてよい）: `main.js`（389 行）に足す枚と PNG 保存の配線（`sheets.js` への登録・`png:dialog` の購読・`media.js` と `expand.js` へ渡す `deps`・切り替えの後の `placePngPanel()`）は、新しいモジュール `pngwire.js`（`main.js` から `initPngWiring(deps)` を 1 回呼ぶ。`main.js` を import しない）へ逃がす（**実装では**、`pngwire.js` はこれに加えて `initMedia` / `initExpand` の呼び出しと、拡大画面を開く入口（開く前に枚を閉じる）も持ち、切り替えの後の `placePngPanel()` は `andPlace(fn)`（`fn` の後に `placePngPanel()` を呼ぶ関数を返す）として `main.js` へ渡す。4.126.0）。`search.js`（400 行）の走査から外す要素の判定（`hidden` の中・UI の文言の要素）は、自前の他のモジュールを import しない `searchscope.js` へ逃がす。`contextmenu.js`（395 行）は、`willOpen('menu')` の呼び出しと開く前の控えを 1 つの関数にまとめ、収まらなければ控えと当て直し（`Range` と入力欄の選択）を `menuparts.js` と同じく状態を持たない別のモジュールへ逃がす。
 
 ### IMP-201: モジュール方式 **MUST**
@@ -457,6 +459,7 @@ export const state = {
 export function configPatch()   // ConfigDTO（IMP-303）を組み立てる
 export function saveConfig()    // 現在の状態を Go 側へ通知する
 export function disableConfigSave() // このウィンドウでの保存を止める（IMP-211 のゼロ値。戻す手段は持たない。4.111.0 で書いた）
+export function diagramLook()   // 図の見え方を決める設定（テーマと図の見た目の 5 つ）を 1 つの文字列にする（IMP-264, IMP-269。4.177.0）
 export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 15 項目。4.169.0 で 6 つ増えた）を state へ写す（IMP-211。4.125.0）
 ```
 
@@ -487,7 +490,7 @@ async function boot() {
   initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton }); // 4.131.0（IMP-269。後の 2 つは 4.169.0）。#app の data-view を、最初の renderDocument より前に当てる
   initTreeUp({ api, notify: notifyError, applyTreeAction, focusTree, isBlocked });                     // 4.131.0（IMP-273）
   initPngPanel({ maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide }, { api, notify: notifyError, focusViewer, isDialogOpen: () => isAboutOpen() || isEditorsOpen(), isExpandOpen }); // 4.116.0（IMP-254）。後の 2 つは 4.117.0
-  initDiagramStyle({ focusViewer, closePngPanel, isPngSaving });                                        // 4.169.0（IMP-256）
+  initDiagramStyle({ focusViewer });                                                                   // 4.169.0（IMP-256）
   initComments({ api, notify: notifyError, focusViewer, openButtonMenu, isEditModeStarting });         // 4.169.0（IMP-280。openButtonMenu は 4.170.0、isEditModeStarting は 4.171.0）
   applyHistory(init.history);                                         // toolbar.js。戻る・進むの淡色（IMP-323）
   initShortcuts();
@@ -1210,9 +1213,9 @@ export function sourceElement(block)                       // 原文の pre を�
 export function diagramKind(value)                         // 'signal' | 'reg' | 'assign' | null
 export function exceedsLimits(value, kind)                 // 描く前の見積もりが MD-088 の上限を超えるか。**見積もりに使った数を value に書き戻す**（4.137.0）
 export function exceedsDrawn(tree)                          // できた図の木（renderAny の戻り値）の幅・高さ・要素の数が上限を超えるか（4.137.0）
-export function skinFor(shape, theme, skins, mono)         // 形とテーマからスキンを作る（色の置き換え）。mono なら灰色の表も当てる（4.169.0。DSP-275）
+export function skinFor(shape, theme, skins, mono = false) // 形とテーマからスキンを作る（色の置き換え）。mono なら灰色の表と、信号の名前の色も当てる（4.169.0。DSP-275）。shape は monoShape を通したもの
 export function monoShape(shape)                           // 図の見た目が mono のときの形（下の 4。4.169.0）
-export function recolor(tree, theme, canvas)               // できた図の木の、地・下敷き・矢印の色を直す。canvas は下敷きの色（null なら塗らない）
+export function recolor(tree, theme, canvas, mono = false) // できた図の木の、地・下敷き・矢印の色を直す。canvas は下敷きの色（null なら塗らない）。mono なら矢印とビットの配置の欄の色も（4.177.0。DSP-275）
 ```
 
 **資産を読み込めなかったとき**: `ensureWaveDrom()` は、どれかのファイルを読み込めないか、読み込んでも `window.JSON5` / `window.wavedrom` が無ければ偽を返す。`drawWaveDrom` はそのとき、対象のブロックすべてに `S.waveFailed` の理由を出し、それぞれ `onDiagramSettled` を呼ぶ（MD-088 の 4 つ目の理由、FR-150, IMP-230。4.132.0 で書き足した）。
@@ -1237,7 +1240,7 @@ export function recolor(tree, theme, canvas)               // できた図の木
   - **波形の幅は「信号ごとの部品の数 × 20 px」（標準の形の 1 つの幅）の最大、高さは「信号の数 × 30 px」、ビットの配置の幅は `hspace`、高さは `vspace`（無ければ（`attr` の数の最大 ＋ 4）× `fontsize`）× `lanes` と見積もる。** ビットの配置のビット数は、`config.bits` があればそれと、欄の合計の大きい方とする。**ラベルの数**（MD-088）は、欄ごとに、またがる段の数 × ラベルの重みの合計とする。**論理回路の節は、`assign` の配列の要素を、入れ子の配列とその中の要素まで 1 つずつ数える**（試作の数え方。4.133.0 で書き足した。判定は UT-825 の `checkWaveLimits`）。**比べるときは「上限以下である」を条件にする**（`Infinity` と `NaN` をすり抜けさせない。JSON5 は `Infinity` を数として読む）。
   - **信号と節は、再帰ではなく積み上げ（配列のスタック）でたどる**（4.137.0。入れ子が数千段の原文で、見積もりそのものがスタックを使い切る）。
 - **できた図の確かめ**（`exceedsDrawn`。4.137.0）: 図の木の一番外の `width` / `height` が 100,000 以下であることと、木の要素（配列）の数が 40,000 以下であることを見る。**見積もりに入らないもの——矢印の本数・信号の名前の長さ・上線の数——をここで止める。** 図の木を作るところまでは軽く（L1 でも 0.5 秒以内）、時間がかかるのは `img` に入れた後である。
-- **スキン**（MD-088, DSP-274）: 標準の形を Dark で描くときは、WaveDrom の `dark` をそのまま使う（形は標準と同じ）。ほかの 4 つの形を Dark で描くときは、スキンの `style` の中の**色の値**を、Light → Dark の対応表で置き換える。**クラスの番号（`.s1` など）で対応を取らない**——`dark` と `narrowerer` は番号が 1 つずれており、白地に白文字のマスができる（試作で起きた）。置き換えの表は `waveskin.js` に持つ。**あわせて、`dark` スキンの文字と見出しの規則（`.s` + 番号の形でないもの——`text`・`.h1`〜・`.info` など）を、置き換えた `style` の後ろに足す**——ほかの形のスキンは文字の色を指定しておらず、足さないと信号の名前が黒いまま残る。`reg` と `assign` は、テーマに合わせて標準か `dark` を使う（`config.skin` に書く。`reg` と `assign` の描き方は `config.skin` が `dark` かだけを見る）。**`skinFor` はスキンの写しを返す**（4.145.0）——WaveDrom はスキンの `<style>` と `<defs>` の要素をそのまま図の木に入れ、`recolor` がそれを書き換える。写さないと、Dark で描いた矢じりの色が、後から Light で描く図に残る。**スキンの出どころは 2 つある**: 標準（`default`）は `window.wavedrom.waveSkin`、同梱した 5 つは各ファイルが足す `window.WaveSkin` である。2 つを合わせたものを `skins` として渡す。
+- **スキン**（MD-088, DSP-274）: 標準の形を Dark で描くときは、WaveDrom の `dark` をそのまま使う（形は標準と同じ）。ほかの 4 つの形を Dark で描くときは、スキンの `style` の中の**色の値**を、Light → Dark の対応表で置き換える。**クラスの番号（`.s1` など）で対応を取らない**——`dark` と `narrowerer` は番号が 1 つずれており、白地に白文字のマスができる（試作で起きた）。置き換えの表は `waveskin.js` に持つ。**あわせて、`dark` スキンの文字と見出しの規則（`.s` + 番号の形でないもの——`text`・`.h1`〜・`.info` など）を、置き換えた `style` の後ろに足す**——ほかの形のスキンは文字の色を指定しておらず、足さないと信号の名前が黒いまま残る。`reg` と `assign` は、テーマに合わせて標準か `dark` を使う（`config.skin` に書く。`reg` と `assign` の描き方は `config.skin` が `dark` かだけを見る）。**`skinFor` はスキンの写しを返す**（4.145.0）——WaveDrom はスキンの `<style>` と `<defs>` の要素をそのまま図の木に入れ、`recolor` がそれを書き換える。写さないと、Dark で描いた矢じりの色が、後から Light で描く図に残る。**色の置き換えは `rgb( … )` の形の値も読む**（4.177.0。DSP-275）。**スキンの出どころは 2 つある**: 標準（`default`）は `window.wavedrom.waveSkin`、同梱した 5 つは各ファイルが足す `window.WaveSkin` である。2 つを合わせたものを `skins` として渡す。
 - **色の直し**（`recolor`）: 地の矩形は塗らない（`fill: none`）。矢印の上の文字の下敷きは、テーマの `--canvas-default` の値で塗る。Dark の矢印の線と先を DSP-274 の色にする。**波形の切れ目（`gaps`）が下の線を隠す塗り（WaveDrom は地の色の 80 %。`fill:#ffffffcc` / `#1f1f1fcc`）も、下敷きと同じく `--canvas-default` で塗る**（`fill-opacity: 0.8`。4.145.0。利用者の判断。標準でない形の Dark で白い四角が出た）。**Dark では、WaveDrom が要素の `style` に書き込む黒（`#000` / `#000000`。切れ目の線・区分的な線（`pw`）・上線と下線の 1 番の色）を、置き換えの表（DSP-274）と同じく `#fff` にする**（4.145.0。利用者の判断）——要素の `style` はスキンの `<style>` より強いため、WaveDrom の `dark` スキンでも黒のまま残り、暗い地で見えなかった。**下敷きの色は、`wave.js` が IMP-255 と同じく見本の要素の計算後の値から読み、引数で渡す**（値を JavaScript に書き写さない。`waveskin.js` は DOM に触れない）。PNG 保存の `Transparent` では `null` を渡し、塗らない。
 - **全角の信号の名前**（MD-088）: 名前が文字列で、ASCII の外の文字を含み、`<` を含まないときだけ、`canvas` の `measureText`（WaveDrom のスキンの文字と同じ書体と大きさ）で幅を測り、`['tspan', { textWidth: 幅 }, 名前]` に相当する形で渡す（WaveDrom が幅として読む値）。`<` を含む名前は WaveDrom の書式なので触らない。
 - **同じ `id` の重なり**: WaveDrom の SVG は 1 枚に 200 を超える `id` を持つが、`img` の中なので画面とも、ほかの図とも重ならない。
@@ -1251,12 +1254,14 @@ FR-073 / MD-092 / DSP-275 を実装する（4.169.0）。配置は `js/mermaidst
 
 ```js
 // js/mermaidstyle.js — import してよいのは diagramcolors.js だけ（IMP-200）
-export function mermaidConfig({ dark, style, color, isChart })  // mermaid.initialize に渡す設定
+export function mermaidConfig({ dark, style, color, type = '' })  // mermaid.initialize に渡す設定（4.177.0 で isChart を type に替えた）
 // style: 'default' | 'mono' | 'classic' | 'github'。color: '' か DSP-275 の名前（style が 'default' のときだけ使う）
-// isChart: 色で項目を見分けるグラフか（下の CHART_TYPES）
+// type: 図の種類（mermaid.parse の diagramType。調べていなければ空文字）。グラフかどうか（下の CHART_TYPES）は中で見る
 export function effectiveStyle(setting, gitHubView, own)   // { style, color }。GitHub view の間は 'github'、
                                                            // 図が自分で見た目を指定していれば 'default' の色なし（'github' を除く。MD-092）
-export function hasOwnStyle(source, parsed)                // 図が自分で見た目を指定しているか（下記）
+export function hasOwnStyle(parsed)                        // 図が自分で見た目を指定しているか（下記）
+export function needsParse(setting)                        // 描く前に mermaid.parse を呼ぶ必要があるか（下記。4.177.0）
+export function labelFixes({ dark, style, color, type })   // 変数では色を分けられない文字の直し方（{ selector, color, outside } の並び。下記。4.177.0）
 export const CHART_TYPES                                   // 色分けの並びを渡さない図の種類
 ```
 
@@ -1264,7 +1269,7 @@ export const CHART_TYPES                                   // 色分けの並び
 | --- | --- |
 | `default`、色なし | `theme: dark ? 'dark' : 'default'` だけ（4.168.0 のまま） |
 | `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）・**`compositeBackground` / `compositeTitleBackground`（状態遷移図の複合状態の地と題の地。`clusterBkg` と同じ値）・`labelBoxBorderColor`（シーケンス図の `loop` の見出しの枠。箱の枠）**（4.173.0。渡さないと、既定の色が 1 つだけ残る。仮の実装で UT-835 を動かして分かった）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
-| `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**グラフには、Light でも Dark でも、DSP-275 の灰色の並びを渡す。`noteBkgColor` / `noteBorderColor` / `noteTextColor` も渡す**（どちらも 4.172.0。渡さないと `Note` が黄色のまま残る） |
+| `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**グラフには、Light でも Dark でも、DSP-275 の灰色の並びを渡す。** グラフごとに色の出どころが違うため、同じ並びを `pie1`〜・`cScale0`〜・`bkgColorArray`・`fillType0`〜・`xyChart.plotColorPalette`・`quadrant1Fill`〜・`venn1`〜と、ガント・イベントモデリング・クネビン・ウォードリーの専用の名前で渡す（その図に無い名前は使われない。4.177.0）。**箱の図には、下の表の「決まった色を持つ部品」の変数を、白黒の値で渡す**（渡さないと、`Note` が黄色、C4 の図が青のまま残る）。JSON の図の値の色（`jsonKeyColor` ほか）も文字の色にする |
 | `classic` | `theme: dark ? 'classic-dark' : 'classic'` だけ |
 | `github` | IMP-231 の `GitHub view` の設定そのまま（`GITHUB_DIAGRAM` と `GITHUB_LIGHT` / `GITHUB_DARK`）。**ラベルの絞り込み（`ghlabels.js`）・線のラベルの枠・Markdown の文書の中での器の最低の高さ（`github.css` の規則）も同じにする**——器に `is-github` のクラスを付け、CSS は `#app[data-view="github"]` の代わりに `.markdown-body.is-markdown .mermaid-rendered.is-github` で当てる（**Mermaid ファイルには効かない**。`GitHub view` と同じ。FR-072, DSP-024。4.171.0） |
 
@@ -1272,14 +1277,16 @@ export const CHART_TYPES                                   // 色分けの並び
 
 | 図の種類 | 渡すもの |
 | --- | --- |
-| 箱の図（下の 2 行のほか。知らない種類を含む） | 上の行の変数のすべてと、**`signalColor` / `actorLineColor`（線）・`signalTextColor` / `loopTextColor` / `titleColor`（箱の外の文字）・`noteBkgColor`（箱の地）・`noteBorderColor`（箱の枠）・`noteTextColor`（箱の中の文字）**。並びは、`borderColorArray` が箱の枠、`bkgColorArray` が箱の地 |
+| 箱の図（下の 2 行のほか。知らない種類を含む） | 上の行の変数のすべてと、**`signalColor` / `actorLineColor`（線）・`signalTextColor` / `loopTextColor` / `titleColor`（箱の外の文字）・`noteBkgColor`（箱の地）・`noteBorderColor`（箱の枠）・`noteTextColor`（箱の中の文字）**。並びは、`borderColorArray` が箱の枠、`bkgColorArray` が箱の地。**テーマの色と別に決まった色を持つ部品**（4.177.0。`Mono` でも渡す）: 上の `Note` の 3 つ・**`sequenceNumberColor`（箱の地。番号は線の色の丸の上に乗る）**・C4 の図（`c4PersonBgColor` ほか 8 種類の部品の地と枠、`c4ElementTextColor` / `c4ElementAltTextColor`、`c4RelationColor` / `c4BoundaryColor`）・構文図（`railroadTerminalFill` ほか）。**`Midnight` の Light のためのもの**（同）: `requirementTextColor` / `packetLabelColor`（箱の中の文字）・`jsonStringColor`（箱の外の文字。値の行は本文の地に乗る） |
 | フローチャート（`flowchart-v2` ほか）と状態遷移図（`stateDiagram`） | 同じ変数。**並びだけが違い、`borderColorArray` が線、`bkgColorArray` がサブグラフの地**（`clusterBkg` と同じ値）——Mermaid 13 のフローチャートは、サブグラフの色を `clusterBkg` より先に並びから取る。箱の地を渡すと、`Midnight` の Light でサブグラフの題が濃い地に沈み、ほかの色でも「サブグラフの地は透明」（DSP-275）にならない |
-| グラフ（`isChart` が真） | **`textColor` と `titleColor`（箱の外の文字）だけ。** ほかの変数を渡すと、`Midnight` の Light で、棒と折れ線の軸の文字が白い地に、マインドマップの根と Git グラフの枝の名前が濃い地に沈む |
+| グラフ（`CHART_TYPES` にある種類） | **`textColor` と `titleColor`（箱の外の文字）と、`critTextColor`（白。ガントの「急ぎ」の帯の上の文字。箱の外の色では、赤い地の上で 2.3〜2.4 にしかならない色がある。4.177.0）だけ。** ほかの変数を渡すと、`Midnight` の Light で、棒と折れ線の軸の文字が白い地に、マインドマップの根と Git グラフの枝の名前が濃い地に沈む |
 
 - **`classText` と 2 つの並びを省かない**（実現性検討の試作で確かめた）。並びが無いとシーケンス図・クラス図・ER 図に図の種類ごとの色分けが残り、`classText` が無いと `Midnight` の Light でクラス図の文字が箱の地と同じ色になって読めない。
-- 図の題・凡例・線のラベルの文字は、上の表の変数で箱の外の文字の色になる（4.171.0 で実装の初めに確かめるとしていたものを、4.172.0 で確かめた）。**`Midnight` の Light で読めない所が 2 つ残っている**——シーケンス図の人型（`actor`）の下の名前（箱の中の名前と同じ変数を使う）と、要求図（`requirementDiagram`）の箱の中の文字。**実装の初めに、変数か `themeCSS` で直せるかを確かめ、直せなければ利用者に伺う**（90.6.5）。**人型の名前は直せる**（4.173.0。仮の実装で確かめた）: `themeCSS` では効かないが、`bindFunctions` でラベルを差し込んだ後に、`.actor-man` の中の `.html-label` の色を箱の外の文字の色に替えればよい。**要求図は残っている**。
+- 図の題・凡例・線のラベルの文字は、上の表の変数で箱の外の文字の色になる（4.171.0 で実装の初めに確かめるとしていたものを、4.172.0 で確かめた）。**要求図（`requirementDiagram`）の箱の中の文字は `requirementTextColor` で直る**（4.177.0）。
+- **変数では色を分けられない文字は、`bindFunctions` でラベルを差し込んだ後に、`labelFixes` の返す選択子の要素へ色を当てる**（4.177.0。`lazy.js` の `mountDiagram`。HTML のラベルは `color`、SVG の文字は `fill`。`themeCSS` では効かない）。要るのは、箱の中と外の文字の色が違う `Midnight` の Light だけで、ほかでは空の並びを返す。**箱の外の文字にするもの**: シーケンス図の人型など（`.actor-man`）とデータベース（`.participant-database`）の下の名前・クラス図の多重度（`.edgeTerminals`）と丸いインターフェース（`.node.interface`。クラス図だけ）・ZenUML の題（`.zenuml-title`）・**フローチャートの、塗った箱の外にある文字**（`outside`。箱の無い形（`text`・`brace` など）と、絵（`icon`・`img`）の上下の名前。`lazy.js` の `isOutsideLabel` が、Mermaid の書いた形の塗りと位置の**属性**で見分ける。**描いた大きさは測らない**——編集欄を開いて隠している間は 0 になる）。**箱の中の文字にするもの**: 特性要因図の頭と大骨の箱（`.ishikawa-head-label`・`.ishikawa-label.cause`）。
+- **全 30 種類の図を、5 色と `Mono` の Light と Dark で描いて、文字と地のコントラスト比を測った**（4.177.0。同梱の 13.0.0）。3 を割って残るのは、書いた人が付けた色の上の文字と、クネビンの Dark の 1 つの領域（Mermaid の既定の色のまま。色を選ばなくても同じ）だけである。
 - **`xychart` の軸と題の文字は、`textColor` / `titleColor` を渡しても既定の色のままである**（4.173.0。同梱の 13.0.0）。どの色の設定でも、Light でも Dark でも読めるので、そのままにする。
-- **グラフ（`CHART_TYPES`）に並びを渡さない。** 渡すと円グラフの項目がすべて同じ色になる。種類の名前は `mermaid.parse(source)` が返す `diagramType` で見る。`CHART_TYPES` は `pie`・`xychart`・`sankey`・`quadrantChart`・`journey`・`timeline`・`mindmap`・`gitGraph`・`gantt` と、それらの別名とする。**知らない種類は箱の図として扱う**（資産の更新で種類が増えたら、描画スモークの図と DSP-275 を見直す）。
+- **グラフ（`CHART_TYPES`）に並びを渡さない。** 渡すと円グラフの項目がすべて同じ色になる。種類の名前は `mermaid.parse(source)` が返す `diagramType` で見る。`CHART_TYPES` は `pie`・`xychart`・`sankey`・`quadrantChart`・`journey`・`timeline`・`mindmap`・`gitGraph`・`gantt` と、**`radar`・`treemap`・`venn`・`cynefin`・`wardley`・`eventmodeling`**（4.177.0 で足した。項目か領域の色に意味があり、箱の図として扱うと、色がすべて同じになるか、`Midnight` の Light で文字が沈む）とする。**知らない種類は箱の図として扱う**（資産の更新で種類が増えたら、描画スモークの図と DSP-275 を見直す）。
 - **図が自分で指定した見た目の見分け**（`hasOwnStyle`。MD-092）: `mermaid.parse` の結果に設定（`config`）が入っていればそれを見て、`theme`・`themeVariables`・`themeCSS`・`look` のどれかがあれば真とする。**使うのは `mermaid.parse` の結果（`config`）とする**（同梱の 13.0.0 で、`---` の `config:` も `%%{init: …}%%` も `config` に入ることを確かめた。4.172.0）。`mermaid.parse` が失敗した図（構文エラー）は偽とし、そのまま `render` に進めて、今までどおり理由を出す（FR-023）。
 - **`parse` を呼ばないのは、色なしの `default` と `github` のときだけとする**（4.171.0 で `classic` を見分ける側に移した）。色なしの `default` は、図が自分で書いた指定が元から勝つ（`themeVariables` を渡さない）ため、見分けなくてよく、今までの表示の速さも変わらない。**`classic` は見分ける**——`themeVariables` か `themeCSS` だけを書いた図は、`classic` ではなく `default` の上に重ねる（MD-092。書いた人の色と設定の色を混ぜない）。
 - **図ごとに設定が変わりうる**（グラフか・自分で指定しているか）ため、`renderOnce`（IMP-231）は**図 1 枚ごとに `initialize` と `render` を組で呼ぶ**。順番待ちは今までどおり `lazy.js` の 1 本とする。
@@ -1291,8 +1298,11 @@ FR-073 / FR-024 / MD-083 / MD-092 / DSP-275 を実装する（4.169.0）。配�
 
 ```js
 // js/pumlstyle.js — import してよいのは diagramcolors.js だけ（IMP-200）
+// 描くのは pumlengine.js の paintStyled(holder, lines, dark)。state の設定を読んで planPlantUML を通し、エラー図と空の図なら描き直す（4.177.0）
+export function followsSetting(lines)                        // 設定を当てる図か。!theme を書いた図と @startcreole の図で偽（MD-092。4.177.0）
+export function labelFix(lines, { dark, style, color })      // <style> では色を分けられない文字の直し方。無ければ null（下記。4.177.0）
 export function planPlantUML(lines, { dark, style, color }) // { lines, dark, inserted, lightGround }
-export function isErrorDiagram(svgText)                      // 処理系が返した図がエラー図か
+export function isErrorDiagram(text)                         // 処理系が返した図がエラー図か（図の中の文字 textContent を渡す）
 export function usesTheme(lines)                             // 行の頭に !theme（from を伴わないもの）があるか
 ```
 
@@ -1300,8 +1310,9 @@ export function usesTheme(lines)                             // 行の頭に !th
 
 | `style` | 差し込む行（`@start…` の行のすぐ後ろ） | `dark` | `lightGround` |
 | --- | --- | --- | --- |
+| **どれでも、`followsSetting` が偽の図**（4.177.0） | 無し | テーマのまま | 偽 |
 | `default`、色なし | 無し | テーマのまま | 偽 |
-| `default`、色あり / `mono` | 下の 15 行（`Midnight` の Light は、後ろの行を足す。4.172.0 で 11 行から改めた） | テーマのまま | 偽 |
+| `default`、色あり / `mono` | 下の行（`Midnight` の Light は、後ろの行を足す。4.172.0 で `arrow` を、4.177.0 で `activityBar` から下を足した） | テーマのまま | 偽 |
 | `classic` | `skin rose` | **偽**（Dark でも明るい色で描く。MD-092） | **テーマが Dark なら真** |
 
 ```
@@ -1319,14 +1330,44 @@ arrow {
 LineColor <線>
 FontColor <箱の外の文字>
 }
+activityBar {
+BackgroundColor <線>
+LineColor <線>
+}
+circle {
+start,stop,end {
+BackgroundColor <線>
+LineColor <線>
+}
+}
+document {
+title,header,footer,caption {
+BackgroundColor transparent
+LineColor transparent
+}
+}
+ganttDiagram {
+task {
+BackgroundColor <箱の地。mono では DSP-275 の項目の地の 3 つ目>
+}
+undone {
+BackgroundColor transparent
+}
+milestone {
+BackgroundColor <線>
+LineColor <線>
+}
+}
 </style>
 ```
 
+- **`element` に色を渡すと、箱でない部品まで同じ色になる**ので、`arrow` から下で直す（4.177.0 で 4 つ足した。種類ごとに描いて、目で見て見つけた。文字のコントラスト比では見つからない）。`activityBar` は `fork` の棒（状態遷移図の棒も同じ名前）、`circle` は開始・終了の丸で、無いと棒は地に溶け、開始の丸は白抜きになる。`document` は題・見出し・脚注で、無いと箱の枠が付く。`ganttDiagram` は、終えた分と残りの塗り分けを残す（`mono` の箱は本文の地と同じ色なので、終えた分を灰色にする）。
+
 - **`arrow` の 4 行を省かない**（4.172.0）。矢印も `element` の一種なので、無いと、線が枠の色に、矢印の文字が箱の中の文字の色になる（`root` の値は使われない。`Midnight` の Light では、矢印の文字が白い地に白で出た。同梱の 1.2026.10 で確かめた）。原文の `skinparam ArrowColor`・`-[#色]>`・`!theme` は、足した後も勝つ（同）。
-- **`Midnight` の Light だけ、`</style>` の前に次の行を足す**（入れ物と、箱の外に名前が出る部品を明るい地にする。DSP-275。4.172.0）。ほかの 9 通りでは足さない。シーケンス図・クラス図・アクティビティ図・コンポーネント図・配置図・状態遷移図・ユースケース図・ガント・マインドマップ・WBS・JSON・YAML・タイミング図で、文字がすべて読めることを確かめた。**EBNF と正規表現の図（`@startebnf` / `@startregex`）には、白い地に白い文字が残る**（実装の初めに、足す行で直せるかを確かめる。90.6.5）。
+- **`Midnight` の Light だけ、`</style>` の前に次の行を足す**（入れ物と、箱の外に名前が出る部品を明るい地にする。DSP-275。4.172.0）。ほかの 9 通りでは足さない。シーケンス図・クラス図・アクティビティ図・コンポーネント図・配置図・状態遷移図・ユースケース図・ガント・マインドマップ・WBS・JSON・YAML・タイミング図で、文字がすべて読めることを確かめた。**EBNF と正規表現の図（`@startebnf` / `@startregex`）は、箱の中の文字と外の文字を 1 つの指定で決める**ので、地だけを薄い色にして両方読めるようにする（最後の `element { ebnf,regex { … } }`。4.177.0。名前は `ebnfDiagram` ではなく `ebnf` で、`element` の中に書く。外に書くと図の全体に地が敷かれる）。
 
 ```
-group,partition,package,frame,folder,rectangle,node,cloud,card,storage,artifact,stack,actor,boundary,control,entity,database,collections,queue {
+group,partition,package,frame,folder,rectangle,node,cloud,card,storage,artifact,stack,actor,boundary,control,entity,database,collections,queue,interface,label,box,delay,composite {
 BackgroundColor #e0f2fe
 FontColor <箱の外の文字>
 }
@@ -1346,12 +1387,30 @@ BackgroundColor #e0f2fe
 FontColor <箱の外の文字>
 }
 }
+port {
+FontColor <箱の外の文字>
+}
+classDiagram {
+circle {
+FontColor <箱の外の文字>
+}
+}
+element {
+ebnf,regex {
+BackgroundColor #e0f2fe
+FontColor <箱の外の文字>
+}
+}
+chartDiagram {
+FontColor <箱の外の文字>
+}
 ```
 
 - 色の値は DSP-275 の表から取る。**`@start…` の行が無ければ、原文の先頭に差し込む**（4.171.0）。Markdown のブロックでは `@startuml` を省けて（IMP-119 は中身をそのまま渡す）、処理系が自分で補って描く（1.2026.10 の `plantuml.js` を読んで確かめた）。差し込まないと、図は出るのに設定だけが黙って効かない。`<style>` と `skin rose` を先頭に置いても効く（同梱の 1.2026.10 で確かめた。4.172.0）。PlantUML ファイルの図（IMP-126）には、いつも `@start…` の行がある。
 - **`lightGround` が真の図の器（`.plantuml-rendered`）には `is-light-ground` のクラスを付け、CSS で白い地を敷く**（DSP-272）。**SVG そのものは変えない**（PNG の `Transparent` に地を残さない）。拡大画面（IMP-253）は中身の器へ、同じ印を引き継ぐ。**PNG 保存（IMP-255）は、印を見ずに、保存する色で決め直す**（4.171.0）。
 - **差し込むと原文が 10 行を超えるので、短い図でも、前に描いた図の種類に引きずられるようになる**（4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。捨てる図を先に描かせる（IMP-233 の 6）。
-- **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。**描き直したエラー図の器には `is-light-ground` を付けない**（テーマのままの色で描いているため。4.171.0）。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
+- **状態遷移図の出入り口（`<<entryPoint>>`・`<<exitPoint>>`・`<<inputPin>>` など）の名前は、状態の名前と同じ指定を使うのに箱の外に出る**ので、`<style>` では分けられない。**描いた後に、`labelFix` の返す文字（図の一番外の `g` の直下の `text` で、色が箱の中の文字のもの）の `fill` を、箱の外の文字の色に替える**（4.177.0。`Midnight` の Light だけ）。図の種類は SVG に書かれないので、原文に出入り口の印があるときだけ行う。
+- **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真。**図に何も描かれていないときも同じ**。4.177.0。Dark では、地の四角が 1 つだけ入る）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。**描き直したエラー図の器には `is-light-ground` を付けない**（テーマのままの色で描いているため。4.171.0）。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
 - **差し込んだ行を、`ownSource`・コピー・編集欄・行番号のどこにも見せない**（渡す写しだけを変える）。
 
 **`!theme`**（MD-083, MD-085）
@@ -1639,7 +1698,7 @@ export function initShortcuts(handlers)  // id をキーとする処理の表
 - **`lineNumbers` と `frontMatter` の 2 つは入力欄（検索バーの入力欄・セルとコードブロックの編集欄・コメントの入力欄）の中でも働く**（UI-090。テキスト編集に関わるキーではない）。`PASS_THROUGH_IN_INPUT` に入れない。実現性検討の試作で、実機の Linux（WebKitGTK）では入力欄の中からも届き、既定の動作を止められた（W1 は実装の後の手動テストで見る）。**`Ctrl+F`（`search`）とは別の組み合わせである**（`Shift` の有無は修飾子で区別する。表を引く形は上の規則）。
 - **編集欄が開いていても拒まない**（FR-140 の表の「保ったまま」）。拡大画面・ダイアログ・右クリックメニューの表示中は、ほかの割り当てと同じく働かせない（UI-090）。
 - **`Enter` / `Shift+Enter`（`searchNext` / `searchPrev`）を検索の移動へ回すのは、`event.target` が検索バーの入力欄（`input.search-input`）・本文ペイン（`#viewer` そのもの）・`body`（どの部品にもフォーカスが無い）のときだけとする**（FR-080, UI-090。4.115.0 の要求の改め。利用者の判断）。それ以外——ツールバーとツリーの見出しのボタン・ツリーの項目・枚のラジオボタンとボタン・本文の中のリンクとボタンとチェックボックス・編集欄——では、表を引いた結果を捨てて `preventDefault()` せず、既定の動作に任せる（その部品を動かす）。**v1.0.0〜v1.2.0-rc.4 は、検索バーを開いて一致がある間、どこで `Enter` を押しても検索の移動になり**（`jump` が真を返して既定の動作を止めた）、**ボタンを `Enter` で押せなかった**。下の「編集欄にフォーカスがある間は回さない」（`EDIT_BOXES`）は、この規則に含まれる。検索バーの「前へ」「次へ」のボタンの `Enter` は、ボタンの既定の実行として同じ移動を起こす（IMP-241 の「同じ経路を通す」）。
-- **`Esc` の振り分けは UI-090 の順序に固定し、この 1 か所に書く。** (1) `isContextMenuOpen()` なら、サブメニューが開いていれば `closeSubmenu()`（サブメニューだけ）、そうでなければ `closeContextMenu()`（ツールバーの文字色の一覧も同じ要素。IMP-249。4.93.0 で `closeSubmenu` を分けた——`closeContextMenu()` は文書の切り替え・スクロール・`blur` からも呼ばれ、そこではすべて閉じる）、(2) **拡大画面から開いた図の保存の枚**（IMP-254 の `isPngPanelFromExpand()`）が開いていれば `closePngPanel(true)` で閉じる——**保存の途中（`isPngSaving()`）なら何もせずに戻る**（拡大画面も閉じない。UI-090。4.116.0）、(3) `isExpandOpen()` / `isAboutOpen()` / `isEditorsOpen()` のうち開いているものを閉じる、(4) **編集欄（セル・コードブロック）にフォーカスがあれば**（`Save` / `Cancel` のボタンを含む。IMP-264 の `isEditBoxFocused()`）、`cancelEditBox()` を呼び、`focusViewer()` で本文ペインへフォーカスを戻す（IMP-262, IMP-264, UI-055）、(5) 枚（フィルターの枚（IMP-271）・並べ替えの枚（IMP-272）・本文から開いた図の保存の枚（IMP-254）。排他により、開いているのは多くて 1 つ）と検索バーのうち、**フォーカスのある方**を閉じる。どちらにもフォーカスが無ければ、**枚を先に**閉じる（4.73.0。並べ替えの枚と保存の枚は 4.116.0）。**保存の途中の図の保存の枚は数えない**（閉じず、検索バーへ進む。利用者の判断。4.116.0。UI-090）。**1 回の押下で 1 つだけに働かせ、最初に当てはまったところで戻る。**
+- **`Esc` の振り分けは UI-090 の順序に固定し、1 か所（`closetop.js` の `closeTop`。4.177.0 で `main.js` から分けた）に書く。** (1) `isContextMenuOpen()` なら、サブメニューが開いていれば `closeSubmenu()`（サブメニューだけ）、そうでなければ `closeContextMenu()`（ツールバーの文字色の一覧も同じ要素。IMP-249。4.93.0 で `closeSubmenu` を分けた——`closeContextMenu()` は文書の切り替え・スクロール・`blur` からも呼ばれ、そこではすべて閉じる）、(2) **拡大画面から開いた図の保存の枚**（IMP-254 の `isPngPanelFromExpand()`）が開いていれば `closePngPanel(true)` で閉じる——**保存の途中（`isPngSaving()`）なら何もせずに戻る**（拡大画面も閉じない。UI-090。4.116.0）、(3) `isExpandOpen()` / `isAboutOpen()` / `isEditorsOpen()` のうち開いているものを閉じる、(4) **編集欄（セル・コードブロック）にフォーカスがあれば**（`Save` / `Cancel` のボタンを含む。IMP-264 の `isEditBoxFocused()`）、`cancelEditBox()` を呼び、`focusViewer()` で本文ペインへフォーカスを戻す（IMP-262, IMP-264, UI-055）、(5) 枚（フィルターの枚（IMP-271）・並べ替えの枚（IMP-272）・本文から開いた図の保存の枚（IMP-254）。排他により、開いているのは多くて 1 つ）と検索バーのうち、**フォーカスのある方**を閉じる。どちらにもフォーカスが無ければ、**枚を先に**閉じる（4.73.0。並べ替えの枚と保存の枚は 4.116.0）。**保存の途中の図の保存の枚は数えない**（閉じず、検索バーへ進む。利用者の判断。4.116.0。UI-090）。**1 回の押下で 1 つだけに働かせ、最初に当てはまったところで戻る。**
   - **開いたままの編集欄は、フォーカスが無ければ `Esc` で取り消さない**（UI-090。4.73.0）。検索バーを閉じるつもりの `Esc` で入力を捨てないためである。v1.1.0 の (3) は「編集欄が開いていれば」だった（フォーカスが外れたら取り消していたため、同じことだった）。
   - **他のモジュールは `Esc` を扱わない。** 編集欄の `keydown`（IMP-262, IMP-264）・`handleExpandKey`（IMP-253）・フィルターの枚（IMP-271）・並べ替えの枚（IMP-272）・図の保存の枚（IMP-254）は `Esc` を受け持たない。**2 か所に書くと、`stopPropagation` の有無で順序が入れ替わる。**
   - IME の変換中の `Esc` は変換の取り消しであり、ここへ来ない（上記の `isComposing`）。
@@ -2150,7 +2209,7 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 
 - **フィルターの枚・並べ替えの枚・図の保存の枚を開いたときも、図の見た目の枚とコメントの吹き出しを閉じる**（4.169.0）。**コメントの入力欄は排他に入れない**——入力を捨てないためで、開いている間の扱いは IMP-264 が決める。
 - **後から開いた方を残す**（UI-058）。**4 つの枚（フィルター・並べ替え・図の保存・図の見た目（4.169.0））とコメントの吹き出しのうち、開いているのは多くて 1 つ**で、**図の保存の枚と右クリックメニューも同時に開かない**。**右クリックメニューとツリーの 2 つの枚は同時に開ける**（UI-033, UI-034。上の表。4.117.0 で書き方を直した）。**図の保存の枚は、保存の途中でも閉じる**（保存は続ける。下の「保存の途中に枚を閉じる」）。開く側が閉じる側を import すると循環する（IMP-200）ため、登録簿（`sheets.js`）を間に置き、各モジュールは初期化で自分の閉じる関数を登録する。
-- 拡大画面（IMP-253）・情報ウィンドウ（IMP-251）・エディタ選択ウィンドウ（IMP-252。ツリーの `Open in editor...` を含む）を開く入口は `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ（UI-033, UI-034, UI-058, FR-122）。拡大画面から開いた保存の枚は、これらを開く時点では開いていない（拡大画面の表示中は背後を操作できない）。
+- **枚の名前の一覧は `sheets.js` の `ALL_SHEETS` に 1 つだけ置き、次の入口はそれを渡す**（4.177.0。3 か所に並べて書いていた）。拡大画面（IMP-253）・情報ウィンドウ（IMP-251）・エディタ選択ウィンドウ（IMP-252。ツリーの `Open in editor...` を含む）を開く入口は `closeSheets(['treefilter', 'treesort', 'pngpanel', 'diagramstyle', 'commentbubble'])` を呼ぶ（UI-033, UI-034, UI-058, FR-122）。拡大画面から開いた保存の枚は、これらを開く時点では開いていない（拡大画面の表示中は背後を操作できない）。
 - **自動で閉じるときのフォーカス**: 閉じる枚の中にフォーカスがあれば、**隠す前に**移す——本文から開いた枚は `deps.focusViewer()` で本文ペインへ（続けて開くものが自分の中へ移す。IMP-271 と同じ）、拡大画面から開いた枚は `expand-png`（見えていれば）か拡大画面の操作バーの最初のボタンへ（`focusViewer` は拡大画面の表示中は何もしない。IMP-220）。UI-058 の「閉じさせた側へ移る」。
 
 **開く**
@@ -2172,7 +2231,8 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 
 | 契機 | 保存の途中でないとき | 保存の途中のとき |
 | --- | --- | --- |
-| 同じ文書の再描画（IMP-220 の手順 0a）、テーマの切り替え（IMP-243）、`GitHub view` の切り替え（IMP-269。4.131.0）、図の見た目の変更（IMP-256。4.169.0） | 閉じる | **閉じない**（呼び出し側が `isPngSaving()` を見る。UI-058） |
+| 同じ文書の再描画（IMP-220 の手順 0a）、テーマの切り替え（IMP-243）、`GitHub view` の切り替え（IMP-269。4.131.0） | 閉じる | **閉じない**（呼び出し側が `isPngSaving()` を見る。UI-058） |
+| 図の見た目の枚を開く（IMP-256。4.169.0。**見た目を変えたときではない**——枚を開いた時点で閉じている。4.177.0 で直した） | 閉じる | 閉じる（保存は続ける。下の「保存の途中に枚を閉じる」） |
 | ほかの枚・右クリックメニュー・文字色の一覧を開いた（`willOpen`）、拡大画面を開いた（本文から開いた枚。FR-122）・閉じた（拡大画面から開いた枚。IMP-253）、情報ウィンドウ・エディタ選択ウィンドウを開いた（`closeSheets`）、その図の編集欄を開いた（`onBlockEditing`。IMP-264） | 閉じる | **閉じる。保存は続ける**（下記） |
 | 文書の切り替えと状態画面への移行（`leavePngPanel`。IMP-250） | 閉じる | **保存を取りやめて閉じる**（FR-123, UI-058。状態画面は 4.116.0 で要求に書き足した。利用者の判断） |
 
@@ -2205,7 +2265,7 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 FR-123 を実装する（4.116.0）。配置は `js/pngimage.js`。
 
 ```js
-// js/pngimage.js — import の制約は IMP-200（lazy.js・media.js・state.js・util.js）
+// js/pngimage.js — import の制約は IMP-200（lazy.js・media.js・pumlstyle.js（4.177.0）・state.js・util.js）
 export function pngSize(svg, scale)          // { width, height }。IMP-228 の naturalSize(svg) × scale を Math.round で整数にしたもの
 export async function makePng(svg, options)  // options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml' | 'wavedrom', source }。
                                              // WaveDrom（4.131.0）では svg に表示中の img を受け、いつも source から作り直す（下記）
@@ -2225,7 +2285,7 @@ export async function makePng(svg, options)  // options: { scale, colors: 'light
 - **PNG を作る canvas を GPU で描かせない**（手順 4 の `willReadFrequently: true`。4.126.0。利用者の判断）。W1（WebView2）の実機で、GPU の canvas は WebView2 の GPU のプロセスに画像の大きさの十数倍のメモリを取らせた——2,800 万画素の `1x` で MarkView 全体が 2.3 GB を超えた（CPU の canvas では 631 MB。6,209 万画素でも山は 1 GB 以下で、増えたのは画像の大きさほど）。WebKitGTK（CI のランナー）でも、既定の canvas は作るたびにメモリが増えて戻らなかった（CPU の canvas は作る間だけ増えて戻る）。かかる時間はどちらも変わらない。保存は 1 回描いて PNG にするだけで、GPU の得が無い。**DOM 検査のヘッドレスの Edge（`--disable-gpu`）はもともと CPU で描くため、外しても振る舞いでは気づけない**（90.6.5 の PNG の上限の行）。本文の表示とスクロールは今までどおり GPU を使う。
 - **WaveDrom の図**（FR-123。4.131.0）: 画面には `img` しか無いため、**色が表示中のテーマと同じでも、`renderWaveDromImage(source, colors, { transparent })`（IMP-234）で SVG の文字列を作り直す**（1 枚 3〜24 ミリ秒）。文字列の `width` / `height` を倍率に合わせて書き換え（`DOMParser` の `image/svg+xml` で読み、画面の DOM には入れない）、手順 3 から後は同じに進む。`Transparent` では、矢印の上の文字の下敷きも塗らない。
 - **Mermaid の図は、`GitHub view` の間は見えている見た目（GitHub に合わせた設定）で作る**（FR-072。4.131.0）。描き直すときも、`effectiveStyle` と `mermaidConfig`（IMP-235）で、`dark` だけを保存の色にして組み立てる（IMP-231。4.171.0 で書き直した）。**3 つの描き直し（`renderMermaidImage`・`renderPlantUMLImage`・`renderWaveDromImage`）の引数に見た目は足さず、それぞれの中で `state` から読む**（本文の描画と同じ）。**影が図の端で切れないことを、実装の時点で確かめる**（切れるなら、書き出す SVG の `viewBox` に影の分の余白を足す）。
-- **図の見た目の設定（FR-073。4.169.0）は、表示中のものをそのまま使う**: 描き直すときも IMP-235 / IMP-236 / IMP-234 に同じ見た目を渡し、`dark` だけを選んだ色に合わせる。**PlantUML の `Classic` は、`Colors` に関わらず、`Fill` の地を Light の `--canvas-default` にし、`Colors` が違っても描き直さない**（いつも同じ明るい図になる。MD-092）。**`Classic` かどうかは、器の印（`is-light-ground`）ではなく、選んでいる見た目と、表示中の図がエラー図か（IMP-236 の `isErrorDiagram`）で決める**（4.171.0）——アプリが Light のときは器に印が無く、印で見ると `Colors: Dark` の地が暗くなって線と文字が沈む。**エラー図は、ほかの見た目と同じく `Colors` のテーマで描き直し、そのテーマの地で塗る**（何も差し込まずに描いているため。MD-092）。
+- **図の見た目の設定（FR-073。4.169.0）は、表示中のものをそのまま使う**: 描き直すときも IMP-235 / IMP-236 / IMP-234 に同じ見た目を渡し、`dark` だけを選んだ色に合わせる。**PlantUML の `Classic` は、`Colors` に関わらず、`Fill` の地を Light の `--canvas-default` にし、`Colors` が違っても描き直さない**（いつも同じ明るい図になる。MD-092）。**`Classic` かどうかは、器の印（`is-light-ground`）ではなく、選んでいる見た目と、設定を当てる図か（IMP-236 の `followsSetting`。4.177.0）と、表示中の図がエラー図か（`isErrorDiagram`）で決める**（4.171.0）——アプリが Light のときは器に印が無く、印で見ると `Colors: Dark` の地が暗くなって線と文字が沈む。**エラー図は、ほかの見た目と同じく `Colors` のテーマで描き直し、そのテーマの地で塗る**（何も差し込まずに描いているため。MD-092）。
 - **画素数は、使う SVG（描き直したならその SVG）の本来の大きさから求める**。枚に出した画素数（表示中の図から求めた。IMP-254）とわずかに違いうるが、枚の表示は直さない（上限は Go が確かめ直す。IMP-185, IMP-197。Claude の案）。
 - 大きさの上限は、呼び出し側（IMP-254）が開くときと選ぶたびに確かめる。ここでは確かめ直さない。
 - **PNG に出ないもの**（FR-123）: 図が参照する外部の画像（4.167.0 までは Mermaid のラベルの中の数式も——12 は KaTeX の HTML で描き、CSS とフォントが SVG の外にあった。13 は図形で描くので出る。4.168.0）。画像として読んだ SVG は外のものを読まない。図そのものが地の矩形を描くもの（PlantUML の `skinparam backgroundColor` など）は、`Transparent` でもその色が残る（Claude の案）。いずれも利用者向け文書の「困ったとき」に書く（NFR-071）。
@@ -2238,7 +2298,7 @@ FR-073 / UI-028 / UI-020 / UI-021 / DSP-175 を実装する（4.169.0）。配�
 
 ```js
 // js/diagramstyle.js — import の制約は IMP-200
-export function initDiagramStyle(deps)            // { focusViewer, closePngPanel, isPngSaving }。枚を組み立て、registerSheet('diagramstyle', closeDiagramStyle)
+export function initDiagramStyle(deps)            // { focusViewer }。枚を組み立て、registerSheet('diagramstyle', closeDiagramStyle)
 export function toggleDiagramStyle()              // #btn-diagramstyle
 export function isDiagramStyleOpen()
 export function isDiagramStyleFocused()           // IMP-220 の手順 11、IMP-244 の Esc の (5)、IMP-264 の canTakeFocus
@@ -2251,7 +2311,7 @@ export function syncDiagramStyleButton()          // GitHub view の入・切で
 - **選んだら**（`change`）: `state` の値を書き換え、`saveConfig()`（IMP-210）を呼び、描き直しを頼む。**描き直すのは、変えた種類の図だけとする**（`switchDiagramStyle(#markdown, [kind])`。IMP-230）。描き直しは `keepReadingPosition`（IMP-267）の中で行い、`Promise` を渡す（図の大きさが変わるため）。終わったら行番号とコメントの置き直しを頼む（`requestLineNumbers()`。コメントペインの●も同じ知らせで置き直る。IMP-267, IMP-280。4.171.0 で 1 つにした）。
   - **描き直さなくてよいとき**: `GitHub view` の間（ボタンが淡色で、ここへは来ない）、文書に鍵の合うその種類の図が無いとき（`switchDiagramStyle` が資産を読まずに戻る）。
   - **続けて選ばれたら、後の呼び出しが前の描画の世代を止める**（IMP-230）。最後に選んだものになる。
-  - **図の保存の枚は閉じる**（保存の途中は閉じない。テーマの切り替えと同じ。IMP-254）。編集欄を開いている図は飛ばし、閉じたときに今の見た目で描く（IMP-264 の「テーマが変わっていれば描き直す」に、図の見た目の違いを足す）。
+  - **図の保存の枚をここで閉じる処理は持たない**（4.177.0）——この枚を開くときに閉じており（下の `willOpen`）、保存の枚を開くとこの枚が閉じる。同時に開いていることが無い。編集欄を開いている図は飛ばし、閉じたときに今の見た目で描く（IMP-264 の「テーマが変わっていれば描き直す」に、図の見た目の違いを足す）。
 - **開く前に `willOpen('diagramstyle')`。** 位置はボタンの下に左端をそろえ、ウィンドウの右端から 8px 以内に収める（`resize` で求め直す。**閉じない**。UI-028。4.171.0）。`Tab` は枚の中に閉じ込めない（モーダルではない）。
 - **利用者が閉じるのは `Esc`（IMP-244 の (5)）・閉じるボタン・`#btn-diagramstyle` だけとし、外のクリックでは閉じない**（UI-028）。文書の描画と切り替えでは閉じない。
 
@@ -2457,7 +2517,7 @@ export function markEditableBlocks(root, on)  // applyEditMode（IMP-260）か�
 - **`openBox(target, handlers)` は `Promise<boolean>` を返す**（4.76.0。順序は IMP-245）。`api.setEditBoxOpen(true)` を待ち、応答の後で `target`（セルかブロック）がまだ DOM にあれば（`isConnected`）、開いたと登録して `true` を返す。**待つ間に文書が描かれたかは `isConnected` だけで見る**（4.93.0）——本文の描画は手順 1 で `#markdown` の中身を差し替えるため、描かれれば `target` は必ず外れる（4.92.0 までは「描画の世代が同じ」も求めていたが、同じことを 2 度見るだけだった）。そうでなければ `api.setEditBoxOpen(false)` を呼んで `false` を返す。**呼び出し側（IMP-262 と下のコードブロック）は、`true` が返ってから編集欄を DOM に置く**——待つ間、編集欄は見えない。**待つ間は「開きかけ」とし、`refuseIfEditing()` は拒むが、`holdIfEditing()` は控えない**（届いた描画はそのまま当て、上の `isConnected` の確かめで検知する）。`closeBox` は `false` を呼ぶ（IMP-310）。**`setEditBoxOpen` は、前の呼び出しの応答を待ってから送る**——立て続けの `false` と `true` の到着順が入れ替わらないようにする（IMP-210 の `saveConfig` と同じ事情）。Go 側はドロップを拒むためにだけ使う（IMP-313）。
 - **開いている編集欄の入力を、MarkView が黙って捨てる場面を作らない**（FR-140）。閉じるのは、確定の成功・内容が変わらない確定・`Cancel`・フォーカスのある `Esc` だけである（アプリケーションの終了を除く）。
 - **コメントの入力欄も `openBox` で登録する**（IMP-280。4.169.0）。編集モードでない間も同じであり、`target` には付ける相手の行の要素を渡す。`handlers.root()` は吹き出しの入力欄を返す。**`deps.applyHeld` などの扱いは、セルやコードブロックの編集欄と変わらない。**
-- **編集欄を取り消したときの「いまのテーマでの描き直し」は、図の見た目の設定（IMP-235, IMP-236。4.169.0）が変わっていたときにも行う。**
+- **編集欄を取り消したときの「いまのテーマでの描き直し」は、図の見た目の設定（IMP-235, IMP-236。4.169.0）が変わっていたときにも行う。** **比べるのは、開いたときの設定ではなく、その図を描いたときの見え方の控え（器の `data-drawn-look`。`state.js` の `diagramLook()` = テーマと図の見た目の 5 つ。4.177.0）とする**——開いている間に描き終えた図（原文が出ている間に編集欄を開いた PlantUML）は、開いたときとも閉じるときとも違う見え方でありうる。
 - **編集欄を開いた・閉じたら、行番号の置き直しを頼む**（`openBox` が開いたと登録した後と `closeBox` の後に、IMP-267 の `requestLineNumbers()`。FR-028。4.116.0）。開いている編集欄のブロックの番号は出さない（IMP-267 の「見えているか」）。
 
 **コードブロックと図の編集欄**（`codeedit.js`。FR-145）
@@ -2743,7 +2803,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 
 **PlantUML と WaveDrom の見せ方**（`applySourceView`。FR-072）
 
-- 描き終えた図は原文の `pre` が器（`.plantuml-rendered` / `.wavedrom-rendered`）に置き換わっている（IMP-233, IMP-234）。**入れるとき**は、器に `hidden` を付け、その前に原文の `pre` を作り直して置く（`puml.js` / `wave.js` が描き直しのときに原文を戻す関数と同じもの（`lazy.js` の `plantUMLSource` / `waveDromSource`）を使う。**原文の `pre` は `drawing.js` の `sourcePre(className, source)` が作り、行の包み（`span.line`）を Go の出力と同じ形で付ける**——行番号が各行の位置を読む。IMP-115, IMP-267。4.130.0 までの `puml.js` の関数は包みを付けていなかった）。**切るとき**は、作った `pre` を取り除いて器の `hidden` を外す。**その図を描いたときのテーマが今のテーマと違えば、器のほうを捨てて `pre` を残す**（手順 7 の描画が、まだ描いていない図として今のテーマで描く）。描いたときのテーマは器に `data-drawn-theme` で持つ。
+- 描き終えた図は原文の `pre` が器（`.plantuml-rendered` / `.wavedrom-rendered`）に置き換わっている（IMP-233, IMP-234）。**入れるとき**は、器に `hidden` を付け、その前に原文の `pre` を作り直して置く（`puml.js` / `wave.js` が描き直しのときに原文を戻す関数と同じもの（`lazy.js` の `plantUMLSource` / `waveDromSource`）を使う。**原文の `pre` は `drawing.js` の `sourcePre(className, source)` が作り、行の包み（`span.line`）を Go の出力と同じ形で付ける**——行番号が各行の位置を読む。IMP-115, IMP-267。4.130.0 までの `puml.js` の関数は包みを付けていなかった）。**切るとき**は、作った `pre` を取り除いて器の `hidden` を外す。**その図を描いたときの見え方が今と違えば（入れている間にテーマを変えた）、器のほうを捨てて `pre` を残す**（手順 7 の描画が、まだ描いていない図として今のテーマで描く）。描いたときの見え方は器に `data-drawn-look` で持つ（`state.js` の `diagramLook()`。編集欄（IMP-264）と共用する。4.177.0 で `data-drawn-theme` から替えた）。
 - 描けなかった図・拒んだ図（`.plantuml-error` / `.wavedrom-error`）は原文が見えているので、理由の行だけを隠す。
 - **図の地と角丸の見た目（DSP-272 の「印の無い器を持つブロック」）は、`hidden` の器では外す**——`GitHub view` の間だけは、器が隠れていればコードブロックの見た目にする（DSP-024 で上書きする。編集欄を開いているときの規則（`hidden` で選ばない。IMP-233）は変えない）。
 - 右上のボタン（原寸表示・拡大画面・PNG 保存）は出さず、コピーボタンと（編集モードの間の）編集のボタンだけを出す（**コピーボタンは GitHub と同じ置き方（DSP-024。4.160.0）、編集のボタンは既定の表示と同じ見え方**。UI-027）。原寸表示の状態は捨てず、切ると戻る（IMP-228）。
