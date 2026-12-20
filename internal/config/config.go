@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // 値の範囲（IMP-153）。
@@ -86,7 +87,7 @@ type Config struct {
 	TreeSortDesc bool   `json:"treeSortDesc"` // 既定 false（昇順）
 
 	// 4.169.0 の 6 項目。`v1.2.0-rc.6` までの設定ファイルには無く、Default() を初期値として読むため既定値で始まる
-	// （IMP-151, UI-113）。TODO(v1.2.0): Default と Normalize はまだ知らない（UT-502〜UT-504 が赤）。
+	// （IMP-151, UI-113）。
 
 	// 図の見た目（FR-073。IMP-150）。色は、見た目が "default" のときだけ使う（ほかでも値は残す）
 	MermaidTheme  string `json:"mermaidTheme"`  // "default" | "mono" | "classic" | "github"。既定 "default"
@@ -130,6 +131,14 @@ func Default() Config {
 		// filetree を参照できない（IMP-012）ため、文字列で書く
 		TreeSortKey:  "name",
 		TreeSortDesc: false,
+
+		// 図は、Mermaid・PlantUML・WaveDrom の既定の見た目のまま、色も選ばない（FR-073）。コメントペインは出さない（FR-160）
+		MermaidTheme:    "default",
+		MermaidColor:    "",
+		PlantUMLTheme:   "default",
+		PlantUMLColor:   "",
+		WaveDromTheme:   "default",
+		CommentsVisible: false,
 	}
 }
 
@@ -190,6 +199,17 @@ func Save(c Config) error {
 	return nil
 }
 
+// 図の見た目と色の値（FR-073。IMP-153。4.169.0）。**許す見た目は図の種類ごとに違う**——github は Mermaid だけ、classic は
+// WaveDrom に無い。1 つの一覧で 3 つを見ると、画面に無い組み合わせが保存値から入り込む。
+var (
+	mermaidThemes  = []string{"default", "mono", "classic", "github"}
+	plantumlThemes = []string{"default", "mono", "classic"}
+	wavedromThemes = []string{"default", "mono"}
+
+	// diagramColors は Mermaid と PlantUML に共通の色。空文字は「色を選ばない」
+	diagramColors = []string{"", "indigo", "emerald", "rose", "amber", "midnight"}
+)
+
 // Normalize は範囲外の値を既定値へ丸める（IMP-153, UI-113）。
 //
 // **範囲外・ゼロ値・負値はすべて既定値へ置き換える。** 最小値へ切り詰めない。
@@ -228,6 +248,24 @@ func (c *Config) Normalize() {
 	}
 	if c.PNGScale < 1 || c.PNGScale > 4 {
 		c.PNGScale = d.PNGScale
+	}
+
+	// 4.169.0 の項目（FR-073, IMP-153）。**見た目が default でないときも、色の値は消さない**——見た目を default に戻したときに、
+	// 前に選んだ色で出すためである。
+	for _, item := range []struct {
+		value    *string
+		allowed  []string
+		fallback string
+	}{
+		{&c.MermaidTheme, mermaidThemes, d.MermaidTheme},
+		{&c.MermaidColor, diagramColors, d.MermaidColor},
+		{&c.PlantUMLTheme, plantumlThemes, d.PlantUMLTheme},
+		{&c.PlantUMLColor, diagramColors, d.PlantUMLColor},
+		{&c.WaveDromTheme, wavedromThemes, d.WaveDromTheme},
+	} {
+		if !slices.Contains(item.allowed, *item.value) {
+			*item.value = item.fallback
+		}
 	}
 
 	// Editor だけは「起動されるプログラム」であり、丸める理由が他と異なる

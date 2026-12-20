@@ -276,8 +276,17 @@ func (a *App) UpdateConfig(patch ConfigDTO) {
 	a.cfg.TreeSortDesc = patch.TreeSortDesc
 	a.cfg.GitHubView = patch.GitHubView
 
+	// v1.2.0-rc.7 の追加要望の 6 つ（図の見た目の 5 つと、コメントペインを出すか。4.169.0）も同じ（IMP-303）。図の見た目は
+	// Go 側の変換を変えない（描く設定を組み立てるのは画面。IMP-235, IMP-236）。
+	a.cfg.MermaidTheme = patch.MermaidTheme
+	a.cfg.MermaidColor = patch.MermaidColor
+	a.cfg.PlantUMLTheme = patch.PlantUMLTheme
+	a.cfg.PlantUMLColor = patch.PlantUMLColor
+	a.cfg.WaveDromTheme = patch.WaveDromTheme
+	a.cfg.CommentsVisible = patch.CommentsVisible
+
 	// 受け取った値も範囲外なら既定値へ戻す（IMP-153。知らない frontMatter は hidden、1〜4 の外の pngScale は 2、
-	// 知らない treeSortKey は name）。フロントエンドを信頼できる入力元として扱わない。
+	// 知らない treeSortKey は name、知らない図の見た目は default）。フロントエンドを信頼できる入力元として扱わない。
 	a.cfg.Normalize()
 
 	a.scheduleSave()

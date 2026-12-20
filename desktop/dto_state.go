@@ -27,6 +27,10 @@ import (
 // 変えていない項目を書かない（UI-115, IMP-151）。**行番号と Front Matter の見せ方と GitHub view は Go 側の変換を
 // 変えない**（目印と器は常に出す。IMP-302）ため、Go 側は保存するだけである。並び順は ReadDir が App.cfg から
 // 読む（引数で受け取らない。IMP-196）。
+//
+// **v1.2.0-rc.7 の追加要望の 6 つ（図の見た目の 5 つと CommentsVisible。4.169.0）も同じ意味である。** 図の見た目は、描く
+// 設定を画面が組み立てる（IMP-235, IMP-236）ので、Go 側は保存するだけである。CommentsVisible は、コメントの書き込みを
+// 受け付けるかの判断にも使う（IMP-109 の CanComment）。
 type ConfigDTO struct {
 	Theme           string `json:"theme"` // "light" | "dark"（解決済み。FR-071）
 	OutlineVisible  bool   `json:"outlineVisible"`
@@ -45,6 +49,14 @@ type ConfigDTO struct {
 	TreeSortKey    string `json:"treeSortKey"`    // "name" | "created" | "modified"（FR-038）
 	TreeSortDesc   bool   `json:"treeSortDesc"`   // ツリーの並びを降順にするか（FR-038）
 	GitHubView     bool   `json:"gitHubView"`     // GitHub と同じ見た目にするか（FR-072。4.131.0）
+
+	// v1.2.0-rc.7 の追加要望（4.169.0）。許す値は config.Config（IMP-150）
+	MermaidTheme    string `json:"mermaidTheme"`    // "default" | "mono" | "classic" | "github"（FR-073）
+	MermaidColor    string `json:"mermaidColor"`    // "" | "indigo" | "emerald" | "rose" | "amber" | "midnight"
+	PlantUMLTheme   string `json:"plantumlTheme"`   // "default" | "mono" | "classic"
+	PlantUMLColor   string `json:"plantumlColor"`   // MermaidColor と同じ
+	WaveDromTheme   string `json:"wavedromTheme"`   // "default" | "mono"
+	CommentsVisible bool   `json:"commentsVisible"` // コメントペインを出すか（FR-160）
 }
 
 // ExtensionsDTO は開けるファイルの拡張子の並び（mdfile の定義。IMP-105, IMP-303）。
@@ -104,6 +116,13 @@ func newConfigDTO(cfg config.Config, theme string) ConfigDTO {
 		TreeSortKey:    cfg.TreeSortKey,
 		TreeSortDesc:   cfg.TreeSortDesc,
 		GitHubView:     cfg.GitHubView,
+
+		MermaidTheme:    cfg.MermaidTheme,
+		MermaidColor:    cfg.MermaidColor,
+		PlantUMLTheme:   cfg.PlantUMLTheme,
+		PlantUMLColor:   cfg.PlantUMLColor,
+		WaveDromTheme:   cfg.WaveDromTheme,
+		CommentsVisible: cfg.CommentsVisible,
 	}
 }
 
