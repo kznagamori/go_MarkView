@@ -100,7 +100,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（109 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（110 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -116,39 +116,39 @@ var smokeTextLayout = []string{
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 26〜29: 画像の h2・段落・IMPORTANT
 	originGFM, originGFM, originGFMNone, originGFM,
-	// 30〜38: 画像の説明 5 つと画像の段落 4 つ（生 HTML の画像は段落で包まない HTML ブロックで、説明だけが段落。
-	// 4.106.0。BUG-033）
-	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 39〜42: 文書の id の h2・段落・IMPORTANT
+	// 30〜39: 画像の説明 5 つと画像の段落 4 つと、生 HTML の画像を Go が包んだ段落 1 つ（35。目印を持たないので
+	// raw-no-key。IMP-116。4.181.0。BUG-113。それまでは包まず、説明だけが段落だった）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originNoKey, originGFM, originGFM, originGFM, originGFM,
+	// 40〜43: 文書の id の h2・段落・IMPORTANT
 	originGFM, originGFM, originGFMNone, originGFM,
-	// 43〜47: Status の h3 と段落、ラベルの h3 と段落、目印の照合の h2
+	// 44〜48: Status の h3 と段落、ラベルの h3 と段落、目印の照合の h2
 	originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 48〜50: 目印の照合の IMPORTANT（本文の段落 2 つ）
+	// 49〜51: 目印の照合の IMPORTANT（本文の段落 2 つ）
 	originGFMNone, originGFM, originGFM,
-	// 51〜56: GFM の表・タスク・リンクの節（h3・段落 2・タスクの li 2・リンクの段落）
+	// 52〜57: GFM の表・タスク・リンクの節（h3・段落 2・タスクの li 2・リンクの段落）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 57〜64: 偽の目印の節（h3・段落と、生 HTML の p x 6）
+	// 58〜65: 偽の目印の節（h3・段落と、生 HTML の p x 6）
 	originGFM, originGFM,
 	originNoKey, originNoKey, originNoKey, originNoKey, originNoKey, originNoKey,
-	// 65〜70: 偽装した図の節、コードブロックと修飾の目印の節
+	// 66〜71: 偽装した図の節、コードブロックと修飾の目印の節
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 71〜74: 広いリスト（li は gfm-none、中の p は gfm）
+	// 72〜75: 広いリスト（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM, originGFMNone, originGFM,
-	// 75〜77: 生 HTML で偽装した修飾の目印
+	// 76〜78: 生 HTML で偽装した修飾の目印
 	originWrongKey, originNoKey, originBadShape,
-	// 78〜81: 行番号と Front Matter の目印の節（h2・段落 2 と、生 HTML の `<p data-line="<別の鍵>:5">`。4.118.0）。
+	// 79〜82: 行番号と Front Matter の目印の節（h2・段落 2 と、生 HTML の `<p data-line="<別の鍵>:5">`。4.118.0）。
 	// 生 HTML の p は text の目印を持たないので raw-no-key（UT-815）。偽の器 3 つは p を持たない
 	originGFM, originGFM, originGFM, originNoKey,
-	// 82〜90: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
+	// 83〜91: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 91〜93: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
+	// 92〜94: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
 	// IMP-266。4.125.0）
 	originGFM, originGFM, originGFM,
-	// 94〜103: WaveDrom の節（h2 と段落 9 つ。生 HTML で偽装したブロックは p を持たない。4.133.0）
+	// 95〜104: WaveDrom の節（h2 と段落 9 つ。生 HTML で偽装したブロックは p を持たない。4.133.0）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 104〜106: 裸の URL の段落・偽装した範囲の説明と生 HTML の p（4.163.0）
+	// 105〜107: 裸の URL の段落・偽装した範囲の説明と生 HTML の p（4.163.0）
 	originGFM, originGFM, originNoKey,
-	// 107・108: 脚注（li は gfm-none、中の p は gfm）
+	// 108・109: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 

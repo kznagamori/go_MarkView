@@ -83,8 +83,9 @@ func stripMarkers(t *testing.T, s string) string {
 		if tt == html.TextToken {
 			// 文字は実体参照を解いた値で比べる（どちらも同じ書き方で戻す）。**先頭の空白と改行は、どちらの側でも落とす**
 			// （4.160.0。tagfilter で `<script>` が文字として残るようになり、生 HTML のブロックの前の目印の後ろでだけ
-			// 先頭の改行が削られて、行の位置が食い違った。BUG-084。期待は変えていない）。
-			out = strings.TrimLeft(html.EscapeString(tok.Data), " \t\n")
+			// 先頭の改行が削られて、行の位置が食い違った。BUG-084。期待は変えていない）。**末尾の改行も同じ**（4.181.0。
+			// 段落に入らない裸の文字の後ろに目印が入ると、続く改行が目印の前と後ろに分かれる。BUG-113 の見本）。
+			out = strings.TrimRight(strings.TrimLeft(html.EscapeString(tok.Data), " \t\n"), "\n")
 		}
 		b.WriteString(out)
 	}

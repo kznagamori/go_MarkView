@@ -259,6 +259,9 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	mark, _ := pc.Get(imageMarkKey).(string)
 	images := rawImages{on: true, baseDir: baseDir, mark: mark}
 	sanitized := links.release(sanitizeAfter(r.policy.SanitizeBytes(converted), walk, images))
+	if walk {
+		sanitized = wrapRootImages(sanitized) // 一番外側に直にある生 HTML の画像を段落で包む（rootimage.go。BUG-113）
+	}
 
 	return Result{
 		HTML:          string(sanitized),

@@ -65,7 +65,7 @@ const goldenRefKey = "0123456789abcdef"
 // （MD-072）と、最後の 3 つのコードブロック（code:7〜code:9）が WaveDrom のブロック（data-wavedrom="1"・
 // wavedrom:0〜2・pre.wavedrom-source）になること（IMP-115）。**差分がこれだけであることを読んでから更新する。**
 // 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。4.155.0 で足した広い画像の見本（BUG-078）も、直しは CSS だけで、
-// 差分は足した 1 行と後ろの data-line のずれだけである。
+// 差分は足した 1 行と後ろの data-line のずれだけである。4.181.0 で、一番外側に直に置いた生 HTML の画像が段落で包まれる（BUG-113）。
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 

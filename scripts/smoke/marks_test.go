@@ -269,7 +269,7 @@ func TestSmokeMarksLayout(t *testing.T) {
 	}{
 		{"表", smokeRefLayout.Tables, 8},
 		{"セル", smokeRefLayout.Cells, 31},
-		{"修飾できるブロック", smokeRefLayout.Texts, 109},
+		{"修飾できるブロック", smokeRefLayout.Texts, 110},
 		{"行の目印", smokeRefLayout.Lines, 159},
 		{"Front Matter の器", smokeRefLayout.FrontMatters, 4},
 	} {

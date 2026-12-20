@@ -390,6 +390,18 @@ GitHub が体裁を付けない要素です: <u>下線</u>、<small>小さい文
 
 <img src="images/sample.png" width="200px" height="24">
 
+画像だけを書いた行は、1 枚ずつ段落になります。すぐ次の行に文字を書いたもの、`<center>` で囲んだもの、コメントのすぐ次の行に書いたものです。
+
+<img src="images/sample.png" width="48" height="24">
+画像のすぐ次の行の文字
+
+<center>
+<img src="images/sample.png" width="48" height="24">
+</center>
+
+<!-- 画像のすぐ前のコメント -->
+<img src="images/sample.png" width="48" height="24">
+
 明るい画面と暗い画面で、違う画像を出します。明るい画面では `LIGHT`、暗い画面では `DARK` と書いた画像です。
 
 <picture>

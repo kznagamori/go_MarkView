@@ -334,33 +334,41 @@
 <span class="line-mark" data-line="0123456789abcdef:383"></span><p>文字と <img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="16" height="16" align="absmiddle"> 小さな画像（absmiddle）</p>
 <span class="line-mark" data-line="0123456789abcdef:385"></span><p>文字と <img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="16" height="16" align="texttop"> 小さな画像（texttop）</p>
 <p data-line="0123456789abcdef:387">大きさを <code>%</code> と <code>px</code> で書いた画像です。1 つ目は本文の幅の半分、2 つ目は 200px の幅の帯になります。</p>
-<span class="line-mark" data-line="0123456789abcdef:389"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="50%" height="24">
-<span class="line-mark" data-line="0123456789abcdef:391"></span><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="200px" height="24">
-<p data-line="0123456789abcdef:393">明るい画面と暗い画面で、違う画像を出します。明るい画面では <code>LIGHT</code>、暗い画面では <code>DARK</code> と書いた画像です。</p>
-<span class="line-mark" data-line="0123456789abcdef:395"></span><picture>
+<span class="line-mark" data-line="0123456789abcdef:389"></span><p><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="50%" height="24"></p>
+<span class="line-mark" data-line="0123456789abcdef:391"></span><p><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="200px" height="24"></p>
+<p data-line="0123456789abcdef:393">画像だけを書いた行は、1 枚ずつ段落になります。すぐ次の行に文字を書いたもの、<code>&lt;center&gt;</code> で囲んだもの、コメントのすぐ次の行に書いたものです。</p>
+<span class="line-mark" data-line="0123456789abcdef:395"></span><p><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="48" height="24"></p>
+画像のすぐ次の行の文字
+<span class="line-mark" data-line="0123456789abcdef:398"></span>
+<p><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="48" height="24"></p>
+
+
+<span class="line-mark" data-line="0123456789abcdef:403"></span><p><img src="/__local/%2Fshowcase%2Fimages%2Fsample.png" width="48" height="24"></p>
+<p data-line="0123456789abcdef:405">明るい画面と暗い画面で、違う画像を出します。明るい画面では <code>LIGHT</code>、暗い画面では <code>DARK</code> と書いた画像です。</p>
+<span class="line-mark" data-line="0123456789abcdef:407"></span><picture>
 <source media="(prefers-color-scheme: dark)" srcset="/__local/%2Fshowcase%2Fimages%2Ftheme-dark.png">
 <img src="/__local/%2Fshowcase%2Fimages%2Ftheme-light.png" width="120">
 </picture>
-<p data-line="0123456789abcdef:400">コメントの前の段落</p>
+<p data-line="0123456789abcdef:412">コメントの前の段落</p>
 
-<p data-line="0123456789abcdef:404">コメントの後の段落</p>
+<p data-line="0123456789abcdef:416">コメントの後の段落</p>
 <ul>
-<li data-line="0123456789abcdef:406">前のリスト</li>
-<li data-line="0123456789abcdef:407">前のリストの 2 つ目</li>
+<li data-line="0123456789abcdef:418">前のリスト</li>
+<li data-line="0123456789abcdef:419">前のリストの 2 つ目</li>
 </ul>
 
 <ul>
-<li data-line="0123456789abcdef:411">後のリスト</li>
-<li data-line="0123456789abcdef:412">後のリストの 2 つ目</li>
+<li data-line="0123456789abcdef:423">後のリスト</li>
+<li data-line="0123456789abcdef:424">後のリストの 2 つ目</li>
 </ul>
-<span class="line-mark" data-line="0123456789abcdef:414"></span><div class="code-block" data-lang="go" data-ref="0123456789abcdef:code:h0"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">fmt</span><span class="p">.</span><span class="nf">Println</span><span class="p">(</span><span class="s">&#34;生 HTML の pre lang&#34;</span><span class="p">)</span>
+<span class="line-mark" data-line="0123456789abcdef:426"></span><div class="code-block" data-lang="go" data-ref="0123456789abcdef:code:h0"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">fmt</span><span class="p">.</span><span class="nf">Println</span><span class="p">(</span><span class="s">&#34;生 HTML の pre lang&#34;</span><span class="p">)</span>
 </span></span></code></pre></div>
 
-<span class="line-mark" data-line="0123456789abcdef:416"></span><div>
+<span class="line-mark" data-line="0123456789abcdef:428"></span><div>
 許可されていないクラス・style 属性・イベントハンドラは除去されます。
 </div>
-<h2 id="user-content-mermaidmd-080" data-line="0123456789abcdef:420">Mermaid（MD-080）</h2>
-<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:0" data-line="0123456789abcdef:423" data-source="flowchart TD
+<h2 id="user-content-mermaidmd-080" data-line="0123456789abcdef:432">Mermaid（MD-080）</h2>
+<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:0" data-line="0123456789abcdef:435" data-source="flowchart TD
     A[&#34;開く&#34;] --&gt; B{&#34;Markdown か&#34;}
     B --&gt;|Yes| C[&#34;変換して表示&#34;]
     B --&gt;|No| D[&#34;既定のアプリへ委譲&#34;]">
@@ -369,12 +377,12 @@
 </span></span><span class="line"><span class="cl">    B --&gt;|Yes| C[&#34;変換して表示&#34;]
 </span></span><span class="line"><span class="cl">    B --&gt;|No| D[&#34;既定のアプリへ委譲&#34;]</span></span></pre>
 </div>
-<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:1" data-line="0123456789abcdef:430" data-source="flowchart LR
+<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:1" data-line="0123456789abcdef:442" data-source="flowchart LR
     A[&#34;&lt;u&gt;下線&lt;/u&gt; &lt;code&gt;code&lt;/code&gt; &lt;b&gt;太字&lt;/b&gt;&#34;] --&gt; B">
 <pre class="mermaid-source"><span class="line"><span class="cl">flowchart LR
 </span></span><span class="line"><span class="cl">    A[&#34;&lt;u&gt;下線&lt;/u&gt; &lt;code&gt;code&lt;/code&gt; &lt;b&gt;太字&lt;/b&gt;&#34;] --&gt; B</span></span></pre>
 </div>
-<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:2" data-line="0123456789abcdef:435" data-source="sequenceDiagram
+<div class="code-block" data-lang="mermaid" data-mermaid="1" data-ref="0123456789abcdef:mermaid:2" data-line="0123456789abcdef:447" data-source="sequenceDiagram
     利用者-&gt;&gt;MarkView: ファイルを開く
     MarkView-&gt;&gt;renderer: 変換を依頼
     renderer--&gt;&gt;MarkView: HTML
@@ -385,8 +393,8 @@
 </span></span><span class="line"><span class="cl">    renderer--&gt;&gt;MarkView: HTML
 </span></span><span class="line"><span class="cl">    MarkView--&gt;&gt;利用者: 表示</span></span></pre>
 </div>
-<h2 id="user-content-plantumlmd-083" data-line="0123456789abcdef:442">PlantUML（MD-083）</h2>
-<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-line="0123456789abcdef:445" data-source="@startuml
+<h2 id="user-content-plantumlmd-083" data-line="0123456789abcdef:454">PlantUML（MD-083）</h2>
+<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:0" data-line="0123456789abcdef:457" data-source="@startuml
 participant 利用者
 participant MarkView
 participant renderer
@@ -405,7 +413,7 @@ MarkView --&gt; 利用者 : 表示
 </span></span><span class="line"><span class="cl">MarkView --&gt; 利用者 : 表示
 </span></span><span class="line"><span class="cl">@enduml</span></span></pre>
 </div>
-<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:1" data-line="0123456789abcdef:457" data-source="@startuml
+<div class="code-block" data-lang="plantuml" data-plantuml="1" data-ref="0123456789abcdef:plantuml:1" data-line="0123456789abcdef:469" data-source="@startuml
 class Renderer {
   +Render(source, baseDir) : Result
 }
@@ -428,9 +436,9 @@ Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">@enduml</span></span></pre>
 </div>
-<h2 id="user-content-wavedrommd-088" data-line="0123456789abcdef:470">WaveDrom（MD-088）</h2>
-<p data-line="0123456789abcdef:472">波形・ビットの配置・論理回路の 3 つの図です。GitHub は WaveDrom に対応しておらず、コードのまま表示します。</p>
-<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-line="0123456789abcdef:475" data-source="{ signal: [
+<h2 id="user-content-wavedrommd-088" data-line="0123456789abcdef:482">WaveDrom（MD-088）</h2>
+<p data-line="0123456789abcdef:484">波形・ビットの配置・論理回路の 3 つの図です。GitHub は WaveDrom に対応しておらず、コードのまま表示します。</p>
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-line="0123456789abcdef:487" data-source="{ signal: [
   { name: &#34;clk&#34;, wave: &#34;p.....&#34; },
   { name: &#34;data&#34;, wave: &#34;x345x.&#34;, data: [&#34;D0&#34;, &#34;D1&#34;, &#34;D2&#34;] },
   { name: &#34;valid&#34;, wave: &#34;01..0.&#34; }
@@ -441,7 +449,7 @@ Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">  { name: &#34;valid&#34;, wave: &#34;01..0.&#34; }
 </span></span><span class="line"><span class="cl">] }</span></span></pre>
 </div>
-<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:1" data-line="0123456789abcdef:483" data-source="{ reg: [
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:1" data-line="0123456789abcdef:495" data-source="{ reg: [
   { bits: 7, name: &#34;opcode&#34; },
   { bits: 5, name: &#34;rd&#34; },
   { bits: 4, name: &#34;func&#34; }
@@ -452,7 +460,7 @@ Renderer --&gt; Result
 </span></span><span class="line"><span class="cl">  { bits: 4, name: &#34;func&#34; }
 </span></span><span class="line"><span class="cl">] }</span></span></pre>
 </div>
-<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:2" data-line="0123456789abcdef:491" data-source="{ assign: [
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:2" data-line="0123456789abcdef:503" data-source="{ assign: [
   [&#34;out&#34;, [&#34;|&#34;, [&#34;&amp;&#34;, &#34;a&#34;, &#34;b&#34;], &#34;c&#34;]]
 ] }">
 <pre class="wavedrom-source"><span class="line"><span class="cl">{ assign: [
