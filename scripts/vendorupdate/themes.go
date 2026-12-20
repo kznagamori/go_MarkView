@@ -29,6 +29,13 @@ const themesEntry = "PlantUML themes (Apache-2.0)"
 // themePattern は、テーマの定義の行（名前と、定義の文字列の綴り）。
 var themePattern = regexp.MustCompile(`^\s*g\.PLANTUML_THEMES\[("(?:[^"\\]|\\.)*")\]\s*=\s*("(?:[^"\\]|\\.)*");?\s*$`)
 
+// themeFrame は、テーマの定義のほかに themes.js にあってよい行（注釈・空行・前後の枠）。**どちらにも当たらない行があれば、
+// 形が変わったとみなして失敗にする**（stripThemes。4.177.0）。読めない行を残すと、配布できないテーマが気づかれずに入る。
+var themeFrame = regexp.MustCompile(`^\s*(//.*|\(function \(\) \{|var g = \(typeof globalThis .*;|g\.PLANTUML_THEMES = g\.PLANTUML_THEMES \|\| \{\};|\}\)\(\);)?\s*$`)
+
+// unreadableLicense は、ライセンスの書かれている所を読み取れなかったことを表す値。許容する一覧に無いので、除く側になる。
+const unreadableLicense = "(unreadable)"
+
 // themeLicenses は、themes.js に書かれるライセンスの書き方（小文字）と、NFR-051 の一覧の種別の対応。
 //
 // **ここに無い書き方は、配布できないものとして除く**（BR-042。テーマが 1 つ使えないだけで、アプリは動く）。空欄と、行の
@@ -74,14 +81,23 @@ func parseTheme(line []byte) (theme, bool) {
 //
 // **見るのはその行だけとする。** 定義の全体から語を探すと、説明の文に `MIT` や `GPL` と書いてあるだけで判定が変わる
 // （UT-818 のケース 24）。綴りは JavaScript の文字列なので、行の区切りは `\n` の 2 文字で書かれている。
+//
+// **読み取れないときは空を返さない**（空は MIT とみなす。4.177.0）: `---` で始まっていない・閉じていない・`license:` と
+// 綴りの違う行（`License:`・`license :` など）がある。
 func licenseOf(literal string) string {
-	head := strings.TrimPrefix(strings.Trim(literal, `"`), `---\n`)
-	if end := strings.Index(head, `\n---`); end >= 0 {
-		head = head[:end]
+	head, ok := strings.CutPrefix(strings.Trim(literal, `"`), `---\n`)
+	if !ok {
+		return unreadableLicense
+	}
+	if head, _, ok = strings.Cut(head, `\n---`); !ok {
+		return unreadableLicense
 	}
 	for _, line := range strings.Split(head, `\n`) {
 		if v, ok := strings.CutPrefix(line, "license:"); ok {
 			return strings.TrimSpace(v)
+		}
+		if key, _, _ := strings.Cut(line, ":"); strings.Contains(strings.ToLower(key), "licen") {
+			return unreadableLicense
 		}
 	}
 	return ""
@@ -89,7 +105,8 @@ func licenseOf(literal string) string {
 
 // stripThemes は themes.js から、配布できないテーマの行を除いたものと、除いた名前（書かれた順）を返す。
 //
-// **テーマの行が 1 つも読み取れなければエラーにする**——形が変わったときに、除くものが 0 件のまま通らないようにする。
+// **テーマの行が 1 つも読み取れないか、読み取れない行が 1 つでもあればエラーにする**——形が変わったときに、配布できないテーマが
+// 気づかれずに残らないようにする（後の方は 4.177.0）。
 func stripThemes(script []byte) (kept []byte, removed []string, err error) {
 	kept = make([]byte, 0, len(script))
 	found := 0
@@ -101,6 +118,8 @@ func stripThemes(script []byte) (kept []byte, removed []string, err error) {
 				removed = append(removed, t.name)
 				continue
 			}
+		} else if !themeFrame.Match(bytes.TrimRight(line, "\r\n")) {
+			return nil, nil, fmt.Errorf("themes.js に読み取れない行がある（形が変わった可能性。BR-042）: %.60q", line)
 		}
 		kept = append(kept, line...)
 	}
