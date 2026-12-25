@@ -18,7 +18,7 @@ import (
 
 // 検証用ページ一式。実行ファイルへ埋め込み、作業ディレクトリに依存させない。
 //
-//go:embed early.js harness.js collect.js collectmarks.js collectwave.js collectgithub.js collectmisc.js collectmeasure.js collectstyle.js collectcomments.js stub-app.js stub-runtime.js
+//go:embed early.js harness.js collect*.js stub-app.js stub-runtime.js
 var assets embed.FS
 
 // server は frontend/ をそのまま配りつつ、検証用のページと結果の受け口を
@@ -159,6 +159,12 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 
+	case "/_smoke_shadow.js":
+		// Mermaid の図の影と、URL を付けたノード（UT-816, UT-835。BUG-117・BUG-118。4.187.0）。
+		s.serveAsset(w, "collectshadow.js")
+
+		return
+
 	case "/_smoke_marks.js":
 		// 行番号の目印と Front Matter の器の事実を集める（BR-054, UT-815。4.118.0）。
 		s.serveAsset(w, "collectmarks.js")
@@ -181,6 +187,11 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		// Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
 		s.serveAsset(w, "collectmeasure.js")
 
+		return
+
+	case "/_smoke_codeview.js":
+		// 図とコードの切り替え（UT-838。4.187.0）。
+		s.serveAsset(w, "collectcodeview.js")
 		return
 
 	case "/_smoke_comments.js":

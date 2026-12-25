@@ -100,7 +100,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（110 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（111 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -139,21 +139,21 @@ var smokeTextLayout = []string{
 	// 79〜82: 行番号と Front Matter の目印の節（h2・段落 2 と、生 HTML の `<p data-line="<別の鍵>:5">`。4.118.0）。
 	// 生 HTML の p は text の目印を持たないので raw-no-key（UT-815）。偽の器 3 つは p を持たない
 	originGFM, originGFM, originGFM, originNoKey,
-	// 83〜91: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
-	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 92〜94: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
+	// 83〜92: 見える文字の照合の節（h2・段落 7・入れ子のリストの li 2。大きく出す絵文字の段落は 4.187.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 93〜95: 詰まったリストの項目の中の生 HTML（段落と、詰まったリストの li 2。中の生 HTML の div は数えない。
 	// IMP-266。4.125.0）
 	originGFM, originGFM, originGFM,
-	// 95〜104: WaveDrom の節（h2 と段落 9 つ。生 HTML で偽装したブロックは p を持たない。4.133.0）
+	// 96〜105: WaveDrom の節（h2 と段落 9 つ。生 HTML で偽装したブロックは p を持たない。4.133.0）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 105〜107: 裸の URL の段落・偽装した範囲の説明と生 HTML の p（4.163.0）
+	// 106〜108: 裸の URL の段落・偽装した範囲の説明と生 HTML の p（4.163.0）
 	originGFM, originGFM, originNoKey,
-	// 108・109: 脚注（li は gfm-none、中の p は gfm）
+	// 109・110: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（159 個。4.118.0。WaveDrom の節の
-// 20 個は 4.133.0、裸の URL の 3 個は 4.163.0。UT-815 のケース 26〜28）。
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（160 個。4.118.0。WaveDrom の節の
+// 20 個は 4.133.0、裸の URL の 3 個は 4.163.0、大きく出す絵文字の 1 個は 4.187.0。UT-815 のケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
 // **IMP-129 の表を testdata/smoke.md に当てて人が数えた**（v1.2.0-rc.4 までの実装は data-line を出さないため、
@@ -209,19 +209,19 @@ var smokeLineLayout = []string{
 	originGFM, originGFM, originGFM,
 	originGFM, originGFM, originGFM, originGFM,
 	originWrongKey,
-	// 120〜128: 見える文字の照合の節（h2・段落 6・入れ子のリストの li 2）
-	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 129〜133: 詰まったリストの項目の中の生 HTML の節（段落・li と中の生 HTML の前の span.line-mark を 2 組。4.125.0）
+	// 120〜129: 見える文字の照合の節（h2・段落 7・入れ子のリストの li 2。大きく出す絵文字の段落は 4.187.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 130〜134: 詰まったリストの項目の中の生 HTML の節（段落・li と中の生 HTML の前の span.line-mark を 2 組。4.125.0）
 	originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 134〜153: WaveDrom の節（h2・段落・段落と図の器を 7 組（WaveDrom 6 つと、拒んだ PlantUML）・段落・生 HTML の
+	// 135〜154: WaveDrom の節（h2・段落・段落と図の器を 7 組（WaveDrom 6 つと、拒んだ PlantUML）・段落・生 HTML の
 	// ブロック 3 つの前の span.line-mark。4.133.0）
 	originGFM, originGFM,
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	originGFM,
 	originGFM, originGFM, originGFM,
-	// 154〜156: 裸の URL の段落・偽装した範囲の説明と、生 HTML の p の前の span.line-mark（4.163.0）
+	// 155〜157: 裸の URL の段落・偽装した範囲の説明と、生 HTML の p の前の span.line-mark（4.163.0）
 	originGFM, originGFM, originGFM,
-	// 157: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 158: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }

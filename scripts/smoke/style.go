@@ -36,6 +36,15 @@ func (r styleRole) followsSetting() bool {
 	return r != roleOwn && r != rolePart && r != roleError && r != roleFixed && r != roleKept
 }
 
+// styleGroup は、Mermaid の図の、ほかの部品を囲む入れ物（サブグラフ・名前空間・入れ子を持つ状態）の見方。
+type styleGroup int
+
+const (
+	groupNone   styleGroup = iota
+	groupGround            // 地だけを見る。入れ子を持つ状態の枠は、テーマの線の色のまま（DSP-275）
+	groupBorder            // 地と枠を見る（サブグラフ・名前空間）
+)
+
 // styleDiagram は決めた図 1 つ。
 type styleDiagram struct {
 	Name   string
@@ -46,6 +55,9 @@ type styleDiagram struct {
 
 	// Solid は、塗りだけで形を見せる部品（開始の丸・fork の棒）を持つ PlantUML の図か（UT-835 のケース 27。4.177.0）
 	Solid bool
+
+	// Group は、ほかの部品を囲む入れ物の見方（UT-835 のケース 29。BUG-127。4.187.0）
+	Group styleGroup
 
 	// Lifelines は、シーケンス図なら 2 回以上出る名前（engine.go の lifelineProblem。BUG-103。4.173.0）
 	Lifelines []string
@@ -64,13 +76,13 @@ const styleErrorLine = 3
 // styleDiagrams は決めた図の一覧（UT-835 の表）。**原文はここに持つ**——手動テストの検証用データは節の番号で指しており、
 // 検査のために節を足せない（06 章 BR-054）。ラベルは英語にする（CI の Linux に日本語の書体が無くても読める）。
 var styleDiagrams = []styleDiagram{
-	{Name: "flowchart", Lang: "mermaid", Role: roleBox, Source: "flowchart LR\n  subgraph group1 [Group title]\n    A[Start box] -- edge label --> B{Choice}\n  end\n  B --> C[(Store)]"},
+	{Name: "flowchart", Lang: "mermaid", Role: roleBox, Group: groupBorder, Source: "flowchart LR\n  subgraph group1 [Group title]\n    A[Start box] -- edge label --> B{Choice}\n  end\n  B --> C[(Store)]"},
 	// 文字が箱の外にあるか、箱が無い形（4.177.0）
 	{Name: "箱の無い形の flowchart", Lang: "mermaid", Role: roleBox, Source: "flowchart LR\n  A[Box] --> B@{ shape: text, label: \"plain\" }\n  B --> C@{ shape: brace, label: \"comment\" }\n  C --> D@{ icon: \"x:y\", form: \"square\", label: \"below\", pos: \"b\" }"},
 	{Name: "sequenceDiagram", Lang: "mermaid", Role: roleBox, Source: "sequenceDiagram\n  autonumber\n  title Sequence title\n  participant A as Alice\n  actor B as Bob\n  participant S@{ \"type\" : \"database\" } as Store\n  A->>B: message one\n  Note over A,B: note text\n  loop every day\n    B-->>A: message two\n  end"},
-	{Name: "classDiagram", Lang: "mermaid", Role: roleBox, Source: "classDiagram\n  namespace Shapes {\n    class Circle {\n      +int radius\n      +area() int\n    }\n  }\n  class Owner\n  Owner \"1\" --> \"*\" Circle : owns\n  Contract ()-- Owner\n  note for Owner \"class note\""},
+	{Name: "classDiagram", Lang: "mermaid", Role: roleBox, Group: groupBorder, Source: "classDiagram\n  namespace Shapes {\n    class Circle {\n      +int radius\n      +area() int\n    }\n  }\n  class Owner\n  Owner \"1\" --> \"*\" Circle : owns\n  Contract ()-- Owner\n  note for Owner \"class note\""},
 	{Name: "erDiagram", Lang: "mermaid", Role: roleBox, Source: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n    int age\n  }"},
-	{Name: "stateDiagram", Lang: "mermaid", Role: roleBox, Source: "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : begin\n  state Busy {\n    Reading --> Writing\n  }\n  note right of Idle : state note"},
+	{Name: "stateDiagram", Lang: "mermaid", Role: roleBox, Group: groupGround, Source: "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : begin\n  state Busy {\n    Reading --> Writing\n    state Writing {\n      Draft --> Final\n    }\n  }\n  note right of Idle : state note"},
 	// 要求図と C4 は、テーマの色と別に決まった色を持つ（4.177.0）
 	{Name: "requirementDiagram", Lang: "mermaid", Role: roleBox, Source: "requirementDiagram\n  requirement test_req {\n    id: 1\n    text: the test text.\n    risk: high\n    verifymethod: test\n  }\n  element test_entity {\n    type: simulation\n  }\n  test_entity - satisfies -> test_req"},
 	{Name: "C4Context", Lang: "mermaid", Role: roleBox, Source: "C4Context\n  title System title\n  Person(user, \"Customer\", \"A customer\")\n  System(bank, \"Banking\", \"Lets customers\")\n  System_Ext(mail, \"Mail\", \"Sends mails\")\n  Rel(user, bank, \"Uses\")\n  Rel(bank, mail, \"Sends\")"},
@@ -216,6 +228,14 @@ var stylePalette = map[string]styleColors{
 
 // styleMonoInk は、PlantUML の Mono の箱の地と、線の色（DSP-275）。
 var styleMonoInk = map[bool][2]string{false: {"#ffffff", "#1f2328"}, true: {"#0d1117", "#e6edf3"}}
+
+// styleMonoGroup は、Mermaid の Mono の入れ物の地と枠の色（DSP-275。4.186.0。BUG-127）。**テーマのままでは、Dark の地が紫がかった
+// 暗い色（#1e1a2e・#16141f）になる**——鮮やかな色の検査（ケース 10）では、色みが弱すぎて見つからない。
+var styleMonoGroup = map[bool][2]string{false: {"#f6f8fa", "#8c959f"}, true: {"#161b22", "#8b949e"}}
+
+// styleGroupTints は、Mermaid 13 のテーマが入れ物に付ける、紫がかった地（Light と Dark）。渡し忘れた変数が 1 つでもあれば残る——
+// 状態の入れ物は、題の地・中の地・入れ子の地を別の変数で決めるので、灰色が 1 つあることだけでは足りない。
+var styleGroupTints = []string{"#f9f9fb", "#1e1a2e", "#16141f"}
 
 // styleGrays は Mono の円グラフの、はじめの 4 つの項目の色（DSP-275。4.177.0。利用者が候補の画像から選んだ）。stylePalette と同じく、
 // diagramcolors.js から読み取らない。

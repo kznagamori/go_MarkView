@@ -96,6 +96,15 @@ var commentsDoc = []string{
 	"Twenty three characters long.",   // 79
 	"",                                // 80
 	"Twenty three characterset here.", // 81
+	"",                                // 82
+	"```wavedrom",                     // 83
+	"",                                // 84（コードの 1 行目が空の図。4.187.0）
+	`{ signal: [{ name: "wave name", wave: "p" }] }`, // 85
+	"```",                         // 86
+	"",                            // 87
+	"The wave name is also here.", // 88（図のコードの文字は、本文の同じ文字と前後で見分ける）
+	"",                            // 89
+	`<div class="code-block" data-mermaid="" data-source="forged source">plain words</div>`, // 90
 }
 
 // commentsLong は 200 字を超える段落（どこを取っても 1 度しか出ない）。commentsEmoji は、200 字目が絵文字の段落。
@@ -113,15 +122,16 @@ func numbered(prefix string, n int) string {
 	return strings.Join(words, " ")
 }
 
-const commentsLastLine = 81
+const commentsLastLine = 90
 
-// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜s）。
+// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜u）。
 type commentProbe struct {
 	Mark    string
 	Comment commentAnchor
 	Line    int    // 期待する行
 	Lost    bool   // 元の文字が見つからない
 	Text    string // 範囲の文字。空なら、控えた文字（Comment.Quote）と同じ
+	Diagram bool   // 図のコードに付いたもの。図を見せている間は、範囲が無い（FR-160。4.187.0）
 }
 
 // wantText は、範囲の文字として期待するもの（空白を詰めたもの）。
@@ -167,14 +177,21 @@ var commentProbes = []commentProbe{
 	{Mark: "l 生 HTML の中の文字", Comment: textAt(41, "", "centered phrase", ""), Line: 41},
 	{Mark: "m 生 HTML の偽の行の目印", Comment: textAt(45, "", "forged phrase", ""), Line: 45},
 	{Mark: "n 数式の原文", Comment: textAt(48, "", "x_{formula} + 1", ""), Line: 48, Lost: true},
-	{Mark: "n 図の原文", Comment: textAt(53, "", "A[diagram label]", ""), Line: 53, Lost: true},
-	{Mark: "n 図のラベル", Comment: textAt(53, "", "diagram label", ""), Line: 53, Lost: true},
 	{Mark: "o 全角の空白", Comment: textAt(56, "", "全角\u3000空白の語", ""), Line: 56},
 	{Mark: "o 改行をまたぐ文字", Comment: textAt(56, "", "終わりの文字を 次の行の", ""), Line: 56},
 	{Mark: "p Front Matter の値", Comment: textAt(2, "", "Front value", ""), Line: 2},
 	{Mark: "q 後ろの 10 字が変わった行の頭の文字", Comment: commentAnchor{Line: 19, Kind: "line", Quote: "Long opening sQQQQQQQQQQ"}, Line: 19},
 	{Mark: "r コードブロックの行の頭の文字", Comment: commentAnchor{Line: 31, Kind: "line", Quote: "third code line"}, Line: 33},
 	{Mark: "s 空白の続く控え（手で書かれたもの）", Comment: textAt(7, "one \n", "unique  \t phrase", ""), Line: 7, Text: "unique phrase"},
+	// 図のコードの行（FR-160。4.187.0）。**描いた後も見つかる**——見つからないままだと、開き直すたびに●が白くなる
+	{Mark: "t 図のコードの文字", Comment: textAt(50, "", "A[diagram label]", ""), Line: 53, Diagram: true},
+	{Mark: "t 2 行にまたがる図のコード", Comment: textAt(53, "", "graph TD A[diagram", ""), Line: 52, Diagram: true},
+	{Mark: "t 図のコードの行の頭の文字", Comment: commentAnchor{Line: 52, Kind: "line", Quote: "A[diagram label] --> B"}, Line: 53, Diagram: true},
+	{Mark: "t 前後の合う図のコード（行番号は本文の段落）", Comment: textAt(88, `"`, "wave name", `"`), Line: 85, Diagram: true},
+	{Mark: "t 図のコードにもある、本文の文字", Comment: textAt(85, "The ", "wave name", " is"), Line: 88},
+	// 生 HTML で偽装した図の data-source は、画面のどこにも見えない（NFR-030, IMP-260）
+	{Mark: "u 偽装した図の原文", Comment: textAt(90, "", "forged source", ""), Line: 90, Lost: true},
+	{Mark: "u 偽装した図の、見えている文字", Comment: textAt(1, "", "plain words", ""), Line: 90},
 }
 
 // commentSelection は決めた選択（UT-836 のケース 5）。From の Skip 文字目（UTF-16 の単位）から To の終わりまで。
@@ -184,6 +201,7 @@ type commentSelection struct {
 	Skip  int    `json:"skip"`
 	To    string `json:"to"`
 	Block string `json:"block"`
+	Early bool   `json:"early"` // 図を描く前（コードが見えている間）に選ぶか（4.187.0）
 
 	Want *commentAnchor `json:"-"` // nil なら、控えられる文字が無い
 }
@@ -201,6 +219,9 @@ var commentSelections = []commentSelection{
 	{Name: "空白だけの選択", From: "Last paragraph.", Skip: 4, To: "Last "},
 	// 全角の空白は詰めない（空白とみなすのは MD-093 の 5 つだけ）。探す側も控えを詰めるので、o だけでは見分けられない
 	{Name: "全角の空白を含む選択", From: "全角\u3000空白の語", To: "全角\u3000空白の語", Want: ptr(textAt(56, "", "全角\u3000空白の語", ""))},
+	// 見えている図のコードは、普通のコードブロックと同じに控える（FR-161。4.187.0）。位置は、描いた後の索引で求め直す
+	{Name: "見えている図のコード", From: `"wave name"`, Skip: 1, To: `"wave name`, Early: true, Want: ptr(textAt(85, `"`, "wave name", `"`))},
+	{Name: "見えている図のコードの 2 行", From: "graph TD", To: "A[diagram", Early: true, Want: ptr(textAt(52, "", "graph TD A[diagram", ""))},
 }
 
 func ptr(a commentAnchor) *commentAnchor { return &a }
@@ -217,7 +238,9 @@ var commentLines = []commentLine{
 	// 24 字では区別が付かない。6 字ずつ延ばす（24・30・36・42）。2 つの段落が違うのは 42 字目（one の o と two の t）
 	{"同じ書き出しの段落が 2 つ", 69, commentAnchor{Line: 69, Kind: "line", Quote: "Same beginning of two paragraphs, number o"}},
 	{"画像だけの行", 75, commentAnchor{Line: 75}},
-	{"図の行", 52, commentAnchor{Line: 52}},
+	// 描いた図を押したときは、図全体のコメント。**コードの最初の空でない行**の番号と、その頭の文字にする（FR-161。4.187.0）
+	{"図の行", 52, commentAnchor{Line: 52, Kind: "line", Quote: "graph TD"}},
+	{"コードの 1 行目が空の図の行", 84, commentAnchor{Line: 85, Kind: "line", Quote: `{ signal: [{ name: "wave`}},
 	{"コードブロックの 2 行目", 32, commentAnchor{Line: 32, Kind: "line", Quote: "second code line"}},
 	// 24 字目が空白。除いた 23 字では次の段落にも当たるので、延ばす（**区別が付くかは、控える文字そのもので見る**）
 	{"24 字目が空白の段落", 79, commentAnchor{Line: 79, Kind: "line", Quote: "Twenty three characters long."}},
@@ -238,10 +261,11 @@ type commentsConfig struct {
 	Comments   []commentAnchor    `json:"comments"`
 	Selections []commentSelection `json:"selections"`
 	Lines      []commentLine      `json:"lines"`
+	State      commentStateInput  `json:"state"`
 }
 
 func commentsInput() commentsConfig {
-	c := commentsConfig{Selections: commentSelections, Lines: commentLines}
+	c := commentsConfig{Selections: commentSelections, Lines: commentLines, State: stateInput()}
 	for _, p := range commentProbes {
 		c.Comments = append(c.Comments, p.Comment)
 	}
@@ -260,7 +284,16 @@ type commentsReport struct {
 	Selections   []commentMade `json:"selections"`
 	Anchors      []commentMade `json:"anchors"`
 	CanHighlight bool          `json:"canHighlight"`
-	Highlights   []string      `json:"highlights"`
+	Highlights   []markLayer   `json:"highlights"`
+
+	State commentStateReport `json:"state"` // 色と完了（commentstate.go。UT-839。4.187.0）
+}
+
+// markLayer は、CSS.highlights に登録された 1 つの名前（IMP-281, DSP-134）。
+type markLayer struct {
+	Name     string `json:"name"`
+	Priority int    `json:"priority"` // 重なったときに、大きいほうが手前になる
+	Size     int    `json:"size"`     // 塗る範囲の数
 }
 
 // commentsLocate は、Front Matter の見せ方 1 つでの結果（commentProbes と同じ並び）。

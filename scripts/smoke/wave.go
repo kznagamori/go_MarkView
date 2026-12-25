@@ -91,7 +91,8 @@ type waveBlock struct {
 	// 絵柄も svg である。
 	InlineSVG int `json:"inlineSvg"`
 
-	Colors waveColors `json:"colors"`
+	Colors waveColors  `json:"colors"`
+	Curves []waveCurve `json:"curves"` // data: URL を解いた SVG の曲線（wavecurve.go。BUG-130。4.187.0）
 }
 
 // waveColors は data: URL を解いた SVG の色。3 つに分けて見る（UT-825。4.134.0）。
@@ -174,6 +175,12 @@ func checkWaveTheme(theme string, blocks []waveBlock, dark bool) []string {
 		}
 
 		checkWaveDrawn(block, func(format string, args ...any) { fail(name, format, args...) })
+
+		if (name == waveSignal || name == waveNarrow) && block.Images == 1 {
+			for _, line := range checkWaveCurves(block.Curves) {
+				fail(name, "%s", line)
+			}
+		}
 
 		if dark && (name == waveSignal || name == waveNarrow) && block.Images == 1 {
 			checkWaveDark(block.Colors, func(format string, args ...any) { fail(name, format, args...) })

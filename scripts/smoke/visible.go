@@ -99,6 +99,17 @@ func checkVisibleText(want goVisible, got visibleReport) []string {
 	return failures
 }
 
+// checkLargeEmoji は、見える文字の照合が、大きく出す絵文字の包み（MD-051, IMP-145）のあるブロックを含んでいるかを見る
+// （UT-817 のケース 9。4.187.0。BUG-115）。**包みが無いまま照合しても、包みで数え方が変わらないことは分からない。**
+func checkLargeEmoji(html string) []string {
+	const want = 2 // testdata/smoke.md の :warning: と ⚠️。U+FE0F の無い ⚠ は包まない
+
+	if got := strings.Count(html, `<span class="emoji-lg">`); got != want {
+		return []string{fmt.Sprintf("見える文字の照合: 大きく出す絵文字の包みが %d 個（%d 個を期待。MD-051, IMP-145）", got, want)}
+	}
+	return nil
+}
+
 // firstRuneDiff は 2 つの文字列で最初に違う符号位置を返す。
 func firstRuneDiff(a, b string) int {
 	ra, rb := []rune(a), []rune(b)

@@ -39,7 +39,7 @@ export function collectWave(root, blocks) {
       error: line ? (line.textContent || "").trim() : "",
       // **図の器の中だけで数える**——右上のボタンの絵柄も svg である（IMP-228）。
       inlineSvg: holder ? holder.querySelectorAll("svg").length : 0,
-      colors: readColors(src),
+      ...readDrawing(src),
     };
   });
 }
@@ -47,19 +47,36 @@ export function collectWave(root, blocks) {
 const EMPTY_COLORS = { marks: [], text: "", styles: [] };
 const CSS_RULE = /([^{}]+)\{([^}]*)\}/g;
 
-// readColors は data: URL の SVG を解いて、色を 3 つに分けて返す（UT-825。4.134.0）。
+// readDrawing は data: URL の SVG を解いて、色と曲線を返す。**画面の DOM には入れない**（DOMParser が作る別の文書の中だけで
+// 読む）。
+function readDrawing(src) {
+  const svg = decodeSvg(src);
+  const doc = svg ? new DOMParser().parseFromString(svg, "image/svg+xml") : null;
+  if (!doc || doc.querySelector("parsererror")) return { colors: EMPTY_COLORS, curves: [] };
+  return { colors: readColors(doc), curves: curvesOf(doc) };
+}
+
+const NUMBER = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+
+// curvesOf は、矢印の線のうち曲線（`M x,y c …` の形）の、2 つの制御点と終わりの点を、始まりからの位置で返す（UT-825。
+// BUG-130。4.187.0）。直線と折れ線は返さない。
+function curvesOf(doc) {
+  const out = [];
+  for (const path of doc.querySelectorAll("path[id^='gmark_']")) {
+    const curve = (path.getAttribute("d") || "").split(/\sc\s/)[1];
+    if (!curve) continue;
+    const [x1, y1, x2, y2, x, y] = (curve.match(NUMBER) || []).map(Number);
+    const style = path.getAttribute("style") || "";
+    out.push({ id: path.id, start: style.includes("marker-start"), end: style.includes("marker-end"), c1: [x1, y1], c2: [x2, y2], to: [x, y] });
+  }
+  return out;
+}
+
+// readColors は SVG の色を 3 つに分けて返す（UT-825。4.134.0）。
 //
 // **SVG の全体を文字として探さない。** 標準でない形のスキンは使われない規則（.info など）にもとの青を持ち、Dark では
 // 線の色 #000 も #fff に置き換わる。どこに書いてある色かを分けないと、正しい実装で落ち、誤った実装が通る。
-//
-// **画面の DOM には入れない**（DOMParser が作る別の文書の中だけで読む）。
-function readColors(src) {
-  const svg = decodeSvg(src);
-  if (!svg) return EMPTY_COLORS;
-
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-  if (doc.querySelector("parsererror")) return EMPTY_COLORS;
-
+function readColors(doc) {
   const marks = [];
   let text = "";
 

@@ -49,12 +49,16 @@ export async function collectComments(lazy, state, root, config, report) {
     out.lines = root.querySelectorAll("[data-line]").length;
     out.before = locate();
 
+    // 控えの作り方（UT-836 のケース 5〜7）。作った控えは、そのまま位置を求め直しても元の行に戻るはずである。**見えている図のコードの
+    // 選択（early）は、描く前に作る**——位置を求め直すのは、どれも描いた後の索引とする（開き直したときの形）
+    const early = pos.buildIndex(root);
+    const anchors = config.selections.map((s) => (s.early ? pos.anchorFromRange(early, rangeOf(root, s)) : null));
+
     await lazy.drawDiagrams(root, true);
     await lazy.drawMath(root);
-    out.drawn = root.querySelectorAll(".mermaid-rendered svg, .katex").length;
+    out.drawn = root.querySelectorAll(".mermaid-rendered svg, .wavedrom-rendered img, .katex").length;
     out.after = locate();
 
-    // 控えの作り方（UT-836 のケース 5〜7）。作った控えは、そのまま位置を求め直しても元の行に戻るはずである
     state.frontMatter = "hidden";
     frontMatter.applyFrontMatter(root);
     const index = pos.buildIndex(root);
@@ -68,14 +72,57 @@ export async function collectComments(lazy, state, root, config, report) {
       }
       return item;
     };
-    for (const s of config.selections) out.selections.push(made(s.name, pos.anchorFromRange(index, rangeOf(root, s))));
+    config.selections.forEach((s, i) => out.selections.push(made(s.name, s.early ? anchors[i] : pos.anchorFromRange(index, rangeOf(root, s)))));
     for (const l of config.lines) out.anchors.push(made(l.name, pos.anchorFromLine(index, l.line)));
 
-    // ハイライト（UT-836 のケース 9）
+    // ハイライト（UT-836 のケース 9・11。4.187.0）。4 色と完了を、開いているものと開いていないもので 1 つずつ渡す
     out.canHighlight = "highlights" in CSS;
     const ranges = pos.locateAll(index, config.comments).map((r) => r.range).filter(Boolean);
-    if (typeof mark.showMarks === "function") mark.showMarks(ranges, ranges[0]);
-    if (out.canHighlight) out.highlights = [...CSS.highlights.keys()].sort();
+    const marks = [];
+    for (const current of [false, true]) {
+      for (const color of ["red", "", "blue", "green"]) marks.push({ range: ranges[marks.length], color, done: false, current });
+      marks.push({ range: ranges[marks.length], color: "red", done: true, current });
+    }
+    try {
+      mark.showMarks(marks);
+    } catch {
+      // 受け取る形が違う（Go 側は「1 つも登録されていない」と報告する）。位置と控えの判定は続ける
+    }
+    if (out.canHighlight) out.highlights = [...CSS.highlights].map(([name, { priority, size }]) => ({ name, priority, size }));
+  } catch (error) {
+    out.error = message(error);
+  }
+
+  await collectCommentState(config.state, out.state);
+}
+
+// collectCommentState は、本番の commentstate.js（IMP-282）の返す値を集める（UT-839。4.187.0）。**一覧は、Go が書いて読み直した
+// ものである**（色と完了の値の書き方が、Go と画面で食い違わないこと）。
+async function collectCommentState({ comments, groups, steps }, out) {
+  let mod = null;
+  try {
+    mod = await import("./js/commentstate.js");
+    for (const name of ["heaviest", "countComments", "nextOpen", "visibleComments", "isDoneHidden", "toggleDoneHidden", "colorName"]) {
+      if (typeof mod[name] !== "function") throw new Error(`commentstate.js に ${name} がない（IMP-282 が未実装）`);
+    }
+    out.imported = true;
+
+    out.colors = mod.COLORS.map((color) => `${color}=${mod.colorName(color)}`);
+    out.heaviest = groups.map((group) => String(mod.heaviest(group.map((i) => comments[i]))));
+    const { open, done, byColor } = mod.countComments(comments);
+    out.count = { open, done, byColor };
+    // 移る先。無ければ null か undefined か負の数 → -1
+    out.next = steps.map(({ places, from, backwards }) => mod.nextOpen(places, from, backwards) ?? -1);
+
+    const shown = () => {
+      const list = mod.visibleComments(comments);
+      return { hidden: mod.isDoneHidden(), items: list.map((v) => v.index), same: list.every((v) => v.comment === comments[v.index]) };
+    };
+    out.visible.push(shown());
+    for (let turn = 0; turn < 2; turn += 1) {
+      mod.toggleDoneHidden();
+      out.visible.push(shown());
+    }
   } catch (error) {
     out.error = message(error);
   }

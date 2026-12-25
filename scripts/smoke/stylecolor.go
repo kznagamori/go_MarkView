@@ -72,3 +72,31 @@ func vivid(c string) bool {
 	rgb, ok := parseHex(c)
 	return ok && max(rgb[0], rgb[1], rgb[2])-min(rgb[0], rgb[1], rgb[2]) > vividSpread
 }
+
+// group は、Mono の入れ物（サブグラフ・名前空間・入れ子を持つ状態）の地と枠が、DSP-275 の灰色かを見る（UT-835 のケース 29。
+// 4.187.0。BUG-127）。
+func (j *styleJudge) group(stage styleStage, d styleDiagram, f styleFigure) {
+	want := styleMonoGroup[stage.Dark]
+
+	var grounds, borders []string
+	for _, box := range f.Boxes {
+		grounds = append(grounds, box.Fill)
+		if box.Fill == want[0] {
+			borders = append(borders, box.Stroke)
+		}
+	}
+
+	for _, ground := range grounds {
+		if slices.Contains(styleGroupTints, ground) {
+			j.add(stage.Name, d.Name, "入れ物の地に、テーマの紫がかった %s が残っている（渡していない値がある。DSP-275, IMP-235）", ground)
+			break
+		}
+	}
+
+	switch {
+	case !slices.Contains(grounds, want[0]):
+		j.add(stage.Name, d.Name, "入れ物の地 %s が無い（図の地は %v。渡していない値がある。DSP-275, IMP-235）", want[0], grounds)
+	case d.Group == groupBorder && !slices.Contains(borders, want[1]):
+		j.add(stage.Name, d.Name, "入れ物の枠 %s が無い（枠は %v。DSP-275, IMP-235）", want[1], borders)
+	}
+}

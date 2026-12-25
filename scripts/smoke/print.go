@@ -161,8 +161,9 @@ func printResult(got report, failures []string, mode string) {
 
 	for _, block := range got.Mermaid {
 		// ノード・影・線のラベルの箱の色も出す（UT-816）。描かれないブロック（偽装したもの）は空になる。
-		fmt.Printf("  mermaid  %-18s svg=%d  %d×%d  node=%v shadow=%v×%d edge=%v\n",
-			block.Head, block.SVG, block.Width, block.Height, block.Nodes, block.Shadows, block.Filtered, block.EdgeBoxes)
+		fmt.Printf("  mermaid  %-18s svg=%d  %d×%d  node=%v shadow=%v×%d（drop-shadow %d・箱 %d/%d）edge=%v link=%+v\n",
+			block.Head, block.SVG, block.Width, block.Height, block.Nodes, block.Shadows, block.Filtered, block.Leftovers,
+			block.ActorShadows, block.Actors, block.EdgeBoxes, block.Linked)
 	}
 
 	for _, block := range got.PlantUML {

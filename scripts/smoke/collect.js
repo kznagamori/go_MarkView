@@ -7,6 +7,8 @@
 //
 // harness.js が 400 行の目安（IMP-011）を超えたため分けた。
 
+import { collectShadows } from "./_smoke_shadow.js";
+
 // collectMermaid は図ごとの描画結果を集める。
 //
 // **SVG の有無だけでは足りない。** Mermaid は失敗しても大きさのない SVG を
@@ -44,23 +46,14 @@ function shownText(svg) {
 
 // collectLook は図の見た目の事実を集める（MD-080, DSP-270, DSP-024, IMP-231, UT-816。BUG-021・BUG-047。4.168.0）。
 //
-// nodes はフローチャートのノードの形の、計算後の地と枠の色の組、shadows は計算後の filter（影）の色、edgeBoxes は線の
-// ラベルの箱の枠の色（どれも重複を除く）。filtered は影の付いた要素の数。**計算後の値で見る**——属性でも CSS でも、
+// nodes はフローチャートのノードの形の、計算後の地と枠の色の組、edgeBoxes は線のラベルの箱の枠の色（どちらも重複を
+// 除く）。影と、URL を付けたノードの事実は collectshadow.js が集める（4.187.0）。**計算後の値で見る**——属性でも CSS でも、
 // 画面に出ている色が分かる。**フローチャートのノードだけを見る**——ほかの種類は、項目ごとに色が変わる。
 function collectLook(svgs) {
   const nodes = new Set();
-  const shadows = new Set();
   const edgeBoxes = new Set();
-  let filtered = 0;
 
   for (const svg of svgs) {
-    for (const element of svg.querySelectorAll("*")) {
-      const { filter } = getComputedStyle(element);
-      if (filter === "none") continue;
-      filtered += 1;
-      shadows.add((filter.match(/rgba?\([^)]*\)/) || [filter])[0]);
-    }
-
     for (const box of svg.querySelectorAll(".edgeLabel > rect")) edgeBoxes.add(getComputedStyle(box).stroke);
 
     if (svg.getAttribute("aria-roledescription") !== "flowchart") continue;
@@ -72,7 +65,7 @@ function collectLook(svgs) {
     }
   }
 
-  return { nodes: [...nodes], shadows: [...shadows], filtered, edgeBoxes: [...edgeBoxes] };
+  return { nodes: [...nodes], edgeBoxes: [...edgeBoxes], ...collectShadows(svgs) };
 }
 
 // collectPlantUML は図ごとの描画結果を集める。

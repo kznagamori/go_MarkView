@@ -5,6 +5,7 @@
 // 入れる・切るを 2 回ずつ行った 4 つの時点の見え方を返す。**入れた状態から始める**——描かない図のために資産を読んで
 // いないことは、図を一度も描いていないページでしか確かめられない。
 
+import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
 
 const message = (error) => (error && error.message ? error.message : String(error));
@@ -62,6 +63,14 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     view.toggleGitHubView();
     report.github.stages.push(await collectStage(refs, state, root, blocks));
   }
+
+  // 最後に、図をコードにしたまま出入りする（UT-838 のケース 7・8。4.187.0）
+  const { diagramLook } = await import("./js/state.js");
+  const redraw = () => {
+    state.theme = "dark";
+    return lazy.redrawDiagrams(root);
+  };
+  await collectCodeTurns({ refs, root, redraw, toggle: view.toggleGitHubView, settle: () => settle(refs, state, root), look: diagramLook }, report.codeView);
 }
 
 async function collectStage(refs, state, root, blocks) {

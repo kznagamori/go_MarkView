@@ -70,6 +70,16 @@ func okStyle() styleReport {
 				}
 			}
 			f := boxFigure(canvas, colors)
+			if kind == stageMono && d.Group != groupNone { // Mono の入れ物（ケース 29）。状態の入れ物の枠はテーマのまま
+				group := styleBox{Fill: "#f6f8fa", Alpha: 100, Stroke: "#8c959f"}
+				if stage.Dark {
+					group = styleBox{Fill: "#161b22", Alpha: 100, Stroke: "#8b949e"}
+				}
+				if d.Name == "stateDiagram" {
+					group.Stroke = colors[1]
+				}
+				f.Boxes = append(f.Boxes, group)
+			}
 
 			switch d.Role {
 			case roleChart:
@@ -295,6 +305,15 @@ func TestCheckDiagramStyle(t *testing.T) {
 			}
 		}, "濃さが 1 通り"},
 		{"25 欄に元の色が残る", "light/mono", reg, func(f *styleFigure) { f.Boxes[2] = styleBox{Fill: "#00ffd5", Alpha: 10} }, "#00ffd5"},
+		{"29 サブグラフの地がテーマの紫のまま", "dark/mono", "flowchart", func(f *styleFigure) { f.Boxes[len(f.Boxes)-1].Fill = "#1e1a2e" }, "入れ物の地 #161b22"},
+		{"29 名前空間の枠がテーマの紫のまま", "light/mono", class, func(f *styleFigure) { f.Boxes[len(f.Boxes)-1].Stroke = "#bdbccc" }, "入れ物の枠 #8c959f"},
+		{"29 灰色の枠があるのは、名前空間ではない箱", "light/mono", class, func(f *styleFigure) {
+			f.Boxes[len(f.Boxes)-1].Stroke, f.Boxes[0].Stroke = "#bdbccc", "#8c959f"
+		}, "入れ物の枠 #8c959f"},
+		{"29 入れ子を持つ状態の地に Dark の値", "light/mono", "stateDiagram", func(f *styleFigure) { f.Boxes[len(f.Boxes)-1].Fill = "#161b22" }, "入れ物の地 #f6f8fa"},
+		{"29 入れ子の中の状態の地だけがテーマの紫のまま", "dark/mono", "stateDiagram", func(f *styleFigure) {
+			f.Boxes = append(f.Boxes, styleBox{Fill: "#16141f", Alpha: 100, Stroke: "#ffffff"})
+		}, "テーマの紫がかった #16141f"},
 		{"22 Mono のグラフの読めない文字", "dark/mono", "pie", func(f *styleFigure) {
 			f.Texts = append(f.Texts, styleText{Text: "40%", Color: "#cccccc", Ground: "#91979f", Base: "path"})
 		}, "40%"},

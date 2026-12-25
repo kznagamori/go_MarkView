@@ -11,23 +11,23 @@ import (
 
 // okComments は、決めたコメントがどれも期待のとおりに求まった結果を組み立てる。
 func okComments() commentsReport {
-	results := func() []commentResult {
+	results := func(drawn bool) []commentResult {
 		var out []commentResult
 		for _, p := range commentProbes {
 			r := commentResult{Line: p.Line, Lost: p.Lost}
-			if p.Comment.Kind == "text" && !p.Lost {
+			if p.Comment.Kind == "text" && !p.Lost && !(p.Diagram && drawn) {
 				r.Text = p.wantText()
 			}
 			out = append(out, r)
 		}
 		return out
 	}
-	round := func() []commentsLocate {
-		return []commentsLocate{{"hidden", results()}, {"table", results()}, {"source", results()}}
+	round := func(drawn bool) []commentsLocate {
+		return []commentsLocate{{"hidden", results(drawn)}, {"table", results(drawn)}, {"source", results(drawn)}}
 	}
 	got := commentsReport{
-		Imported: true, Lines: 36, Drawn: 2, Before: round(), After: round(),
-		CanHighlight: true, Highlights: []string{"mv-comment", "mv-comment-current"},
+		Imported: true, Lines: 36, Drawn: 3, Before: round(false), After: round(true),
+		CanHighlight: true, Highlights: okLayers(),
 	}
 	for _, s := range commentSelections {
 		made := commentMade{Name: s.Name}
@@ -42,6 +42,15 @@ func okComments() commentsReport {
 		got.Anchors = append(got.Anchors, commentMade{Name: l.Name, Anchor: &a, Located: a.Line})
 	}
 	return got
+}
+
+// okLayers は、9 つの名前が、奥から手前の順に、範囲を 1 つずつ持つ形（**名前はリテラルで書く**。UT-031）。
+func okLayers() []markLayer {
+	return []markLayer{
+		{"mv-comment-red", 4, 1}, {"mv-comment-yellow", 3, 1}, {"mv-comment-blue", 2, 1}, {"mv-comment-green", 1, 1},
+		{"mv-comment-red-current", 9, 1}, {"mv-comment-yellow-current", 8, 1}, {"mv-comment-blue-current", 7, 1},
+		{"mv-comment-green-current", 6, 1}, {"mv-comment-done-current", 5, 1},
+	}
 }
 
 // same は、Go の書く形を通しても控えが変わらない（UT-836 のケース 8 の合格する側）。
@@ -117,14 +126,35 @@ func TestCheckCommentPositions(t *testing.T) {
 		{"6 画像だけの行に文字がある", func(c *commentsReport) {
 			c.Anchors[2].Anchor = &commentAnchor{Line: 75, Kind: "line", Quote: "dot"}
 		}, same, []string{"コメントの控え [画像だけの行]"}},
+		{"6 図の行に控える文字が無い（4.185.0 までの形）", func(c *commentsReport) {
+			c.Anchors[3].Anchor = &commentAnchor{Line: 52}
+		}, same, []string{"コメントの控え [図の行]"}},
+		{"6 コードの空の 1 行目を指す", func(c *commentsReport) {
+			c.Anchors[4].Anchor = &commentAnchor{Line: 84}
+		}, same, []string{"コメントの控え [コードの 1 行目が空の図の行]"}},
+		{"12 図を見せているのに範囲がある", func(c *commentsReport) {
+			c.After[1].Results[probeAt(t, "t 図のコードの文字")].Text = "A[diagram label]"
+		}, same, []string{"描いた後・Front Matter table [t 図のコードの文字]: 図を見せているのに"}},
+		{"12 コードが見えているのに範囲が無い", func(c *commentsReport) {
+			c.Before[1].Results[probeAt(t, "t 図のコードの文字")].Text = ""
+		}, same, []string{"描く前・Front Matter table [t 図のコードの文字]: 範囲の文字が"}},
 		{"7 作った控えで求め直すと別の行", func(c *commentsReport) { c.Selections[1].Located = 59 },
 			same, []string{"作った控えで求め直すと 59 行目"}},
 		{"7 作った控えで見つからない", func(c *commentsReport) { c.Anchors[0].Lost = true },
 			same, []string{"見つからない = true"}},
-		{"9 ハイライトの名前が無い", func(c *commentsReport) { c.Highlights = []string{"mv-comment"} },
-			same, []string{"ハイライトが登録されていない"}},
+		{"9 1 つも登録されていない", func(c *commentsReport) { c.Highlights = nil }, same, []string{"1 つも登録されていない"}},
+		{"9 ハイライトの名前が 1 つ無い", func(c *commentsReport) { c.Highlights = c.Highlights[1:] },
+			same, []string{"名前 mv-comment-red が無い"}},
 		{"9 使えない", func(c *commentsReport) { c.CanHighlight, c.Highlights = false, nil },
-			same, []string{"ハイライトが登録されていない"}},
+			same, []string{"ハイライトを使えない"}},
+		{"9 色で分けない名前（4.185.0 まで）が残る", func(c *commentsReport) { c.Highlights = append(c.Highlights, markLayer{"mv-comment", 0, 1}) },
+			same, []string{`知らない名前 "mv-comment"`}},
+		{"11 青が黄より手前にある", func(c *commentsReport) { c.Highlights[1].Priority, c.Highlights[2].Priority = 2, 3 },
+			same, []string{"mv-comment-yellow（2）が mv-comment-blue（3）より手前にない"}},
+		{"11 開いているものが赤より奥にある", func(c *commentsReport) { c.Highlights[8].Priority = 4 },
+			same, []string{"mv-comment-done-current（4）が mv-comment-red（4）より手前にない"}},
+		{"11 完了したものを、開いていないのに塗る", func(c *commentsReport) { c.Highlights[0].Size = 2 },
+			same, []string{"mv-comment-red の範囲が 2 個"}},
 		{"10 結果が 1 つ足りない", func(c *commentsReport) { c.Before[1].Results = c.Before[1].Results[1:] },
 			same, []string{"描く前・Front Matter table: 結果が"}},
 		{"10 Front Matter の見せ方が足りない", func(c *commentsReport) { c.After = c.After[:2] },
@@ -132,7 +162,7 @@ func TestCheckCommentPositions(t *testing.T) {
 		{"10 選択の結果が足りない", func(c *commentsReport) { c.Selections = c.Selections[1:] },
 			same, []string{"コメントの控え [数]"}},
 		{"10 本文の目印が 1 つも無い", func(c *commentsReport) { c.Lines = 0 }, same, []string{"行の目印が 0 個"}},
-		{"10 数式か図が描けていない", func(c *commentsReport) { c.Drawn = 1 }, same, []string{"描けた数式と図が 1 個"}},
+		{"10 数式か図が描けていない", func(c *commentsReport) { c.Drawn = 2 }, same, []string{"描けた数式と図が 2 個"}},
 		{"10 本番の関数が無い", func(c *commentsReport) { *c = commentsReport{Error: "not found"} }, same, []string{"not found"}},
 		{"10 途中で止まった", func(c *commentsReport) { c.Error = "boom" }, same, []string{"途中で止まった: boom"}},
 	}
@@ -175,7 +205,7 @@ func TestCommentsDoc(t *testing.T) {
 	}
 	for _, p := range commentProbes {
 		// 全体が 1 行に収まる文字だけを確かめる（j・o は行をまたぐ。l は、ブロックの最初の行を指す）
-		if p.Lost || p.Comment.Kind != "text" || strings.HasPrefix(p.Mark, "j") || strings.HasPrefix(p.Mark, "l") || strings.Contains(p.Mark, "改行") {
+		if p.Lost || p.Comment.Kind != "text" || strings.HasPrefix(p.Mark, "j") || strings.HasPrefix(p.Mark, "l") || strings.Contains(p.Mark, "改行") || strings.Contains(p.Mark, "またがる") {
 			continue
 		}
 		if line := commentsDoc[p.Line-1]; !strings.Contains(line, p.wantText()) {

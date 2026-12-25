@@ -138,7 +138,9 @@ func (m mathView) html() bool { return m.HTMLWidth > 0 && m.HTMLHeight > 0 }
 
 // checkGitHub は github 部の判定。
 func checkGitHub(_ renderer.Result, _ goVisible, got report) []string {
-	return append(checkCommon(got), checkGitHubView(smokeRefLayout, got.GitHub)...)
+	failures := append(checkCommon(got), checkGitHubView(smokeRefLayout, got.GitHub)...)
+
+	return append(failures, checkCodeTurns(got.CodeView)...) // codeview.go（4.187.0）
 }
 
 // checkGitHubView は 4 つの時点の見え方を判定する（UT-826, UT-816）。**空なら合格。**

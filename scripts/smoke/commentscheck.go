@@ -16,7 +16,9 @@ import (
 var frontMatterModes = []string{"hidden", "table", "source"}
 
 func checkComments(_ renderer.Result, _ goVisible, got report) []string {
-	return append(checkCommon(got), checkCommentPositions(got.Comments, throughFile)...)
+	failures := append(checkCommon(got), checkCommentPositions(got.Comments, throughFile)...)
+
+	return append(failures, checkCommentState(got.Comments.State, stateInput())...) // commentstate.go
 }
 
 // checkCommentPositions は、コメントの位置と控えを判定する（UT-836）。**空なら合格。** through は、控えを Go の書く形に通して
@@ -28,7 +30,7 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 	if got.Error != "" {
 		return []string{"コメントの位置: 途中で止まった: " + got.Error}
 	}
-	if got.Lines == 0 || got.Drawn < 2 {
+	if got.Lines == 0 || got.Drawn < 3 {
 		return []string{fmt.Sprintf("コメントの位置: 本文の行の目印が %d 個・描けた数式と図が %d 個（検査が何も見ていない）", got.Lines, got.Drawn)}
 	}
 
@@ -40,7 +42,8 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 	for _, round := range []struct {
 		name  string
 		modes []commentsLocate
-	}{{"描く前", got.Before}, {"描いた後", got.After}} {
+		drawn bool
+	}{{"描く前", got.Before, false}, {"描いた後", got.After, true}} {
 		if len(round.modes) != len(frontMatterModes) {
 			add("%sの結果が %d 件（Front Matter の見せ方 %d つを期待）", round.name, len(round.modes), len(frontMatterModes))
 			continue
@@ -58,20 +61,86 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 					add("%s [%s]: 見つからない = %t（%t を期待）。返った行 %d", at, p.Mark, r.Lost, p.Lost, r.Line)
 				case r.Line != p.Line:
 					add("%s [%s]: %d 行目（%d 行目を期待）", at, p.Mark, r.Line, p.Line)
+				case p.Diagram && round.drawn:
+					if r.Text != "" {
+						add("%s [%s]: 図を見せているのに、範囲の文字 %q がある（見えない所を塗る。IMP-281）", at, p.Mark, r.Text)
+					}
 				case p.Comment.Kind == "text" && !p.Lost && r.Text != p.wantText():
 					add("%s [%s]: 範囲の文字が %q（控えた文字 %q を期待。行は合っていても、別の所をハイライトする）", at, p.Mark, r.Text, p.wantText())
 				}
 			}
 		}
 	}
-	if len(failures) == 0 && !reflect.DeepEqual(got.Before, got.After) {
+	if len(failures) == 0 && !reflect.DeepEqual(withoutDiagramText(got.Before), withoutDiagramText(got.After)) {
 		add("数式と図を描く前と後で、結果が違う")
 	}
 
 	failures = append(failures, checkCommentAnchors(got, through)...)
 
-	if !got.CanHighlight || !slices.Contains(got.Highlights, "mv-comment") || !slices.Contains(got.Highlights, "mv-comment-current") {
-		add("ハイライトが登録されていない（使える = %t、名前 %v。mv-comment と mv-comment-current を期待。IMP-281）", got.CanHighlight, got.Highlights)
+	if !got.CanHighlight {
+		add("ハイライトを使えない（IMP-281）")
+		return failures
+	}
+	return append(failures, checkMarkLayers(got.Highlights)...)
+}
+
+// withoutDiagramText は、図のコードに付いたものの範囲の文字を除いた写しを返す（描いた後は、範囲が無いのが正しい）。
+func withoutDiagramText(modes []commentsLocate) []commentsLocate {
+	out := make([]commentsLocate, 0, len(modes))
+	for _, mode := range modes {
+		results := slices.Clone(mode.Results)
+		for k := range results {
+			if commentProbes[k].Diagram {
+				results[k].Text = ""
+			}
+		}
+		out = append(out, commentsLocate{FrontMatter: mode.FrontMatter, Results: results})
+	}
+	return out
+}
+
+// markLayers は、登録されるはずの名前（IMP-281, DSP-134。4.187.0）。**奥から手前の順**——軽い色の上に重い色を、その上に、
+// 吹き出しを開いているものを重ねる。
+var markLayers = []string{
+	"mv-comment-green", "mv-comment-blue", "mv-comment-yellow", "mv-comment-red",
+	"mv-comment-done-current", "mv-comment-green-current", "mv-comment-blue-current", "mv-comment-yellow-current", "mv-comment-red-current",
+}
+
+// checkMarkLayers は、色ごとの名前と重なりの順を判定する（UT-836 のケース 9・11。4.187.0）。ページは、名前 1 つに範囲を 1 つずつ
+// 渡し、**完了して、開いていないもの**も 1 つ混ぜる（塗らない。FR-163）。
+func checkMarkLayers(got []markLayer) []string {
+	var failures []string
+	add := func(format string, args ...any) {
+		failures = append(failures, "コメントのハイライト: "+fmt.Sprintf(format, args...))
+	}
+
+	if len(got) == 0 {
+		add("1 つも登録されていない（commentmark.js の showMarks。IMP-281, IMP-282）")
+		return failures
+	}
+
+	byName := map[string]markLayer{}
+	for _, layer := range got {
+		byName[layer.Name] = layer
+		if !slices.Contains(markLayers, layer.Name) {
+			add("知らない名前 %q（CSS に色が無い。DSP-134）", layer.Name)
+		}
+	}
+
+	last := ""
+	for _, name := range markLayers {
+		layer, ok := byName[name]
+		if !ok {
+			add("名前 %s が無い（IMP-281, DSP-134）", name)
+			continue
+		}
+		if layer.Size != 1 {
+			add("%s の範囲が %d 個（1 個を期待。別の色か、完了したものを塗っている。FR-163）", name, layer.Size)
+		}
+		if last != "" && layer.Priority <= byName[last].Priority {
+			add("%s（%d）が %s（%d）より手前にない（IMP-282, DSP-134）", name, layer.Priority, last, byName[last].Priority)
+		}
+		last = name
 	}
 	return failures
 }

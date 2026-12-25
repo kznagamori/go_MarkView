@@ -7,6 +7,8 @@
 // 色は、図の種類を知らずに読む。塗りのある形・線・文字を集め、文字には「真下の地の色」を添える（文書の順に重なりを
 // たどって合成する）。箱の中の文字か外の文字かは、Go 側がその地の色で決める。
 
+import { shadowOf } from "./_smoke_shadow.js";
+
 const message = (error) => (error && error.message ? error.message : String(error));
 
 // 色を #rrggbb（透けていれば #rrggbbaa）に直す。読めない値（グラデーションなど）は書かれたまま、塗りなしは空文字。
@@ -173,7 +175,8 @@ function figureOf(block, kind, canvas) {
   figure.lines = unique(shapes.filter((s) => s.stroke && s.stroke.a > 0 && (!s.fill || s.fill.a === 0)).map((s) => hex(s.stroke)));
   figure.texts = unique(textsOf(svg, shapes, ground));
   figure.tags = [...new Set([...svg.querySelectorAll("foreignObject *")].map((e) => e.localName))].sort();
-  figure.shadows = [...new Set([...svg.querySelectorAll("*")].map((e) => getComputedStyle(e).filter).filter((f) => f && f !== "none"))].sort();
+  // **filter の値をそのまま返さない**——<filter> の id は図ごとに違い、同じ影でも違って見える（IMP-231。4.187.0）
+  figure.shadows = [...new Set([...svg.querySelectorAll("*")].map((e) => shadowOf(e, svg)).filter((s) => s !== null).map((s) => s.value))].sort();
   return figure;
 }
 

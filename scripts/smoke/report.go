@@ -39,6 +39,7 @@ type report struct {
 	Style   styleReport   `json:"style"`   // style 部（4.172.0）
 
 	Comments commentsReport `json:"comments"` // comments 部（4.172.0）
+	CodeView codeViewReport `json:"codeView"` // assets 部と github 部（codeview.go。4.187.0）
 
 	Picture pictureReport `json:"picture"` // assets 部（picture.go。4.172.0）
 	// ThemesLoaded は、ページが PlantUML のテーマの定義（themes.js）を読み込んだか（assets 部。UT-827 のケース 14。4.172.0）。
@@ -80,9 +81,23 @@ type diagramBlock struct {
 	// Mermaid だけが返す（collect.js の collectMermaid と collectLook。UT-816, UT-819 のケース 28）。
 	Text      int      `json:"text"`      // 図の中の、見える文字の数
 	Nodes     []string `json:"nodes"`     // フローチャートのノードの、計算後の地と枠の色の組（重複を除く）
-	Shadows   []string `json:"shadows"`   // 影（計算後の filter）の色（重複を除く）
-	Filtered  int      `json:"filtered"`  // 影の付いた要素の数
 	EdgeBoxes []string `json:"edgeBoxes"` // フローチャートの線のラベルの箱の、計算後の枠の色（重複を除く）
+
+	// 影と、URL を付けたノード（collectshadow.js。UT-816 のケース 20〜26。BUG-117・BUG-118。4.187.0）。
+	Shadows      []string     `json:"shadows"`      // 影の色（重複を除く）
+	Filtered     int          `json:"filtered"`     // 影の付いた要素の数
+	Leftovers    int          `json:"leftovers"`    // drop-shadow() のまま残った要素の数（WebKitGTK は描かない）
+	Lost         []string     `json:"lost"`         // 指す <filter> が同じ図に無い filter の値
+	Actors       int          `json:"actors"`       // シーケンス図の登場人物の箱の数
+	ActorShadows int          `json:"actorShadows"` // そのうち影の付いた数
+	Linked       []linkedNode `json:"linked"`       // URL を付けたノード
+}
+
+// linkedNode は、click で URL を付けた Mermaid のノード 1 つ（MD-081, DSP-024）。
+type linkedNode struct {
+	Shadow    bool   `json:"shadow"`    // 影があるか
+	Color     string `json:"color"`     // ラベルの文字の、計算後の色
+	Underline bool   `json:"underline"` // ラベルの文字に下線が引かれるか
 }
 
 type mathResult struct {

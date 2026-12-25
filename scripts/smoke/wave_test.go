@@ -22,7 +22,7 @@ func waveSource(name string) string {
 func waveDrawnBlock(name string, colors waveColors) waveBlock {
 	return waveBlock{
 		Source: waveSource(name), Images: 1, Src: "data:image/svg+xml;charset=utf-8",
-		Width: 400, Height: 90, Colors: colors,
+		Width: 400, Height: 90, Colors: colors, Curves: waveCurvesOK(),
 	}
 }
 

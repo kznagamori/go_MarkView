@@ -16,6 +16,11 @@ type mermaidLook struct {
 	node     string // フローチャートのノードの地と枠の色
 	shadow   string // 影の色
 	edgeLine bool   // 線のラベルの箱に枠があるべきか
+
+	// plain は、シーケンス図の登場人物の箱と、URL を付けたノードに影を付けず、URL を付けたノードの文字を link の色と
+	// 下線にするか（BUG-117。4.187.0）。偽なら Mermaid のまま（どちらにも影があり、文字はほかのノードと同じ）。
+	plain bool
+	link  string
 }
 
 // noStroke は、枠が無いときの計算後の値。
@@ -28,7 +33,8 @@ var (
 
 	// githubLook は GitHub view。**GitHub の描画（いまは Mermaid 12 の neo）に合わせる**（MD-002, DSP-024）。GitHub が
 	// 変わったら、lazy.js の GITHUB_DIAGRAM と IMP-231 / DSP-024 と一緒にここを変える。
-	githubLook = mermaidLook{name: "GitHub view", node: "rgb(236, 236, 255) rgb(147, 112, 219)", shadow: "rgb(185, 185, 185)"}
+	githubLook = mermaidLook{name: "GitHub view", node: "rgb(236, 236, 255) rgb(147, 112, 219)", shadow: "rgb(185, 185, 185)",
+		plain: true, link: "rgb(9, 105, 218)"}
 )
 
 // checkMermaidLook は Mermaid の図が、その表示の見た目で描かれたかを判定する（UT-816）。**空なら合格。**
@@ -39,7 +45,7 @@ var (
 func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 	var failures []string
 
-	drawn, nodes, shadows, edges := 0, 0, 0, 0
+	drawn, nodes, shadows, edges, actors, linked := 0, 0, 0, 0, 0, 0
 
 	for _, block := range blocks {
 		if block.SVG != 1 || block.Error != "" {
@@ -50,6 +56,8 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		nodes += len(block.Nodes)
 		shadows += block.Filtered
 		edges += len(block.EdgeBoxes)
+		actors += block.Actors
+		linked += len(block.Linked)
 
 		add := func(format string, args ...any) {
 			failures = append(failures, block.Head+": "+fmt.Sprintf(format, args...))
@@ -72,6 +80,8 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 				add("線のラベルの箱の枠が %s（%sの見た目と違う。IMP-231）", stroke, want.name)
 			}
 		}
+
+		checkShadowForm(block, want, add)
 	}
 
 	if drawn == 0 {
@@ -90,5 +100,44 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		failures = append(failures, "線のラベルの箱が 1 つも無い（枠の検査が何も見ていない）")
 	}
 
+	if actors == 0 || linked == 0 {
+		failures = append(failures, fmt.Sprintf("登場人物の箱が %d 個・URL を付けたノードが %d 個（どちらも 1 個以上を期待。影の付け分けの検査が何も見ていない）", actors, linked))
+	}
+
 	return failures
+}
+
+// checkShadowForm は、影の付け方と、影を付ける部品の分け方を見る（UT-816 のケース 20〜26。BUG-117・BUG-118。4.187.0）。
+//
+// **drop-shadow() が残っていれば落とす。** Chromium では出るので、ここの見た目は変わらない——WebKitGTK でだけ影が消える
+// （NFR-061）。描画スモークが L1 の見え方の代わりに見られるのは、この付け方だけである。
+func checkShadowForm(block diagramBlock, want mermaidLook, add func(string, ...any)) {
+	if block.Leftovers > 0 {
+		add("影が drop-shadow() のまま %d 個残っている（WebKitGTK は描かない。<filter> に替える。MD-080, IMP-231）", block.Leftovers)
+	}
+
+	if len(block.Lost) > 0 {
+		add("影の <filter> が同じ図の中に見つからない: %v（IMP-231）", block.Lost)
+	}
+
+	switch {
+	case want.plain && block.ActorShadows > 0:
+		add("登場人物の箱 %d 個のうち %d 個に影がある（%sでは付けない。DSP-024）", block.Actors, block.ActorShadows, want.name)
+	case !want.plain && block.ActorShadows != block.Actors:
+		add("登場人物の箱 %d 個のうち %d 個にしか影がない（%sは Mermaid のまま。MD-080）", block.Actors, block.ActorShadows, want.name)
+	}
+
+	for _, node := range block.Linked {
+		if node.Shadow == want.plain {
+			add("URL を付けたノードの影の有無が %t（%sでは %t を期待。DSP-024, MD-080）", node.Shadow, want.name, !want.plain)
+		}
+
+		styled := node.Underline && node.Color == want.link
+		if want.plain && !styled {
+			add("URL を付けたノードの文字が %s・下線 %t（%sでは %s と下線を期待。DSP-024）", node.Color, node.Underline, want.name, want.link)
+		}
+		if !want.plain && (node.Underline || node.Color == githubLook.link) {
+			add("URL を付けたノードの文字が %s・下線 %t（%sは Mermaid のまま。MD-080）", node.Color, node.Underline, want.name)
+		}
+	}
 }

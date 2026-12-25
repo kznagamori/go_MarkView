@@ -140,3 +140,12 @@ func TestCheckVisibleText_ImportFailureReportsOnce(t *testing.T) {
 		t.Fatalf("Go 側の失敗 1 件を期待したが %d 件:\n%s", len(got), strings.Join(got, "\n"))
 	}
 }
+
+// TestCheckLargeEmoji は UT-817 のケース 9 を検証する（根拠: MD-051 / IMP-145。4.187.0）。
+func TestCheckLargeEmoji(t *testing.T) {
+	const wrapped = `<span class="emoji-lg">⚠️</span>`
+
+	expectExactly(t, checkLargeEmoji("<p>"+wrapped+" と "+wrapped+" と ⚠</p>"), nil)
+	expectExactly(t, checkLargeEmoji("<p>⚠️ と ⚠️ と ⚠</p>"), []string{"包みが 0 個（2 個を期待"})
+	expectExactly(t, checkLargeEmoji("<p>"+wrapped+wrapped+wrapped+"</p>"), []string{"包みが 3 個（2 個を期待"})
+}

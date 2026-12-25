@@ -67,7 +67,10 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkWaveDrom(wave)...)
 	failures = append(failures, checkWaveLimits(got.WaveLimits)...)
 	failures = append(failures, checkPageOverflow(got.Overflow)...)
-	failures = append(failures, checkMeasuring(got.Measure)...) // 4.168.0（measure.go）
+	failures = append(failures, checkMeasuring(got.Measure)...)                  // 4.168.0（measure.go）
+	failures = append(failures, checkCodeViews(smokeRefLayout, got.CodeView)...) // 4.187.0（codeview.go）
+
+	failures = append(failures, checkLargeEmoji(rendered.HTML)...) // 4.187.0（visible.go）
 
 	return append(failures, checkVisibleText(visible, got.Visible)...)
 }

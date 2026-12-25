@@ -48,6 +48,8 @@ import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
 // Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
 import { watchMeasuring } from "./_smoke_measure.js";
+// 図とコードの切り替え（UT-838。4.187.0）。
+import { collectCodeViews, sourceLines } from "./_smoke_codeview.js";
 // 図の見た目の設定（UT-835。4.172.0）。
 import { collectStyle } from "./_smoke_style.js";
 // コメントの位置と控え（UT-836。4.172.0）。
@@ -181,6 +183,7 @@ async function main() {
     picture: { imported: false, error: pictureError, stages: [] },
     themesLoaded: false,
     style: { imported: false, error: "", stages: [] },
+    codeView: { imported: false, error: "", blocks: [], turns: [] }, // 4.187.0（assets 部と github 部）
     comments: {
       imported: false,
       error: "",
@@ -192,6 +195,7 @@ async function main() {
       anchors: [],
       canHighlight: false,
       highlights: [],
+      state: { imported: false, error: "", colors: [], heaviest: [], count: { open: 0, done: 0, byColor: {} }, next: [], visible: [] }, // UT-839
     },
   };
 
@@ -225,6 +229,8 @@ async function drawDocument(root, config, report) {
   const mathSources = [...root.querySelectorAll(".math-inline, .math-block")].map(
     (element) => element.textContent,
   );
+
+  const originalLines = refs ? sourceLines(refs, root) : new Map(); // Go が出したままの、図の原文の行（UT-838）
 
   // <picture> をアプリのテーマに合わせる（IMP-220 の手順 1d。画像の配線より前。4.172.0）。
   if (typeof applyPictureTheme === "function") {
@@ -321,5 +327,6 @@ async function drawDocument(root, config, report) {
 
     report.themesLoaded = themesLoaded();
     if (report.picture.imported) await collectPicture(applyPictureTheme, root, report);
+    if (refs) await collectCodeViews(refs, root, blocks, originalLines, report.codeView);
   }
 }

@@ -226,10 +226,12 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 
 ラベルに書いた `id` は、Mermaid の設定（IMP-231 の `SANITIZE_NAMED_PROPS`）で `user-content-` 付きになります。
 ラベルの `<u>` は、`GitHub view` では GitHub と同じく落ちます（GitHub の図のページの許可リスト。IMP-231。UT-816）。小さな図なので、`GitHub view` では枠が 180px になります（DSP-270）。
+`Done` は URL を付けたノードです（`GitHub view` では影が無く、文字がリンクの色と下線になる。BUG-117）。
 
 ```mermaid
 graph LR
     A["<span id='tooltip'>tooltip label</span> <u>u</u>"] --> B[Done]
+    click B "https://example.com/smoke-click"
 ```
 
 ## 目印の照合（BR-054, UT-815）
@@ -379,6 +381,8 @@ fmt.Println("smoke")
 
 脚注の参照[^v]と絵文字 :sparkles: と裸の www.example.com/q を含む段落。
 
+大きく出す絵文字 :warning: と ⚠️ と、そのままの大きさの ⚠ を含む段落（包みがあっても、見える文字の数え方は変わらない。MD-051）。
+
 生 HTML の <kbd>Ctrl</kbd> と <del>取り消し</del> と <span style="color: #d1242f">赤</span> を含む段落。
 
 - 親の項目
@@ -402,7 +406,7 @@ WaveDrom の 3 種類の図（波形 `signal`・ビットの配置 `reg`・論�
   { name: "clk", wave: "p.......", node: "..a....." },
   { name: "bus", wave: "x3456789", data: ["a", "b", "c", "d", "e", "f", "g"], node: "....b..." },
   { name: "ack", wave: "0..1..0.", node: "...c..d." },
-], edge: ["a~>b go", "c~d"] }
+], edge: ["a~>b go", "c~d", "a-~>d", "b<-~>d", "b~->c"] }
 ```
 
 `narrow` の形の波形（Dark での色の置き換えの表を通るのは、標準でない形だけである）:
@@ -412,7 +416,7 @@ WaveDrom の 3 種類の図（波形 `signal`・ビットの配置 `reg`・論�
   { name: "clk", wave: "p.......", node: "..a....." },
   { name: "bus", wave: "x3456789", data: ["a", "b", "c", "d", "e", "f", "g"], node: "....b..." },
   { name: "ack", wave: "0..1..0.", node: "...c..d." },
-], edge: ["a~>b go", "c~d"], config: { skin: "narrow" } }
+], edge: ["a~>b go", "c~d", "a-~>d", "b<-~>d", "b~->c"], config: { skin: "narrow" } }
 ```
 
 ビットの配置:

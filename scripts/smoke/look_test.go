@@ -28,6 +28,26 @@ func lookBlock(head, shade string, nodes ...string) diagramBlock {
 	return b
 }
 
+// actors は、シーケンス図の登場人物の箱の数と、そのうち影の付いた数を足す（4.187.0。BUG-117）。
+func actors(b diagramBlock, shadowed int) diagramBlock {
+	b.Actors, b.ActorShadows = 4, shadowed
+
+	return b
+}
+
+// linkedTo は、URL を付けたノードを 1 つ足す（4.187.0。BUG-117）。
+func linkedTo(b diagramBlock, node linkedNode) diagramBlock {
+	b.Linked = []linkedNode{node}
+
+	return b
+}
+
+// URL を付けたノードの、2 つの表示での見え方。
+var (
+	defaultLinked = linkedNode{Shadow: true, Color: "rgb(31, 34, 64)"}
+	githubLinked  = linkedNode{Color: "rgb(9, 105, 218)", Underline: true}
+)
+
 // edged は、線のラベルの箱の枠の色を足す。
 func edged(b diagramBlock, strokes ...string) diagramBlock {
 	b.EdgeBoxes = strokes
@@ -39,11 +59,11 @@ func edged(b diagramBlock, strokes ...string) diagramBlock {
 func lookOK() []diagramBlock {
 	return []diagramBlock{
 		edged(lookBlock("flowchart TD", defaultShade, defaultNode), "rgb(31, 34, 64)"),
-		lookBlock("sequenceDiagram", defaultShade),
+		actors(lookBlock("sequenceDiagram", defaultShade), 4),
 		lookBlock("classDiagram", defaultShade),
 		lookBlock("gantt", ""),
 		lookBlock("pie title Sources", ""),
-		lookBlock("graph LR", defaultShade, defaultNode),
+		linkedTo(lookBlock("graph LR", defaultShade, defaultNode), defaultLinked),
 	}
 }
 
@@ -51,8 +71,9 @@ func lookOK() []diagramBlock {
 func githubLookOK() []diagramBlock {
 	return []diagramBlock{
 		edged(lookBlock("flowchart TD", githubShade, githubNode), "none"),
-		lookBlock("sequenceDiagram", ""),
+		actors(lookBlock("sequenceDiagram", ""), 0),
 		lookBlock("classDiagram", githubShade),
+		linkedTo(lookBlock("graph LR", githubShade, githubNode), githubLinked),
 	}
 }
 
@@ -82,7 +103,7 @@ func runLook(t *testing.T, tests []lookCase, ok func() []diagramBlock, want merm
 	}
 }
 
-// TestCheckMermaidLook は既定の表示の見た目の判定を検証する（UT-816 のケース 1〜9・19）。
+// TestCheckMermaidLook は既定の表示の見た目の判定を検証する（UT-816 のケース 1〜9・19〜21・24・25）。
 func TestCheckMermaidLook(t *testing.T) {
 	runLook(t, []lookCase{
 		{name: "1 ノードと影の色がどれも既定のテーマのものなら合格する"},
@@ -93,9 +114,16 @@ func TestCheckMermaidLook(t *testing.T) {
 		{
 			name: "3 classic の色で影が無ければ落ちる（テーマの指定が 4.167.0 までのもの）",
 			mutate: func([]diagramBlock) []diagramBlock {
-				return []diagramBlock{edged(lookBlock("flowchart TD", "", githubNode), "rgb(51, 51, 51)"), lookBlock("gantt", "")}
+				return []diagramBlock{
+					edged(lookBlock("flowchart TD", "", githubNode), "rgb(51, 51, 51)"),
+					actors(lookBlock("sequenceDiagram", ""), 0),
+					linkedTo(lookBlock("graph LR", ""), linkedNode{Color: "rgb(51, 51, 51)"}),
+				}
 			},
-			want: []string{"flowchart TD: ノードの色が rgb(236, 236, 255) rgb(147, 112, 219)", "影（filter）の付いた要素が 1 つも無い"},
+			want: []string{
+				"flowchart TD: ノードの色が rgb(236, 236, 255) rgb(147, 112, 219)", "影（filter）の付いた要素が 1 つも無い",
+				"sequenceDiagram: 登場人物の箱 4 個のうち 0 個にしか影がない", "graph LR: URL を付けたノードの影の有無が false",
+			},
 		},
 		{
 			name: "4 1 つの図のノードに、ほかの色が混ざれば落ちる",
@@ -117,11 +145,15 @@ func TestCheckMermaidLook(t *testing.T) {
 			name: "6 影がどの図にも無ければ落ちる（Mermaid の既定のテーマが変わった。BUG-021 と同じ形）",
 			mutate: func(b []diagramBlock) []diagramBlock {
 				for i := range b {
-					b[i].Shadows, b[i].Filtered = nil, 0
+					b[i].Shadows, b[i].Filtered, b[i].ActorShadows = nil, 0, 0
 				}
+				b[5].Linked[0].Shadow = false
 				return b
 			},
-			want: []string{"影（filter）の付いた要素が 1 つも無い"},
+			want: []string{
+				"影（filter）の付いた要素が 1 つも無い", "sequenceDiagram: 登場人物の箱 4 個のうち 0 個にしか影がない",
+				"graph LR: URL を付けたノードの影の有無が false",
+			},
 		},
 		{
 			name: "7 色を読めたノードが 1 つも無ければ落ちる（何も見ずに通らない）",
@@ -156,17 +188,76 @@ func TestCheckMermaidLook(t *testing.T) {
 			},
 			want: []string{"flowchart TD: 線のラベルの箱の枠が none"},
 		},
+		{
+			name: "20 影が drop-shadow() のまま 1 つでも残れば落ちる（L1 でだけ影が消える。BUG-118）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[2].Leftovers = 1
+				return b
+			},
+			want: []string{"classDiagram: 影が drop-shadow() のまま 1 個残っている"},
+		},
+		{
+			name: "21 影の <filter> が同じ図に無ければ落ちる（ほかの図のものを指している）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[0].Shadows, b[0].Lost = []string{defaultShade}, []string{`url("#m9-shadow-0")`}
+				return b
+			},
+			want: []string{`flowchart TD: 影の <filter> が同じ図の中に見つからない: [url("#m9-shadow-0")]`},
+		},
+		{
+			name: "24 登場人物の箱の影が 1 つでも消えていれば落ちる（GitHub view の処理が漏れた）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[1].ActorShadows = 3
+				return b
+			},
+			want: []string{"sequenceDiagram: 登場人物の箱 4 個のうち 3 個にしか影がない"},
+		},
+		{
+			name: "24 URL を付けたノードの影が無ければ落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Linked[0].Shadow = false
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの影の有無が false"},
+		},
+		{
+			name: "24 URL を付けたノードの文字がリンクの色なら落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Linked[0].Color = "rgb(9, 105, 218)"
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの文字が rgb(9, 105, 218)・下線 false"},
+		},
+		{
+			name: "24 URL を付けたノードの文字に下線があれば落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Linked[0].Underline = true
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの文字が rgb(31, 34, 64)・下線 true"},
+		},
+		{
+			name: "25 URL を付けたノードが 1 つも無ければ落ちる（何も見ずに通らない）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Linked = nil
+				return b
+			},
+			want: []string{"登場人物の箱が 4 個・URL を付けたノードが 0 個"},
+		},
 	}, lookOK, defaultLook)
 }
 
-// TestCheckMermaidLook_GitHubView は GitHub view の見た目の判定を検証する（UT-816 のケース 10〜14・18。FR-072,
+// TestCheckMermaidLook_GitHubView は GitHub view の見た目の判定を検証する（UT-816 のケース 10〜14・18・20・22・23・25。FR-072,
 // DSP-024）。**2 つの表示を別々に見る**——片方だけなら、片方の設定がもう片方に漏れる実装が通る。
 func TestCheckMermaidLook_GitHubView(t *testing.T) {
 	runLook(t, []lookCase{
 		{name: "10・18 ノードと影の色がどれも GitHub に合わせたもので、線のラベルの箱に枠が無ければ合格する"},
 		{
-			name:   "11 既定の表示のままなら落ちる（設定を切り替えても見た目が変わっていない。BUG-047）",
-			mutate: func([]diagramBlock) []diagramBlock { return lookOK()[:1] },
+			name: "11 既定の表示のままなら落ちる（設定を切り替えても見た目が変わっていない。BUG-047）",
+			mutate: func([]diagramBlock) []diagramBlock {
+				b := lookOK()
+				return []diagramBlock{b[0], actors(lookBlock("sequenceDiagram", ""), 0), linkedTo(lookBlock("graph RL", ""), githubLinked)}
+			},
 			want: []string{
 				"flowchart TD: ノードの色が rgb(240, 241, 254) rgb(106, 111, 220)",
 				"flowchart TD: 影の色が rgba(0, 0, 0, 0.06)",
@@ -184,6 +275,54 @@ func TestCheckMermaidLook_GitHubView(t *testing.T) {
 			want: []string{"影（filter）の付いた要素が 1 つも無い"},
 		},
 		{
+			name: "22 登場人物の箱に 1 つでも影があれば落ちる（BUG-117）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[1].ActorShadows = 1
+				return b
+			},
+			want: []string{"sequenceDiagram: 登場人物の箱 4 個のうち 1 個に影がある"},
+		},
+		{
+			name: "23 URL を付けたノードに影があれば落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[3].Linked[0].Shadow = true
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの影の有無が true"},
+		},
+		{
+			name: "23 URL を付けたノードの文字が、ほかのノードと同じ色なら落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[3].Linked[0].Color = "rgb(51, 51, 51)"
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの文字が rgb(51, 51, 51)・下線 true"},
+		},
+		{
+			name: "23 URL を付けたノードの文字に下線が無ければ落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[3].Linked[0].Underline = false
+				return b
+			},
+			want: []string{"graph LR: URL を付けたノードの文字が rgb(9, 105, 218)・下線 false"},
+		},
+		{
+			name: "20 影が drop-shadow() のまま残れば落ちる（既定の表示と同じ）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[0].Leftovers = 4
+				return b
+			},
+			want: []string{"flowchart TD: 影が drop-shadow() のまま 4 個残っている"},
+		},
+		{
+			name: "25 登場人物の箱が 1 つも無ければ落ちる（何も見ずに通らない）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[1].Actors = 0
+				return b
+			},
+			want: []string{"登場人物の箱が 0 個・URL を付けたノードが 1 個"},
+		},
+		{
 			name: "13 1 つの図に 2 つの表示の色が混ざれば落ちる",
 			mutate: func(b []diagramBlock) []diagramBlock {
 				b[0] = edged(lookBlock("flowchart TD", githubShade, githubNode, defaultNode), "none")
@@ -194,7 +333,9 @@ func TestCheckMermaidLook_GitHubView(t *testing.T) {
 		{
 			name: "13 色を読めたノードが無ければ落ちる",
 			mutate: func(b []diagramBlock) []diagramBlock {
-				b[0].Nodes = nil
+				for i := range b {
+					b[i].Nodes = nil
+				}
 				return b
 			},
 			want: []string{"ノードの色を読めた Mermaid の図が 1 つも無い"},

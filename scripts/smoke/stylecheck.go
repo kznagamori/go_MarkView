@@ -178,6 +178,9 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 			}
 		}
 	}
+	if mono && d.Group != groupNone {
+		j.group(stage, d, f)
+	}
 	if mono && d.Role == roleWaveReg {
 		j.registers(stage, d, f)
 	}
