@@ -71,9 +71,11 @@ func withSrc(e element, src string) element {
 }
 
 // TestClassify_Check は、受け入れてはいけない違いが「確かめるもの」になることを検証する
-// （UT-831 の classify のケース 1・2・4・6・7）。
+// （UT-831 の classify のケース 1・2・4・6・7・12・13）。
 func TestClassify_Check(t *testing.T) {
 	p := element{Tag: "p", Text: "本文"}
+	rule := element{Tag: "#footnote-rule", Text: "線の上"}
+	emoji := element{Tag: "#emoji", Text: "⚠️"}
 
 	tests := []struct {
 		name string
@@ -107,6 +109,14 @@ func TestClassify_Check(t *testing.T) {
 		{"ケース 7: MarkView の側にだけある段落", markViewOnly(p)},
 		{"ケース 7: GitHub の側にだけある読めない画像", gitHubOnly(deadImg)},
 		{"ケース 7: 同じ位置の、違う要素", between(tagDiffers, p, element{Tag: "div", Text: "本文"})},
+
+		// 4.187.0。受け入れる行を足さない（どちらも、MarkView が GitHub に合わせるもの。BUG-115・BUG-116）
+		{"ケース 12: 脚注の区切り線の上の間隔", between(sizeDiffers, rule, rule)},
+		{"ケース 12: 脚注の区切り線の色", styled(rule, "border-top-color", "rgb(209, 217, 224)", "rgb(31, 35, 40)")},
+		{"ケース 13: 大きく出す絵文字の大きさ", styled(emoji, "font-size", "20px", "16px")},
+		{"ケース 13: GitHub の側だけが大きく出す絵文字", gitHubOnly(emoji)},
+		{"ケース 13: MarkView の側だけが大きく出す絵文字", markViewOnly(emoji)},
+		{"ケース 13: 表のセルの中の、GitHub の側だけが大きく出す絵文字", gitHubOnly(element{Tag: "#emoji", Text: "⚠️", In: []string{"table"}})},
 	}
 
 	for _, tt := range tests {

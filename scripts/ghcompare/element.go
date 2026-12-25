@@ -18,6 +18,9 @@ import "slices"
 //     タグ（`<script>` から `</script>` まで。GitHub は、行の頭から書いたものを段落に包まずに文字として見せる。
 //     MD-003）は、前後の文字と分けて 1 件とする。出さない包み（figure など）の中の文字も、本文の直下にあるもの
 //     として出す——GitHub はその包みを落とす（BUG-079）。
+//   - **大きく出す絵文字の包み（MD-051）は、GitHub の g-emoji も MarkView の span も emojiTag として出す**（4.187.0。BUG-115）。
+//   - **脚注の区切り線は、線の上と下の間隔を ruleTag として 1 件ずつ出す**（間隔は大きさの height に入れる。線の太さと色は
+//     上の 1 件の style に）。線の作り方が GitHub と違い、線の要素どうしは対応しない（4.187.0。BUG-116）。
 //   - 図と数式は、中身の要素に "in" の diagram / math を付ける（pair が除く）。器の要素は出さない。
 type element struct {
 	Tag string `json:"tag"` // 要素名（小文字）。単語と裸の文字は wordTag / textTag
@@ -64,6 +67,9 @@ func (b box) holds(inner box) bool {
 const (
 	wordTag = "#word" // コードブロックと PlantUML の原文の中の単語
 	textTag = "#text" // 要素に包まれていない文字
+
+	emojiTag = "#emoji"         // 大きく出す絵文字の包み
+	ruleTag  = "#footnote-rule" // 脚注の区切り線の上（下）の間隔
 )
 
 // element.In の値。

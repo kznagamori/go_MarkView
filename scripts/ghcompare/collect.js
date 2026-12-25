@@ -95,7 +95,7 @@ const WORD_PROPS = ["color", "font-weight", "font-style"];
 const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary figure figcaption " +
   "a strong em b i u small samp var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
 // 比べないもの（図と数式の中身・アイコン・行の目印）。**MarkView の脚注の区切りの hr も**——GitHub は同じ線を脚注の器の
-// 上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べない
+// 上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べず、**線そのものは footnoteRule が集める**
 const SKIP = "svg, button, script, style, template, iframe, .mermaid-rendered, section.js-render-needs-enrichment, " +
   ".code-block[data-mermaid], math-renderer, .katex, .math-inline, .math-block, .line-mark" + (gh ? "" : ", .footnotes > hr");
 const INLINE_HTML = "del, s, strike, span";
@@ -184,6 +184,10 @@ function attrsOf(el) {
   return attrs;
 }
 
+// isEmoji は、大きく出す絵文字の包みか（MD-051。BUG-115）。GitHub は <g-emoji>、MarkView は <span class="emoji-lg">。要素の名前が
+// 違うので、同じ名前（element.go の emojiTag）で並べる。**黙って飛ばすと、行の中の大きさの違いが出ない**（4.186.0 まで）。
+const isEmoji = (el) => el.matches(gh ? "g-emoji" : ".emoji-lg");
+
 const out = [];
 const emit = (el, ins, part, extra) =>
   out.push(Object.assign({ tag: el.tagName.toLowerCase(), text: part ? "" : squash(ownText(el)), box: boxOf(el), style: part ? {} : styleOf(el, PROPS),
@@ -209,6 +213,25 @@ function alignedImage(el) {
   box.x = round(box.x - left);
   box.width = round(box.width + left + right);
   return { style, box };
+}
+
+// footnoteRule は、脚注の区切り線と、その上下の間隔を並べる（element.go の ruleTag。BUG-116）。上は直前のブロックの下端から、下は
+// 最初の脚注の上端までの距離で、大きさ（高さ）として比べる。**線の作り方が違っても、画面に見える線は同じ所に出るはずである。**
+function footnoteRule(el) {
+  if (!el.matches(gh ? "section.footnotes" : ".footnotes")) return;
+  let before = el.previousElementSibling;
+  while (before && hidden(before)) before = before.previousElementSibling;
+  const line = gh ? el : el.querySelector(":scope > hr");
+  const item = el.querySelector("li");
+  if (!before || !line || !item) return;
+
+  const cs = getComputedStyle(line);
+  const top = line.getBoundingClientRect().top;
+  const thick = gh ? parseFloat(cs.borderTopWidth) : line.getBoundingClientRect().height;
+  const style = { "border-top-width": `${thick}px`, "border-top-color": gh ? cs.borderTopColor : cs.backgroundColor };
+  const gap = (text, height, st) => out.push({ tag: "#footnote-rule", text, box: { x: 0, y: 0, width: 0, height: round(height) }, style: st, in: [], attrs: {}, part: "" });
+  gap("線の上", top - before.getBoundingClientRect().bottom, style);
+  gap("線の下", item.getBoundingClientRect().top - top - thick, {});
 }
 
 function code(boxEl, pre, ins) {
@@ -286,6 +309,11 @@ function visit(parent, ins, bare) {
       continue;
     }
     if (hidden(el)) continue;
+    if (isEmoji(el)) {
+      emit(el, ins, "", { tag: "#emoji", style: styleOf(el, [...PROPS, "min-width"]) });
+      continue;
+    }
+    footnoteRule(el);
 
     const pre = codeBox(el);
     if (pre) {

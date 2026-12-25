@@ -35,7 +35,7 @@ func els(list ...[2]string) []element {
 	return out
 }
 
-// TestPair は要素の対応付けを検証する（UT-831 の pair のケース 1・3・4）。
+// TestPair は要素の対応付けを検証する（UT-831 の pair のケース 1・3・4・6）。
 func TestPair(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -83,6 +83,13 @@ func TestPair(t *testing.T) {
 			github:   els([2]string{"h1", "題"}, [2]string{"p", "本文"}),
 			markview: els([2]string{"h1", "題"}, [2]string{"hr", ""}),
 			want:     []string{": h1 題 / h1 題", "only-github: p 本文 / -", "only-markview: - / hr "},
+		},
+		{
+			name:     "ケース 6: 大きく出す絵文字は、包む段落とは別の 1 件。片方だけが大きく出しても、段落は対応する",
+			github:   els([2]string{"p", "注意 ⚠️"}, [2]string{"#emoji", "⚠️"}, [2]string{"#footnote-rule", "線の上"}, [2]string{"#footnote-rule", "線の下"}),
+			markview: els([2]string{"p", "注意 ⚠️"}, [2]string{"#footnote-rule", "線の上"}, [2]string{"#footnote-rule", "線の下"}),
+			want: []string{": p 注意 ⚠️ / p 注意 ⚠️", "only-github: #emoji ⚠️ / -", ": #footnote-rule 線の上 / #footnote-rule 線の上",
+				": #footnote-rule 線の下 / #footnote-rule 線の下"},
 		},
 		{
 			name:     "ケース 1: 同じ並び",
