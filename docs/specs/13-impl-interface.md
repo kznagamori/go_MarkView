@@ -130,6 +130,9 @@ type InitialStateDTO struct {
     // 図の PNG 保存の大きさの上限（FR-123。4.116.0）。値の正は Go の pngsave（IMP-185）
     PNGMaxPixels int64 `json:"pngMaxPixels"` // 面積の上限（pngsave.MaxPixels）
     PNGMaxSide   int   `json:"pngMaxSide"`   // 一辺の上限（pngsave.MaxSide）
+
+    // Platform は runtime.GOOS（"windows" / "linux"。4.186.0）。#app の data-platform に入れる（IMP-211）
+    Platform string `json:"platform"`
 }
 
 type ConfigDTO struct {
@@ -362,6 +365,8 @@ type EditorResultDTO struct {
 | `SetTreeRoot(path string)` | 絶対パス | `TreeActionDTO` | FR-030, FR-036 |
 | `SetTreeRootUp()` | — | `TreeActionDTO` | FR-030, FR-036, FR-039 |
 | `CanSetTreeRootUp()` | — | `bool` | FR-036, FR-039, UI-032, UI-035 |
+| `OpenInNewWindow(path string)` | 絶対パス | `TreeActionDTO`（4.186.0。使うのは `error` だけ） | FR-054, FR-036, NFR-035 |
+| `OpenLinkInNewWindow(href string)` | リンクの生値 | `LinkResultDTO`（4.186.0。`kind` は `external` か `error`） | FR-054, FR-063, NFR-035 |
 | `OpenInFileManager(path string)` | 絶対パス | `TreeActionDTO` | FR-036, NFR-035 |
 | `OpenContainingFolder(path string)` | 絶対パス | `TreeActionDTO` | FR-036, NFR-035 |
 | `CopyTreePath(path string)` | 絶対パス | `TreeActionDTO`（絶対パスをコピーする。`Copy absolute path`） | FR-036, AR-062 |
@@ -386,6 +391,8 @@ type EditorResultDTO struct {
 | `DeleteComment(index int, rev uint64)` | 一覧の何番目か、一覧の版 | `CommentResultDTO`（4.169.0） | FR-161, FR-143 |
 | `MoveCommentsToEnd(lines []int, rev uint64)` | 一覧の順に、いま●が出ている行の番号、一覧の版 | `CommentResultDTO`（4.170.0） | FR-162, FR-143 |
 | `DeleteAllComments(rev uint64)` | 一覧の版 | `CommentResultDTO`（4.170.0） | FR-162, FR-143 |
+| `MarkComment(index int, color string, done bool, rev uint64)` | 一覧の何番目か、色（`""` / `"red"` / `"blue"` / `"green"`）、完了か、一覧の版 | `CommentResultDTO`（4.186.0） | FR-163, FR-143 |
+| `DeleteDoneComments(rev uint64)` | 一覧の版 | `CommentResultDTO`（4.186.0） | FR-163, FR-143 |
 | `SetEditBoxOpen(open bool)` | 編集欄が開いたら真、閉じたら偽 | — | FR-140 |
 | `ListEditors()` | — | `EditorListDTO` | FR-091 |
 | `ListEditorsForTree(path string)` | 絶対パス | `EditorListDTO` | FR-036, FR-091 |
@@ -460,6 +467,13 @@ flowchart TD
 - **OS への委譲の失敗は `kind: error`、`Error.Kind` は `open-failed` とする**（IMP-315）。`opener.ErrUnsupportedScheme`・`opener.ErrNotFound`・プロセスを起動できない（Linux で `xdg-open` が無いなど）のいずれも同じである。**文書を開く経路の分類（`not-found` / `render-error`）を使い回さない**——分類できないエラーを `render-error` に落とすと、フロントエンドは状態画面を出して本文が消える（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)。FR-050 と FR-110 はステータス領域への通知を求める）。v1.0.0 はこの形だった。エディタの失敗を `newEditorErrorDTO` で分けているのと同じ考え方である（IMP-315）。
 - **`opener` が受け付けないスキームは `kind: error` とする**（IMP-170, NFR-030）。FR-050 は「`mailto:` 等のその他スキームは OS の既定ハンドラに委譲する」と定めるが、委譲してよいのは `http` / `https` / `mailto` に限る。文書は任意の第三者から受け取りうるため、`javascript:` や `file:` を OS へ渡さないことを優先する。
 
+**新しいウィンドウで開くとき**（`OpenLinkInNewWindow`。FR-054。4.186.0）
+
+- 上の図の `C`〜`H` と同じ関数で解決し、**開けるファイル（`mdfile.IsOpenable`）のときだけ**起動する。`#` で始まるもの（同じ文書の見出し）は、表示中の文書のパスと、その見出しにする。Web のリンク・開けないファイル・ディレクトリは何もしない（`kind: external`。項目を出していないので、ふつうは届かない）。
+- 起動に渡すツリールートは、`session.DisplayPath`（IMP-191）で、リンク先がいまのツリールートの中ならそのツリールート、外ならリンク先の親ディレクトリとする。
+- 見つからなければ `link-not-found`、起動の失敗は `new-window-failed`。**`open` を呼ばない**——履歴・`target`・監視は動かない。
+- **リンクの種類（開けるファイルか）は、右クリックメニューを出す前にフロントエンドが知る必要がある。** 拡張子の判定を JS に書き写さず、`InitialStateDTO.Extensions`（IMP-303）の 3 種類の拡張子の一覧で見る（IMP-249）。在るかどうかは見ない——無ければ、選んだときに `link-not-found` を出す。
+
 ### IMP-313: ドロップの受け口 **MUST**
 
 Wails のファイルドロップは、バインドメソッドではなくコールバックで受け取る。
@@ -525,6 +539,7 @@ Go 側の番兵エラー（IMP-021）を `ErrorDTO.Kind` へ写像し、フロ�
 | クリップボード失敗 | `clipboard` | ステータス | `Failed to copy.` |
 | 監視対象が削除された | `removed` | ステータス | `File was deleted: <path>` |
 | エディタを起動できない | `editor-failed` | ステータス | `Failed to start the editor.` |
+| **新しいウィンドウを起動できない**（`os.Executable` か起動の失敗。FR-054。IMP-174。4.186.0） | `new-window-failed` | ステータス | `Failed to open a new window.` |
 | `opener.ErrSelf` | `editor-self` | ステータス | `MarkView cannot be used as an editor.` |
 | 不正な文字コードを置換（FR-021。`ErrorDTO` ではなく `DocumentDTO.Warnings` で届き、IMP-220 の手順 10 が出す） | `encoding` | ステータス（警告） | `Some characters were replaced.` |
 | 書き込む前にファイルが変更されていた（FR-143） | `edit-conflict` | ステータス | `The file changed on disk and was not saved.` |
@@ -737,6 +752,8 @@ type CommentDTO struct {
     Quote  string `json:"quote"`
     After  string `json:"after"`
     Text   string `json:"text"`   // コメントの文。改行は LF
+    Color  string `json:"color"`  // ""（黄）| "red" | "blue" | "green"（FR-163。4.186.0）
+    Done   bool   `json:"done"`   // 完了したか（同上）。AddComment / UpdateComment では見ない
 }
 
 // CommentRequestDTO は AddComment / UpdateComment の引数。
@@ -766,6 +783,8 @@ type CommentResultDTO struct {
 - **位置を渡すのは Go からフロントエンドへは「書いてある行番号」、フロントエンドから Go へは「いまの行番号」である。** いまの位置を求めるのはフロントエンド（IMP-281）で、Go 側はファイルに書かれているものをそのまま返す。
 - **コメントを番号と版で指す。** 中身で指すと、同じ文のコメントが 2 つあるときに決まらない。版が違えば `Stale` とし、フロントエンドは入力を残す（IMP-280）。**フロントエンドは、前の応答が届くまで次のコメントの操作を受け付けない**（IMP-280 の「1 つずつ」。4.171.0）——続けて送ると、2 つ目は必ず `Stale` になる。
 - **`List` は書き込みの後の一覧の全体**である（差分にしない。コメントは多くても数百個で、1 つあたり数百バイトのため）。
+- **色と完了だけを変えるときは `MarkComment` を使い、文や控えた文字を送り直さない**（4.186.0）。Go は注釈の印の所だけを書き換える（IMP-139）ので、手で書いたコメントのほかの所も、元の文字が見つからないコメントも、そのまま残る。
+- `Count` は、完了したものの削除でも、消した数を返す（4.186.0）。
 - パスを含めない。
 
 ## 13.5 呼び出しの流れ（例）

@@ -54,6 +54,9 @@ go_MarkView/
 │   ├── tree.go                 ファイルツリーの操作のバインドメソッド。検査は filetree、相対パスのコピーの相対化は session（IMP-196, IMP-135, IMP-191）
 │   ├── history.go              戻る・進むのバインドメソッドと history:changed の送出（IMP-191, IMP-310, IMP-323）
 │   ├── link.go                 リンク遷移の判定（IMP-312）
+│   ├── newwindow.go            新しいウィンドウで開くバインドメソッドと、渡すツリールート・段数（IMP-196, IMP-312, IMP-174。4.186.0）
+│   ├── cascade_windows.go      起動したウィンドウを中央からずらす（IMP-193。4.186.0）
+│   ├── cascade_other.go        その、何もしない実装（同上）
 │   ├── recover.go              バインドメソッドの入口で回復したパニックの扱い（IMP-022, IMP-310）
 │   ├── errors.go               エラーの分類（IMP-315）
 │   ├── dto.go                  フロントエンドとの境界の型（IMP-302, IMP-305, IMP-307, IMP-308）
@@ -101,6 +104,7 @@ go_MarkView/
 │   │   ├── editsource.go       編集欄の初期値を返すもの（EditSession の CellSource / CodeSource。IMP-109。4.178.0 で分けた）
 │   │   ├── commentformat.go    コメントの読み取りと書く形（MD-093, IMP-139。4.169.0）
 │   │   ├── comment.go          コメントを付ける・直す・消すときの Patch と、書く前の確かめ（IMP-139。4.169.0）
+│   │   ├── commentmark.go      コメントの色と完了の印の読み書きと、印だけを変える Change（FR-163, IMP-139。4.186.0）
 │   │   ├── commentmove.go      途中のコメントの取り除き方と、まとめ直し・すべて削除の Change（IMP-139。4.170.0）
 │   │   ├── commentshift.go     行数が変わる書き換えをしたときの、コメントの行番号のずらし（IMP-139。4.169.0）
 │   │   ├── commentsession.go   コメントの書き込みの判断（EditSession のメソッド。IMP-109, IMP-139。4.169.0）
@@ -141,6 +145,7 @@ go_MarkView/
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
 │   │   ├── frontmattergh.go    GitHub view のための Front Matter（別名の印・TOML の本文。IMP-125。4.160.0）
+│   │   ├── emojisize.go        大きく出す絵文字の包み（IMP-145。4.186.0）
 │   │   ├── commentblocks.go    文書の一番外側に単独で置かれた注釈の位置（CommentBlocks。IMP-139。4.169.0。末尾だけでなく全部を返すのは 4.170.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
@@ -169,6 +174,7 @@ go_MarkView/
 │   │   └── *_test.go
 │   ├── opener/                 IMP-170 系
 │   │   ├── opener.go           既定ブラウザ・既定アプリへの委譲（IMP-170）
+│   │   ├── newwindow.go        もう 1 つの MarkView を起動する（OpenNewWindow。FR-054, IMP-174。4.186.0）
 │   │   ├── opendir.go          ファイルマネージャでディレクトリを開く（OpenDir。IMP-173）
 │   │   ├── editor.go           選ばれたエディタの起動（IMP-171）
 │   │   ├── open_windows.go     rundll32.exe（IMP-031, IMP-170, IMP-173）
@@ -197,6 +203,7 @@ go_MarkView/
 │       ├── spelling_windows.go 1 要素ずつ FindFirstFile で名前を引く（IMP-031, IMP-191）
 │       ├── spelling_other.go   何もしない（IMP-031）
 │       ├── dialog.go           ファイルのダイアログの初めのディレクトリ（DialogDir。FR-010, FR-123, IMP-198。4.130.0。BUG-067）
+│       ├── cascade.go          新しいウィンドウをずらす段数の判断（ParseCascade・CascadeStep。UI-011, IMP-193。4.186.0）
 │       ├── window.go           起動したウィンドウを画面に収める大きさ（FitWindow。UI-011, IMP-193。4.116.0 で一覧に足した。BUG-035 の rc.3 の実装から実物にある）
 │       └── *_test.go
 ├── frontend/                   IMP-200 系（12-impl-frontend.md）
@@ -229,6 +236,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
+- **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）。**新しいパッケージは作らない。**
 - **4.169.0 で足すもの**（`v1.2.0-rc.7` の追加要望）: `document` の `comment*.go`（IMP-139）、`renderer` の `commentblocks.go`（IMP-139）、`desktop` の `comment.go` と `dto_comment.go`（IMP-199, IMP-324）、`frontend/js/` の図の見た目とコメントのモジュール（IMP-200）、`frontend/vendor/plantuml/themes.js`（IMP-236）。**新しいパッケージは作らない。**
 - **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。
 - **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。

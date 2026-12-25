@@ -517,6 +517,8 @@ const (
     OpDeleteComment      // DeleteComment（同上）
     OpMoveComments       // MoveCommentsToEnd（FR-162。4.170.0）
     OpDeleteAllComments  // DeleteAllComments（同上）
+    OpMarkComment        // MarkComment（FR-163。4.186.0）
+    OpDeleteDoneComments // DeleteDoneComments（同上）
 )
 
 // Op はフロントエンドから届いた 1 回の書き込みの指示。
@@ -531,7 +533,8 @@ type Op struct {
     Comment    Comment // OpAddComment / OpUpdateComment: 書く内容
     Index      int     // OpUpdateComment / OpDeleteComment: 一覧の何番目か（0 起点。ファイルに書かれた順）
     Lines      []int   // OpMoveComments: 一覧の順に、いま●が出ている行の番号（4.170.0）
-    CommentRev uint64  // コメントの 5 つ: この指示を作ったときに見ていた一覧の版
+    // OpMarkComment の色と完了は Comment.Color / Comment.Done で渡す（ほかの項目は見ない。4.186.0）
+    CommentRev uint64  // コメントの 7 つ（4.186.0。それまでは 5 つ）: この指示を作ったときに見ていた一覧の版
 }
 
 // EditSession は編集モードの状態（FR-140）。ゼロ値は「編集モードでない」。
@@ -619,10 +622,10 @@ func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.K
 
 | # | 確かめること | 当てはまらないとき |
 | --- | --- | --- |
-| 1 | `on` が真、`doc` が nil でない、`showing` が真。**コメントの 5 つは、`on` の代わりに `CanComment` が真で、`Op.CommentRev` が `crev` と一致すること。取り消しとやり直しは、`on` が偽でも `CanComment` が真なら通す**（4.169.0） | `ErrStale` |
+| 1 | `on` が真、`doc` が nil でない、`showing` が真。**コメントの 7 つ（4.186.0。それまでは 5 つ）は、`on` の代わりに `CanComment` が真で、`Op.CommentRev` が `crev` と一致すること。取り消しとやり直しは、`on` が偽でも `CanComment` が真なら通す**（4.169.0） | `ErrStale` |
 | 2 | `OpTask` / `OpCell` / `OpCode` / `OpFormat` なら、`ParseRef` で解け、**`Ref.Key` が `doc.RefKey` と一致し、`Ref.Kind` が `Op.Kind` に合う**（下の表。取り消し・やり直しは鍵を持たないため省く）。**`OpFormat` は、さらに `doc.Kind` が Markdown で、`doc.TextRefs` が真であること**（修飾の目印を付けた描画に対する指示であること。IMP-120） | `ErrStale`——指示を作った描画の後に、文書の切り替えか、自分の書き込み以外による再描画が起きている（FR-143）。**種類が食い違う指示（セルの目印でタスクを書き換える）も拒む** |
 | 4 | **`raw` の SHA-256 が `log.Known()` と一致する** | `ErrChanged`（書き込まない。FR-143） |
-| 5 | `OpTask` は `PlanTask`、`OpCell` は `PlanCell`、**`OpCode` は `PlanCode`（IMP-122）、`OpFormat` は `PlanFormat`（IMP-124）**、`OpUndo` は `log.Undo()`、`OpRedo` は `log.Redo()`。**コメントの 5 つは `PlanAddComment` / `PlanUpdateComment` / `PlanDeleteComment` と、`PlanMoveComments` / `PlanDeleteAllComments`（後の 2 つは 4.170.0。IMP-139）。`OpCode` は、**文書の種類が Markdown のときだけ**（図のファイルはコメントを読まない。4.171.0）、`PlanCode` の後に `ShiftComments`（IMP-139）を足す。`on` が偽の取り消しとやり直しは、取り出した `Entry` の `Comment` が真のときだけ使う**（偽なら `changed` を偽にする。4.169.0） | `ErrBadRef` / `ErrRefNotFound` は `ErrStale`。**`ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` / `ErrNoCommentPlace`（4.169.0）はそのまま返す**（IMP-195 と IMP-199 がそれぞれ `edit-failed` / `edit-rejected` / `code-locked` / `format-rejected` / `comment-rejected` で通知する）。**`ErrBadComment` は `ErrStale`**（4.169.0）。変わらない・履歴が空なら `changed` が偽 |
+| 5 | `OpTask` は `PlanTask`、`OpCell` は `PlanCell`、**`OpCode` は `PlanCode`（IMP-122）、`OpFormat` は `PlanFormat`（IMP-124）**、`OpUndo` は `log.Undo()`、`OpRedo` は `log.Redo()`。**コメントの 7 つは `PlanAddComment` / `PlanUpdateComment` / `PlanDeleteComment` と、`PlanMoveComments` / `PlanDeleteAllComments`（後の 2 つは 4.170.0。IMP-139）と、`PlanMarkComment`（4.186.0。完了したものの削除は `PlanDeleteAllComments` の `onlyDone`）。`OpCode` は、**文書の種類が Markdown のときだけ**（図のファイルはコメントを読まない。4.171.0）、`PlanCode` の後に `ShiftComments`（IMP-139）を足す。`on` が偽の取り消しとやり直しは、取り出した `Entry` の `Comment` が真のときだけ使う**（偽なら `changed` を偽にする。4.169.0） | `ErrBadRef` / `ErrRefNotFound` は `ErrStale`。**`ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` / `ErrNoCommentPlace`（4.169.0）はそのまま返す**（IMP-195 と IMP-199 がそれぞれ `edit-failed` / `edit-rejected` / `code-locked` / `format-rejected` / `comment-rejected` で通知する）。**`ErrBadComment` は `ErrStale`**（4.169.0）。変わらない・履歴が空なら `changed` が偽 |
 
 **指示と目印の種類の対応**（2 の「合う」。4.75.0）
 
@@ -634,14 +637,14 @@ func (s *EditSession) CodeSource(r *renderer.Renderer, raw []byte, kind mdfile.K
 | `OpFormat` | `RefText` / `RefCell`（表のセルも修飾できる。FR-146） |
 
 - 番号は IMP-195 の手順の番号と揃えている（3 のファイルの読み込みは IMP-195 が行う）。
-- **コメントの 5 つの `Entry` は、`Comment` を真にし、`Reflow` を `Change.Reflows`（IMP-139）で決める**（4.170.0）。取り消しとやり直しでは、記録したときの値をそのまま使う（打ち消しても、行番号が動くかどうかは変わらない）。
-- **`Commit` は、`OpTask` / `OpCell` / `OpCode` / `OpFormat` とコメントの 5 つ（4.169.0 / 4.170.0）なら `log.Record`、`OpUndo` なら `log.CommitUndo`、`OpRedo` なら `log.CommitRedo` を、`after` の SHA-256 で呼ぶ。** 書き込みに失敗したときは呼ばない（IMP-108 の「取り出す」と「確定する」を分ける）。
+- **コメントの 7 つの `Entry` は、`Comment` を真にし、`Reflow` を `Change.Reflows`（IMP-139）で決める**（4.170.0）。取り消しとやり直しでは、記録したときの値をそのまま使う（打ち消しても、行番号が動くかどうかは変わらない）。
+- **`Commit` は、`OpTask` / `OpCell` / `OpCode` / `OpFormat` とコメントの 7 つ（4.169.0 / 4.170.0）なら `log.Record`、`OpUndo` なら `log.CommitUndo`、`OpRedo` なら `log.CommitRedo` を、`after` の SHA-256 で呼ぶ。** 書き込みに失敗したときは呼ばない（IMP-108 の「取り出す」と「確定する」を分ける）。
 - **5 で `ErrNotEditable` / `ErrRejected` / `ErrLocked` / `ErrCannotFormat` を `ErrStale` にしない。** 確かめで拒んだのは、書き込む内容が構造を変える場合であり、古い指示ではない。黙って戻すと、**確定した入力が通知も無く消える**（FR-142, FR-145, FR-110）。
 - **`OpFormat` の見える文字の食い違い（IMP-124 の 2）は `ErrRefNotFound` で返り、`ErrStale` になる**（FR-146 の「古い指示として扱う」。通知しない）。
 - `CodeSource` は `CellSource` と同じ確かめ（`ErrChanged`）を行い、`document.CodeSource`（IMP-122）の結果を返す。`ErrBadRef` / `ErrRefNotFound` / `ErrNotEditable` は `ErrStale` とする。**`ErrLocked` はそのまま返す**（IMP-195 が `code-locked` の警告を出す。FR-145）。呼ぶ前に `Check`（`OpCode`）を通す。
 - `CellSource` は 4 と同じ確かめを行い（一致しなければ `ErrChanged`）、`document.CellSource` の結果を返す。`ErrBadRef` / `ErrRefNotFound` / `ErrNotEditable` は `ErrStale` とする（編集欄が開かないだけで済み、書き込みではないため通知しない）。呼ぶ前に `Check`（`OpCell`）を通す。
 - **`seq` は、`Stop` / `Loaded` / `Left` / `Removed` のたびと、`Start` が編集モードを始めたとき（偽を返した `Start` と、既に編集モードの間の `Start` を除く）に 1 増やす。** フロントエンドは、先に届いた新しい値を後から届いた古い値で上書きしない（IMP-260）。
-- **`crev` は、`Left` / `Removed` のたびと、`Loaded` のうち文書の切り替え（`same` が偽）か、読み直した内容が把握している内容と違うとき（`doc.Digest` が `log.Known()` と一致しない）と、コメントの一覧を変える `Commit`（コメントの 5 つ・行番号をずらした `OpCode`・それらの取り消しとやり直し）のたびに 1 増やす**（4.169.0。`Loaded` の条件は 4.171.0）。**自分の書き込みの直後の読み直し・編集モードを始めたときの描き直し・内容の同じ再読み込みでは増やさない**——一覧は変わっておらず（変わったときは `Commit` が増やしている）、増やすと、それより前に開いたコメントの入力欄の指示が、知らせも無くずっと `Stale` になる（FR-143 の「自分の書き込みの直後の再描画では、それより前の描画の指示を有効なまま保つ」。鍵（`RefKey`）を引き継ぐのと同じ）。**文書をまたいで戻さない**——古い文書の一覧で作った指示が、番号だけ合って別のコメントに当たらないようにする。`seq` は、コメントの操作では増やさない（編集モードの状態を変えない）。
+- **`crev` は、`Left` / `Removed` のたびと、`Loaded` のうち文書の切り替え（`same` が偽）か、読み直した内容が把握している内容と違うとき（`doc.Digest` が `log.Known()` と一致しない）と、コメントの一覧を変える `Commit`（コメントの 7 つ・行番号をずらした `OpCode`・それらの取り消しとやり直し）のたびに 1 増やす**（4.169.0。`Loaded` の条件は 4.171.0）。**自分の書き込みの直後の読み直し・編集モードを始めたときの描き直し・内容の同じ再読み込みでは増やさない**——一覧は変わっておらず（変わったときは `Commit` が増やしている）、増やすと、それより前に開いたコメントの入力欄の指示が、知らせも無くずっと `Stale` になる（FR-143 の「自分の書き込みの直後の再描画では、それより前の描画の指示を有効なまま保つ」。鍵（`RefKey`）を引き継ぐのと同じ）。**文書をまたいで戻さない**——古い文書の一覧で作った指示が、番号だけ合って別のコメントに当たらないようにする。`seq` は、コメントの操作では増やさない（編集モードの状態を変えない）。
 - **`Removed` は編集モードを終え、履歴を捨て、削除の印を立てる**（FR-140 の表の「削除された」）。
 - **`Discard` は `seq` を増やさない**（編集モードの状態を変えない）。**把握している内容を作り直さない**——作り直すと、読み直しに失敗して描画が古いまま（鍵も古いまま）なのに、次の書き込みが 4 を通ってしまう。次に読み込めたときに `Loaded` が作り直す。
 - **既に編集モードの間に `Start` を呼んでも、何も変えずに真を返す**（履歴を保つ。ボタンの二重押しで履歴が消えないようにする）。
@@ -817,7 +820,19 @@ type Comment struct {
     Quote  string     // AnchorText: 選んだ文字 / AnchorLine: 行の頭の文字
     After  string     // AnchorText: 見分けるための後の文字（無ければ空）
     Text   string     // コメントの文
+    Color  CommentColor // 色（FR-163。4.186.0）。ゼロ値は黄
+    Done   bool         // 完了したか（同上）
 }
+
+// CommentColor はコメントの色（FR-163, MD-093。4.186.0）。値はファイルに書く語と同じ。
+type CommentColor string
+
+const (
+    ColorYellow CommentColor = "" // 書かない。読むときは "yellow" も受け付ける
+    ColorRed    CommentColor = "red"
+    ColorBlue   CommentColor = "blue"
+    ColorGreen  CommentColor = "green"
+)
 
 const (
     MaxQuote   = 200 // 控える文字（FR-161）。符号位置の数
@@ -841,7 +856,12 @@ func PlanDeleteComment(r *renderer.Renderer, raw []byte, index int) (Change, err
 func PlanMoveComments(r *renderer.Renderer, raw []byte, lines []int) (ch Change, moved int, changed bool, err error)
 
 // PlanDeleteAllComments は、すべてのコメントを取り除く（FR-162。4.170.0）。n は消した数。
-func PlanDeleteAllComments(r *renderer.Renderer, raw []byte) (ch Change, n int, err error)
+// onlyDone が真なら、完了したものだけを取り除く（FR-163。4.186.0）。
+func PlanDeleteAllComments(r *renderer.Renderer, raw []byte, onlyDone bool) (ch Change, n int, err error)
+
+// PlanMarkComment は、index のコメントの色と完了の印だけを書き換える（FR-163。4.186.0）。
+// 印が今と同じなら changed は偽。
+func PlanMarkComment(r *renderer.Renderer, raw []byte, index int, color CommentColor, done bool) (ch Change, changed bool, err error)
 
 // Reflows は、ch を当てると本文の行番号が動くか（Entry.Reflow。IMP-108。4.170.0）。
 // 行数が変わる Patch の後ろに、本文（空白と、末尾に続けて並ぶ注釈のほかのもの）があれば真。
@@ -880,14 +900,16 @@ type CommentBlocks struct {
 
 **読み取り**
 
-- 注釈 1 つの中身（`<!--` と `-->` の間）を、先頭から `半角空白 1 つ・L・10 進の数・（半角空白 1 つ・引用）・:・半角空白 1 つ・文・半角空白 1 つ` の順に読む。**正規表現 1 本で済ませず、引用の中の `\` を 1 文字ずつ読む**——`"` と `[ ]` の区切りかどうかは `\` の有無で決まる。どれかが違えば「形が合わない」。
+- 注釈 1 つの中身（`<!--` と `-->` の間）を、先頭から `半角空白 1 つ・L・10 進の数・（半角空白 1 つ・[ 印 ]）・（半角空白 1 つ・引用）・:・半角空白 1 つ・文・半角空白 1 つ` の順に読む。**正規表現 1 本で済ませず、引用の中の `\` を 1 文字ずつ読む**——`"` と `[ ]` の区切りかどうかは `\` の有無で決まる。どれかが違えば「形が合わない」。
 - 行番号は 1 以上で `int` に収まるものだけを受け付ける。
+- **印（`[ ]`。MD-093。4.186.0）は、行番号と半角空白 1 つのすぐ後ろが `[` のときだけ読む。** 最初の `]` までを `,` で分け、それぞれの前後の空白（MD-093 の 5 つ）を除き、ASCII の大文字を小文字にしてから、`red` / `blue` / `green` / `yellow` / `done` のどれかと比べる。知らない語・空の語・色が 2 つ以上・`done` が 2 つ以上なら「形が合わない」。`commentmark.go` に置く（読み取りと書く形の両方。`commentformat.go` を 400 行の目安に収めるため）。
 - **引用の中の `\` は、`"`・`\`・`[`・`]` の前にあるときだけ印として読む**（ほかの文字の前のものは、書かれたままの文字。4.178.0）。文が空白だけのものも、形が合わないとする。
 - 引用の中に、エスケープしていない `[` と `]` が 1 組あれば `AnchorText` で前後を分け、無くて最後が `…` なら `AnchorLine`（`…` を除く）、どちらでもなければ `AnchorText`。**組が崩れているものは形が合わないとする。** 中身が空の引用も同じ。
 - `&gt;` / `&amp;` を解くのは、**自分が書いた形（`-->` と `--!>` の `>`、`&gt;` / `&amp;` の `&`）だけ**とする。順は `&gt;` → `>`（直前が `--` か `--!` のときだけ）、`&amp;gt;` → `&gt;`、`&amp;amp;` → `&amp;`。手で書いた `&lt;` などは文字のまま残す。
 
 **書く形**（`Encode`）
 
+- **印は、色が黄で未完了なら書かない。** ほかは ` [red]` / ` [done]` / ` [red, done]` の形で、行番号のすぐ後ろに書く（4.186.0）。
 - MD-093 の表のとおり。`AnchorText` で前後が空でも、`Quote` が `…` で終わるときは `"[…]"` の形にする。
 - **書いたものを読み直すと同じ `Comment` になる**（往復。単体テストで見る。実現性検討の試作で 8 通りの中身を確かめた）。
 - 文の前後の空白と空行を除き、文の中の改行を `newline` に置き換える。除いた後に空になれば `ErrBadComment`（フロントエンドは空では送らない）。
@@ -929,6 +951,16 @@ type CommentBlocks struct {
 6. 確かめ（上の 4）を行う。一覧は、数・順・文・控えた文字が書く前と同じで、行番号だけが 5 のとおりであること。**閉じていないコードブロックで終わる文書では、ここで `ErrNoCommentPlace` になる**（何も書かない）。
 
 **すべて削除**（`PlanDeleteAllComments`。FR-162。4.170.0）: すべてのコメントを「取り除き方」で取り除く。形の合わない注釈は残す。一覧が空なら `changed` が偽と同じに扱う（`n` が 0）。
+
+**色と完了だけを変える**（`PlanMarkComment`。FR-163。4.186.0）
+
+- `index` のコメントの注釈の中で、**行番号の数字の直後から、引用か `:` の手前まで**を、新しい印（上の「書く形」。印が無ければ空）に置き換える。**行番号・控えた文字・文のバイト列には触らない**——手で書いた余分な空白を直しに行かず、控えた文字の取り直しもしない（元の文字が見つからないものでも、そのまま印を変えられる）。
+- 行数は変わらないので、本文を描き直さない（`Reflows` は偽）。書く前の確かめ（上の 4）は同じに行う。
+- 色が知らない値なら `ErrBadComment`。
+
+**完了したものをすべて削除**（`PlanDeleteAllComments` の `onlyDone`。FR-163。4.186.0）: 完了したコメントだけに印を付けて「取り除き方」へ渡す。残るコメントの行番号は、「消す」と同じ決まりで直す。確かめの一覧は、残るコメントの数・順・中身が同じであること。
+
+**付ける・直すと、印**（4.186.0）: `PlanAddComment` は渡された色で書き、完了はいつも偽で書く（渡されたものは見ない）。`PlanUpdateComment` は渡された色で書き、**完了は今のコメントのものを保つ**（FR-163）。まとめ直しと行番号のずらしは、注釈の原文を移すか数字だけを書き換えるので、印は変わらない。
 
 **行番号のずらし**（`ShiftComments` と、途中のコメントを直す・消すとき。FR-145, FR-161）
 
@@ -1913,6 +1945,19 @@ MD-070 / MD-003 / MD-073 / FR-063 / FR-146 / NFR-011 を実装する（4.163.0�
 
 **しないこと**: `ftp://` はリンクにしない（GitHub と同じ）。`xmpp:` の付いたアドレスは、GitHub はリンクにするが、文字のままにする（開く種類に入れない。FR-050）。
 
+### IMP-145: 大きく出す絵文字の包み **MUST**
+
+MD-051 を実装する（4.186.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)）。配置は `internal/renderer/emojisize.go`。
+
+- **`Render` の最後（サニタイズと、その後の走査（IMP-116）がすべて済んだ HTML）に、1 度だけ当てる。** 文字のトークンの中で、MD-051 の 26 種の字のすぐ後ろに U+FE0F が続く所を、`<span class="emoji-lg">…</span>` で包む。包むのは字と U+FE0F の 2 つだけとし、ほかのトークンは元のバイト列のまま書き出す。生 HTML の中の文字（`<td>⚠️</td>` など）も、同じ 1 か所で済む。
+- **HTML に U+FE0F が無ければ何もしない**（NFR-011）。
+- **IMP-116 の走査には混ぜない。** そちらの走査をするかどうかは、画像の記法の URL に印を付けるかと一緒に、描く前に決める（`walksAround`。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)）。U+FE0F があるかは描いた後でないと分からない（ショートコードが絵文字に替わる）ため、条件に足すと、印の無い画像の URL を 2 度書き換えることになる。
+- `pre`・`code`・`kbd`・`samp`・数式の器（`math-inline` / `math-block`）の中は包まない。**Front Matter の表の中も包まない**（GitHub の実物で確かめていない。確かめたら決める）。
+- `class="emoji-lg"` はサニタイズの許可リストに足さない（書き手が同じクラスを書いて、文字を大きくできないようにする。NFR-030）。
+- 見えている文字は変わらないので、`VisibleTexts`（IMP-123）と `visible.js`（IMP-266）の数え方、修飾の書き換えの確かめ（IMP-124。ソースから作る並びを比べる）は変えない。
+- 見出しのアウトライン（`Heading.Text`）・スラッグ（IMP-117）は、包む前の文字から作るので変わらない。
+- 両方の表示（既定と `GitHub view`）で同じ HTML を使う。
+
 ## 11.4 filetree パッケージ（IMP-130 系）
 
 ### IMP-130: 型定義 **MUST**
@@ -2350,7 +2395,9 @@ const (
 
 **倍率の範囲（50〜300、10 刻み）は `config` に置かない。** 倍率は保存されず（UI-111）、`Normalize` の対象にならない。範囲と刻みは操作の上限・下限としてフロントエンドだけが持つ（IMP-242, FR-081）。
 
-`Normalize` は、範囲外・ゼロ値・負値をすべて `Default()` の対応する値へ置き換える。**最小値・最大値へ切り詰めない。** 範囲外の値が保存されているのはファイルが壊れた場合であり、その値を元に復元するより既定値から始めるほうが確実である。
+**`WindowWidth` / `WindowHeight` だけは、1 以上で最小より小さい値を、最小の値に合わせる**（4.186.0。UI-113。[BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)。GTK が影とタイトルバーまで最小の大きさに数えるため、Linux で最小まで縮めて閉じると 588 × 391 が保存される。壊れた値ではない）。幅と高さを別々に見る。0 以下は既定値にする。
+
+ほかの項目では、`Normalize` は、範囲外・ゼロ値・負値をすべて `Default()` の対応する値へ置き換える。**最小値・最大値へ切り詰めない。** 範囲外の値が保存されているのはファイルが壊れた場合であり、その値を元に復元するより既定値から始めるほうが確実である。
 
 `Editor` は、**絶対パスでなければ空にする**（UI-116, NFR-035）。相対パスやコマンド名を残すと、`$PATH` や作業ディレクトリの内容によって起動されるプログラムが変わる。存在するかどうかはここでは見ない。設定を当てるために読むのは起動時の 1 回だけであり（UI-115）、その後にアンインストールされうるためである。**存在の確認は起動の直前に行う**（IMP-171）。
 
@@ -2451,7 +2498,7 @@ func OpenURL(rawurl string) error
 func OpenFile(path string) error
 ```
 
-**外部プログラムを起動する経路は、この 4 つに限る**（NFR-035。4.73.0 で 3 つから 4 つになった）。**OS の設定の問い合わせ（Linux の `gsettings`。IMP-175）はこの数に入れない**——コマンドも引数も固定であり、NFR-035 が例外として認めている（4.81.0）。
+**外部プログラムを起動する経路は、この 5 つに限る**（NFR-035。4.73.0 で 4 つ、4.186.0 で 5 つになった）。**OS の設定の問い合わせ（Linux の `gsettings`。IMP-175）はこの数に入れない**——コマンドも引数も固定であり、NFR-035 が例外として認めている（4.81.0）。
 
 | 経路 | 関数 | 契機 |
 | --- | --- | --- |
@@ -2459,6 +2506,7 @@ func OpenFile(path string) error
 | 既定のアプリケーション | `OpenFile` | 本文中の、**開けないファイル**へのリンク（FR-050。`.iuml` を含む）。**画像へのリンクは 4.73.0 から MarkView で開き、ここを通らない**（FR-053）。**ディレクトリへのリンクを含む**（既定のファイルマネージャが開く。v1.0.0 からの振る舞いを 4.132.0 で書いた） |
 | 既定のファイルマネージャ | `OpenDir`（IMP-173） | ファイルツリーの右クリックメニュー（FR-036）。**ディレクトリだけ** |
 | 利用者が選んだエディタ | `OpenWith`（IMP-171） | エディタで開く（FR-090, FR-036） |
+| MarkView 自身 | `OpenNewWindow`（IMP-174。4.186.0） | 新しいウィンドウで開く（FR-054） |
 
 | OS | 実装 |
 | --- | --- |
@@ -2583,6 +2631,36 @@ func OpenDir(dir string) error
 - **Linux では `xdg-open` が `inode/directory` の既定のアプリケーションを起動する。** エディタが既定になっている環境ではエディタが開く——利用者の環境の設定であり、MarkView 側では扱わない。`xdg-open` が無い・起動できないときは、呼び出し側が `open-failed` でステータスに出す（FR-110）。
 - 起動後は待たない。別のゴルーチンで `Wait` を呼んでゾンビを回収する（IMP-170 と同じ）。
 - 引数は `exec.Command` の可変長引数として渡し、シェルを経由しない（IMP-170 と同じ）。
+
+### IMP-174: 新しいウィンドウの起動 **MUST**
+
+FR-054 と [NFR-035](07-nonfunctional.md) の 5 つ目を実装する（4.186.0）。配置は `internal/opener/newwindow.go`。
+
+```go
+// NewWindow は、いま動いている MarkView をもう 1 つ起動するときに渡すもの（FR-054）。
+type NewWindow struct {
+    Path     string // 開くファイルの絶対パス。呼び出し側が確かめたもの
+    TreeRoot string // ツリールートの絶対パス。空なら渡さない
+    Anchor   string // 見出し（# を除く）。空なら渡さない
+    Cascade  int    // 中央からずらす段数（UI-011）。0 なら渡さない
+}
+
+// OpenNewWindow は、いま動いている MarkView の実行ファイルを、もう 1 つ起動する。
+func OpenNewWindow(w NewWindow) error
+```
+
+| # | 検査・処理 | 返すエラー |
+| --- | --- | --- |
+| 1 | `Path` が絶対パスで、`os.Stat` で在ると確かめられる（検査と起動の間に消えることがある） | `ErrNotFound` |
+| 2 | 起動するものは `os.Executable()` の値とする。**引数・設定・環境変数から受け取らない** | そのエラー |
+| 3 | 引数を `--tree-root=…`・`--anchor=…`・`--cascade=…`・パスの順に組み立て、IMP-170 の `start` で起動する | 起動時のエラー |
+
+- **`NewWindow` に、ほかの引数を足す項目を作らない**（NFR-035）。
+- パスは絶対パスなので `-` で始まらず、オプションと取り違えられない。オプションの値は `=` でつないだ 1 つの引数にするので、空白や `-` を含んでもよい。
+- `os.Executable()` のシンボリックリンクは解決しない（起動したときの名前のまま起動する）。
+- 起動後は待たない。別のゴルーチンで `Wait` を呼ぶ（IMP-170 と同じ）。**Windows では、元のウィンドウを閉じても新しいウィンドウは残る**（試作で確かめた）。
+- **エディタとして MarkView を起動しない検査（IMP-171 の `ErrSelf`）は、この関数には掛けない。** 2 つを 1 つの関数にまとめない——まとめると、エディタの経路の守りを外す引数ができる。
+- テストは `runCommand`（IMP-170）を差し替えて、組み立てた引数までを見る（UT-035）。
 
 ## 11.9 ostheme パッケージ（IMP-175 系）
 
@@ -3152,7 +3230,17 @@ type Startup struct {
 
 // ResolveStartup は起動時の表示対象とツリールートを決定する。
 // cwd と exeDir を引数で受け取ることで、テストから差し替えられる（UT-803）。
-func ResolveStartup(args []string, cwd, exeDir string) (Startup, error)
+// treeRoot は --tree-root の値（4.186.0。無ければ空）。
+func ResolveStartup(args []string, treeRoot, cwd, exeDir string) (Startup, error)
+
+// ParseCascade は --cascade の値を 0〜MaxCascade に丸める（FR-012。4.186.0）。数として読めなければ 0。
+func ParseCascade(value string) int
+
+const MaxCascade = 20
+
+// CascadeStep は、steps 段ずらしてもウィンドウが作業領域に収まるなら steps を、はみ出すなら 0 を返す（UI-011。4.186.0）。
+// step は 1 段の大きさ、marginX / marginY は中央に置いたときの作業領域の左上からの余白（単位はどれも同じ）。
+func CascadeStep(steps, step, marginX, marginY int) int
 ```
 
 `os.Getwd()` と `os.Executable()` の呼び出しは `main.go` 側で行い、結果を引数として渡す。**実行環境に依存する値を関数内で直接取得しない**（UT-035）。
@@ -3197,6 +3285,18 @@ func ResolveStartup(args []string, cwd, exeDir string) (Startup, error)
 // 4.120.0。利用者の判断）。配置は internal/session。
 func FindReadme(dir string) (string, bool)
 ```
+
+**`--tree-root`・`--anchor`・`--cascade`**（FR-012, FR-054。4.186.0）
+
+- 引数の解析（`parseArgs`）は `main.go` に置き、`--名前=値` の形だけを受け付ける。`=` の無い `--tree-root` は、知らないオプションと同じ（終了コード 2）。同じものを 2 度書いたら、後ろを使う。
+- `--tree-root` は、`os.Stat` でディレクトリと確かめられたときだけ `Startup.TreeRoot` にする（実物の綴りに直す）。そうでなければ、無かったものとして上の 2〜4 の決まりに従う。表示対象の決め方（上の 2・3）は変えない。
+- `--anchor` は `desktop` の起動の要求（`openRequest`）の `anchor` に入れ、リンクのアンカー（IMP-312）と同じ道を通す。先頭の `#` は、あれば 1 つだけ除く。表示対象がディレクトリや README のときも効く。
+- `--cascade` は、`onStartup` の `WindowCenter` の直後に使う。**Windows だけで行う**（`desktop/cascade_windows.go`。ほかの OS は何もしない `cascade_other.go`）:
+  1. `runtime.WindowGetPosition` で中央の位置を控え、`runtime.WindowSetPosition(0, 0)` の後にもう一度読む。Wails v2.15.0 の Windows の実装は、**読む値は画面の座標、書く値は作業領域の左上からの座標**なので、2 つの差が、中央に置いたときの余白になる
+  2. 1 段の大きさは、32 に画面の拡大率（`ScreenGetAll` の `PhysicalSize` と `Size` の幅の比。取れなければ 1）を掛けた画素数とする
+  3. `CascadeStep` の返した段数だけ、余白に足した位置へ `WindowSetPosition` で置く
+- 使った段数を `App.cascade` に控える（中央へ戻したら 0）。**新しいウィンドウを開くたびに 1 ずつ増やした値を渡す**（`App.nextCascade`。同じウィンドウから続けて開いても重ならない）。20 を超えたら 1 に戻す。
+- 段数が 0 のとき（ふつうの起動）は、位置を読み直さず、`WindowCenter` のままとする。
 
 **設定は `main.go` が Wails の起動前に読む**（`config.Load`）。ウィンドウの初期サイズ（UI-110）が `wails.Run` のオプションとして必要であり、`App` の生成より先に確定していなければならないためである。**`WindowStartState` は指定しない。** 最大化状態は復元しないため、常に既定の `options.Normal` で開く（UI-111, UI-115）。`Load` はエラーを返さない。設定がない・壊れている場合も既定値で起動する（UI-113, IMP-151）。
 
@@ -3389,6 +3489,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 | `OpenFromTree(path)` | `WantOpenable` | `open(openFromTree)`（IMP-192） | `OpenResultDTO` |
 | `ReadDir(path)` | `WantDir`。ツリールートそのものも可。**`path` が空文字ならツリールートを読む**（検査の前に `App.treeRoot` に置き換える。ツリールートが未確定なら空の一覧。IMP-310） | `filetree.ReadDir(path, show, sort)` | `([]TreeNodeDTO, error)` |
 | `ListEditorsForTree(path)` | `WantText` | `editorTarget` に控え、`ListEditors` と同じ一覧を返す | `EditorListDTO` |
+| `OpenInNewWindow(path)`（4.186.0） | `WantOpenable` | いまのツリールートを添えて `opener.OpenNewWindow`（IMP-174, FR-054） | `TreeActionDTO` |
 | `OpenInFileManager(path)` | `WantDir`。ツリールートそのものも可 | `opener.OpenDir(path)`（IMP-173） | `TreeActionDTO` |
 | `OpenContainingFolder(path)` | `WantOpenable` | `opener.OpenDir(filepath.Dir(path))` | `TreeActionDTO` |
 | `SetTreeRoot(path)` | `WantDir`（ツリールートそのものは受け付けない） | ツリールートを変える（下記） | `TreeActionDTO` |
@@ -3402,6 +3503,7 @@ FR-030 / FR-032 / FR-033 / FR-036 / FR-037 / NFR-035 / AR-062 を実装する（
 - **`OpenFromTree` も検査を通す**（4.75.0）。v1.1.0 は検査せず、`document.Load` が Markdown 以外を拒むことで足りていた。開けるファイルが 3 種類になり、**ツリーに出していない種類（フィルターで隠した画像など）をツリーの経路で開かない**ためである（FR-033）。
 - **`ReadDir` も検査を通す。** 展開は読むだけで何も起動しないが、ツリーに出していないディレクトリ（`.git` など）の中身をフロントエンドへ返さない（FR-036。利用者の判断。実現性検討の表の 69）。
 - **`OpenContainingFolder` は、ファイルの親ディレクトリを開く。** 親はツリールートそのものでもよい（FR-036）。ファイルを選んだ状態にはしない（IMP-173）。
+- **`OpenInNewWindow` は、文書・履歴・`target`・編集モードに触らない**（4.186.0。FR-054）。編集欄が開いていても拒まない。起動の失敗は `new-window-failed`（IMP-315）、`ErrMissing` は `not-found`。
 - **ファイルマネージャの起動の失敗**（`opener.ErrNotFound` / `opener.ErrNotDir` / 起動できない）は `open-failed`（IMP-315）としてステータスに出す。
 - **`CopyTreePath` / `CopyTreeRelativePath` の失敗は `clipboard`**（IMP-315）。成功は知らせない（UI-060。情報を出すのは、エディタの起動と、図の PNG の保存とその準備の途中と、コメントのまとめ直し・すべて削除（4.170.0）だけである）。パスの文字列はフロントエンドも持っているが、**ツリーからパスを受け取る操作はすべて同じ検査を通す**（FR-036。ファイルが消えていれば `not-found` を出す）。
 - **`CopyTreeRelativePath` は、ツリールートを `mu` の内側で 1 回だけ読み、検査と相対化の両方にその値を使う**（4.101.0）。別々に読むと、間にツリールートが変わったとき、検査を通したのと違うルートから相対化する。**相対化はフロントエンドで行わない**（IMP-300 の 2）。`DisplayPath` が `outside` を返したら（検査を通ったパスでは起きない）何もしない——絶対パスをコピーしない。
@@ -3488,6 +3590,8 @@ FR-161 / FR-162 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0。FR-162 
 | `DeleteComment(index, rev)` | `OpDeleteComment` |
 | `MoveCommentsToEnd(lines, rev)`（4.170.0） | `OpMoveComments` |
 | `DeleteAllComments(rev)`（4.170.0） | `OpDeleteAllComments` |
+| `MarkComment(index, color, done, rev)`（4.186.0） | `OpMarkComment` |
+| `DeleteDoneComments(rev)`（4.186.0） | `OpDeleteDoneComments` |
 
 処理は IMP-195 の書き込みの表と同じ順に行い、**次だけが違う。** 全体を `ioMu` で包むことも同じである。
 
@@ -3541,6 +3645,7 @@ FR-161 / FR-162 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0。FR-162 
 | IMP-128 | 画像ファイルの変換 | MUST |
 | IMP-129 | 行番号の目印 | MUST |
 | IMP-138 | 裸の URL の自動リンク | MUST |
+| IMP-145 | 大きく出す絵文字の包み | MUST |
 | IMP-130 | filetree 型定義 | MUST |
 | IMP-131 | 読み込み | MUST |
 | IMP-132 | フィルタ規則 | MUST |
@@ -3563,6 +3668,7 @@ FR-161 / FR-162 / FR-143 / NFR-030 / NFR-031 を実装する（4.169.0。FR-162 
 | IMP-171 | エディタの起動 | MUST |
 | IMP-172 | プリセットの検出 | MUST |
 | IMP-173 | ディレクトリをファイルマネージャで開く | MUST |
+| IMP-174 | 新しいウィンドウの起動 | MUST |
 | IMP-175 | OS のテーマ設定の取得 | MUST |
 | IMP-180 | バージョン情報 | MUST |
 | IMP-181 | 同梱資産の情報 | MUST |
