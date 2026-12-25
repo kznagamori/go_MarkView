@@ -35,6 +35,10 @@ func checkStartup(result *report, exe, data string, alive time.Duration) {
 		{7, "diagrams/multi.puml を指定して起動", []string{filepath.Join("diagrams", "multi.puml")}},
 		{8, "images/alpha.png を指定して起動", []string{filepath.Join("images", "alpha.png")}},
 		{9, "diagrams/bus.wavedrom を指定して起動", []string{filepath.Join("diagrams", "bus.wavedrom")}},
+		// ケース 10: 新しいウィンドウで開くときに MarkView 自身が付ける 3 つのオプション（FR-012, FR-054。4.187.0）。
+		{10, "3 つのオプションを付けて起動", []string{
+			"--tree-root=docs", "--anchor=設計の方針", "--cascade=1", filepath.Join("docs", "design.md"),
+		}},
 	}
 
 	// ケース 6 は起動の前後を比べる必要があるため、先に現状を控える。
@@ -93,9 +97,13 @@ func checkStartup(result *report, exe, data string, alive time.Duration) {
 }
 
 // missingArg は、検証用データのディレクトリ（起動するときのカレントディレクトリ）から見て無い引数を返す。すべて
-// あれば空文字。
+// あれば空文字。オプション（`-` で始まるもの）は見ない。
 func missingArg(data string, args []string) string {
 	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+
 		if _, err := os.Stat(filepath.Join(data, arg)); err != nil {
 			return arg
 		}

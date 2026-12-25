@@ -139,6 +139,7 @@ func skipRunChecks(result *report, why string) {
 		{"E2E-103", 2, "--help の内容"},
 		{"E2E-103", 3, "--help が英語"},
 		{"E2E-103", 4, "-h が同じ出力"},
+		{"E2E-103", 5, "--help に新しいウィンドウのオプション"},
 		{"E2E-104", 1, "引数なしで起動"},
 		{"E2E-104", 2, "終了させたときの状態"},
 		{"E2E-104", 3, "README.md を指定して起動"},
@@ -147,11 +148,15 @@ func skipRunChecks(result *report, why string) {
 		{"E2E-104", 6, "WebView のデータが %APPDATA% に無い"},
 		{"E2E-104", 7, "diagrams/multi.puml を指定して起動"},
 		{"E2E-104", 8, "images/alpha.png を指定して起動"},
+		{"E2E-104", 9, "diagrams/bus.wavedrom を指定して起動"},
+		{"E2E-104", 10, "3 つのオプションを付けて起動"},
 		{"E2E-105", 1, "存在しないパス"},
 		{"E2E-105", 2, "デバイスファイル"},
 		{"E2E-105", 3, "権限のないファイル"},
 		{"E2E-105", 4, "引数を 2 つ指定"},
 		{"E2E-105", 5, "未知のオプション"},
+		{"E2E-105", 6, "使えない値のオプション"},
+		{"E2E-105", 7, "= の無い --tree-root"},
 	}
 
 	for _, row := range rows {
@@ -201,6 +206,18 @@ func checkHelpOutput(result *report, exe string, timeout time.Duration) {
 	short := run(exe, "", timeout, "-h")
 	result.verify("E2E-103", 4, "-h が同じ出力", short.stdout == long.stdout && short.code == long.code,
 		short.describe())
+
+	// ケース 5: 新しいウィンドウで開くときに MarkView が付けるオプションも載せる（FR-012, FR-054。4.187.0）。
+	var absent []string
+
+	for _, option := range []string{"--tree-root=", "--anchor=", "--cascade="} {
+		if !strings.Contains(long.stdout, option) {
+			absent = append(absent, option)
+		}
+	}
+
+	result.verify("E2E-103", 5, "--help に新しいウィンドウのオプション", len(absent) == 0,
+		emptyOr(absent, "3 つとも載っている", "載っていない: "))
 }
 
 // checkBadArguments は不正な引数での起動を確かめる（E2E-105）。
@@ -236,14 +253,24 @@ func checkBadArguments(result *report, exe, data string, alive, timeout time.Dur
 
 	survives(4, "引数を 2 つ指定", "README.md", "docs")
 
-	// ケース 5: 未知のオプション（FR-012）。
-	got := run(exe, data, timeout, "--nosuch")
+	// ケース 5・7: 未知のオプションと、`=` の無い `--tree-root`（FR-012, IMP-193）。
+	refuses := func(number int, name string, args ...string) {
+		got := run(exe, data, timeout, args...)
 
-	ok := got.code == 2 && !got.timedOut &&
-		strings.Contains(got.stderr, "Usage:") && got.stdout == ""
-	result.verify("E2E-105", 5, "未知のオプション", ok,
-		fmt.Sprintf("%s / stderr=%q / stdout %d 文字",
-			got.describe(), firstLine(got.stderr), len(got.stdout)))
+		ok := got.code == 2 && !got.timedOut &&
+			strings.Contains(got.stderr, "Usage:") && got.stdout == ""
+		result.verify("E2E-105", number, name, ok,
+			fmt.Sprintf("%s / stderr=%q / stdout %d 文字",
+				got.describe(), firstLine(got.stderr), len(got.stdout)))
+	}
+
+	refuses(5, "未知のオプション", "--nosuch")
+
+	// ケース 6: 値が使えなくても、起動は止めない（FR-012。4.187.0）。
+	survives(6, "使えない値のオプション",
+		"--tree-root=nosuchdir", "--anchor=nosuch", "--cascade=many", "README.md")
+
+	refuses(7, "= の無い --tree-root", "--tree-root", "docs")
 }
 
 // unreadableFile は読み取り権限のないファイルを作る（E2E-105 ケース 3）。
