@@ -1172,7 +1172,7 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
 
 **影とラベルの直し**（4.186.0。`lazy.js` の `mountDiagram` の後に行う。中身は `diagramfix.js` に置き、描画スモークが直接読めるように、DOM だけを扱って `state` を読まない）
 
-- **影を `<filter>` に替える**（MD-080。[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)）: 図の `<style>` の規則と要素の `style` にある `filter: drop-shadow(…)` を読み、同じ値の `<filter><feDropShadow …/></filter>` を、その図の `<defs>` に足して、`filter: url(#<図の id>-shadow-<n>)` に替える。**id は図の `id` を頭に付けて、図ごとに分ける**（AR-053。文書の id とも、ほかの図とも重ならない）。同じ値の影は 1 つの `<filter>` を使う。影の無い見た目（`Classic`・`Mono`）では何もしない。**範囲（`x` `y` `width` `height`）は、影が切れない大きさを取る**（値は実装で、W1 と L1 で切れないことを見て決める）。
+- **影を `<filter>` に替える**（MD-080。[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)）: **要素の属性 `filter="drop-shadow(…)"`** を読み（Mermaid 13 は影を図の `<style>` の規則ではなく、影の付く要素の 1 つ 1 つの属性に書く。4.187.0 で実物に合わせて書き直した）、同じ値の `<filter><feDropShadow …/></filter>` を、その図の `<defs>` に足して、属性を `filter="url(#<図の id>-shadow-<n>)"` に替える。**ほかの図の `<filter>` を指さない**（その図が消えると影も消える。UT-816 のケース 21）。**id は図の `id` を頭に付けて、図ごとに分ける**（AR-053。文書の id とも、ほかの図とも重ならない）。同じ値の影は 1 つの `<filter>` を使う。影の無い見た目（`Classic`・`Mono`）では何もしない。**範囲（`x` `y` `width` `height`）は、影が切れない大きさを取る**（値は実装で、W1 と L1 で切れないことを見て決める）。
 - 本文・拡大画面・PNG 保存（IMP-255）の 3 つとも、この直しの後の SVG を使う。**見た目の値は変えない**（描画スモークの、影の色の検査（UT-816）は、`<filter>` の値を読むように改める）。
 - **`GitHub view` と、見た目の `GitHub` だけ**（MD-080。[BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)）: シーケンス図の登場人物の箱（`rect.actor` ほか）と、`click` で URL を付けたノード（`a` の中のノード）から影を外し、URL を付けたノードの文字をリンクの色と下線にする。色は GitHub の図のページの値（DSP-024）を使う。`githubLabels`（`ghlabels.js`）と同じ所で呼ぶ。
 
@@ -1333,7 +1333,7 @@ export const CHART_TYPES                                   // 色分けの並び
 | `style` | 渡す設定（共通の 4 つ（IMP-231）に足すもの） |
 | --- | --- |
 | `default`、色なし | `theme: dark ? 'dark' : 'default'` だけ（4.168.0 のまま） |
-| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）・**`compositeBackground` / `compositeTitleBackground`（状態遷移図の複合状態の地と題の地。`clusterBkg` と同じ値）・`labelBoxBorderColor`（シーケンス図の `loop` の見出しの枠。箱の枠）**（4.173.0。渡さないと、既定の色が 1 つだけ残る。仮の実装で UT-835 を動かして分かった）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
+| `default`、色あり | 上に `themeVariables` を足す。**DSP-275 の 5 つの色から作る**: `mainBkg`（箱の地）・`nodeBorder`（箱の枠）・`lineColor`（線）・`textColor`（箱の外の文字）・`nodeTextColor` / `primaryTextColor` / `classText`（箱の中の文字）・**`clusterBkg`（サブグラフの地。透明。`Midnight` の Light だけ `#e0f2fe`）・`clusterBorder`（サブグラフの枠。線の色）**（4.171.0 で書き足した。DSP-275）・**`compositeBackground` / `compositeTitleBackground` / `altBackground`（状態遷移図の複合状態の地・題の地・複合状態の中の複合状態の地。`clusterBkg` と同じ値。最後の 1 つは 4.187.0。[BUG-131](../bugs/2026-12-26-bug-131-nested-state-tint.md)）・`labelBoxBorderColor`（シーケンス図の `loop` の見出しの枠。箱の枠）**（4.173.0。渡さないと、既定の色が 1 つだけ残る。仮の実装で UT-835 を動かして分かった）と、**色分けの並び `borderColorArray` / `bkgColorArray`（12 個ずつ）**。**何を渡すかは図の種類で分ける**（下の表。4.172.0） |
 | `mono` | `theme: dark ? 'redux-dark' : 'redux'` と `fontFamily`（`Default` のテーマと同じ書体の並び）。**グラフには、Light でも Dark でも、DSP-275 の灰色の並びを渡す。** グラフごとに色の出どころが違うため、同じ並びを `pie1`〜・`cScale0`〜・`bkgColorArray`・`fillType0`〜・`xyChart.plotColorPalette`・`quadrant1Fill`〜・`venn1`〜と、ガント・イベントモデリング・クネビン・ウォードリーの専用の名前で渡す（その図に無い名前は使われない。4.177.0）。**箱の図には、下の表の「決まった色を持つ部品」の変数を、白黒の値で渡す**（渡さないと、`Note` が黄色、C4 の図が青のまま残る）。JSON の図の値の色（`jsonKeyColor` ほか）も文字の色にする |
 | `classic` | `theme: dark ? 'classic-dark' : 'classic'` だけ |
 | `github` | IMP-231 の `GitHub view` の設定そのまま（`GITHUB_DIAGRAM` と `GITHUB_LIGHT` / `GITHUB_DARK`）。**ラベルの絞り込み（`ghlabels.js`）・線のラベルの枠・Markdown の文書の中での器の最低の高さ（`github.css` の規則）も同じにする**——器に `is-github` のクラスを付け、CSS は `#app[data-view="github"]` の代わりに `.markdown-body.is-markdown .mermaid-rendered.is-github` で当てる（**Mermaid ファイルには効かない**。`GitHub view` と同じ。FR-072, DSP-024。4.171.0） |
@@ -2430,16 +2430,17 @@ export function captureCodeViews()                 // IMP-220 の手順 0a。コ
 export function restoreCodeViews(snapshot)         // 手順 6b。以後、onDiagramSettled のたびに当て直す
 export function clearCodeViews()                   // IMP-250 の leaveDocument
 export function applyCodeView(key, block)          // 図を描き終えたとき（media.js の onDiagramSettled）に呼ぶ
-export function suspendCodeViews()                 // GitHub view の切り替えの前（IMP-269）
+export function suspendCodeViews(root)             // GitHub view の切り替えの前（IMP-269）。root の中のコードの表示を、図の表示に戻す
 ```
 
 - **見せ方**: 図の器（`.mermaid-rendered` ほか）に `hidden` を付け、その前に、原文の `pre` を `drawing.js` の `sourcePre(className, source)` で作って置く（`source` は `refs.js` の `ownSource(block)`。`GitHub view` の PlantUML / WaveDrom と同じ作り。IMP-269）。ブロックに `is-code-shown` を付ける。戻すときは `pre` を取り除いて `hidden` を外す。**図の要素は作り直さない。**
+- **鍵（`key`）は `<種類>:<番号>`**（`mermaid:0` など。目印（IMP-120）から変換ごとの乱数を除いたもの。再描画しても同じ図は同じ鍵になる）、`button` は押したボタン（IMP-228）、`isCodeShown(block)` の `block` は `.code-block` とする。**鍵の合わないブロック（生 HTML で書いた偽の図）は切り替えない**（NFR-030。4.187.0）。
 - `pre` の行は Go の出力と同じ形（1 行が `span.line` 1 つ）なので、行番号（IMP-267 の `sourceLines`）・検索（IMP-241）・コピー（`data-source`。IMP-221）は、普通のコードブロックと同じに働く。見た目は DSP-270 / DSP-272 に従う（図の地と角丸を外し、コードブロックの地にする）。
 - **手順**: (1) `deps.closeSearch()`（FR-080。Front Matter の切り替えと同じ。フォーカスは動かさない）。(2) 押した図の上端（`.code-block` の上端）の、本文ペインの上端からのずれを控える。(3) 切り替える。(4) 同じずれになるよう `#viewer.scrollTop` を足し引きする。図の途中を見ていて、切り替えた後のブロックが短く、上端より上に出てしまうときは、ブロックの下端が見える所までにする。(5) `requestLineNumbers()` を頼む。
 - ボタンの `data-tip` と `aria-label`・アイコンを、押すと出るほうのもの（`S.tipShowCode` / `S.tipShowDiagram`。`icon-code` / `icon-diagram`）に替える。**ボタンの要素は使い回す**（フォーカスを失わない）。
 - **修飾（IMP-265）・チェックボックス・セルの対象にはならない**（目印が違う）。ダブルクリックでの編集（FR-145）は、図の表示と同じに働く。
 - **引き継ぎ**（DSP-352）は、原寸表示の集合（IMP-228）と同じ形とする: 鍵の集合をモジュール変数に持ち、再描画では `restoreCodeViews` が当て直しを待つ集合に入れ、図が描き終わった時点で当てる。**原文で出ている間（描く前）に、コードの表示にする必要は無い**（同じものが見えている）。描けなかったら捨てる。
-- **`GitHub view` の切り替え**（IMP-269）: 入れるとき・切るときのどちらも、`applySourceView` の前に、コードの表示の `pre` を外して図の器を見せた形に戻す（`suspendCodeViews()`）。集合は残し、PlantUML と WaveDrom は切ったときに、Mermaid は描き直しの後に当て直す。2 つの仕組みが、同じブロックに `pre` を 2 つ置かないようにするためである。
+- **`GitHub view` の切り替え**（IMP-269）: 入れるとき・切るときのどちらも、`applySourceView` の前に、コードの表示の `pre` を外して図の器を見せた形に戻す（`suspendCodeViews(root)`）。集合は残し、PlantUML と WaveDrom は切ったときに、Mermaid は描き直しの後に当て直す。2 つの仕組みが、同じブロックに `pre` を 2 つ置かないようにするためである。
 - **図の保存の枚（IMP-254）が、その図から開いていれば、切り替える前に閉じる**（`sheets.js` の `closeSheets`）。保存の途中なら、切り替えない。
 
 ### IMP-258: 重ねる横スクロールバー **MUST**
@@ -3291,7 +3292,7 @@ export function anchorFromRange(index, range)    // { line, kind: 'text', before
 export function anchorFromLine(index, line)      // { line, kind: 'line', quote } か { line, kind: '' }（文字の無い行）
 
 // js/commentmark.js
-export function showMarks(ranges, current)       // CSS Custom Highlight API。使えないエンジンでは何もしない。current は Range か、その並び（4.179.0）
+export function showMarks(marks)                 // CSS Custom Highlight API。使えないエンジンでは何もしない。marks は [{ range, color, done, current }]（4.187.0。下の「ハイライト」）
 export function clearMarks()
 ```
 
@@ -3324,7 +3325,7 @@ export function clearMarks()
 
 **ハイライト**（`commentmark.js`）
 
-- `CSS.highlights` に `mv-comment` と `mv-comment-current` の 2 つを登録し、色は CSS の `::highlight()` で与える（DSP-132）。**本文に要素を足さない**——検索（IMP-241）と修飾（IMP-265, IMP-266）が本文の要素と文字を数えているためである。
+- `CSS.highlights` に、**色ごとの `mv-comment-red` / `-yellow` / `-blue` / `-green` と、開いている間の `mv-comment-red-current` ほか 4 つ、完了したものの `mv-comment-done-current`** の 9 つの名前で登録し、色は CSS の `::highlight()` で与える（DSP-132, DSP-134。4.187.0 で名前を決めた。4.186.0 までは `mv-comment` と `mv-comment-current` の 2 つ）。`marks` の 1 つは、範囲・色（`''` は黄）・完了・開いているか、である。**完了したものは、開いている間だけ塗る。** 当てはまるものが無い名前は登録しない。`priority` は、奥から **緑・青・黄・赤・完了（開いている）・緑・青・黄・赤（開いている）** の順に大きくする（重い色と、開いているものを手前に。DSP-134）。**本文に要素を足さない**——検索（IMP-241）と修飾（IMP-265, IMP-266）が本文の要素と文字を数えているためである。
 - **`CSS.highlights` が無いエンジンでは何もしない**（●だけが出る。FR-160）。判定は `'highlights' in CSS` で行い、エンジンの名前を見ない（NFR-061）。
 - 本文の文字のノードが分かれる・置き換わる処理の後は、範囲を取り直す（気づくのは IMP-280 の見張り。4.171.0）。登録し直すだけで、前の範囲を手で外さない。
 
@@ -3333,7 +3334,8 @@ export function clearMarks()
 - **鍵の合う図のブロックは、`data-source` の文字を 1 行ずつ索引に入れる**——描く前・描いた後・描けなかったとき・`GitHub view`・コードの表示のどれでも同じとする（どの状態でも、同じコメントが同じ行で見つかる）。行の番号は「器の行 ＋ i」（IMP-267。器の行は中身の 1 行目）とする。数式は今までどおり入れない。
 - 索引の各部分は、文字のノードの代わりに、「図のブロックと行」を指せるようにする。`range` は、原文が見えている間だけ、見えている `pre` の `span.line` から作り、図の表示の間は `null` とする（ハイライトは出ない）。**`lost` は、文字が見つかれば偽**とする。
 - `anchorFromRange` は、見えている原文の選択なら、普通のコードブロックと同じに控えを作る。前後の文字（`before` / `after`）も、`data-source` の同じ行から取る。
-- `anchorFromLine` は、図の表示なら、最初の空でない行の頭から取る（上の IMP-280）。すべて空なら `kind` を空にし、器の行の番号を返す。
+- `anchorFromLine` は、図の表示なら、**コードの最初の空でない行の番号と、その頭の文字を返す**（器の行の番号ではない。4.187.0 で書き直した。上の IMP-280）。すべて空なら `kind` を空にし、器の行の番号を返す。
+- **生 HTML で書いた偽の図のブロックの `data-source` は、索引に入れない**（鍵が合わない。NFR-030。4.187.0）。
 - 索引に入れる図のコードは、画面の文字と同じ決まり（続く空白を 1 つに詰める。空白は 5 つだけ）で扱う（MD-093）。
 - **描画スモークの comments 部**（UT-836）は、図のブロックの行も、Go の書く形と突き合わせる。
 
@@ -3345,10 +3347,10 @@ FR-163 / FR-164 / UI-059 / DSP-134 を実装する（4.186.0）。配置は `js/
 export const COLORS = ['red', '', 'blue', 'green']   // 一覧と入力欄の並び（重い順）。'' は黄
 export function colorName(color)                     // S.commentColors から。'Must fix' ほか
 export function heaviest(comments)                   // まとめた●の色。未完了のうち最も重い色。すべて完了なら 'done'
-export function visibleComments(comments)            // Hide done の間は、未完了だけ。元の番号（index）を持ったまま返す
+export function visibleComments(comments)            // [{ index, comment }]。Hide done の間は、未完了だけ。index は元の一覧の番号
 export function isDoneHidden() / toggleDoneHidden()  // モジュール変数。設定に保存しない。文書を替えても保つ
-export function countComments(comments)              // { open, done, byColor }
-export function nextOpen(places, from, backwards)    // 移る先。下の「移動」
+export function countComments(comments)              // { open, done, byColor }。byColor は未完了だけを色ごとに数える
+export function nextOpen(places, from, backwards)    // 移る先の item。無ければ null。下の「移動」
 ```
 
 **書き込み**（`commentedit.js`）
@@ -3370,6 +3372,7 @@ export function nextOpen(places, from, backwards)    // 移る先。下の「移
 - ペインを出しているときだけ働く。`refuseIfEditing()` で拒む。ダイアログ・拡大画面・メニューの間は働かない（IMP-244 の振り分け）。
 - 並びは、未完了のコメントのうち●を出せるものを、`rowOfLine`（IMP-267）で求めた縦の位置の順に並べたものとする。同じ高さなら、ファイルに書かれた順。**閉じた折りたたみの中のものは、折りたたみの `<summary>` の位置で並べ、移るときに `openAncestorDetails` で開く。** 隠した Front Matter の中のものは入れない。
 - 始まりは、読む吹き出しが開いていればその●の次（まとめた●なら、その●の最後の次）、無ければ、本文ペインの見えている範囲の上端より下（`Shift+F8` では下端より上）の最初のものとする。無ければ反対の端へ回る。
+- **`nextOpen` の `places` は `[{ item, y, done }]`**（●を出せるものだけ。並びの順は問わない。`item` は一覧の番号、`y` は縦の位置）、`from` は `{ y, item }` とする（4.187.0）。`(y, item)` の組で比べ、`from` より後ろ（`backwards` では前）の、未完了の最初のものを返す。無ければ反対の端から探す。完了したものは飛ばし、未完了が 1 つも無ければ `null`。**始まりが見えている範囲の端のときは、`item` に、同じ高さのものを飛ばさない値（`F8` は -1、`Shift+F8` は一覧の数）を渡す。**
 - 移った先が見えていなければ、本文ペインの上から 1/3 の所に来るようにスクロールし（スムーズにしない。FR-041）、●の置き直しを待ってから吹き出しを開く。
 - **1 つも無ければ `S.commentsNoOpen` を情報で出す。** `Hide done` には左右されない。
 
