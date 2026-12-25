@@ -37,18 +37,33 @@ func (c *comments400) add(text string) int {
 	return at
 }
 
+// mark400 は n 番目のコメントの色と完了の印（MD-093）。10 個に 1 つを完了、残りのうち 7 個に 1 つを赤にする
+// （4.187.0。未完了 361 個・うち赤 51 個、完了 39 個になる。E2E-468 の手順 7）。
+func mark400(n int) string {
+	switch {
+	case n%10 == 0:
+		return " [done]"
+	case n%7 == 0:
+		return " [red]"
+	default:
+		return ""
+	}
+}
+
 // comment400 は n 番目のコメントを作る。形（選んだ文字・行全体・行番号だけ）を順に混ぜる。**行番号だけの形は、読むだけで
 // 控えた文字を探さない**ので、数は 8 個に 1 つにする。
 func comment400(n, line, section int) string {
+	mark := mark400(n)
+
 	switch {
 	case n%((commentsTotal-commentsDouble)/commentsLost) == 0:
-		return fmt.Sprintf("<!-- L%d \"無くなった文字 %d\": コメント %d -->\n", line, n, n)
+		return fmt.Sprintf("<!-- L%d%s \"無くなった文字 %d\": コメント %d -->\n", line, mark, n, n)
 	case n%8 == 0:
-		return fmt.Sprintf("<!-- L%d: コメント %d -->\n", line, n)
+		return fmt.Sprintf("<!-- L%d%s: コメント %d -->\n", line, mark, n)
 	case n%2 == 0:
-		return fmt.Sprintf("<!-- L%d \"第 %d 節の第 1 段落です。marker という…\": コメント %d -->\n", line, section, n)
+		return fmt.Sprintf("<!-- L%d%s \"第 %d 節の第 1 段落です。marker という…\": コメント %d -->\n", line, mark, section, n)
 	default:
-		return fmt.Sprintf("<!-- L%d \"第 %d 節の第 1 段落\": コメント %d -->\n", line, section, n)
+		return fmt.Sprintf("<!-- L%d%s \"第 %d 節の第 1 段落\": コメント %d -->\n", line, mark, section, n)
 	}
 }
 

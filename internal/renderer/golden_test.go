@@ -66,6 +66,9 @@ const goldenRefKey = "0123456789abcdef"
 // wavedrom:0〜2・pre.wavedrom-source）になること（IMP-115）。**差分がこれだけであることを読んでから更新する。**
 // 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。4.155.0 で足した広い画像の見本（BUG-078）も、直しは CSS だけで、
 // 差分は足した 1 行と後ろの data-line のずれだけである。4.181.0 で、一番外側に直に置いた生 HTML の画像が段落で包まれる（BUG-113）。
+//
+// **4.186.0 の実装（v1.2.0-rc.8）では、大きく出す絵文字が span.emoji-lg で包まれる**（BUG-115）。見本（「絵文字」の節の段落 2 つと表）は、
+// 直す前の出力のまま先に足した。**実装での差分が、26 種の字と U+FE0F の組の包みだけであることを読んでから更新する。**
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 

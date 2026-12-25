@@ -84,6 +84,15 @@ func editFiles(dir string) ([]editFile, error) {
 	// G26: コメント（E2E-461〜E2E-467。editcomments.go。4.172.0）
 	files = append(files, commentFiles()...)
 
+	// G26: コメントの色と完了・図のコードのコメント（E2E-469〜E2E-472。editcommentcolors.go。4.187.0）
+	files = append(files, commentColorFiles()...)
+
+	// E2E-254 / E2E-357 / E2E-358: 画面に収まらない表と Front Matter（edittables.go。4.187.0）
+	files = append(files, tableFiles()...)
+
+	// E2E-226 / E2E-262 / E2E-264: 図の多い文書と、そこへのリンク（BUG-124。editjump.go。4.187.0）
+	files = append(files, jumpFiles()...)
+
 	// E2E-236 / E2E-394: 画像の差し替え（BUG-026）と、E2E-352 / E2E-354 / E2E-362 / G22: コミットされたファイルの
 	// 写し（editwork.go）
 	swap, err := swapFiles()

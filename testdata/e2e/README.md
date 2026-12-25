@@ -33,7 +33,7 @@
 | `broken/invalid-utf8.md` | 不正な UTF-8 を含む（FR-021, E2E-323） |
 | `plantuml-limits.md` | PlantUML の描けないものと、対照の描ける図 3 つ（E2E-240） |
 | `plantuml-theme.md` | PlantUML の組み込みのテーマ（`!theme`）と、読めないテーマ（E2E-455） |
-| `diagram-style.md` | 図の見た目の設定（G25。E2E-451〜E2E-454） |
+| `diagram-style.md` | 図の見た目の設定（G25。E2E-451〜E2E-454）。入れ物のある図（BUG-127, BUG-131）も入れてある |
 | `mermaid.md` | Mermaid 図と、`click` を定義したノード、題と長いラベルのある図（E2E-234） |
 | `wavedrom.md` | WaveDrom 図と、描けない原文（G23。E2E-431, E2E-433） |
 | `media.md` | 図と画像の原寸表示と拡大画面（G15。E2E-351〜E2E-354） |
@@ -46,7 +46,7 @@
 | `png.md` | 図の PNG 保存（G22。E2E-421〜E2E-425）。**ケースは `go run ./scripts/gentestdata -edit` が `generated/edit/work/` へ写したものを開く** |
 | `node_modules/` `vendor/` `.hidden/` | **ツリーに出てはいけない**ディレクトリ（FR-031, E2E-241） |
 | `notes.txt` | 開けないファイル。**ツリーに出てはいけない**（FR-031）。リンクでは既定のアプリケーションで開く（E2E-264） |
-| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存と、`GitHub view` の間の操作と、コメントの検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22〜G24・G26 ほか。E2E-206）。400 個のコメントの `generated/comments-400.md` も作る（E2E-468）。コミットしない |
+| `generated/` | 巨大ファイルなど。`go run ./scripts/gentestdata` で作る。ファイルツリーの並べ替えの `generated/sort/` と 5,000 件の `generated/many/` も作る（E2E-249）。**編集モードと、ファイルを書き換える手順と、図の PNG 保存と、`GitHub view` の間の操作と、コメントの検証用の `generated/edit/`** は `-edit` で作り直す（G18・G20・G22〜G24・G26 ほか。E2E-206）。横にはみ出す表（E2E-254, E2E-357, E2E-358）と、図の後ろの見出しへ移る文書（BUG-124）も、この中に作る。400 個のコメントの `generated/comments-400.md`（E2E-468）と、3,000 行の表の `generated/large-table.md`（E2E-358）も作る。コミットしない |
 
 `testdata/showcase.md`（BR-053）は**複製しません**。記法の網羅はあちらが担い、
 ここは「ファイルとディレクトリの関係」を確かめるためのものです。
@@ -56,8 +56,8 @@
 12 MB / 60 MB のファイル（E2E-322）と、極端に深い入れ子・巨大な表（E2E-323）、
 描き終えるまで時間のかかる PlantUML（E2E-271）、約 1 MB の文書（E2E-381）、節の長い文書（E2E-253）、
 大きな画像と画素の多い画像（`large-12mb.png` / `large-60mb.png` / `huge-pixels.png`。E2E-395）、
-ファイルツリーの並べ替えの `sort/` と `many/`（作成日時と更新日時を決めて作る。E2E-249）は
-リポジトリに含めません。検証の直前に作ります。
+ファイルツリーの並べ替えの `sort/` と `many/`（作成日時と更新日時を決めて作る。E2E-249）、
+3,000 行の表（`large-table.md`。E2E-358）は、リポジトリに含めません。検証の直前に作ります。
 
 ```bash
 go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る

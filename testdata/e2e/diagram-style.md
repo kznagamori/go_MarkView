@@ -234,7 +234,37 @@ Bob --> Alice: hi
 | apple | 3 |
 | banana | 7 |
 
-## 17. スクロールのための本文
+## 17. 入れ子の囲みのある Mermaid
+
+状態の中の状態が、さらに中に状態を持つ図と、名前空間で囲んだクラス図です。**囲みの地は、内側も外側も、選んだ見た目と色のとおり**のはずです。
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Busy : begin
+  state Busy {
+    Reading --> Writing
+    state Writing {
+      Draft --> Final
+    }
+  }
+  Busy --> [*] : finish
+```
+
+```mermaid
+classDiagram
+  namespace Shapes {
+    class Circle {
+      +float radius
+    }
+    class Square {
+      +float side
+    }
+  }
+  Circle --> Canvas : drawn on
+```
+
+## 18. スクロールのための本文
 
 この段落は、本文を十分にスクロールできる長さにするために置いています。
 

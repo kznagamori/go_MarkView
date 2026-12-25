@@ -9,7 +9,7 @@
 // ことになるためである。中身は決まった規則で作れるので、必要なときに
 // 生成すれば足りる。**生成物は .gitignore の対象**。
 //
-// 作るものはファイル 11 個とディレクトリ 2 つ（と、生成物である旨の README.md）。
+// 作るものはファイル 12 個とディレクトリ 2 つ（と、生成物である旨の README.md）。
 //
 //	large-12mb.md     10 MiB 超 50 MiB 以下。確認画面が出る（FR-016, E2E-322）
 //	large-60mb.md     50 MiB 超。上限超過の表示になる（FR-016, E2E-322）
@@ -21,6 +21,7 @@
 //	huge-pixels.png   30000 x 30000 px の 1 色の PNG（FR-027, FR-111, E2E-395。images.go）
 //	deep-nest.md      1000 段の入れ子リスト（FR-111, E2E-323）
 //	huge-table.md     巨大な表（FR-111, E2E-323）
+//	large-table.md    12 列 x 3,000 行の表（FR-126, E2E-358。edittables.go）
 //	slow-plantuml.md  描き終えるまで十数秒かかる PlantUML（FR-080, E2E-271。slowplantuml.go）
 //	sort/             名前・作成日時・更新日時の順がどれも違う 7 項目（FR-038, E2E-249。tree.go）
 //	many/             5,000 件のディレクトリ（FR-032, FR-038, E2E-249。tree.go）
@@ -33,8 +34,8 @@
 //
 // **-edit は、編集モードとファイルを書き換える手順と図の PNG 保存と `GitHub view` の間の操作とコメントの検証用の
 // generated/edit/ だけを作り直す**（edit.go。G18 の E2E-381〜E2E-388、G20 の E2E-401〜E2E-405、G22 の
-// E2E-421〜E2E-425、G23 の E2E-432・E2E-433、G24 の E2E-441・E2E-442、G26 の E2E-461〜E2E-467 と、E2E-221・E2E-236・E2E-262・E2E-324・
-// E2E-352・E2E-354・E2E-362・E2E-391・E2E-394 ほか。E2E-206）。ケースがファイルを書き換えるため、ケースごとに
+// E2E-421〜E2E-425、G23 の E2E-432・E2E-433、G24 の E2E-441・E2E-442、G26 の E2E-461〜E2E-467・E2E-469〜E2E-472 と、E2E-221・E2E-226・E2E-236・E2E-254・
+// E2E-262・E2E-264・E2E-324・E2E-352・E2E-354・E2E-357・E2E-358・E2E-362・E2E-391・E2E-394 ほか。E2E-206）。ケースがファイルを書き換えるため、ケースごとに
 // 作り直す。大きなファイルは作り直さない。
 package main
 
@@ -102,6 +103,7 @@ func run() error {
 		{"huge-pixels.png", writeHugePixelsPNG},
 		{"deep-nest.md", writeDeepNest},
 		{"huge-table.md", writeHugeTable},
+		{"large-table.md", writeLargeTable},
 		{"slow-plantuml.md", writeSlowPlantUML},
 	}
 
@@ -193,6 +195,7 @@ E2E-012 により、巨大ファイルはリポジトリに含めず検証のた
 | ` + "`huge-pixels.png`" + ` | 30000 x 30000 px の 1 色の PNG。固まらず落ちないことを見る（FR-027, FR-111, E2E-395） |
 | ` + "`deep-nest.md`" + ` | 1000 段の入れ子リスト（FR-111, E2E-323） |
 | ` + "`huge-table.md`" + ` | 巨大な表（FR-111, E2E-323） |
+| ` + "`large-table.md`" + ` | 12 列 x 3,000 行の表。表の拡大画面の開閉の時間を見る（FR-126, E2E-358） |
 | ` + "`slow-plantuml.md`" + ` | 描き終えるまで十数秒かかる PlantUML（FR-080, E2E-271。検索の語は ` + "`zzqpending`" + `） |
 | ` + "`sort/`" + ` | ファイルツリーの並べ替え。名前・作成日時・更新日時の順が、逆順も含めてどれも違う（FR-038, E2E-249） |
 | ` + "`many/`" + ` | 5,000 件のディレクトリ。更新日時は名前の順に 1 秒ずつ新しい（FR-032, FR-038, E2E-249） |
