@@ -102,6 +102,9 @@ func TestShiftComments(t *testing.T) {
 			lines("p0", "", `<!-- L11 "p1": x -->`, "", "```go", "a", "```", "", `<!-- L11 "p1": y -->`, "", "p1", "", `<!-- L11 "p1": z -->`),
 			"a\nb",
 			lines("p0", "", `<!-- L12 "p1": x -->`, "", "```go", "a", "b", "```", "", `<!-- L12 "p1": y -->`, "", "p1", "", `<!-- L12 "p1": z -->`)},
+		{"16: 印のあるもの（4.187.0）",
+			strings.Replace(shiftBase, `L6 "p1"`, `L6 [red, done] "p1"`, 1), "a\nb\nc\nd",
+			strings.Replace(grown, `L8 "p1"`, `L8 [red, done] "p1"`, 1)},
 		{"10: CRLF", crlf(shiftBase), "a\nb\nc\nd", crlf(grown)},
 		{"10: CR だけ", strings.ReplaceAll(shiftBase, "\n", "\r"), "a\nb\nc\nd", strings.ReplaceAll(grown, "\n", "\r")},
 	}

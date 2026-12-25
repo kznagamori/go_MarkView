@@ -55,7 +55,7 @@ func TestRemoveComments_Examples(t *testing.T) {
 		} {
 			t.Run(tt.name+"/"+v.name, func(t *testing.T) {
 				n := strings.Count(v.doc, c)
-				ch, deleted, err := PlanDeleteAllComments(r, []byte(v.doc))
+				ch, deleted, err := PlanDeleteAllComments(r, []byte(v.doc), false)
 				if err != nil || deleted != n {
 					t.Fatalf("PlanDeleteAllComments: n = %d, err = %v, want %d, nil", deleted, err, n)
 				}

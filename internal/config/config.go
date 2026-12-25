@@ -227,6 +227,7 @@ func (c *Config) Normalize() {
 	if c.FileTreeWidth < MinPaneWidth {
 		c.FileTreeWidth = d.FileTreeWidth
 	}
+	// TODO(v1.2.0): 1 以上で最小より小さい値は、最小に合わせる（UT-504 のケース 5・7・27〜29 が赤。BUG-119）
 	if c.WindowWidth < MinWindowW {
 		c.WindowWidth = d.WindowWidth
 	}

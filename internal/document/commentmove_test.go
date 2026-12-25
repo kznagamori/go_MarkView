@@ -137,7 +137,7 @@ func TestPlanDeleteAllComments(t *testing.T) {
 			{"BOM と CRLF", bom + crlf(tt.doc), bom + crlf(tt.want)}, // ケース 17
 		} {
 			t.Run(tt.name+"/"+v.name, func(t *testing.T) {
-				ch, n, err := PlanDeleteAllComments(r, []byte(v.doc))
+				ch, n, err := PlanDeleteAllComments(r, []byte(v.doc), false)
 				if err != nil || n != tt.n {
 					t.Fatalf("n = %d, err = %v, want %d, nil", n, err, tt.n)
 				}
@@ -152,7 +152,7 @@ func TestPlanDeleteAllComments(t *testing.T) {
 	}
 
 	t.Run("14: コメントが 1 つも無い", func(t *testing.T) {
-		ch, n, err := PlanDeleteAllComments(r, []byte("p\n\n<!-- TODO -->\n"))
+		ch, n, err := PlanDeleteAllComments(r, []byte("p\n\n<!-- TODO -->\n"), false)
 		if err != nil || n != 0 || len(ch) != 0 {
 			t.Errorf("Change = %+v, n = %d, err = %v, want 空, 0, nil", ch, n, err)
 		}

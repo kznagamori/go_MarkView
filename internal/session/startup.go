@@ -45,9 +45,13 @@ type Startup struct {
 // 呼び出し側はエラーを errors.Is(err, fs.ErrNotExist) 等で判別し、
 // 状態画面 welcome とステータス表示に振り分ける（IMP-193 の表）。
 //
+// treeRoot は --tree-root の値（FR-012。4.186.0。渡されなければ空文字）。相対なら cwd を基準にする。
+//
+// TODO(v1.2.0): treeRoot は、まだ見ない（UT-803 のケース 18〜23 が赤）。
+//
 // **返すパスは、実物の綴りにする**（ActualPath。IMP-193。4.144.0。BUG-075）。Requested だけは、解決に失敗したときに
 // 書かれた綴りのまま残る。
-func ResolveStartup(args []string, cwd, exeDir string) (Startup, error) {
+func ResolveStartup(args []string, treeRoot, cwd, exeDir string) (Startup, error) {
 	cwd = ActualPath(filepath.Clean(cwd))
 
 	if len(args) > 0 && args[0] != "" {

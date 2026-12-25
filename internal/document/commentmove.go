@@ -20,7 +20,10 @@ func PlanMoveComments(r *renderer.Renderer, raw []byte, lines []int) (ch Change,
 }
 
 // PlanDeleteAllComments は、すべてのコメントを取り除く（FR-162）。n は消した数。形の合わない注釈は残す。
-func PlanDeleteAllComments(r *renderer.Renderer, raw []byte) (ch Change, n int, err error) {
+// onlyDone が真なら、完了したものだけを取り除く（FR-163。4.186.0）。
+//
+// TODO(v1.2.0): onlyDone は、まだ見ない（UT-129 のケース 19・20・23 が赤）。
+func PlanDeleteAllComments(r *renderer.Renderer, raw []byte, onlyDone bool) (ch Change, n int, err error) {
 	d, err := openComments(r, raw)
 	if err != nil {
 		return nil, 0, err

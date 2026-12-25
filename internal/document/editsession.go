@@ -34,6 +34,10 @@ const (
 	OpDeleteComment     // DeleteComment（FR-161）
 	OpMoveComments      // MoveCommentsToEnd（FR-162。4.170.0）
 	OpDeleteAllComments // DeleteAllComments（FR-162。4.170.0）
+
+	// TODO(v1.2.0): この 2 つは、まだどの判断でも扱わない（UT-131 が赤）。
+	OpMarkComment        // MarkComment（FR-163。4.186.0）
+	OpDeleteDoneComments // DeleteDoneComments（FR-163。4.186.0）
 )
 
 // Op はフロントエンドから届いた 1 回の書き込みの指示。
@@ -45,10 +49,10 @@ type Op struct {
 	Format  FormatOp // OpFormat（IMP-124）
 
 	// コメント（4.169.0。IMP-139）
-	Comment    Comment // OpAddComment / OpUpdateComment: 書く内容
-	Index      int     // OpUpdateComment / OpDeleteComment: 一覧の何番目か（0 起点。ファイルに書かれた順）
+	Comment    Comment // OpAddComment / OpUpdateComment: 書く内容。OpMarkComment: Color と Done だけを見る（4.186.0）
+	Index      int     // OpUpdateComment / OpDeleteComment: 一覧の何番目か（0 起点。ファイルに書かれた順）。OpMarkComment も
 	Lines      []int   // OpMoveComments: 一覧の順に、いま●が出ている行の番号（4.170.0）
-	CommentRev uint64  // コメントの 5 つ: この指示を作ったときに見ていた一覧の版
+	CommentRev uint64  // コメントの 7 つ: この指示を作ったときに見ていた一覧の版
 }
 
 // EditSession は編集モードの状態（FR-140）。ゼロ値は「編集モードでない」。

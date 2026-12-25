@@ -10,8 +10,8 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// UT-131: コメントの判断。根拠: FR-140, FR-143, FR-144, FR-145, FR-160, FR-161, FR-162, NFR-030 / IMP-109, IMP-139,
-// IMP-108（4.172.0）。
+// UT-131: コメントの判断。根拠: FR-140, FR-143, FR-144, FR-145, FR-160, FR-161, FR-162, FR-163, NFR-030 / IMP-109, IMP-139,
+// IMP-108（4.172.0。色と完了の指示は 4.187.0）。
 //
 // 断りが無ければ、Loaded(doc, false) を呼んだ状態（編集モードではない）から始める。呼び出し側（desktop/comment.go）は
 // ここでは見ない（UT-002, IMP-199）。
@@ -39,14 +39,23 @@ var sessionDoc = lines(
 	`<!-- L17 "p3": b -->`, // 19
 )
 
-// commentOps はコメントの 5 つの指示（sessionDoc に対して、どれも書ける中身）を返す。
+// sessionDone は、sessionDoc の末尾の b を完了にしたもの。sessionDoneA は、途中の a を完了にしたもの（4.187.0）。
+var (
+	sessionDone  = strings.Replace(sessionDoc, `L17 "p3"`, `L17 [done] "p3"`, 1)
+	sessionDoneA = strings.Replace(sessionDoc, `L3 "p1"`, `L3 [done] "p1"`, 1)
+)
+
+// commentOps はコメントの 7 つの指示を返す。どれも、sessionDoc に対して書ける中身である（OpDeleteDoneComments だけは、
+// 完了したものがある sessionDone に対して）。
 func commentOps(rev uint64) map[string]Op {
 	return map[string]Op{
-		"OpAddComment":        {Kind: OpAddComment, Comment: Comment{Line: 7, Text: "n"}, CommentRev: rev},
-		"OpUpdateComment":     {Kind: OpUpdateComment, Index: 1, Comment: Comment{Line: 17, Kind: AnchorText, Quote: "p3", Text: "b2"}, CommentRev: rev},
-		"OpDeleteComment":     {Kind: OpDeleteComment, Index: 0, CommentRev: rev},
-		"OpMoveComments":      {Kind: OpMoveComments, Lines: []int{3, 17}, CommentRev: rev},
-		"OpDeleteAllComments": {Kind: OpDeleteAllComments, CommentRev: rev},
+		"OpAddComment":         {Kind: OpAddComment, Comment: Comment{Line: 7, Text: "n"}, CommentRev: rev},
+		"OpUpdateComment":      {Kind: OpUpdateComment, Index: 1, Comment: Comment{Line: 17, Kind: AnchorText, Quote: "p3", Text: "b2"}, CommentRev: rev},
+		"OpDeleteComment":      {Kind: OpDeleteComment, Index: 0, CommentRev: rev},
+		"OpMoveComments":       {Kind: OpMoveComments, Lines: []int{3, 17}, CommentRev: rev},
+		"OpDeleteAllComments":  {Kind: OpDeleteAllComments, CommentRev: rev},
+		"OpMarkComment":        {Kind: OpMarkComment, Index: 1, Comment: Comment{Color: ColorRed, Done: true}, CommentRev: rev},
+		"OpDeleteDoneComments": {Kind: OpDeleteDoneComments, CommentRev: rev},
 	}
 }
 
@@ -123,7 +132,7 @@ func TestEditSession_CommentCheck(t *testing.T) {
 		}
 	})
 
-	t.Run("3: コメントの 5 つの Check", func(t *testing.T) {
+	t.Run("3: コメントの 7 つの Check", func(t *testing.T) {
 		s, doc, _ := viewing(t, r, "a.md", sessionDoc, LoadOptions{})
 		for name, op := range commentOps(s.CommentRev()) {
 			if err := s.Check(doc, true, true, op); err != nil {
@@ -228,6 +237,8 @@ func TestEditSession_CommentPlan(t *testing.T) {
 			"直す":    {Kind: OpUpdateComment, Index: 2, Comment: Comment{Line: 1, Text: "x"}},
 			"消す":    {Kind: OpDeleteComment, Index: -1},
 			"まとめ直す": {Kind: OpMoveComments, Lines: []int{3}},
+			"印を変える": {Kind: OpMarkComment, Index: 2, Comment: Comment{Color: ColorRed}},
+			"知らない色": {Kind: OpMarkComment, Index: 0, Comment: Comment{Color: "orange"}},
 		} {
 			if _, _, err := planMD(s, r, readRaw(t, path), op); !errors.Is(err, ErrStale) {
 				t.Errorf("%s: Plan のエラー = %v, want ErrStale（通知しない。IMP-315）", name, err)
@@ -252,6 +263,8 @@ func TestEditSession_CommentPlan(t *testing.T) {
 			"直す内容が同じ":    {sessionDoc, Op{Kind: OpUpdateComment, Index: 0, Comment: Comment{Line: 3, Kind: AnchorText, Quote: "p1", Text: "a"}}},
 			"まとめ直すものが無い": {"p\n\n<!-- L1: a -->\n", Op{Kind: OpMoveComments, Lines: []int{1}}},
 			"消すものが無い":    {none, Op{Kind: OpDeleteAllComments}},
+			"印が同じ":       {sessionDone, Op{Kind: OpMarkComment, Index: 1, Comment: Comment{Done: true}}},
+			"完了したものが無い":  {sessionDoc, Op{Kind: OpDeleteDoneComments}},
 		} {
 			s, _, path := viewing(t, r, "a.md", tt.doc, LoadOptions{})
 			if _, changed, err := planMD(s, r, readRaw(t, path), tt.op); err != nil || changed {
@@ -277,6 +290,9 @@ func TestEditSession_CommentPlan(t *testing.T) {
 		{"途中のものを行ごと取り除いてまとめ直す", sessionDoc, Op{Kind: OpMoveComments, Lines: []int{3, 17}}, true, 1},
 		{"途中のものを <!-- --> に替えてまとめ直す", keeps, Op{Kind: OpMoveComments, Lines: []int{1}}, false, 1},
 		{"すべて消す", sessionDoc, Op{Kind: OpDeleteAllComments}, true, 2},
+		{"途中のものの印を変える", sessionDoc, Op{Kind: OpMarkComment, Index: 0, Comment: Comment{Color: ColorBlue}}, false, 0},
+		{"完了した途中のものだけを消す", sessionDoneA, Op{Kind: OpDeleteDoneComments}, true, 1},
+		{"完了した末尾のものだけを消す", sessionDone, Op{Kind: OpDeleteDoneComments}, false, 1},
 	} {
 		t.Run("12: "+tt.name, func(t *testing.T) {
 			s, _, path := viewing(t, r, "a.md", tt.doc, LoadOptions{})
@@ -310,9 +326,13 @@ func TestEditSession_CommentPlan(t *testing.T) {
 func TestEditSession_CommentRev(t *testing.T) {
 	r := renderer.New()
 
-	t.Run("13: コメントの 5 つを確定する", func(t *testing.T) {
+	t.Run("13: コメントの 7 つを確定する", func(t *testing.T) {
 		for name, op := range commentOps(0) {
-			s, doc, path := viewing(t, r, "a.md", sessionDoc, LoadOptions{})
+			content := sessionDoc
+			if op.Kind == OpDeleteDoneComments {
+				content = sessionDone
+			}
+			s, doc, path := viewing(t, r, "a.md", content, LoadOptions{})
 			s.Start(doc, true) // 編集モードの指示が有効なまま残ることも見る
 			rev, seq := s.CommentRev(), s.Seq()
 			commitWrite(t, s, r, path, op)
@@ -459,7 +479,7 @@ func TestEditSession_CommentRev(t *testing.T) {
 }
 
 // TestEditSession_CommentUndo は、コメントの操作の取り消しと、編集モードの境目で残る履歴を検証する
-// （UT-131 のケース 18〜23。FR-144）。
+// （UT-131 のケース 18〜23・29・30。FR-144, FR-163）。
 func TestEditSession_CommentUndo(t *testing.T) {
 	r := renderer.New()
 	add := func(text string) Op { return Op{Kind: OpAddComment, Comment: Comment{Line: 7, Text: text}} }
@@ -535,6 +555,20 @@ func TestEditSession_CommentUndo(t *testing.T) {
 			if got := string(commitWrite(t, s, r, path, undo)); got != want {
 				t.Errorf("%d 回目の取り消しの結果 = %q, want %q（行った順に 1 つずつ）", i+1, got, want)
 			}
+		}
+	})
+
+	t.Run("29・30: 印だけを変えて、取り消す", func(t *testing.T) {
+		s, _, path := viewing(t, r, "a.md", sessionDoc, LoadOptions{})
+		// 印のほかの欄は、今と違う値を渡しても見ない（画面が古い文を送っても、書き換えない。IMP-109）
+		op := Op{Kind: OpMarkComment, Index: 1,
+			Comment: Comment{Line: 1, Kind: AnchorText, Quote: "x", Text: "other", Color: ColorRed, Done: true}}
+		want := strings.Replace(sessionDoc, `L17 "p3"`, `L17 [red, done] "p3"`, 1)
+		if got := string(commitWrite(t, s, r, path, op)); got != want {
+			t.Errorf("結果 = %q\nwant %q", got, want)
+		}
+		if got := string(commitWrite(t, s, r, path, undo)); got != sessionDoc {
+			t.Errorf("取り消しの結果 = %q\nwant %q", got, sessionDoc)
 		}
 	})
 

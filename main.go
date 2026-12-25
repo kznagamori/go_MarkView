@@ -281,7 +281,7 @@ func resolveStartup(positional []string) (session.Startup, error) {
 		cwd = ""
 	}
 
-	return session.ResolveStartup(positional, cwd, executableDir())
+	return session.ResolveStartup(positional, "", cwd, executableDir()) // TODO(v1.2.0): --tree-root の値を渡す（IMP-193）
 }
 
 // executableDir は実行ファイルが置かれたディレクトリを返す。

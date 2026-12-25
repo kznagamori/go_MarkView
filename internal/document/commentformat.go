@@ -30,6 +30,11 @@ type Comment struct {
 	Quote  string // AnchorText: 選んだ文字 / AnchorLine: 行の頭の文字
 	After  string // AnchorText: 見分けるための後の文字（無ければ空）
 	Text   string // コメントの文
+
+	// 色と完了の印（FR-163。4.186.0。commentmark.go）。
+	// TODO(v1.2.0): 読み書き（parseComment と Encode）は、まだ印を見ない（UT-124・UT-125 が赤）。
+	Color CommentColor // 色。ゼロ値は黄
+	Done  bool         // 完了したか
 }
 
 // 控える文字の上限（FR-161, MD-093）。符号位置の数で数える。

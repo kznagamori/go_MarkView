@@ -551,10 +551,24 @@ func TestNormalize(t *testing.T) {
 		{"ツリー幅が下限ちょうど", withFileTreeWidth(d, MinPaneWidth), withFileTreeWidth(d, MinPaneWidth)},
 
 		// UT-504 ケース 5〜7: ウィンドウサイズ
-		{"ウィンドウ幅が下限未満", withWindowSize(d, MinWindowW-1, d.WindowHeight), d},
+		//
+		// **1 以上で最小より小さい値は、最小に合わせる**（4.187.0。それまでは既定値へ戻していた。BUG-119）。Linux で最小まで
+		// 縮めて閉じると保存される値であり、壊れた値ではない。期待はリテラルで書く（UT-031）。
+		{"ウィンドウ幅が下限未満", withWindowSize(d, 639, 860), withWindowSize(d, 640, 860)},
 		{"ウィンドウ幅が下限ちょうど", withWindowSize(d, MinWindowW, d.WindowHeight), withWindowSize(d, MinWindowW, d.WindowHeight)},
-		{"ウィンドウ高さが下限未満", withWindowSize(d, d.WindowWidth, MinWindowH-1), d},
+		{"ウィンドウ高さが下限未満", withWindowSize(d, 1280, 479), withWindowSize(d, 1280, 480)},
 		{"ウィンドウ高さが下限ちょうど", withWindowSize(d, d.WindowWidth, MinWindowH), withWindowSize(d, d.WindowWidth, MinWindowH)},
+
+		// UT-504 ケース 27〜29: 0 以下は壊れた値なので既定値。幅と高さは別々に見る（4.187.0）
+		{"ウィンドウ幅が 1", withWindowSize(d, 1, 860), withWindowSize(d, 640, 860)},
+		{"ウィンドウ幅が 0", withWindowSize(d, 0, 860), withWindowSize(d, 1280, 860)},
+		{"ウィンドウ幅が -1", withWindowSize(d, -1, 860), withWindowSize(d, 1280, 860)},
+		{"ウィンドウ高さが 1", withWindowSize(d, 1280, 1), withWindowSize(d, 1280, 480)},
+		{"ウィンドウ高さが 0", withWindowSize(d, 1280, 0), withWindowSize(d, 1280, 860)},
+		{"ウィンドウ高さが -1", withWindowSize(d, 1280, -1), withWindowSize(d, 1280, 860)},
+		{"BUG-119 で保存されていた値", withWindowSize(d, 588, 391), withWindowSize(d, 640, 480)},
+		{"幅だけが小さい", withWindowSize(d, 588, 900), withWindowSize(d, 640, 900)},
+		{"高さだけが小さい", withWindowSize(d, 1000, 391), withWindowSize(d, 1000, 480)},
 
 		// UT-504 ケース 8: テーマ
 		{"未知のテーマ", withTheme(d, "blue"), d},

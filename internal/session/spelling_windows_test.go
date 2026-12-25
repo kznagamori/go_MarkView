@@ -165,7 +165,7 @@ func TestResolveStartup_ActualSpelling(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// ケース 17 は解決に失敗する。ツリールートはそのときも決まる（FR-012）。
-			got, err := ResolveStartup(tt.args, tt.cwd, "")
+			got, err := ResolveStartup(tt.args, "", tt.cwd, "")
 			if (err != nil) != (tt.wantInitial == "") {
 				t.Fatalf("ResolveStartup() = %v", err)
 			}
@@ -177,6 +177,25 @@ func TestResolveStartup_ActualSpelling(t *testing.T) {
 				t.Errorf("Initial = %q, want %q", got.Initial, tt.wantInitial)
 			}
 		})
+	}
+}
+
+// TestResolveStartup_TreeRootSpelling は、--tree-root の綴りも実物にそろえることを検証する
+// （UT-803 のケース 23。根拠: FR-012, FR-054, FR-030 / IMP-193。4.187.0）。
+//
+// 綴りが違うままだと、ツリーの強調（FR-031）が新しいウィンドウでだけ出ない（BUG-075 と同じ形）。
+func TestResolveStartup_TreeRootSpelling(t *testing.T) {
+	root := tempDir(t)
+	docs := filepath.Join(root, "Docs")
+	target := filepath.Join(docs, "sub", "a.md")
+	touch(t, target)
+
+	got, err := ResolveStartup([]string{target}, filepath.Join(root, "dOCS"), root, "")
+	if err != nil {
+		t.Fatalf("ResolveStartup() = %v", err)
+	}
+	if got.TreeRoot != docs || got.Initial != target {
+		t.Errorf("TreeRoot = %q, Initial = %q, want %q, %q", got.TreeRoot, got.Initial, docs, target)
 	}
 }
 
