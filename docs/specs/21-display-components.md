@@ -366,7 +366,7 @@ MD-020, MD-022〜MD-026 を実装する（見出しのアンカーの生成規�
 
 **4.186.0 で足したもの**
 
-- **大きく出す絵文字**（MD-051。`span.emoji-lg`。IMP-145。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)）: 大きさ 1.25em、`line-height: 1`、`vertical-align: -0.075em`、`display: inline-block`、`min-width: 1ch`、太さと字体は `normal`（まわりが太字や斜体でも）。書体は `"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"`。値は GitHub の `g-emoji` の計算後の値とし、両方の表示に当てる。Linux では、その後ろに OS の絵文字の書体が当たる（MD-010）。**行の高さを変えない**——`line-height: 1` と `vertical-align` は、そのためのものである。
+- **大きく出す絵文字**（MD-051。`span.emoji-lg`。IMP-145。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)）: 大きさ 1.25em、`line-height: 1`、`vertical-align: -0.075em`、`display: inline-block`、`min-width: 1ch`、太さと字体は `normal`（まわりが太字や斜体でも）。書体は `"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"`。値は GitHub の `g-emoji` の計算後の値とし、両方の表示に当てる。Linux では、その後ろに OS の絵文字の書体が当たる（MD-010）。**段落・リスト・表の行の高さを変えない**——`line-height: 1` と `vertical-align` は、そのためのものである。**見出しだけは、わずかに高くなる**（4.188.0。`h2` で W1 は 0.25px、L1 は 1.75px）。見出しの行の高さは文字の 1.25 倍で、1.25 倍の絵文字と同じ高さしか無く、`vertical-align` の分がはみ出すためである。どちらの値も GitHub の計算後の値と同じなので、GitHub の見出しも同じになると見てよい（見出しに置いた見本では比べていない）——行をそろえるために値を変えない。
 - **末尾の余白の規則（`:nth-last-child(1 of :not(.line-mark))`）を、同じ見た目の軽い書き方に替える**（[BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)）。WebKitGTK では、この選択子を持つだけで、体裁の計算が子の数だけ重くなる。書き方は実装で決める（例: `renderDocument` が、末尾の要素に印のクラスを付ける）。どの書き方でも、`span.line-mark` と隠した Front Matter を数えないことは変えない。
 
 ### DSP-122: 表 **MUST**
