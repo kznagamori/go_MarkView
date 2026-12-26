@@ -154,7 +154,7 @@ flowchart LR
 | FR-150 | WaveDrom 図の表示 | IMP-234, IMP-115, IMP-116, IMP-120, IMP-260, IMP-110, IMP-111, IMP-129, IMP-230, IMP-220, IMP-221, IMP-228, IMP-241, IMP-243, IMP-253, IMP-254, IMP-255, IMP-264, IMP-122, IMP-290, IMP-302 | DSP-274, DSP-124, DSP-251, DSP-021, DSP-370, DSP-275 |
 | FR-151 | WaveDrom ファイルの表示 | IMP-127, IMP-105, IMP-102, IMP-100, IMP-110, IMP-115, IMP-116, IMP-120, IMP-122, IMP-129, IMP-134, IMP-186, IMP-203, IMP-220, IMP-230, IMP-234, IMP-260, IMP-302, IMP-304, IMP-312 | DSP-273, DSP-274, DSP-112 |
 | FR-160 | コメントの表示 | IMP-280, IMP-281, IMP-139, IMP-100, IMP-102, IMP-110, IMP-121, IMP-129, IMP-150, IMP-151, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-241, IMP-244, IMP-249, IMP-250, IMP-267, IMP-290, IMP-302, IMP-303, IMP-324, IMP-247, IMP-282 | DSP-132, DSP-133, DSP-010, DSP-101, DSP-120, DSP-301, DSP-311, DSP-350, DSP-352, DSP-361, DSP-380, DSP-050, DSP-134 |
-| FR-161 | コメントの追加・編集・削除 | IMP-199, IMP-139, IMP-280, IMP-281, IMP-324, IMP-334, IMP-106, IMP-107, IMP-108, IMP-109, IMP-122, IMP-190, IMP-192, IMP-195, IMP-244, IMP-249, IMP-263, IMP-264, IMP-302, IMP-303, IMP-310, IMP-315, IMP-316, IMP-021, IMP-290, IMP-260, IMP-247, IMP-282 | DSP-133, DSP-132, DSP-321, DSP-320, DSP-350, DSP-352, DSP-140, DSP-151, DSP-134 |
+| FR-161 | コメントの追加・編集・削除 | IMP-199, IMP-139, IMP-280, IMP-281, IMP-324, IMP-334, IMP-111, IMP-106, IMP-107, IMP-108, IMP-109, IMP-122, IMP-190, IMP-192, IMP-195, IMP-244, IMP-249, IMP-263, IMP-264, IMP-302, IMP-303, IMP-310, IMP-315, IMP-316, IMP-021, IMP-290, IMP-260, IMP-247, IMP-282 | DSP-133, DSP-132, DSP-321, DSP-320, DSP-350, DSP-352, DSP-140, DSP-151, DSP-134 |
 | FR-162 | コメントのまとめ直しとすべて削除 | IMP-139, IMP-199, IMP-280, IMP-281, IMP-324, IMP-334, IMP-106, IMP-107, IMP-108, IMP-109, IMP-121, IMP-190, IMP-192, IMP-195, IMP-202, IMP-203, IMP-244, IMP-249, IMP-263, IMP-264, IMP-290, IMP-295, IMP-310, IMP-315, IMP-282 | DSP-132, DSP-141, DSP-151, DSP-321, DSP-350, DSP-361 |
 | FR-163 | コメントの色と完了 | IMP-282, IMP-139, IMP-109, IMP-199, IMP-324, IMP-310, IMP-280, IMP-281, IMP-200, IMP-249, IMP-290, IMP-295 | DSP-134, DSP-010, DSP-132, DSP-133, DSP-140, DSP-141, DSP-101, DSP-352 |
 | FR-164 | 未完了のコメントの移動と数 | IMP-282, IMP-244, IMP-280, IMP-249, IMP-290 | DSP-141, DSP-134, DSP-350 |
@@ -219,7 +219,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | MD-001 | 準拠する仕様 | IMP-111 | DSP-001, DSP-012, DSP-024 |
 | MD-002 | 判定基準 | IMP-041 | DSP-001, DSP-024, DSP-012, DSP-121 |
-| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-114, IMP-229, IMP-231, IMP-232, IMP-268, IMP-138, IMP-235 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-270 |
+| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-111, IMP-114, IMP-229, IMP-231, IMP-232, IMP-268, IMP-138, IMP-235 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-270 |
 | MD-010 | フォント | IMP-145, IMP-211, IMP-303 | DSP-020, DSP-121 |
 | MD-011 | 基本メトリクス | — | DSP-020, DSP-021 |
 | MD-020 | 見出し | IMP-117, IMP-227 | DSP-022, DSP-023, DSP-121 |
@@ -378,7 +378,7 @@ flowchart LR
 | IMP-108 | 取り消し履歴 | FR-144, NFR-020, NFR-042, FR-161, FR-162 |
 | IMP-109 | 編集モードの判断 | FR-140, FR-141, FR-142, FR-143, FR-144, NFR-030, FR-014, FR-027, FR-145, FR-146, FR-147, FR-161, FR-162, FR-163 |
 | IMP-110 | renderer 型定義 | FR-020, FR-040, AR-030, AR-042, NFR-011, BR-054, FR-141, FR-142, AR-053, FR-025, FR-026, FR-028, FR-029, FR-150, FR-151, MD-090, FR-160, MD-093 |
-| IMP-111 | goldmark の構成 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-050, MD-051, MD-073, AR-031, AR-032, FR-020, MD-001, AR-053, FR-028, FR-029, AR-030, FR-150, MD-070 |
+| IMP-111 | goldmark の構成 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-050, MD-051, MD-073, AR-031, AR-032, FR-020, MD-001, AR-053, FR-028, FR-029, AR-030, FR-150, MD-070, FR-161, MD-003 |
 | IMP-112 | GitHub Alerts 拡張 | MD-040, FR-028 |
 | IMP-113 | 数式の保護 | MD-060, FR-028 |
 | IMP-114 | シンタックスハイライト | MD-030, MD-031, AR-031, AR-033, NFR-021, FR-072, MD-003, MD-032 |
@@ -725,15 +725,15 @@ flowchart LR
 > | FR-126 / FR-122 / UI-053 / UI-104（表の拡大画面） | 対象外（画面） | **E2E-357**・**E2E-358**（W1 / L1）。`testdata/e2e/generated/edit/wide-tables.md`（結合した表・生 HTML の表・狭い表・リストの中の表）・`testdata/e2e/generated/large-table.md`（12 列 × 3,000 行） | `frontend/js/` の `tablebutton.js`・`tableexpand.js`（新）・`expand.js`・`expandwire.js`・`zoom.js`・`navigate.js`、`css/` | `docs/usage.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。**コードと利用者向け文書は未** |
 > | BR-052 / BR-054 / BR-055（検査の追加） | UT-815〜UT-817・UT-825・UT-830・UT-831・UT-835・UT-836・UT-838・UT-839 | E2E-109 の 11・12・14・21〜24 | `scripts/jscheck`・`scripts/smoke`・`scripts/ghcompare` | `CLAUDE.md` のコマンド | 道具とテストは済（4.187.0）。**`CLAUDE.md` は未** |
 >
-> **不具合 17 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた）:
+> **不具合 19 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0）:
 >
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
-> | [BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)（⚠️ などの絵文字が小さい。`v1.0.0` から） | **UT-236**（包む範囲）、UT-817 のケース 9、UT-831 のケース 13、UT-214 のゴールデン | E2E-231 の確認内容 59〜61・63。`testdata/showcase.md` の「絵文字」、`testdata/smoke.md` | `internal/renderer/emojisize.go`（新）・`markdown.css`・`scripts/ghcompare` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)（⚠️ などの絵文字が小さい。`v1.0.0` から） | **UT-236**（包む範囲）、UT-817 のケース 9、UT-831 のケース 13、UT-214 のゴールデン | E2E-231 の確認内容 59〜61・63。`testdata/showcase.md` の「絵文字」、`testdata/smoke.md` | `internal/renderer/emojisize.go`（新）・`markdown.css`・`scripts/ghcompare` | **済**（4.188.0） |
 > | [BUG-116](../bugs/2026-12-26-bug-116-footnote-rule-margin.md)（脚注の区切りの余白が 8px ずつ広い。`v1.0.0` から） | UT-831 のケース 12（振り分け） | E2E-231 の確認内容 62・63 | `markdown.css`・`scripts/ghcompare/collect.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)（`GitHub view` の登場人物の箱とリンクのノードに影が付く。`v1.2.0-rc.7` から） | UT-816 のケース 22〜24 | E2E-234 の確認内容 16〜18 | `frontend/js/` の `diagramfix.js`（新）・`lazy.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)（L1 で、ノードの影が出ない。`v1.2.0-rc.7` から） | UT-816 のケース 20・21 | E2E-234 の確認内容 19、E2E-422 の 9、E2E-441 の 37、E2E-452 の 21（L1） | `diagramfix.js`・`lazy.js`・`mermaidstyle.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)（L1 で、最小の幅にするとツールバーの右端が切れる。`v1.2.0-rc.7` から。設定の幅が既定へ戻るのは `v1.0.0` からとみられる） | UT-504 のケース 5・7・27〜29（最小より小さい大きさの丸め） | E2E-266 の確認内容 15・16、E2E-312 の確認内容 11（L1） | `internal/config`・`components.css`・`frontend/index.html` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)（L1 で、最小の幅にするとツールバーの右端が切れる。`v1.2.0-rc.7` から。設定の幅が既定へ戻るのは `v1.0.0` からとみられる） | UT-504 のケース 5・7・27〜29（最小より小さい大きさの丸め） | E2E-266 の確認内容 15・16、E2E-312 の確認内容 11（L1） | `internal/config`・`components.css`・`frontend/index.html` | 仕様とテストは済（4.186.0・4.187.0）。コードは、設定の側だけ済（4.188.0）。**ほかは未** |
 > | [BUG-120](../bugs/2026-12-26-bug-120-checkbox-hover-webkitgtk.md)（L1 で、編集モードのチェックボックスの帯が出ない。`v1.1.0` から） | 対象外（画面） | E2E-382 の確認内容 9・10（L1） | `markdown.css`・`components.css` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)（約 1 MB の文書で、最初の幅の変更が L1 で 2 秒以上。`v1.1.0` から） | UT-830 の `cssVarWrites`（CSS の変数を書く所） | E2E-412 の確認内容 17（L1） | `panes.js`・`editmode.js`・`linenumbers.js`・`tokens.css`・`util.js`（アイコン） | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-122](../bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)（L1 で、`Shift+F10` のメニューが別のものに出る。ツリーは `v1.2.0-rc.1` から、コメントの●は `v1.2.0-rc.7` から） | 対象外（画面） | E2E-247 の確認内容 31〜33、E2E-463 の確認内容 7（L1） | `contextmenu.js`・`treemenu.js`・`commentmenu.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
@@ -746,6 +746,8 @@ flowchart LR
 > | [BUG-129](../bugs/2026-12-26-bug-129-expand-diagram-link-color.md)（拡大画面で、図のリンクの色が本文と違う。`v1.1.0` からとみられる） | 対象外（画面） | E2E-234 の確認内容 20 | `components.css` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-130](../bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md)（L1 で、WaveDrom の `-~>` の矢じりが沿わない。`v1.2.0-rc.7` から） | UT-825 の `checkWaveCurves` | E2E-431 の確認内容 24（L1） | `wave.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-131](../bugs/2026-12-26-bug-131-nested-state-tint.md)（図の見た目で色を選んでも、状態遷移図の入れ子の中の入れ子の地だけ元の色が残る。`v1.2.0-rc.7` から。4.187.0 で足した） | UT-835 のケース 29 | E2E-452 の確認内容 18〜20。`testdata/e2e/diagram-style.md` の 17・18 節 | `mermaidstyle.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)（リストの中の閉じていないコードや、閉じていない注釈のある文書で、書けるはずのコメントが断られる。後者では脚注の一覧も消える。`v1.2.0-rc.7` から（脚注は `v1.0.0` からと見られる）。4.189.0 で足した） | UT-126 のケース 5・23〜26、UT-129 のケース 24・25、UT-209 のケース 103〜105 | 対象外（単体テストだけ） | `internal/document/comment.go`・`commentmove.go`、`internal/renderer/unclosed.go`（新） | **済**（4.189.0） |
+> | [BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)（閉じていない注釈のある文書で、コメントを消すと、後ろの行番号が 1 つ消える。`v1.2.0-rc.7` から。4.189.0 で足した） | UT-128 のケース 22・23 | 対象外（単体テストだけ） | `internal/document/comment.go` | **済**（4.189.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

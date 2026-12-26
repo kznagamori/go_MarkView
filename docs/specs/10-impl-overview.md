@@ -148,6 +148,7 @@ go_MarkView/
 │   │   ├── emojisize.go        大きく出す絵文字の包み（IMP-145。4.186.0）
 │   │   ├── commentblocks.go    文書の一番外側に単独で置かれた注釈の位置（CommentBlocks。IMP-139。4.169.0。末尾だけでなく全部を返すのは 4.170.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
+│   │   ├── unclosed.go         閉じていない注釈の見分けと、脚注の一覧の前で閉じること（IMP-111, IMP-121。4.189.0）
 │   │   ├── sanitize.go         bluemonday ポリシーと、サニタイズの前後の走査（IMP-116）
 │   │   ├── sanitizepatterns.go その値の形の正規表現と、class の語の一覧（IMP-116。4.160.0）
 │   │   └── *_test.go
