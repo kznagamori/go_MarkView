@@ -1824,6 +1824,29 @@
   max-width: none;
 }
 
+/* 図の中のリンク（MD-081, DSP-173。4.186.0。BUG-129）。本文のリンクの体裁（markdown.css の .markdown-body a）は、本文の外にある
+   この画面には当たらず、ブラウザの既定の青で出ていた。**色と下線を、本文の中の図と同じにする**（行き先の無い a も。BUG-094）。
+   図は表示倍率に追随しない（DSP-021）ので、下線の位置は倍率 100 % のときの本文の値にする */
+.expand-content a {
+  color: var(--accent-fg);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--font-size-body) * 0.2);
+}
+
+.expand-content a:not([*|href]) {
+  color: inherit;
+}
+
+.expand-content a:not([*|href], [name], [id]) {
+  text-decoration: none;
+}
+
+/* リンクを押しても何も起きない（UI-104）ので、カーソルは舞台のもののままにする。Mermaid は、click を付けたノードに cursor 属性を書く */
+.expand-content a,
+.expand-content [cursor] {
+  cursor: inherit;
+}
+
 /* 本文に残す代わりの要素: 移す前の大きさだけを持ち、何も描かない（本文のレイアウトを動かさない）。
    **縦の揃えは既定の baseline のまま**——図（インラインの svg）と画像（img）は下端をベースラインに揃えて
    行の下に余白を持つ。top にすると、その余白の分だけ本文が縮む（T18-3 の DOM 検査で 5.7px） */
