@@ -145,6 +145,19 @@ input[type="radio"] {
   flex: 1;
 }
 
+/* 中身の幅が 640 より狭いとき（Linux で最小まで縮めると 588 になる。GTK が影の幅まで最小の大きさに数える。BUG-119）は、
+   間隔を詰めて、編集モードの 17 個のボタンを収める（UI-020, DSP-032）。群の間は 4 + 1 + 4 */
+@media (max-width: 639.98px) {
+  .toolbar {
+    --tb-gap: 2px;
+    --tb-padding-x: 4px;
+  }
+
+  .tb-sep {
+    margin: 0 2px;
+  }
+}
+
 /* --- 本体（ペイン 2 つ・リサイザ 2 つ・本文ペイン） --- */
 
 .content {
