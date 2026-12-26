@@ -61,16 +61,15 @@ type Watcher struct {
 	// イベントを送り終えるまで頼みを処理しない。mu を持ったまま待つと、receive が matches で mu を
 	// 待って読むのをやめ、読み取りのゴルーチンが送信で止まり、3 つが互いを待つ。
 	opMu  sync.Mutex
-	fsw   *fsnotify.Watcher // いまの監視。Add するのは 1 回だけ（release を見る）。外した後は nil。opMu で守る
-	dir   string            // 監視中のディレクトリ（実体の親）。空なら監視していない。opMu で守る
-	ended bool              // run が終わった。以後は監視を作らない。opMu で守る
+	cur   *dirWatch // いまの監視。外した後は nil。opMu で守る
+	ended bool      // run が終わった。以後は監視を作らない。opMu で守る
 
 	// mu は監視対象を守る。receive（matches）と run（emit）が取るため、持ったまま待たない。
 	mu     sync.Mutex
 	target string // Watch に渡されたパスの絶対パス。Event.Path に載せる。空なら監視していない
 	real   string // target のシンボリックリンクを解決した実体のパス。イベントの名前と比べる
 
-	// 次の 2 つは、テストだけが差し替える（UT-405 ケース 6・7）。
+	// 次の 2 つは、テストだけが差し替える（UT-405 ケース 6・7・11・12）。
 	onError  func(error)                   // fsnotify のエラーを受け取る
 	closeFSW func(*fsnotify.Watcher) error // fsnotify の監視を閉じる
 }
@@ -92,11 +91,11 @@ func New(ctx context.Context) (*Watcher, error) {
 	}
 
 	// 監視を作れない環境では、ここで失敗させる。作ったものは最初の Watch が使う。
-	fsw, err := w.open()
+	cur, err := w.open()
 	if err != nil {
 		return nil, err
 	}
-	w.fsw = fsw
+	w.cur = cur
 
 	go w.run(ctx)
 	return w, nil
@@ -133,13 +132,13 @@ func (w *Watcher) Watch(path string) error {
 
 	// **監視対象は fsnotify を呼ぶ前に差し替える**（IMP-140）。外している前のディレクトリの
 	// イベントは新しい実体の名前と合わずに捨てられ、新しいディレクトリの最初のイベントも落とさない。
-	// 同じディレクトリなら、差し替えるだけでよい。
+	// 同じディレクトリの監視が続いていれば、差し替えるだけでよい。**終わっていれば付け直す**（BUG-135）。
 	w.setTarget(abs, real)
-	if w.dir != "" && samePath(w.dir, dir) {
+	if w.cur.watches(dir) {
 		return nil
 	}
 
-	if w.dir != "" {
+	if w.cur.used() {
 		w.release()
 	}
 	if err := w.add(dir); err != nil {
@@ -157,7 +156,7 @@ func (w *Watcher) Unwatch() {
 	defer w.opMu.Unlock()
 
 	w.setTarget("", "")
-	if w.dir != "" {
+	if w.cur.used() {
 		w.release()
 	}
 }

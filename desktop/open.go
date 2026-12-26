@@ -144,8 +144,10 @@ func (a *App) openOutcome(req openRequest) (*DocumentDTO, openOutcome, error) {
 
 	// 書き込み（IMP-195 の 8）の直後に届く監視のイベントで、同じ再描画を繰り返さない。
 	// **current を差し替えない**——差し替えると鍵だけが新しくなり、画面の目印と食い違って
-	// 以後の指示がすべて Stale になる（IMP-192）。
+	// 以後の指示がすべて Stale になる（IMP-192）。**監視だけは確かめる**——フォルダが消えてすぐに
+	// 同じ内容で戻ったときもここに来るが、監視は終わっている（BUG-135）。
 	if err == nil && unchangedOnWatch(req, before, doc, a.edit.Deleted()) {
+		a.keepWatch(doc.Path)
 		return nil, outcomeKept, nil
 	}
 
