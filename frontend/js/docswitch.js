@@ -19,12 +19,16 @@ import { clearFormatState } from "./format.js";
 import { clearLineNumbers } from "./linenumbers.js";
 import { clearComments } from "./comments.js";
 import { leavePngPanel } from "./pngpanel.js";
+import { releaseHold } from "./readpos.js";
 
 // leaveDocument は前の文書に結び付いた画面の状態を解く（IMP-250）。**足すときもこの関数の中に置き、
 // 呼び出し元に書かない。**
 export function leaveDocument() {
   // **編集欄（セル・コードブロック）は、ここでは開いていない**（4.75.0）。開いている間は文書を切り替える操作を拒み、
   // 切り替えの知らせは blockedit.js が控えて、閉じた時点で当てる（IMP-264, IMP-220 の手順 0a）。
+
+  // 図を描き終えるのを待って位置を保っていれば、やめる（IMP-220, IMP-267。BUG-124）。
+  releaseHold();
 
   // 右クリックメニューを閉じる（FR-063, IMP-249）。メニューが指していたリンクや選択範囲が無くなる。
   closeContextMenu();

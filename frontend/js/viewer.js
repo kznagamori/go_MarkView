@@ -32,6 +32,7 @@ import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
 import { applyPictureTheme } from "./picturetheme.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
+import { applyScroll, holdUntil, moveTo, releaseHold } from "./readpos.js";
 import { flushZoom } from "./zoom.js";
 import { attachComments, prepareComments } from "./comments.js";
 import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
@@ -132,8 +133,25 @@ export function scrollToAnchor(fragment) {
 
   // **移動先が折りたたみの中にあれば開いてから移動する**（MD-026, IMP-223）。
   openAncestorDetails(target);
-  target.scrollIntoView();
+  moveTo({ element: target });
   syncActive();
+}
+
+// startDrawings は手順 8 の描画を始め、描き終えるまで手順 9 の位置を保たせる（FR-014, DSP-350。BUG-124）。**数式の書体の読み込みも
+// 待つ**——届くと、行の折り返しが変わりうる。描くものが無い文書では何も待たせない。
+function startDrawings(markdown, doc) {
+  const jobs = [drawDiagrams(markdown, doc.needsMermaid, startDrawing())];
+  if (doc.needsKaTeX) jobs.push(drawMath(markdown).then(() => mathFonts(markdown)));
+
+  const draws = doc.needsMermaid || doc.needsPlantUML || doc.needsWaveDrom || doc.needsKaTeX;
+  holdUntil(draws ? Promise.allSettled(jobs) : null);
+}
+
+// mathFonts は、描いた数式の書体が届くのを待つ。**組んでから ready を読む**——書体を読み始めるのは組むときで、その前に読むと、
+// WebKitGTK は済んだ約束を返す（初めて数式を描いたときだけ、後から届いた書体の分だけずれた）。
+function mathFonts(markdown) {
+  void markdown.offsetHeight;
+  return document.fonts.ready;
 }
 
 // renderDocument は DocumentDTO を画面へ反映する（IMP-220）。
@@ -143,9 +161,11 @@ export function renderDocument(doc) {
   const viewer = $("viewer");
   const markdown = $("markdown");
 
-  // scroll.mode === "keep" のために、差し替える前の位置を控える（IMP-321）。
+  // scroll.mode === "keep" のために、差し替える前の位置を控える（IMP-321）。**前の描画の図を描き終える前なら、画面の位置ではなく、
+  // 保とうとしていたもの**（見出しか、当て直す値）を引き継ぐ——描きかけの本文での値を控えると、続けて更新したときにずれていく。
   flushZoom();
-  const previousTop = viewer.scrollTop;
+  const held = releaseHold();
+  const previous = { scrollTop: viewer.scrollTop, ...(held && held.target) };
 
   // 0a. 引き継ぐ状態を控える、または解除する（DSP-352）。
   //     **ここはまだ前の描画の鍵（state.doc.refKey）で照合する**——0b より前に置く。
@@ -258,11 +278,10 @@ export function renderDocument(doc) {
   //    ここから先は描かれず、DOM にも書き込まれない。
   //    図を 1 つ描き終えるたびに media.js の onDiagramSettled が、両方を出し終えたら
   //    onAllDiagramsSettled が呼ばれる（IMP-230, IMP-228）。PlantUML と WaveDrom は条件を付けずに描く（drawDiagrams）。
-  drawDiagrams(markdown, doc.needsMermaid, startDrawing());
-  if (doc.needsKaTeX) drawMath(markdown);
+  startDrawings(markdown, doc);
 
-  // 9. スクロール位置を設定する（13 章 ScrollDTO）。
-  applyScroll(viewer, doc.scroll, previousTop);
+  // 9. スクロール位置を設定する（13 章 ScrollDTO）。図と数式を描き終えるまで保つ（BUG-124）。
+  applyScroll(doc.scroll, previous);
 
   // 10. アウトラインとステータスを更新する。
   renderOutline(doc.headings);
@@ -339,37 +358,4 @@ export function focusViewer() {
 // 枚を自動で閉じる経路（closeTreeFilter(false) / closeTreeSort(false)）は、閉じてからここを通るため当たらない。
 function isFocusHeldElsewhere() {
   return isAboutOpen() || isEditorsOpen() || isExpandOpen() || isTreeFilterFocused() || isTreeSortFocused() || isDiagramStyleFocused();
-}
-
-// applyScroll は ScrollDTO の mode に従って位置を決める（IMP-302）。
-//
-// **スムーススクロールを使わない。** アンカーへは即座に移動する（FR-041）。
-function applyScroll(viewer, scroll, previousTop) {
-  switch (scroll.mode) {
-    case "anchor": {
-      // 開いた直後のアンカー復元も、本文のリンクと同じ findInDocument を通す（IMP-223）。
-      // scroll.anchor は Go 側が復号したフラグメントで、接頭辞を付けていない（IMP-302）。
-      const target = scroll.anchor ? findInDocument(scroll.anchor) : null;
-      if (target) {
-        openAncestorDetails(target);
-        target.scrollIntoView();
-        return;
-      }
-      // 見出しが見つからない場合は先頭へ。位置を動かさないと、リンクを
-      // 踏んだのに何も起きていないように見える。
-      viewer.scrollTop = 0;
-      return;
-    }
-
-    case "restore":
-      viewer.scrollTop = scroll.top;
-      return;
-
-    case "keep":
-      viewer.scrollTop = previousTop;
-      return;
-
-    default:
-      viewer.scrollTop = 0;
-  }
 }

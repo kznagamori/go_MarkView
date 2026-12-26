@@ -279,6 +279,11 @@ input[type="radio"] {
   background: var(--canvas-default);
 }
 
+/* 図を描き終えるまで位置を保っている間（readpos.js の stay）。Chromium が自分で位置を直す働きを止める（IMP-220, NFR-061） */
+.viewer.is-holding {
+  overflow-anchor: none;
+}
+
 /* 本文の「領域」だけをここで与える（DSP-120）。
    書体・行の高さ・要素ごとの体裁は markdown.css が持つ（DSP-121）。 */
 .markdown-body {
