@@ -325,16 +325,22 @@ export function overlayScrollbarWidth() {
 
 // themeCanvasColor はテーマ（'light' | 'dark'）の --canvas-default の値を返す（DSP-010）。読めなければ "transparent"。
 // 図の PNG 保存の地（IMP-255）と、WaveDrom の図の矢印の上の文字の下敷き（IMP-234）が使う。
+export function themeCanvasColor(theme) {
+  return themeColor(theme, "--canvas-default") || "transparent";
+}
+
+// themeColor は、テーマの色のトークン（name）の値を返す（DSP-010）。読めなければ空文字。**図だけを画像に読む PNG 保存では
+// var() が効かない**ので、図の中に書く色（GitHub の見た目のリンク。IMP-231）もここで値にする。
 //
 // **#app の外**に置いた見本の要素（hidden。data-theme にテーマ）で読む——#app の中に置くと、#app の data-theme を継承して
 // 選んだテーマと違う値になりうる（DSP-011）。**値を JavaScript に書き写さない。**
-export function themeCanvasColor(theme) {
+export function themeColor(theme, name) {
   const sample = document.createElement("div");
   sample.hidden = true;
   sample.dataset.theme = theme === "dark" ? "dark" : "light";
   document.body.appendChild(sample);
   try {
-    return getComputedStyle(sample).getPropertyValue("--canvas-default").trim() || "transparent";
+    return getComputedStyle(sample).getPropertyValue(name).trim();
   } finally {
     sample.remove();
   }

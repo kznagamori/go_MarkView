@@ -1,4 +1,4 @@
-// diagramfix.js — 描いた Mermaid の図の、影の直し（MD-080, DSP-270, NFR-061, IMP-231。4.186.0）。
+// diagramfix.js — 描いた Mermaid の図の、影とリンクの直し（MD-080, DSP-270, DSP-024, NFR-061, IMP-231。4.186.0）。
 //
 // **DOM だけを扱い、state を読まない。自前の他のモジュールも import しない**（IMP-200）。使うのは lazy.js の mountDiagram だけで、
 // 本文・テーマの描き直し・PNG 保存のための描き直しのすべてがそこを通る。拡大画面は、本文の図をそのまま移す。
@@ -44,4 +44,20 @@ function make(name, attributes) {
   const element = document.createElementNS(SVG, name);
   for (const [key, text] of Object.entries(attributes)) element.setAttribute(key, text);
   return element;
+}
+
+// githubLinks は、GitHub の見た目の図で、GitHub には無い影を外し、URL を付けたノードの文字をリンクの見た目にする（BUG-117）。
+// Mermaid に渡す影の値は 1 つで、図のすべての箱に効くため、描いた後に外す。**shadowFilters より先に呼ぶ。**
+//
+//   - シーケンス図の登場人物（箱とデータベースの形）と、click で URL を付けたノード（a の中）には、影を付けない
+//   - URL を付けたノードの文字は、リンクの色（linkColor）と下線にする。**書き手が文字の色を決めたノード（style・classDef の
+//     color）は、その色のままで下線だけを付ける**（GitHub の実物も同じ。青にすると、濃い地の上の白い文字が読めなくなる）。
+//     そのノードでは、Mermaid が文字を包む g に fill を書く。**色は値で受ける**——var() で書くと、図だけを画像に読む PNG 保存
+//     （IMP-255）で効かない
+export function githubLinks(svg, linkColor) {
+  for (const element of svg.querySelectorAll(".actor[filter], a[filter], a [filter]")) element.removeAttribute("filter");
+  for (const label of svg.querySelectorAll("a .html-label, a text")) {
+    label.style.textDecoration = "underline";
+    if (!label.closest("a g[fill]")) Object.assign(label.style, { color: linkColor, fill: linkColor });
+  }
 }
