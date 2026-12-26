@@ -35,6 +35,9 @@ const WAVE_FILES = [
 // 信号の名前の書体（WaveDrom のスキンの text と同じ書体と大きさ。MD-088 の全角の名前）
 const NAME_FONT = "11pt Helvetica";
 
+// 矢じりの向きを決めさせるために、曲線の制御点をずらす割合（aimArrows。BUG-130）
+const AIM_SHIFT = 0.001;
+
 // 名前の幅を測る canvas の文脈（初めて要るときに作る）
 let nameContext = null;
 
@@ -206,18 +209,51 @@ function waveSvg(source, theme, canvas) {
     const skins = { ...window.wavedrom.waveSkin, ...window.WaveSkin };
     const skin = skinFor(shape, theme, skins, mono && kind === "signal");
 
-    // 5. 図の木を作り、できた図の大きさを確かめ、色を直して文字列にする
+    // 5. 図の木を作り、できた図の大きさを確かめ、色と矢じりの向きを直して文字列にする
     const tree = window.wavedrom.renderAny(0, value, { [name]: skin }, false, false);
     if (exceedsDrawn(tree)) return { reason: S.waveTooLarge };
     const width = tree[1].width;
     const height = tree[1].height;
     if (!(width > 0 && height > 0)) return { reason: S.waveFailed };
     recolor(tree, theme, canvas, mono);
+    aimArrows(tree);
     return { svg: window.wavedrom.onml.stringify(tree), width, height };
   } catch {
     // 描く途中の例外（WaveDrom の中・深すぎる入れ子など）
     return { reason: S.waveFailed };
   }
+}
+
+// aimArrows は、できた図の木の、矢じりを持つ曲線の向きを決まるようにする（MD-088, NFR-061。4.186.0。BUG-130）。木をそのまま
+// 書き換える。
+//
+// 矢じりの向きは、曲線の端と、その隣の制御点を結ぶ方向で決まる。WaveDrom は `-~>` と `<-~>` の 2 つを同じ位置に書くので、
+// **WebKitGTK は向きを決められず、いつも右へ向ける**（Chromium は 1 つ先の制御点から決める）。同じ位置の制御点だけを、もう
+// 1 つの制御点の方へ 0.1 % ずらす（線の形は見分けられないほどしか変わらない）。W1 と L1 で分けない——分けると、保存した PNG が
+// 環境で変わる。**同梱の WaveDrom は改変しない**（BR-042）。
+function aimArrows(tree) {
+  const stack = [tree];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (node[0] === "path" && /marker-/.test(node[1].style)) aimCurve(node[1]);
+    for (const child of node) if (Array.isArray(child)) stack.push(child);
+  }
+}
+
+// aimCurve は曲線 1 本（`M x,y c x1, y1 x2, y2 x, y`。c からは始まりの点からの位置）を直す。直線と折れ線は触らない。
+function aimCurve(path) {
+  const [start, curve] = path.d.split(" c ");
+  if (!curve) return;
+
+  const [x1, y1, x2, y2, x, y] = curve.split(/[\s,]+/).map(Number);
+  const shift = (from, to) => from + (to - from) * AIM_SHIFT;
+  const first = path.style.includes("marker-start") && x1 === 0 && y1 === 0;
+  const last = path.style.includes("marker-end") && x2 === x && y2 === y;
+  if (!first && !last) return;
+
+  const c1 = first ? [shift(x1, x2), shift(y1, y2)] : [x1, y1];
+  const c2 = last ? [shift(x2, x1), shift(y2, y1)] : [x2, y2];
+  path.d = `${start} c ${c1.join(", ")} ${c2.join(", ")} ${x}, ${y}`;
 }
 
 // measureNames は全角の文字を含む信号の名前の幅を測って、WaveDrom が幅として読む形（['tspan', 名前] に textWidth を
