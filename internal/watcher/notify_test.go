@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 )
@@ -69,14 +68,12 @@ func TestWatch_KeepsLatest(t *testing.T) {
 // TestWatch_DoesNotBlock は、通知を取り出さないまま書き込みを重ねても Watch が戻ることを
 // 検証する（UT-405 ケース 4。根拠: FR-111, NFR-020 / IMP-140, IMP-024）。
 //
-// **止まる筋書きは fsnotify v1.10.1 の Windows 実装にある。** 監視のゴルーチンが送信で
-// 止まると fsnotify のイベントを読まなくなり、送信のバッファ（50 件）が埋まると読み取りの
-// ゴルーチンが止まる。Add / Remove も同じゴルーチンが処理するため、Watch が戻らない。
-// 文書を開く処理は ioMu を持ったまま Watch を呼びうるため、アプリ全体が止まる（IMP-192）。
+// **止まる筋書きは fsnotify v1.10.1 の Windows 実装にある。** 通知の送信で止まるゴルーチンが
+// fsnotify のイベントも読んでいると、送信のバッファ（50 件）が埋まったところで、fsnotify の読み取りの
+// ゴルーチンが止まる。Add も同じゴルーチンが処理するため、Watch が戻らない。文書を開く処理は ioMu を
+// 持ったまま Watch を呼びうるため、アプリ全体が止まる（IMP-192）。
 //
-// 200 回の書き込みを読み終える前に Watch を呼ぶと、Watch が錠を持ったまま fsnotify を待つ筋
-// （BUG-077）でも落ちる。手元では読み終えてから呼ぶため通り、遅い CI のランナーでだけ落ちていた。
-// その筋はケース 5（TestWatch_SwitchWhileBusy）が確実に見る。
+// いまは、fsnotify を読むゴルーチン（receive）と通知を送るゴルーチン（run）を分けてある（BUG-134）。
 func TestWatch_DoesNotBlock(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "a.md")
@@ -127,15 +124,19 @@ func TestWatch_DoesNotBlock(t *testing.T) {
 // BUG-077）。
 //
 // **止まる筋書きは fsnotify v1.10.1 の Windows 実装にある。** Add / Remove は読み取りのゴルーチンに
-// 頼まれ、返事が来るまで戻らない。Watch / Unwatch が監視のゴルーチンの取る錠を持ったまま待つと、
-// 監視のゴルーチンはイベントの照合でその錠を待って読むのをやめ、読み取りのゴルーチンは送信で止まり、
-// 頼まれた Add / Remove に戻れない。対象以外のファイルのイベントも照合を通る（IMP-141）。
+// 頼まれ、返事が来るまで戻らない。Watch / Unwatch がイベントの照合で取る錠を持ったまま待つと、読む側は
+// その錠を待って読むのをやめ、読み取りのゴルーチンは送信で止まり、頼まれた Add / Remove に戻れない。
+// 対象以外のファイルのイベントも照合を通る（IMP-141）。
+//
+// 監視を外すたびに作り直す形にしてから（BUG-134）、この筋は起きにくくなった。いまは、書き込みが続く間の
+// 切り替えが戻ることと、その後も監視が効くことを見る。**Linux では、外した監視が閉じ終わるのをまったく
+// 待たない実装を捕まえる**（inotify の数の上限に達する）。
 //
 // ケース 4 と違い、書き込みを続けたまま何度も切り替える——読み終えるのを待たないため、遅い
 // ランナーでなくても筋書きが起きる。イベントは取り出さない（送出はバッファを上書きして止まらない。
 // ケース 4）。
 //
-// 1 巡で止まるのは 1 割ほどである（直す前の実装を W1 で 20 回回し、15 巡では 4 回通った）。
+// 1 巡で止まるのは 1 割ほどである（BUG-077 を直す前の実装を W1 で 20 回回し、15 巡では 4 回通った）。
 // 巡の数は、止まる実装を確実に捕まえるためのものである。
 const switchRounds = 100
 
@@ -151,33 +152,7 @@ func TestWatch_SwitchWhileBusy(t *testing.T) {
 		t.Fatalf("Watch がエラーを返した: %v", err)
 	}
 
-	// 監視中のディレクトリで、対象以外のファイルを書き続ける。失敗しても続ける（止まる実装の
-	// 筋書きに要るのはイベントの数だけである）。
-	stop := make(chan struct{})
-	var writers sync.WaitGroup
-	for g := 0; g < 4; g++ {
-		writers.Add(1)
-		go func(g int) {
-			defer writers.Done()
-			for i := 0; ; i++ {
-				select {
-				case <-stop:
-					return
-				default:
-				}
-				name := filepath.Join(busy, fmt.Sprintf("noise-%d-%d.txt", g, i%50))
-				_ = os.WriteFile(name, []byte{byte(i)}, 0o644)
-			}
-		}(g)
-	}
-	stopWriters := func() {
-		select {
-		case <-stop:
-		default:
-			close(stop)
-		}
-		writers.Wait()
-	}
+	stopWriters := writeNoise(busy)
 	defer stopWriters()
 
 	steps := []struct {
