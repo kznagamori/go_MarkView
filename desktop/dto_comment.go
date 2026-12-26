@@ -2,7 +2,7 @@ package desktop
 
 import "github.com/kznagamori/go_MarkView/internal/document"
 
-// 本ファイルはコメント（FR-160〜FR-162）の受け渡しに使う型を定める（IMP-324。4.169.0）。処理の中身は comment.go（IMP-199）と
+// 本ファイルはコメント（FR-160〜FR-163）の受け渡しに使う型を定める（IMP-324。4.169.0）。処理の中身は comment.go（IMP-199）と
 // document（IMP-139）にある。
 //
 // **位置を渡すのは、Go からフロントエンドへは「書いてある行番号」、フロントエンドから Go へは「いまの行番号」である。**
@@ -15,7 +15,9 @@ type CommentDTO struct {
 	Before string `json:"before"`
 	Quote  string `json:"quote"`
 	After  string `json:"after"`
-	Text   string `json:"text"` // コメントの文。改行は LF
+	Text   string `json:"text"`  // コメントの文。改行は LF
+	Color  string `json:"color"` // ""（黄）| "red" | "blue" | "green"（FR-163。4.186.0）
+	Done   bool   `json:"done"`  // 完了したか（同上）。AddComment / UpdateComment では見ない（MarkComment で変える）
 }
 
 // CommentRequestDTO は AddComment / UpdateComment の引数。
@@ -39,7 +41,7 @@ type CommentResultDTO struct {
 	Stale   bool            `json:"stale"`   // 見ていた一覧が古かった・ペインを出していない。通知しない
 	Error   *ErrorDTO       `json:"error"`   // edit-conflict / edit-failed / comment-rejected
 	Redraw  bool            `json:"redraw"`  // 本文の行番号が動き、document:changed で描き直す（IMP-199 の 8。4.170.0）
-	Count   int             `json:"count"`   // まとめ直しで移した数・すべて削除で消した数（FR-162。4.170.0）
+	Count   int             `json:"count"`   // まとめ直しで移した数・すべて削除と完了の削除で消した数（FR-162, FR-163）
 	List    *CommentListDTO `json:"list"`    // 新しい一覧。Changed が真で Redraw が偽のときだけ
 }
 
@@ -47,7 +49,10 @@ type CommentResultDTO struct {
 func commentDTOs(list []document.Comment) []CommentDTO {
 	dtos := make([]CommentDTO, len(list))
 	for i, c := range list {
-		dtos[i] = CommentDTO{Line: c.Line, Kind: string(c.Kind), Before: c.Before, Quote: c.Quote, After: c.After, Text: c.Text}
+		dtos[i] = CommentDTO{
+			Line: c.Line, Kind: string(c.Kind), Before: c.Before, Quote: c.Quote, After: c.After, Text: c.Text,
+			Color: string(c.Color), Done: c.Done,
+		}
 	}
 
 	return dtos
@@ -58,5 +63,6 @@ func commentDTOs(list []document.Comment) []CommentDTO {
 func (d CommentDTO) comment() document.Comment {
 	return document.Comment{
 		Line: d.Line, Kind: document.AnchorKind(d.Kind), Before: d.Before, Quote: d.Quote, After: d.After, Text: d.Text,
+		Color: document.CommentColor(d.Color), Done: d.Done,
 	}
 }

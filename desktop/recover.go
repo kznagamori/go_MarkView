@@ -11,7 +11,7 @@ import (
 // 本ファイルは、バインドメソッドの入口で回復したパニックの扱いを持つ（IMP-022, IMP-310, FR-111）。
 //
 // **種別は IMP-310 に従う。** 文書を開くもの（OpenFromTree を含む）は render-error の状態画面、エディタの
-// 4 つ（ListEditorsForTree を含む）は editor-failed（editor.go）、書き込みの 6 つとコメントの 5 つは edit-failed
+// 4 つ（ListEditorsForTree を含む）は editor-failed（editor.go）、書き込みの 6 つとコメントの 7 つは edit-failed
 // （recoverEdit / recoverComment）、SetEditMode・GetCellSource・GetCodeSource は通知しない（recoverEditMode /
 // recoverCellSource / recoverCodeSource）、ツリーの操作は何もしなかったものとする（tree.go の
 // recoverTreeAction）、図の PNG 保存は png-failed（png.go の recoverPNG。4.116.0）。**すべてを状態画面にしない。**
@@ -119,8 +119,8 @@ func (a *App) recoverEdit(res *EditResultDTO) {
 	*res = EditResultDTO{Error: a.editPanicked(r)}
 }
 
-// recoverComment は、コメントの書き込みの 5 つ（AddComment / UpdateComment / DeleteComment / MoveCommentsToEnd /
-// DeleteAllComments）で回復したパニックを edit-failed として返す（IMP-022, IMP-199, IMP-310。4.169.0）。
+// recoverComment は、コメントの書き込みの 7 つ（AddComment / UpdateComment / DeleteComment / MoveCommentsToEnd /
+// DeleteAllComments / MarkComment / DeleteDoneComments）で回復したパニックを edit-failed として返す（IMP-022, IMP-199, IMP-310。4.169.0）。
 func (a *App) recoverComment(res *CommentResultDTO) {
 	r := recover()
 	if r == nil {

@@ -7,7 +7,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// commentsession.go は、編集の判断（EditSession。IMP-109）のうち、コメントの分を持つ（FR-160〜FR-162。4.169.0）。
+// commentsession.go は、編集の判断（EditSession。IMP-109）のうち、コメントの分を持つ（FR-160〜FR-163。4.169.0）。
 
 // CanComment は doc にコメントを書けるかを返す（FR-161）。shown は、コメントペインを出す設定か
 // （App.cfg.CommentsVisible）。doc が Markdown で、CanStart が真で、shown が真のとき。**編集モードかどうかは見ない。**
@@ -22,16 +22,17 @@ func (s *EditSession) CommentRev() uint64 {
 	return s.crev
 }
 
-// isCommentOp は、op がコメントの 5 つのどれかかを返す。
+// isCommentOp は、op がコメントの 7 つのどれかかを返す（4.186.0。それまでは 5 つ）。
 func isCommentOp(op OpKind) bool {
 	switch op {
-	case OpAddComment, OpUpdateComment, OpDeleteComment, OpMoveComments, OpDeleteAllComments:
+	case OpAddComment, OpUpdateComment, OpDeleteComment, OpMoveComments, OpDeleteAllComments,
+		OpMarkComment, OpDeleteDoneComments:
 		return true
 	}
 	return false
 }
 
-// planComment は、コメントの 5 つの指示の Entry を作る（IMP-109 の表の 5、IMP-139）。変わらなければ changed は偽。
+// planComment は、コメントの 7 つの指示の Entry を作る（IMP-109 の表の 5、IMP-139）。変わらなければ changed は偽。
 //
 // ErrBadComment は ErrStale に写す（一覧の版の照合を通った後なので、通常は起きない。通知しない）。**ErrNoCommentPlace と
 // ErrNotEditable はそのまま返す**（理由を知らせる。FR-110。IMP-315）。
@@ -51,8 +52,10 @@ func planComment(r *renderer.Renderer, raw []byte, op Op) (e Entry, changed bool
 		e.Change, err = d.delete(r, op.Index)
 	case OpMoveComments:
 		e.Change, e.Count, changed, err = d.move(r, op.Lines)
-	default: // OpDeleteAllComments
-		e.Change, e.Count, err = d.deleteAll(r)
+	case OpMarkComment:
+		e.Change, changed, err = d.mark(r, op.Index, op.Comment.Color, op.Comment.Done)
+	default: // OpDeleteAllComments / OpDeleteDoneComments
+		e.Change, e.Count, err = d.deleteAll(r, op.Kind == OpDeleteDoneComments)
 		changed = e.Count > 0
 	}
 	if errors.Is(err, ErrBadComment) {

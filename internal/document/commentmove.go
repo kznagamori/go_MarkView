@@ -20,15 +20,13 @@ func PlanMoveComments(r *renderer.Renderer, raw []byte, lines []int) (ch Change,
 }
 
 // PlanDeleteAllComments は、すべてのコメントを取り除く（FR-162）。n は消した数。形の合わない注釈は残す。
-// onlyDone が真なら、完了したものだけを取り除く（FR-163。4.186.0）。
-//
-// TODO(v1.2.0): onlyDone は、まだ見ない（UT-129 のケース 19・20・23 が赤）。
+// onlyDone が真なら、完了したものだけを取り除く（FR-163。4.186.0。残るコメントの行番号は、1 つ消すときと同じに直す）。
 func PlanDeleteAllComments(r *renderer.Renderer, raw []byte, onlyDone bool) (ch Change, n int, err error) {
 	d, err := openComments(r, raw)
 	if err != nil {
 		return nil, 0, err
 	}
-	return d.deleteAll(r)
+	return d.deleteAll(r, onlyDone)
 }
 
 // emptyNote は、取り除いた所に残す中身の無い注釈（MD-093 の「取り除き方」の 2）。どのブロックの間にあっても見え方を
@@ -187,15 +185,22 @@ func (d *commentDoc) removeComments(r *renderer.Renderer, target func(i int) boo
 }
 
 // deleteAll は PlanDeleteAllComments の本体。
-func (d *commentDoc) deleteAll(r *renderer.Renderer) (Change, int, error) {
-	if len(d.list) == 0 {
+func (d *commentDoc) deleteAll(r *renderer.Renderer, onlyDone bool) (Change, int, error) {
+	target := func(i int) bool { return !onlyDone || d.list[i].Done }
+	n := 0
+	for i := range d.list {
+		if target(i) {
+			n++
+		}
+	}
+	if n == 0 {
 		return nil, 0, nil
 	}
-	ch, err := d.removeComments(r, func(int) bool { return true })
+	ch, err := d.removeComments(r, target)
 	if err != nil {
 		return nil, 0, err
 	}
-	return ch, len(d.list), nil
+	return ch, n, nil
 }
 
 // move は PlanMoveComments の本体（IMP-139 の「まとめ直し」）。

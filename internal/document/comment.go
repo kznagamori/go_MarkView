@@ -13,8 +13,8 @@ import (
 // comment.go はコメントを付ける・直す・消す書き換えを作る（IMP-139。FR-161, MD-093。4.169.0）。
 // 書いた後に解き直して、本文のブロックの並びとコメントの一覧が書こうとしたとおりかを確かめる。
 
-// PlanAddComment は、c をファイルの末尾に足す書き換えを作る（MD-093 の「置き場所」）。
-// 書けない文書は ErrNoCommentPlace、決まりに合わない c は ErrBadComment、不正なバイト列は ErrNotEditable。
+// PlanAddComment は、c をファイルの末尾に足す書き換えを作る（MD-093 の「置き場所」）。**c.Done は見ない**（新しいコメントは
+// いつも未完了。FR-163）。書けない文書は ErrNoCommentPlace、決まりに合わない c は ErrBadComment、不正なバイト列は ErrNotEditable。
 func PlanAddComment(r *renderer.Renderer, raw []byte, c Comment) (Change, error) {
 	d, err := openComments(r, raw)
 	if err != nil {
@@ -24,6 +24,7 @@ func PlanAddComment(r *renderer.Renderer, raw []byte, c Comment) (Change, error)
 }
 
 // PlanUpdateComment は、一覧の index 番目のコメントを c に置き換える書き換えを作る。中身が同じなら changed は偽。
+// **c.Done は見ず、今の完了を保つ**（変えるのは PlanMarkComment だけ。FR-163）。
 // 行数が変わるときは、その下を指しているほかのコメントの行番号も、同じ Change で直す（4.170.0）。
 func PlanUpdateComment(r *renderer.Renderer, raw []byte, index int, c Comment) (ch Change, changed bool, err error) {
 	d, err := openComments(r, raw)
@@ -151,9 +152,10 @@ func (d *commentDoc) add(r *renderer.Renderer, c Comment) (Change, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.Text = trimCommentText(c.Text); c.Text == "" {
+	if c.Text = trimCommentText(c.Text); c.Text == "" || !c.Color.known() {
 		return nil, ErrBadComment
 	}
+	c.Done = false
 	eol := lastNewline(d.raw)
 	ch := chain(d.patches([]textEdit{d.appendNotes(c.Encode(eol)+eol, eol)}))
 	if err := d.verify(r, ch, append(slices.Clone(d.list), c)); err != nil {
@@ -252,15 +254,16 @@ func (d *commentDoc) update(r *renderer.Renderer, index int, c Comment) (Change,
 	if index < 0 || index >= len(d.list) {
 		return nil, false, ErrBadComment
 	}
-	if c.Text = trimCommentText(c.Text); c.Text == "" {
+	if c.Text = trimCommentText(c.Text); c.Text == "" || !c.Color.known() {
 		return nil, false, ErrBadComment
 	}
 	// 行番号と控えた文字が今と同じなら、確かめも空白の詰め直しもしない——元の文字が見つからないもの（手で書いた、行数を
-	// 超える番号や長すぎる文字も）は、そのまま残して文だけを直す（FR-161。4.171.0）
+	// 超える番号や長すぎる文字も）は、そのまま残して文と色だけを直す（FR-161。4.171.0）
 	old := d.list[index]
+	c.Done = old.Done
 	sameAnchor := func() bool {
 		a := c
-		a.Text = old.Text
+		a.Text, a.Color = old.Text, old.Color
 		return a == old
 	}
 	if !sameAnchor() {
@@ -269,7 +272,7 @@ func (d *commentDoc) update(r *renderer.Renderer, index int, c Comment) (Change,
 			return nil, false, err
 		}
 	}
-	if sameAnchor() && c.Text == trimCommentText(old.Text) {
+	if sameAnchor() && c.Color == old.Color && c.Text == trimCommentText(old.Text) {
 		return nil, false, nil
 	}
 

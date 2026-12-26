@@ -2,7 +2,7 @@ package desktop
 
 import "github.com/kznagamori/go_MarkView/internal/document"
 
-// 本ファイルはコメントのバインドメソッドを持つ（IMP-199, IMP-310, IMP-324, FR-161, FR-162。4.169.0）。
+// 本ファイルはコメントのバインドメソッドを持つ（IMP-199, IMP-310, IMP-324, FR-161〜FR-163。4.169.0）。
 //
 // **編集モードかどうかは見ない。** 代わりに、コメントペインを出す設定と、見ていた一覧の版を確かめる（IMP-109 の Check）。
 // 書き込みの手順は編集モードと同じ（editwrite.go の write）で、**本文の行番号が動かないときは描き直さず、新しい一覧を
@@ -48,6 +48,25 @@ func (a *App) DeleteAllComments(rev uint64) (res CommentResultDTO) {
 	defer a.recoverComment(&res)
 
 	return a.writeComment(document.Op{Kind: document.OpDeleteAllComments, CommentRev: rev})
+}
+
+// MarkComment は、一覧の index 番目のコメントの色と完了だけを変える（FR-163。4.186.0）。
+//
+// **文と控えた文字は受け取らない**——ファイルにあるものを、そのまま残す（IMP-139 の PlanMarkComment）。
+func (a *App) MarkComment(index int, color string, done bool, rev uint64) (res CommentResultDTO) {
+	defer a.recoverComment(&res)
+
+	return a.writeComment(document.Op{
+		Kind: document.OpMarkComment, Index: index, CommentRev: rev,
+		Comment: document.Comment{Color: document.CommentColor(color), Done: done},
+	})
+}
+
+// DeleteDoneComments は、完了したコメントをまとめて消す（FR-163。4.186.0）。
+func (a *App) DeleteDoneComments(rev uint64) (res CommentResultDTO) {
+	defer a.recoverComment(&res)
+
+	return a.writeComment(document.Op{Kind: document.OpDeleteDoneComments, CommentRev: rev})
 }
 
 // writeComment は write の結果を CommentResultDTO へ写す（IMP-324）。**呼び出し元は ioMu を持たないこと。**

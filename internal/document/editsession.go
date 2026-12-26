@@ -29,13 +29,11 @@ const (
 	OpFormat               // ApplyFormat（FR-146, FR-147。4.75.0）
 
 	// コメント（IMP-139。4.169.0）。判断は commentsession.go
-	OpAddComment        // AddComment（FR-161）
-	OpUpdateComment     // UpdateComment（FR-161）
-	OpDeleteComment     // DeleteComment（FR-161）
-	OpMoveComments      // MoveCommentsToEnd（FR-162。4.170.0）
-	OpDeleteAllComments // DeleteAllComments（FR-162。4.170.0）
-
-	// TODO(v1.2.0): この 2 つは、まだどの判断でも扱わない（UT-131 が赤）。
+	OpAddComment         // AddComment（FR-161）
+	OpUpdateComment      // UpdateComment（FR-161）
+	OpDeleteComment      // DeleteComment（FR-161）
+	OpMoveComments       // MoveCommentsToEnd（FR-162。4.170.0）
+	OpDeleteAllComments  // DeleteAllComments（FR-162。4.170.0）
 	OpMarkComment        // MarkComment（FR-163。4.186.0）
 	OpDeleteDoneComments // DeleteDoneComments（FR-163。4.186.0）
 )
@@ -194,7 +192,7 @@ func (s *EditSession) Discard() {
 
 // Check は、指示がいまの描画に対して有効かを確かめる（IMP-195 の 1, 2）。ファイルを読む前に呼ぶ。
 //
-//  1. doc があり、画面が doc を表示していて、編集モードである。**コメントの 5 つは、編集モードの代わりに、
+//  1. doc があり、画面が doc を表示していて、編集モードである。**コメントの 7 つは、編集モードの代わりに、
 //     コメントを書けて（CanComment）、指示を作ったときの一覧の版が今と同じこと**（4.169.0）。取り消しとやり直しは、
 //     編集モードでなくても、コメントを書けるなら通す（コメントの操作の分。FR-144）
 //  2. OpTask / OpCell / OpCode / OpFormat なら、ParseRef で解け、鍵が doc.RefKey と一致し、目印の種類が
@@ -246,7 +244,7 @@ func (s *EditSession) Check(doc *Document, showing, shown bool, op Op) error {
 //
 //  4. **raw の SHA-256 が Known と一致する**こと。違えば ErrChanged（書き込まない。FR-143）
 //  5. OpTask は PlanTask、OpCell は PlanCell、OpCode は PlanCode（IMP-122）、OpFormat は PlanFormat
-//     （IMP-124）、OpUndo は Undo、OpRedo は Redo、コメントの 5 つは planComment（IMP-139）。**Markdown の OpCode は、
+//     （IMP-124）、OpUndo は Undo、OpRedo は Redo、コメントの 7 つは planComment（IMP-139）。**Markdown の OpCode は、
 //     行数が変わればコメントの行番号も直す**（ShiftComments。図のファイルはコメントを読まない。4.171.0）。**編集モードで
 //     なければ、取り消しとやり直しはコメントだけの操作に限る**（FR-144）
 //

@@ -31,8 +31,7 @@ type Comment struct {
 	After  string // AnchorText: 見分けるための後の文字（無ければ空）
 	Text   string // コメントの文
 
-	// 色と完了の印（FR-163。4.186.0。commentmark.go）。
-	// TODO(v1.2.0): 読み書き（parseComment と Encode）は、まだ印を見ない（UT-124・UT-125 が赤）。
+	// 色と完了の印（FR-163。4.186.0。commentmark.go）
 	Color CommentColor // 色。ゼロ値は黄
 	Done  bool         // 完了したか
 }
@@ -80,7 +79,7 @@ func ParseComments(text []byte, blocks renderer.CommentBlocks) (list []Comment, 
 
 // parseComment は注釈 1 つ（`<!--` から `-->` まで。前後に空白があってよい）を読む。形が違えば ok は偽。
 //
-// `<!-- L<数字>[ "<引用>"]: <文> -->` を先頭から順に読む。空白は、どこも半角空白 1 つだけを認める（MD-093 の「読み方」の 3）。
+// `<!-- L<数字>（ [<印>]）（ "<引用>"）: <文> -->` を先頭から順に読む。空白は、どこも半角空白 1 つだけを認める（MD-093 の「読み方」の 3）。
 func parseComment(s string) (c Comment, ok bool) {
 	s, ok = strings.CutPrefix(strings.Trim(s, commentSpaces), commentHead)
 	if !ok {
@@ -99,6 +98,11 @@ func parseComment(s string) (c Comment, ok bool) {
 
 	// 数字より後ろは、引用と文のエスケープ（`&gt;` など）を先に解く。区切りの `"`・`[ ]`・`:` は変わらない
 	s = entityUnescaper.Replace(s[digits:])
+	if marked, found := strings.CutPrefix(s, markHead); found {
+		if c.Color, c.Done, s, ok = parseMark(marked); !ok {
+			return Comment{}, false
+		}
+	}
 	if quoted, found := strings.CutPrefix(s, ` "`); found {
 		if s, ok = c.parseQuote(quoted); !ok {
 			return Comment{}, false
@@ -171,7 +175,7 @@ func (c Comment) Encode(newline string) string {
 		quote = ` "` + quote + `"`
 	}
 	body := entityEscaper.Replace(quote + ": " + trimCommentText(c.Text))
-	return commentHead + strconv.Itoa(c.Line) + strings.ReplaceAll(body, "\n", newline) + " " + commentEnd
+	return commentHead + strconv.Itoa(c.Line) + encodeMark(c.Color, c.Done) + strings.ReplaceAll(body, "\n", newline) + " " + commentEnd
 }
 
 // quoteSpecials は、控えた文字の中で `\` を付ける文字（MD-093 の「文字の書き方」の 3）。
