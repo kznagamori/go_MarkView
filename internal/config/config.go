@@ -210,11 +210,22 @@ var (
 	diagramColors = []string{"", "indigo", "emerald", "rose", "amber", "midnight"}
 )
 
+// windowSide は、保存されたウィンドウの幅か高さを丸める（IMP-153, UI-113。4.186.0。BUG-119）。
+//
+// **1 以上で最小より小さい値は、最小に合わせる**（壊れた値ではない）。GTK は、影とタイトルバーまで最小の大きさに
+// 数えるため、Linux で最小まで縮めて閉じると 588 × 391 が保存される。既定値へ戻すと、次の起動で 1280 × 860 になる。
+func windowSide(saved, minimum, fallback int) int {
+	if saved <= 0 {
+		return fallback
+	}
+	return max(saved, minimum)
+}
+
 // Normalize は範囲外の値を既定値へ丸める（IMP-153, UI-113）。
 //
 // **範囲外・ゼロ値・負値はすべて既定値へ置き換える。** 最小値へ切り詰めない。
 // 保存された値が範囲外になるのはファイルが壊れた場合であり、その値を元に
-// 復元しようとするより、既定値から始めるほうが確実である。
+// 復元しようとするより、既定値から始めるほうが確実である。**例外はウィンドウの大きさだけ**（windowSide）。
 func (c *Config) Normalize() {
 	d := Default()
 
@@ -227,13 +238,8 @@ func (c *Config) Normalize() {
 	if c.FileTreeWidth < MinPaneWidth {
 		c.FileTreeWidth = d.FileTreeWidth
 	}
-	// TODO(v1.2.0): 1 以上で最小より小さい値は、最小に合わせる（UT-504 のケース 5・7・27〜29 が赤。BUG-119）
-	if c.WindowWidth < MinWindowW {
-		c.WindowWidth = d.WindowWidth
-	}
-	if c.WindowHeight < MinWindowH {
-		c.WindowHeight = d.WindowHeight
-	}
+	c.WindowWidth = windowSide(c.WindowWidth, MinWindowW, d.WindowWidth)
+	c.WindowHeight = windowSide(c.WindowHeight, MinWindowH, d.WindowHeight)
 
 	// 4.116.0 の項目（IMP-153）。一覧に無い文字列と範囲外の倍率は既定値へ戻す。
 	// **倍率を最寄りの 1 や 4 へ切り詰めない**（上と同じ理由）。
