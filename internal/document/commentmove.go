@@ -224,8 +224,10 @@ func (d *commentDoc) move(r *renderer.Renderer, lines []int) (ch Change, moved i
 	if moved == 0 && slices.EqualFunc(d.list, lines, func(c Comment, n int) bool { return c.Line == n }) {
 		return nil, 0, false, nil
 	}
-	ch, err = d.planRemoval(r, marked, func(rm removal) ([]textEdit, []Comment) {
-		return d.placeAtEnd(rm, lines, moved)
+	ch, err = atEnd(func(blank bool) (Change, error) {
+		return d.planRemoval(r, marked, func(rm removal) ([]textEdit, []Comment) {
+			return d.placeAtEnd(rm, lines, moved, blank)
+		})
 	})
 	if err != nil {
 		return nil, 0, false, err
@@ -238,8 +240,8 @@ func (d *commentDoc) move(r *renderer.Renderer, lines []int) (ch Change, moved i
 //
 // **注釈の原文のバイト列をそのまま移し、替えるのは行番号の数字だけとする**——組み立て直すと、手で書いたものの中身が
 // 変わりうる。**行の頭の空白だけは移さない**（MD-093 の「行の頭から書く」）。字下げしたままでは、リストで終わる文書の
-// 末尾で、リストの中へ入る。
-func (d *commentDoc) placeAtEnd(rm removal, lines []int, moved int) (edits []textEdit, want []Comment) {
+// 末尾で、リストの中へ入る。blank は appendNotes へ渡す。
+func (d *commentDoc) placeAtEnd(rm removal, lines []int, moved int, blank bool) (edits []textEdit, want []Comment) {
 	eol := lastNewline(d.raw)
 	want = slices.Clone(d.list)
 	var notes []byte
@@ -262,7 +264,7 @@ func (d *commentDoc) placeAtEnd(rm removal, lines []int, moved int) (edits []tex
 		edits = append(edits, textEdit{from: at, to: at, new: notes})
 	default:
 		// 取り除くまとまりの後ろには必ず本文かほかの注釈があるので、ファイルの終わり方は変わらない
-		edits = append(edits, d.appendNotes(string(notes), eol))
+		edits = append(edits, d.appendNotes(string(notes), eol, blank))
 	}
 	return edits, want
 }

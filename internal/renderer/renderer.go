@@ -196,7 +196,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	var buf bytes.Buffer
 	doc := r.md.Parser().Parse(text.NewReader(source), parser.WithContext(pc))
 	comments, _ := collectComments(doc, source, shift)
-	if err := r.md.Renderer().Render(&buf, source, doc); err != nil {
+	if err := r.renderTree(&buf, source, doc); err != nil {
 		return Result{}, fmt.Errorf("cannot convert markdown: %w", err)
 	}
 

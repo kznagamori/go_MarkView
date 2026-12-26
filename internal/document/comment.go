@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"errors"
 	"regexp"
 	"slices"
 	"sort"
@@ -55,6 +56,7 @@ type commentDoc struct {
 	list   []Comment // いまの一覧（ファイルに書かれた順）
 	at     []int     // list[i] が locs.Comments.Items の何番目か
 	starts []int     // 各行の頭。末尾が改行なら、その後ろ（len(text)）も入る
+	shown  []string  // text を描いた HTML の行（verify が要るときに 1 回だけ求める）
 }
 
 // openComments は raw を解き、いまの一覧を読む。不正なバイト列は ErrNotEditable。
@@ -130,7 +132,13 @@ func (d *commentDoc) verify(r *renderer.Renderer, ch Change, want []Comment) err
 	if !slices.Equal(got.list, want) || got.locs.Digest != d.locs.Digest {
 		return ErrNoCommentPlace
 	}
-	if d.locs.OpenComment && !slices.Equal(visibleLines(r, got.text), visibleLines(r, d.text)) {
+	if !d.locs.OpenComment {
+		return nil
+	}
+	if d.shown == nil { // 書き方を変えて何度か確かめるので、元の文書を描くのは 1 回にする
+		d.shown = visibleLines(r, d.text)
+	}
+	if !slices.Equal(visibleLines(r, got.text), d.shown) {
 		return ErrNoCommentPlace
 	}
 	return nil
@@ -168,8 +176,23 @@ func (d *commentDoc) add(r *renderer.Renderer, c Comment) (Change, error) {
 	}
 	c.Done = false
 	eol := lastNewline(d.raw)
-	ch := chain(d.patches([]textEdit{d.appendNotes(c.Encode(eol)+eol, eol)}))
-	if err := d.verify(r, ch, append(slices.Clone(d.list), c)); err != nil {
+	return atEnd(func(blank bool) (Change, error) {
+		ch := chain(d.patches([]textEdit{d.appendNotes(c.Encode(eol)+eol, eol, blank)}))
+		return ch, d.verify(r, ch, append(slices.Clone(d.list), c))
+	})
+}
+
+// atEnd は、末尾に注釈を足す書き換え plan を、空行を挟む形で作り、本文の見え方が変わるなら、挟まない形で作り直す
+// （MD-093 の「置き場所」の 5。4.189.0。BUG-132）。
+//
+// リストの項目の中の閉じていないコードブロックで終わる文書では、挟んだ空行がコードの中身になる。行の頭から書いた注釈は、空行が
+// 無くてもリストを終わらせる。**一番外側の閉じていないコードブロックでは、どちらでも中に入るので、書かない。**
+func atEnd(plan func(blank bool) (Change, error)) (Change, error) {
+	ch, err := plan(true)
+	if errors.Is(err, ErrNoCommentPlace) {
+		ch, err = plan(false)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return ch, nil
@@ -213,7 +236,8 @@ func squashSpaces(s string) string {
 }
 
 // appendNotes は、notes（改行で終わる注釈）をファイルの末尾に足す書き換えを返す（MD-093 の「置き場所」）。
-func (d *commentDoc) appendNotes(notes, eol string) textEdit {
+// blank が偽なら、本文との間に空行を挟まない（atEnd）。
+func (d *commentDoc) appendNotes(notes, eol string, blank bool) textEdit {
 	insert := func(pos int, s string) textEdit { return textEdit{from: pos, to: pos, new: []byte(s)} }
 
 	// ファイルがコメントで終わっていれば、空行を挟まずにその次の行へ書く。後ろに元からあった空行は、そのまま残す。
@@ -235,7 +259,7 @@ func (d *commentDoc) appendNotes(notes, eol string) textEdit {
 	if !ended {
 		head = eol
 	}
-	if !isBlank(body[bytes.LastIndexByte(body, '\n')+1:]) { // 最後の行が空行でなければ、空行を 1 つ挟む
+	if blank && !isBlank(body[bytes.LastIndexByte(body, '\n')+1:]) { // 最後の行が空行でなければ、空行を 1 つ挟む
 		head += eol
 	}
 	return insert(end, head+notes)

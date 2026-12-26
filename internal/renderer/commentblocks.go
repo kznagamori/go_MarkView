@@ -96,15 +96,6 @@ func commentSpan(h *ast.HTMLBlock, body []byte) (Span, bool) {
 	return span, true
 }
 
-// opensComment は、生 HTML のブロック n が、閉じていない注釈で終わっているかを返す（Locations.OpenComment）。
-//
-// goldmark は、空行で生 HTML のブロックを終える（`</div>` の次の行の、空行を含む注釈など）。**画面では、そこから後ろの別の
-// 注釈の `-->` までが、すべて注釈の続きとして消える**——その注釈を取り除くと、以後の本文が画面から消える。
-func opensComment(n *ast.HTMLBlock, body []byte) bool {
-	// 描くときと同じく、tagfilter を当てた後で見る（文字にしたタグの後ろの注釈も、注釈として読まれる）
-	return unclosedComment(append(filterRawHTML(htmlBlockSource(n, body)), '\n')) != ""
-}
-
 // writeBlock は、ブロック n の種類・深さ・中身の文字を h に書く（Locations.Digest）。
 //
 // **中身は、描く元になる文字で見る**——図と数式は末尾の改行を除いたもの（リストの中の閉じていない図に空行が足されても、
