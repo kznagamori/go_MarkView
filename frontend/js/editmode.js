@@ -199,11 +199,16 @@ function render() {
   markEditableBlocks(markdown, on);
 }
 
-// measureScrollbar は #viewer のスクロールバーの幅を --viewer-scrollbar-width として #viewer-frame に与える
-// （DSP-126）。**CSS だけでスクロールバーの幅を得る手段は無い**（IMP-202）。
+// measureScrollbar は #viewer のスクロールバーの幅を --viewer-scrollbar-width として、使うラベル（#editmode-badge）に与える
+// （DSP-126, IMP-260）。**CSS だけでスクロールバーの幅を得る手段は無い**（IMP-202）。
+//
+// **本文を囲む #viewer-frame に書かない**（IMP-246, NFR-012。BUG-121）——変数は中のすべての要素に継承され、書くたびに本文の
+// 全体の体裁が計算し直される（L1 の約 1 MB の文書で 2 秒以上）。値が変わらなければ書かない。
 function measureScrollbar() {
   const viewer = $("viewer");
-  $("viewer-frame").style.setProperty("--viewer-scrollbar-width", `${viewer.offsetWidth - viewer.clientWidth}px`);
+  const { style } = $("editmode-badge");
+  const width = `${viewer.offsetWidth - viewer.clientWidth}px`;
+  if (style.getPropertyValue("--viewer-scrollbar-width") !== width) style.setProperty("--viewer-scrollbar-width", width);
 }
 
 // onCheckboxChange はタスクのチェックボックスの切り替えを書き込む（IMP-261, FR-141）。

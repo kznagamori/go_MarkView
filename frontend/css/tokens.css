@@ -7,6 +7,14 @@
   OS 設定の反映は起動時に Go 側が解決した値で行う（FR-071, IMP-303）。
 */
 
+/* 行番号の列の幅（DSP-130, IMP-267）。**継承させない**——本文の左の余白のために #markdown に書くが、使うのは #markdown
+   そのものだけで、継承させると、変わるたびに本文の全体の体裁が計算し直される（IMP-246, NFR-012。BUG-121） */
+@property --line-col-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   /* **OS が描く部品をテーマへ追従させる**（DSP-011）。
      チェックボックス（MD-022 のタスクリスト）は色を CSS で指定できず、
@@ -134,7 +142,7 @@
   --toolbar-height: 40px;
   --status-height: 24px;
 
-  /* ペイン幅は利用者の操作で変わる（UI-030, UI-040）。JS が #app へ上書きする */
+  /* ペイン幅は利用者の操作で変わる（UI-030, UI-040）。JS が、その 2 つのペインの要素へ上書きする（IMP-240） */
   --pane-filetree-width: 260px;
   --pane-outline-width: 240px;
   --pane-min-width: 160px;

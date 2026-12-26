@@ -26,9 +26,6 @@ const unknownVar = "?"
 //
 // 増やすときは、**書く相手が使う要素に限られているか、`@property` で `inherits: false` にしてあるか**を確かめ、
 // 理由を書く（IMP-246）。
-//
-// TODO(v1.2.0): editmode.js・linenumbers.js の --line-col-width・panes.js の 4 行の理由は、BUG-121 を直した後のもの。
-// いまは #viewer-frame・#viewer・#app に書いている。
 var cssVars = []cssVar{
 	{"codeedit.js", "--code-editor-max", "編集欄だけに書く"},
 	{"codeedit.js", "--code-editor-height", "編集欄だけに書く"},
@@ -57,9 +54,7 @@ var cssVars = []cssVar{
 	{"mediabuttons.js", "--media-actions-top", "画像のボタンの組だけに書く"},
 	{"mediasize.js", "--media-natural-width", "画像の器 1 つだけに書く"},
 	{"outline.js", "--depth", "アウトラインの項目 1 つだけに書く"},
-	{"panes.js", "--pane-outline-width", "アウトラインペインだけに書き、値が変わらなければ書かない（IMP-240）"},
-	{"panes.js", "--pane-filetree-width", "ファイルツリーペインだけに書き、値が変わらなければ書かない（IMP-240）"},
-	{"panes.js", "--pane-*-width", "ドラッグ中のペインだけに書く（IMP-240）"},
+	{"panes.js", "--pane-*-width", "2 つのペインの、それぞれの要素だけに書き、値が変わらなければ書かない（IMP-240）"},
 	{"pngpanel.js", "--pngpanel-left", "図の保存の枚だけに書く"},
 	{"pngpanel.js", "--pngpanel-top", "図の保存の枚だけに書く"},
 	{"treenodes.js", "--depth", "ツリーの行 1 つだけに書く"},

@@ -174,9 +174,16 @@ function refresh() {
   applyPane("outline", state.outlineVisible && !outlineSuppressed, state.outlineVisible);
   applyPane("filetree", state.fileTreeVisible, state.fileTreeVisible);
 
-  const app = $("app");
-  app.style.setProperty("--pane-outline-width", `${effectiveWidth("outline")}px`);
-  app.style.setProperty("--pane-filetree-width", `${effectiveWidth("filetree")}px`);
+  writeWidth("outline", effectiveWidth("outline"));
+  writeWidth("filetree", effectiveWidth("filetree"));
+}
+
+// writeWidth はペインの幅の変数を、**そのペインにだけ**書く（IMP-240, IMP-246, NFR-012。BUG-121）。#app や :root に書くと、
+// 変えるたびに、変数を継承する本文の全体の体裁が計算し直される（L1 の約 1 MB の文書で 1 回 2.6 秒）。値が変わらなければ書かない。
+function writeWidth(name, px) {
+  const { style } = $(`pane-${name}`);
+  const width = `${px}px`;
+  if (style.getPropertyValue(`--pane-${name}-width`) !== width) style.setProperty(`--pane-${name}-width`, width);
 }
 
 // applyPane はペイン・リサイザ・トグルボタンをまとめて更新する。
@@ -259,7 +266,7 @@ function startDrag(name, event) {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      $("app").style.setProperty(`--pane-${name}-width`, `${clampWidth(latest)}px`);
+      writeWidth(name, clampWidth(latest));
     });
   };
 

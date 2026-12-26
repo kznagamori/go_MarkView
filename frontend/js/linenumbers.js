@@ -113,7 +113,12 @@ function measure(column) {
   const rect = probe.getBoundingClientRect();
   probe.remove();
 
-  $("viewer").style.setProperty("--line-col-width", `${Math.ceil(rect.width) + PAD_PX * 2}px`);
+  // 使うのは列の幅と本文の左の余白だけなので、その 2 つに書く（IMP-246, DSP-130。BUG-121）。**#viewer に書かない**——本文の
+  // 全体に継承され、書くたびに体裁が計算し直される。#markdown の中へは、tokens.css の @property（inherits: false）が伝えない
+  const width = `${Math.ceil(rect.width) + PAD_PX * 2}px`;
+  for (const { style } of [$("markdown"), column]) {
+    if (style.getPropertyValue("--line-col-width") !== width) style.setProperty("--line-col-width", width);
+  }
   measured = { digits, zoom: state.zoom, height: rect.height };
 }
 

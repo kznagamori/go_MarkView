@@ -1689,7 +1689,7 @@
   pointer-events: none;
 }
 
-/* ラベル: 右下。スクロールバーの内側に置く（幅は editmode.js が測って --viewer-scrollbar-width に入れる。
+/* ラベル: 右下。スクロールバーの内側に置く（幅は editmode.js が測って、このラベルの --viewer-scrollbar-width に入れる。
    測れない間は 0 で、スクロールバーに少し重なることを許容する）。検索バー（右上）と重ならない */
 .editmode-badge {
   position: absolute;
@@ -2133,7 +2133,7 @@
 /* --- 行番号の列（DSP-130, UI-056, IMP-267。4.116.0） ---
 
    列は #viewer（スクロールする唯一の器。position: relative）の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる
-   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #viewer の --line-col-width に書く**——本文の側の CSS で
+   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #markdown と列の --line-col-width に書く**——本文の側の CSS で
    1ch を使わない（#markdown の書体の 1ch は列の数字の幅と同じにならない）。番号の縦の位置は番号ごとの --line-top
    （style.top を書かない）。番号は押せず、選べず、読み上げない（pointer-events / user-select。aria-hidden は index.html） */
 
