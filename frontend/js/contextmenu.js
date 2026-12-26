@@ -1,37 +1,24 @@
 // contextmenu.js — 右クリックメニュー（FR-063, UI-085, AR-060, AR-062, IMP-249, DSP-140）。
 //
 // **WebView の標準のメニューは、どの場所でも止める**（AR-060）。document の contextmenu で必ず
-// preventDefault() し、そのうえで場所が PLACES に当たるときだけ自前のメニューを出す。
+// preventDefault() し、そのうえで場所が menuplace.js の表に当たるときだけ自前のメニューを出す。
 //
 // **viewer.js / overlay.js / main.js / navigate.js / docswitch.js / editmode.js / format.js / treemenu.js を
 // import しない**（IMP-250, IMP-249）。Go の呼び出し・通知・修飾の操作・ツリーの項目は main.js が deps で渡す。
 // **目印の鍵を読まない**——書かれたとおりのリンク先は refs.js の ownLinkTarget に聞く（IMP-260）。
 //
 // **右クリックメニューの Text color のサブメニュー（#contextsubmenu）と、ボタンの下に出すメニュー（#contextmenu を使い回す。ツールバーの
-// 文字色の一覧と、コメントペインの上端のボタンのメニュー）もここで開閉する**（UI-085, DSP-141。4.75.0・4.170.0）。項目の要素と位置は menuparts.js が作り、メニューの中のキーと
-// 「キーで選んだ項目」の印は menukeys.js が持つ。
+// 文字色の一覧と、コメントペインの上端のボタンのメニュー）もここで開閉する**（UI-085, DSP-141。4.75.0・4.170.0）。場所の判定は menuplace.js、項目の要素と
+// 位置は menuparts.js、メニューの中のキーと「キーで選んだ項目」の印は menukeys.js が持つ。
 
 import { S } from "./strings.js";
 import { $, isUnknownButton } from "./util.js";
 import { isExpandOpen } from "./expand.js";
 import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "./menuactions.js";
 import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
+import { initMenuPlace, notePointer, placeOf, targetOf } from "./menuplace.js";
 import { registerSheet, willOpen } from "./sheets.js";
 import { buildItems, colorItems, createItem, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn } from "./menuparts.js";
-
-// PLACES は場所の判定（IMP-249 の表）。**上から順に見て、最初に当たったものを採る**——入力欄は本文ペインの
-// 中にもある（セルの編集欄。FR-063）。kind が null の行（検索バーの入力欄以外の部分と本文中のボタン）では
-// 出さない。
-const PLACES = [
-  { selector: "input.search-input, input.cell-editor, textarea.code-editor, textarea.comment-input", kind: "input" },
-  { selector: ".about-licenses", kind: "licenses" },
-  // コメントペインの●（FR-063。4.169.0）。**下の #viewer button より先に見る**。項目と実行は comments.js（deps.comments）
-  { selector: ".comment-dot", kind: "comment" },
-  { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle, #commentbubble, #commentpane", kind: null },
-  { selector: "#viewer", kind: "viewer" },
-  // ファイルツリーの項目とツリールートの名前の行（FR-036。4.75.0）。項目と実行は treemenu.js（deps.treeMenu）
-  { selector: "#tree .tree-item, #tree-root-name", kind: "tree" },
-];
 
 // deps を渡さずに初期化しても例外にしない（DOM 検査で単独に読むため）
 const NO_DEPS = {
@@ -49,11 +36,6 @@ let deps = NO_DEPS;
 //   focus: 開く前のフォーカス要素、start / end: 入力欄の選択範囲、link: 書かれたとおりのリンク先（無ければ null）、
 //   pasteText: Paste で入れる文字列（readClipboard の応答で控える）、button: ボタンの下に出したメニューの、そのボタン
 let menu = null;
-
-// rightPressed は、右ボタンの pointerdown の後にまだ contextmenu が来ていないかを表す。**偽のまま contextmenu が
-// 来たら、キーボード（Shift+F10 とアプリケーションキー）から開いたとみなす**（UI-085）。WebView は座標を 0 に
-// することがあり、座標では見分けられない。
-let rightPressed = false;
 
 // suppressed は、ボタンの下に出したメニューを、そのボタンの pointerdown で閉じたときのボタン。続く click で開き直さない
 // （ボタンをもう一度押すと閉じる）。次の pointerdown で外す。
@@ -77,7 +59,7 @@ export function initContextMenu(given) {
 
   // メニューの外の pointerdown で閉じる。**キャプチャで拾う**——本文や情報ダイアログのリスナより先に閉じる。
   window.addEventListener("pointerdown", onPointerDown, true);
-  window.addEventListener("keydown", () => (rightPressed = false), true);
+  initMenuPlace();
 
   // 本文ペインとライセンス欄のスクロールは、要素の scroll が泡立たないためキャプチャで拾う（IMP-249）
   document.addEventListener("scroll", onScroll, true);
@@ -242,11 +224,8 @@ function onContextMenu(event) {
   // 要素の上などで先に preventDefault() を呼ぶことがある。
   event.preventDefault();
 
-  const fromKeyboard = !rightPressed;
-  rightPressed = false;
-
   const root = $("contextmenu");
-  const target = event.target instanceof Element ? event.target : null;
+  const { target, fromKeyboard } = targetOf(event);
   if (!target || root.contains(target) || $("contextsubmenu").contains(target)) return;
 
   closeContextMenu();
@@ -254,13 +233,13 @@ function onContextMenu(event) {
   // 拡大画面の表示中は、どこでも出さない（UI-104）
   if (isExpandOpen()) return;
 
-  const found = PLACES.find((entry) => target.closest(entry.selector));
+  const found = placeOf(target);
   if (!found || !found.kind) return;
 
-  const place = target.closest(found.selector);
+  const { kind, place } = found;
   // 2 つ以上のコメントをまとめた●では、メニューではなく吹き出しを開く（どれを直すか・消すかを、中で選ぶ。FR-160, UI-059）
-  if (found.kind === "comment" && !deps.comments.commentOfDot(place)) deps.comments.openCommentBubble(place);
-  else open(found.kind, place, target, event, fromKeyboard);
+  if (kind === "comment" && !deps.comments.commentOfDot(place)) deps.comments.openCommentBubble(place);
+  else open(kind, place, target, event, fromKeyboard);
 }
 
 function open(kind, place, target, event, fromKeyboard) {
@@ -303,7 +282,7 @@ function onPointerDown(event) {
   // 閉じているため、shortcuts.js が戻る・進むを行ってしまう（メニューの表示中、サイドボタンは何もしない操作）。
   // **L1 では左ボタンに化けて届く**ので、押した時点の buttons で見分ける（isUnknownButton。4.130.0。BUG-064）
   if (event.button === 3 || event.button === 4 || isUnknownButton(event)) return;
-  rightPressed = event.button === 2;
+  notePointer(event);
   suppressed = null;
   if (!menu || $("contextmenu").contains(event.target) || $("contextsubmenu").contains(event.target)) return;
 
