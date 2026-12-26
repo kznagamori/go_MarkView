@@ -70,6 +70,7 @@ export function treeMenuItems(place) {
 
   return [
     item("treeOpen", S.menuOpen),
+    item("treeNewWindow", S.menuOpenNewWindow), // 画像ファイルでも使える（FR-054。4.186.0）
     // 画像ファイルはエディタで開かない（FR-036。種類は TreeNodeDTO.kind を写した data-kind）
     item("treeEditor", S.menuOpenInEditor, place.dataset.kind !== "image"),
     item("treeContaining", S.menuOpenContaining),
@@ -94,6 +95,11 @@ export async function runTreeAction(action, place) {
         deps.focusViewer();
       }
       await deps.openFromTree(path);
+      return;
+    case "treeNewWindow":
+      // **このウィンドウの文書を切り替えないので、編集欄が開いていても拒まない**（FR-054, UI-032）。フォーカスは、メニューを
+      // 閉じるときに開く前の位置へ戻っている（Open のように本文ペインへ移さない）
+      await apply(deps.api.openInNewWindow(path));
       return;
     case "treeEditor":
       // 閉じたらツリーの項目へ戻す（右クリックだけではフォーカスを動かしていない。IMP-270, IMP-252）

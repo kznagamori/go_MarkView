@@ -12,7 +12,7 @@
 // 位置は menuparts.js、メニューの中のキーと「キーで選んだ項目」の印は menukeys.js が持つ。
 
 import { S } from "./strings.js";
-import { $, isUnknownButton } from "./util.js";
+import { $, isUnknownButton, linkHref } from "./util.js";
 import { isExpandOpen } from "./expand.js";
 import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "./menuactions.js";
 import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
@@ -27,6 +27,8 @@ const NO_DEPS = {
   notify() {},
   treeMenu: { items: () => [], run: async () => {} },
   format: { enabled: () => false, canFormat: () => false, canColor: () => false, selectionState: () => ({ strike: false, color: null }), colors: [] },
+  extensions: {},
+  openLinkInNewWindow: async () => null,
   comments: { isCommentPaneShown: () => false, commentOfDot: () => null, openCommentBubble() {} },
 };
 let deps = NO_DEPS;
@@ -49,6 +51,7 @@ let suppressed = null;
 //   readClipboard は { text, error } を返す（api.js の readClipboard。失敗の error は kind が paste）。
 //   treeMenu は { items(place), run(action, place) }（treemenu.js の treeMenuItems / runTreeAction。IMP-270）。
 //   comments は comments.js の公開する関数（4.169.0。IMP-280）。
+//   extensions は InitialStateDTO.extensions、openLinkInNewWindow(href) は LinkResultDTO を返す（api.js。FR-054）。
 //   format は { enabled(), canFormat(), canColor(), selectionState(), toggleStrike(), applyColor(name), colors }（format.js。IMP-265）。
 export function initContextMenu(given) {
   deps = { ...NO_DEPS, ...given };
@@ -247,7 +250,9 @@ function open(kind, place, target, event, fromKeyboard) {
   const active = document.activeElement;
   const current = { kind, place, start: 0, end: 0, pasteText: "", sub: null };
   current.focus = active instanceof HTMLElement && active !== document.body ? active : null;
-  current.link = kind === "viewer" ? linkTargetOf(target.closest("a")) : null;
+  const anchor = kind === "viewer" ? target.closest("a") : null;
+  current.link = linkTargetOf(anchor);
+  current.href = anchor && linkHref(anchor); // 新しいウィンドウで開くときに渡す行き先（FR-054）
 
   // **フォーカスを移す前に、本文の選択範囲を控える**（BUG-019）。**WebKit は要素へフォーカスを移すと
   // 文書の選択範囲を解除する**ため、下の focusFirst で消える。入力欄が start / end を控えているのと

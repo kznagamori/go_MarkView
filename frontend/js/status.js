@@ -3,7 +3,8 @@
 // 通知先はステータス領域・本文中・状態画面の 3 か所に限る。
 // モーダルダイアログを使わない（FR-110, UI-052）。
 
-import { S, errorText, errorLevel } from "./strings.js";
+import { errorLevel, errorText } from "./errortext.js";
+import { S } from "./strings.js";
 import { state } from "./state.js";
 import { $, clear } from "./util.js";
 

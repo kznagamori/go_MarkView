@@ -171,6 +171,17 @@ export function openContainingFolder(path) {
   return App.OpenContainingFolder(path);
 }
 
+// openInNewWindow はツリーのファイルを、もう 1 つの MarkView で開く（FR-054。4.186.0）。TreeActionDTO。
+export function openInNewWindow(path) {
+  return App.OpenInNewWindow(path);
+}
+
+// openLinkInNewWindow は本文のリンク先を、もう 1 つの MarkView で開く（FR-054。4.186.0）。href は書かれたリンク先
+// （util.js の linkHref）、戻り値は LinkResultDTO（失敗は error）。
+export function openLinkInNewWindow(href) {
+  return App.OpenLinkInNewWindow(href);
+}
+
 // copyTreePath は絶対パスをクリップボードへ書く（Copy absolute path）。成功は知らせない。
 export function copyTreePath(path) {
   return App.CopyTreePath(path);

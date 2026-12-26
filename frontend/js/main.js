@@ -251,6 +251,8 @@ async function boot() {
     copyText: api.copyToClipboard,
     readClipboard: api.readClipboard,
     notify: notifyError,
+    extensions: init.extensions,
+    openLinkInNewWindow: api.openLinkInNewWindow,
     treeMenu: { items: treeMenuItems, run: runTreeAction },
     comments, // Add comment と、●のメニュー（IMP-280。4.169.0）
     format: { enabled: () => state.editMode, canFormat, canColor, selectionState, toggleStrike, applyColor, colors: COLORS },

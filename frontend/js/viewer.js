@@ -9,7 +9,8 @@
 // フォーカス・再描画で引き継ぐ状態を持つ。
 
 import { state } from "./state.js";
-import { S, warningText } from "./strings.js";
+import { warningText } from "./errortext.js";
+import { S } from "./strings.js";
 import { hideStateScreen, isAboutOpen, isEditorsOpen } from "./overlay.js";
 import { isExpandOpen } from "./expand.js";
 import { isTreeFilterFocused } from "./treefilter.js";

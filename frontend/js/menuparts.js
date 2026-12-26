@@ -89,6 +89,7 @@ function swatch(modifier) {
 export function buildItems(current, deps) {
   const elements = [];
   const pending = [];
+  if (opensInMarkView(current.href, deps.extensions)) elements.push(createItem("openLinkNewWindow", S.menuOpenLinkNewWindow, true));
   if (current.link !== null) elements.push(createItem("copyLink", S.menuCopyLink, true), createSeparator());
 
   if (current.kind === "viewer" && deps.format.enabled()) {
@@ -146,6 +147,18 @@ export function linkTargetOf(anchor) {
 
   const written = ownLinkTarget(anchor);
   return (written !== null ? written : linkHref(anchor)) || null;
+}
+
+// opensInMarkView は、リンク先を MarkView で開けるかを返す（FR-054, UI-085。4.186.0）。`#` で始まる（同じ文書の見出し）か、
+// スキームが無く、拡張子（`?`・`#` より前）が開けるファイルのものか。**拡張子の一覧は Go から受け取り**（ExtensionsDTO）、
+// ここに書き写さない。実在するかは見ない（開いたときに Go が知らせる）。
+function opensInMarkView(href, extensions) {
+  if (!href) return false;
+  if (href.startsWith("#")) return true;
+  if (href.startsWith("//") || /^[a-z][a-z0-9+.-]*:/i.test(href)) return false;
+
+  const path = href.replace(/[?#].*$/s, "").toLowerCase();
+  return Object.values(extensions).flat().some((extension) => path.endsWith(extension));
 }
 
 // selectionIn は選択範囲が空でなく、場所の中に収まっていればその Range を、そうでなければ null を返す。

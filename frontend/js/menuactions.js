@@ -14,6 +14,10 @@ const CELL_EDITOR = "input.cell-editor";
 // 同じ理由。run() は先に closeContextMenu() で開く前のフォーカス要素へ戻しており、WebKit ではそこで選択が解除される）。
 const ACTIONS = {
   copyLink: (current, deps) => store(current.link, deps),
+  openLinkNewWindow: async ({ href }, deps) => {
+    const result = await deps.openLinkInNewWindow(href);
+    if (result && result.error) deps.notify(result.error);
+  },
   strike: (current, deps) => {
     restoreRange(current);
     deps.format.toggleStrike();
