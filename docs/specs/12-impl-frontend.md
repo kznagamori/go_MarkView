@@ -26,6 +26,7 @@ frontend/
 │   ├── state.js            フロントエンド側の状態
 │   ├── api.js              Go バインディングの薄いラッパ（13 章）
 │   ├── strings.js          UI 文言の一元定義（IMP-290）
+│   ├── errortext.js        エラーの種別から文言と知らせの種類を選ぶ（IMP-290, IMP-315。4.191.0 で strings.js から分けた）
 │   ├── toolbar.js          ツールバー（ツールチップと押したときの配線・戻る / 進む・再読み込み・エディタで開くの淡色。IMP-202, IMP-323）
 │   ├── filetree.js         ファイルツリーペイン（読み込み・展開と折りたたみ・強調・クリック）
 │   ├── treekeys.js         ファイルツリーのキー操作と Tab の着地点（IMP-248。4.143.0 で filetree.js から分けた）
@@ -48,7 +49,9 @@ frontend/
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
 │   ├── comments.js         コメントの画面の入口。ペインの出し入れと、ペインを押したときの振り分け（IMP-280。4.169.0。4.179.0 で下の 6 つに分けた）
 │   ├── commentview.js      コメントの画面の状態と、●・ハイライト・読む吹き出しの出し方（IMP-280。4.179.0）
-│   ├── commentedit.js      コメントを付ける・直す・消す・まとめ直す・すべて消す流れと、結果の写し方（IMP-280。4.179.0）
+│   ├── commentedit.js      コメントを付ける・直す・消す・まとめ直す・すべて消す流れと、色と完了の変え方、結果の写し方（IMP-280, IMP-282。4.179.0）
+│   ├── commentmenu.js      コメントのメニュー（上端のボタン・●・色の名前）の項目（IMP-249, IMP-282。4.191.0）
+│   ├── commentnav.js       未完了のコメントの移動と、行番号を押した移動（IMP-282。4.191.0）
 │   ├── commentwait.js      コメントの操作を 1 つずつにする待ち合わせ（IMP-280。4.179.0）
 │   ├── commentplace.js     コメントの位置を求める時機と、画面の高さ（IMP-280。4.179.0）
 │   ├── commentdots.js      ●・点線の丸の要素と、ペインの高さ（IMP-280。4.179.0）
@@ -95,6 +98,7 @@ frontend/
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
 │   ├── menuparts.js        右クリックメニューの項目の組み立てと置き場所（IMP-249。4.93.0）
+│   ├── menuplace.js        右クリックメニューの場所の判定と、キーから開いたときの相手（IMP-249。4.191.0 で contextmenu.js から分けた）
 │   ├── menukeys.js         右クリックメニューの中のキーと「キーで選んだ項目」の印（IMP-249。4.143.0 で contextmenu.js から分けた）
 │   ├── expand.js           拡大画面（IMP-253）
 │   ├── expandbar.js        拡大画面の操作バーとキーの表（IMP-253。4.91.0）
@@ -152,18 +156,21 @@ frontend/
   - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
   - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
   - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
-  - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js` と `util.js` だけを import し、状態を持たない。**
-  - **コメントの画面の入口は `comments.js` だけとする**（4.179.0。1 つのモジュールでは 600 行を超えたため、7 つに分けた）。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`closetop.js`（IMP-244 の `Esc`）・`main.js` は、`comments.js` だけを import する（**`comments.js` と下の 6 つは、この 5 つを import しない**。4.178.0 までは `search.js` も挙げていたが、`search.js` からは頼まない。IMP-280 の「求め直す契機」）。`comments.js` は、外で使う関数を下の 6 つから再 export する。Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。
-    - **`commentwait.js` は `state.js` だけを、`commentdots.js` と `commentfloat.js` は `strings.js` と `util.js` だけを import する。**
+  - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js`・`util.js`・`commentstate.js`（4.191.0。色の名前と並び）だけを import し、状態を持たない。**
+  - **コメントの画面の入口は `comments.js` だけとする**（4.179.0。1 つのモジュールでは 600 行を超えたため、7 つに分けた）。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`closetop.js`（IMP-244 の `Esc`）・`main.js` は、`comments.js` だけを import する（**`comments.js` と下のモジュールは、この 5 つを import しない**。4.178.0 までは `search.js` も挙げていたが、`search.js` からは頼まない。IMP-280 の「求め直す契機」）。`comments.js` は、外で使う関数を下のモジュールから再 export する。Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。
+    - **`commentwait.js` は `state.js` だけを、`commentfloat.js` は `strings.js` と `util.js` だけを、`commentdots.js` はそれに `commentstate.js` を加えた 3 つだけを import する**（`commentdots.js` は 4.191.0 で改めた）。
     - **`commentplace.js` は、`state.js`・`util.js`・`linerows.js`・`commentpos.js`・`commentdots.js`（●の大きさ）だけを import する。**
     - **`commentview.js` は `commentedit.js` を import しない**（`commentedit.js` が `commentview.js` を import する）。吹き出しのボタンの処理は、`comments.js` が `deps` に入れる。
-    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js` とする。
+    - **`commentmenu.js` を import してよいのは `comments.js` だけ、`commentnav.js` は `comments.js` と `commentmenu.js` だけとする**（4.191.0。`commentview.js` と `commentedit.js` からは呼ばない——循環する）。
+    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）とする。
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`commentview.js` は `codeview.js` を import してよい。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
   - **`hscroll.js` は `util.js` だけを import する**（IMP-258）。
   - **`tablebutton.js` は `strings.js` と `util.js` だけを、`tableexpand.js` は `state.js`・`strings.js`・`util.js`・`tablesort.js`・`sheets.js`・`menukeys.js` だけを import する**（IMP-259）。`expand.js` と互いに import しない——`#expand-view` の開いている側へキーと知らせを振り分けるのは、`pngwire.js`（拡大画面を開く入口）とする。
-  - **`commentstate.js` は `state.js`・`strings.js`・`util.js` だけを import する**（IMP-282。`commentview.js`・`commentdots.js`・`comments.js` が使う）。
+  - **`commentstate.js` は `strings.js` だけを import する**（IMP-282。画面に触れない判断だけを置き、描画スモークが直接読む。4.191.0 で、実装した形に狭めた）。
+  - **`errortext.js` は `strings.js` だけを import する**（4.191.0）。`strings.js` が 400 行になったため、種別ごとの分岐（`errorText`・`errorLevel`・`warningText`）を分けた。文言そのものは `strings.js` に残す（IMP-290）。
+  - **`menuplace.js` は自前の他のモジュールを import しない**（4.191.0。IMP-249）。
 - **`ghlabels.js` は自前の他のモジュールを import せず、使うのは `lazy.js` だけとする**（4.160.0。IMP-231。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）。許可リストは描画スモークの判定（UT-816 のケース 15・16）と同じ一覧にする。
 - **4.116.0 で足したモジュールの import の制約**（v1.2.0 の追加要望 4 つ。どれも 400 行の目安（IMP-011）を守るために新しいモジュールに分け、400 行に近い既存のモジュール（2026-12-06 の時点で `search.js` 400 行・`contextmenu.js` 395 行・`media.js` 391 行・`main.js` 389 行）には呼び出しと配線だけを足す）:
   - **`sheets.js` は自前の他のモジュールを import しない**（枚と右クリックメニューの排他の登録簿。IMP-254）。図の保存の枚はほかの 3 つ（ツリーのフィルターの枚・並べ替えの枚・右クリックメニュー）と、フィルターの枚と並べ替えの枚は互いに閉じ合う（UI-033, UI-034, UI-058。**右クリックメニューと 2 つのツリーの枚は同時に開ける**。4.117.0 で書き方を直した）ため、互いに import すると循環する。
@@ -1961,7 +1968,7 @@ export function isContextMenuOpen()    // 右クリックメニュー・ツリ�
 export function closeContextMenu()     // フォーカスを戻して閉じ（サブメニューも）、true を返す。開いていなければ何もせず false
 export function closeSubmenu(byKey = true)  // Text color のサブメニューだけを閉じて Text color へフォーカスを戻し、true。開いていなければ false（4.93.0）。byKey が偽（マウスで閉じた）なら印を付けない（4.143.0）
 export function openColorList(button, options)  // ツールバーの文字色のボタンの下に色の一覧を出す（UI-020, UI-085。4.75.0）。options.byKey はキーで押したか（4.130.0）
-export function openButtonMenu(button, items, options)  // ボタンの下に項目のメニューを出す（コメントペインの上端のボタン。UI-059。4.170.0）。options.byKey は openColorList と同じ（4.179.0）
+export function openButtonMenu(button, entries, options)  // ボタンの下に項目のメニューを出す（コメントペインの上端のボタンと、吹き出しの色の名前。UI-059。4.170.0）。options.byKey は openColorList と同じ（4.179.0）、options.colors は色の一覧（4.191.0）
 
 // js/menukeys.js — メニューの中のキーと「キーで選んだ項目」の印（4.143.0。IMP-011 の 400 行の目安で分けた）
 export function initMenuKeys(roots)            // マウスが項目の上で動いたら印を外すよう配線する
@@ -1978,14 +1985,15 @@ export function loadPaste(current, deps, isOpen) / enableWhenReady(element, read
 // js/menuparts.js — 項目の組み立てと置き場所（4.93.0。IMP-011 の 400 行の目安で分けた。状態を持たない）
 export function buildItems(current, deps)      // 場所ごとの項目（下の表）。current.formatColor にサブメニューの印の色を控える
 export function colorItems(colors, checked)    // 色の一覧（7 色 → 区切り → Default）
+export function entryItems(entries)            // 呼び出し側が渡した並びから項目を作る（下の「渡した並びの項目」。4.191.0）
 export function placeAt(root, point) / placeBeside(sub, item, main) / placeBelow(root, button, alignRight)  // 位置（DSP-140, DSP-141。alignRight は 4.179.0。いつも右端をそろえる）
 export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(current)            // リンク先・選択範囲・キーボードから開いたときの位置
 ```
 
 - **`menuactions.js` は「押されたときに何をするか」と、応答を待って項目を使えるようにすること（4.179.0）だけを持つ**（4.70.0）。場所の判定・メニューの組み立て・開閉・フォーカスの扱いは `contextmenu.js` が持つ。**Go は直接呼ばない**——クリップボードへの格納は `deps`（`contextmenu.js` が受け取ったもの）を引数で渡す。
 
-- `deps.notify(error)` の `error` は `ErrorDTO`（IMP-307）の形とする。Go を経由しない失敗は `{ kind: 'clipboard' }` のように `kind` だけを持つ値で渡す。文言は `strings.js` の `errorText` が `kind` から選ぶ（IMP-290, IMP-315）。**IMP-261〜IMP-265 と IMP-270 の `notify` も同じ形とする**（フロントエンドだけで決める `edit-busy` / `edit-held` / `edit-removed` / `code-locked` / `encoding-editing` も、`kind` だけの値で渡す。**`removed-editing` は、控えた `document:removed` の `ErrorDTO` の `kind` を `removed-editing` に替えて渡す**——文言にパスが要る。4.76.0）。
-- `deps.format` は IMP-265 の修飾の操作（状態の読み取りと実行）、`deps.treeMenu` は IMP-270 のツリーのメニューの項目と実行（`main.js` が配線する。`contextmenu.js` は `format.js` / `treemenu.js` / `editmode.js` を import しない）。**`deps.comments` は IMP-280 のもの——`isCommentPaneShown` / `canWriteComments` / `isCommentBusy` / `commentOfDot` / `canAddComment` / `addCommentAt` / `openCommentBubble` / `editComment` / `deleteComment`——で、同じく `main.js` が配線する**（`comments.js` を import してよいのは 5 つだけ。IMP-200。4.171.0 で書いた。下の表の関数は、どれもここから使う）。**v1.1.0 の `deps.cancelCellEdit` は外した**——メニューの外のクリックで閉じても、編集欄を取り消さなくなった（UI-085, FR-142。4.73.0）。
+- `deps.notify(error)` の `error` は `ErrorDTO`（IMP-307）の形とする。Go を経由しない失敗は `{ kind: 'clipboard' }` のように `kind` だけを持つ値で渡す。文言は `errortext.js` の `errorText` が `kind` から選ぶ（IMP-290, IMP-315。4.190.0 までは `strings.js` にあった）。**IMP-261〜IMP-265 と IMP-270 の `notify` も同じ形とする**（フロントエンドだけで決める `edit-busy` / `edit-held` / `edit-removed` / `code-locked` / `encoding-editing` も、`kind` だけの値で渡す。**`removed-editing` は、控えた `document:removed` の `ErrorDTO` の `kind` を `removed-editing` に替えて渡す**——文言にパスが要る。4.76.0）。
+- `deps.format` は IMP-265 の修飾の操作（状態の読み取りと実行）、`deps.treeMenu` は IMP-270 のツリーのメニューの項目と実行（`main.js` が配線する。`contextmenu.js` は `format.js` / `treemenu.js` / `editmode.js` を import しない）。**`deps.comments` は IMP-280 のもの——`isCommentPaneShown` / `canWriteComments` / `isCommentBusy` / `commentOfDot` / `canAddComment` / `addCommentAt` / `openCommentBubble` / `dotMenu`（●のメニューの項目の並び。4.191.0 で `editComment` / `deleteComment` に替えた）——で、同じく `main.js` が配線する**（`comments.js` を import してよいのは 5 つだけ。IMP-200。4.171.0 で書いた。下の表の関数は、どれもここから使う）。**v1.1.0 の `deps.cancelCellEdit` は外した**——メニューの外のクリックで閉じても、編集欄を取り消さなくなった（UI-085, FR-142。4.73.0）。
 - `deps.copyText` は `api.js` の `copyToClipboard`（成功なら `null`、失敗なら `ErrorDTO`）、`deps.readClipboard` は `api.js` の `readClipboard`（`{ text, error }`。失敗の `error` は `kind` が `paste` の `ErrorDTO`）とする（IMP-310）。
 - **`contextmenu.js` は `viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` / `editmode.js` を import しない**（IMP-250）。拡大画面の表示中かどうかは `expand.js` の `isExpandOpen` を、書かれたとおりのリンク先は `refs.js` の `ownLinkTarget` を直接 import して聞く。`viewer.js`（IMP-220 の手順 0a）・`docswitch.js`（IMP-250）・`shortcuts.js`（IMP-244）・`format.js`（IMP-265 の文字色のボタンが `openColorList` を呼ぶ。4.105.0 で書き足した）・`main.js` がこのモジュールを import する。
 
@@ -2089,14 +2097,16 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 - **`Text color` はサブメニュー（`#contextsubmenu`）を持つ。** 項目の右に矢印（`icon-chevron-right`）を出し、`→`・`Enter`・マウスを乗せることで、`Text color` の項目の右に 7 色と `Default` を出す（ウィンドウの右端を越えるなら左に出す）。開いたらフォーカスをサブメニューの最初の項目へ移す。`←` か `Esc`（IMP-244 の (1)）でサブメニューだけを閉じて `Text color` の項目へフォーカスを戻す。マウスが本メニューの別の項目へ移ったら閉じる。
 - 各色の項目には、色の見本（`span.color-swatch.md-color-<名前>`。いまのテーマの色。DSP-141）と名前（`S.colorRed` など）を出す。**選択の全体が同じ色なら、その項目に印（`icon-check`、`aria-checked="true"`。`role="menuitemradio"`）を付ける**。`Strikethrough` は全体が取り消し線なら印を付ける（`role="menuitemcheckbox"`）。
 - **ツールバーの文字色のボタン（`#btn-color`）は `openColorList(button)` を呼び、同じ一覧を `#contextmenu` に出す**（ボタンの下。右クリックメニューのサブメニューと同じ見た目と操作。UI-085）。**開いている一覧は、そのボタンをもう一度押すと閉じる**（4.93.0）——ボタンの `pointerdown` はメニューの外の `pointerdown` として一覧を閉じるため、続く `click` を 1 回だけ見送る。見送らないと、閉じた直後に開き直し、ボタンを押しても一覧が閉じない。**開く前に本文の選択範囲を控え**（BUG-019）、フォーカスを一覧へ移し、`↑` / `↓` / `Enter` で選ぶ。閉じる契機は本メニューと同じ。閉じたらフォーカスを開く前の位置（本文の選択を保つため、ボタンではなく開く前のフォーカス要素）へ戻す。**右クリックメニューと同時には開かない**（同じ要素を使う）。`#btn-color` の `aria-expanded` を開閉に合わせる。**開いている間は `#contextmenu` に `is-color-list` を付け、閉じたら外す**（幅の最小値が右クリックメニューと違う。DSP-141。4.76.0）。
-- **コメントペインの上端のボタンのメニューも `#contextmenu` を使い回す**（4.170.0。UI-059, FR-162）。`openButtonMenu(button, items, options)` を設け、`openColorList` と同じに、ボタンの下に出す・もう一度押すと閉じる・閉じたらボタンへフォーカスを戻す・`aria-expanded` を合わせる。選択範囲は控えない。**右端はボタンの右端にそろえる**（ペインは本文の右端にあり、左へ伸ばさないと窓の外へ出る）。項目（`{ label, disabled, run }`）は `comments.js` が渡す。
+- **コメントペインの上端のボタンのメニューも `#contextmenu` を使い回す**（4.170.0。UI-059, FR-162）。`openButtonMenu(button, entries, options)` を設け、`openColorList` と同じに、ボタンの下に出す・もう一度押すと閉じる・閉じたらボタンへフォーカスを戻す・`aria-expanded` を合わせる。選択範囲は控えない。**右端はボタンの右端にそろえる**（ペインは本文の右端にあり、左へ伸ばさないと窓の外へ出る）。項目は `commentmenu.js` が渡す。
+- **渡した並びの項目**（`entryItems`。4.191.0。●のメニューと、ボタンの下に出すメニュー）: 並びの 1 つは、`null`（区切り）・要素（そのまま置く。数の表示の行）・`{ label, disabled, run, role, checked, marksRight, swatch, key }` のどれかとする。`role` は印を持つ項目の役（`menuitemcheckbox` / `menuitemradio`）、`marksRight` は印を右端に置くか（DSP-140）、`swatch` は名前の左に置く要素、`key` は右端に出すキーの名前（DSP-141。`aria-keyshortcuts` にも入れ、見える文字は支援技術から隠す）。押したときは、並びの中の番号で `run` を選ぶ。
+- **吹き出しの色の名前から出す一覧**（4.191.0。UI-059）は、`options.colors` で文字色の一覧と同じ幅にし、左端をボタンの左端にそろえる。**開くときに `willOpen('menu')` を呼ばない**（呼ぶと、その吹き出しが閉じる）。吹き出しの外を押したかの判定では、`#contextmenu` の中を吹き出しの続きとみなす（IMP-280）。吹き出しの中のスクロールでも閉じる。
 - **色の名前と値は IMP-265 の一覧から採る**（FR-147。文言は `strings.js`）。
 
 **4.186.0 で足した項目と、相手の決め方**
 
 - **`Open link in new window`**（FR-054, UI-085）: 場所の表の 4 で、リンクの上（`linkHref` で得た行き先）が、`#` で始まるか、**スキームが無く、拡張子（`?`・`#` より前）が `InitialStateDTO.extensions` の 3 つの一覧のどれかにある**とき、いちばん上に出す。拡張子の一覧を JS に書き写さない。画像ファイルと図のファイルの表示では、本文にリンクが無いので出ない（Mermaid の図の中のリンクは対象）。実行は `api.openLinkInNewWindow(href)`。
 - **●のメニュー**（FR-163, UI-085）: `Done`（完了したものでは `Reopen`）、4 つの色（いまの色に印。`openColorList` と同じ、色の●付きの項目）、区切り、`Edit`、`Delete` の順に出す。実行は IMP-282 の `markComment`。
-- **キーボードから開いたときの相手**（[BUG-122](../bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)）: `contextmenu` がキーボードによるもの（`event.button` が 0 で、直前の 1 秒の間に `Shift+F10` かアプリケーションキーの `keydown` を受けた。マウスの右ボタンの `pointerdown` を受けていない）なら、**`event.target` ではなく `document.activeElement` で、場所の表を引く**。WebKitGTK は、フォーカスのある要素の枠の左下の角にあるものへ届ける。フォーカスが `body` なら、今までどおり `event.target` を使う。選択のある本文では、`#viewer` にフォーカスがあるので、場所の表の 4 になる。
+- **キーボードから開いたときの相手**（[BUG-122](../bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)）: `contextmenu` がキーボードによるもの（直前の 1 秒の間に `Shift+F10` かアプリケーションキーの `keydown` を受けた。マウスの右ボタンの `pointerdown` を受けていない）なら、**`event.target` ではなく `document.activeElement` で、場所の表を引く**（`menuplace.js` の `targetOf`）。WebKitGTK は、フォーカスのある要素の枠の左下の角にあるものへ届ける。フォーカスが `body` なら、今までどおり `event.target` を使う。選択のある本文では、`#viewer` にフォーカスがあるので、場所の表の 4 になる。**`event.button` では見分けない**（4.191.0 で条件から外した。WebKitGTK は、キーから開いたものも `button` を 2 で届ける。L1 で見た）。
 - 拡大画面で表を見ている間（IMP-259）は、舞台の上で `Copy` と `Select all` だけのメニューを出す（FR-126, UI-104）。
 
 ## 12.6 状態画面・ダイアログと図の保存の枚（IMP-250 系）
@@ -2823,6 +2833,7 @@ export function clearFormatState()      // leaveDocument（IMP-250）から。�
 - **間を調べるのは、始まりのブロックのすぐ後ろから順に、見える文字を 1 つ見つけるまで**とする（文書の終わりまでの長い選択で、全部をなめない）。
 - 項目（`li`）の始まりのブロックは、その項目自身の文字だけとし、入れ子のリストを含めない（`isOwnRef(el, 'text')` の範囲のまま）。
 - 仮の見た目と、Go へ送る `start` / `end` は、そろえた後の範囲で作る。
+- **見える文字が無いかの判定は `visible.js` の `clearUntil`**（IMP-266）が行う。UI が足した要素と、SVG の `title` / `defs` / `style`（PlantUML の図が持つ）の中の文字は、見えないので飛ばす（4.191.0）。
 
 ### IMP-266: 見える文字の数え方 **MUST**
 
@@ -2833,6 +2844,7 @@ FR-146 / BR-054 を実装する（4.75.0）。配置は `js/visible.js`（自前
 export function visibleText(block)            // ブロックの見える文字（文字列）
 export function offsetOf(block, node, offset, edge) // DOM の位置 → 見える文字の中の符号位置。edge は "start" | "end"（選択の始まりの端か終わりの端か。4.92.0）。範囲の外なら -1
 export function rangeAt(block, start, end)    // 見える文字の符号位置 → DOM の Range（再描画の後の当て直し）
+export function clearUntil(block, root, node, offset)  // block の後ろから root の中の位置までに、見える文字が 1 つも無いか（3 回クリックの選択。IMP-265。4.191.0）
 ```
 
 | 本文の中のもの | 数え方 |
@@ -3224,7 +3236,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 
 1. `locateAll`（IMP-281）で、一覧の 1 つずつについて行・範囲・見つかったかを求める。**一覧か本文の文字が変わったときだけ求め直し、置き直し（スクロールや幅の変化）では使い回す。** **スクロールだけの置き直しでは、2 で測った縦の位置も使い回す**（4.179.0。`onRows` の第 2 引数が真のとき。内容の座標なので変わらない。1 MB・400 個の文書で、1 フレームの計算が W1 5 ms → 0.5 ms、スクロールの 1 フレームが L1 で 150 → 121 ms。ペインを隠しているときは 92 ms で、残りは描画エンジンの分）。
 2. 見えている行の位置（`linerows.js` の `onRows`）から、縦の位置を決める。文字を選んで付けたものは範囲の最初の行（`Range.getClientRects()` の先頭。**見えているか**（`linerows.js` の `isShownInBody`）を先に見て、見えないものには置かない。4.179.0 で、見えている範囲に限らずに測ることにした——400 個でも W1 1 ms・L1 5 ms で、生 HTML のブロックの 2 つ目以降の段落を取りこぼさない）、ほかは行の番号の位置。**`rowOfLine` が `null` を返す（その行そのものが見えない。閉じた折りたたみ・隠した Front Matter・開いている編集欄）ものには置かない**（FR-160）。**目印の無い行（空行・段落の途中・注釈の行など）を指すものは、`rowOfLine` がその前の見えている行を返すので、そこに出る**（FR-160。4.171.0。4.170.0 までの書き方では `null` になり、「見えないもの」と区別が付かずに●が黙って出なくなるところだった）。
-3. 上から順に見て、前の●と重なる（中心の差が●の高さより小さい）ものは、前の●にまとめる。`button.comment-dot`（`type="button"`。`data-count`・`aria-label` は `S.commentDot(数, 行)`）を使い回して置く。数は 2 つ以上のときだけ `textContent` で入れる。**まとめたもののどれかが見つかっていれば普通の●、すべて見つからなければ `is-lost`**（中が白い）とする。
+3. 上から順に見て、前の●と重なる（中心の差が●の高さより小さい）ものは、前の●にまとめる。`button.comment-dot`（`type="button"`。`data-color` は IMP-282、`aria-label` は `S.commentDot`（IMP-290）の形）を使い回して置く。中には、数（2 つ以上のとき）か、1 つで完了しているものの `✓` を入れる。**まとめたもののどれかが見つかっていれば普通の●、すべて見つからなければ `is-lost`**（中が白い）とする。
 4. **フォーカスのある●は、見えている範囲を外れても残す**（消すとフォーカスが `body` へ落ちる）。まとめ方が変わっても、その番号を含む●に同じ要素を使い、**DOM の中で動かさない**（動かすとフォーカスが外れる。前にある要素のほうを入れ直す）。折りたたみを閉じたなどで無くなるときは、先に `deps.focusViewer()`（4.179.0）。
 5. **ハイライト（`commentmark.js`）も、●と同じ判定で「見えているもの」だけを渡す**（4.179.0。DSP-132）。塗る範囲が変わったときだけ登録し直す。
 
@@ -3246,7 +3258,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 
 **入力欄**（FR-161, UI-059）
 
-- 開く前に、コメントを書ける文書か（`state.editable` と `isCommentPaneShown()`）を見て、`refuseIfEditing()` で拒み、**編集モードを始めている途中（`deps.isEditModeStarting()`。IMP-260）なら何もせず**（4.171.0）、`openBox`（IMP-264）を待つ。**待つ間（開きかけ）は、●を押しても読む吹き出しを開かず、ペインも隠さず、`refuseIfEditing()` で拒む**（4.179.0。器は 1 つなので、開くと入力欄と重なり、後で外を押したときに入力欄ごと消えて、編集欄が開いたまま閉じられなくなる）。`placeholder` は `S.commentPlaceholder` とする。**`textarea.comment-input`** と `Save`（空白だけの間は `disabled`）/ `Cancel`（`.edit-actions`）を置き、フォーカスを移す。付ける相手（`S.commentLine(行)` と控える文字）を上に出し、その範囲を仮にハイライトする（IMP-281。**開いている間に本文の文字のノードが替わったら（検索の印など）、`rangeOfAnchor` で範囲を取り直す**。4.179.0）。
+- 開く前に、コメントを書ける文書か（`state.editable` と `isCommentPaneShown()`）を見て、`refuseIfEditing()` で拒み、**編集モードを始めている途中（`deps.isEditModeStarting()`。IMP-260）なら何もせず**（4.171.0）、`openBox`（IMP-264）を待つ。**待つ間（開きかけ）は、●を押しても読む吹き出しを開かず、ペインも隠さず、`refuseIfEditing()` で拒む**（4.179.0。器は 1 つなので、開くと入力欄と重なり、後で外を押したときに入力欄ごと消えて、編集欄が開いたまま閉じられなくなる）。`placeholder` は `S.commentPlaceholder` とする。**4 色の●（IMP-282。4.186.0）**と、**`textarea.comment-input`** と、`Save`（空白だけの間は `disabled`）/ `Cancel`（`.edit-actions`）を置き、フォーカスを移す。付ける相手（`S.commentLine(行)` と控える文字）を上に出し、その範囲を仮にハイライトする（IMP-281。**開いている間に本文の文字のノードが替わったら（検索の印など）、`rangeOfAnchor` で範囲を取り直す**。4.179.0）。
 - `Ctrl+Enter` で確定、`Enter` は改行（`stopPropagation()`。検索へ回さない）。**`Tab` は奪わない**（字下げに使わない。FR-161）。`Esc` はここで扱わない（IMP-244 の (4)）。IME の変換中は何もしない。
 - **確定**: `canSubmit()` が真なら、`markSubmitting(true)` で `Save` を押せなくし、**入力欄は `readOnly` にする**（`disabled` にすると、その時点でフォーカスが `body` へ落ちる。4.171.0）。**●とハイライトを先に出して**（NFR-012）から、`api.addComment(req)` / `api.updateComment(index, req)` を呼ぶ。`req` は `CommentRequestDTO`（IMP-324）で、行番号・控える文字・文と、**入力欄を開いたときの `state.commentRev`** を持つ（確定のときの値ではない。番号はその一覧の中のものなので、開いた後に一覧が替わっていれば `stale` になる。4.179.0）。
 - **結果**: `error` も `stale` も無ければ、`applyCommentList(result.list)` → `closeBox()` → `focusViewer()`。**`stale` なら、入力欄を入力ごと残し、通知しない。ただし、控えた外部の更新か削除があれば、`canSubmit()` の警告を出す**（コードブロックの編集欄と同じ。FR-143, FR-145。後の文は 4.171.0 で書き足した）。`error` なら入力欄を残して `notify`（`comment-rejected` は警告。IMP-315）。**先に出した●は、失敗したら消す。** `Promise` が拒否されたとき（呼び出しそのものの例外も。4.179.0）は `stale` と同じに扱う。**`stale` と `error` では、入力欄を書ける状態に戻し、`canTakeFocus()`（IMP-264）が真なら入力欄へフォーカスを戻す**（UI-055 と同じ。待つ間に利用者が移した先の枚やダイアログからは奪わない。4.171.0）。**応答が届いたときに、フォーカスが吹き出しの中にも `body` にも無ければ（検索バーへ移ったなど）、成功でも失敗でも動かさない**（4.179.0）。**応答を待つ間（`readOnly`）は、右クリックの `Paste` でも文字を入れない**（`replaceInInput`。IMP-264。4.179.0）。
@@ -3265,7 +3277,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 
 **まとめ直しとすべて削除**（FR-162。4.170.0）
 
-- `#btn-commentmenu` の `click` で `deps.openButtonMenu(button, items)` を呼ぶ。項目は `S.commentMoveAll` と `S.commentDeleteAll` の 2 つで、`state.comments` が空か `state.editable` が偽なら淡色にする。**点線の丸と「行を押して付ける」は、ボタンの上では働かせない**（ペインの `pointermove` と `click` は、ボタンの中なら何もしない）。
+- `#btn-commentmenu` の `click` で `deps.openButtonMenu(button, entries)` を呼ぶ。項目の並びは UI-059、淡色にする条件は FR-162 の表に従う（4.186.0 で増えた。`commentmenu.js` の `openCommentMenu`）。**点線の丸と「行を押して付ける」は、ボタンの上では働かせない**（ペインの `pointermove` と `click` は、ボタンの中なら何もしない）。
 - どちらも `refuseIfEditing()` の後に呼ぶ。読む吹き出しが開いていれば閉じる。
 - **まとめ直し**: `locateAll`（IMP-281）の結果から、一覧の順に行の番号の並びを作る。**控えた文字の無いもの（`kind` が空）で、画面に無い行を指すものは、●が出ている行（`rowOfLine` が返した目印の行）の番号にする**（FR-162 の「いま●が出ている行の番号」。4.171.0）。（元の文字が見つからないものは、`locateAll` が返す「書いてある行番号」のまま。文書の行数を超えていれば最後の行にする——超えた番号を Go は受け付けない。IMP-139）。`api.moveCommentsToEnd(lines, state.commentRev)` を呼ぶ。●は動かないので、先に見せるものは無い。**閉じた折りたたみの中のものも番号を渡す**（位置は求めてある。出していないだけである）。
 - **すべて削除**: ●とハイライトを先に消して見せ、`api.deleteAllComments(state.commentRev)` を呼ぶ。失敗したら戻す。
@@ -3348,12 +3360,13 @@ export function clearMarks()
 
 ### IMP-282: コメントの色と完了・未完了の移動 **MUST**
 
-FR-163 / FR-164 / UI-059 / DSP-134 を実装する（4.186.0）。配置は `js/commentstate.js`。
+FR-163 / FR-164 / UI-059 / DSP-134 を実装する（4.186.0）。配置は `js/commentstate.js`（判断）・`js/commentnav.js`（移動）・`js/commentmenu.js`（メニューの項目）（後の 2 つは 4.191.0 で分けた）。
 
 ```js
 export const COLORS = ['red', '', 'blue', 'green']   // 一覧と入力欄の並び（重い順）。'' は黄
 export function colorName(color)                     // S.commentColors から。'Must fix' ほか
 export function heaviest(comments)                   // まとめた●の色。未完了のうち最も重い色。すべて完了なら 'done'
+export function toneOf(comments)                     // 見た目を選ぶ名前。heaviest の値で、黄だけ 'yellow'（data-color に入れる。4.191.0）
 export function visibleComments(comments)            // [{ index, comment }]。Hide done の間は、未完了だけ。index は元の一覧の番号
 export function isDoneHidden() / toggleDoneHidden()  // モジュール変数。設定に保存しない。文書を替えても保つ
 export function countComments(comments)              // { open, done, byColor }。byColor は未完了だけを色ごとに数える
@@ -3362,14 +3375,16 @@ export function nextOpen(places, from, backwards)    // 移る先の item。無�
 
 **書き込み**（`commentedit.js`）
 
-- `markComment(index, color, done)`: 消すとき（IMP-280）と同じ流れとし、先に見た目を変えてから `api.markComment(index, color, done, state.commentRev)` を呼ぶ。失敗したら戻す。「1 つずつ」の対象に含める。**開いている吹き出しは閉じず、その場で中身だけを替える**（続けて色を替える・完了を外すため）。フォーカスは押したボタンに残す。
-- 入力欄の色は、`CommentRequestDTO.comment.color` で送る。4 色の●は `role="radiogroup"` の中の `role="radio"` とし、`←` / `→` で移り、選んだものだけが `Tab` の相手になる。
+- `markComment(index, color, done)`: 消すとき（IMP-280）と同じ流れとし、先に見た目を変えてから `api.markComment(index, color, done, state.commentRev)` を呼ぶ。失敗したら戻す。「1 つずつ」の対象に含める。**開いている吹き出しは閉じず、その場で中身だけを替える**（続けて色を替える・完了を外すため）。フォーカスは押したボタンに残す。**`Hide done` の間に完了にしたものは、その場で吹き出しと●から消える**——吹き出しに残りが無ければ閉じ、フォーカスは本文ペインへ移す（4.191.0）。
+- **組み立て直した後のフォーカス**（4.191.0）: 応答を待つ間はボタンが押せないので、フォーカスは吹き出しへ移し、応答の後に、同じ役（`data-role`）と番号（`data-item`）のボタンへ戻す。**消したときは戻さない**（番号が詰まり、次のコメントの `Delete` に当たる）。待つ間に利用者がほかの所へ移していれば動かさない。
+- 押せなくするのは書き込むボタン（色の名前・`Done`・`Edit`・`Delete`・`Add comment`。`data-writes` の印）だけとする。**行番号と控えた文字は、書けない文書でも押せる**（読むだけの操作。4.191.0）。
+- 入力欄の色は、`CommentRequestDTO.comment.color` で送る。4 色の●は `role="radiogroup"` の中の `role="radio"` とし、`←` / `→` で移り、選んだものだけが `Tab` の相手になる。**●を押しても、入力欄からフォーカスを移さない**（続きを書ける）。**確定の応答を待つ間は選べない**（どちらも 4.191.0）。
 - 吹き出しの色の名前は、`openColorList`（IMP-249）と同じ部品（`openButtonMenu`）で一覧を出す。
 - `Delete all done` は、すべて削除と同じ流れで `api.deleteDoneComments(state.commentRev)` を呼び、知らせは `S.commentsDeleted(count)`。
 
 **見せ方**（`commentview.js` / `commentdots.js` / `commentmark.js`）
 
-- ●に `data-color`（`red` / `yellow` / `blue` / `green` / `done`）を付け、色は CSS が与える（DSP-134）。`done` の●には `icon-check` の `path` を写した SVG を入れる（IMP-203。数があるときは数を出し、`✓` は出さない）。`aria-label` は UI-059 の形とする。
+- ●に `data-color`（`red` / `yellow` / `blue` / `green` / `done`）を付け、色は CSS が与える（DSP-134）。`done` の●には `icon-check` の `path` を写した SVG を入れる（IMP-203 の `iconSvg`。数があるときは数を出し、`✓` は出さない）。`aria-label` は UI-059 の形とする。
 - **`Hide done` の間は、`visibleComments` を通した一覧で●・まとめ・吹き出しを作る。** 位置は、すべてのコメントについて求めたまま使う（まとめ直しがすべての行番号を要るため。FR-162）。
 - ハイライトは、色ごとの名前（`mv-comment-red` など 4 つと、開いている間の 4 つ＋完了のもの 1 つ。DSP-132, DSP-134）で登録し、`Highlight.priority` に重さ（赤がいちばん大きい）を入れる。開いている間のものは、どの色よりも手前にする。完了したものは、吹き出しを開いている間だけ登録する。
 - ツールバーの点（`data-has-comments`）は、**未完了のコメントが 1 つ以上あるとき**だけ付ける。
@@ -3380,12 +3395,13 @@ export function nextOpen(places, from, backwards)    // 移る先の item。無�
 - 並びは、未完了のコメントのうち●を出せるものを、`rowOfLine`（IMP-267）で求めた縦の位置の順に並べたものとする。同じ高さなら、ファイルに書かれた順。**閉じた折りたたみの中のものは、折りたたみの `<summary>` の位置で並べ、移るときに `openAncestorDetails` で開く。** 隠した Front Matter の中のものは入れない。
 - 始まりは、読む吹き出しが開いていればその●の次（まとめた●なら、その●の最後の次）、無ければ、本文ペインの見えている範囲の上端より下（`Shift+F8` では下端より上）の最初のものとする。無ければ反対の端へ回る。
 - **`nextOpen` の `places` は `[{ item, y, done }]`**（●を出せるものだけ。並びの順は問わない。`item` は一覧の番号、`y` は縦の位置）、`from` は `{ y, item }` とする（4.187.0）。`(y, item)` の組で比べ、`from` より後ろ（`backwards` では前）の、未完了の最初のものを返す。無ければ反対の端から探す。完了したものは飛ばし、未完了が 1 つも無ければ `null`。**始まりが見えている範囲の端のときは、`item` に、同じ高さのものを飛ばさない値（`F8` は -1、`Shift+F8` は一覧の数）を渡す。**
+- **折りたたみの `<summary>` の位置は、`commentplace.js` の `foldOf(at)` が求める**（いちばん外の、閉じた折りたたみ。その見出しも見えなければ `null`。4.191.0）。行だけのコメントでは、`linerows.js` の `elementOfLine(line)` でその行の要素を引いてから探す。
 - 移った先が見えていなければ、本文ペインの上から 1/3 の所に来るようにスクロールし（スムーズにしない。FR-041）、●の置き直しを待ってから吹き出しを開く。
 - **1 つも無ければ `S.commentsNoOpen` を情報で出す。** `Hide done` には左右されない。
 
 **行番号を押したとき**（FR-160, UI-059）
 
-- 吹き出しの行番号と控えた文字のボタンは、位置が求まっていれば、その行へ移る。**描いた図のコードの行なら、`showCode(block)`（IMP-257）で替えてから移る。** 移ったら吹き出しを閉じ、その文字に、開いている間のハイライトを 2 秒だけ出す。元の文字が見つからないものでは、書いてある行番号の所へ移る。
+- 吹き出しの行番号と控えた文字のボタンは、位置が求まっていれば、その行へ移る。**描いた図のコードの行なら、`showCode(block)`（IMP-257）で替えてから移る。** 移ったら吹き出しを閉じ、その文字に、開いている間のハイライトを 2 秒だけ出す。元の文字が見つからないものでは、書いてある行番号の所へ移る。**一覧が替わったら、2 秒を待たずにやめる**（番号が別のコメントを指す。4.191.0）。
 
 ## 12.10 UI 文言（IMP-290 系）
 
@@ -3713,7 +3729,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
   commentDoneOf:  (name) => `Done (${name})`,
   commentDot:     (n, line, name, done, open) => …,   // `Must fix on line 38` / `Done: Must fix on line 38` / `3 comments on line 38, 1 open`
   commentColorLabel: 'Color',                         // 入力欄の 4 色の群の aria-label
-  commentCounts:  (open, done) => …,                  // メニューの数の表示（`Open 5` / `Done 3`）
+  commentCounts:  (open, done) => […],                // メニューの数の表示の 2 行（`Open 5` / `Done 3`）
   commentNextOpen: 'Next open comment',
   commentPrevOpen: 'Previous open comment',
   commentHideDone: 'Hide done',
