@@ -17,7 +17,7 @@ import { isOwnRef, ownRef } from "./refs.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
 import { $, isTabKey } from "./util.js";
-import { offsetOf, rangeAt, visibleText } from "./visible.js";
+import { clearUntil, offsetOf, rangeAt, visibleText } from "./visible.js";
 
 // COLORS は色の一覧（FR-147 の表の名前と順。Go 側は IMP-123 の TextColors、CSS は DSP-010 のトークン）。
 export const COLORS = [
@@ -224,16 +224,34 @@ function selectionTarget(range) {
 
   // 両端が同じ 1 つの修飾できるブロックの見える文字の中にある（使える条件の 3）。**ブロックは始まりの端から決め、
   // 終わりの端はそのブロックの中の位置として求める**——別のブロックや、リストの項目の数えない部分（入れ子のブロック）に
-  // あれば offsetOf は -1 を返し、下の end <= start で外れる（始まりだけが -1 になることは文書の順から起こらない）。
+  // あれば offsetOf は -1 を返す（始まりだけが -1 になることは文書の順から起こらない）。
   // 位置は、始まりを start、終わりを end の端で求める（部品の中の端は部品を含む側。IMP-266。4.92.0）
   const block = blockOf(range.startContainer);
   if (!block) return null;
 
   const start = offsetOf(block, range.startContainer, range.startOffset, "start");
   const end = offsetOf(block, range.endContainer, range.endOffset, "end");
+  if (start >= 0 && end < 0) return tripleClicked(block, range, start);
   if (end <= start) return null;
 
-  return { block, kind: KINDS.find((kind) => isOwnRef(block, kind)), range, start, end };
+  return { block, kind: kindOf(block), range, start, end };
+}
+
+// tripleClicked は、終わりの端がブロックの外にある選択のうち、**そこまでの間に見える文字が 1 つも無いもの**を、ブロックの
+// 文字の終わりまでを選んだものとして返す（FR-146。BUG-125）。3 回クリックの選択の終わりは、次のブロックの先頭（文書の
+// 最後では本文の外の要素の先頭）になる。1 文字でもあれば、2 つのブロックにまたがる選択なので null。
+function tripleClicked(block, range, start) {
+  const end = [...visibleText(block)].length;
+  if (end <= start || !clearUntil(block, $("markdown"), range.endContainer, range.endOffset)) return null;
+
+  const whole = rangeAt(block, start, end);
+  const trimmed = range.cloneRange();
+  trimmed.setEnd(whole.endContainer, whole.endOffset);
+  return { block, kind: kindOf(block), range: trimmed, start, end };
+}
+
+function kindOf(block) {
+  return KINDS.find((kind) => isOwnRef(block, kind));
 }
 
 // isTyping は選択の端かフォーカスが入力欄（検索バー・編集欄）にあるかを返す（使える条件の 4）。**Chromium では

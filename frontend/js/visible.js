@@ -11,7 +11,7 @@
 // 生 HTML で下の表の対象と同じ形を作ったもの（行の中の <input type="checkbox"> など）も表のとおりに
 // 数え、Go 側と食い違ったブロックは修飾できないだけで済む（設計どおり。IMP-266）。
 //
-// 3 つの関数は、1 回の走査（scan）が作る「区切り」の並びを共有する。数え方を 3 か所に書くと、
+// 上の 3 つの関数は、1 回の走査（scan）が作る「区切り」の並びを共有する。数え方を 3 か所に書くと、
 // 照合（visibleText）と位置の変換（offsetOf / rangeAt）が食い違い、選んだ文字と違う文字を修飾する。
 
 // PART は 1 文字と数える部品を表す文字（U+FFFC。IMP-123 と同じ文字。4.77.0）。
@@ -31,6 +31,9 @@ const LI_BLOCK_TAGS = new Set([
   "P", "DIV", "BLOCKQUOTE", "PRE", "UL", "OL", "DL", "TABLE", "HR", "DETAILS", "FIGURE",
   "H1", "H2", "H3", "H4", "H5", "H6",
 ]);
+
+// UNSEEN_TAGS は、図の SVG の中で、文字を持っていても画面に出ない要素（clearUntil）。
+const UNSEEN_TAGS = new Set(["defs", "desc", "metadata", "style", "title"]);
 
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
@@ -109,6 +112,52 @@ export function rangeAt(block, start, end) {
   range.setStart(first.node, first.offset);
   range.setEnd(last.node, last.offset);
   return range;
+}
+
+// clearUntil は、ブロックの見える文字の終わりから DOM の位置 (node, offset) までの間に、見える文字が 1 つも無いかを返す
+// （空白だけなら無いとみなす。IMP-265 の「3 回クリックの選択」。BUG-125）。root は見える文字を探す範囲（本文の要素）。
+//
+// **ブロックのすぐ後ろから順に見て、見える文字を 1 つ見つけたら止める**——文書の終わりまでの長い選択で、全部をなめない。
+// リストの項目では、数えるのをやめたブロック要素（入れ子のリストなど）から先を見る。
+export function clearUntil(block, root, node, offset) {
+  const limit = block.ownerDocument.createRange();
+  limit.setStart(node, offset);
+
+  let next = scan(block).stop || following(block, root);
+  while (next) {
+    // 位置が next の頭か、それより手前なら終わり
+    if (limit.comparePoint(next.parentNode, indexOf(next)) >= 0) return true;
+
+    if (next.nodeType === TEXT_NODE) {
+      if (!isBlank(next.data.slice(0, next === node ? offset : next.data.length))) return false;
+    } else if (next.nodeType === ELEMENT_NODE && !next.hidden && !UNSEEN_TAGS.has(next.localName) && !hasClass(next, SKIP_CLASSES)) {
+      // 部品（数式など）の描いた中身の頭にある位置は、まだ部品にかかっていない
+      if (isPart(next)) return next.contains(node) && isBlank(textBefore(next, node, offset));
+      if (next.firstChild) {
+        next = next.firstChild;
+        continue;
+      }
+    }
+    next = following(next, root);
+  }
+  return true;
+}
+
+function textBefore(element, node, offset) {
+  const range = element.ownerDocument.createRange();
+  range.setStart(element, 0);
+  range.setEnd(node, offset);
+  return range.toString();
+}
+
+function isBlank(text) {
+  return !/[^ \t\n\r\f]/.test(text);
+}
+
+// following は、node の中身を飛ばして、文書の順で次にある節を返す（root の中だけ）。
+function following(node, root) {
+  for (let from = node; from && from !== root; from = from.parentNode) if (from.nextSibling) return from.nextSibling;
+  return null;
 }
 
 // scan はブロックを走査し、見える文字の区切りの並びを返す。
