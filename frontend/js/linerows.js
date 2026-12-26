@@ -101,6 +101,14 @@ export function rowOfLine(line) {
   return null;
 }
 
+// elementOfLine は、行 line そのものが持つ目印の要素を返す（見えているかは問わない）。無ければ null（FR-164。4.186.0）。
+export function elementOfLine(line) {
+  const entry = marks[indexAtOrBefore(marks, line)];
+  const holder = holders[indexAtOrBefore(holders, line)];
+  if (entry && entry.line === line) return entry.target;
+  return holder && line < holder.line + holder.count ? holder.target : null;
+}
+
 // isShownInBody は、本文の要素が見えているか（IMP-267 の「見えているか」）。**大きさや offsetParent で見分けない**——W1 は閉じた
 // <details> の中の要素も大きさと位置を返す（BUG-004 と同じ教訓）。checkVisibility が偽のもの（hidden と display: none の中）、
 // 閉じた <details> の中（その <summary> の中を除く）、開いている編集欄のブロック（コードブロックの器・セルを編集している表）を除く。

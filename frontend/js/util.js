@@ -248,6 +248,20 @@ export function icon(id, className) {
   return svg;
 }
 
+// iconSvg は、シンボルの中の path を写した <svg> を作る（IMP-203。4.186.0）。**本文とコメントペインの中では、<use> で参照する icon
+// ではなく、こちらを使う**——WebKitGTK は、<use> があると、継承する変数や大きさが変わるたびに参照先を作り直す（BUG-121）。
+export function iconSvg(id, className) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", className || "icon");
+  svg.setAttribute("aria-hidden", "true");
+
+  const symbol = $(id);
+  svg.setAttribute("viewBox", symbol.getAttribute("viewBox"));
+  svg.append(...[...symbol.children].map((child) => child.cloneNode(true)));
+
+  return svg;
+}
+
 // baseName はパスの末尾の要素だけを返す。
 //
 // **パスの解釈ではなく表示名の切り出しである**（IMP-300）。区切りで分ける以上の

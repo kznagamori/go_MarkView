@@ -300,8 +300,8 @@ export function applyFormat(ref, start, end, visible, style) {
   return App.ApplyFormat(ref, start, end, visible, style);
 }
 
-// コメントの 5 つの操作（FR-161, FR-162, IMP-199。4.169.0）。戻り値は CommentResultDTO（IMP-324）。**失敗も DTO で届く。**
-// comment は { line, kind, before, quote, after, text }、rev は見ていた一覧の版（state.commentRev）、index は一覧の何番目か。
+// コメントの 7 つの操作（FR-161〜FR-163, IMP-199。4.169.0・4.186.0）。戻り値は CommentResultDTO（IMP-324）。**失敗も DTO で届く。**
+// comment は { line, kind, before, quote, after, text, color, done }、rev は見ていた一覧の版（state.commentRev）、index は一覧の何番目か。
 export function addComment(comment, rev) {
   return App.AddComment({ comment, rev });
 }
@@ -314,6 +314,11 @@ export function deleteComment(index, rev) {
   return App.DeleteComment(index, rev);
 }
 
+// markComment は、色（"red" / "" / "blue" / "green"）と完了だけを書き換える（FR-163。4.186.0）。
+export function markComment(index, color, done, rev) {
+  return App.MarkComment(index, color, done, rev);
+}
+
 // lines は、一覧の順に、いま●が出ている行の番号（まとめ直し。FR-162）。
 export function moveCommentsToEnd(lines, rev) {
   return App.MoveCommentsToEnd(lines, rev);
@@ -321,6 +326,11 @@ export function moveCommentsToEnd(lines, rev) {
 
 export function deleteAllComments(rev) {
   return App.DeleteAllComments(rev);
+}
+
+// deleteDoneComments は、完了にしたコメントだけを消す（FR-163。4.186.0）。
+export function deleteDoneComments(rev) {
+  return App.DeleteDoneComments(rev);
 }
 
 // setEditBoxOpen は編集欄が開いたか・閉じたかを知らせる（FR-140。4.75.0）。**ドロップを拒むためにだけ

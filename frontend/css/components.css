@@ -1317,8 +1317,15 @@
 }
 
 /* コメントのハイライトと重なった文字では、検索のヒットの地を見せる（DSP-161, DSP-132。4.169.0。下線は残る） */
-.markdown-body mark.search-hit::highlight(mv-comment),
-.markdown-body mark.search-hit::highlight(mv-comment-current) {
+.markdown-body mark.search-hit::highlight(mv-comment-yellow),
+.markdown-body mark.search-hit::highlight(mv-comment-red),
+.markdown-body mark.search-hit::highlight(mv-comment-blue),
+.markdown-body mark.search-hit::highlight(mv-comment-green),
+.markdown-body mark.search-hit::highlight(mv-comment-yellow-current),
+.markdown-body mark.search-hit::highlight(mv-comment-red-current),
+.markdown-body mark.search-hit::highlight(mv-comment-blue-current),
+.markdown-body mark.search-hit::highlight(mv-comment-green-current),
+.markdown-body mark.search-hit::highlight(mv-comment-done-current) {
   background-color: transparent;
 }
 
@@ -1944,7 +1951,7 @@
 
 /* 印の列。**修飾の項目を含むメニューだけ**、すべての項目が左に 16px の列を取り、印の無い項目も文字の頭をそろえる。
    含まないメニューは v1.1.0 のまま列を取らない（列 16px と文字の間 8px） */
-.contextmenu:has([role="menuitemcheckbox"], [role="menuitemradio"]) .contextmenu-item {
+.contextmenu:has([role="menuitemcheckbox"], [role="menuitemradio"]:not(.marks-right)) :is(.contextmenu-item, .comment-counts) {
   padding-left: calc(12px + 16px + 8px);
 }
 
@@ -1956,6 +1963,59 @@
   height: 16px;
   color: var(--fg-default);
   transform: translateY(-50%);
+}
+
+/* 印を右端に置く項目（コメントの●のメニューの 4 色。DSP-140。4.186.0） */
+.contextmenu-item.marks-right {
+  padding-right: calc(12px + 16px + 8px);
+}
+
+.contextmenu-item.marks-right > .contextmenu-check {
+  right: 12px;
+  left: auto;
+}
+
+/* 右端のキーの名前（コメントペインの上端のメニュー。DSP-141。4.186.0） */
+.contextmenu-item:has(> .contextmenu-key) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.contextmenu-key {
+  color: var(--fg-subtle);
+}
+
+/* 数の表示の行（コメントペインの上端のメニュー。DSP-141。4.186.0）。押せないので、ホバーの地を付けない */
+.comment-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.comment-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-count > .comment-swatch {
+  width: 10px;
+  height: 10px;
+}
+
+/* 色の一覧の色の●（コメント）。文字色の見本（.color-swatch）と同じ置き方 */
+.contextmenu-item > .comment-swatch {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
 }
 
 /* サブメニューを持つ項目（Text color）の右端の矢印 */
@@ -2166,6 +2226,43 @@
   background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--canvas-default);
 }
 
+/* 色と完了（FR-163, DSP-134。4.186.0）。--tone-* に、その色の値（DSP-010）を入れる。**黄にも必ず入れる**——入力欄の器の色を、中の黄の●が
+   受け継がないため。●・色の見本・吹き出しのコメント 1 つ・入力欄の器だけに当て、本文へ受け継がせない */
+[data-color="yellow"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-dot);
+  --tone-border: var(--comment-dot-border);
+  --tone-fg: var(--comment-dot-fg);
+  --tone-line: var(--comment-mark-line);
+}
+
+[data-color="red"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-red-dot);
+  --tone-border: var(--comment-red-border);
+  --tone-fg: var(--comment-red-fg);
+  --tone-line: var(--comment-red-line);
+}
+
+[data-color="blue"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-blue-dot);
+  --tone-border: var(--comment-blue-border);
+  --tone-fg: var(--comment-blue-fg);
+  --tone-line: var(--comment-blue-line);
+}
+
+[data-color="green"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-green-dot);
+  --tone-border: var(--comment-green-border);
+  --tone-fg: var(--comment-green-fg);
+  --tone-line: var(--comment-green-line);
+}
+
+[data-color="done"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-done-dot);
+  --tone-border: var(--comment-done-border);
+  --tone-fg: var(--comment-done-fg);
+  --tone-line: var(--comment-done-line);
+}
+
 /* ●。中心を、対応する行の中央にそろえる（--dot-top は commentdots.js） */
 .comment-dot,
 .comment-ghost {
@@ -2183,9 +2280,9 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  color: var(--comment-dot-fg);
-  background: var(--comment-dot);
-  border: 1px solid var(--comment-dot-border);
+  color: var(--tone-fg);
+  background: var(--tone-dot);
+  border: 1px solid var(--tone-border);
   font-family: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -2197,6 +2294,12 @@
 .comment-dot.is-lost {
   color: var(--fg-default);
   background: transparent;
+}
+
+/* 完了したものの ✓（DSP-134） */
+.comment-dot > .icon {
+  width: 10px;
+  height: 10px;
 }
 
 .comment-dot:hover {
@@ -2215,15 +2318,51 @@
   pointer-events: none;
 }
 
-/* 付けた文字のハイライト（IMP-281。CSS Custom Highlight API）。文字の色は変えない。**効かないエンジンでは何も塗らない** */
-::highlight(mv-comment) {
+/* 付けた文字のハイライト（IMP-281。CSS Custom Highlight API）。文字の色は変えない。**効かないエンジンでは何も塗らない**。名前と
+   重なりの順は commentmark.js の LAYERS（完了したものは、吹き出しを開いている間だけ塗る。DSP-134） */
+::highlight(mv-comment-yellow) {
   background-color: var(--comment-mark);
   text-decoration: underline 2px var(--comment-mark-line);
 }
 
-::highlight(mv-comment-current) {
+::highlight(mv-comment-red) {
+  background-color: var(--comment-red-mark);
+  text-decoration: underline 2px var(--comment-red-line);
+}
+
+::highlight(mv-comment-blue) {
+  background-color: var(--comment-blue-mark);
+  text-decoration: underline 2px var(--comment-blue-line);
+}
+
+::highlight(mv-comment-green) {
+  background-color: var(--comment-green-mark);
+  text-decoration: underline 2px var(--comment-green-line);
+}
+
+::highlight(mv-comment-yellow-current) {
   background-color: var(--comment-mark-current);
   text-decoration: underline 2px var(--comment-mark-line);
+}
+
+::highlight(mv-comment-red-current) {
+  background-color: var(--comment-red-current);
+  text-decoration: underline 2px var(--comment-red-line);
+}
+
+::highlight(mv-comment-blue-current) {
+  background-color: var(--comment-blue-current);
+  text-decoration: underline 2px var(--comment-blue-line);
+}
+
+::highlight(mv-comment-green-current) {
+  background-color: var(--comment-green-current);
+  text-decoration: underline 2px var(--comment-green-line);
+}
+
+::highlight(mv-comment-done-current) {
+  background-color: var(--comment-done-current);
+  text-decoration: underline 2px var(--comment-done-line);
 }
 
 /* --- コメントの吹き出し・入力欄・Comment のボタン（DSP-133, UI-059, IMP-280。4.169.0） ---
@@ -2262,20 +2401,105 @@
   border-top: 1px solid var(--border-muted);
 }
 
-.comment-line {
+/* 色の●（色の名前・メニュー・入力欄の飾り。DSP-133, DSP-134, DSP-141）。大きさは、置く所で変える */
+.comment-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  background: var(--tone-dot);
+  border: 1px solid var(--tone-border);
+  border-radius: 50%;
+}
+
+/* 1 行目: 色の名前（押すと一覧。FR-163）。書けない文書では、名前は読めるまま、矢印だけを淡くする */
+.comment-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--fg-default);
+  background: none;
+  border: none;
+  border-radius: 2px;
+  font-family: inherit;
   font-size: 12px;
+  font-weight: 600;
+  line-height: var(--line-height-app);
+  cursor: pointer;
+}
+
+.comment-name > .icon {
+  width: 12px;
+  height: 12px;
   color: var(--fg-muted);
 }
 
-.comment-quote {
+.comment-name:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.comment-name:disabled {
+  cursor: default;
+}
+
+.comment-name:disabled > .icon {
+  color: var(--fg-subtle);
+}
+
+/* 2 行目: 行番号と控えた文字（読む吹き出しでは押せるボタン、入力欄では文字）。控えた文字は残りの幅で 1 行に省略する */
+.comment-where {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.comment-name + .comment-where {
   margin-top: 4px;
-  padding-left: 8px;
-  overflow: hidden;
+}
+
+.comment-line,
+.comment-quote {
+  padding: 0;
   color: var(--fg-muted);
-  border-left: 3px solid var(--comment-mark-line);
+  background: none;
+  border: none;
+  font-family: inherit;
   font-size: 12px;
+  line-height: var(--line-height-app);
+  text-align: left;
+}
+
+.comment-line {
+  flex: none;
+}
+
+.comment-quote {
+  min-width: 0;
+  padding: 0 4px 0 8px;
+  overflow: hidden;
+  border-left: 3px solid var(--tone-line);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+button.comment-line {
+  color: var(--accent-fg);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+button.comment-line:hover {
+  text-decoration: underline;
+}
+
+button.comment-quote {
+  cursor: pointer;
+}
+
+button.comment-quote:hover {
+  background: var(--neutral-muted);
 }
 
 .comment-lost {
@@ -2291,14 +2515,25 @@
   white-space: pre-wrap;
 }
 
+/* 完了したもの。読み返すことがあるので、取り消し線は引かない（DSP-133） */
+.comment-item.is-done .comment-text {
+  color: var(--fg-muted);
+}
+
+/* 左端に Done（Reopen）、右端に Edit と Delete。幅が足りなければ折り返す（UI-059） */
 .comment-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: 8px;
 }
 
-/* Edit・Delete・Add comment（副次スタイル。DSP-182）。**Delete を赤くしない**（取り消せる） */
+.comment-done {
+  margin-right: auto;
+}
+
+/* Done・Edit・Delete・Add comment（副次スタイル。DSP-182）。**Delete を赤くしない**（取り消せる） */
 .comment-action {
   height: 24px;
   padding: 0 var(--space-2);
@@ -2320,6 +2555,46 @@
   color: var(--fg-subtle);
   background: transparent;
   cursor: default;
+}
+
+/* 入力欄の 4 色（DSP-133）。●は 16px で 8px 間隔、押せる範囲は 24px。選んでいるものは、1px 離した輪で囲む */
+.comment-colors {
+  display: flex;
+  align-items: center;
+  margin: 6px 0 0 -4px;
+}
+
+.comment-color {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.comment-color > .comment-swatch {
+  width: 16px;
+  height: 16px;
+}
+
+.comment-color:hover > .comment-swatch {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+.comment-color[aria-checked="true"] > .comment-swatch {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 1px;
+}
+
+.comment-color-name {
+  margin-left: 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
 }
 
 /* 入力欄。最小 3 行。高さは中身に合わせる（commentbubble.js の fitInput） */

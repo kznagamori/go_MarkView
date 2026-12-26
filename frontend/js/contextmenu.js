@@ -18,7 +18,7 @@ import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "
 import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
 import { initMenuPlace, notePointer, placeOf, targetOf } from "./menuplace.js";
 import { registerSheet, willOpen } from "./sheets.js";
-import { buildItems, colorItems, createItem, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn } from "./menuparts.js";
+import { buildItems, colorItems, entryItems, keyboardPoint, linkTargetOf, placeAt, placeBelow, placeBeside, selectionIn } from "./menuparts.js";
 
 // deps を渡さずに初期化しても例外にしない（DOM 検査で単独に読むため）
 const NO_DEPS = {
@@ -139,18 +139,20 @@ export function openColorList(button, options) {
   });
 }
 
-// openButtonMenu はボタンの下に項目のメニューを出す（コメントペインの上端のボタン。UI-059。4.170.0）。items: [{ label, disabled, run() }]。
-// 選択範囲は控えず、閉じたらフォーカスをボタンへ戻す。右端はボタンの右端にそろえる（本文の右端にあり、左へ伸ばさないと窓から出る）。
-// options.byKey は、ボタンをキーで押したか（openColorList と同じ）。
-export function openButtonMenu(button, items, options) {
+// openButtonMenu はボタンの下に項目のメニューを出す（コメントペインの上端のボタンと、吹き出しの色の名前。UI-059。4.170.0）。entries は
+// menuparts.js の entryItems の並び。選択範囲は控えず、閉じたらフォーカスをボタンへ戻す。
+//   options.byKey  ボタンをキーで押したか（openColorList と同じ）
+//   options.colors 色の一覧か（文字色の一覧と同じ幅で、左端をそろえる。4.186.0）。ほかは右端をボタンの右端にそろえる（本文の右端に
+//                  あり、左へ伸ばさないと窓から出る）
+export function openButtonMenu(button, entries, { byKey = false, colors = false } = {}) {
   openBelow(button, () => ({
-    kind: "button",
+    kind: colors ? "colors" : "button",
     focus: button,
     range: null,
-    runs: items.map((item) => item.run),
-    elements: items.map((item, i) => createItem("run", item.label, !item.disabled, String(i))),
-    alignRight: true,
-    byKey: Boolean(options && options.byKey),
+    runs: entries.map((entry) => entry && entry.run),
+    elements: entryItems(entries),
+    alignRight: !colors,
+    byKey,
   }));
 }
 
@@ -164,7 +166,9 @@ function openBelow(button, make) {
   closeContextMenu();
   if (isExpandOpen()) return;
 
-  willOpen("menu"); // 図の保存の枚を閉じてから、開く前のフォーカスを控える（IMP-249, IMP-254）
+  // 図の保存の枚を閉じてから、開く前のフォーカスを控える（IMP-249, IMP-254）。**吹き出しの中のボタンからなら、何も閉じない**——その
+  // 吹き出しを閉じないためであり、ほかの枚は、吹き出しを開いたときに閉じている
+  if (!button.closest("#commentbubble")) willOpen("menu");
   const { elements, byKey, alignRight, ...current } = make();
   const root = $("contextmenu");
   root.classList.toggle("is-color-list", current.kind === "colors");
@@ -301,9 +305,9 @@ function onPointerDown(event) {
 function onScroll(event) {
   if (!menu) return;
 
-  // 本文ペイン・ライセンス欄・ファイルツリー（.pane-body。UI-032）のスクロールで閉じる
+  // 本文ペイン・ライセンス欄・ファイルツリー（.pane-body。UI-032）と、一覧を出した吹き出しのスクロールで閉じる
   const target = event.target;
-  if (target === $("viewer") || (target instanceof Element && target.matches(".about-licenses, #pane-filetree .pane-body"))) closeContextMenu();
+  if (target === $("viewer") || (target instanceof Element && target.matches(".about-licenses, .comment-bubble, #pane-filetree .pane-body"))) closeContextMenu();
 }
 
 function onClick(event) {
@@ -362,12 +366,6 @@ async function run(item) {
   if (current.kind === "tree") {
     closeContextMenu();
     await deps.treeMenu.run(action, current.place);
-    return;
-  }
-
-  if (current.kind === "button") {
-    closeContextMenu();
-    await current.runs[Number(value)]();
     return;
   }
 

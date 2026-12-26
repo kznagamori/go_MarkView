@@ -67,6 +67,11 @@ export const SHORTCUTS = [
   // 働く。**コメントの入力欄が開いている間は拒む**（toggleComments の入口。FR-140）
   { id: "comments", keys: ["Ctrl+Shift+k"], label: "Ctrl+Shift+K" },
 
+  // 次 / 前の未完了のコメント（FR-164, UI-090, IMP-244。4.186.0）。コメントペインの上端のメニューと同じ入口（IMP-282 の
+  // moveToOpenComment）を通す。**ペインを出していなければ false を返し、既定の動作を止めない。** 入力欄の中でも働く
+  { id: "nextOpenComment", keys: ["F8"], label: "F8" },
+  { id: "prevOpenComment", keys: ["Shift+F8"], label: "Shift+F8" },
+
   // 右クリックメニューの Select all と同じ範囲を選ぶ（FR-062, IMP-244。4.130.0。BUG-065）。ボタンは無い
   { id: "selectAll", keys: ["Ctrl+a"], label: "" },
 

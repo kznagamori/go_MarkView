@@ -74,6 +74,32 @@ export function colorItems(colors, checked) {
   return [...list, createSeparator(), fallback];
 }
 
+// entryItems は、呼び出し側が渡した並びから項目を作る（●のメニューと、ボタンの下に出すメニュー。UI-059, UI-085）。null は区切り、要素は
+// そのまま置く。ほかは { label, disabled, role（checkable。無ければ印の無い項目）, checked, marksRight（印を右端に置く。DSP-140）,
+// swatch（名前の左に置く要素）, key（右端に出すキーの名前。DSP-141） }。**押したら実行するのは、並びの中の番号で決める**（data-value。
+// contextmenu.js の current.runs）。
+export function entryItems(entries) {
+  return entries.map((entry, i) => {
+    if (entry === null) return createSeparator();
+    if (entry instanceof Element) return entry;
+
+    const { label, disabled, role, checked, marksRight, swatch: sample, key } = entry;
+    const item = createItem("run", label, !disabled, String(i));
+    if (role) checkable(item, role, checked);
+    if (marksRight) item.classList.add("marks-right");
+    if (sample) item.insertBefore(sample, item.lastChild);
+    if (key) {
+      const name = document.createElement("span");
+      name.className = "contextmenu-key";
+      name.setAttribute("aria-hidden", "true"); // 支援技術へは aria-keyshortcuts で伝える
+      name.textContent = key;
+      item.setAttribute("aria-keyshortcuts", key);
+      item.append(name);
+    }
+    return item;
+  });
+}
+
 function swatch(modifier) {
   const element = document.createElement("span");
   element.className = `color-swatch ${modifier}`;
@@ -107,9 +133,10 @@ export function buildItems(current, deps) {
   }
 
   if (current.kind === "comment") {
-    current.comment = deps.comments.commentOfDot(current.place); // 選んだときではなく、開いたときに指していたもの
-    const usable = deps.comments.canWriteComments() && !deps.comments.isCommentBusy();
-    elements.push(createItem("editComment", S.commentEdit, usable), createItem("deleteComment", S.commentDelete, usable));
+    // 項目は commentmenu.js の dotMenu（選んだときではなく、開いたときに指していたコメントを控えている。FR-163）
+    const entries = deps.comments.dotMenu(current.place);
+    current.runs = entries.map((entry) => entry && entry.run);
+    elements.push(...entryItems(entries));
   } else if (current.kind === "tree") {
     // ファイルツリー（IMP-270）。**右クリックだけでは項目を選ばず、開かず、強調も動かさない**（FR-036）
     for (const entry of deps.treeMenu.items(current.place)) {

@@ -28,8 +28,8 @@ const ACTIONS = {
   },
   // コメント（IMP-280。4.169.0）。選んだ範囲は、開く前に控えたものを渡す
   addComment: (current, deps) => deps.comments.addCommentAt(current.range),
-  editComment: ({ comment }, deps) => deps.comments.editComment(comment.item, comment.rev),
-  deleteComment: ({ comment }, deps) => deps.comments.deleteComment(comment.item, comment.rev),
+  // 呼び出し側が渡した項目（menuparts.js の entryItems。●のメニューと、ボタンの下に出すメニュー）
+  run: ({ runs }, deps, value) => runs[Number(value)](),
   copy: (current, deps) => (current.kind === "input" ? inputCommand(current, "copy", deps) : copySelection(current, deps)),
   cut: (current, deps) => inputCommand(current, "cut", deps),
   paste: (current) => paste(current),

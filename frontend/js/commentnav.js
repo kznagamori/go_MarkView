@@ -1,0 +1,77 @@
+// commentnav.js — 未完了のコメントの移動と、行番号を押した移動（IMP-282, FR-164, FR-160, UI-059, DSP-134。4.186.0）。
+//
+// 移る先の決め方は commentstate.js の nextOpen が持つ。ここは、画面の上の位置を集めることと、移った先を見せることだけを行う。
+// import してよいのは comments.js と commentmenu.js だけとする（IMP-200）。
+
+import { refuseIfEditing } from "./blockedit.js";
+import { DOT_SIZE, dotOf } from "./commentdots.js";
+import { currentIndex, foldOf, placeOf, spotOf } from "./commentplace.js";
+import { nextOpen } from "./commentstate.js";
+import { closeCommentBubble, deps, flash, isCommentPaneShown, openCommentBubble, refresh, view } from "./commentview.js";
+import { state } from "./state.js";
+import { showMessage } from "./status.js";
+import { S } from "./strings.js";
+import { $, openAncestorDetails } from "./util.js";
+
+// moveToOpenComment は、次（backwards が真なら前）の未完了のコメントへ移り、吹き出しを開く（F8 / Shift+F8 と、上端のメニュー）。
+// ペインを出していなければ false（既定の動作を止めない。IMP-244）。**Hide done には左右されない。**
+export function moveToOpenComment(backwards) {
+  if (!isCommentPaneShown()) return false;
+  if (refuseIfEditing() || !currentIndex()) return true;
+
+  const places = reachable();
+  const item = nextOpen(places, startOf(places, backwards), backwards);
+  if (item === null) {
+    showMessage(S.commentsNoOpen, "info");
+    return true;
+  }
+  reveal(item);
+  const dot = dotOf(item);
+  if (dot) openCommentBubble(dot);
+  return true;
+}
+
+// jumpToComment は、一覧の item 番目の所へ移り、付けた文字をしばらく目立たせる（吹き出しの行番号と、控えた文字のボタン）。元の文字が
+// 見つからないものでは、書いてある行番号の所へ移る。
+export function jumpToComment(item) {
+  closeCommentBubble(false);
+  deps.focusViewer(); // WebKit は、押したボタンにフォーカスを移さない
+  flash(item);
+  reveal(item);
+}
+
+// reachable は、●を出せるコメントの位置 [{ item, y, done }]。閉じた折りたたみの中のものは、見えている見出しの高さとし、移るときに
+// 開く。隠した Front Matter の中のものは入れない（FR-164）。
+function reachable() {
+  return state.comments.flatMap(({ done }, item) => {
+    const at = placeOf(item);
+    const spot = spotOf(at) ?? foldOf(at);
+    return spot ? [{ item, y: spot.y, done }] : [];
+  });
+}
+
+// startOf は、移り始める所 { y, item }。吹き出しを開いていれば、その●の最後（backwards なら最初）のもの。無ければ、見えている範囲の
+// 端——番号は、同じ高さのものを飛ばさない値にする。
+function startOf(places, backwards) {
+  const open = view.reading ? places.filter(({ item }) => view.reading.items.includes(item)) : [];
+  if (open.length > 0) {
+    open.sort((a, b) => a.y - b.y || a.item - b.item);
+    return open[backwards ? 0 : open.length - 1];
+  }
+  const { scrollTop, clientHeight } = $("viewer");
+  return backwards ? { y: scrollTop + clientHeight, item: state.comments.length } : { y: scrollTop, item: -1 };
+}
+
+// reveal は、一覧の item 番目の●が見える所までスクロールして、●とハイライトを置き直す。折りたたみの中なら開く。見えていなければ、
+// 本文ペインの上から 1/3 に来るようにする（スムーズにしない。FR-041）。
+function reveal(item) {
+  const at = placeOf(item);
+  const fold = spotOf(at) ? null : foldOf(at);
+  if (fold) openAncestorDetails(fold.element);
+
+  const spot = spotOf(at);
+  const viewer = $("viewer");
+  const top = spot ? spot.y - DOT_SIZE / 2 - viewer.scrollTop : 0;
+  if (top < 0 || top + DOT_SIZE > viewer.clientHeight) viewer.scrollTop = spot.y - viewer.clientHeight / 3;
+  refresh();
+}

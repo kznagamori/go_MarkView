@@ -1,15 +1,18 @@
 // commentdots.js — コメントペインの●・点線の丸・高さ（IMP-280 の「●の置き方」, DSP-132。FR-160, UI-059。4.169.0）。
 //
 // どのコメントがどの高さに出るかは comments.js が決め、ここは近いものを 1 つにまとめて、●の要素を置く。要素は使い回す。
-// 自前のモジュールは strings.js と util.js だけを import する（IMP-200）。
+// 自前のモジュールは strings.js・util.js・commentstate.js だけを import する（IMP-200）。
 
+import { colorName, toneOf } from "./commentstate.js";
 import { S } from "./strings.js";
-import { $ } from "./util.js";
+import { $, iconSvg } from "./util.js";
 
 export const DOT_SIZE = 16; // ●の直径（DSP-132。倍率に追随しない）
 const MANY = 9; // これより多い数は `9+` と書く
+const CHECK = "check"; // 完了したものの ✓（数の代わり）
 
-// groups は、いま置いている●の要素 → { y, line, items, lost }。items は一覧の番号（ファイルに書かれた順）
+// groups は、いま置いている●の要素 → { y, line, items, comments, lost }。items は一覧の番号（ファイルに書かれた順）、comments は
+// 中のコメント（{ color, done } だけを使う。並びは問わない）
 let groups = new Map();
 let ghost = null; // 点線の丸
 
@@ -36,7 +39,7 @@ export function focusedItems() {
   return group ? group.items : [];
 }
 
-// placeDots は spots（[{ item, line, y, lost }]）の●を置く。opened は吹き出しか入力欄を開いている一覧の番号。onLost は、フォーカスの
+// placeDots は spots（[{ item, comment, line, y, lost }]）の●を置く。opened は吹き出しか入力欄を開いている一覧の番号。onLost は、フォーカスの
 // ある●が無くなる前に呼ぶ（フォーカスを body へ落とさない）。
 export function placeDots(spots, opened, onLost) {
   const pane = $("commentpane");
@@ -67,9 +70,10 @@ function merge(spots) {
     const last = merged[merged.length - 1];
     if (last && spot.y - last.y < DOT_SIZE) {
       last.items.push(spot.item);
+      last.comments.push(spot.comment);
       last.lost = last.lost && spot.lost;
     } else {
-      merged.push({ y: spot.y, line: spot.line, items: [spot.item], lost: spot.lost });
+      merged.push({ y: spot.y, line: spot.line, items: [spot.item], comments: [spot.comment], lost: spot.lost });
     }
   }
   for (const group of merged) group.items.sort((a, b) => a - b);
@@ -103,14 +107,21 @@ function createDot() {
   return dot;
 }
 
-// dress は●の見た目・名前・位置を合わせる。数は 2 つ以上のときだけ出す。ツールチップは出さない（UI-059）。
+// dress は●の見た目・名前・位置を合わせる。色は CSS が data-color で選ぶ（まとめたものは、未完了のうち最も重い色。DSP-134）。中には、
+// 2 つ以上なら数を、1 つで完了していれば ✓ を出す。ツールチップは出さない（UI-059）。
 function dress(dot, group, isOpen) {
-  const count = group.items.length;
-  const text = count < 2 ? "" : count > MANY ? `${MANY}+` : String(count);
-  if (dot.textContent !== text) dot.textContent = text;
-  dot.dataset.count = String(count);
+  const { comments } = group;
+  const count = comments.length;
+  const tone = toneOf(comments);
+  const mark = count > MANY ? `${MANY}+` : count > 1 ? String(count) : tone === "done" ? CHECK : "";
+  if (dot.dataset.mark !== mark) {
+    dot.dataset.mark = mark;
+    dot.replaceChildren(mark === CHECK ? iconSvg("icon-check") : mark);
+  }
+  dot.dataset.color = tone;
   dot.classList.toggle("is-lost", group.lost);
-  dot.setAttribute("aria-label", S.commentDot(count, group.line));
+  const [{ color, done }] = comments;
+  dot.setAttribute("aria-label", S.commentDot(count, group.line, colorName(color), done, comments.filter((comment) => !comment.done).length));
   dot.setAttribute("aria-expanded", String(isOpen));
   dot.style.setProperty("--dot-top", `${Math.round((group.y - DOT_SIZE / 2) * 100) / 100}px`);
 }

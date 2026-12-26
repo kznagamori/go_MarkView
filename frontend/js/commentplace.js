@@ -8,7 +8,7 @@
 
 import { DOT_SIZE } from "./commentdots.js";
 import { buildIndex, locateAll } from "./commentpos.js";
-import { isShownInBody, requestRows, rowOfLine, unwatchLines, watchLines } from "./linerows.js";
+import { elementOfLine, isShownInBody, requestRows, rowOfLine, unwatchLines, watchLines } from "./linerows.js";
 import { state } from "./state.js";
 import { $ } from "./util.js";
 
@@ -143,6 +143,20 @@ function measure(at) {
   if (!element || !element.isConnected || !isShownInBody(element)) return null;
   const rect = [...at.range.getClientRects()].find((r) => r.height > 0);
   return rect ? { y: rect.top + rect.height / 2 - originTop(), line: at.line } : null;
+}
+
+// foldOf は、閉じた折りたたみの中にあって見えていない位置 at を、{ y, element } で返す（FR-164, IMP-282）。y は、折りたたみの見えている
+// 見出し（<summary>）の中央の高さ、element は、開くときに openAncestorDetails（util.js）へ渡す要素。**ほかの理由で見えないもの（隠した
+// Front Matter）は null。**
+export function foldOf(at) {
+  const element = at.range ? at.range.startContainer.parentElement : elementOfLine(at.line);
+  let closed = null; // いちばん外の、閉じた折りたたみ
+  for (let fold = element && element.closest("#markdown details"); fold; fold = fold.parentElement.closest("#markdown details")) {
+    if (!fold.open) closed = fold;
+  }
+  if (!closed || !isShownInBody(closed)) return null;
+  const rect = (closed.querySelector(":scope > summary") ?? closed).getBoundingClientRect();
+  return { y: rect.top + rect.height / 2 - originTop(), element };
 }
 
 // rowAt は、高さ y を押すと付く行を返す（FR-161）。**段落の 2 行目以降の高さなら、段落の最初の行**——y より上で始まる行のうち最も下の

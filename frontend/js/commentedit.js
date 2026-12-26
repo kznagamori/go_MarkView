@@ -1,4 +1,5 @@
-// commentedit.js — コメントを付ける・直す・消す・まとめ直す・すべて消す流れと、結果の写し方（IMP-280。FR-161, FR-162。4.169.0）。
+// commentedit.js — コメントを付ける・直す・消す・まとめ直す・すべて消す流れと、色と完了の変え方、結果の写し方（IMP-280, IMP-282。
+// FR-161〜FR-163。4.169.0）。
 //
 // **コメントの読み取り・書く形・書き込みは Go が行う**（IMP-139, IMP-199）。Go へ渡すのは、いまの行番号・控える文字・文と、見ていた一覧の
 // 版だけである。**見た目を先に変えてから送り**（NFR-012）、失敗したら戻す。画面の状態は commentview.js と共有する。
@@ -9,7 +10,7 @@ import { DOT_SIZE, hideGhost } from "./commentdots.js";
 import { hideFloat } from "./commentfloat.js";
 import { centerOf, currentIndex, placeOf, relocate, shownLine, spotOf } from "./commentplace.js";
 import { anchorFromLine, anchorFromRange, rangeOfAnchor } from "./commentpos.js";
-import { canWriteComments, closeCommentBubble, deps, fill, refill, refresh, view } from "./commentview.js";
+import { canWriteComments, closeCommentBubble, deps, endFlash, fill, focusPressed, listed, refill, refresh, view } from "./commentview.js";
 import { isCommentBusy, sendComment, waitEpoch } from "./commentwait.js";
 import { rowOfLine } from "./linerows.js";
 import { willOpen } from "./sheets.js";
@@ -41,24 +42,26 @@ export function canAddComment(range) {
 export function addCommentAt(range) {
   if (!canAddComment(range)) return;
   const anchor = anchorFromRange(currentIndex(), range);
-  openInput({ item: -1, anchor, line: anchor.line, text: "" });
+  openInput({ item: -1, anchor, line: anchor.line, text: "", color: "" });
 }
 
 // addAtLine は、行全体に付ける入力欄を開く。
 export function addAtLine(line) {
   const index = canWriteComments() ? currentIndex() : null;
-  if (index) openInput({ item: -1, anchor: anchorFromLine(index, line), line, text: "" });
+  if (index) openInput({ item: -1, anchor: anchorFromLine(index, line), line, text: "", color: "" });
 }
 
 // editComment は、一覧の item 番目を直す入力欄を開く（吹き出しと●のメニューから）。rev は、item を決めたときの一覧の版——メニューを
 // 開いている間に一覧が替わっていたら、番号が別のコメントを指すので、何もしない。
 export function editComment(item, rev = state.commentRev) {
   const comment = state.comments[item];
-  if (comment && rev === state.commentRev && canWriteComments() && currentIndex()) openInput({ item, anchor: comment, line: shownLine(item), text: comment.text });
+  if (!comment || rev !== state.commentRev || !canWriteComments() || !currentIndex()) return;
+  openInput({ item, anchor: comment, line: shownLine(item), text: comment.text, color: comment.color });
 }
 
-// openInput は入力欄を開く。job: { item, anchor, line, text }。開いている編集欄があれば拒み、**編集モードを始めている途中なら何も
-// しない**（開けると、始めたときの描き直しを外部の更新とみなして、確定できなくなる。IMP-260）。
+// openInput は入力欄を開く。job: { item, anchor, line, text, color }（付けるときの色はいつも黄。FR-163）。開いている編集欄があれば
+// 拒み、**編集モードを始めている途中なら何もしない**（開けると、始めたときの描き直しを外部の更新とみなして、確定できなくなる。
+// IMP-260）。
 async function openInput(job) {
   if (isCommentBusy() || deps.isEditModeStarting() || refuseIfEditing()) return;
   const at = job.item < 0 ? { line: job.line, range: job.anchor.range } : placeOf(job.item);
@@ -85,8 +88,8 @@ async function openInput(job) {
   hideFloat();
   hideGhost();
   const { quote = "", kind } = job.anchor;
-  const head = { line: job.line, quote, more: kind === "line", text: job.text };
-  const parts = fillInput(bubble, head, { onSave: commit, onCancel: cancelInput, onInput, onKey: onInputKey });
+  const head = { line: job.line, quote, more: kind === "line", text: job.text, color: job.color };
+  const parts = fillInput(bubble, head, { onSave: commit, onCancel: cancelInput, onInput, onKey: onInputKey, onColor });
   // **書き込みは、開いたときの一覧の版で送る**（送る直前の版に付け替えない。IMP-280）。番号は、その一覧の中のものである
   view.input = { ...job, ...parts, y, rev: state.commentRev, sending: false };
   bubble.hidden = false;
@@ -104,6 +107,14 @@ function onInput() {
   syncSave();
   const bubble = $("commentbubble");
   if (bubble.getBoundingClientRect().bottom > $("viewer").getBoundingClientRect().bottom) placeBubble(bubble, view.input.y - DOT_SIZE / 2);
+}
+
+// onColor は色を選んだとき。確定の応答を待つ間は選べない（偽を返す）。仮のハイライトの色も合わせる。
+function onColor(color) {
+  if (view.input.sending) return false;
+  view.input.color = color;
+  refresh();
+  return true;
 }
 
 // renewInputRange は、付ける相手の文字の範囲を取り直す（本文の文字のノードが、検索の印などで替わった。commentplace.js から）。
@@ -158,11 +169,13 @@ async function commit() {
   job.textarea.focus({ preventScroll: true }); // Save を押したときも。押せなくしたボタンにフォーカスを残さない
   job.textarea.readOnly = true;
   syncSave();
-  if (job.item < 0) view.preview = { hidden: new Set(), added: job.anchor };
+  const saved = state.comments[job.item]; // 新しいものには無い
+  const look = { ...saved, color: job.color, done: Boolean(saved && saved.done) };
+  view.preview = job.item < 0 ? { added: { at: job.anchor, comment: look } } : { changed: { item: job.item, comment: look } };
   refresh();
 
   const { line, kind, before = "", quote = "", after = "" } = job.item < 0 ? job.anchor : renewed(job.item);
-  const comment = { line, kind, before, quote, after, text: job.textarea.value };
+  const comment = { line, kind, before, quote, after, text: job.textarea.value, color: job.color };
   const { api } = deps;
   const result = await sendComment(() => (job.item < 0 ? api.addComment(comment, job.rev) : api.updateComment(job.item, comment, job.rev)));
   if (!result || view.input !== job) return;
@@ -199,37 +212,45 @@ function renewed(item) {
   return comment.kind === "line" ? anchorFromLine(index, at.line) : { ...comment, line: shownLine(item) };
 }
 
-// --- 消す・まとめ直す・すべて消す（FR-161, FR-162） ---
+// --- 色と完了を変える・消す・まとめ直す・すべて消す（FR-161〜FR-163） ---
+
+// changeOne は、一覧のコメント 1 つを変えるか消す流れ（markComment と deleteComment）。preview を先に見せてから call で送り、失敗したら
+// 戻す。**開いている吹き出しは閉じず、中身だけを替える**（見せるものが残らなければ閉じる）。
+async function changeOne(preview, call, removed) {
+  const before = view.reading ? view.reading.items : [];
+  view.preview = preview;
+  const shown = new Set(listed().map(({ index }) => index));
+  if (view.reading) refill(before.filter((item) => shown.has(item)));
+  const own = view.reading; // 待つ間に、利用者が別の●を開くことがある
+  refresh();
+
+  const result = await sendComment(call);
+  if (!result) return;
+  if (result.error) deps.notify(result.error);
+  // 消した分だけ、後ろの番号が詰まる。失敗したら、変える前の中身に戻す
+  if (removed >= 0 && view.reading && result.list) view.reading.items = view.reading.items.map((item) => (item > removed ? item - 1 : item));
+  applyResult(result);
+  if (!own || view.reading !== own) return;
+  if (!result.changed) refill(before);
+  if (removed < 0) focusPressed(); // 消したときは戻さない（同じ番号が次のコメントを指し、続けて消してしまう）
+}
+
+// markComment は、一覧の item 番目の色と完了を変える（吹き出しと●のメニューから。FR-163）。Hide done の間に完了にしたものは、●ごと
+// 見えなくなる。rev は editComment と同じ。
+export async function markComment(item, color, done, rev = state.commentRev) {
+  const comment = state.comments[item];
+  if (!comment || rev !== state.commentRev || !canWriteComments() || isCommentBusy() || refuseIfEditing()) return;
+  if (comment.color === color && comment.done === done) return;
+  await changeOne({ changed: { item, comment: { ...comment, color, done } } }, () => deps.api.markComment(item, color, done, state.commentRev), -1);
+}
 
 // deleteComment は、一覧の item 番目を消す。**●から先に除いて見せる**。確認は出さない（Ctrl+Z で戻せる）。吹き出しに残りがあれば
 // 出し直し、無ければ閉じて本文ペインへフォーカスを移す。rev は editComment と同じ。
 export async function deleteComment(item, rev = state.commentRev) {
   if (!state.comments[item] || rev !== state.commentRev || !canWriteComments() || isCommentBusy() || refuseIfEditing()) return;
 
-  const before = view.reading ? view.reading.items : [];
-  const rest = before.filter((other) => other !== item);
-  view.preview = { hidden: new Set([item]), added: null };
-  if (rest.length > 0) refill(rest);
-  else if (!closeCommentBubble(false)) deps.focusViewer(); // ●のメニューから。●が無くなる前に移す
-  const own = view.reading; // 残りを出し直した吹き出し。待つ間に、利用者が別の●を開くことがある
-  refresh();
-
-  const result = await sendComment(() => deps.api.deleteComment(item, state.commentRev));
-  if (!result) return;
-  if (result.error) deps.notify(result.error);
-  // 消した分だけ、後ろの番号が詰まる。失敗したら、消す前の中身に戻す
-  if (view.reading && result.list) view.reading.items = view.reading.items.map((other) => (other > item ? other - 1 : other));
-  applyResult(result);
-  if (own && view.reading === own && !result.changed) refill(before);
-}
-
-// openCommentMenu は上端のボタンのメニューを出す（FR-162）。コメントが無い・書けない文書では、項目を淡色にする。
-export function openCommentMenu(event) {
-  const disabled = !canWriteComments() || isCommentBusy() || state.comments.length === 0;
-  deps.openButtonMenu($("btn-commentmenu"), [
-    { label: S.commentMoveAll, disabled, run: moveCommentsToEnd },
-    { label: S.commentDeleteAll, disabled, run: deleteAllComments },
-  ], { byKey: event.detail === 0 });
+  if (!view.reading) deps.focusViewer(); // ●のメニューから。●が無くなる前に移す
+  await changeOne({ hidden: new Set([item]) }, () => deps.api.deleteComment(item, state.commentRev), item);
 }
 
 // moveCommentsToEnd は、途中のコメントを末尾へ移し、行番号をいま●が出ている行に書き直す（FR-162）。●は動かないので、先に見せる
@@ -248,15 +269,20 @@ export async function moveCommentsToEnd() {
   else if (!result.stale) showMessage(S.commentsInPlace, "info");
 }
 
-// deleteAllComments は、すべてのコメントを消す（FR-162）。**●とハイライトを先に消して見せる**。
-export async function deleteAllComments() {
+// deleteAllComments はすべてのコメントを、deleteDoneComments は完了したものをすべて消す（FR-162, FR-163）。
+export const deleteAllComments = () => deleteMany(() => true, () => deps.api.deleteAllComments(state.commentRev));
+export const deleteDoneComments = () => deleteMany(({ done }) => done, () => deps.api.deleteDoneComments(state.commentRev));
+
+// deleteMany は、matches に合うものをまとめて消す流れ。**●とハイライトを先に消して見せる**。
+async function deleteMany(matches, call) {
   if (!canWriteComments() || isCommentBusy() || refuseIfEditing()) return;
 
   closeCommentBubble(false);
   deps.focusViewer();
-  view.preview = { hidden: new Set(state.comments.keys()), added: null };
+  const items = [...state.comments.keys()].filter((item) => matches(state.comments[item]));
+  view.preview = { hidden: new Set(items) };
   refresh();
-  const result = await sendComment(() => deps.api.deleteAllComments(state.commentRev));
+  const result = await sendComment(call);
   if (!result) return;
   applyResult(result);
   if (result.changed) showMessage(S.commentsDeleted(result.count), "info");
@@ -289,6 +315,7 @@ export function applyCommentList(list) {
 function adopt(list) {
   if (!list || list.rev < state.commentRev || !state.doc) return false;
 
+  endFlash(); // 番号が別のコメントを指すようになる
   state.comments = list.comments;
   state.commentRev = list.rev;
   state.doc.lineCount = list.lineCount;

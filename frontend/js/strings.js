@@ -33,7 +33,7 @@ export const S = {
   tipFrontMatterTable: "Front matter: Table / Front Matter: 表",
   tipFrontMatterSource: "Front matter: Source / Front Matter: 原文",
   tipComments: "Comments / コメント", // UI-024, FR-160（4.169.0）。状態で変えない
-  tipCommentsMarked: "Comments / コメント (this document has comments)", // 黄色い点を出している間の aria-label（UI-021）
+  tipCommentsMarked: "Comments / コメント (this document has open comments)", // 黄色い点を出している間の aria-label（UI-021）
   tipGitHubView: "GitHub view / GitHub の表示", // UI-024, FR-072（4.131.0）。状態で変えない
   tipDiagramStyle: "Diagram style / 図の見た目", // UI-024, FR-073（4.169.0）。状態で変えない。ショートカットを持たない
 
@@ -116,9 +116,19 @@ export const S = {
   commentsInPlace: "All comments are already at the end.",
   commentLine: (line) => `Line ${line}`,
   commentQuote: (text, more) => `"${text}${more ? "…" : ""}"`, // 控えた文字。more は、行の頭だけを控えたもの
-  commentDot: (n, line) => (n === 1 ? `Comment on line ${line}` : `${n} comments on line ${line}`), // ●の aria-label
+  // ●の aria-label。1 つなら色の名前（完了したものは前に Done:）、まとめたものは未完了の数を添える（UI-059。4.186.0）
+  commentDot: (n, line, name, done, open) => (n === 1 ? `${done ? "Done: " : ""}${name} on line ${line}` : `${n} comments on line ${line}, ${open} open`),
   commentPlaceholder: "Write a comment",
   commentLost: "The commented text was not found. Showing the line it was on.",
+  // 色と完了（FR-163）と、未完了の移動と数（FR-164）。4.186.0。色の鍵は commentstate.js の COLORS（'' は黄）
+  commentColors: { red: "Must fix", "": "Comment", blue: "Question", green: "Suggestion" },
+  commentColorLabel: "Color", // 入力欄の 4 色の群の aria-label
+  commentDone: "Done", commentReopen: "Reopen",
+  commentDoneOf: (name) => `Done (${name})`,
+  commentCounts: (open, done) => [`Open ${open}`, `Done ${done}`], // 上端のメニューの数の表示（2 行）
+  commentNextOpen: "Next open comment", commentPrevOpen: "Previous open comment",
+  commentHideDone: "Hide done", commentDeleteDone: "Delete all done",
+  commentsNoOpen: "No open comments.",
 
   // ファイルツリーの並べ替えの枚と、項目のツールチップ（UI-034。4.116.0）。t はローカルの時刻の YYYY-MM-DD HH:mm
   // （util.js の formatMinute。IMP-247）。**Created: の後は空白 2 つ**（2 行の日時の頭をそろえる。UI-034）

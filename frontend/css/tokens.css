@@ -71,6 +71,31 @@
   --comment-mark: #fff3bf;
   --comment-mark-line: #d4a72c;
   --comment-mark-current: #ffd75e;
+  /* コメントの色と完了（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま */
+  --comment-red-dot: #fa8f87;
+  --comment-red-border: #cf222e;
+  --comment-red-fg: #4c0008;
+  --comment-red-mark: #ffdcd7;
+  --comment-red-line: #e5534b;
+  --comment-red-current: #ffb3ab;
+  --comment-blue-dot: #80ccff;
+  --comment-blue-border: #0969da;
+  --comment-blue-fg: #002155;
+  --comment-blue-mark: #ddf4ff;
+  --comment-blue-line: #54aeff;
+  --comment-blue-current: #b6e3ff;
+  --comment-green-dot: #6fdd8b;
+  --comment-green-border: #1a7f37;
+  --comment-green-fg: #002d11;
+  --comment-green-mark: #dafbe1;
+  --comment-green-line: #4ac26b;
+  --comment-green-current: #aceebb;
+  --comment-done-dot: #d1d9e0;
+  --comment-done-border: #59636e;
+  --comment-done-fg: #1f2328;
+  --comment-done-mark: #eaeef2;
+  --comment-done-line: #818b98;
+  --comment-done-current: #d1d9e0;
 
   /* 文字色（FR-147, DSP-010。4.75.0）。**Light の値はファイルに書く値そのもの**であり、Go 側の
      renderer.TextColors（IMP-123）と同じ値を書く。**他のトークン（--danger-fg など）を参照して定義しない**
@@ -231,6 +256,31 @@
   --comment-mark: #4d3b00;
   --comment-mark-line: #d4a72c;
   --comment-mark-current: #7a5d00;
+  /* コメントの色と完了（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま */
+  --comment-red-dot: #ff8983;
+  --comment-red-border: #f85149;
+  --comment-red-fg: #3c0005;
+  --comment-red-mark: #5d1a18;
+  --comment-red-line: #f85149;
+  --comment-red-current: #8e2620;
+  --comment-blue-dot: #79c0ff;
+  --comment-blue-border: #388bfd;
+  --comment-blue-fg: #001b43;
+  --comment-blue-mark: #0c2d6b;
+  --comment-blue-line: #388bfd;
+  --comment-blue-current: #1158a8;
+  --comment-green-dot: #56d364;
+  --comment-green-border: #2ea043;
+  --comment-green-fg: #002808;
+  --comment-green-mark: #033a16;
+  --comment-green-line: #3fb950;
+  --comment-green-current: #196c2e;
+  --comment-done-dot: #656c76;
+  --comment-done-border: #9198a1;
+  --comment-done-fg: #ffffff;
+  --comment-done-mark: #2a313c;
+  --comment-done-line: #9198a1;
+  --comment-done-current: #3d444d;
 
   /* L1 で自前で描く、チェックの無いチェックボックスとラジオボタン（DSP-011。BUG-128）。W1 の Dark の見た目に合わせた値。
      **Light には無い**（Light ではエンジンに描かせる） */

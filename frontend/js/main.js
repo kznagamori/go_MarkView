@@ -105,6 +105,8 @@ const SHORTCUT_HANDLERS = guardAll({
   frontMatter: toggleFront,
   gitHubView: toggleGitHub, // 4.131.0。編集欄が開いていれば拒む（toggleGitHubView の入口。IMP-244）
   comments: toggleCommentPane, // 4.169.0。コメントの入力欄が開いていれば拒む（toggleComments の入口。IMP-244）
+  nextOpenComment: () => comments.moveToOpenComment(false), // 4.186.0。ペインを出していなければ false（IMP-244）
+  prevOpenComment: () => comments.moveToOpenComment(true),
   selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
   treeUp: () => goUp(), // 4.131.0。編集欄が開いていても拒まない（IMP-244）
 });

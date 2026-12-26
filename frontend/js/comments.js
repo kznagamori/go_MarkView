@@ -4,7 +4,10 @@
 // 再 export しているものを含めて、このモジュールだけを import する（IMP-200）。中身は次のとおりに分けてある。
 //
 //   commentview.js    画面の状態と、●・ハイライト・読む吹き出しの出し方
-//   commentedit.js    付ける・直す・消す・まとめ直す・すべて消す流れ
+//   commentedit.js    付ける・直す・色と完了を変える・消す・まとめ直す・すべて消す流れ
+//   commentmenu.js    上端のボタン・●・色の名前のメニューの項目（4.186.0）
+//   commentnav.js     未完了のコメントの移動と、行番号を押した移動（4.186.0）
+//   commentstate.js   色と完了・数・移る先の判断（画面に触れない。4.186.0）
 //   commentwait.js    操作を 1 つずつにする待ち合わせ
 //   commentplace.js   位置を求める時機（commentpos.js が索引と探し方、linerows.js が行の高さ）
 //   commentdots.js / commentbubble.js / commentfloat.js / commentmark.js   ●・吹き出し・浮かぶボタンの要素と、塗り
@@ -13,9 +16,12 @@
 
 import { refuseIfEditing } from "./blockedit.js";
 import { clearDots, dotAt, hideGhost, showGhost } from "./commentdots.js";
-import { addAtLine, addCommentAt, canAddComment, deleteComment, editComment, initCommentEdit, openCommentMenu, renewInputRange, renewLineCount } from "./commentedit.js";
+import { addAtLine, addCommentAt, canAddComment, deleteComment, editComment, initCommentEdit, markComment, renewInputRange, renewLineCount } from "./commentedit.js";
 import { hideFloat, initFloat } from "./commentfloat.js";
+import { openColorMenu, openCommentMenu } from "./commentmenu.js";
+import { jumpToComment } from "./commentnav.js";
 import { centerOf, originTop, rowAt, startPlaces, stopPlaces } from "./commentplace.js";
+import { countComments } from "./commentstate.js";
 import { canWriteComments, closeCommentBubble, deps, isCommentPaneShown, isInputBusy, moveBubble, openCommentBubble, refresh, syncActions, unpaint, view } from "./commentview.js";
 import { endCommentPending, initCommentWait, noteCommentRender, waitForConfig } from "./commentwait.js";
 import { keepReadingPosition } from "./readpos.js";
@@ -25,14 +31,25 @@ import { S } from "./strings.js";
 import { setTip } from "./toolbar.js";
 import { $, icon, isUnknownButton, overlayScrollbarWidth } from "./util.js";
 
-export { addCommentAt, applyCommentList, canAddComment, deleteComment, editComment } from "./commentedit.js";
-export { canWriteComments, closeCommentBubble, commentOfDot, isCommentBubbleFocused, isCommentBubbleOpen, isCommentPaneShown, openCommentBubble } from "./commentview.js";
+export { addCommentAt, applyCommentList, canAddComment } from "./commentedit.js";
+export { dotMenu } from "./commentmenu.js";
+export { moveToOpenComment } from "./commentnav.js";
+export { closeCommentBubble, commentOfDot, isCommentBubbleFocused, isCommentBubbleOpen, isCommentPaneShown, openCommentBubble } from "./commentview.js";
 export { isCommentBusy, isCommentPending, noteCommentRender, sendHistory } from "./commentwait.js";
 
 // initComments はコメントのボタン・ペイン・吹き出し・浮かぶボタンを配線する（IMP-211, IMP-202 の担当）。
-// given: { api, notify(error), focusViewer(), openButtonMenu(button, items), isEditModeStarting() }。
+// given: { api, notify(error), focusViewer(), openButtonMenu(button, entries, options), isEditModeStarting() }。
 export function initComments(given) {
-  Object.assign(deps, given, { editComment, deleteComment, addAtLine });
+  // 吹き出しのボタンの役と処理（commentbubble.js の fillReading）
+  const actions = {
+    color: openColorMenu,
+    line: jumpToComment,
+    quote: jumpToComment,
+    done: (item) => markComment(item, state.comments[item].color, !state.comments[item].done),
+    edit: (item) => editComment(item),
+    delete: (item) => deleteComment(item),
+  };
+  Object.assign(deps, given, { actions, addAtLine });
 
   // 重なる形のスクロールバー（WebKitGTK）の下に、●の列を置かない（DSP-132）。幅は CSS が使う
   $("viewer-frame").style.setProperty("--overlay-scrollbar-width", `${overlayScrollbarWidth()}px`);
@@ -157,12 +174,12 @@ function layoutPane() {
   $("viewer").classList.toggle("has-comments", shown);
 }
 
-// syncButton は #btn-comments の淡色・押した見た目・黄色い点を合わせる（UI-021, DSP-101）。点を出している間だけ、支援技術に対する
+// syncButton は #btn-comments の淡色・押した見た目・黄色い点（**未完了のコメントがあるときだけ**。FR-163）を合わせる（UI-021, DSP-101）。点を出している間だけ、支援技術に対する
 // 名前で「コメントがある」ことを伝える（ツールチップは変えない）。
 function syncButton(usable = isUsable()) {
   const button = $("btn-comments");
   const shown = isCommentPaneShown();
-  const marked = usable && !shown && state.comments.length > 0;
+  const marked = usable && !shown && countComments(state.comments).open > 0;
   button.disabled = !usable;
   button.setAttribute("aria-pressed", String(shown));
   button.toggleAttribute("data-has-comments", marked);
@@ -174,10 +191,11 @@ function syncButton(usable = isUsable()) {
 
 // onPointerDown は、読む吹き出しの外を押したら閉じる。**●の高さ（●の左右も。FR-161）では閉じず、続く click で決める**（閉じると、
 // 同じ●の click が開き直す）。
-// 左ボタン以外と、左ボタンに化けて届くサイドボタン（L1。BUG-064）では閉じない。
+// 左ボタン以外と、左ボタンに化けて届くサイドボタン（L1。BUG-064）では閉じない。**吹き出しの色の名前から出した一覧（#contextmenu）の
+// 中も、吹き出しの続きとみなす**（右クリックメニューは、開くときに吹き出しを閉じている。IMP-254）。
 function onPointerDown(event) {
   if (!view.reading || event.button !== 0 || isUnknownButton(event)) return;
-  if ($("commentbubble").contains(event.target)) return;
+  if ($("commentbubble").contains(event.target) || $("contextmenu").contains(event.target)) return;
   const inPane = event.target instanceof Element && event.target.closest("#commentpane") && !event.target.closest("#btn-commentmenu");
   if (inPane && dotAt(event.clientY - originTop())) return;
   closeCommentBubble(false);
