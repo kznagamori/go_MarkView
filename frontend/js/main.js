@@ -173,6 +173,9 @@ async function boot() {
   const zero = !init.config.theme;
   if (zero) disableConfigSave();
 
+  // OS ごとに変える見た目（DSP-011, DSP-020）の目印。**最初の文書を描く前に入れる**（IMP-211。4.186.0）
+  if (init.platform) $("app").dataset.platform = init.platform;
+
   // テーマの適用を最優先で行い、既定色から切り替わるちらつきを防ぐ（UI-105）。
   applyTheme(zero ? state.theme : init.config.theme);
 

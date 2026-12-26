@@ -58,6 +58,29 @@ input[type="radio"] {
   accent-color: var(--accent-emphasis);
 }
 
+/* L1 の Dark では、チェックの無いチェックボックスとラジオボタンを自前で描く（DSP-011, NFR-061。BUG-128）。WebKitGTK は
+   color-scheme に関わらず中を白で塗り、選んでいないラジオボタンが選んであるように見える。**チェックのあるもの・W1・Light は
+   エンジンに描かせる。** 大きさはエンジンが描くもの（12px）と同じにし、付け外しで動かさない。data-platform は main.js が
+   付ける（IMP-211） */
+#app[data-platform="linux"][data-theme="dark"] :is(input[type="checkbox"], input[type="radio"]):not(:checked) {
+  appearance: none;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+}
+
+#app[data-platform="linux"][data-theme="dark"] input[type="radio"]:not(:checked) {
+  border-radius: 50%;
+}
+
+#app[data-platform="linux"][data-theme="dark"] :is(input[type="checkbox"], input[type="radio"]):not(:checked):disabled {
+  background: var(--control-disabled-bg);
+  border-color: var(--control-disabled-border);
+}
+
 /* キーボード操作時のフォーカスリングを消さない（DSP-016, IMP-295） */
 :focus-visible {
   outline: 2px solid var(--accent-fg);

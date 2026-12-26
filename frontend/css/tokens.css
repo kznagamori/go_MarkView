@@ -232,6 +232,13 @@
   --comment-mark-line: #d4a72c;
   --comment-mark-current: #7a5d00;
 
+  /* L1 で自前で描く、チェックの無いチェックボックスとラジオボタン（DSP-011。BUG-128）。W1 の Dark の見た目に合わせた値。
+     **Light には無い**（Light ではエンジンに描かせる） */
+  --control-bg: #3b3b3b;
+  --control-border: #858585;
+  --control-disabled-bg: #2b2c2f;
+  --control-disabled-border: #6b6b6b;
+
   /* 文字色の Dark で描く値（FR-147。ファイルには書かない。1 つの色で白地と Dark の地の両方の
      コントラスト比 4.5 を満たす色は無い） */
   --md-color-red: #f85149;
