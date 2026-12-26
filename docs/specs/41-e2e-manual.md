@@ -224,7 +224,7 @@ flowchart TD
 | 新しいウィンドウで開く（FR-054, FR-012, UI-011） | E2E-216・E2E-267・E2E-268 | E2E-247・E2E-315・E2E-372 |
 | 重ねる横スクロールバーと、表の拡大画面（FR-125, FR-126） | E2E-254・E2E-357・E2E-358 | E2E-352 |
 
-**rc.7 で見つかった不具合（BUG-115〜BUG-131）の直しは、既存のケースに手順と確認内容を足して見る**（4.187.0。受け持つケースは [40 章 40.3](40-e2e-auto.md) の表）。17 件のうち 8 件（BUG-118・BUG-119・BUG-120・BUG-121・BUG-122・BUG-123・BUG-128・BUG-130）は **L1 でだけ見える**——確認内容に「L1 で必ず見る」と書いたものは、W1 の OK で代えない。**rc.8 の実装の途中で見つけた BUG-132・BUG-133 は、Go 側だけで決まるので、単体テストだけで見る**（4.189.0）。**BUG-134 も、手で起こせないので、単体テストだけで見る**（4.193.0）。
+**rc.7 で見つかった不具合（BUG-115〜BUG-131）の直しは、既存のケースに手順と確認内容を足して見る**（4.187.0。受け持つケースは [40 章 40.3](40-e2e-auto.md) の表）。17 件のうち 8 件（BUG-118・BUG-119・BUG-120・BUG-121・BUG-122・BUG-123・BUG-128・BUG-130）は **L1 でだけ見える**——確認内容に「L1 で必ず見る」と書いたものは、W1 の OK で代えない。**rc.8 の実装の途中で見つけた BUG-132・BUG-133 は、Go 側だけで決まるので、単体テストだけで見る**（4.189.0）。**BUG-134 も、手で起こせないので、単体テストだけで見る**（4.193.0）。**BUG-135 は、E2E-226 の手順 6〜8 で見る**（4.194.0）。
 
 ## 41.3 G1 起動と終了
 
@@ -438,8 +438,8 @@ flowchart TD
 ### E2E-226: ファイル更新の自動反映
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-014, AR-070, UC-03, FR-041
-- **概要**: 外部エディタで保存したときに自動で再描画され、スクロール位置が保たれることを確認する
+- **関連要求**: FR-014, AR-070, UC-03, FR-041, FR-015
+- **概要**: 外部エディタで保存したときに自動で再描画され、スクロール位置が保たれることと、文書のフォルダが作り直された後も自動更新が続くことを確認する
 - **前提条件**: `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/carry.md` で起動し、ファイルツリーで `testdata/e2e/generated/edit/bytes` を展開している。**本文の折りたたみ（`<details>`）を開いて**、中ほどまでスクロールしている
 - **手順**:
   1. 別のエディタで `testdata/e2e/generated/edit/carry.md` を開き、先頭付近に一文を追加して保存する
@@ -447,6 +447,9 @@ flowchart TD
   3. 本文の末尾までスクロールし、MarkView とターミナルを並べて、約 1 秒の間に 20 回書き足す（W1 の PowerShell: `1..20 | % { Add-Content testdata/e2e/generated/edit/carry.md "save $_"; Start-Sleep -Milliseconds 50 }`、L1: `for i in $(seq 20); do echo "save $i" >> testdata/e2e/generated/edit/carry.md; sleep 0.05; done`）。書き足している間と、終わった後の本文を見る（4.134.0 で「3 回連続で保存する」から改めた——中身の変わらない保存は再描画しない（FR-014）ので、まとめる処理が無くても何も起きなかった）
   4. `Ctrl+O` で `testdata/e2e/generated/edit/jump.md` を開き、図が描き終わるのを待たずに `End` を押す。図がすべて描き終わるまで待ってから、本文の上端に見えている文を覚える
   5. ターミナルで `testdata/e2e/generated/edit/jump.md` の末尾に 1 行書き足し（W1 の PowerShell: `Add-Content testdata/e2e/generated/edit/jump.md "added outside"`、L1: `echo "added outside" >> testdata/e2e/generated/edit/jump.md`）、図がすべて描き直されるまで待って、本文の上端を見る
+  6. ターミナルで、新しいフォルダに文書を 1 つ作り（W1 の PowerShell: `mkdir testdata/e2e/generated/edit/again; Set-Content testdata/e2e/generated/edit/again/note.md "first"`、L1: `mkdir testdata/e2e/generated/edit/again; echo first > testdata/e2e/generated/edit/again/note.md`）、`Ctrl+O` で `note.md` を開く
+  7. ターミナルで、そのフォルダごと消す（W1 の PowerShell: `Remove-Item -Recurse testdata/e2e/generated/edit/again`、L1: `rm -r testdata/e2e/generated/edit/again`）。MarkView のステータス領域を見てから、手順 6 のコマンドの `first` を `second` に変えてもう一度実行し、MarkView で `F5` を押す
+  8. ターミナルで `note.md` に 1 行書き足し（W1 の PowerShell: `Add-Content testdata/e2e/generated/edit/again/note.md "third"`、L1: `echo third >> testdata/e2e/generated/edit/again/note.md`）、**`F5` を押さずに**本文を見る
 - **確認内容**:
   1. 保存後 1 秒以内に表示が更新される
   2. **スクロール位置が保たれている**（先頭に戻らない）
@@ -455,6 +458,8 @@ flowchart TD
   5. **開いていた折りたたみが、開いたまま残っている**（同じ文書の再描画。FR-014, DSP-352）
   6. **手順 5 で、上にある図が描き直された後も、本文の上端に見えている文が、書き足す前と同じである**（FR-014, FR-041。4.187.0。[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)）。図の高さの分だけ上か下へずれていたら NG
   7. 手順 5 で、描き直している間に、見えている文が上下に大きく跳ねて見えない（FR-014。4.187.0。BUG-124）
+  8. 手順 7 で、フォルダを消すとステータス領域に `File was deleted` と出て、本文は `first` のまま残る。`F5` を押すと `second` に変わる（FR-014, FR-015。4.194.0）
+  9. **手順 8 で、`F5` を押さなくても、1 秒以内に `third` が現れる**（FR-014。4.194.0。[BUG-135](../bugs/2026-12-27-bug-135-watch-lost-on-recreated-dir.md)）。現れなければ NG
 
 ## 41.5 G3 Markdown の表示
 

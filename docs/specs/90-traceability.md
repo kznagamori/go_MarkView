@@ -725,7 +725,7 @@ flowchart LR
 > | FR-126 / FR-122 / UI-053 / UI-104（表の拡大画面） | 対象外（画面） | **E2E-357**・**E2E-358**（W1 / L1）。`testdata/e2e/generated/edit/wide-tables.md`（結合した表・生 HTML の表・狭い表・リストの中の表）・`testdata/e2e/generated/large-table.md`（12 列 × 3,000 行） | `frontend/js/` の `tablebutton.js`・`tableexpand.js`（新）・`expand.js`・`expandwire.js`・`zoom.js`・`navigate.js`、`css/` | `docs/usage.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。**コードと利用者向け文書は未** |
 > | BR-052 / BR-054 / BR-055（検査の追加） | UT-815〜UT-817・UT-825・UT-830・UT-831・UT-835・UT-836・UT-838・UT-839 | E2E-109 の 11・12・14・21〜24 | `scripts/jscheck`・`scripts/smoke`・`scripts/ghcompare` | `CLAUDE.md` のコマンド | 道具とテストは済（4.187.0）。**`CLAUDE.md` は未** |
 >
-> **不具合 20 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0。BUG-134 は、速さと位置の直しの終わりの単体テストで見つけた。4.193.0）:
+> **不具合 21 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0。BUG-134 は、速さと位置の直しの終わりの単体テストで、BUG-135 はその直しの途中で見つけた。4.193.0・4.194.0）:
 >
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
@@ -749,6 +749,7 @@ flowchart LR
 > | [BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)（リストの中の閉じていないコードや、閉じていない注釈のある文書で、書けるはずのコメントが断られる。後者では脚注の一覧も消える。`v1.2.0-rc.7` から（脚注は `v1.0.0` からと見られる）。4.189.0 で足した） | UT-126 のケース 5・23〜26、UT-129 のケース 24・25、UT-209 のケース 103〜105 | 対象外（単体テストだけ） | `internal/document/comment.go`・`commentmove.go`、`internal/renderer/unclosed.go`（新） | **済**（4.189.0） |
 > | [BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)（閉じていない注釈のある文書で、コメントを消すと、後ろの行番号が 1 つ消える。`v1.2.0-rc.7` から。4.189.0 で足した） | UT-128 のケース 22・23 | 対象外（単体テストだけ） | `internal/document/comment.go` | **済**（4.189.0） |
 > | [BUG-134](../bugs/2026-12-27-bug-134-watcher-double-close.md)（監視中のフォルダでファイルが書かれている間に別のフォルダの文書へ移ると、ごくまれに突然終わる。Windows。`v1.0.0` から。4.193.0 で足した） | UT-405 のケース 6〜8、UT-406 のケース 4 | 対象外（手で起こせない。単体テストだけ） | `internal/watcher`（`fsw.go`（新）・`watcher.go`） | **済**（4.193.0） |
+> | [BUG-135](../bugs/2026-12-27-bug-135-watch-lost-on-recreated-dir.md)（表示中の文書のフォルダが消えて作り直されると、`F5` を押しても自動更新が戻らない。`v1.0.0` から。4.194.0 で足した） | UT-405 のケース 9〜12 | E2E-226 の手順 6〜8・確認内容 8・9 | `internal/watcher`（`fsw.go`・`watcher.go`）、`desktop/open.go`・`watch.go` | **済**（4.194.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
