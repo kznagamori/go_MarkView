@@ -1110,11 +1110,16 @@
    **区切り線は goldmark が .footnotes の内側に <hr> として出す。**
    同梱物のように .footnotes へ border-top を引くと線が 2 本になる。
    **太さは本文の水平線（1px）と同じであり、上書きしない。** 4.71.0 までは本文が 4px の帯で、
-   ここだけ 1px に上書きしていた（BUG-022）。 */
+   ここだけ 1px に上書きしていた（BUG-022）。**上下の余白だけは 16px にする**（GitHub の実物の値。本文の水平線は 24px。
+   BUG-116）。脚注の中に書いた水平線には当てない。 */
 
 .markdown-body .footnotes {
   font-size: var(--md-12);
   color: var(--color-fg-muted);
+}
+
+.markdown-body .footnotes > hr {
+  margin: var(--md-16) 0;
 }
 
 .markdown-body .footnotes ol {
