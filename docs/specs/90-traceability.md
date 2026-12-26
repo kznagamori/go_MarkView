@@ -709,7 +709,7 @@ flowchart LR
 ### 90.6.5 未割当の要求（TBD）と、下位の文書の追随 **MUST**
 
 > [!IMPORTANT]
-> **4.186.0 で、`v1.2.0-rc.7` の手動テストの後に起票した不具合 16 件（BUG-115〜BUG-130）の直し方と、rc.7 の後の追加要望 4 つ（コメントの色と完了・図の行へのコメント・新しいウィンドウ・横スクロールバーと表の拡大画面）の要求 6 件を、要求・実装・表示の仕様へ入れた**（利用者の判断。2026-12-26）。**単体テストの仕様（30・31 章）と E2E の仕様（40・41 章）は、4.187.0 で追随させた**——新設の 6 件の 31.10 と 40.5 の `TBD` も、この版で無くなった。**同じ版で、単体テスト・描画スモーク・`scripts/jscheck`・`scripts/ghcompare`・自動 E2E・検証用データを先に書き、まだ無い関数は宣言だけのスタブを置いた**（`TODO(v1.2.0)` の印。書いたテストは一度失敗させて確かめた。UT-033）。**直しのコードと利用者向け文書は、まだ書いていない。**
+> **4.186.0 で、`v1.2.0-rc.7` の手動テストの後に起票した不具合 16 件（BUG-115〜BUG-130）の直し方と、rc.7 の後の追加要望 4 つ（コメントの色と完了・図の行へのコメント・新しいウィンドウ・横スクロールバーと表の拡大画面）の要求 6 件を、要求・実装・表示の仕様へ入れた**（利用者の判断。2026-12-26）。**単体テストの仕様（30・31 章）と E2E の仕様（40・41 章）は、4.187.0 で追随させた**——新設の 6 件の 31.10 と 40.5 の `TBD` も、この版で無くなった。**同じ版で、単体テスト・描画スモーク・`scripts/jscheck`・`scripts/ghcompare`・自動 E2E・検証用データを先に書き、まだ無い関数は宣言だけのスタブを置いた**（`TODO(v1.2.0)` の印。書いたテストは一度失敗させて確かめた。UT-033）。**コードは、Go の側を 4.188.0・4.189.0 で、図の側（BUG-117・BUG-118・BUG-126・BUG-127・BUG-129〜BUG-131）を 4.190.0 で書いた。** 残りのコードと利用者向け文書は、まだ書いていない。
 >
 > **41 章を改訂するため、`v1.2.0-rc.8` では手動テストを全件行う**（E2E-201）。rc.7 の 128 件の結果は使わない。
 >
@@ -731,8 +731,8 @@ flowchart LR
 > | --- | --- | --- | --- | --- |
 > | [BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)（⚠️ などの絵文字が小さい。`v1.0.0` から） | **UT-236**（包む範囲）、UT-817 のケース 9、UT-831 のケース 13、UT-214 のゴールデン | E2E-231 の確認内容 59〜61・63。`testdata/showcase.md` の「絵文字」、`testdata/smoke.md` | `internal/renderer/emojisize.go`（新）・`markdown.css`・`scripts/ghcompare` | **済**（4.188.0） |
 > | [BUG-116](../bugs/2026-12-26-bug-116-footnote-rule-margin.md)（脚注の区切りの余白が 8px ずつ広い。`v1.0.0` から） | UT-831 のケース 12（振り分け） | E2E-231 の確認内容 62・63 | `markdown.css`・`scripts/ghcompare/collect.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)（`GitHub view` の登場人物の箱とリンクのノードに影が付く。`v1.2.0-rc.7` から） | UT-816 のケース 22〜24 | E2E-234 の確認内容 16〜18 | `frontend/js/` の `diagramfix.js`（新）・`lazy.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)（L1 で、ノードの影が出ない。`v1.2.0-rc.7` から） | UT-816 のケース 20・21 | E2E-234 の確認内容 19、E2E-422 の 9、E2E-441 の 37、E2E-452 の 21（L1） | `diagramfix.js`・`lazy.js`・`mermaidstyle.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)（`GitHub view` の登場人物の箱とリンクのノードに影が付く。`v1.2.0-rc.7` から） | UT-816 のケース 22〜24・26 | E2E-234 の確認内容 16〜18 | `frontend/js/` の `diagramfix.js`（新）・`lazy.js` | **済**（4.190.0） |
+> | [BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)（L1 で、ノードの影が出ない。`v1.2.0-rc.7` から） | UT-816 のケース 20・21 | E2E-234 の確認内容 19、E2E-422 の 9、E2E-441 の 37、E2E-452 の 21（L1） | `diagramfix.js`・`lazy.js` | **済**（4.190.0） |
 > | [BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)（L1 で、最小の幅にするとツールバーの右端が切れる。`v1.2.0-rc.7` から。設定の幅が既定へ戻るのは `v1.0.0` からとみられる） | UT-504 のケース 5・7・27〜29（最小より小さい大きさの丸め） | E2E-266 の確認内容 15・16、E2E-312 の確認内容 11（L1） | `internal/config`・`components.css`・`frontend/index.html` | 仕様とテストは済（4.186.0・4.187.0）。コードは、設定の側だけ済（4.188.0）。**ほかは未** |
 > | [BUG-120](../bugs/2026-12-26-bug-120-checkbox-hover-webkitgtk.md)（L1 で、編集モードのチェックボックスの帯が出ない。`v1.1.0` から） | 対象外（画面） | E2E-382 の確認内容 9・10（L1） | `markdown.css`・`components.css` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)（約 1 MB の文書で、最初の幅の変更が L1 で 2 秒以上。`v1.1.0` から） | UT-830 の `cssVarWrites`（CSS の変数を書く所） | E2E-412 の確認内容 17（L1） | `panes.js`・`editmode.js`・`linenumbers.js`・`tokens.css`・`util.js`（アイコン） | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
@@ -740,12 +740,12 @@ flowchart LR
 > | [BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)（L1 で、表示倍率を変えるたびに長く止まる。`v1.0.0` からとみられる） | 対象外（画面） | E2E-273 の確認内容 21・22、E2E-468 の確認内容 13・14（L1。しきい値の 3 秒は変えない） | `tokens.css`・`github.css`・`markdown.css`・`zoom.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)（図のある文書を開き直すと、決めた位置からずれる。`v1.0.0` からとみられる） | 対象外（画面） | E2E-226 の確認内容 6・7、E2E-264 の確認内容 18〜20。`testdata/e2e/generated/edit/` の `jump.md`・`jump-from.md` | `viewer.js`・`readpos.js`（IMP-220, IMP-267） | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
 > | [BUG-125](../bugs/2026-12-26-bug-125-format-triple-click.md)（3 回クリックで選んだ段落に修飾が使えない。`v1.2.0-rc.1` から） | 対象外（画面） | E2E-404 の確認内容 22〜25、E2E-405 の確認内容 14（検証用データは `testdata/e2e/generated/edit/` の `format-strike.md`・`format-color.md` のまま） | `formatdom.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-126](../bugs/2026-12-26-bug-126-diagram-error-behind-buttons.md)（描けなかった理由の文が、ボタンと重なる。`v1.0.0` からとみられる） | 対象外（画面） | E2E-234 の確認内容 21・22、E2E-240 の 11、E2E-392 の 7、E2E-431 の 25 | `components.css` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-127](../bugs/2026-12-26-bug-127-mono-subgraph-tint.md)（`Mono` の入れ物に紫みが残る。`v1.2.0-rc.7` から） | UT-835 のケース 29 | E2E-452 の確認内容 17・20。`testdata/e2e/diagram-style.md` | `mermaidstyle.js`・`diagramcolors.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-126](../bugs/2026-12-26-bug-126-diagram-error-behind-buttons.md)（描けなかった理由の文が、ボタンと重なる。`v1.0.0` からとみられる） | 対象外（画面） | E2E-234 の確認内容 21・22、E2E-240 の 11、E2E-392 の 7、E2E-431 の 25 | `components.css` | **済**（4.190.0） |
+> | [BUG-127](../bugs/2026-12-26-bug-127-mono-subgraph-tint.md)（`Mono` の入れ物に紫みが残る。`v1.2.0-rc.7` から） | UT-835 のケース 29 | E2E-452 の確認内容 17・20。`testdata/e2e/diagram-style.md` | `mermaidstyle.js`・`diagramcolors.js` | **済**（4.190.0） |
 > | [BUG-128](../bugs/2026-12-26-bug-128-unchecked-control-fill-webkitgtk.md)（L1 の Dark で、チェックの無い部品の中が白い。`v1.0.0` からとみられる） | 対象外（画面） | E2E-231 の確認内容 64、E2E-249 の 15・16、E2E-383 の 14〜16（L1） | `base.css`・`tokens.css`・`main.js`・`desktop/dto_state.go` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-129](../bugs/2026-12-26-bug-129-expand-diagram-link-color.md)（拡大画面で、図のリンクの色が本文と違う。`v1.1.0` からとみられる） | 対象外（画面） | E2E-234 の確認内容 20 | `components.css` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-130](../bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md)（L1 で、WaveDrom の `-~>` の矢じりが沿わない。`v1.2.0-rc.7` から） | UT-825 の `checkWaveCurves` | E2E-431 の確認内容 24（L1） | `wave.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
-> | [BUG-131](../bugs/2026-12-26-bug-131-nested-state-tint.md)（図の見た目で色を選んでも、状態遷移図の入れ子の中の入れ子の地だけ元の色が残る。`v1.2.0-rc.7` から。4.187.0 で足した） | UT-835 のケース 29 | E2E-452 の確認内容 18〜20。`testdata/e2e/diagram-style.md` の 17・18 節 | `mermaidstyle.js` | 仕様とテストは済（4.186.0・4.187.0）。**コードは未** |
+> | [BUG-129](../bugs/2026-12-26-bug-129-expand-diagram-link-color.md)（拡大画面で、図のリンクの色が本文と違う。`v1.1.0` からとみられる） | 対象外（画面） | E2E-234 の確認内容 20 | `components.css` | **済**（4.190.0） |
+> | [BUG-130](../bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md)（L1 で、WaveDrom の `-~>` の矢じりが沿わない。`v1.2.0-rc.7` から） | UT-825 の `checkWaveCurves` | E2E-431 の確認内容 24（L1） | `wave.js` | **済**（4.190.0） |
+> | [BUG-131](../bugs/2026-12-26-bug-131-nested-state-tint.md)（図の見た目で色を選んでも、状態遷移図の入れ子の中の入れ子の地だけ元の色が残る。`v1.2.0-rc.7` から。4.187.0 で足した） | UT-835 のケース 29 | E2E-452 の確認内容 18〜20。`testdata/e2e/diagram-style.md` の 17・18 節 | `mermaidstyle.js` | **済**（4.190.0） |
 > | [BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)（リストの中の閉じていないコードや、閉じていない注釈のある文書で、書けるはずのコメントが断られる。後者では脚注の一覧も消える。`v1.2.0-rc.7` から（脚注は `v1.0.0` からと見られる）。4.189.0 で足した） | UT-126 のケース 5・23〜26、UT-129 のケース 24・25、UT-209 のケース 103〜105 | 対象外（単体テストだけ） | `internal/document/comment.go`・`commentmove.go`、`internal/renderer/unclosed.go`（新） | **済**（4.189.0） |
 > | [BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)（閉じていない注釈のある文書で、コメントを消すと、後ろの行番号が 1 つ消える。`v1.2.0-rc.7` から。4.189.0 で足した） | UT-128 のケース 22・23 | 対象外（単体テストだけ） | `internal/document/comment.go` | **済**（4.189.0） |
 >
@@ -766,6 +766,7 @@ flowchart LR
 > | Linux の書体の並びを短くしても、画面が 1 画素も変わらない | L1 の仮想の画面で、前後の画面を比べる（既定の表示と `GitHub view`、Light と Dark） | MD-010, DSP-020 |
 > | L1 の Dark のチェックの無い部品の色と大きさ（DSP-011 の値）が、チェックのあるものと並べて不自然でない | L1 の仮想の画面と、手動テスト | DSP-011 |
 > | 脚注の余白と絵文字の大きさが GitHub の実物と一致する | push した後の `scripts/ghcompare`（BR-055）。**それまでは「済」としない** | DSP-121, MD-002 |
+> | L1 の実際の画面で、影の付いた大きな図を拡大画面でドラッグして、気になるほど遅くない（仮想の画面では、大きいほど遅かった。4.190.0。IMP-231 に測った値がある） | 手動テスト。遅ければ、影の描き方を見直す | MD-080, IMP-231, NFR-061 |
 > | Octicons の `code`（`icon-code`）が、16px で読み取れる | `scripts/copyicons` で取り込んで見る | IMP-203 |
 
 > [!IMPORTANT]
