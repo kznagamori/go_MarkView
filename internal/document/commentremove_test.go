@@ -78,6 +78,63 @@ func TestRemoveComments_Examples(t *testing.T) {
 	}
 }
 
+// TestRemoveComments_LineMarks は、コメントを取り除いても、後ろの行番号の目印が消えないことを検証する
+// （UT-128 のケース 22・23。根拠: FR-028, FR-161, MD-093 / IMP-139。4.189.0。BUG-133）。
+//
+// 前の閉じていない `<!-- x` を閉じていたのは、取り除くコメントの `-->` である。ただ取り除くと、次の注釈の `-->` が代わりに閉じ、
+// その前に書いてある目印だけが消える。**見える文字は変わらない**ので、文字だけを比べる確かめは通ってしまう。
+func TestRemoveComments_LineMarks(t *testing.T) {
+	r := renderer.New()
+	del := func(raw []byte) (Change, error) { return PlanDeleteComment(r, raw, 0) }
+	all := func(done bool) func([]byte) (Change, error) {
+		return func(raw []byte) (Change, error) {
+			ch, _, err := PlanDeleteAllComments(r, raw, done)
+			return ch, err
+		}
+	}
+	move := func(raw []byte) (Change, error) {
+		ch, _, _, err := PlanMoveComments(r, raw, []int{1})
+		return ch, err
+	}
+	const (
+		open   = "- a\n\n  <!-- x\ny -->\n"
+		closed = "- a\n\n  <!-- x -->\n"
+		tail   = "<!-- n -->z\n"
+		c      = "<!-- L1: c -->\n"
+		done   = "<!-- L1 [done]: c -->\n"
+	)
+	for _, tt := range []struct {
+		name, doc string
+		plan      func([]byte) (Change, error)
+		want      string
+	}{
+		{"22: 消す", open + c + tail, del, open + "<!-- -->\n" + tail},
+		{"22: すべて消す", open + c + tail, all(false), open + "<!-- -->\n" + tail},
+		{"22: 完了したものだけを消す", open + done + tail, all(true), open + "<!-- -->\n" + tail},
+		{"22: まとめ直す", open + c + tail, move, open + "<!-- -->\n" + tail + "\n" + c},
+		{"23: 消す（注釈は閉じている）", closed + c + tail, del, closed + "\n" + tail},
+		{"23: まとめ直す（注釈は閉じている）", closed + c + tail, move, closed + "\n" + tail + "\n" + c},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ch, err := tt.plan([]byte(tt.doc))
+			if err != nil {
+				t.Fatalf("エラーを返した: %v", err)
+			}
+			after := spliceAll(t, []byte(tt.doc), ch)
+			if string(after) != tt.want {
+				t.Errorf("結果 = %q\nwant %q", after, tt.want)
+			}
+			res, err := r.Render(after, renderer.Options{RefKey: testKey})
+			if err != nil {
+				t.Fatalf("前提: Render がエラーを返した: %v", err)
+			}
+			if !strings.Contains(res.HTML, `"></span>z`) { // 目印は、z の行のブロックのすぐ前に書く（IMP-129）
+				t.Errorf("最後の行の目印が無い:\n%s", res.HTML)
+			}
+		})
+	}
+}
+
 // TestRemoveComments_MixedNewlines は、CR だけの改行と LF が混ざった文書で、取り除いた所の前後が 1 つの CRLF につながらない
 // ことを検証する（UT-128 のケース 21。根拠: FR-143, FR-161 / IMP-139。4.178.0）。
 //

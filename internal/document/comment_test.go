@@ -124,11 +124,7 @@ func TestPlanAddComment_Refuses(t *testing.T) {
 			"閉じていない ~~~":   "p\n\n~~~\nx\n",
 			"閉じていない <pre>": "p\n\n<pre>\nx\n",
 			"閉じていない <!--":  "p\n\n<!-- x\n",
-			// 一番外側でない所で閉じていない注釈が、脚注の一覧を隠している。コメントの `-->` が閉じると、現れる
-			// コメントの前に置く空行が、リストの項目の中のコードへ入る（一覧には現れ、ブロックの種類の並びも変わらない）
-			"リストの中の閉じていない ```":  "- ```\n  a\n",
-			"リストの中の空の ```":      "- ```",
-			"閉じていない <!-- が隠す脚注": "</div>\n<!-- x\n\ny\n\na[^1]\n\n[^1]: n\n",
+			"リストの後ろの、一番外側の閉じていない ```": "- ```\n  a\n\np\n\n```\nx\n", // リストの中の形だけなら書ける（ケース 23）
 		} {
 			if _, err := PlanAddComment(r, []byte(doc), c); !errors.Is(err, ErrNoCommentPlace) {
 				t.Errorf("%s: エラー = %v, want ErrNoCommentPlace", name, err)
@@ -240,6 +236,46 @@ func TestPlanAddComment_Endings(t *testing.T) {
 		// 最後の改行が無いものも同じに書ける（足した改行で、最後のブロックの中身が変わったとしない）
 		checkEnding(t, r, tt.name, tt.doc, c)
 		checkEnding(t, r, tt.name+"/改行で終わらない", strings.TrimSuffix(tt.doc, "\n"), c)
+	}
+}
+
+// TestPlanAddComment_WithoutBlank は、空行を挟むと見え方が変わる文書で、空行を挟まずに書くことを検証する
+// （UT-126 のケース 23〜26。根拠: FR-161, MD-093 の「置き場所」の 5 / IMP-139。4.189.0。BUG-132）。
+//
+// **ケース 23 と 24 は両方向である**——いつも空行を挟む実装は 23 で断り、いつも挟まない実装は 24 で落ちる。一番外側の閉じていない
+// コードは、どちらでも書けない（ケース 5）。
+func TestPlanAddComment_WithoutBlank(t *testing.T) {
+	r := renderer.New()
+	c := Comment{Line: 1, Text: "c"}
+	const mark = "<!-- L1: c -->\n"
+
+	for _, tt := range []struct{ name, doc, want string }{
+		{"23: リストの中の閉じていない ```", "- ```\n  a\n", "- ```\n  a\n" + mark},
+		{"23: リストの中の空の ```", "- ```", "- ```\n" + mark},
+		{"23: リストの中の閉じていない ~~~", "- ~~~\n  a\n", "- ~~~\n  a\n" + mark},
+		{"23: 入れ子のリスト", "- a\n  - ```\n    b\n", "- a\n  - ```\n    b\n" + mark},
+		{"23: 中身の途中に空行", "- ```\n  a\n\n  b\n", "- ```\n  a\n\n  b\n" + mark},
+		{"23: リストの中の閉じていない <pre>", "- <pre>\n  a\n", "- <pre>\n  a\n" + mark},
+		{"23: 脚注の定義の中", "a[^1]\n\n[^1]: ```\n    n\n", "a[^1]\n\n[^1]: ```\n    n\n" + mark},
+		{"23: CRLF", "- ```\r\n  a\r\n", "- ```\r\n  a\r\n" + crlf(mark)},
+		{"24: もう空行で終わっている", "- ```\n  a\n\n", "- ```\n  a\n\n" + mark},
+		{"24: 引用は空行で終わる", "> ```\n> a\n", "> ```\n> a\n\n" + mark},
+		{"24: 図は空の行が増えても変わらない", "1. ```mermaid\n   graph TD\n", "1. ```mermaid\n   graph TD\n\n" + mark},
+		{"25: 注釈の続きとして隠れているコード", "</div>\n<!-- x\n\ny\n\n- ```\n", "</div>\n<!-- x\n\ny\n\n- ```\n" + mark},
+		{"26: 脚注と、リストの中の閉じていない注釈", "a[^1]\n\n[^1]: n\n\n- <!-- x\n", "a[^1]\n\n[^1]: n\n\n- <!-- x\n" + mark},
+		{"26: 脚注と、引用の中の閉じていない注釈", "a[^1]\n\n[^1]: n\n\n> <!-- x\n\np\n", "a[^1]\n\n[^1]: n\n\n> <!-- x\n\np\n\n" + mark},
+		{"26: 脚注と、一番外側の閉じていない注釈", "</div>\n<!-- x\n\ny\n\na[^1]\n\n[^1]: n\n", "</div>\n<!-- x\n\ny\n\na[^1]\n\n[^1]: n\n\n" + mark},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ch, err := PlanAddComment(r, []byte(tt.doc), c)
+			if err != nil {
+				t.Fatalf("PlanAddComment がエラーを返した: %v", err)
+			}
+			if got := string(spliceAll(t, []byte(tt.doc), ch)); got != tt.want {
+				t.Errorf("結果 = %q\nwant %q", got, tt.want)
+			}
+		})
+		checkEnding(t, r, tt.name+"/見え方", tt.doc, c)
 	}
 }
 

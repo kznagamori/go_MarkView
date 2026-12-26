@@ -3,10 +3,14 @@ package renderer
 import (
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // 本ファイルは、行き先が空か `#` だけのリンク（UT-209 のケース 89〜92。4.175.0。BUG-106）と、改行の無い文書の終わりで書きかけに
-// なった生 HTML（UT-209 のケース 93〜96。4.175.0。BUG-107）を見る。
+// なった生 HTML（UT-209 のケース 93〜96。4.175.0。BUG-107）、閉じていない注釈のある文書の脚注の一覧（UT-209 のケース 103〜105。
+// 4.189.0。BUG-132）を見る。
 
 // TestRender_Sanitize_EmptyHref は、行き先が空か `#` だけのリンクの href が残ることを見る（UT-209 のケース 89〜91。
 // 根拠: MD-070, FR-050 / IMP-116。BUG-106）。
@@ -96,4 +100,81 @@ func TestRender_UnfinishedHTMLAtEnd(t *testing.T) {
 			t.Errorf("注釈を閉じている:\n%s", out)
 		}
 	})
+}
+
+// TestRender_UnclosedCommentAndFootnotes は、本文のどこに閉じていない注釈があっても、脚注の一覧が本文の一番外側に出ることを見る
+// （UT-209 のケース 103〜105。根拠: MD-050 / IMP-111。4.189.0。BUG-132）。
+func TestRender_UnclosedCommentAndFootnotes(t *testing.T) {
+	const doc = "本文[^1]\n\n[^1]: 注の文\n\n"
+	const comment = "<!-- L1: c -->\n"
+
+	for _, tt := range []struct {
+		name, source string
+		shown        bool // 後ろの段落が出るか
+	}{
+		{"リストの項目の中", doc + "- <!-- 書きかけ\n", false},
+		{"引用の中", doc + "> <!-- 書きかけ\n\n後ろの段落\n", false},
+		{"入れ子のリストの中", doc + "- a\n  - <!-- 書きかけ\n\n後ろの段落\n", false},
+		{"一番外側で、空行の後ろに段落", doc + "<div>x</div>\n<!-- 書きかけ\n\n後ろの段落\n", false},
+		{"文の後ろから", doc + "- <div>x <!-- 書きかけ\n\n後ろの段落\n", false},
+		// 最初の `>`（引用の閉じのタグの終わり）で終わる注釈として読まれる。後ろの段落は出るが、引用は閉じない
+		{"処理命令", doc + "> <?php 書きかけ\n\n後ろの段落\n", true},
+	} {
+		t.Run("103 "+tt.name, func(t *testing.T) {
+			out := renderBaseKey(t, tt.source, t.TempDir())
+			if !footnotesAtRoot(t, out) {
+				t.Errorf("脚注の一覧が、本文の一番外側に無い:\n%s", out)
+			}
+			if !strings.Contains(out, "注の文") || strings.Contains(out, "書きかけ") || strings.Contains(out, "後ろの段落") != tt.shown {
+				t.Errorf("注の文が無いか、注釈の中の文字がある（後ろの段落が出る: %v）:\n%s", tt.shown, out)
+			}
+			// 104: 末尾のコメントが注釈を閉じても、同じ HTML になる（空白だけの行を除く）
+			dir := t.TempDir()
+			before, after := renderBaseKey(t, tt.source, dir), renderBaseKey(t, tt.source+comment, dir)
+			if a, b := withoutBlankLines(before), withoutBlankLines(after); a != b {
+				t.Errorf("104: 末尾のコメントの有無で HTML が違う:\n%s\n----\n%s", a, b)
+			}
+		})
+	}
+
+	// 105: 閉じていない注釈が無ければ、何も足さない
+	for _, tt := range []struct{ name, source, want string }{
+		{"引用の中の閉じた注釈", doc + "> <!-- 注釈 -->\n", "</blockquote>\n<div class=\"footnotes\""},
+		{"閉じた注釈と、閉じていない <div>", doc + "<!-- 注釈 -->\n\n<div>\n", "</span><div>\n<div class=\"footnotes\""},
+	} {
+		t.Run("105 "+tt.name, func(t *testing.T) {
+			if out := renderBaseKey(t, tt.source, t.TempDir()); !strings.Contains(out, tt.want) {
+				t.Errorf("%q が無い:\n%s", tt.want, out)
+			}
+		})
+	}
+}
+
+// footnotesAtRoot は、body を木に組んだとき、脚注の一覧の器が一番外側にあるかを返す（ブラウザと同じ決まりで組む）。
+func footnotesAtRoot(t *testing.T, body string) bool {
+	t.Helper()
+
+	nodes, err := html.ParseFragment(strings.NewReader(body), &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
+	if err != nil {
+		t.Fatalf("木に組めない: %v", err)
+	}
+	for _, n := range nodes {
+		for _, a := range n.Attr {
+			if a.Key == "class" && a.Val == "footnotes" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withoutBlankLines は、空白だけの行を除く（注釈の後ろの改行の数だけが違う）。
+func withoutBlankLines(s string) string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }
