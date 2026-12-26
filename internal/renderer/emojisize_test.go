@@ -70,16 +70,17 @@ func TestRender_LargeEmoji(t *testing.T) {
 func TestRender_LargeEmoji_Places(t *testing.T) {
 	// 包まない所。**同じ文書の段落の絵文字は包まれる**（1 つも包まない実装を通さない）
 	for name, source := range map[string]string{
-		"4: インラインコード":       "`" + warn + "`",
-		"4: コードブロック":        "```go\n// " + warn + "\n```",
-		"4: Mermaid の図":     "```mermaid\ngraph TD\nA[" + warn + "]\n```",
-		"4: 字下げのコード":        "    " + warn,
-		"4: <pre>":          "<pre>\n" + warn + "\n</pre>",
-		"4: <kbd> と <samp>": "<kbd>" + warn + "</kbd> <samp>" + warn + "</samp>",
-		"4: 行の中の数式":         "$" + warn + "$",
-		"4: ブロックの数式":        "$$\n" + warn + "\n$$",
-		"9: 画像の代替テキストと題":    "![" + warn + "](a.png \"" + warn + "\")",
-		"9: 生 HTML の属性":     `<a href="https://example.com/" title="` + warn + `">x</a>`,
+		"4: インラインコード":             "`" + warn + "`",
+		"4: コードブロック":              "```go\n// " + warn + "\n```",
+		"4: Mermaid の図":           "```mermaid\ngraph TD\nA[" + warn + "]\n```",
+		"4: 字下げのコード":              "    " + warn,
+		"4: <pre>":                "<pre>\n" + warn + "\n</pre>",
+		"4: <kbd> と <samp>":       "<kbd>" + warn + "</kbd> <samp>" + warn + "</samp>",
+		"4: 入れ子の <kbd> の、内側を閉じた後": "<kbd><kbd>Ctrl</kbd> " + warn + "</kbd>", // 4.188.0
+		"4: 行の中の数式":               "$" + warn + "$",
+		"4: ブロックの数式":              "$$\n" + warn + "\n$$",
+		"9: 画像の代替テキストと題":          "![" + warn + "](a.png \"" + warn + "\")",
+		"9: 生 HTML の属性":           `<a href="https://example.com/" title="` + warn + `">x</a>`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := emojiHTML(t, source+"\n\n段落 "+warn+"\n")
