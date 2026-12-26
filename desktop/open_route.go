@@ -40,9 +40,13 @@ func triggerOf(req openRequest) string {
 //
 // **ツリーからの選択とリンク遷移では変更しない。** ドキュメント群を配布した
 // ときに、利用者の操作でツリーが意図せず移動することを防ぐ（FR-030, FR-052）。
+//
+// **起動時（openFromArgs）も変えない**（4.188.0）。ツリールートは session.ResolveStartup が決め終えており、オプションが
+// 無ければ対象の親ディレクトリと同じである。ここで親ディレクトリへ移すと、--tree-root（FR-012）で渡されたツリールート
+// より下のファイルを開いたとき、渡された値が捨てられる。
 func changesTreeRoot(src openSource) bool {
 	switch src {
-	case openFromDialog, openFromDrop, openFromArgs:
+	case openFromDialog, openFromDrop:
 		return true
 	default:
 		// openFromConfirm はここに含めない。確認画面を出した時点で

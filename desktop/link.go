@@ -62,9 +62,8 @@ func (a *App) followLink(href string) LinkResultDTO {
 	}
 
 	// 3. ローカルのパス。基準は表示中の文書のディレクトリ（AR-042）。
-	abs := renderer.ResolveRef(ref.path, a.currentDir())
-
-	if _, err := os.Stat(abs); err != nil {
+	abs, _, err := a.linkTarget(ref)
+	if err != nil {
 		return linkFailure(href, errLinkNotFound)
 	}
 
@@ -87,6 +86,16 @@ func (a *App) followLink(href string) LinkResultDTO {
 	}
 
 	return LinkResultDTO{Kind: linkDocument, Document: dto}
+}
+
+// linkTarget は、ローカルのパスのリンク先を絶対パスへ解き、在ることを確かめる（IMP-312, AR-042）。
+//
+// **新しいウィンドウで開くとき（OpenLinkInNewWindow）も同じ関数で解く**（FR-054。別々に書くと、2 つの操作が違うファイルを
+// 開きうる）。
+func (a *App) linkTarget(ref linkRef) (abs string, info os.FileInfo, err error) {
+	abs = renderer.ResolveRef(ref.path, a.currentDir())
+	info, err = os.Stat(abs)
+	return abs, info, err
 }
 
 // linkFailure は、リンク先が見つからない・リンク先の文書を開けない失敗を LinkResultDTO へ

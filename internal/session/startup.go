@@ -45,30 +45,54 @@ type Startup struct {
 // 呼び出し側はエラーを errors.Is(err, fs.ErrNotExist) 等で判別し、
 // 状態画面 welcome とステータス表示に振り分ける（IMP-193 の表）。
 //
-// treeRoot は --tree-root の値（FR-012。4.186.0。渡されなければ空文字）。相対なら cwd を基準にする。
-//
-// TODO(v1.2.0): treeRoot は、まだ見ない（UT-803 のケース 18〜23 が赤）。
+// treeRoot は --tree-root の値（FR-012。4.186.0。渡されなければ空文字）。**ディレクトリとして使えるときだけ、ほかの決まりで
+// 決めたツリールートと替える**（使えなければ、無かったものとする。表示対象の決め方は変えない）。
 //
 // **返すパスは、実物の綴りにする**（ActualPath。IMP-193。4.144.0。BUG-075）。Requested だけは、解決に失敗したときに
 // 書かれた綴りのまま残る。
 func ResolveStartup(args []string, treeRoot, cwd, exeDir string) (Startup, error) {
 	cwd = ActualPath(filepath.Clean(cwd))
 
+	var st Startup
+	var err error
 	if len(args) > 0 && args[0] != "" {
-		return resolveFromArg(args[0], cwd)
+		st, err = resolveFromArg(args[0], cwd)
+	} else {
+		st = resolveWithoutArg(cwd, exeDir)
 	}
-	return resolveWithoutArg(cwd, exeDir), nil
+	if root, ok := resolveTreeRoot(treeRoot, cwd); ok {
+		st.TreeRoot = root
+	}
+	return st, err
+}
+
+// resolveTreeRoot は --tree-root の値を、ツリールートにするディレクトリの絶対パスへ直す（FR-012, IMP-193。4.186.0）。
+// 相対なら cwd を基準にする。渡されていない・ディレクトリでない・確かめられないときは ok が偽。
+func resolveTreeRoot(treeRoot, cwd string) (root string, ok bool) {
+	if treeRoot == "" {
+		return "", false
+	}
+	root = absFrom(cwd, treeRoot)
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return ActualPath(root), true
+}
+
+// absFrom は path を絶対パスにする。相対なら base を基準にする。
+//
+// process のカレントディレクトリではなく、渡された値を基準にする。filepath.Abs を使うと実行環境に依存してしまう
+// （UT-035）。
+func absFrom(base, path string) string {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	return filepath.Clean(path)
 }
 
 // resolveFromArg は引数でパスが指定された場合の解決を行う（FR-012、IMP-193 の 2）。
 func resolveFromArg(arg, cwd string) (Startup, error) {
-	target := arg
-	if !filepath.IsAbs(target) {
-		// process のカレントディレクトリではなく、渡された cwd を基準にする。
-		// filepath.Abs を使うと実行環境に依存してしまう（UT-035）。
-		target = filepath.Join(cwd, target)
-	}
-	target = filepath.Clean(target)
+	target := absFrom(cwd, arg)
 
 	info, err := os.Stat(target)
 	if err != nil {

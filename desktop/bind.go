@@ -33,7 +33,7 @@ func (a *App) GetInitialState() InitialStateDTO {
 	defer recoverQuiet()
 
 	a.mu.Lock()
-	cfg, initial, startupErr := a.cfg, a.startup.Initial, a.startupErr
+	cfg, initial, anchor, startupErr := a.cfg, a.startup.Initial, a.anchor, a.startupErr
 	a.mu.Unlock()
 
 	state := InitialStateDTO{
@@ -56,7 +56,7 @@ func (a *App) GetInitialState() InitialStateDTO {
 		state.Error = newPathErrorDTO(a.startup.Requested, startupErr)
 
 	case initial != "":
-		dto, err := a.open(openRequest{path: initial, src: openFromArgs})
+		dto, err := a.open(openRequest{path: initial, src: openFromArgs, anchor: anchor})
 		if err != nil {
 			state.Error = newErrorDTO(initial, err)
 			state.StateKind = stateKindFor(state.Error)
@@ -66,8 +66,7 @@ func (a *App) GetInitialState() InitialStateDTO {
 		state.StateKind = stateNone
 	}
 
-	// ツリールートは open のあとに読む。引数がファイルだった場合、そこで
-	// 親ディレクトリへ移っている（FR-030）。
+	// ツリールートは session.ResolveStartup が決めたもの。起動時の open は動かさない（FR-012, IMP-192）。
 	state.TreeRoot = a.GetTreeRoot()
 
 	// 戻れるか・進めるかも open のあとに読む（IMP-303, IMP-323）。起動時の積む処理はイベントの購読より

@@ -14,7 +14,8 @@ import (
 // 4 つ（ListEditorsForTree を含む）は editor-failed（editor.go）、書き込みの 6 つとコメントの 7 つは edit-failed
 // （recoverEdit / recoverComment）、SetEditMode・GetCellSource・GetCodeSource は通知しない（recoverEditMode /
 // recoverCellSource / recoverCodeSource）、ツリーの操作は何もしなかったものとする（tree.go の
-// recoverTreeAction）、図の PNG 保存は png-failed（png.go の recoverPNG。4.116.0）。**すべてを状態画面にしない。**
+// recoverTreeAction。OpenInNewWindow を含む）、OpenLinkInNewWindow は new-window-failed（newwindow.go の
+// recoverNewWindow。4.186.0）、図の PNG 保存は png-failed（png.go の recoverPNG。4.116.0）。**すべてを状態画面にしない。**
 
 // recoverBind はパニックをエラーへ変える（IMP-022）。
 //

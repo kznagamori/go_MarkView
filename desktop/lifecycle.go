@@ -35,6 +35,9 @@ func (a *App) onStartup(ctx context.Context) {
 	// 出ないようにするための規定である。
 	runtime.WindowCenter(ctx)
 
+	// もう 1 つのウィンドウとして開いたときだけ、中央から右下へずらす（FR-054。Windows だけ。cascade_windows.go）。
+	a.cascadeWindow(ctx)
+
 	// ドロップの受け口はバインドメソッドではなくコールバックである
 	// （IMP-313）。HTML5 の DataTransfer からは絶対パスを得られない。
 	runtime.OnFileDrop(ctx, func(_, _ int, paths []string) { a.onFileDrop(paths) })
@@ -54,7 +57,7 @@ func (a *App) onStartup(ctx context.Context) {
 // **一覧と一緒にエラーが返っても、一覧があれば使う**（IMP-193 の手順 1。4.108.0）。Wails v2.15.0 の
 // Windows の実装は、情報か DPI を得られなかったモニタを 0 の Screen{}（IsPrimary も IsCurrent も偽）
 // として一覧に入れたうえでエラーを返す。エラーで諦めると、プライマリの画面が取れていても、ほかの
-// モニタが 1 つ取れないだけで縮めない。取れなかったモニタは baseScreenSize で選ばれない。
+// モニタが 1 つ取れないだけで縮めない。取れなかったモニタは baseScreen で選ばれない。
 //
 // **Linux では WindowSetSize が GTK をメインスレッドの外から呼ぶ**（Wails v2.15.0 の SetSize は
 // gtk_window_resize を呼び出し側の goroutine から直接呼び、onStartup は別の goroutine）。Wails に外から
@@ -71,12 +74,12 @@ func (a *App) fitWindowToScreen(ctx context.Context, width, height int) {
 	defer recoverQuiet()
 
 	screens, _ := runtime.ScreenGetAll(ctx)
-	screenW, screenH, ok := baseScreenSize(screens)
+	screen, ok := baseScreen(screens)
 	if !ok {
 		return
 	}
 
-	w, h := session.FitWindow(width, height, screenW, screenH)
+	w, h := session.FitWindow(width, height, screen.Size.Width, screen.Size.Height)
 	if w == width && h == height {
 		return
 	}
@@ -90,21 +93,20 @@ func (a *App) fitWindowToScreen(ctx context.Context, width, height int) {
 	a.cfg.WindowWidth, a.cfg.WindowHeight = w, h
 }
 
-// baseScreenSize は、ウィンドウを収める基準の画面（プライマリ、無ければ現在の画面）の論理ピクセルの
-// 大きさを返す（IMP-193）。どちらも無ければ ok が偽。大きさの良し悪し（0 以下）は判断しない
-// （session.FitWindow が扱う）。
-func baseScreenSize(screens []runtime.Screen) (width, height int, ok bool) {
+// baseScreen は、ウィンドウを収める基準の画面（プライマリ、無ければ現在の画面）を返す（IMP-193）。どちらも
+// 無ければ ok が偽。大きさの良し悪し（0 以下）は判断しない（session.FitWindow が扱う）。
+func baseScreen(screens []runtime.Screen) (screen runtime.Screen, ok bool) {
 	for _, s := range screens {
 		if s.IsPrimary {
-			return s.Size.Width, s.Size.Height, true
+			return s, true
 		}
 	}
 	for _, s := range screens {
 		if s.IsCurrent {
-			return s.Size.Width, s.Size.Height, true
+			return s, true
 		}
 	}
-	return 0, 0, false
+	return runtime.Screen{}, false
 }
 
 // onBeforeClose は Wails がウィンドウを閉じる直前に呼ぶ（IMP-194）。

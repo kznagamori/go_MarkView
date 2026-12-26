@@ -111,6 +111,9 @@ const (
 	// BUG-067）。**取り消しとは分ける**（取り消しは知らせない。IMP-308）。ステータスに出す
 	errKindDialogFailed = "dialog-failed"
 
+	// もう 1 つのウィンドウを起動できない（FR-054, IMP-174。4.186.0）。ステータスに出す
+	errKindNewWindowFailed = "new-window-failed"
+
 	// v1.2.0 の追加要望（FR-123。4.116.0）。図の PNG 保存の失敗。どれもステータスにエラーとして出す
 	// （IMP-315, DSP-151）。**png-create は Go 側では作らない**（画像を作るのはフロントエンド。IMP-255）。
 	// png-exists / png-permission / png-same-file の Path は保存先のベース名（絶対パスではない。IMP-301）。

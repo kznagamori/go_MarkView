@@ -3,6 +3,7 @@ package desktop
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -181,6 +182,13 @@ type App struct {
 	// GetInitialState を呼んだ時点でステータス表示へ渡す。
 	startupErr error
 
+	// anchor は起動時の文書で移る見出し（--anchor。FR-012, FR-054, IMP-193）。空なら先頭。起動時の openRequest だけが使う。
+	anchor string
+
+	// cascade は、このウィンドウを中央からずらした段数（UI-011, IMP-193）。起動時は --cascade の値で、中央へ戻したら 0。
+	// nextCascade は、このウィンドウから最後に開いたウィンドウに渡した段数（takeCascade が 1 ずつ増やす）。
+	cascade, nextCascade int
+
 	// saveTimer は設定保存のデバウンス（UI-114）。
 	//
 	// 変更のたびに書くと、ペイン幅のドラッグ中に何十回も書き込むことになる。
@@ -208,6 +216,12 @@ type App struct {
 	edit document.EditSession
 }
 
+// StartOptions は、起動のオプションのうち、ウィンドウの側で使うもの（FR-012, FR-054, IMP-193。4.186.0）。
+type StartOptions struct {
+	Anchor  string // --anchor。起動時の文書で移る見出し。空なら先頭
+	Cascade int    // --cascade。中央からずらす段数（session.ParseCascade を通した値）
+}
+
 // NewApp は App を生成する（IMP-193）。
 //
 // startup と cfg は main.go が解決した結果を渡す。cfg をここで読まないのは、
@@ -218,7 +232,7 @@ type App struct {
 // **ファイルパス・履歴・ツリールートをディスクへ書き出す経路を持たない**
 // （NFR-042）。config.Config にそれらのフィールドが存在しないことで構造的に
 // 保証している（IMP-150）。
-func NewApp(startup session.Startup, startupErr error, cfg config.Config, licenses string) *App {
+func NewApp(startup session.Startup, startupErr error, start StartOptions, cfg config.Config, licenses string) *App {
 	return &App{
 		startup:    startup,
 		startupErr: startupErr,
@@ -228,6 +242,11 @@ func NewApp(startup session.Startup, startupErr error, cfg config.Config, licens
 		renderer:   renderer.New(),
 		history:    session.NewHistory(),
 		treeRoot:   startup.TreeRoot,
+
+		// リンクのアンカー（IMP-312）と同じく、# を含まない形で持つ。付けて渡されても、1 つだけ除く（IMP-193）。
+		anchor:      strings.TrimPrefix(start.Anchor, "#"),
+		cascade:     start.Cascade,
+		nextCascade: start.Cascade,
 	}
 }
 
