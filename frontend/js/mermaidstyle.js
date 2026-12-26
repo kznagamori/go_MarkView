@@ -167,6 +167,7 @@ function colorVariables(c, type) {
     clusterBorder: c.line,
     compositeBackground: c.container,
     compositeTitleBackground: c.container,
+    altBackground: c.container, // 複合状態の中の複合状態。省くと、そこだけテーマの地が残る（BUG-131）
     signalColor: c.line,
     actorLineColor: c.line,
     signalTextColor: c.outer,
