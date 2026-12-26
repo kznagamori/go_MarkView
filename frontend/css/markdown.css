@@ -649,9 +649,12 @@
   pointer-events: auto;
 }
 
-/* ホバーは周りの淡い帯。**輪郭線にしない**——フォーカスリング（DSP-016 の 2px の線）と紛れる */
-.markdown-body input[type="checkbox"].is-editable:hover {
-  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+/* ホバーは周りの淡い帯。**box-shadow で描かない**——WebKitGTK は、OS の部品として描くチェックボックスの影を捨てる
+   （BUG-120。NFR-061）。フォーカスがあるときは、フォーカスリング（DSP-016）を出す */
+.markdown-body input[type="checkbox"].is-editable:hover:not(:focus-visible) {
+  outline: 3px solid var(--neutral-muted-strong);
+  outline-offset: 0;
+  border-radius: 3px;
 }
 
 /* 罫線の内側 4px の破線。outline は寸法を持たず、セルの大きさと表の配置を変えない */
