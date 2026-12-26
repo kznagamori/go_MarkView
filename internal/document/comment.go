@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -115,8 +116,8 @@ func chain(ps []Patch) Change {
 //   - 本文のブロックの種類・深さ・中身の文字（Locations.Digest）が変わらない（段落がつながる・リストが 1 つになる・リストの
 //     中の閉じていないコードブロックに空行が入る・後ろの `+++` の段落が Front Matter になる、など）
 //   - 読み直した一覧が、書こうとした一覧（want）と同じ（閉じていないコードブロックの中に入ると、一覧に現れない）
-//   - 閉じていない注釈で終わる生 HTML がある文書（OpenComment）では、描いた HTML も変わらない。**ほかの文書では比べない**
-//     ——描くのは解き直すのの 4 倍ほどかかり、1 MB の文書で 1 秒近くになる（NFR-012）
+//   - 閉じていない注釈で終わる生 HTML がある文書（OpenComment）では、描いた HTML も変わらない（行番号の目印を含む。
+//     visibleLines）。**ほかの文書では比べない**——描くのは解き直すのの 4 倍ほどかかり、1 MB の文書で 1 秒近くになる（NFR-012）
 func (d *commentDoc) verify(r *renderer.Renderer, ch Change, want []Comment) error {
 	after, err := ch.Apply(d.raw)
 	if err != nil {
@@ -135,13 +136,23 @@ func (d *commentDoc) verify(r *renderer.Renderer, ch Change, want []Comment) err
 	return nil
 }
 
+// markKey は、比べるために描くときの目印の鍵（IMP-120）。画面には渡さないので、どの値でもよい。
+const markKey = "0000000000000000"
+
+// markNumber は、行番号の目印の、鍵と番号。
+var markNumber = regexp.MustCompile(markKey + `:[0-9]+"`)
+
 // visibleLines は、text を描いた HTML の行を、空白だけの行（ブロックの間に残る、注釈の改行と字下げ）を除いて返す。
+//
+// **行番号の目印（IMP-129）を付けて描き、番号だけを除く**（4.189.0。BUG-133）。前の閉じていない注釈を、取り除いたコメントの
+// 代わりに次の注釈の `-->` が閉じると、その前に書いた目印だけが注釈の中に入って消える。番号は、行が減れば変わってよい。
 func visibleLines(r *renderer.Renderer, text []byte) []string {
-	res, err := r.Render(text, renderer.Options{})
+	res, err := r.Render(text, renderer.Options{RefKey: markKey})
 	if err != nil {
 		return nil // 描けない文書は表示もできないので、ここへは来ない
 	}
-	return slices.DeleteFunc(strings.Split(res.HTML, "\n"), func(l string) bool { return isBlank([]byte(l)) })
+	body := markNumber.ReplaceAllLiteralString(res.HTML, `"`)
+	return slices.DeleteFunc(strings.Split(body, "\n"), func(l string) bool { return isBlank([]byte(l)) })
 }
 
 // --- 付ける ---
