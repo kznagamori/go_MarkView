@@ -14,8 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kznagamori/go_MarkView/internal/applog"
-
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -43,26 +41,38 @@ type Event struct {
 //
 // 監視対象は常に 1 つ以下である。Watch を呼ぶたびに以前の対象を解除するため、
 // ウォッチャが積み上がることはない（NFR-020）。
+//
+// ゴルーチンは 2 種類ある。receive は fsnotify の監視 1 つにつき 1 本で、イベントを読んで対象のもの
+// だけを changed で知らせる。run は 1 本だけで、デバウンスして events へ送る。
 type Watcher struct {
-	fsw    *fsnotify.Watcher
 	events chan Event
+
+	// changed は、対象に変更があったことを receive から run へ知らせる。バッファは 1 で、たまっていれば
+	// 足さない（run は数を見ない）。**receive が送信で止まらないため**である（IMP-140）。
+	changed chan struct{}
 
 	// done は Close の合図。closeOnce で 2 回目以降を無視する。
 	done      chan struct{}
 	closeOnce sync.Once
 
-	// opMu は Watch と Unwatch を 1 つずつ行わせる。fsnotify の Add / Remove の返事を待つ間は
+	// opMu は Watch と Unwatch を 1 つずつ行わせる。fsnotify の Add の返事を待つ間は
 	// **こちらだけを持ち、mu を持たない**（IMP-140。BUG-077）。fsnotify v1.10.1 の Windows 実装は
-	// Add / Remove を読み取りのゴルーチンに頼み、返事が来るまで戻らない。読み取りのゴルーチンは
-	// 先に届いたイベントを送り終えるまで頼みを処理しない。mu を持ったまま待つと、run が matches で
-	// mu を待って読むのをやめ、読み取りのゴルーチンが送信で止まり、3 つが互いを待つ。
-	opMu sync.Mutex
-	dir  string // 監視中のディレクトリ（実体の親）。空なら監視していない。opMu で守る
+	// Add を読み取りのゴルーチンに頼み、返事が来るまで戻らない。読み取りのゴルーチンは先に届いた
+	// イベントを送り終えるまで頼みを処理しない。mu を持ったまま待つと、receive が matches で mu を
+	// 待って読むのをやめ、読み取りのゴルーチンが送信で止まり、3 つが互いを待つ。
+	opMu  sync.Mutex
+	fsw   *fsnotify.Watcher // いまの監視。Add するのは 1 回だけ（release を見る）。外した後は nil。opMu で守る
+	dir   string            // 監視中のディレクトリ（実体の親）。空なら監視していない。opMu で守る
+	ended bool              // run が終わった。以後は監視を作らない。opMu で守る
 
-	// mu は監視対象を守る。run（matches・emit）が取るため、持ったまま待たない。
+	// mu は監視対象を守る。receive（matches）と run（emit）が取るため、持ったまま待たない。
 	mu     sync.Mutex
 	target string // Watch に渡されたパスの絶対パス。Event.Path に載せる。空なら監視していない
 	real   string // target のシンボリックリンクを解決した実体のパス。イベントの名前と比べる
+
+	// 次の 2 つは、テストだけが差し替える（UT-405 ケース 6・7）。
+	onError  func(error)                   // fsnotify のエラーを受け取る
+	closeFSW func(*fsnotify.Watcher) error // fsnotify の監視を閉じる
 }
 
 // New は監視を開始する（IMP-140）。
@@ -70,18 +80,23 @@ type Watcher struct {
 // ctx のキャンセルで内部ゴルーチンを終了する（IMP-024）。呼び出し側は
 // Close または ctx のどちらでも終了させられる。
 func New(ctx context.Context) (*Watcher, error) {
-	fsw, err := fsnotify.NewWatcher()
-	if err != nil {
-		return nil, fmt.Errorf("cannot start the file watcher: %w", err)
-	}
-
 	w := &Watcher{
-		fsw: fsw,
 		// バッファは 1 とし、取り出される前に次のイベントが出たら新しい値で置き換える
 		// （IMP-140）。emit を見る。
-		events: make(chan Event, 1),
-		done:   make(chan struct{}),
+		events:  make(chan Event, 1),
+		changed: make(chan struct{}, 1),
+		done:    make(chan struct{}),
+
+		onError:  logError,
+		closeFSW: (*fsnotify.Watcher).Close,
 	}
+
+	// 監視を作れない環境では、ここで失敗させる。作ったものは最初の Watch が使う。
+	fsw, err := w.open()
+	if err != nil {
+		return nil, err
+	}
+	w.fsw = fsw
 
 	go w.run(ctx)
 	return w, nil
@@ -125,29 +140,25 @@ func (w *Watcher) Watch(path string) error {
 	}
 
 	if w.dir != "" {
-		_ = w.fsw.Remove(w.dir)
-		w.dir = ""
+		w.release()
 	}
-
-	if err := w.fsw.Add(dir); err != nil {
+	if err := w.add(dir); err != nil {
 		w.setTarget("", "")
-		return fmt.Errorf("cannot watch the directory: %w", err)
+		return err
 	}
-	w.dir = dir
 	return nil
 }
 
 // Unwatch は監視を解除する（IMP-140）。
 //
-// 監視対象を先に空にしてから、mu を持たずにディレクトリを外す（Watch と同じ。BUG-077）。
+// 監視対象を先に空にしてから、mu を持たずに監視を外す（Watch と同じ。BUG-077）。
 func (w *Watcher) Unwatch() {
 	w.opMu.Lock()
 	defer w.opMu.Unlock()
 
 	w.setTarget("", "")
 	if w.dir != "" {
-		_ = w.fsw.Remove(w.dir)
-		w.dir = ""
+		w.release()
 	}
 }
 
@@ -174,11 +185,11 @@ func (w *Watcher) Close() error {
 	return nil
 }
 
-// run はイベントを受け取り、デバウンスして通知する（IMP-142）。
+// run は対象の変更をデバウンスして通知する（IMP-142）。
 func (w *Watcher) run(ctx context.Context) {
 	// 監視の終了時にチャネルを閉じる。呼び出し側は range で待てる。
 	defer close(w.events)
-	defer func() { _ = w.fsw.Close() }()
+	defer w.end()
 
 	// 止めた状態から始める。イベントを受けるたびに Reset で測り直す。
 	timer := time.NewTimer(debounceInterval)
@@ -193,15 +204,7 @@ func (w *Watcher) run(ctx context.Context) {
 		case <-w.done:
 			return
 
-		case ev, ok := <-w.fsw.Events:
-			if !ok {
-				return
-			}
-			// 親ディレクトリを監視しているため、対象以外のイベントも届く。
-			// ツリーの更新契機には使わず、ここで捨てる（IMP-141, FR-035）。
-			if !w.matches(ev.Name) {
-				continue
-			}
+		case <-w.changed:
 			// 最後のイベントから debounceInterval 静かになるまで待つ。
 			timer.Stop()
 			timer.Reset(debounceInterval)
@@ -210,17 +213,6 @@ func (w *Watcher) run(ctx context.Context) {
 			if !w.emit() {
 				return
 			}
-
-		case err, ok := <-w.fsw.Errors:
-			if !ok {
-				return
-			}
-			// 監視のエラーで終了はしない。1 つのファイルを見失うだけで、
-			// 利用者は再読み込みできる（FR-111）。
-			//
-			// 既定では何も出ない。MARKVIEW_DEBUG=1 のときだけ記録する
-			// （IMP-023, NFR-041）。判定は applog が持つ。
-			applog.New().Error("watcher error", "err", err)
 		}
 	}
 }
@@ -232,10 +224,8 @@ func (w *Watcher) run(ctx context.Context) {
 // 時点ではなく、静かになった時点で存在を確かめることで、保存を削除と誤認しない。
 //
 // **送信で止まらない**（IMP-140, IMP-024）。受け手（IMP-192 の読み直し、IMP-195 の削除）は
-// ioMu を待つため、取り出しが秒単位で遅れうる。送信で止まると、このゴルーチンが fsnotify の
-// イベントを読まなくなる。**fsnotify v1.10.1 の Windows 実装は、イベントの送信が詰まって
-// いる間、Add / Remove の要求も処理しない**——文書を開く処理が ioMu を持ったまま Watch を
-// 呼ぶと止まり、バインドメソッドがすべて止まる（UT-405 ケース 4）。
+// ioMu を待つため、取り出しが秒単位で遅れうる。送信で止まると、デバウンスも終了の合図も
+// 受けられない（UT-405 ケース 4）。
 //
 // 取り出されていない古い値は捨てて置き換える。監視対象は常に 1 つであり（NFR-020）、受け手が
 // 必要とするのは「いまファイルがあるか」の最新の状態だけである。Modified の後の Removed も、
