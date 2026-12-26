@@ -35,9 +35,10 @@ func actors(b diagramBlock, shadowed int) diagramBlock {
 	return b
 }
 
-// linkedTo は、URL を付けたノードを 1 つ足す（4.187.0。BUG-117）。
+// linkedTo は、URL を付けたノードを 1 つと、書き手が文字の色を決めた正しいノードを 1 つ足す（4.187.0・4.190.0。BUG-117）。
 func linkedTo(b diagramBlock, node linkedNode) diagramBlock {
 	b.Linked = []linkedNode{node}
+	b.Tinted = []linkedNode{{Shadow: node.Shadow, Color: "rgb(185, 28, 28)", Underline: node.Underline}}
 
 	return b
 }
@@ -46,6 +47,8 @@ func linkedTo(b diagramBlock, node linkedNode) diagramBlock {
 var (
 	defaultLinked = linkedNode{Shadow: true, Color: "rgb(31, 34, 64)"}
 	githubLinked  = linkedNode{Color: "rgb(9, 105, 218)", Underline: true}
+	defaultTinted = linkedNode{Shadow: true, Color: "rgb(185, 28, 28)"}
+	githubTinted  = linkedNode{Color: "rgb(185, 28, 28)", Underline: true}
 )
 
 // edged は、線のラベルの箱の枠の色を足す。
@@ -103,7 +106,7 @@ func runLook(t *testing.T, tests []lookCase, ok func() []diagramBlock, want merm
 	}
 }
 
-// TestCheckMermaidLook は既定の表示の見た目の判定を検証する（UT-816 のケース 1〜9・19〜21・24・25）。
+// TestCheckMermaidLook は既定の表示の見た目の判定を検証する（UT-816 のケース 1〜9・19〜21・24〜26）。
 func TestCheckMermaidLook(t *testing.T) {
 	runLook(t, []lookCase{
 		{name: "1 ノードと影の色がどれも既定のテーマのものなら合格する"},
@@ -244,10 +247,26 @@ func TestCheckMermaidLook(t *testing.T) {
 			},
 			want: []string{"登場人物の箱が 4 個・URL を付けたノードが 0 個"},
 		},
+		{
+			name: "26 書き手が色を決めたノードの文字に下線があれば落ちる（GitHub view の処理が漏れた）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Tinted[0].Underline = true
+				return b
+			},
+			want: []string{"graph LR: 書き手が色を決めたノードの文字が rgb(185, 28, 28)・下線 true"},
+		},
+		{
+			name: "26 書き手が色を決めたノードが 1 つも無ければ落ちる（何も見ずに通らない）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[5].Tinted = nil
+				return b
+			},
+			want: []string{"書き手が文字の色を決めた、URL を付けたノードが 1 つも無い"},
+		},
 	}, lookOK, defaultLook)
 }
 
-// TestCheckMermaidLook_GitHubView は GitHub view の見た目の判定を検証する（UT-816 のケース 10〜14・18・20・22・23・25。FR-072,
+// TestCheckMermaidLook_GitHubView は GitHub view の見た目の判定を検証する（UT-816 のケース 10〜14・18・20・22・23・25・26。FR-072,
 // DSP-024）。**2 つの表示を別々に見る**——片方だけなら、片方の設定がもう片方に漏れる実装が通る。
 func TestCheckMermaidLook_GitHubView(t *testing.T) {
 	runLook(t, []lookCase{
@@ -305,6 +324,22 @@ func TestCheckMermaidLook_GitHubView(t *testing.T) {
 				return b
 			},
 			want: []string{"graph LR: URL を付けたノードの文字が rgb(9, 105, 218)・下線 false"},
+		},
+		{
+			name: "26 書き手が色を決めたノードの文字が、リンクの色なら落ちる（濃い地の上の白い文字が読めなくなる）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[3].Tinted[0].Color = "rgb(9, 105, 218)"
+				return b
+			},
+			want: []string{"graph LR: 書き手が色を決めたノードの文字が rgb(9, 105, 218)・下線 true"},
+		},
+		{
+			name: "26 書き手が色を決めたノードの文字に、下線が無ければ落ちる（同上）",
+			mutate: func(b []diagramBlock) []diagramBlock {
+				b[3].Tinted[0].Underline = false
+				return b
+			},
+			want: []string{"graph LR: 書き手が色を決めたノードの文字が rgb(185, 28, 28)・下線 false"},
 		},
 		{
 			name: "20 影が drop-shadow() のまま残れば落ちる（既定の表示と同じ）",

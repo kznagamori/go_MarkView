@@ -10,7 +10,8 @@ const NUMBER = /^-?[\d.]+(?:px)?$/;
 // shadowOf は、要素の影を { value, color, leftover, lost } で返す（影が無ければ null）。
 //
 // value は「色 ずれ ずれ ぼかし」の文字列で、**図ごとの id を含まない**（2 つの図の影を比べられる）。leftover は
-// drop-shadow() のまま残っているか。lost は、url(#…) の指す <filter> か、その中の <feDropShadow> が、同じ図に無いか。
+// drop-shadow() のまま残っているか。lost は、url(#…) の指す <filter> か、その中の <feDropShadow> が、同じ図に無いか
+// （同じ id が前の図にもあれば、ブラウザはそちらを指すので、これも無いものとする。4.190.0）。
 export function shadowOf(element, svg) {
   const { filter } = getComputedStyle(element);
   if (!filter || filter === "none") return null;
@@ -23,7 +24,8 @@ export function shadowOf(element, svg) {
 
   // **id で探すのは同じ図の中だけにする。** ほかの図の <filter> を指していれば、その図が消えたときに影も消える
   const id = (filter.match(/^url\(["']?#([^"')]+)["']?\)$/) || [])[1];
-  const drop = id ? svg.querySelector(`filter[id="${CSS.escape(id)}"] feDropShadow`) : null;
+  const target = id ? document.getElementById(id) : null;
+  const drop = target && svg.contains(target) ? target.querySelector("feDropShadow") : null;
   if (!drop) return { value: filter, color: filter, leftover: false, lost: true };
 
   const style = getComputedStyle(drop);
@@ -48,10 +50,11 @@ function withOpacity(color, opacity) {
 //	lost      指す <filter> が同じ図に無いもの（重複を除く）
 //	actors    シーケンス図の登場人物の箱（rect.actor）の数と、そのうち影の付いた数
 //	linked    URL を付けたノード（a の中のノード）ごとの、影の有無と、ラベルの文字の色・下線
+//	tinted    そのうち、書き手が文字の色を決めたもの（検証用文書では、文字が Own のノード。4.190.0）
 export function collectShadows(svgs) {
   const shadows = new Set();
   const lost = new Set();
-  const out = { filtered: 0, leftovers: 0, actors: 0, actorShadows: 0, linked: [] };
+  const out = { filtered: 0, leftovers: 0, actors: 0, actorShadows: 0, linked: [], tinted: [] };
 
   for (const svg of svgs) {
     for (const element of svg.querySelectorAll("*")) {
@@ -71,7 +74,7 @@ export function collectShadows(svgs) {
       if (!label) continue;
       const inSVG = label.namespaceURI === "http://www.w3.org/2000/svg";
       const style = getComputedStyle(label);
-      out.linked.push({
+      (label.textContent.trim() === "Own" ? out.tinted : out.linked).push({
         shadow: [link, ...link.querySelectorAll("*")].some((element) => shadowOf(element, svg) !== null),
         color: inSVG ? style.fill : style.color,
         underline: isUnderlined(label, svg),

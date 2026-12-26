@@ -26,6 +26,10 @@ type mermaidLook struct {
 // noStroke は、枠が無いときの計算後の値。
 const noStroke = "none"
 
+// ownColor は、検証用文書の「URL を付けて、書き手が文字の色も決めたノード」の色（#b91c1c）。**どちらの表示でも、この色で
+// 出る**（GitHub の実物も、書き手の色を残して下線だけを付ける。DSP-024。4.190.0）。
+const ownColor = "rgb(185, 28, 28)"
+
 var (
 	// defaultLook は既定の表示。**Mermaid 13 の既定のテーマのまま**（MD-080。利用者の判断。4.168.0）。資産の更新で
 	// ここに落ちたら、Mermaid が既定の見た目を変えている——**新しい見た目を利用者が見てから**、ここと DSP-270 を直す。
@@ -45,7 +49,7 @@ var (
 func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 	var failures []string
 
-	drawn, nodes, shadows, edges, actors, linked := 0, 0, 0, 0, 0, 0
+	drawn, nodes, shadows, edges, actors, linked, tinted := 0, 0, 0, 0, 0, 0, 0
 
 	for _, block := range blocks {
 		if block.SVG != 1 || block.Error != "" {
@@ -58,6 +62,7 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		edges += len(block.EdgeBoxes)
 		actors += block.Actors
 		linked += len(block.Linked)
+		tinted += len(block.Tinted)
 
 		add := func(format string, args ...any) {
 			failures = append(failures, block.Head+": "+fmt.Sprintf(format, args...))
@@ -104,10 +109,15 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		failures = append(failures, fmt.Sprintf("登場人物の箱が %d 個・URL を付けたノードが %d 個（どちらも 1 個以上を期待。影の付け分けの検査が何も見ていない）", actors, linked))
 	}
 
+	if tinted == 0 {
+		failures = append(failures, "書き手が文字の色を決めた、URL を付けたノードが 1 つも無い（色を残す検査が何も見ていない）")
+	}
+
 	return failures
 }
 
-// checkShadowForm は、影の付け方と、影を付ける部品の分け方を見る（UT-816 のケース 20〜26。BUG-117・BUG-118。4.187.0）。
+// checkShadowForm は、影の付け方と、影を付ける部品の分け方を見る（UT-816 のケース 20〜26。BUG-117・BUG-118。4.187.0・
+// 4.190.0）。
 //
 // **drop-shadow() が残っていれば落とす。** Chromium では出るので、ここの見た目は変わらない——WebKitGTK でだけ影が消える
 // （NFR-061）。描画スモークが L1 の見え方の代わりに見られるのは、この付け方だけである。
@@ -138,6 +148,13 @@ func checkShadowForm(block diagramBlock, want mermaidLook, add func(string, ...a
 		}
 		if !want.plain && (node.Underline || node.Color == githubLook.link) {
 			add("URL を付けたノードの文字が %s・下線 %t（%sは Mermaid のまま。MD-080）", node.Color, node.Underline, want.name)
+		}
+	}
+
+	for _, node := range block.Tinted {
+		if node.Color != ownColor || node.Underline != want.plain {
+			add("書き手が色を決めたノードの文字が %s・下線 %t（%sでは %s・下線 %t を期待。DSP-024）",
+				node.Color, node.Underline, want.name, ownColor, want.plain)
 		}
 	}
 }

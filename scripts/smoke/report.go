@@ -90,7 +90,8 @@ type diagramBlock struct {
 	Lost         []string     `json:"lost"`         // 指す <filter> が同じ図に無い filter の値
 	Actors       int          `json:"actors"`       // シーケンス図の登場人物の箱の数
 	ActorShadows int          `json:"actorShadows"` // そのうち影の付いた数
-	Linked       []linkedNode `json:"linked"`       // URL を付けたノード
+	Linked       []linkedNode `json:"linked"`       // URL を付けたノード（書き手が文字の色を決めたものを除く）
+	Tinted       []linkedNode `json:"tinted"`       // そのうち、書き手が文字の色を決めたもの（4.190.0）
 }
 
 // linkedNode は、click で URL を付けた Mermaid のノード 1 つ（MD-081, DSP-024）。
