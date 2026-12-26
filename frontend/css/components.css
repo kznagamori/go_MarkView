@@ -1145,6 +1145,17 @@
   color: var(--danger-fg);
 }
 
+/* 理由の行を、右上に重ねて置くボタン（コピーと、編集モードの編集）の下に入れない（DSP-128。4.186.0。BUG-126）。右の余白を、並んで
+   いるボタンの分だけ空ける——コピーだけなら 8 ＋ 28 ＋ 8、編集も並べば 8 ＋ 28 ＋ 4 ＋ 28 ＋ 8。**1 行目だけにせず、すべての行に
+   効かせる**（折り返しの位置をそろえる）。ボタンは倍率に追随しない（DSP-021）ので、この余白も px。上の 3 つの規則より後に置く */
+.markdown-body :is(.mermaid-error, .plantuml-error, .wavedrom-error) {
+  padding-right: 44px;
+}
+
+.markdown-body .code-block:has(> .media-actions > .media-btn-edit) > :is(.mermaid-error, .plantuml-error, .wavedrom-error) {
+  padding-right: 76px;
+}
+
 /* --- 数式（DSP-271） --- */
 
 /* KaTeX の既定色を上書きし、テーマに追従させる（DSP-271） */
