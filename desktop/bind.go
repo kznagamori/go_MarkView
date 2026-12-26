@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	goruntime "runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -39,6 +40,7 @@ func (a *App) GetInitialState() InitialStateDTO {
 		Config:     newConfigDTO(cfg, a.resolvedTheme()),
 		Extensions: newExtensionsDTO(),
 		StateKind:  stateWelcome,
+		Platform:   goruntime.GOOS,
 
 		// 図の PNG 保存の上限は pngsave の定数をそのまま渡す（IMP-303, IMP-185）。フロントエンドは数を持たない。
 		PNGMaxPixels: pngsave.MaxPixels,

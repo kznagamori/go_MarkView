@@ -92,6 +92,10 @@ type InitialStateDTO struct {
 	// 書くと、枚では選べたのに保存で png-invalid になる食い違いが起きうる。設定ではないため ConfigDTO に置かない。
 	PNGMaxPixels int64 `json:"pngMaxPixels"` // 面積の上限（pngsave.MaxPixels）
 	PNGMaxSide   int   `json:"pngMaxSide"`   // 一辺の上限（pngsave.MaxSide）
+
+	// Platform は OS の名前（runtime.GOOS。"windows" / "linux"）。フロントエンドは #app の data-platform に入れる
+	// （IMP-211。4.186.0）。使うのは DSP-011（L1 の部品の色）と DSP-020（L1 の書体の並び）だけ。機能は分けない。
+	Platform string `json:"platform"`
 }
 
 // newConfigDTO は設定をフロントエンドへ渡す形へ写す（IMP-303）。
