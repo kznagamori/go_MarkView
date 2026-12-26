@@ -24,6 +24,7 @@ import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
+import { shadowFilters } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
 
@@ -155,7 +156,8 @@ async function renderOnce(source, theme = state.theme) {
 // **器は、呼ぶ前に画面の木につないでおく**（Mermaid が器の中の要素を探し、差し込む）。
 //
 // GitHub の見た目（GitHub view か、見た目の設定が GitHub。FR-073）では、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで
-// 絞り、線のラベルの箱の枠を外す（BUG-091）。器の is-github は、枠の最低の高さに使う（github.css。IMP-235）。
+// 絞り、線のラベルの箱の枠を外す（BUG-091）。器の is-github は、枠の最低の高さに使う（github.css。
+// IMP-235）。**影の置き換え（BUG-118）は、どの見た目でも最後に行う。**
 function mountDiagram(holder, { svg, bindFunctions, look }) {
   // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
   // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
@@ -168,10 +170,13 @@ function mountDiagram(holder, { svg, bindFunctions, look }) {
       if (!outside || isOutsideLabel(label)) Object.assign(label.style, { color, fill: color });
     }
   }
-  if (look.style !== "github") return;
-  holder.classList.add("is-github");
-  githubLabels(holder);
-  githubEdgeBoxes(holder);
+  const drawn = holder.querySelector(":scope > svg");
+  if (look.style === "github") {
+    holder.classList.add("is-github");
+    githubLabels(holder);
+    githubEdgeBoxes(holder);
+  }
+  shadowFilters(drawn);
 }
 
 // isOutsideLabel は、フローチャートの部品の文字が、塗った箱の外にあるかを返す（IMP-235 の labelFixes）。箱の無い形（text・
