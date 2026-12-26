@@ -73,15 +73,15 @@
    生 HTML がサニタイズで丸ごと落ちて目印だけが残ったとき、最後の段落の下に 16px が残る。先頭は「数えないもの以外で
    最初の要素」、末尾は「.line-mark 以外で最後の要素」。Front Matter の器は先頭にしか無いので、末尾では数えなくてよい。
 
-   **末尾は :nth-last-child(1 of …) で書く**（P42 の決定。仕様の :not(:has(~ :not(.line-mark))) と同じ意味）。:has() に
-   後ろの兄弟を探させる形は、1 MB の文書で表示が 0.4〜0.9 秒遅くなった（Edge 158 で実測。後ろの兄弟の数だけ探す）。
-   W1 と L1 で効くことを確かめる（90.6.4 の M12。WebKit は Selectors Level 4 の of S に早くから対応） */
+   **末尾は decorate.js の markTails が付けた印（is-tail）で選ぶ**（BUG-123）。:has() に後ろの兄弟を探させる形は、1 MB の文書で
+   表示が 0.4〜0.9 秒遅くなり（Edge 158 で実測）、:nth-last-child(1 of …) は、WebKitGTK で倍率を変えるたびの計算を重くした。
+   印を 2 つ重ねるのは、:nth-last-child(1 of :not(.line-mark)) と同じ詳細度にするため（どの規則に勝つかを変えない） */
 .markdown-body > :not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *) {
   margin-top: 0;
 }
 
 /* 表で終わるときは 0 にしない（GitHub と同じ 16px。GitHub は表を包みの中に置くため、包みの余白だけが消える。BUG-108） */
-.markdown-body > :nth-last-child(1 of :not(.line-mark)):not(table) {
+.markdown-body > .is-tail.is-tail:not(table) {
   margin-bottom: 0;
 }
 
@@ -361,7 +361,7 @@
 }
 
 /* 末尾が表かコードブロックのときは 0 にしない（GitHub と同じ。余白は引用の外の余白と重なり、見た目には出ない。DSP-121。4.150.0） */
-.markdown-body blockquote > :nth-last-child(1 of :not(.line-mark)):not(table, .code-block) {
+.markdown-body blockquote > .is-tail.is-tail:not(table, .code-block) {
   margin-bottom: 0;
 }
 

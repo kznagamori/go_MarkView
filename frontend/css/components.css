@@ -60,6 +60,7 @@
   position: absolute;
   top: 4px;
   right: 4px;
+  box-sizing: border-box;
   width: 6px;
   height: 6px;
   background: var(--comment-dot);
@@ -997,7 +998,7 @@
 }
 
 /* 末尾は行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.117.0。書き方は markdown.css の本文の末尾と同じ） */
-.markdown-body .markdown-alert > :nth-last-child(1 of :not(.line-mark)) {
+.markdown-body .markdown-alert > .is-tail.is-tail {
   margin-bottom: 0;
 }
 

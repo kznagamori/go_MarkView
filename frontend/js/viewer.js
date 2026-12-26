@@ -26,12 +26,13 @@ import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
 import { captureRedraw, noteDetails, ownTaskCheckboxes, restoreDetails } from "./redraw.js";
 import { closeSearch } from "./search.js";
-import { decorateAlerts, decorateHeadings, markBrokenImages } from "./decorate.js";
+import { decorateAlerts, decorateHeadings, markBrokenImages, markTails } from "./decorate.js";
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
 import { applyPictureTheme } from "./picturetheme.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
+import { flushZoom } from "./zoom.js";
 import { attachComments, prepareComments } from "./comments.js";
 import { closePngPanel, isPngSaving, onRenderTookFocus } from "./pngpanel.js";
 import { updateStatus, showMessage } from "./status.js";
@@ -112,6 +113,7 @@ function preventLinkDefault(event) {
 // document.getElementById をフラグメントにそのまま使っており、本文に無い id（`#overlay` など）が
 // 画面の要素に当たった（BUG-011）。**`#` だけのリンクは文書の先頭へ移る**（HTML の決まり。BUG-106）。
 export function scrollToAnchor(fragment) {
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   if (fragment === "") {
     $("viewer").scrollTop = 0;
     syncActive();
@@ -142,6 +144,7 @@ export function renderDocument(doc) {
   const markdown = $("markdown");
 
   // scroll.mode === "keep" のために、差し替える前の位置を控える（IMP-321）。
+  flushZoom();
   const previousTop = viewer.scrollTop;
 
   // 0a. 引き継ぐ状態を控える、または解除する（DSP-352）。
@@ -213,6 +216,9 @@ export function renderDocument(doc) {
 
   // 5. 見出しにアンカーを付与する（IMP-227, MD-020）。
   decorateHeadings(markdown);
+
+  //     末尾の要素に、下の余白を取らない印を付ける（DSP-121。BUG-123）。
+  markTails(markdown);
 
   // 5a. 画像に番号を振る（IMP-228）。**6 より前**——6 で読み込みに失敗した画像が置き換わると数えられない。
   numberImages(markdown);

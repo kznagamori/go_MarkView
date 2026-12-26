@@ -74,7 +74,8 @@ const PASS_IN_DIALOG = new Set(["close", "quit", "selectAll"]);
 // shortcuts.js が実行する**（FR-144）。**右クリックメニューと拡大画面を開いている間のキーは
 // shortcuts.js が扱う**（IMP-244, IMP-249, IMP-253）。
 //
-// 行番号・Front Matter・コメントペイン・GitHub view・倍率を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）
+// 行番号・Front Matter・コメントペイン・GitHub view を切り替えたら、本文から開いた図の保存の枚の位置を求め直す（pngwire.js の andPlace。IMP-254）。
+// 倍率は、反映が後から行われるので、initZoom の onApplied で求め直す（IMP-242）
 const toggleLines = andPlace(toggleLineNumbers);
 const toggleFront = andPlace(toggleFrontMatter);
 const toggleGitHub = andPlace(toggleGitHubView);
@@ -91,9 +92,9 @@ const SHORTCUT_HANDLERS = guardAll({
   close: () => closeTop(),
   back: () => goBack(),
   forward: () => goForward(),
-  zoomIn: andPlace(() => stepZoom(1)),
-  zoomOut: andPlace(() => stepZoom(-1)),
-  zoomReset: andPlace(() => setZoom(100)),
+  zoomIn: () => stepZoom(1),
+  zoomOut: () => stepZoom(-1),
+  zoomReset: () => setZoom(100),
   about: () => showAboutDialog(),
   edit: () => showEditorDialog(),
   quit: () => api.quit(),
@@ -224,7 +225,7 @@ async function boot() {
   // GitHub view（IMP-269。4.131.0）。#app の data-view を、最初の renderDocument より前に当てる
   initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton });
   initDiagramStyle({ focusViewer }); // 図の見た目の枚（IMP-256。4.169.0）
-  initZoom();
+  initZoom({ isExpandOpen, onApplied: andPlace(() => {}) });
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });
   initDnd();

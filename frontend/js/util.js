@@ -254,12 +254,16 @@ export function iconSvg(id, className) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", className || "icon");
   svg.setAttribute("aria-hidden", "true");
-
-  const symbol = $(id);
-  svg.setAttribute("viewBox", symbol.getAttribute("viewBox"));
-  svg.append(...[...symbol.children].map((child) => child.cloneNode(true)));
+  drawIcon(svg, id);
 
   return svg;
+}
+
+// drawIcon は、iconSvg で作った <svg> の絵柄を替える（コピーの後の印・並べ替えの向き）。
+export function drawIcon(svg, id) {
+  const symbol = $(id);
+  svg.setAttribute("viewBox", symbol.getAttribute("viewBox"));
+  svg.replaceChildren(...[...symbol.children].map((child) => child.cloneNode(true)));
 }
 
 // baseName はパスの末尾の要素だけを返す。

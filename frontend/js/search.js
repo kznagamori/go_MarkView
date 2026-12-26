@@ -10,6 +10,7 @@
 import { S } from "./strings.js";
 import { state } from "./state.js";
 import { syncActive } from "./outline.js";
+import { flushZoom } from "./zoom.js";
 import { $, clear, icon, openAncestorDetails } from "./util.js";
 
 const HIT = "search-hit";
@@ -17,14 +18,11 @@ const CURRENT = "search-hit-current";
 
 // 走査から外す領域（IMP-241）。
 //
-//   svg     … Mermaid と PlantUML の描画結果。HTML の <mark> を差し込むと
-//             図が壊れる。**PlantUML の図は文字を多く含む**ため、外し忘れると
-//             図の中の語が大量にヒットする（IMP-241）
-//   .katex  … KaTeX の描画結果。MathML と HTML に同じ文字が二重に入って
-//             おり、包むと数式が崩れるうえヒット数も倍になる
+//   svg     … Mermaid と PlantUML の描画結果。HTML の <mark> を差し込むと図が壊れる。**PlantUML の図は文字を多く含む**ため、
+//             外し忘れると図の中の語が大量にヒットする（IMP-241）
+//   .katex  … KaTeX の描画結果。MathML と HTML に同じ文字が二重に入っており、包むと数式が崩れるうえヒット数も倍になる
 //
-// どちらも「Go が出力した本文」ではなく、フロントエンドが後から描いたもので
-// ある。原文は data-source と TeX ソースとして別に残っている。
+// どちらもフロントエンドが後から描いたもので、原文は data-source と TeX ソースとして別に残っている。
 //
 //   p.no-diagrams … 図のファイルの No diagrams found.（IMP-220 の 1a。4.75.0）。UI の文言であり、文書の文字ではない
 //   .edit-actions … 編集欄の Save / Cancel（IMP-262, IMP-264）。同じく UI の文言（4.75.0）
@@ -230,6 +228,7 @@ function select(index) {
 
   // **移動の前に、移動先が見える状態を作る**（MD-026, IMP-241）。
   openAncestorDetails(hits[wrapped]);
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
 
   // **スムーススクロールを使わない**（FR-041 と同じ理由）。
   hits[wrapped].scrollIntoView({ block: "center" });

@@ -7,7 +7,7 @@
 // 自前のモジュールは strings.js と util.js だけを import する（IMP-200）。付けられるかの判断と、押したときの処理は comments.js が渡す。
 
 import { S } from "./strings.js";
-import { $, icon } from "./util.js";
+import { $, iconSvg } from "./util.js";
 
 const GAP = 4; // 選択の終わりの右下から空ける幅（DSP-133）
 const MARGIN = 8; // 本文ペインの左右の端から空ける幅
@@ -20,7 +20,7 @@ export function initFloat(given) {
   deps = { ...deps, ...given };
 
   const button = $("commentbtn");
-  button.append(icon("icon-comments"), document.createTextNode(S.commentButton));
+  button.append(iconSvg("icon-comments"), document.createTextNode(S.commentButton));
   // **Tab では移れないようにする**——WebKit では、移った時点で選択が外れてボタンが消え、フォーカスが body へ落ちる。文字を選ぶ操作と
   // 同じく、マウスで使う（UI-059 のキーボードの制限）
   button.tabIndex = -1;

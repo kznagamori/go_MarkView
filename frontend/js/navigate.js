@@ -17,6 +17,7 @@ import { state } from "./state.js";
 import { updateStatus, notifyError } from "./status.js";
 import { $ } from "./util.js";
 import { focusViewer, renderDocument, scrollToAnchor } from "./viewer.js";
+import { flushZoom } from "./zoom.js";
 
 // ErrorDTO.Kind と状態画面の対応（IMP-315 の「表示先」）。
 // ここにない Kind はステータス領域に 1 行で出す。
@@ -236,5 +237,6 @@ async function openConfirmed(path) {
 export async function recordScroll() {
   if (!state.doc) return;
 
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   await api.setScrollTop($("viewer").scrollTop);
 }

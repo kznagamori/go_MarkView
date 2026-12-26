@@ -7,7 +7,7 @@ import * as api from "./api.js";
 import { ownFrontMatter, ownSource } from "./refs.js";
 import { S } from "./strings.js";
 import { notifyError } from "./status.js";
-import { icon } from "./util.js";
+import { drawIcon, iconSvg } from "./util.js";
 
 // 成功表示を戻すまでの時間（DSP-252）。
 const RESET_MS = 1500;
@@ -37,7 +37,7 @@ function createButton(block) {
   button.type = "button";
   button.className = "copy-btn";
   button.setAttribute("aria-label", S.copy);
-  button.appendChild(icon("icon-copy"));
+  button.appendChild(iconSvg("icon-copy"));
 
   button.addEventListener("click", () => copy(block, button));
 
@@ -85,14 +85,14 @@ function trimTrailingNewline(text) {
 
 // succeed はアイコンを差し替え、1.5 秒後に戻す（DSP-252）。
 function succeed(button) {
-  button.querySelector("use").setAttribute("href", "#icon-check");
+  drawIcon(button.querySelector("svg"), "icon-check");
   button.classList.add("copied");
 
   clearTimeout(timers.get(button));
   timers.set(
     button,
     setTimeout(() => {
-      button.querySelector("use").setAttribute("href", "#icon-copy");
+      drawIcon(button.querySelector("svg"), "icon-copy");
       button.classList.remove("copied");
       timers.delete(button);
     }, RESET_MS),

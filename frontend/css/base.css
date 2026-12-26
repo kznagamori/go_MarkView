@@ -6,9 +6,9 @@
   本文の描画（.markdown-body の内側）は markdown.css が持つ。
 */
 
-*,
-*::before,
-*::after {
+/* **疑似要素（*::before・*::after）には当てない**（BUG-123）。全称で当てると、WebKitGTK は、中身の無い疑似要素の体裁まで全部の要素で
+   計算し、約 1 MB の文書では、倍率の 1 段ごとに 0.6 秒を足す。大きさと枠線を持つ疑似要素を足すときは、その規則に書く */
+* {
   box-sizing: border-box;
 }
 
@@ -107,6 +107,8 @@ input[type="radio"] {
   /* テーマに依存する値はここから下で与える（DSP-011、上の body の注記） */
   color: var(--fg-default);
   background: var(--canvas-default);
+  /* 書体の並びも、Linux では #app で替わる（tokens.css。DSP-020）。body から継ぐと、替わる前の並びになる */
+  font-family: var(--font-ui);
   /* テーマに追従させ、スクロールの有無で幅が揺れないようにする（DSP-041） */
   scrollbar-color: var(--fg-subtle) transparent;
 
@@ -316,10 +318,9 @@ input[type="radio"] {
 
 /* --- 動きの抑制（DSP-051） --- */
 
+/* 疑似要素には当てない（この画面の疑似要素は動かない。全称で当てると遅い。このファイルの先頭の * と同じ） */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -12,6 +12,7 @@ import { state } from "./state.js";
 import { showMessage } from "./status.js";
 import { S } from "./strings.js";
 import { $, openAncestorDetails } from "./util.js";
+import { flushZoom } from "./zoom.js";
 
 // moveToOpenComment は、次（backwards が真なら前）の未完了のコメントへ移り、吹き出しを開く（F8 / Shift+F8 と、上端のメニュー）。
 // ペインを出していなければ false（既定の動作を止めない。IMP-244）。**Hide done には左右されない。**
@@ -19,6 +20,7 @@ export function moveToOpenComment(backwards) {
   if (!isCommentPaneShown()) return false;
   if (refuseIfEditing() || !currentIndex()) return true;
 
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   const places = reachable();
   const item = nextOpen(places, startOf(places, backwards), backwards);
   if (item === null) {
@@ -36,6 +38,7 @@ export function moveToOpenComment(backwards) {
 export function jumpToComment(item) {
   closeCommentBubble(false);
   deps.focusViewer(); // WebKit は、押したボタンにフォーカスを移さない
+  flushZoom();
   flash(item);
   reveal(item);
 }

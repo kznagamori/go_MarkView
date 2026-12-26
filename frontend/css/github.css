@@ -19,8 +19,7 @@
    **日本語の書体を指定しない**（GitHub はブラウザに任せている。MD-003 の 2 つ目の表）。GitHub の並びの先頭の
    "Mona Sans VF" はページが読み込んでおらず、"Noto Sans Backtick Fix" は逆引用符だけの書体なので除いた（BR-055） */
 #app[data-view="github"] .markdown-body.is-markdown {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji";
+  font-family: var(--font-github);
   line-height: 1.5;
 }
 

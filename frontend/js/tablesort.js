@@ -15,7 +15,7 @@ import { requestLineNumbers } from "./linenumbers.js";
 import { isOwnRef } from "./refs.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
-import { icon } from "./util.js";
+import { drawIcon, iconSvg } from "./util.js";
 
 // 並べ替えの向き（FR-130）。元の順は向きを持たない（状態から消す）。
 const ASC = "asc";
@@ -200,7 +200,7 @@ function sortButton() {
   button.className = "sort-btn";
   button.dataset.tip = S.tipSort;
   button.setAttribute("aria-label", S.tipSort);
-  button.appendChild(icon(ICON_NONE));
+  button.appendChild(iconSvg(ICON_NONE));
   return button;
 }
 
@@ -265,7 +265,7 @@ function showState(table, col, dir) {
     if (sorted) cell.setAttribute("aria-sort", ARIA_SORT[dir]);
     else cell.removeAttribute("aria-sort");
 
-    table.buttons[index].querySelector("use").setAttribute("href", "#" + (sorted ? ICONS[dir] : ICON_NONE));
+    drawIcon(table.buttons[index].querySelector("svg"), sorted ? ICONS[dir] : ICON_NONE);
   });
 }
 

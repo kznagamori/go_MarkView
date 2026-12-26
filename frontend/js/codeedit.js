@@ -16,7 +16,7 @@ import { isEditableRef, ownRef } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
 import { S } from "./strings.js";
-import { $, icon, isTabKey, replaceInInput } from "./util.js";
+import { $, iconSvg, isTabKey, replaceInInput } from "./util.js";
 
 // 編集できるブロックの種類（IMP-120 の目印。wavedrom は 4.131.0）
 const KINDS = ["code", "mermaid", "plantuml", "wavedrom"];
@@ -94,7 +94,7 @@ function editButton(block) {
   button.className = "media-btn media-btn-edit";
   button.dataset.tip = S.tipEditBlock;
   button.setAttribute("aria-label", S.tipEditBlock);
-  button.appendChild(icon("icon-pencil"));
+  button.appendChild(iconSvg("icon-pencil"));
   button.disabled = block.getAttribute("data-locked") === "1";
   // **押下を本文へ伝えない**（図がリンクに囲まれていても遷移させない。UI-053, IMP-223）
   button.addEventListener("click", (event) => {

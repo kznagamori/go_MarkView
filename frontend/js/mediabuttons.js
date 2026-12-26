@@ -6,7 +6,7 @@
 
 import { isOwnRef } from "./refs.js";
 import { S } from "./strings.js";
-import { $, icon } from "./util.js";
+import { $, iconSvg } from "./util.js";
 
 // 図の種類（IMP-231, IMP-233, IMP-234）と、描いた器の直下の図の要素。鍵の合うブロックだけを数える。
 // **WaveDrom の図は img だが、画像ではなく図として扱う**（IMP-228。4.131.0）
@@ -171,7 +171,7 @@ function button(className, label, symbol, onClick) {
   element.className = `media-btn ${className}`;
   element.dataset.tip = label;
   element.setAttribute("aria-label", label);
-  element.appendChild(icon(symbol));
+  element.appendChild(iconSvg(symbol));
   element.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

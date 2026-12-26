@@ -19,7 +19,7 @@ const PAD_PX = 8; // 列の左右の余白（DSP-130）
 const CLIENT = "numbers"; // linerows.js に登録する名前
 
 let digits = 0; // 列の幅を決める桁数（DocumentDTO.lineCount の桁）
-let measured = { digits: 0, zoom: 0, height: 0 }; // 最後に測った桁・倍率と、番号の行箱の高さ
+let measured = { digits: 0, zoom: null, height: 0 }; // 最後に測った桁・倍率と、番号の行箱の高さ
 
 // initLineNumbers はボタンの押下状態を state.lineNumbers に合わせる（IMP-211）。見張りは、本文を出したときに linerows.js が始める。
 export function initLineNumbers() {
@@ -103,8 +103,12 @@ function layoutColumn() {
 
 // measure は列の幅（桁数分の数字の幅 ＋ 左右の余白）と番号の行箱の高さを、桁数か倍率が変わったときだけ測る
 // （IMP-267, IMP-242）。**CSS の ch に頼らない**——本文の書体の 1ch は列の数字の幅と同じにならない。
+//
+// **倍率は、列に反映した値（--zoom）で比べる。state.zoom を見ない**——反映は後から行う（IMP-242）ので、その間に測ると、前の大きさの
+// 幅を新しい倍率のものとして覚えてしまう。
 function measure(column) {
-  if (measured.digits === digits && measured.zoom === state.zoom && measured.height > 0) return;
+  const zoom = column.style.getPropertyValue("--zoom");
+  if (measured.digits === digits && measured.zoom === zoom && measured.height > 0) return;
 
   const probe = document.createElement("div");
   probe.className = "line-number";
@@ -119,7 +123,7 @@ function measure(column) {
   for (const { style } of [$("markdown"), column]) {
     if (style.getPropertyValue("--line-col-width") !== width) style.setProperty("--line-col-width", width);
   }
-  measured = { digits, zoom: state.zoom, height: rect.height };
+  measured = { digits, zoom, height: rect.height };
 }
 
 // place は、見えている行の位置（linerows.js の rows。#viewer の内容の座標）へ番号を置く（IMP-267 の「置き方」）。番号の行箱の中央を、

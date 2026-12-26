@@ -5,6 +5,7 @@
 
 import { S } from "./strings.js";
 import { $, clear, findHeading, openAncestorDetails } from "./util.js";
+import { flushZoom } from "./zoom.js";
 
 // 現在位置を決める線は、本文ペインの上から 15 %（FR-042, IMP-222）。**線より上のすべてを見張る**（4.130.0。BUG-061）。
 // 見出しは「線より上か下か」の 2 つに分かれ、現在位置が変わるときは必ずどれかの見出しが線をまたぐ。上端から 15 % の
@@ -137,6 +138,7 @@ function onClick(event) {
 
   // **アウトラインは折りたたみの中の見出しも項目として並べる**（IMP-224）。
   openAncestorDetails(target);
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   target.scrollIntoView();
   syncActive();
 }

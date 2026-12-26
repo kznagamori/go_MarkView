@@ -126,6 +126,9 @@
   /* GitHub と同じ並び（MD-010。4.150.0 までは "Liberation Mono" の後ろに "Noto Sans Mono" を入れていた） */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
+  /* GitHub view の本文（DSP-024）。日本語の書体は指定しない（MD-003） */
+  --font-github: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
 
   --font-size-body: 16px;
   --font-size-code: 13.6px;
@@ -309,4 +312,14 @@
 
   --checker-a: #0d1117;
   --checker-b: #212830;
+}
+
+/* Linux の書体の並び（DSP-020, MD-010。BUG-123）。上の並びから、Linux に無い名前だけを除いたもの。WebKitGTK は、無い名前も
+   文字の大きさと太さの組ごとに 1 つずつ OS へ問い合わせるので、並んでいると、倍率を変えるたびに 1 秒以上止まる。
+   **見た目は 1 画素も変えない。Helvetica と Arial は残す**——Linux では読み替え先の書体（Nimbus Sans・Liberation Sans など）が
+   当たり、"Noto Sans" に無い矢印（→ など）・数学の記号・ヘブライ文字を出している */
+#app[data-platform="linux"] {
+  --font-ui: "Noto Sans", Helvetica, Arial, "Noto Sans CJK JP", sans-serif;
+  --font-mono: "Liberation Mono", monospace;
+  --font-github: "Noto Sans", Helvetica, Arial, sans-serif;
 }

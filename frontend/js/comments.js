@@ -29,7 +29,7 @@ import { registerSheet } from "./sheets.js";
 import { isConfigSaveDisabled, saveConfig, state } from "./state.js";
 import { S } from "./strings.js";
 import { setTip } from "./toolbar.js";
-import { $, icon, isUnknownButton, overlayScrollbarWidth } from "./util.js";
+import { $, iconSvg, isUnknownButton, overlayScrollbarWidth } from "./util.js";
 
 export { addCommentAt, applyCommentList, canAddComment } from "./commentedit.js";
 export { dotMenu } from "./commentmenu.js";
@@ -55,7 +55,7 @@ export function initComments(given) {
   $("viewer-frame").style.setProperty("--overlay-scrollbar-width", `${overlayScrollbarWidth()}px`);
 
   const menuButton = $("btn-commentmenu");
-  menuButton.append(icon("icon-more"));
+  menuButton.append(iconSvg("icon-more"));
   setTip(menuButton, S.commentMenu, "");
   menuButton.addEventListener("click", openCommentMenu);
 
