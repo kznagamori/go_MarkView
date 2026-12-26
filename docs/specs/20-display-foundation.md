@@ -253,12 +253,12 @@ MD-010 / MD-011 を実装する。
 
 | 用途 | Linux の並び |
 | --- | --- |
-| 本文・アプリ UI | `"Noto Sans", "Noto Sans CJK JP", sans-serif` |
+| 本文・アプリ UI | `"Noto Sans", Helvetica, Arial, "Noto Sans CJK JP", sans-serif` |
 | コード | `"Liberation Mono", monospace` |
-| `GitHub view` の本文（DSP-024） | `"Noto Sans", sans-serif` |
+| `GitHub view` の本文（DSP-024） | `"Noto Sans", Helvetica, Arial, sans-serif` |
 
-- **見た目が 1 画素も変わらないこと**を条件とする（L1 で、除く前と比べて確かめた）。書体の名前の上書き（`font-family`）は、`tokens.css` の変数（`--font-body`・`--font-mono`）を 1 か所で替える形にし、規則ごとに書かない。
-- `Helvetica` と `Arial` は、Linux では別の書体（`Liberation Sans` など）に読み替えられるが、`"Noto Sans"` が先に当たるので使われない。**`"Noto Sans"` の無い環境では、読み替えの相手が変わりうる**（利用者の環境による。受け入れる）。
+- **見た目が 1 画素も変わらないこと**を条件とする（L1 で、除く前と比べて確かめた）。書体の名前の上書き（`font-family`）は、`tokens.css` の変数（`--font-ui`・`--font-mono`・`--font-github`）を 1 か所で替える形にし、規則ごとに書かない（4.192.0 で変数の名前を実物に合わせ、`GitHub view` の並びも変数にした）。`#app` で変数が替わるので、**`font-family` は `#app` にも書く**（`body` から継ぐと、替わる前の並びになる）。
+- **`Helvetica` と `Arial` は残す**（4.192.0。[BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)。4.186.0 では「`"Noto Sans"` が先に当たるので使われない」として除いていたが、**誤りだった**）。Linux では別の書体（L1 では `Nimbus Sans` と `Liberation Sans`）に読み替えられ、**`"Noto Sans"` に無い文字**——`→` などの矢印・数学の記号（`Helvetica`）、ヘブライ文字など（`Arial`）——を出している。除くと、これらの絵が変わる。L1 で、約 11 万字を 1 字ずつ、太さと斜体ごとに除く前と比べ、上の並びで違いが 0 であることを確かめた。時間の大半は OS に無い名前の問い合わせで、この 2 つを残しても、304 行の文書の 1 段は 1.3 秒ほどから 0.65〜0.77 秒になる。
 
 ### DSP-021: 表示倍率の適用範囲 **MUST**
 

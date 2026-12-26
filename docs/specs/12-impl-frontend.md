@@ -139,7 +139,8 @@ frontend/
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
 - **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
-  - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` が使う。
+  - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` と、`viewer.js`・`docswitch.js`・`navigate.js`（決めた位置を保つ。4.192.0）が使う。
+  - **`zoom.js` は、自前のモジュールのうち `state.js`・`status.js`・`linenumbers.js`・`readpos.js`・`util.js` だけを import する**（4.192.0。IMP-242）。拡大画面を開いているかは `deps.isExpandOpen` で受ける——`expand.js` を直接 import すると、`flushZoom` を使う `search.js`・`outline.js`・`commentnav.js`・`viewer.js`・`navigate.js` との間で循環する。
   - **`mediasize.js` は自前の他のモジュールを import しない**。`media.js` が `naturalSize` を再 export し、`expand.js` と `pngimage.js` は今どおり `media.js` から使う。
 - **4.143.0 で、同じ理由で分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treekeys.js` は、自前のモジュールのうち `treenodes.js` と `util.js` だけを import する**。開く・展開・折りたたみの処理は `initTreeKeys(actions)` で `filetree.js` から受ける（`filetree.js` を import しない）。`filetree.js` は `focusTree` を再 export する（`treeroot.js` と `main.js` が使う）。
@@ -162,7 +163,7 @@ frontend/
     - **`commentplace.js` は、`state.js`・`util.js`・`linerows.js`・`commentpos.js`・`commentdots.js`（●の大きさ）だけを import する。**
     - **`commentview.js` は `commentedit.js` を import しない**（`commentedit.js` が `commentview.js` を import する）。吹き出しのボタンの処理は、`comments.js` が `deps` に入れる。
     - **`commentmenu.js` を import してよいのは `comments.js` だけ、`commentnav.js` は `comments.js` と `commentmenu.js` だけとする**（4.191.0。`commentview.js` と `commentedit.js` からは呼ばない——循環する）。
-    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）とする。
+    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）、`commentnav.js` だけは `zoom.js`（`flushZoom`。IMP-242。4.192.0）とする。
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`commentview.js` は `codeview.js` を import してよい。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
@@ -425,9 +426,9 @@ UI-022 を実装する。
 > [!IMPORTANT]
 > ここに挙げたシンボルは、いずれも**単色の SVG** であり、アプリケーションアイコン（UI-025, IMP-032）とは別物である。アプリケーションアイコンはラスタ形式の固有画像で、`/appicon.png`（IMP-160）から取得する。シンボル定義に混ぜない。
 
-**本文とコメントペインの中のアイコン**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）
+**本文とコメントペインの中のアイコン**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)・[BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)）
 
-- **`<use>` で参照せず、シンボルの中の `path` を写した `<svg class="icon">` を作る**（`util.js` の `iconSvg(id)`）。WebKitGTK は、`<use>` が 1 つでもあると、継承する変数や大きさが変わるたびに参照先を作り直し、図・画像・見出しのボタンが多い文書では数百 ms を足す。対象は、コピー・編集・図と画像と表のボタン、並べ替えのボタン、見出しのアンカー（IMP-227）、Alerts（IMP-225）、●の `✓`（DSP-134）とする。ツールバーなどの数が決まったものは今のままでよい。
+- **`<use>` で参照せず、シンボルの中の `path` を写した `<svg class="icon">` を作る**（`util.js` の `iconSvg(id)`）。WebKitGTK は、`<use>` が 1 つでもあると、継承する変数や大きさが変わるたびに参照先を作り直し、図・画像・見出しのボタンが多い文書では数百 ms を足す。対象は、コピー・編集・図と画像と表のボタン、並べ替えのボタン、見出しのアンカー（IMP-227）、Alerts（IMP-225）、●の `✓`（DSP-134）とする。ツールバーなどの数が決まったものは今のままでよい。**後から絵柄を替えるもの（コピーした直後の印・並べ替えの向き）は、`<use>` の `href` を書き換えるのではなく、`drawIcon(svg, id)` で中の `path` と `viewBox` を差し替える**（`iconSvg` もこれを使う。4.192.0）。
 - 見た目（形・大きさ・色）は変えない。`icon-code`（`code`）も、下の「シンボルを足すとき」と同じに `@primer/octicons` 19.33.0 で実在を確かめ、原本を `frontend/icons/` に置く。
 
 ## 12.2 状態と初期化（IMP-210 系）
@@ -576,7 +577,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
 - **4.** GitHub Alerts のアイコンを付与する（IMP-225）。
-- **5.** 見出しにアンカーを付与する（IMP-227）。
+- **5.** 見出しにアンカーを付与する（IMP-227）。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。
 - **5a.** 画像に番号（`data-media-index`）を振る（IMP-228 の `numberImages`）。**6 より前に行う**——6 で読み込みに失敗した画像が置き換わると、順番が数えられなくなる（FR-120）。
 - **6.** 画像の読み込み失敗を捉える配線を行う（IMP-226）。
 - **6a.** 0a で控えた `<details>` を、同じ順番のものについて、控えた開閉に戻す（FR-014。**閉じたものも戻す**。控えの無いものは文書のとおりのままにする。4.157.0）。**9 より前に行う**——開閉で高さが変わり、先にスクロール位置を合わせると位置がずれる。
@@ -640,16 +641,21 @@ export function focusViewer()   // #viewer へ focus({ preventScroll: true })。
 
 **スクロール位置を、図と数式を描き終えるまで保つ**（FR-014, DSP-350。4.186.0。[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)）
 
-- 手順 9 で決めた位置は、その後に上の図が描かれて高さが変わるとずれる。W1 の Chromium は自分で補正する（`overflow-anchor`）が、L1 の WebKitGTK はしない。**描画エンジンに委ねず**（NFR-061）、`readpos.js` の `holdPosition(promise)` で保つ。
-- **手順 9 の後、手順 8 の `drawDiagrams` と `drawMath` が返す約束を 1 つにまとめて渡す**（`Promise.allSettled`。その文書の図と数式をすべて描き終えたら済む。手順 8 の「待たずに進む」は変えない）。 何を保つかは `mode` で違う:
+- 手順 9 で決めた位置は、その後に上の図が描かれて高さが変わるとずれる。W1 の Chromium は自分で補正する（`overflow-anchor`）が、L1 の WebKitGTK はしない。**描画エンジンに委ねず**（NFR-061）、`readpos.js` で保つ（関数は IMP-267 の「4.186.0 で変えたもの」）。
+- **手順 8 で、`drawDiagrams` と `drawMath` が返す約束を 1 つにまとめて `holdUntil` に渡し**（`Promise.allSettled`。その文書の図と数式をすべて描き終えたら済む。手順 8 の「待たずに進む」は変えない）、**手順 9 の `applyScroll` が、決めた位置をその約束が済むまで保つ**（4.192.0 で実物に合わせた）。何を保つかは `mode` で違う:
   - `anchor`: その見出しを、本文ペインの上端に保つ。
   - `restore`（戻る・進む）と `keep`（再描画・`F5`）: **控えた `scrollTop` の値そのものを当て直す。** 控えた値は図を描き終えた本文でのものなので、描く前の本文で合わせたブロックを保つと、違う所になる。
+  - **前の描画の図をまだ描き終えないうちの `keep`（続けて届いた更新）では、画面の位置ではなく、保とうとしていたもの（見出しか、当て直す値）を引き継ぐ**（手順 0a より前に `releaseHold()` で受け取る。4.192.0）。描きかけの本文での値を控えると、更新のたびにずれていく。見出しは前の本文の要素なので、同じ id のものを探し直す。
   - `top`: 何もしない。
-- 当て直すのは、本文の大きさが変わるたびと、描き終えたときと、その次のフレームとする（`follow` と同じ。IMP-267）。描き終えるまでに本文が短くて控えた値まで動かせない間は、動かせる所まで動かして待つ。
+- **数式は、書体が届くまで待つ**（4.192.0）。書体が後から届くと行の折り返しが変わり、L1 で 40px ずれた。**描いた数式を一度組んでから（`offsetHeight` を読んでから）`document.fonts.ready` を読む**——書体を読み始めるのは組むときで、その前に読むと、WebKitGTK は済んだ約束を返す。起動してから初めて数式を描いたときだけ起きる。
+- 当て直すのは、本文の大きさが変わるたびと、描き終えたときと、その次のフレームとする（IMP-267）。描き終えるまでに本文が短くて控えた値まで動かせない間は、動かせる所まで動かして待つ。
 - 図も数式も無い文書では、何もしない。
-- **利用者がスクロールしたら、そこでやめる**（`follow` と同じ見分け方）。検索・アウトライン・コメント・リンクでの移動も同じである。
+- **利用者がスクロールしたら、そこでやめる**（自分が当てた値と違えば、利用者が動かしたとみなす。本文が短くなって下端で切り詰められただけのものは数えない）。検索・アウトライン・コメントでの移動も同じである。**本文のリンクで同じ文書の見出しへ移ったときは、移った先を保つ**（4.192.0）。
+- **保っている間は `#viewer` に `is-holding` を付け、Chromium の働きを止める**（`overflow-anchor: none`。4.192.0）。動かしていると、エンジンが動かした分を利用者のスクロールと見分けられない。
+- **描いている間に文書を離れるときは、履歴に、画面の位置ではなく当て直す値を記録する**（`readingTop()`。IMP-311。4.192.0）。状態画面へ移るときと別の文書へ切り替えるときは、保つのをやめる（`leaveDocument()`。IMP-250）。
 - **画像の読み込みは待たない**（遅いリモート画像を待つ間ずっと位置を動かすことになる）。
-- 図の描き直し（テーマ・図の見た目）では、今までどおり `keepReadingPosition` が受け持つ。
+- 図の描き直し（テーマ・図の見た目）では、今までどおり `keepReadingPosition` が受け持つ。**描いている間に倍率・行番号・`GitHub view` などを切り替えたときは、`keepReadingPosition` が、残りの図を描き終えるまで続けて保つ**（4.192.0）。見出しを保っていたのなら、その見出しを上端に保ち続ける。
+- **保っていたものを引き継ぐ前と、履歴に記録する値を読む前に、必ず一度合わせ直す**（4.192.0）。図が置き換わってから `ResizeObserver` の知らせが届くまでの間は、位置がずれている。その間に倍率を変えたり更新が届いたりすると、ずれた所を基準に取ってしまう（W1 で最大 1,482px。図の高さの差がそのまま残る）。
 
 ### IMP-221: コピーボタン **MUST**
 
@@ -778,7 +784,7 @@ export function decorateAlerts(root)
 ```
 
 - `root.querySelectorAll('.markdown-alert')` を走査し、クラス名（`markdown-alert-warning` 等）から種別を判定する。
-- 各 `.markdown-alert-title` の先頭に `<svg><use href="#icon-warning"></use></svg>` を挿入する。シンボル ID は IMP-203 の一覧に従う。
+- 各 `.markdown-alert-title` の先頭に、アイコンの `<svg>`（`iconSvg`。IMP-203。4.192.0 で `<use>` から替えた）を挿入する。シンボル ID は IMP-203 の一覧に従う。
 - **この処理をフロントエンドで行うのは、Go 側が出力したインライン SVG がサニタイズで除去されるためである**（IMP-112）。Go 側は種別をクラス名で伝え、フロントエンドが見た目を組み立てる。
 - 種別が既知の 5 つに一致しない場合は何も挿入しない。Go 側が未知の種別を出力することはないが、防御的に扱う。
 
@@ -853,7 +859,7 @@ export function decorateHeadings(root)
 - `root.querySelectorAll('h1[id], h2[id], …, h6[id]')` を走査し、各見出しの**先頭の子**として次を挿入する。
 
 ```html
-<a class="heading-anchor" href="#{スラッグ}" aria-label="…"><svg class="icon"><use href="#icon-link"></use></svg></a>
+<a class="heading-anchor" href="#{スラッグ}" aria-label="…"><svg class="icon"><path d="…"></path></svg></a>
 ```
 
 - `href` の値は、見出しの `id` から先頭の `user-content-` を除いたスラッグとする（`#<スラッグ>`。MD-021）。**GitHub のアンカーのアイコンと同じ形であり、コピーして他の Markdown へ貼っても動く。** 移動は IMP-223 の `findInDocument` が接頭辞を補って探す。スラッグそのものは Go 側が生成したものであり、組み替えない。
@@ -862,7 +868,7 @@ export function decorateHeadings(root)
 - `id` を持たない見出しには付けない——**スラッグが空になった見出し（MD-021, IMP-117）と、TOML の Front Matter の本文の見出し（IMP-125。`GitHub view`）は `id` を持たない**（4.171.0 で書き直した）。
 
 > [!NOTE]
-> **アウトラインと検索に影響しない。** アウトラインは `DocumentDTO.headings` を用いて DOM を読まない（IMP-224）。検索はテキストノードを走査するが、挿入するのは `<svg><use>` だけでテキストノードを持たないため、`textContent` も走査対象も変わらない。
+> **アウトラインと検索に影響しない。** アウトラインは `DocumentDTO.headings` を用いて DOM を読まない（IMP-224）。検索はテキストノードを走査するが、挿入するのは `<svg>` の図形だけでテキストノードを持たないため、`textContent` も走査対象も変わらない。
 >
 > MD-020 は **SHOULD** であり、この機能自体は必須ではない。それでも実装するのは、MD-021 が GitHub 互換のスラッグを自前生成しているのに、**それを利用者へ見せる入口が他に無い**ためである。
 
@@ -1550,7 +1556,7 @@ export function applyResponsive()    // ウィンドウ幅に応じた一時的�
 - **開閉・リサイズの前後で本文のスクロール位置を維持する**（DSP-311）。幅が変わると折り返し位置が変わるため、絶対座標ではなく「文書全体に対する相対位置」（`scrollTop / scrollHeight`）を保存し、レイアウト確定後に復元する。
 - 維持の対象は**ペインの操作**（開閉・ドラッグによる幅変更・幅不足による一時的な非表示）とする。**ウィンドウ自体のリサイズは対象外**である。`resize` イベントが届く時点で本文は既に新しい幅で組み直されており、変更前の相対位置を読む手段がない。DSP-350 の表も「ペインの開閉・リサイズ」を対象としている。
 
-- **ペインの幅の変数は、その 2 つのペイン（`#outline-pane` と `#filetree-pane`）に書く**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`#app` や `:root` に書くと、変えるたびに、変数を継承する本文の全体の体裁が計算し直される（L1 の 1 MB の文書で 1 回 2.6 秒）。**値が変わらないときは書かない。**
+- **ペインの幅の変数は、その 2 つのペイン（`#pane-outline` と `#pane-filetree`）に書く**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`#app` や `:root` に書くと、変えるたびに、変数を継承する本文の全体の体裁が計算し直される（L1 の 1 MB の文書で 1 回 2.6 秒）。**値が変わらないときは書かない。**
 
 ### IMP-241: 検索 **MUST**
 
@@ -1641,27 +1647,31 @@ FR-081 を実装する。
 ```js
 // js/zoom.js
 function applyZoom(percent)        // 画面へ反映する。**公開しない**
-export function setZoom(percent)   // 50..300、10 刻みに丸めて反映する
+export function setZoom(percent)   // 50..300、10 刻みに丸めて決め、反映を予約する
 export function stepZoom(delta)    // +1 / -1（1 段 = 10 %）
-export function initZoom()         // Ctrl + ホイールを配線する
+export function flushZoom()        // 予約が残っていれば、いま反映する（4.186.0。下の「続けて届いた変更をまとめる」）
+export function initZoom(deps)     // Ctrl + ホイールを配線する。deps: { isExpandOpen, onApplied }（4.192.0）
 ```
 
 **倍率は設定に保存しない**（UI-111, UI-115）。`state.zoom` はセッション内でのみ保持し、`saveConfig`（IMP-210）を呼ばない。`ConfigDTO` にも含めない（IMP-303）。起動時は常に 100 % から始まる。
 
 - 適用は `#markdown` の CSS カスタムプロパティ `--zoom` を更新することで行い、`font-size` を `calc(16px * var(--zoom) / 100)` として与える（DSP-021）。**行番号の列（`#linenumbers`。IMP-267）にも同じ値の `--zoom` を入れる**（4.116.0）——列は `#markdown` の外にあって継承しないが、番号の文字は本文の倍率に従う（UI-056, DSP-130）。倍率を変えたら、列の幅（`--line-col-width`）を `remeasureLineColumn()` でその場で測り直し（4.132.0。下の項目）、`requestLineNumbers()` で番号の置き直しを頼む（番号の位置は IMP-267 の `ResizeObserver` でも置き直る）。**状態画面（`#state-screen`）にも同じ値の `--zoom` を入れる**（4.171.0。UI-052, DSP-180。利用者の判断。[BUG-102](../bugs/2026-12-20-bug-102-state-screen-zoom.md)）——状態画面は `#markdown` の外の兄弟で、値を継承しない。状態画面を出すとき（IMP-250）に入れ直す必要は無い（要素は 1 つで、作り直さない）。
 - ツールバー・サイドペイン・ステータスには適用しない（FR-081）。
-- **倍率を変える前後で、見ていた本文の位置を保つ**（FR-081, DSP-350。4.132.0。利用者の判断）: `applyZoom` は、**`--zoom` の書き換え（`#markdown`・`#linenumbers`・`#state-screen`）と、行番号の列の幅の測り直し（`remeasureLineColumn()`）をまとめて**、`readpos.js`（4.142.0）の `keepReadingPosition(change, { proportional: true })`（IMP-267）に渡して行う。**列の幅を次のフレームに残さない**——本文の左の余白が列の幅で決まるとき（DSP-130）、位置を合わせた後に本文が折り返し直して、またずれる（IMP-220 の手順 0c と同じ理由）。番号の置き直し（`requestLineNumbers()`）は、その後でよい。文書の先頭にいたときは先頭のままになる。**ペインの操作の相対位置（IMP-240）は使わない**——倍率に追随しない図と画像（DSP-021）がある文書では、相対位置だと読んでいた所がずれる。`Ctrl` + ホイールで続けて変えたときは、1 段ごとに基準を取り直す。**文書が無い・状態画面のときは、位置を保つ処理だけを飛ばす**（`--zoom` はいつもどおり書き換える。状態画面にも、次に開いた文書にも効く。UI-052）。
+- **倍率を変える前後で、見ていた本文の位置を保つ**（FR-081, DSP-350。4.132.0。利用者の判断）: `applyZoom` は、**`--zoom` の書き換え（`#markdown`・`#linenumbers`・`#state-screen`）と、行番号の列の幅の測り直し（`remeasureLineColumn()`）をまとめて**、`readpos.js`（4.142.0）の `keepReadingPosition(change, { proportional: true })`（IMP-267）に渡して行う。**列の幅を次のフレームに残さない**——本文の左の余白が列の幅で決まるとき（DSP-130）、位置を合わせた後に本文が折り返し直して、またずれる（IMP-220 の手順 0c と同じ理由）。番号の置き直し（`requestLineNumbers()`）は、その後でよい。文書の先頭にいたときは先頭のままになる。**ペインの操作の相対位置（IMP-240）は使わない**——倍率に追随しない図と画像（DSP-021）がある文書では、相対位置だと読んでいた所がずれる。続けて変えたときは、まとめた 1 回ごとに基準を取る（4.186.0。下記）。**文書が無い・状態画面のときは、位置を保つ処理だけを飛ばす**（`--zoom` はいつもどおり書き換える。状態画面にも、次に開いた文書にも効く。UI-052）。
 - `Ctrl` + ホイールは `wheel` イベントで `ctrlKey` を見て処理し、`preventDefault()` でブラウザ既定のズームを抑止する。リスナは `window` に置く。本文の外（ペインやツールバーの上）でも WebView 既定の拡大が起きてはならない（AR-060）。
-- **拡大画面（IMP-253）を開いている間は、本文の倍率を変えない。** `preventDefault()` だけを行って戻る。`Ctrl` + ホイールと `Ctrl` + `+` / `-` / `0` は拡大画面の倍率を変える（UI-104）。判定は `expand.js` の `isExpandOpen()` を使う。
+- **拡大画面（IMP-253）を開いている間は、本文の倍率を変えない。** `preventDefault()` だけを行って戻る。`Ctrl` + ホイールと `Ctrl` + `+` / `-` / `0` は拡大画面の倍率を変える（UI-104）。判定は `expand.js` の `isExpandOpen()` を、`main.js` が渡す `deps` で受けて使う（4.192.0。直接 import すると循環する。IMP-200）。
 - **範囲（50〜300）と刻み（10）はこのモジュールが持つ。** 倍率は保存されないため、`config` パッケージ側に対応する定数を置かない（IMP-153）。
-- **反映と丸めを別の関数に分ける。** `applyZoom` は渡された値をそのまま反映し、`setZoom` は 10 の倍数へ丸めて範囲へ収めてから `applyZoom` を呼ぶ。**`applyZoom` は公開しない。** 操作の入口を `setZoom` / `stepZoom` に限ることを、モジュールの外から呼べないことで保証する。倍率を復元しなくなった（UI-111）ため、丸めを経ない反映を外部から行う理由がなくなった。
+- **反映と丸めを別の関数に分ける。** `applyZoom` は渡された値をそのまま反映し、`setZoom` は 10 の倍数へ丸めて範囲へ収めてから反映を予約し、予約した 1 回が `applyZoom` を呼ぶ（4.186.0）。**`applyZoom` は公開しない。** 操作の入口を `setZoom` / `stepZoom` に限ることを、モジュールの外から呼べないことで保証する。倍率を復元しなくなった（UI-111）ため、丸めを経ない反映を外部から行う理由がなくなった。
 - 値が変わらないときは何もしない。上限・下限に張り付いた状態でキーを押し続けたときに、同じ値の反映とステータス更新を繰り返さない。
 - 100 % 以外のときだけステータス領域へ倍率を出す（FR-081, DSP-150）。
 
 **続けて届いた変更をまとめる**（FR-081。4.186.0。[BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)）
 
-- `setZoom` は、`state.zoom` とステータス領域の数字をその場で変え、**本文への反映（`applyZoom`）は次のフレームに 1 回だけ予約する**。予約の間にもう一度変わったら、最後の値で 1 回だけ反映する。**反映に時間がかかる文書（前の 1 回が 50 ms を超えた）では、最後の変更から 120 ms 落ち着いてから反映する**——L1 では 1 回が 1 秒を超えることがあり、キーの連打の数だけ止まっていた（値は Claude の案。実装で測って決め直してよい）。
-- 位置の保ち方（`keepReadingPosition`）は、まとめた 1 回に対して働かせる。検索の移動やアウトラインの移動が、予約の残っている間に来たら、先に反映してから移る（`flushZoom()`）。
+- `setZoom` は、`state.zoom` とステータス領域の数字をその場で変え、**本文への反映（`applyZoom`）は次のフレームに 1 回だけ予約する**。予約の間にもう一度変わったら、最後の値で 1 回だけ反映する。**反映に時間がかかる文書（前の 1 回が 50 ms を超えた）では、最後の変更から 120 ms 落ち着いてから反映する**——L1 では 1 回が 1 秒を超えることがあり、キーの連打の数だけ止まっていた（値は Claude の案。4.192.0 で測り、そのまま採った。1 回が 50 ms に収まる文書では、次のフレームで反映するので、待たされて見えない）。
+- 位置の保ち方（`keepReadingPosition`）は、まとめた 1 回に対して働かせる。検索の移動やアウトラインの移動が、予約の残っている間に来たら、先に反映してから移る（`flushZoom()`）。**呼ぶのは、検索の移動・アウトライン・本文のリンク・未完了のコメントへの移動と行番号を押した移動・本文の差し替えの前・履歴への位置の記録の前**とする（4.192.0）。反映を後に残すと、折り返しが変わって、移った先からずれる。
+- **反映した直後に、開いている図の保存の枚の位置を求め直す**（`deps.onApplied`。IMP-254。4.192.0）。キーを押した時点で求めると、まだ反映していない。
+- **行番号の列の幅は、`state.zoom` ではなく、列に当てた `--zoom` の値が変わったときに測り直す**（`remeasureLineColumn()`。4.192.0）。予約の間は 2 つが違うので、`state.zoom` で比べると、当てる前の大きさで測った幅が残る。
+- **全部の要素に当たる規則を、疑似要素（`*::before`・`*::after`）には書かない**（4.192.0。[BUG-123](../bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)）。WebKitGTK は、中身の無い疑似要素の体裁まで計算し、`box-sizing` を当てているだけで、約 1 MB の文書の 1 段に 0.6 秒を足していた。大きさと枠線の両方を持つ疑似要素（ツールバーのコメントのボタンの印など）には、その規則に `box-sizing` を書く。
 - 書体の並びは DSP-020 を見る（Linux では、無い書体の名前を除く）。
 
 ### IMP-243: テーマ **MUST**
@@ -2134,6 +2144,7 @@ export function leaveDocument()   // 文書の切り替えと状態画面への�
   - 拡大画面を閉じる（`onDocumentSwitched`。IMP-253）。
   - **図の保存の枚を閉じ、保存の途中なら取りやめる**（`pngpanel.js` の `leavePngPanel()`。FR-123, UI-058。4.116.0）。**行番号の列を空にして隠す**（`linenumbers.js` の `clearLineNumbers()`。状態画面と文書未表示には番号を出さない。FR-028。4.116.0）。
   - 並べ替えの状態を空にする（`tablesort.js` の `clearSort`。IMP-229）。原寸表示の状態を空にする（IMP-228）。修飾の控え（当て直す選択と `Range`）を捨てる（`format.js` の `clearFormatState`。IMP-265, DSP-352。4.76.0）。
+  - **図と数式を描き終えるまで位置を保つのをやめる**（`readpos.js` の `releaseHold()`。IMP-220。4.192.0）。
   - **コメントの吹き出しを閉じ、●とハイライトを消し、ペインを隠して、`state.comments` を空にする**（`comments.js` の `clearComments()`。`#btn-comments` を淡色にする。FR-160。4.169.0）。**図の見た目の枚は閉じない**（UI-028）。
   - `state.editable` と `state.editMode` を偽にして画面へ写す（IMP-260 の `leaveEditMode()`。`state.editSeq` は変えない）。
 - **`leaveDocument()` を `viewer.js` にも `overlay.js` にも置かない。** `viewer.js` は `overlay.js` を import しており（`hideStateScreen` ほか）、`overlay.js` から `viewer.js` の関数を呼ぶと循環参照になる（IMP-201）。**`docswitch.js` が import するモジュール（`editmode.js` / `contextmenu.js` / `search.js` / `expand.js` / `tablesort.js` / `media.js` / `format.js` / `pngpanel.js` / `linenumbers.js` / `comments.js`。`pngpanel.js` と `linenumbers.js` は 4.116.0、`comments.js` は 4.169.0）は、`viewer.js` / `overlay.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない。**
@@ -2226,7 +2237,7 @@ export function onDocumentSwitched()             // IMP-220 の手順 0a と IMP
 - **図の中のリンク（MD-081）は押しても何もしない**（UI-104）。既定の動作（WebView の中での遷移）は `viewer.js` が `#expand-view` に置くリスナが止める（IMP-223）。**`expand.js` にリンクの処理を置かない。** ドラッグの `setPointerCapture` により、押して離したクリックは舞台へ届くことが多いが、エンジンの振る舞いに頼らない（NFR-061）。
 - 中身は、操作バー（`.expand-bar`）と、図を置く舞台（`.expand-stage`）と、その中の移動する器（`.expand-content`）とする。**画像ファイル（`state.doc.kind === 'image'`）の画像を開いたときは、`#expand-view` に `is-image-file` のクラスを付け、画像の範囲に市松模様を敷く**（FR-027, DSP-129, DSP-173。4.75.0）。
 - **編集欄が開いたままでも開ける**（FR-140 の表の「保ったまま」）。開いている間は背後を操作できないため、閉じてから編集を続ける（FR-145）。操作バーのボタンは `.expand-fit` / `.expand-actual` / `.expand-zoom-out` / `.expand-zoom-in` / `.expand-png`（図のときだけ。4.116.0）/ `.expand-close`、倍率の表示は `.expand-zoom-value` とする。
-- **`expand.js` は `viewer.js` / `main.js` / `docswitch.js` / `shortcuts.js` / `zoom.js` を import しない**（いずれもこのモジュールを呼ぶ。`shortcuts.js` は `isExpandOpen` / `handleExpandKey` を、`zoom.js` は `isExpandOpen` を直接 import する）。本来の大きさのために `media.js` の `naturalSize` を import する（`media.js` は `expand.js` を import しない。拡大画面へは `main.js` が渡す `deps` で知らせる）。
+- **`expand.js` は `viewer.js` / `main.js` / `docswitch.js` / `shortcuts.js` / `zoom.js` を import しない**（いずれもこのモジュールを呼ぶ。`shortcuts.js` は `isExpandOpen` / `handleExpandKey` を直接 import し、`zoom.js` へは `main.js` が `isExpandOpen` を `deps` で渡す（4.192.0））。本来の大きさのために `media.js` の `naturalSize` を import する（`media.js` は `expand.js` を import しない。拡大画面へは `main.js` が渡す `deps` で知らせる）。
 - 操作バーのボタンは `data-tip` と同じ文字列の `aria-label` を持つ（IMP-247, IMP-295）。**キーの表記は操作バーのキーの表（`expandbar.js`。4.91.0 で `expand.js` から分けた）から組み立て、`strings.js` に書かない**（IMP-290 の考え方）。**キーの表には閉じるボタンの表記のために `Esc` も載せるが、`handleExpandKey` は `Esc` を処理しない**（下記）。
 
 **対象を移す**
@@ -2896,6 +2907,11 @@ export function isShownInBody(element)      // 本文の要素が見えている
 
 // js/readpos.js（4.142.0）
 export function keepReadingPosition(change, options)  // options: { proportional }（表示倍率だけが真を渡す。下記。4.132.0）。change() の前後で、見ていた本文の位置を保つ（IMP-268, IMP-269 と、IMP-242 の倍率（4.132.0）も使う）。change が Promise を返せば、それが終わるまで保つ（4.131.0）
+export function holdUntil(done)       // この後に決める位置を保つ終わりを置く（4.192.0。IMP-220 の手順 8）。描くものが無ければ null
+export function applyScroll(scroll, previous) // ScrollDTO の mode に従って位置を決める（IMP-220 の手順 9。4.192.0 で viewer.js から移した）
+export function moveTo(target)        // { element } か { scrollTop } へ移り、描いている途中なら、描き終えるまで保つ（4.192.0）
+export function releaseHold()         // 一度合わせ直してから保つのをやめ、保っていたもの { done, target } を返す（4.192.0）
+export function readingTop()          // 履歴に記録する値。保っている間は、当て直す値（4.192.0）
 ```
 
 **出す・出さない**
@@ -2960,7 +2976,8 @@ export function keepReadingPosition(change, options)  // options: { proportional
 **4.186.0 で変えたもの**
 
 - **`--line-col-width` は `#viewer` ではなく、`#markdown` と `#linenumbers` に書き、`inherits: false` とする**（[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)。IMP-246, DSP-130）。`#viewer` に書くと、本文の全体の体裁が計算し直される。
-- **`readpos.js` に `holdPosition(promise, { element, scrollTop })` を足す**（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。IMP-220 の「描き終えるまで保つ」。渡すのは、上端に保つ見出しか、当て直す `scrollTop` のどちらか 1 つ）。利用者のスクロールの見分け方と、終わり方は `keepReadingPosition` の `follow` と同じものを使う。
+- **`readpos.js` に、決めた位置を保つ関数を足す**（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。IMP-220 の「描き終えるまで保つ」。4.192.0 で、1 つの `holdPosition` としていたものを、上の一覧の 5 つに分けた——終わりを知っているのは手順 8、位置を決めるのは手順 9 と本文のリンクで、呼ぶ所が違うため）。`moveTo` に渡すのは、上端に保つ要素か、当て直す `scrollTop` のどちらか 1 つとする。当て直しと、利用者のスクロールの見分け方と、終わり方は、`keepReadingPosition` と同じ 1 つの関数（`stay`）が受け持つ。**保つものは同時に 1 つだけ**で、後から始めたほうが引き継ぐ。
+- **`--line-col-width` も、値が変わらなければ書かない**（4.192.0。IMP-246 の「値が変わらなければ書かない」と同じ）。
 - 表の拡大画面のボタンの器（`.table-actions`。IMP-259）は、生 HTML のブロックの前の目印から後ろの要素を探すとき（`markTarget`）に、空白だけの文字と同じく飛ばす。
 - 表の拡大画面を開いている間（IMP-259）は、位置を求め直さない。
 
