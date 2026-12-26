@@ -488,6 +488,23 @@
   text-decoration: inherit;
 }
 
+/* --- 大きく出す絵文字（MD-051, DSP-121, IMP-145。4.186.0。BUG-115） ---
+
+   GitHub が <g-emoji> で包む 26 種。span.emoji-lg は Go がサニタイズの後に付ける（書き手の class は落ちる）。
+   値は GitHub の計算後の値。**line-height と vertical-align を外さない**——大きい字が行の高さを押し広げ、
+   絵文字のある行だけ間が空く。太字や斜体の中でも、字形は標準のままにする。
+   書体の後ろに汎用の名前を書かない（Linux では OS の絵文字の書体が当たる。MD-010）。 */
+.markdown-body .emoji-lg {
+  display: inline-block;
+  min-width: 1ch;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  font-size: 1.25em;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  vertical-align: -0.075em;
+}
+
 /* --- 文字色（FR-147, DSP-121, DSP-010。4.75.0） ---
 
    span.md-color-<名前> は Go がサニタイズの後に付ける（IMP-116。**class の許可リストには入れていない**——

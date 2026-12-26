@@ -264,7 +264,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	}
 
 	return Result{
-		HTML:          string(sanitized),
+		HTML:          wrapLargeEmoji(string(sanitized)), // 最後に 1 度だけ（IMP-145。emojisize.go。BUG-115）
 		Headings:      headings,
 		NeedsKaTeX:    needsKaTeX,
 		NeedsMermaid:  needsMermaid,
