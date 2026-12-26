@@ -49,14 +49,20 @@ export function colorsOf(name, dark) {
 //           見分けやすくする。**どれも、その上に乗る文字（redux は #28253d、redux-dark は #cccccc）と 3 以上の
 //           コントラスト比がある**
 //   lines = 本文の地に直に描く線と棒（xychart・レーダー・ベン図）。地に沈まない濃さのもの
+//   group / groupBorder = Mermaid の、ほかの部品を囲む入れ物（サブグラフ・名前空間・複合状態）の地と枠。渡さないと、
+//           テーマの紫がかった地が残る（4.186.0。BUG-127）。PlantUML の入れ物（container）とは別の値
 const MONO = {
   light: {
     ...palette("#ffffff", "#1f2328", "#1f2328", "#1f2328", "#1f2328"),
+    group: "#f6f8fa",
+    groupBorder: "#8c959f",
     fills: ["#9aa4ae", "#eaeef2", "#c4ccd4", "#7d8793", "#f6f8fa", "#b0b9c2", "#d8dee4", "#8b959f", "#ffffff", "#bac3cc", "#a5aeb8", "#e1e6eb"],
     lines: ["#8c959f", "#1f2328", "#57606a", "#7d8590", "#32383f", "#6e7781", "#424a53", "#848d97"],
   },
   dark: {
     ...palette("#0d1117", "#e6edf3", "#e6edf3", "#e6edf3", "#e6edf3"),
+    group: "#161b22",
+    groupBorder: "#8b949e",
     fills: ["#57606a", "#21262d", "#444c56", "#161b22", "#656d77", "#30363d", "#4d5561", "#1c2128", "#606872", "#373e47", "#2d333b", "#505962"],
     lines: ["#7d8590", "#f0f6fc", "#b1bac4", "#6e7681", "#d0d7de", "#8b949e", "#c9d1d9", "#a0a8b1"],
   },

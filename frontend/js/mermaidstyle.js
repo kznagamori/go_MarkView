@@ -210,12 +210,20 @@ function boxVariables(c) {
 }
 
 // monoVariables は、白黒の見た目（redux / redux-dark）に足す変数（DSP-275）。箱の図はテーマのままで白黒なので、テーマの色と
-// 別に決まった色を持つ部品だけを渡す。
+// 別に決まった色を持つ部品と、**入れ物（サブグラフ・名前空間・複合状態）の地と枠**だけを渡す——入れ物の地は、テーマのままでは
+// 紫がかる（Dark は #1e1a2e と #16141f。BUG-127）。複合状態の枠だけを変える変数は Mermaid 13 に無く、テーマの線の色のまま。
 function monoVariables(c, type) {
   if (CHART_TYPES.has(type)) return grayVariables(c, type);
   // JSON の図の、値の種類ごとの色（文字）
   const json = Object.fromEntries(["Key", "String", "Number", "Boolean", "Null"].map((kind) => [`json${kind}Color`, c.outer]));
-  return { ...boxVariables(c), ...json };
+  const groups = {
+    clusterBkg: c.group,
+    clusterBorder: c.groupBorder,
+    compositeBackground: c.group,
+    compositeTitleBackground: c.group,
+    altBackground: c.group,
+  };
+  return { ...boxVariables(c), ...json, ...groups };
 }
 
 // grayVariables は、グラフの項目を灰色の濃淡で見分けさせる変数（MD-092, DSP-275。4.177.0）。**グラフごとに色の出どころが違う**
