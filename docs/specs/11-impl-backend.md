@@ -1072,7 +1072,7 @@ goldmark.New(
         parser.WithASTTransformers(
             util.Prioritized(headingTransformer{}, 100), // 見出し ID と一覧（IMP-117）
             util.Prioritized(imageTransformer{}, 95),    // 画像の記法の URL の書き換え（IMP-118。サニタイズの後の走査へ移さない。生 HTML の画像は走査で書き換える。BUG-033）
-            util.Prioritized(rawHTMLTransformer{}, 90),  // 生 HTML の有無。サニタイズの後処理を省いてよいかの判断（IMP-116）
+            util.Prioritized(rawHTMLTransformer{}, 90),  // 生 HTML の有無（サニタイズの後処理を省いてよいかの判断。IMP-116）と、その中の見出しのタグの有無（IMP-117）
             util.Prioritized(codeAttrTransformer{}, 85), // 言語指定の後ろの属性を読ませない（IMP-114。4.86.0）
         ),
     ),
@@ -1380,15 +1380,44 @@ func (s *slugger) Slug(text string) string
 処理順序:
 
 1. 見出しの AST からインライン記法を除いたプレーンテキストを組み立てる。**生 HTML のタグ（`RawHTML`）は除いて中の文字だけを残し、エスケープと文字参照は解く**（MD-021 の 1。`## A &amp; B` は `a--b`、`Heading.Text` は `A & B`。4.78.0 で明記した。UT-202 のケース 14・15）。**インラインコード（`CodeSpan`）の中の文字は、文字参照を解かずにそのまま使う**（`` ## `&amp;` `` の `Heading.Text` は `&amp;`、スラッグは `amp`。本文で文字どおりに表示される文字と同じにする。4.84.0。利用者の判断。UT-202 のケース 16）。ただし**行の改行は半角空白 1 つにする**（本文の `code` の中と同じ。CommonMark のコードスパン。4.86.0。UT-203 のケース 9）。**数値の文字参照は描画（goldmark の Writer）と同じ規則で解く**——10 進は 1〜7 桁を基数 10、16 進は 1〜6 桁で読み、0 と符号位置にならない値は U+FFFD とする（4.86.0。独立したレビューの指摘。UT-203 のケース 9）。goldmark の `util.ResolveNumericReferences` は 10 進を基数 0 で読み（`&#065;` が 8 進の `5`）、16 進の桁数の上限も無いため使わない。**goldmark の文字のノードは、エスケープ（`\*`）も文字参照（`&amp;`）も書かれたとおりの綴りで持ち、描画のときに解く**（goldmark v1.8.5 で実測。IMP-123 の表と同じ）。**両方をここで、1 回の走査で解く**（2 段に分けると `\&amp;` を取り違える。見える文字の対応付け（IMP-123）と同じ解き方にする）。`## a\*b` の `Heading.Text` は `a*b`（UT-203 のケース 8）。
-2. Unicode の小文字化を行う（`strings.ToLower`）。
-3. **前後の空白を落としたうえで、残った空白（`unicode.IsSpace`）1 つにつき `-` を 1 つ書く。** **連続をまとめない**（MD-021 の 3）。まとめると、記号を除いた跡に並んだ空白が 1 つのハイフンになり、GitHub と食い違う。
-4. **英数字・`-`・`_` と、`unicode.IsLetter` / `unicode.IsDigit` に当たる文字だけを残す。** それ以外は除去する（MD-021 の 4）。**「非 ASCII なら残す」と書かない。** 全角の括弧・中黒・矢印まで残り、GitHub と違うアンカーになる。
+   - **スラッグの元にする文字と `Heading.Text` は、1 回の走査で別々に組み立てる**（`headingText`。4.199.0。[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)）。違うのは次の 4 つだけ（4.201.0 で改めた。[BUG-140](../bugs/2026-12-27-bug-140-outline-emoji-math.md)）:
+
+     | 見出しの中のもの | `Heading.Text` | スラッグの元 |
+     | --- | --- | --- |
+     | 画像（`ast.Image`）の代替テキスト | 入る | 入らない |
+     | 絵文字のショートコード | 絵文字の字（`Emoji.Value.Unicode`） | 名前（`Emoji.ShortName`） |
+     | 脚注の番号（`FootnoteLink.Index`） | 入らない | 入る |
+     | 行の改行（`ast.Text` の `SoftLineBreak` / `HardLineBreak` と、`RawHTML` の `<br>`） | 半角空白 1 つ | 入らない |
+
+     数式の中身（`mathInline` のソースのまま。前後の `$` は含まない）は、両方に入る。
+   - **画像の代替テキストの中の絵文字と数式は、どちらにも入れない**——goldmark は、`alt` 属性にもそれらを書かない（`![:rocket: x](a.png)` の `alt` は ` x`。実測）。
+   - **脚注の番号は、この時点で決まっている**——goldmark は、参照を読んだ順に番号を付ける（脚注を末尾へ並べる変換より前）。
+2. 1 文字ずつ小文字にする（`unicode.ToLower`）。**その前に `İ`（U+0130）を `i` と U+0307 の 2 文字に置き換える**——Go の小文字化は 1 文字の `i` にする（MD-021 の 2。4.199.0）。
+3. **半角空白（U+0020）1 つにつき `-` を 1 つ書く。** **連続をまとめず、前後も落とさない**（MD-021 の 3）。まとめると、記号を除いた跡に並んだ空白が 1 つのハイフンになり、GitHub と食い違う。**`unicode.IsSpace` で見ない**（全角空白・タブなどは 4 で除去する。4.199.0）。
+4. **`-` と、`unicode.IsLetter`・`unicode.IsDigit`・`unicode.In(r, unicode.M, unicode.Nl, unicode.Pc, unicode.Other_Alphabetic, unicode.Join_Control)` に当たる文字だけを残す。** それ以外は除去する（MD-021 の 4。`unicode.In` の分は 4.199.0）。**「非 ASCII なら残す」と書かない。** 全角の括弧・中黒・矢印まで残り、GitHub と違うアンカーになる。**`unicode.IsNumber` も使わない**（`①`・`²` まで残る）。
 5. 重複時に連番を付与する。**スラッグが空なら連番を付けない**（空の見出しが 2 つあっても、どちらも空。6。4.78.0 で明記した）。
 6. **`id` 属性の値は、スラッグの前に `user-content-` を付けたものとする**（MD-021, AR-053）。`Heading.ID` も同じ値にする（アウトラインが本文の要素を探すため。IMP-224）。重複の判定と連番はスラッグで行う（`test` / `test-1`）。
    - **スラッグが `user-content-` で始まっていても、必ず付ける**（`## user-content-foo` の id は `user-content-user-content-foo`）。「二重に付けない」は生 HTML の `id` だけの規則である（IMP-116）。
    - **スラッグが空なら、`id` 属性も `Heading.ID` も空とする**（接頭辞だけの `user-content-` を出さない。空の見出しがいくつあっても同じ id が並ばない）。
 
-同じ処理で得たプレーンテキストを `Heading.Text` にも用いる（FR-040）。
+図のファイル（IMP-127）の図の見出しも、図の名前を `Slug` に渡す。
+
+**生 HTML の見出し**（4.200.0。[BUG-139](../bugs/2026-12-27-bug-139-raw-html-heading-anchor.md)。`rawheading.go`）:
+
+```go
+// numberHeadings は、サニタイズとその後の走査が済んだ body の見出しのすべてに、文書の順でアンカーを付け、一覧を作り直す。
+func numberHeadings(body []byte, headings []Heading, m *headingMarks) ([]byte, []Heading)
+```
+
+- **生 HTML の見出しがある文書だけで行う。** `rawHTMLTransformer`（優先度 90）が、生 HTML の中に見出しのタグがあるかを調べる。無ければ、見出しの変換（優先度 100）が今までどおりその場で番号を付け、出力は変わらない。
+- あれば、見出しの変換は番号を付けず、**Markdown の見出しの `id` に仮の印（変換ごとの乱数）を入れる**。サニタイズの後の走査（IMP-116）と画像の包み（`wrapRootImages`）が済んだ HTML を、`wrapRootImages` と同じ形の骨組みにして `html.ParseFragment` に通し、文書の順に番号を付ける。**見出しの範囲を、タグの数で決めない**——`<h3>…</h2>` も閉じ、`<h2>` の閉じ忘れは次の見出しの始まりで閉じ、空行をはさんだ中身は Markdown として変換されている。
+- **Markdown の見出しのスラッグの元は、構文木から作った文字（上の 1）を使う。** HTML からは、絵文字のショートコードの名前が分からない。ただし、中に生 HTML の見出しがあるもの（`## <h2>A</h2>`）は、ブラウザが外側をそこで閉じるので、どちらも HTML から読む。
+- **書き手の `id` がスラッグと違えば、見出しの中の先頭に `<span id="…"></span>` として残し、見出しの `id` はスラッグにする**——アウトラインは見出しだけを `id` で探す（`findHeading`。IMP-223）。スラッグが空なら、書き手の `id` を見出しに残し、`Heading.ID` もその値にする。
+- **見出しの中の見出しの文字は、内側にだけ入れる。** 両方に入れると、何重にも入れ子にした入力で、文字の量が掛け算で増える（NFR-020）。
+- 一覧（`Heading.Text`）には、続く ASCII の空白と `<br>` を半角空白 1 つに詰め、前後を落とした文字を入れる。文字の無い生 HTML の見出しは一覧に入れない（FR-040）。
+- **印を出力に残さない。** 閉じていない引用符の属性（`<p title='`）は後ろの見出しを HTML ごと値として飲み込むので、最後に、残った印を取り除く。残すと、描くたびに違う HTML になり、コメントの書き込みの確かめ（IMP-139）も狂う。
+- 木にできなければ（入れ子が深すぎる文書など）、生 HTML の見出しには付けず、Markdown の見出しだけに番号を付ける。
+- `front-matter-body` の中（IMP-125）の見出しには付けない。
 
 > [!IMPORTANT]
 > **接頭辞を `Slug` の中で付けない。** `Slug` は MD-021 の 1〜5 を実装する関数であり、UT-202 はスラッグそのものを見る。接頭辞は `id` 属性へ書くときに 1 か所で付ける。**2 か所で付けると、`user-content-user-content-` が生まれる。**

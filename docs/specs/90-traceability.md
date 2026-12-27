@@ -165,7 +165,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | UI-010 | 全体レイアウト | IMP-202 | DSP-030, DSP-310 |
 | UI-011 | ウィンドウの初期サイズ | IMP-193, IMP-153, IMP-194, IMP-174 | DSP-030, DSP-380, DSP-032 |
-| UI-012 | 高 DPI 対応 | IMP-231 | DSP-381 |
+| UI-012 | 高 DPI 対応 | IMP-231, IMP-311 | DSP-381 |
 | UI-013 | ウィンドウタイトル | IMP-302, IMP-192 | DSP-302 |
 | UI-020 | ツールバーのボタン配置 | IMP-202, IMP-203, IMP-260, IMP-265, IMP-295, IMP-267, IMP-268, IMP-269, IMP-249, IMP-256, IMP-280, IMP-282 | DSP-100, DSP-032, DSP-103, DSP-141 |
 | UI-021 | ボタンの状態表現 | IMP-295, IMP-260, IMP-202, IMP-265, IMP-307, IMP-323, IMP-267, IMP-268, IMP-269, IMP-273, IMP-256, IMP-280, IMP-290, IMP-282 | DSP-101, DSP-016, DSP-320, DSP-103, DSP-301 |
@@ -308,7 +308,7 @@ flowchart LR
 | BR-051 | リリースノート | — | — |
 | BR-052 | 継続的検証 | IMP-040, IMP-244, IMP-290 | — |
 | BR-053 | 描画の回帰検証 | IMP-041 | — |
-| BR-054 | 描画スモークテスト | IMP-042, IMP-110, IMP-123, IMP-266, IMP-137, IMP-202, IMP-222, IMP-231, IMP-234, IMP-224, IMP-235, IMP-236, IMP-281 | — |
+| BR-054 | 描画スモークテスト | IMP-042, IMP-110, IMP-123, IMP-266, IMP-137, IMP-202, IMP-222, IMP-231, IMP-234, IMP-224, IMP-235, IMP-236, IMP-281, IMP-311 | — |
 | BR-055 | GitHub との見た目の突き合わせ | — | — |
 | BR-060 | バイナリサイズの監視 | — | — |
 | BR-070 | コード署名 | — | — |
@@ -511,7 +511,7 @@ flowchart LR
 | IMP-308 | OpenResultDTO | FR-016, FR-110, FR-051, FR-010 |
 | IMP-309 | EditorListDTO / EditorDTO / EditorResultDTO | FR-090, FR-091, UI-103, NFR-035, FR-036 |
 | IMP-310 | バインドメソッド一覧 | FR-010, FR-015, FR-033, FR-035, FR-061, FR-090, FR-091, FR-100, UI-090, UI-110, AR-061, AR-062, FR-063, FR-140, FR-141, FR-142, FR-143, FR-144, FR-036, FR-145, FR-146, FR-147, UI-103, FR-051, FR-012, FR-013, FR-016, FR-030, FR-032, FR-037, FR-050, FR-053, FR-101, NFR-035, UI-032, UI-114, UI-111, FR-123, FR-038, NFR-030, NFR-031, FR-039, UI-035, FR-161, FR-162, FR-054, FR-163 |
-| IMP-311 | SetScrollTop の扱い | FR-051 |
+| IMP-311 | SetScrollTop の扱い | FR-051, UI-012, BR-054 |
 | IMP-312 | FollowLink の判定順序 | FR-050, FR-053, MD-070, AR-042, FR-110, FR-025, FR-026, FR-027, MD-071, FR-151, NFR-035, FR-054 |
 | IMP-313 | ドロップの受け口 | FR-011, FR-140 |
 | IMP-314 | 大きなファイルの確認 | FR-016, FR-027, FR-050, FR-051 |
@@ -547,8 +547,8 @@ flowchart LR
 | DSP-017 | アプリケーションアイコン | UI-025 |
 | DSP-020 | 書体と字送り | MD-010, MD-011, MD-051, NFR-061 |
 | DSP-021 | 表示倍率の適用範囲 | FR-081, MD-011, FR-121, UI-056, UI-057, FR-123, FR-150, UI-052 |
-| DSP-022 | 見出しの階層 | MD-020 |
-| DSP-023 | 見出しのアンカーアイコン | MD-020 |
+| DSP-022 | 見出しの階層 | MD-020, MD-026 |
+| DSP-023 | 見出しのアンカーアイコン | MD-020, MD-026 |
 | DSP-024 | `GitHub view` の上書き | FR-072, UI-027, MD-003, FR-024, FR-060, UI-050, UI-053, UI-054, MD-001, MD-002, MD-060, MD-080, MD-072, MD-092, MD-073, FR-124, FR-125, FR-126 |
 | DSP-030 | レイアウト寸法 | UI-010, UI-011, UI-023, UI-030, UI-040, UI-050, UI-060, UI-104, UI-055, UI-085, UI-100, UI-103, UI-034, UI-056, UI-058, UI-028, UI-059 |
 | DSP-031 | 間隔の基準 | — |
@@ -723,7 +723,7 @@ flowchart LR
 > | FR-054 / FR-012 / FR-036 / FR-063 / UI-011 / UI-032 / UI-085 / NFR-035（新しいウィンドウ） | UT-803 のケース 18〜23、**UT-707**（`OpenNewWindow`）、**UT-837**（`ParseCascade`・`CascadeShift`） | E2E-103 のケース 5・E2E-104 の 10・E2E-105 の 6・7（自動）、**E2E-216**・**E2E-267**・**E2E-268**、E2E-247・E2E-315・E2E-372。`testdata/e2e/generated/edit/` の `jump.md`・`jump-from.md` | `main.go`・`internal/opener/newwindow.go`・`internal/session/cascade.go`・`desktop/newwindow.go`・`cascade_*.go`・`tree.go`・`link.go`、`frontend/js/` の `treemenu.js`・`menuparts.js` | `docs/usage.md`（操作と起動の引数）・`docs/troubleshooting.md`（Linux で位置を決められないこと）。`CLAUDE.md` の外部プログラムの規約（経路が 5 つになる） | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（Go の側は 4.188.0、画面の側は 4.191.0）。**利用者向け文書は未** |
 > | FR-125 / UI-050（重ねる横スクロールバー） | 対象外（画面） | **E2E-254**（W1 / L1）、E2E-352。`testdata/e2e/generated/edit/` の `wide-tables.md`・`wide-frontmatter.md` | `frontend/index.html`・`frontend/js/hscroll.js`（新）・`css/` | `docs/usage.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（4.195.0）。**利用者向け文書は未** |
 > | FR-126 / FR-122 / UI-053 / UI-104（表の拡大画面） | 対象外（画面） | **E2E-357**・**E2E-358**（W1 / L1）。`testdata/e2e/generated/edit/wide-tables.md`（結合した表・生 HTML の表・狭い表・リストの中の表）・`testdata/e2e/generated/large-table.md`（12 列 × 3,000 行） | `frontend/js/` の `tablebutton.js`・`tableexpand.js`（新）・`expand.js`・`expandbar.js`・`pngwire.js`・`shortcuts.js`・`contextmenu.js`・`menuplace.js`・`viewer.js`・`docswitch.js`、`css/` | `docs/usage.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（4.195.0）。**利用者向け文書は未** |
-> | BR-052 / BR-054 / BR-055（検査の追加） | UT-815〜UT-817・UT-825・UT-830・UT-831・UT-835・UT-836・UT-838・UT-839 | E2E-109 の 11・12・14・21〜24 | `scripts/jscheck`・`scripts/smoke`・`scripts/ghcompare` | `CLAUDE.md` のコマンド | 道具とテストは済（4.187.0）。**`CLAUDE.md` は未** |
+> | BR-052 / BR-054 / BR-055（検査の追加） | UT-815〜UT-817・UT-825・UT-830・UT-831・UT-835・UT-836・UT-838〜UT-840 | E2E-109 の 11・12・14・21〜25 | `scripts/jscheck`・`scripts/smoke`・`scripts/ghcompare` | `CLAUDE.md` のコマンド | 道具とテストは済（4.187.0）。**`CLAUDE.md` は未** |
 >
 > **不具合 21 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0。BUG-134 は、速さと位置の直しの終わりの単体テストで、BUG-135 はその直しの途中で見つけた。4.193.0・4.194.0）:
 >
@@ -750,6 +750,12 @@ flowchart LR
 > | [BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)（閉じていない注釈のある文書で、コメントを消すと、後ろの行番号が 1 つ消える。`v1.2.0-rc.7` から。4.189.0 で足した） | UT-128 のケース 22・23 | 対象外（単体テストだけ） | `internal/document/comment.go` | **済**（4.189.0） |
 > | [BUG-134](../bugs/2026-12-27-bug-134-watcher-double-close.md)（監視中のフォルダでファイルが書かれている間に別のフォルダの文書へ移ると、ごくまれに突然終わる。Windows。`v1.0.0` から。4.193.0 で足した） | UT-405 のケース 6〜8、UT-406 のケース 4 | 対象外（手で起こせない。単体テストだけ） | `internal/watcher`（`fsw.go`（新）・`watcher.go`） | **済**（4.193.0） |
 > | [BUG-135](../bugs/2026-12-27-bug-135-watch-lost-on-recreated-dir.md)（表示中の文書のフォルダが消えて作り直されると、`F5` を押しても自動更新が戻らない。`v1.0.0` から。4.194.0 で足した） | UT-405 のケース 9〜12 | E2E-226 の手順 6〜8・確認内容 8・9 | `internal/watcher`（`fsw.go`・`watcher.go`）、`desktop/open.go`・`watch.go` | **済**（4.194.0） |
+> | [BUG-136](../bugs/2026-12-27-bug-136-open-blocked-display-scale.md)（表示スケールが 125 % などのとき、見出しへ移った後に、文書を開く操作が効かない。`v1.0.0` から。4.197.0 で足した） | UT-834 のケース 19〜29（描画スモークの scale 部） | E2E-234 の手順 13・確認内容 23 | `frontend/js/readpos.js`・`navigate.js` | **済**（4.197.0） |
+> | [BUG-137](../bugs/2026-12-27-bug-137-search-case-folding.md)（`İ` や `Σ` を含む本文で、検索のハイライトがずれるか、検索が止まる。`v1.0.0` から。4.198.0 で足した） | UT-840（描画スモークの assets 部） | E2E-271 の手順 17・確認内容 22（大文字小文字だけ） | `frontend/js/searchmark.js`・`search.js` | **済**（4.198.0） |
+> | [BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)（見出しのアンカーが GitHub と違い、GitHub 用のリンクで移れないことがある。`v1.0.0` から。4.199.0 で足した） | UT-202 のケース 12・18〜27、UT-203 のケース 10、UT-831 の `classify` のケース 1 と `diff` のケース 9、UT-214 のゴールデン | E2E-263 の手順 6・確認内容 6。`testdata/showcase.md` の「見出し」「脚注」 | `internal/renderer/anchor.go`・`barelinkscan.go`、`scripts/ghcompare/collect.js`、`docs/markdown.md`・`docs/showcase.md` | コードも済（4.199.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-139](../bugs/2026-12-27-bug-139-raw-html-heading-anchor.md)（生 HTML で書いた見出しに、アンカーが付かず、アウトラインにも出ない。`v1.0.0` から。4.200.0 で足した） | UT-203 のケース 11〜23、UT-214 のゴールデン | E2E-251 の手順 5・確認内容 6、E2E-263 の手順 7・確認内容 7。`testdata/showcase.md` の「見出し」 | `internal/renderer/rawheading.go`・`anchor.go`・`renderer.go`・`sanitize.go`、`docs/markdown.md`・`docs/usage.md` | コードも済（4.200.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-140](../bugs/2026-12-27-bug-140-outline-emoji-math.md)（見出しに書いた絵文字と数式が、アウトラインに出ない。`v1.0.0` から。4.201.0 で足した） | UT-203 のケース 10・24〜26 | E2E-251 の確認内容 7。`testdata/showcase.md` の「見出し」 | `internal/renderer/anchor.go`、`docs/usage.md` | コードも済（4.201.0） |
+> | [BUG-141](../bugs/2026-12-27-bug-141-summary-heading.md)（折りたたみの題に書いた見出しが、三角の下の行に落ちる。`v1.0.0` から。4.202.0 で足した） | 無し（CSS だけ）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 3・確認内容 65〜67。`testdata/showcase.md` の「折りたたみ」 | `frontend/css/markdown.css`、`docs/markdown.md` | コードも済（4.202.0）。**push した後の `scripts/ghcompare` は未** |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
