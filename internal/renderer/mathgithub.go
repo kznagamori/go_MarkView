@@ -27,9 +27,9 @@ import (
 const attrDataMathGitHub = "data-math-github"
 
 // newUnguardedParser は、数式を守らない構文解析器を作る。**文字がどう切れるかに関わる拡張だけを、本文と同じに登録する**
-// （表のセル・取り消し線・タスク・脚注）。裸の URL と絵文字のショートコードは、公開ファイルに例が無く、確かめていないので入れない。
+// （表のセル・取り消し線・タスク・脚注）。もとの構文解析器は本文と同じ（newParser。宣言の読み方がそろう）。裸の URL と絵文字のショートコードは、公開ファイルに例が無く、確かめていないので入れない。
 func newUnguardedParser() parser.Parser {
-	return goldmark.New(goldmark.WithExtensions(
+	return goldmark.New(goldmark.WithParser(newParser()), goldmark.WithExtensions(
 		extension.Table, extension.Strikethrough, extension.TaskList, extension.Footnote,
 	)).Parser()
 }

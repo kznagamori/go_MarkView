@@ -46,14 +46,23 @@ func linkMarksOf(pc parser.Context) linkMarks {
 	return m
 }
 
-// newParser は goldmark の既定の構文解析器（goldmark.DefaultParser と同じ構成）を、リンクの構文解析器
-// だけ linkRecorder で包んで作る。Render・Locate・Visible は同じ構成を使う。
+// newParser は goldmark の既定の構文解析器（goldmark.DefaultParser と同じ構成）を、リンクの構文解析器を
+// linkRecorder で、生 HTML の構文解析器を declarationParser（BUG-157）で包んで作る。Render・Locate・Visible と、
+// TOML の本文（IMP-125）と、数式を守らずに読む構文解析器（IMP-146）は、どれもこれを使う。
 func newParser() parser.Parser {
 	inlines := parser.DefaultInlineParsers()
 	linkType := reflect.TypeOf(parser.NewLinkParser())
+	rawType := reflect.TypeOf(parser.NewRawHTMLParser())
 	for i, v := range inlines {
-		if ip, ok := v.Value.(parser.InlineParser); ok && reflect.TypeOf(v.Value) == linkType {
+		ip, ok := v.Value.(parser.InlineParser)
+		if !ok {
+			continue
+		}
+		switch reflect.TypeOf(v.Value) {
+		case linkType:
 			inlines[i] = util.Prioritized(linkRecorder{InlineParser: ip}, v.Priority)
+		case rawType:
+			inlines[i] = util.Prioritized(declarationParser{InlineParser: ip}, v.Priority)
 		}
 	}
 

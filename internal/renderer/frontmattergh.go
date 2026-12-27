@@ -54,6 +54,7 @@ func yamlHasAlias(body []byte) bool {
 // 本文と一緒に通るサニタイズ（IMP-116）である。
 func newBodyMarkdown() goldmark.Markdown {
 	return goldmark.New(
+		goldmark.WithParser(newParser()), // 拡張より前に置く（置き換わるため。IMP-111）
 		goldmark.WithExtensions(
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 			extension.Strikethrough,
