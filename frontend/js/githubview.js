@@ -91,7 +91,7 @@ export function toggleGitHubView() {
     if (markdown) {
       applyFrontMatter(root);
       applyGitHubLinks(root);
-      undrawn = applyGitHubMath(root); // 切ったときの、まだ描いていない数式（BUG-143）
+      undrawn = applyGitHubMath(root); // まだ描いていない数式（BUG-143）と、描き直す数式（BUG-145）
       suspendSort(state.gitHubView);
       // コードの表示の図は、いったん図に戻してから合わせ、終えたら当て直す（FR-124, IMP-257。4.186.0）
       suspendCodeViews(root);

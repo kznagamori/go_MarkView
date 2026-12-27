@@ -173,7 +173,7 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 			}
 		case *mathInline:
 			if images == 0 {
-				write(string(v.tex(source)))
+				write(strings.ReplaceAll(string(v.tex(source)), "\n", " ")) // 下線の見出しでは、行をまたぐことがある（BUG-145）
 			}
 		case *extast.FootnoteLink:
 			if images == 0 {

@@ -13,7 +13,7 @@ import { lineOf, ownFrontMatter } from "./refs.js";
 import { $, findInDocument, fragmentOf, openAncestorDetails } from "./util.js";
 
 // 中へ入らない器。行の並びや中身が入れ替わる（並べ替え・編集欄・図）か、中身がブロックの並びではない。
-const CLOSED = "table, pre, .code-block, .math-block, .media-image";
+const CLOSED = "table, pre, .code-block, .math-block, .math-inline[data-display], .media-image";
 
 // 表示倍率にも本文の書体にも追随しない、後から高さの決まるもの（描いた図と画像。DSP-021）。
 const FIXED = ".mermaid-rendered, .plantuml-rendered, .wavedrom-rendered, img";

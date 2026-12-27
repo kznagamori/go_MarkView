@@ -1172,7 +1172,10 @@
   color: var(--fg-default);
 }
 
-.math-block {
+/* data-display は、段落の途中の、独立した行に描く数式（IMP-113。BUG-145） */
+.math-block,
+.math-inline[data-display] {
+  display: block;
   margin: var(--md-16) 0;
   text-align: center;
   /* 横に溢れる場合はその要素の中で横スクロールさせる（DSP-271） */

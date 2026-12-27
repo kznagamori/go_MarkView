@@ -298,7 +298,7 @@ export function drawMath(root) {
       // インラインスタイルで入り、CSS から上書きできない。** トークンを
       // 参照する式を渡し、テーマに追従させる（DSP-271）。
       window.katex.render(source, element, {
-        displayMode: element.classList.contains("math-block"),
+        displayMode: isDisplayMath(element),
         throwOnError: false,
         errorColor: "var(--danger-fg)",
         trust: false, // NFR-030
@@ -309,6 +309,13 @@ export function drawMath(root) {
     // DOM から外れるため、検索の状態を合わせる（IMP-241, BUG-017）。
     for (const element of targets) syncHits(element);
   });
+}
+
+// isDisplayMath は、数式を独立した行に大きく描くか。段落の途中のものは Go の付けた印（data-display。IMP-113）で決め、default は既定の表示の
+// 間だけにする（GitHub は文の中に描く。MD-003）。
+function isDisplayMath(element) {
+  const { display } = element.dataset;
+  return element.classList.contains("math-block") || display === "block" || (display === "default" && !state.gitHubView);
 }
 
 async function drawOne(pre, gen) {

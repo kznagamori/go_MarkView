@@ -1,0 +1,196 @@
+package renderer
+
+// このファイルは、文の途中の $$…$$ と、行をまたいで書いた $…$ を読む（IMP-113, MD-060。4.206.0。BUG-145）。
+
+import (
+	"bytes"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+)
+
+// mathDisplay は、インラインの数式を独立した行に描くか。値は data-display に書く文字（空なら書かない）。
+type mathDisplay string
+
+const (
+	mathInText     mathDisplay = ""        // 文の中に描く
+	mathOwnLine    mathDisplay = "default" // 既定の表示でだけ、独立した行に描く（GitHub は文の中に描くか、文字のまま出す）
+	mathOwnLineAll mathDisplay = "block"   // GitHub も独立した行に描く
+)
+
+// attrDataDisplay は、独立した行に描くインラインの数式の印（IMP-113）。見た目にしか効かず、生 HTML で書かれても害が無いので、
+// data-fence と同じく鍵を付けない。
+const attrDataDisplay = "data-display"
+
+// parseMathDouble は、開きの $$ の位置から $$…$$ を読む。その形でなければ、$$ の 2 文字を文字にする——ここで送り出しておかないと、
+// 内側が単独の $ として拾われ、$<span>…</span>$ のような出力になる。
+//
+// 段落の全体が 1 組の $$…$$ のものは、後で mathTransformer が段落ごとブロック数式に差し替える。
+func parseMathDouble(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	at, pos := block.Position()
+	if m := readMathDouble(parent, block); m != nil {
+		pc.Set(needsKaTeXKey, true)
+		return m
+	}
+	block.SetPosition(at, pos)
+	block.Advance(2)
+	return ast.NewTextSegment(pos.WithStop(pos.Start + 2))
+}
+
+// readMathDouble は $$…$$ を読む（MD-060 の表）。
+//
+//   - **見るのは次の $$ だけ**（$…$ と同じ。mathInlineParser を見よ）
+//   - 自分の行だけに書いたもの（開きの前と閉じの後ろに、その行の空白しか無いもの）は、独立した行に描く。閉じの後ろに句読点だけが
+//     あるもの（$$ だけの行で囲んだ後ろの `$$.`）は、句読点が次の行に落ちないように文の中に描く
+//   - 文の途中のものは、開きの直後が空白なら数式にしない。シェルの `$$` や、`$$` という記号そのものの話を数式にしないためである。
+//     閉じの直前の空白は許す（$…$ と違う。GitHub と同じ）。$$ で始まって $$ で終わる段落の中では、開きの直後も問わない
+//   - 閉じの直後が ASCII の英数字・_・$ なら数式にしない
+//   - 中にバッククォートがあれば数式にしない。コードの中の $$ を閉じと取り違えるため
+func readMathDouble(parent ast.Node, block text.Reader) *mathInline {
+	line, open := block.PeekLine()
+	if len(line) < 3 || line[2] == '$' {
+		return nil
+	}
+	all, own := false, false
+	switch parent.(type) {
+	case *ast.Paragraph, *ast.TextBlock: // 見出しと表のセルは、独立した行に描く場所ではない
+		all, own = isAllDouble(parent, block.Source()), startsOwnLine(parent, block)
+	}
+	block.Advance(2)
+
+	m := &mathInline{mark: 2}
+	for {
+		line, seg := block.PeekLine()
+		if line == nil {
+			return nil
+		}
+		stop := closeDouble(line)
+		if !m.addLine(line, seg, stop) {
+			return nil
+		}
+		if stop < 0 {
+			block.AdvanceLine()
+			continue
+		}
+
+		m.segment = text.NewSegment(open.Start+2, seg.Start+stop)
+		rest := line[stop+2:]
+		if startsWord(rest) || bytes.HasPrefix(rest, []byte("$")) || len(m.tex(block.Source())) == 0 {
+			return nil
+		}
+		tail := bytes.Trim(rest, " \t\r\n")
+		if own && len(tail) == 0 {
+			m.display = mathOwnLine
+		} else if !all && !(own && len(bytes.Trim(tail, ".,;:!?。、，．；：！？")) == 0) && util.IsSpace(block.Source()[m.segment.Start]) {
+			return nil
+		}
+		block.Advance(stop + 2)
+		return m
+	}
+}
+
+// isAllDouble は、段落が $$ で始まって $$ で終わるかを返す（段落の両端の空白は、goldmark が落としている）。
+func isAllDouble(n ast.Node, source []byte) bool {
+	lines := n.Lines()
+	if lines.Len() == 0 {
+		return false
+	}
+	first, last := lines.At(0), lines.At(lines.Len()-1)
+	return bytes.HasPrefix(first.Value(source), []byte("$$")) && bytes.HasSuffix(last.Value(source), []byte("$$"))
+}
+
+// addLine は、数式の中身に 1 行分（stop が 0 以上なら、その手前まで）を足す。バッククォートがあれば足さずに false を返す。
+func (n *mathInline) addLine(line []byte, seg text.Segment, stop int) bool {
+	if stop < 0 {
+		stop = len(line)
+	}
+	n.parts = append(n.parts, seg.WithStop(seg.Start+stop))
+	return bytes.IndexByte(line[:stop], '`') < 0
+}
+
+// closeDouble は、b の中の、エスケープしていない最初の $$ の位置を返す（無ければ -1）。
+func closeDouble(b []byte) int {
+	for i := 0; i+1 < len(b); i++ {
+		switch {
+		case b[i] == '\\':
+			i++
+		case b[i] == '$' && b[i+1] == '$':
+			return i
+		}
+	}
+	return -1
+}
+
+// startsOwnLine は、block の位置が段落の行の頭かを返す（字下げは、goldmark が段落の行から落としている）。
+func startsOwnLine(parent ast.Node, block text.Reader) bool {
+	at, pos := block.Position()
+	return pos.Start == parent.Lines().At(at).Start
+}
+
+// readMathLines は、同じ行に閉じの $ が無い $…$ を、次の行から先で閉じるところまで読む（IMP-113）。
+//
+// 見るのは、同じ段落の中の次の $ だけ。1 行のものの条件（closesMath）に加えて、離れた行の $ どうしを組にしないために、開きの直前が
+// ASCII の記号か英数字（`(` を除く）のもの（`sed 's/.$//'`）と、間にバッククォートがあるもの、閉じの後ろに $ が続くものを除く。
+func readMathLines(block text.Reader) *mathInline {
+	if c := block.PrecendingCharacter(); c < 0x80 && !util.IsSpace(byte(c)) && c != '(' {
+		return nil
+	}
+	_, open := block.PeekLine()
+	block.Advance(1)
+
+	m := &mathInline{mark: 1}
+	for {
+		line, seg := block.PeekLine()
+		if line == nil {
+			return nil
+		}
+		stop := bytes.IndexByte(line, '$')
+		if !m.addLine(line, seg, stop) {
+			return nil
+		}
+		if stop < 0 {
+			block.AdvanceLine()
+			continue
+		}
+		if !closesMath(line, stop) || bytes.HasPrefix(line[stop+1:], []byte("$")) {
+			return nil
+		}
+		m.segment = text.NewSegment(open.Start+1, seg.Start+stop)
+		block.Advance(stop + 1)
+		return m
+	}
+}
+
+// markDisplayAll は、$$ で始まって $$ で終わる段落の中の $$…$$ を、どれも独立した行に描くものにする（MD-060。$$a$$ と $$b$$ を続けて
+// 書いた段落。GitHub と同じ）。途中にコードやリンクなどがあれば、GitHub も独立した行にしないので、何もしない。
+//
+// GitHub が独立した行に描くのは、文書の一番外側か、引用の中の段落だけである。リストの中のものは、既定の表示でだけ独立した行にする。
+func markDisplayAll(n ast.Node, source []byte) {
+	if !isAllDouble(n, source) {
+		return
+	}
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		switch c.(type) {
+		case *ast.Text, *mathInline:
+		default:
+			return
+		}
+	}
+	display := mathOwnLineAll
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		switch p.(type) {
+		case *ast.Document, *ast.Blockquote:
+		default:
+			display = mathOwnLine
+		}
+	}
+	lines := n.Lines()
+	paragraph := text.NewSegment(lines.At(0).Start, lines.At(lines.Len()-1).Stop)
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		if m, ok := c.(*mathInline); ok && m.mark == 2 {
+			m.display, m.paragraph = display, paragraph
+		}
+	}
+}

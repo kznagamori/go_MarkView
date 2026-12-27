@@ -188,10 +188,11 @@ func (b *textBuilder) visit(n ast.Node) ext {
 		return e
 
 	case *mathInline:
-		// 区間は前後の $ 1 つずつを含む（インラインの数式の区切りは常に $ 1 つ。math.go）。並んだ $ を
-		// 数えると、続けて書いた数式（`$x$$y$`）の区間が重なる（4.86.0）。
+		// 区間は前後の区切りを含む。並んだ $ を数えると、続けて書いた数式（`$x$$y$`）の区間が重なる（4.86.0）ので、
+		// 区切りの長さは数式のノードが持つもの（$ は 1 つ、$$ は 2 つ。4.206.0）を使う。
 		start := len(b.tb.Visible)
-		s := Span{Start: v.segment.Start - 1, Stop: v.segment.Stop + 1}
+		var s Span
+		s.Start, s.Stop = v.outer()
 		b.add(objectChar, s)
 		b.atom(start)
 		return found(s)

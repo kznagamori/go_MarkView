@@ -23,24 +23,38 @@ var (
 	kindMathBlock  = ast.NewNodeKind("MathBlock")
 )
 
-// mathInline は $...$ と $`...`$ のインライン数式（IMP-113）。
+// mathInline は $...$ と $`...`$、文の途中の $$...$$ の数式（IMP-113）。
 type mathInline struct {
 	ast.BaseInline
 
-	segment text.Segment   // 前後の $ にはさまれた範囲。$...$ では TeX ソースそのもの
-	code    []text.Segment // $`...`$ の、バッククォートの中身（行ごと。4.205.0。BUG-144）。$...$ なら nil
+	mark    int            // 前後の区切りの $ の数（1 か 2）
+	segment text.Segment   // 区切りにはさまれた範囲。途中に引用の記号などが入ることがあるので、中身には使わない
+	parts   []text.Segment // 中身（行ごと）。$`...`$ では、バッククォートの中（4.205.0。BUG-144）
+	code    bool           // $`...`$ か
+
+	display   mathDisplay  // 独立した行に描くか（4.206.0。BUG-145）
+	paragraph text.Segment // mathOwnLineAll のとき、段落の範囲（GitHub が中の記号で切るかを見る。IMP-146）
 }
 
-// tex は、KaTeX へ渡す TeX ソースを返す。$`...`$ は中身だけで、途中の改行は空白にする（GitHub と同じ）。
+// outer は、前後の区切りも含めた範囲を返す。
+func (n *mathInline) outer() (start, stop int) {
+	return n.segment.Start - n.mark, n.segment.Stop + n.mark
+}
+
+// tex は、KaTeX へ渡す TeX ソースを返す。$`...`$ の途中の改行は空白にする（GitHub と同じ）。ほかの改行は残す——TeX の % の注釈は、
+// 行の終わりまでだから。$$...$$ は、ブロック数式と同じく両端の空白を落とす。
 func (n *mathInline) tex(source []byte) []byte {
-	if n.code == nil {
-		return n.segment.Value(source)
-	}
 	var b []byte
-	for _, s := range n.code {
+	for _, s := range n.parts {
 		b = append(b, s.Value(source)...)
 	}
-	return bytes.ReplaceAll(b, []byte("\n"), []byte(" "))
+	if n.code {
+		b = bytes.ReplaceAll(b, []byte("\n"), []byte(" "))
+	}
+	if n.mark == 2 {
+		b = bytes.TrimSpace(b)
+	}
+	return b
 }
 
 func (n *mathInline) Kind() ast.NodeKind { return kindMathInline }
@@ -102,12 +116,8 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 		return nil
 	}
 
-	// $$ は段落の途中では数式にしない。ブロック数式は mathTransformer が
-	// 段落ごと差し替える。ここで 2 文字を本文として送り出しておかないと、
-	// 内側が単独の $ として拾われ、$<span>…</span>$ のような出力になる。
 	if line[1] == '$' {
-		block.Advance(2)
-		return ast.NewTextSegment(seg.WithStop(seg.Start + 2))
+		return parseMathDouble(parent, block, pc)
 	}
 
 	// 開始の $ の直後が空白なら数式ではない（MD-060）。
@@ -125,12 +135,20 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 	// 探すと、`$5 and $x$` が「5 and $x」という数式になる。閉じられない $ の並んだ長い行で、時間が長さの
 	// 2 乗に伸びることも防ぐ（IMP-113。BUG-142）。
 	i := bytes.IndexByte(line[1:], '$') + 1
-	if i == 0 || !closesMath(line, i) {
+	if i == 0 {
+		if m := readMathLines(block); m != nil { // 行をまたいで書いたもの（BUG-145）
+			pc.Set(needsKaTeXKey, true)
+			return m
+		}
+		return nil
+	}
+	if !closesMath(line, i) {
 		return nil
 	}
 	block.Advance(i + 1)
 	pc.Set(needsKaTeXKey, true)
-	return &mathInline{segment: text.NewSegment(seg.Start+1, seg.Start+i)}
+	inner := text.NewSegment(seg.Start+1, seg.Start+i)
+	return &mathInline{mark: 1, segment: inner, parts: []text.Segment{inner}}
 }
 
 // parseMathCode は、開始の $ の位置から $`...`$ を読む（IMP-113。BUG-144）。その形でなければ、位置を戻して nil を返す。
@@ -148,9 +166,9 @@ func parseMathCode(parent ast.Node, block text.Reader, pc parser.Context) ast.No
 				block.Advance(1)
 				return ast.NewTextSegment(pos.WithStop(pos.Start + 1))
 			}
-			m := &mathInline{segment: text.NewSegment(pos.Start+1, end.Start)}
+			m := &mathInline{mark: 1, segment: text.NewSegment(pos.Start+1, end.Start), code: true}
 			for c := span.FirstChild(); c != nil; c = c.NextSibling() {
-				m.code = append(m.code, c.(*ast.Text).Segment)
+				m.parts = append(m.parts, c.(*ast.Text).Segment)
 			}
 			block.Advance(1)
 			pc.Set(needsKaTeXKey, true)
@@ -161,7 +179,7 @@ func parseMathCode(parent ast.Node, block text.Reader, pc parser.Context) ast.No
 	return nil
 }
 
-// closesMath は、行の i 番目の $ がインラインの数式を閉じるかを返す（MD-060, IMP-113）。
+// closesMath は、行の i 番目の $ がインラインの数式を閉じるかを返す（MD-060, IMP-113）。行の頭の $ は、直前が改行なので閉じない。
 //
 //   - 直前が空白なら閉じない。`$100 と $200` を通貨表記のまま残す
 //   - エスケープした $（`\$`）では閉じない。書き手が文字と決めた $ である
@@ -170,25 +188,32 @@ func parseMathCode(parent ast.Node, block text.Reader, pc parser.Context) ast.No
 //
 // どれも GitHub の公開ファイルで確かめた（BUG-142）。
 func closesMath(line []byte, i int) bool {
-	if util.IsSpace(line[i-1]) {
+	if i == 0 || util.IsSpace(line[i-1]) {
 		return false
 	}
 	escaped := false
-	for j := i - 1; line[j] == '\\'; j-- { // 先頭は必ず $ なので、行の外へは出ない
+	for j := i - 1; j >= 0 && line[j] == '\\'; j-- {
 		escaped = !escaped
 	}
-	next := line[i+1:]
-	return !escaped && (len(next) == 0 || !util.IsAlphaNumeric(next[0]) && next[0] != '_' && !bytes.HasPrefix(next, []byte(`\_`)))
+	return !escaped && !startsWord(line[i+1:])
+}
+
+// startsWord は、数式の閉じのすぐ後ろ b が、ASCII の英数字か _（`\_` も）で始まるかを返す。
+func startsWord(b []byte) bool {
+	return len(b) > 0 && (util.IsAlphaNumeric(b[0]) || b[0] == '_') || bytes.HasPrefix(b, []byte(`\_`))
 }
 
 // mathTransformer はブロック数式を専用ノードへ差し替える（IMP-113, MD-060）。
 //
 // 対象は 2 つ。
 //
-//   - 段落全体が $$…$$ であるもの。インライン解析の結果は捨て、段落の生テキスト
+//   - 段落全体が 1 組の $$…$$ であるもの。インライン解析の結果は捨て、段落の生テキスト
 //     （Lines）から TeX を取り出す。ブロック要素を段落の内側に置けないため、
 //     インラインパーサではなくここで段落ごと差し替える。
 //   - 言語指定が math のフェンス付きコードブロック。
+//
+// 段落が $$…$$ で始まって終わり、2 組以上あるものは、段落のまま、中の数式をどれも独立した行に描くものにする
+// （markDisplayAll。4.206.0。BUG-145）。
 type mathTransformer struct{}
 
 func (mathTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
@@ -201,7 +226,7 @@ func (mathTransformer) Transform(doc *ast.Document, reader text.Reader, pc parse
 			return ast.WalkContinue, nil
 		}
 		switch n.(type) {
-		case *ast.Paragraph, *ast.FencedCodeBlock:
+		case *ast.Paragraph, *ast.TextBlock, *ast.FencedCodeBlock:
 			targets = append(targets, n)
 		}
 		return ast.WalkContinue, nil
@@ -233,10 +258,17 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		}
 		return &mathBlock{value: bytes.TrimRight(v.Lines().Value(source), "\n"), start: start, fence: true}
 
+	case *ast.TextBlock: // 項目の間を空けないリストの、項目の文字
+		markDisplayAll(v, source)
+
 	case *ast.Paragraph:
 		raw := bytes.TrimSpace(v.Lines().Value(source))
 		// 開きと閉じで 4 文字。$$ だけの段落や $$$$ は数式にしない。
 		if len(raw) < 5 || !bytes.HasPrefix(raw, []byte("$$")) || !bytes.HasSuffix(raw, []byte("$$")) {
+			return nil
+		}
+		if closeDouble(raw[2:]) != len(raw)-4 { // 次の $$ が段落の終わりでなければ、1 組ではない
+			markDisplayAll(v, source)
 			return nil
 		}
 		inner := bytes.TrimSpace(raw[2 : len(raw)-2])
@@ -273,14 +305,18 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 		return ast.WalkContinue, nil
 	}
 
+	m := n.(*mathInline)
 	_, _ = w.WriteString(`<span class="math-inline"`)
+	if m.display != mathInText {
+		_, _ = w.WriteString(` ` + attrDataDisplay + `="` + string(m.display) + `"`)
+	}
 	if v, ok := n.AttributeString(attrDataMathGitHub); ok { // GitHub が文字のまま出すもの（mathgithub.go）
 		_, _ = w.WriteString(` ` + attrDataMathGitHub + `="`)
 		_, _ = w.Write(util.EscapeHTML(v.([]byte)))
 		_ = w.WriteByte('"')
 	}
 	_ = w.WriteByte('>')
-	_, _ = w.Write(util.EscapeHTML(n.(*mathInline).tex(source)))
+	_, _ = w.Write(util.EscapeHTML(m.tex(source)))
 	_, _ = w.WriteString("</span>")
 
 	return ast.WalkContinue, nil

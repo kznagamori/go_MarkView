@@ -151,6 +151,8 @@ func Policy() *bluemonday.Policy {
 
 	// ```math のブロック数式の印（IMP-113。4.146.0）。GitHub view が下の余白を合わせるだけで、値は 1 だけを通す。
 	p.AllowAttrs("data-fence").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
+	// 段落の中で独立した行に描く $$…$$ の印（IMP-113。4.206.0。BUG-145）。これも見た目にしか効かない。
+	p.AllowAttrs(attrDataDisplay).Matching(regexp.MustCompile(`^(?:block|default)$`)).OnElements("span")
 
 	// Front Matter の器（IMP-125。4.116.0）。種類は yaml / toml、読めないときの行は数か空文字。
 	// **hidden は許可しない**——表と原文を隠すのはフロントエンドであり（IMP-268）、許すと書き手が生 HTML で

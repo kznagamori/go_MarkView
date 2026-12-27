@@ -113,6 +113,25 @@
   margin-bottom: 0;
 }
 
+/* 文の中に描く数式（自分の行だけに書いた $$…$$ を含む。IMP-113。BUG-145）。本文より広ければ、式の中で横に動く（GitHub の
+   math-renderer.js-inline-math の値） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  overflow: auto hidden;
+  vertical-align: bottom;
+}
+
+/* 独立した行に描くものは上下の余白を取らない。GitHub が文字のまま出すものは、周りの文字と同じに折り返す */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] {
+  display: block;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-as-text] {
+  display: inline;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown .katex-display {
   margin: 0;
 }
@@ -121,7 +140,7 @@
   display: block;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown .math-block math {
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-block, .math-inline[data-display="block"]) math {
   padding-top: var(--md-6);
   padding-bottom: var(--md-6);
 }

@@ -12,8 +12,8 @@ import { $, isUnknownButton } from "./util.js";
 
 // 本文の中で、横に動かせる器（FR-125 の「横に動かせるものすべて」）。表は display: block で、それ自体が動く（DSP-122）。pre は、コード・図の
 // 原文・Front Matter の原文・生 HTML のもの。原寸表示にしていない図の器（is-actual の無い .media-frame）は動かないので選ばない。
-const CANDIDATES = "table, pre, .math-block, .media-frame";
-const SCROLLERS = "table, pre, .math-block, .media-frame.is-actual";
+const CANDIDATES = "table, pre, .math-block, .math-inline[data-display], .media-frame";
+const SCROLLERS = "table, pre, .math-block, .math-inline[data-display], .media-frame.is-actual";
 
 const HEIGHT = 14; // バーの高さ（DSP-135）
 const MIN_THUMB = 32; // つまみの最小の幅（DSP-135）
