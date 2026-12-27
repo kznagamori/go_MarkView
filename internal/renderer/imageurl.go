@@ -27,9 +27,10 @@ var baseDirKey = parser.NewContextKey()
 // imageMarkKey は、画像の記法から書き換えた URL の末尾に付けた印を parser.Context へ置く鍵（BUG-033）。
 var imageMarkKey = parser.NewContextKey()
 
-// imageMarkPrefix は印の頭。印は "#" + この頭 + 変換ごとの乱数であり、URL のフラグメントになる
-// （localurl.Encode は # をエスケープするため、Go が作る画像の URL にほかのフラグメントは無い）。
-const imageMarkPrefix = "#mv-img-"
+// imageMarkPrefix は印の頭。印は、この頭 + 変換ごとの乱数。**URL でも HTML でもエスケープされない文字（英数字と `-`）だけで
+// 作る**——閉じ忘れた引用符で img の src の中に飲み込まれると、値がまとめて URL としてエスケープされ、`#` を含む印は
+// 形が変わって取り除けなかった（UT-210 のケース 34。BUG-155）。
+const imageMarkPrefix = "mv-img-"
 
 // remoteSchemes は書き換えずにそのまま渡す URL の接頭辞（IMP-118, MD-071）。
 var remoteSchemes = []string{"http://", "https://", "data:"}
@@ -52,7 +53,7 @@ func (imageTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 	// サニタイズの後の走査を行うなら（walksAround）、そこで生 HTML の img の src も書き換える（BUG-033）。その走査では、
 	// ここで書き換えた URL と書き手が生 HTML に書いた src を**形で見分けられない**（書き手も /__local/… を
 	// 書ける。UT-210 のケース 15・16）。**ここで書き換えたローカルの URL の末尾に変換ごとの乱数の印を付け、
-	// 走査で外す**——印の無い src だけを、書き手のものとして書き換える。書き手は印を知りようがない
+	// 走査の最後に外す**——印の無い src だけを、書き手のものとして書き換える。書き手は印を知りようがない
 	// （生 HTML と GFM の区別は乱数の鍵でだけ行う。IMP-120 と同じ考え方。NFR-030）。
 	needsMark := walksAround(pc)
 	mark := ""
@@ -87,36 +88,24 @@ type rawImages struct {
 	mark    string // 画像の記法から書き換えた URL の末尾の印（imageTransformer）。空なら印の付いた画像は無い
 }
 
-// 生 HTML の img の src の扱いの結果。
-const (
-	imgUnchanged = iota // 書き換えない（http / https / data: と、src の無い img）
-	imgMarked           // 画像の記法から書き換えた URL。印を外すだけ
-	imgRewritten        // 書き手が生 HTML に書いた src を、画像の記法と同じ規則で書き換えた
-)
-
-// rewrite は img のトークンの src を扱い、結果を返す。**どの画像も 1 回だけ書き換える**——印の付いた src
-// （画像の記法から書き換えたもの）は印を外すだけにし、もう一度書き換えない（UT-210 のケース 16）。
-// 印の無い src は、書き手が書いた /__local/… も含めて rewriteImageURL に通す（ケース 15）。
+// rewrite は、書き手が生 HTML に書いた img の src を、画像の記法と同じ規則で書き換え、書き換えたかを返す。**どの画像も
+// 1 回だけ書き換える**——印の付いた src（画像の記法から書き換えたもの）には触らない（UT-210 のケース 16。印は走査の最後に
+// 取り除く）。印の無い src は、書き手が書いた /__local/… も含めて rewriteImageURL に通す（ケース 15）。
 //
 // サニタイズが src ごと落とした img（ドライブ文字で始まる絶対パス・空白を含むパス）は、ここでは
 // 書き換えられない（MD-072 の制限。ケース 17）。
-func (ri rawImages) rewrite(tok *html.Token) int {
-	result := imgUnchanged
+func (ri rawImages) rewrite(tok *html.Token) bool {
+	changed := false
 	for i, a := range tok.Attr {
-		if a.Key != "src" {
-			continue
-		}
-		if ri.mark != "" && strings.HasSuffix(a.Val, ri.mark) {
-			tok.Attr[i].Val = strings.TrimSuffix(a.Val, ri.mark)
-			result = max(result, imgMarked)
+		if a.Key != "src" || (ri.mark != "" && strings.HasSuffix(a.Val, ri.mark)) {
 			continue
 		}
 		if v := rewriteImageURL(a.Val, ri.baseDir); v != a.Val {
 			tok.Attr[i].Val = v
-			result = imgRewritten
+			changed = true
 		}
 	}
-	return result
+	return changed
 }
 
 // dropBadSource は、`media` か `type` が書いてあって、許す形に合わない `source` の `srcset` を消し、消したかを返す

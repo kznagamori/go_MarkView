@@ -254,7 +254,7 @@ func Policy() *bluemonday.Policy {
 //   - type="checkbox" を持たない input を取り除く
 //   - span の style を外し、色なら class に md-color-<名前> を足す（colorToClass。FR-147）
 //   - 生 HTML の img の src を、画像の記法と同じ規則で 1 回だけ書き換える（images。IMP-118。BUG-033）。
-//     画像の記法から書き換えた URL は末尾の印を外すだけにする（rawImages.rewrite）
+//     画像の記法から書き換えた URL には触らず（rawImages.rewrite）、末尾の印を最後に取り除く
 //   - source の srcset の候補を組み立て直し、1 つも残らなければタグごと取り除く（rawImages.rewriteSource。BUG-100）
 //
 // **1 回の走査で行い、開始タグと自己終了タグの両方を見る。** bluemonday は
@@ -288,17 +288,7 @@ func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
 		}
 
 		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
-			raw := z.Raw()
-			if tt == html.TextToken && images.mark != "" {
-				// 中身を文字として読む要素（textarea / xmp など）の中の画像の記法は img のタグにならず、
-				// 書き換えた URL ごと文字のトークンになる（4.159.0 まで）。**印はここにも残さない**
-				// （IMP-118。UT-210 のケース 18。4.108.0）——残すと、描くたびに変わる乱数が本文に出る。
-				// 印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。4.160.0 の tagfilter と
-				// noscript の読み替え（4.161.0 で `<名前/x>` の形も）の後は、その要素が出力に残らず、変換を
-				// 通しては来ない。**守りとして残す**（tagfilter の取りこぼしで印が本文に出ないように）。
-				raw = bytes.ReplaceAll(raw, []byte(images.mark), nil)
-			}
-			out.Write(raw)
+			out.Write(z.Raw())
 			continue
 		}
 
@@ -316,34 +306,33 @@ func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
 		// 組み立て直す。
 		prefixed := prefixRawID(&tok)
 		colored := colorToClass(&tok)
-		image := imgUnchanged
+		rewritten := false
 		switch {
 		case tok.Data == "img" && images.on:
-			image = images.rewrite(&tok)
+			rewritten = images.rewrite(&tok)
 		case tok.Data == "source":
 			if !images.rewriteSource(&tok) {
 				continue // source も空要素
 			}
-			image = imgRewritten
+			rewritten = true
 		}
-		if !prefixed && !colored {
-			switch image {
-			case imgUnchanged:
-				out.Write(raw)
-				continue
-			case imgMarked:
-				// 印を外すだけなら、Raw() から印を取り除いて書く（ほかのバイトを変えない。UT-214）。
-				// 印は乱数の英数字で、エスケープされず src の値にそのまま現れる。
-				out.Write(bytes.ReplaceAll(raw, []byte(images.mark), nil))
-				continue
-			}
+		if !prefixed && !colored && !rewritten {
+			out.Write(raw)
+			continue
 		}
 		// 組み立て直すタグだけ、属性値を HTML の属性値としてエスケープし直す
 		// （Token.String が行う）。トークンの種類（末尾の /> の有無）は保つ。
 		out.WriteString(tok.String())
 	}
 
-	return out.Bytes()
+	if images.mark == "" {
+		return out.Bytes()
+	}
+	// **印は、出力のどこにも残さない**（IMP-118。UT-210 のケース 18・33）。img の src だけでなく、文字の中と、ほかの属性の
+	// 値の中（引用符を閉じ忘れた `<p title='` は、後ろの画像の記法を HTML ごと値として飲み込む。BUG-155）にも現れるので、
+	// 場所を選ばずに最後に 1 回で取り除く。印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。どこに
+	// 現れてもエスケープされない文字だけでできている（imageMarkPrefix）。
+	return bytes.ReplaceAll(out.Bytes(), []byte(images.mark), nil)
 }
 
 // isCheckboxInput は input のトークンが type="checkbox" を持つかを返す。
