@@ -3,35 +3,17 @@
 // 検索語をディスクへ書かない（NFR-042）。state に持つだけで、UpdateConfig
 // にも含めない（IMP-303 の ConfigDTO に検索の項目はない）。
 //
-// **ハイライトはテキストノードの分割だけで行う**（IMP-241）。要素の入れ子を
-// 変更すると、本文の見た目とアンカーの位置が壊れる。解除は分割を元へ戻す
-// 形で必ず行い、解除できないハイライト実装を採らない。
+// 本文の文字を探してハイライトを付けることと、解くことは searchmark.js が持つ（4.196.0 で分けた）。
 
 import { S } from "./strings.js";
 import { state } from "./state.js";
 import { syncActive } from "./outline.js";
+import { holdHere } from "./readpos.js";
+import { clearHighlights, EXCLUDED, highlight } from "./searchmark.js";
 import { flushZoom } from "./zoom.js";
 import { $, clear, icon, openAncestorDetails } from "./util.js";
 
-const HIT = "search-hit";
 const CURRENT = "search-hit-current";
-
-// 走査から外す領域（IMP-241）。
-//
-//   svg     … Mermaid と PlantUML の描画結果。HTML の <mark> を差し込むと図が壊れる。**PlantUML の図は文字を多く含む**ため、
-//             外し忘れると図の中の語が大量にヒットする（IMP-241）
-//   .katex  … KaTeX の描画結果。MathML と HTML に同じ文字が二重に入っており、包むと数式が崩れるうえヒット数も倍になる
-//
-// どちらもフロントエンドが後から描いたもので、原文は data-source と TeX ソースとして別に残っている。
-//
-//   p.no-diagrams … 図のファイルの No diagrams found.（IMP-220 の 1a。4.75.0）。UI の文言であり、文書の文字ではない
-//   .edit-actions … 編集欄の Save / Cancel（IMP-262, IMP-264）。同じく UI の文言（4.75.0）
-//   .plantuml-error / .mermaid-error / .wavedrom-error / p.front-matter-error … 描けなかった図の理由とエラー内容（4.81.0。
-//                   WaveDrom は 4.131.0）と、Front Matter を読めない理由の行（IMP-268。4.116.0）。どれも UI の文言
-//   div.front-matter-alias … GitHub view の、別名を使った YAML の理由の行（IMP-268。4.160.0）。同じく UI の文言
-//   [hidden] … hidden の中（4.116.0。それまでは .is-code-editing [hidden]）。隠した Front Matter の表と原文（FR-029）と、
-//              編集欄で隠した元の中身。数えると、移っても見えないヒットが件数に残る（BUG-004 と同じ形）
-const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, .wavedrom-error, p.front-matter-error, div.front-matter-alias, [hidden]";
 
 // initSearch は検索バーを組み立てて配線する（IMP-211）。
 //
@@ -114,11 +96,7 @@ export function find(query) {
   // 扱えるうえ、エスケープ漏れの余地が残らない。
   const needle = query.toLowerCase();
 
-  if (needle) {
-    for (const node of textNodes($("markdown"))) {
-      for (const mark of wrap(node, needle)) state.search.hits.push(mark);
-    }
-  }
+  if (needle) state.search.hits = highlight($("markdown"), needle);
 
   updateCount();
 
@@ -180,12 +158,10 @@ export function syncHits(root) {
   // 2. 原文へ戻ったブロックの中を探し直す。**そのブロックのヒットが 1 つでも残っていれば触らない**
   //    ——描けなかった Mermaid のように原文がそのまま残る場合は、二重に包むことになる。
   const area = root && root.isConnected ? root : null;
-  const added = [];
+  let added = [];
   if (area && !kept.some((mark) => area.contains(mark))) {
     clearHighlights(area);
-    for (const node of textNodes(area)) {
-      for (const mark of wrap(node, query.toLowerCase())) added.push(mark);
-    }
+    added = highlight(area, query.toLowerCase());
   }
 
   const merged = added.length === 0 ? kept : kept.concat(added).sort(inDocumentOrder);
@@ -232,6 +208,7 @@ function select(index) {
 
   // **スムーススクロールを使わない**（FR-041 と同じ理由）。
   hits[wrapped].scrollIntoView({ block: "center" });
+  holdHere(hits[wrapped]); // 図を描いている途中でも、前の行き先へ引き戻さず、移ったヒットを同じ高さに保つ（IMP-267。4.196.0）
   syncActive();
 
   updateCount();
@@ -252,80 +229,6 @@ function updateCount() {
   element.textContent = hits.length === 0 ? S.searchNoResults : S.searchCount(index + 1, hits.length);
 }
 
-// textNodes は走査対象のテキストノードを集める（IMP-241）。
-//
-// **先にすべて集めてから包む。** 包む処理はテキストノードを分割するため、
-// 走査しながら変更すると同じ箇所を二重に処理する。
-function textNodes(root) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
-
-      const parent = node.parentElement;
-      if (!parent || parent.closest(EXCLUDED)) return NodeFilter.FILTER_REJECT;
-
-      return NodeFilter.FILTER_ACCEPT;
-    },
-  });
-
-  const nodes = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
-
-  return nodes;
-}
-
-// wrap は 1 つのテキストノード内の一致箇所を <mark> で包む（IMP-241）。
-//
-// splitText で切り出したテキストノードをそのまま <mark> の中へ移す。
-// 新しいテキストを作らないため、原文の文字がここで変わることはない。
-function wrap(node, needle) {
-  const lower = node.nodeValue.toLowerCase();
-  const marks = [];
-
-  let current = node; // まだ調べていない残りのテキストノード
-  let consumed = 0; // current が元のテキストの何文字目から始まるか
-  let from = 0;
-
-  for (;;) {
-    const at = lower.indexOf(needle, from);
-    if (at < 0) break;
-
-    // 一致部分を単独のテキストノードとして切り出す。
-    const hit = current.splitText(at - consumed);
-    const rest = hit.splitText(needle.length);
-
-    const mark = document.createElement("mark");
-    mark.className = HIT;
-    hit.replaceWith(mark);
-    mark.appendChild(hit);
-
-    marks.push(mark);
-
-    current = rest;
-    consumed = at + needle.length;
-    from = consumed;
-  }
-
-  return marks;
-}
-
-// clearHighlights は root（省略時は本文の全体）の中の包んだ <mark> を解いて元へ戻す（IMP-241）。
-function clearHighlights(root = $("markdown")) {
-  const parents = new Set();
-
-  for (const mark of root.querySelectorAll(`mark.${HIT}`)) {
-    const parent = mark.parentNode;
-
-    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
-    parent.removeChild(mark);
-    parents.add(parent);
-  }
-
-  // **分割したテキストノードを 1 つへ結合し直す。** これを省くと、次の
-  // 検索で分割の境界をまたぐ語が見つからなくなる。
-  for (const parent of parents) parent.normalize();
-}
-
 // firstFromViewport は本文ペインの上端以降にある最初のヒットを返す。
 function firstFromViewport() {
   const top = $("viewer").getBoundingClientRect().top;
@@ -342,8 +245,7 @@ function selectionText() {
 
   const text = selection.toString().trim();
 
-  // 行をまたぐ選択は初期値にしない。走査は 1 つのテキストノードの中で
-  // 行うため、必ず 0 件になる。
+  // 行をまたぐ選択は初期値にしない。走査はブロックをまたがないため、必ず 0 件になる。
   return text.includes("\n") ? "" : text;
 }
 
