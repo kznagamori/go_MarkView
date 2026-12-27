@@ -1,6 +1,7 @@
 package renderer
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
+	"golang.org/x/net/html"
 )
 
 // headingsKey は変換 1 回分の見出し一覧を parser.Context へ置くための鍵。
@@ -105,17 +107,25 @@ var lineBreakTag = regexp.MustCompile(`(?i)^<br[\s/>]`)
 // **インラインコードの中は解かない**（“ `&amp;` “ は文字どおり `&amp;` と表示される）。
 //
 // **2 つの文字が違うのは次の 4 つだけ**（4.199.0。BUG-138。slug は GitHub の公開ファイルで確かめた）。画像の
-// 代替テキストは plain にだけ、脚注の番号は slug にだけ入る。絵文字のショートコードは、plain には絵文字の字、
-// slug には名前が入る。行の改行（`<br>` を含む）は、plain では画面と同じく区切りとして半角空白 1 つ、slug では
-// 何も残さない（4.201.0。BUG-140）。
+// 代替テキスト（HTML で書いた `<img alt="…">` も。4.215.0。BUG-154）は plain にだけ入り、それも**ほかに文字が無いとき
+// だけ**（outlineText）。脚注の番号は slug にだけ入る。絵文字のショートコードは、plain には絵文字の字、slug には
+// 名前が入る。行の改行（`<br>` を含む）は、plain では画面と同じく区切りとして半角空白 1 つ、slug では何も残さない
+// （4.201.0。BUG-140）。
 //
-// 画像の代替テキストの中の絵文字と数式は、どちらにも入れない（goldmark は alt 属性にも書かない）。
+// 画像の代替テキストの中は、`alt` 属性に出る文字と同じにする。goldmark は、画像の記法の中の数式と生 HTML のタグを
+// `alt` に書かないので、どちらにも入れない。
 func headingText(n ast.Node, source []byte) (plain, slug string) {
-	var p, s strings.Builder
-	images := 0 // いま中にいる画像の数。0 でなければ、文字は代替テキスト
+	var words, all, s strings.Builder // words は代替テキストを除いた文字、all は代替テキストも入れた文字
+	images := 0                       // いま中にいる画像の数。0 でなければ、文字は代替テキスト
 
+	show := func(text string) {
+		all.WriteString(text)
+		if images == 0 {
+			words.WriteString(text)
+		}
+	}
 	write := func(text string) {
-		p.WriteString(text)
+		show(text)
 		if images == 0 {
 			s.WriteString(text)
 		}
@@ -155,18 +165,21 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 				write(decodedString(v.Segment.Value(source)))
 			}
 			if v.SoftLineBreak() || v.HardLineBreak() {
-				p.WriteByte(' ')
+				show(" ")
 			}
 		case *ast.String:
 			write(string(v.Value))
 		case *ast.RawHTML:
-			if lineBreakTag.Match(v.Segments.Value(source)) {
-				p.WriteByte(' ')
+			raw := v.Segments.Value(source)
+			if lineBreakTag.Match(raw) {
+				show(" ")
+			} else if images == 0 {
+				all.WriteString(rawImageAlt(raw))
 			}
 		case *ast.AutoLink:
 			write(string(v.Label(source)))
 		case *shortcode: // 画像の代替テキストの中には無い（文字のまま。IMP-147）
-			p.WriteString(v.emoji)
+			show(v.emoji)
 			s.WriteString(v.name)
 		case *mathInline:
 			if images == 0 {
@@ -180,7 +193,35 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 		return ast.WalkContinue, nil
 	})
 
-	return p.String(), s.String()
+	return outlineText(words.String(), all.String()), s.String()
+}
+
+// outlineText は、アウトラインに出す見出しの文字を決める（FR-040。4.215.0。BUG-154）。words は画像の代替テキストを除いた
+// 文字、all は入れた文字。**代替テキストは、ほかに文字が無いときだけ出す**——文字に並べた画像は飾りのことが多く、
+// `14.1<img alt="Spacer">An overview` が `14.1SpacerAn overview` になる。Markdown と生 HTML のどの見出しにも使う。
+func outlineText(words, all string) string {
+	if strings.TrimSpace(words) == "" {
+		words = all
+	}
+	return collapseSpace(words)
+}
+
+// rawImageAlt は、生 HTML のタグ 1 つが画像なら、その代替テキストを返す（IMP-117 の 1。4.215.0。BUG-154）。
+// 画像でなければ空。画像と読むのは、本文に画像として出るもの（`<img>` と、`src` のある `<image>`。readImageAlias）だけ。
+func rawImageAlt(raw []byte) string {
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	z.Next()
+	tok := z.Token() // 閉じのタグと注釈は、属性を持たないので空になる
+	readImageAlias(&tok)
+	if tok.Data != "img" {
+		return ""
+	}
+	for _, a := range tok.Attr {
+		if a.Key == "alt" {
+			return a.Val
+		}
+	}
+	return ""
 }
 
 // slugger は 1 文書分の見出しアンカーを生成する（IMP-117）。

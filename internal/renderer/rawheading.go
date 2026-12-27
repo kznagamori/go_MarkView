@@ -318,9 +318,15 @@ type headingReader struct {
 	order       []int
 }
 
-// openHeading は、いま中にいる見出しの、組み立てている途中の文字。
+// openHeading は、いま中にいる見出しの、組み立てている途中の文字。words と all は outlineText に渡すもの。
 type openHeading struct {
-	plain, slug strings.Builder
+	words, all, slug strings.Builder
+}
+
+// show は、画面に出る文字を足す。
+func (o *openHeading) show(text string) {
+	o.words.WriteString(text)
+	o.all.WriteString(text)
 }
 
 // read は n とその中を読む。open は、いま中にいる見出し（無ければ nil）。**見出しの中の見出しの文字は、内側にだけ入れる**
@@ -337,19 +343,19 @@ func (r *headingReader) read(n *html.Node, open *openHeading, skip bool) {
 			skip = true
 		case headingTextAttr:
 			if open != nil {
-				open.plain.WriteString(r.marks.shown(r.texts[i]))
+				open.show(r.marks.shown(r.texts[i]))
 				open.slug.WriteString(r.marks.named(r.texts[i]))
 			}
 		case headingAltAttr:
 			if open != nil {
-				open.plain.WriteString(r.alts[i]) // スラッグには入れない（MD-021 の 1）
+				open.all.WriteString(r.alts[i]) // スラッグには入れない（MD-021 の 1）
 			}
 		case headingIndexAttr:
 			heading = i
 		}
 	}
 	if n.DataAtom == atom.Br && open != nil {
-		open.plain.WriteByte(' ')
+		open.show(" ")
 	}
 	if heading >= 0 {
 		open = &openHeading{}
@@ -361,7 +367,7 @@ func (r *headingReader) read(n *html.Node, open *openHeading, skip bool) {
 	if heading >= 0 {
 		e := &r.elements[heading]
 		e.skip = skip && e.markdown < 0
-		e.plain, e.slug = collapseSpace(open.plain.String()), open.slug.String()
+		e.plain, e.slug = outlineText(open.words.String(), open.all.String()), open.slug.String()
 	}
 }
 
