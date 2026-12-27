@@ -223,12 +223,12 @@ flowchart LR
 | MD-010 | フォント | IMP-145, IMP-211, IMP-303 | DSP-020, DSP-121 |
 | MD-011 | 基本メトリクス | — | DSP-020, DSP-021 |
 | MD-020 | 見出し | IMP-117, IMP-227 | DSP-022, DSP-023, DSP-121 |
-| MD-021 | 見出しアンカーの生成規則 | IMP-117, IMP-227, IMP-223 | — |
+| MD-021 | 見出しアンカーの生成規則 | IMP-117, IMP-227, IMP-223, IMP-147, IMP-148 | — |
 | MD-022 | リスト・タスクリスト | IMP-111, IMP-261 | DSP-121, DSP-126 |
 | MD-023 | 引用 | IMP-111 | DSP-121 |
 | MD-024 | 表 | IMP-111, IMP-229, IMP-262, IMP-116 | DSP-122, DSP-121, DSP-125, DSP-131 |
 | MD-025 | 水平線・段落・改行 | IMP-111 | DSP-121 |
-| MD-026 | 折りたたみ | IMP-116, IMP-223, IMP-224, IMP-241, IMP-111 | DSP-121 |
+| MD-026 | 折りたたみ | IMP-116, IMP-223, IMP-224, IMP-241, IMP-111, IMP-220 | DSP-121, DSP-022, DSP-023 |
 | MD-030 | シンタックスハイライト | IMP-114 | DSP-013 |
 | MD-031 | 対応言語 | IMP-114 | DSP-013 |
 | MD-032 | コードブロックの体裁 | IMP-115, IMP-114 | DSP-250, DSP-121 |
@@ -236,12 +236,12 @@ flowchart LR
 | MD-040 | GitHub Alerts | IMP-112, IMP-225 | DSP-260, DSP-261 |
 | MD-050 | 脚注 | IMP-111 | DSP-121 |
 | MD-051 | 絵文字ショートコード | IMP-111, IMP-145, IMP-147 | DSP-020, DSP-121 |
-| MD-060 | 数式の記法 | IMP-113, IMP-232, IMP-269 | DSP-271, DSP-024 |
+| MD-060 | 数式の記法 | IMP-113, IMP-146, IMP-148, IMP-232, IMP-269 | DSP-271, DSP-024 |
 | MD-061 | 数式の遅延読み込み | IMP-230 | — |
 | MD-070 | リンク | IMP-223, IMP-312, IMP-120, IMP-111, IMP-138, IMP-269 | DSP-121 |
 | MD-071 | 画像 | IMP-118, IMP-228, IMP-312, IMP-128, IMP-226, IMP-116 | DSP-123, DSP-124 |
-| MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118, IMP-226, IMP-228 | DSP-121, DSP-122, DSP-024, DSP-124 |
-| MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269, IMP-138 | DSP-131, DSP-024 |
+| MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118, IMP-226, IMP-228, IMP-111 | DSP-121, DSP-122, DSP-024, DSP-124 |
+| MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269, IMP-138, IMP-148 | DSP-131, DSP-024 |
 | MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269, IMP-235 | DSP-270, DSP-124, DSP-024, DSP-352, DSP-381, DSP-275 |
 | MD-081 | Mermaid のセキュリティ設定 | IMP-231, IMP-223 | DSP-173 |
 | MD-082 | Mermaid の遅延読み込み | IMP-230, IMP-120, IMP-260 | — |
@@ -320,7 +320,7 @@ flowchart LR
 | 要求 | 概要 | 実装 | 表示 |
 | --- | --- | --- | --- |
 | NFR-010 | 起動時間 | IMP-193, IMP-211 | DSP-390, DSP-391 |
-| NFR-011 | 変換・描画性能 | IMP-110, IMP-220, IMP-233, IMP-129, IMP-138, IMP-145 | — |
+| NFR-011 | 変換・描画性能 | IMP-110, IMP-220, IMP-233, IMP-129, IMP-138, IMP-145, IMP-147, IMP-148 | — |
 | NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233, IMP-136, IMP-254, IMP-255, IMP-267, IMP-234, IMP-269, IMP-273, IMP-261, IMP-262, IMP-256, IMP-280, IMP-281, IMP-258, IMP-259, IMP-242, IMP-246 | DSP-050, DSP-311, DSP-321 |
 | NFR-013 | 遅延ロードの徹底 | IMP-119, IMP-230, IMP-120, IMP-260, IMP-234, IMP-302, IMP-236 | — |
 | NFR-020 | メモリ使用量 | IMP-024, IMP-131, IMP-140, IMP-108, IMP-122, IMP-185, IMP-197 | — |
@@ -378,7 +378,7 @@ flowchart LR
 | IMP-108 | 取り消し履歴 | FR-144, NFR-020, NFR-042, FR-161, FR-162 |
 | IMP-109 | 編集モードの判断 | FR-140, FR-141, FR-142, FR-143, FR-144, NFR-030, FR-014, FR-027, FR-145, FR-146, FR-147, FR-161, FR-162, FR-163 |
 | IMP-110 | renderer 型定義 | FR-020, FR-040, AR-030, AR-042, NFR-011, BR-054, FR-141, FR-142, AR-053, FR-025, FR-026, FR-028, FR-029, FR-150, FR-151, MD-090, FR-160, MD-093 |
-| IMP-111 | goldmark の構成 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-050, MD-051, MD-073, AR-031, AR-032, FR-020, MD-001, AR-053, FR-028, FR-029, AR-030, FR-150, MD-070, FR-161, MD-003 |
+| IMP-111 | goldmark の構成 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-050, MD-051, MD-073, AR-031, AR-032, FR-020, MD-001, AR-053, FR-028, FR-029, AR-030, FR-150, MD-070, FR-161, MD-003, MD-072 |
 | IMP-112 | GitHub Alerts 拡張 | MD-040, FR-028 |
 | IMP-113 | 数式の保護 | MD-060, FR-028 |
 | IMP-114 | シンタックスハイライト | MD-030, MD-031, AR-031, AR-033, NFR-021, FR-072, MD-003, MD-032 |
@@ -393,7 +393,7 @@ flowchart LR
 | IMP-123 | 見える文字の対応付け | FR-146, FR-147, BR-054, AR-032 |
 | IMP-124 | 修飾の書き込み | FR-143, FR-146, FR-147, NFR-031 |
 | IMP-139 | コメントの読み書き | FR-160, FR-161, MD-093, FR-143, FR-145, AR-031, NFR-030, NFR-031, FR-162, FR-028, FR-163 |
-| IMP-125 | Front Matter の表と原文 | FR-029, FR-028, MD-073, UI-057, AR-031, AR-032, NFR-030, FR-111, FR-060, AR-030 |
+| IMP-125 | Front Matter の表と原文 | FR-029, FR-028, MD-073, UI-057, AR-031, AR-032, NFR-030, FR-111, FR-060, AR-030, MD-003, NFR-013 |
 | IMP-126 | PlantUML ファイルの変換 | FR-025, FR-040, FR-145, MD-086, FR-028 |
 | IMP-127 | Mermaid ファイルと WaveDrom ファイルの変換 | FR-026, MD-087, FR-145, FR-028, FR-029, FR-151, MD-091, AR-030 |
 | IMP-128 | 画像ファイルの変換 | FR-014, FR-027, FR-053, MD-071, FR-028, FR-029 |
@@ -413,6 +413,7 @@ flowchart LR
 | IMP-145 | 大きく出す絵文字の包み | MD-010, MD-051, NFR-011, NFR-030 |
 | IMP-146 | GitHub が文字のまま出す数式の目印 | MD-060, MD-003, FR-072, NFR-030 |
 | IMP-147 | 絵文字のショートコード | MD-051, MD-021, FR-040, FR-146, NFR-011 |
+| IMP-148 | HTML の中の数式 | MD-060, MD-003, MD-021, NFR-011, MD-073 |
 | IMP-150 | config 型定義 | UI-110, UI-111, UI-115, UI-116, NFR-042, FR-140, FR-037, FR-028, FR-029, FR-123, FR-038, FR-072, FR-073, FR-160 |
 | IMP-151 | 読み書き | UI-113, FR-071, NFR-050, UI-116, FR-037, UI-110, UI-115, FR-070, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
 | IMP-152 | 保存先の解決 | UI-112, UI-115, NFR-033 |
@@ -446,7 +447,7 @@ flowchart LR
 | IMP-203 | アイコン | UI-020, UI-022, UI-053, UI-054, UI-104, FR-051, UI-030, FR-140, FR-145, FR-146, FR-147, UI-033, UI-034, FR-039, FR-072, FR-151, UI-027, UI-035, FR-028, FR-029, FR-123, FR-073, FR-160, UI-028, FR-162, UI-059, FR-124, FR-126 |
 | IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
 | IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-014, FR-032, FR-050, MD-010, NFR-061 |
-| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061 |
+| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061, MD-026 |
 | IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053 |
 | IMP-222 | スクロール連動 | FR-042, AR-051, NFR-012, AR-053, FR-041, BR-054 |
 | IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140, FR-145, AR-051 |
@@ -647,7 +648,7 @@ flowchart LR
 | 表示仕様に対応があるもの | 158（4.186.0 で新設の 6 件を足した。NFR-035 などは表示を持たないまま。4.170.0 で FR-162 を足した。4.169.0 で新設の 7 件のうち MD-093 を除く 6 件を足した。4.131.0 で 9 件増えた。新設の 12 件のうち MD-089 / MD-090 / BR-055 を除く。4.132.0 で FR-021 に DSP-151 を足した） |
 | 実装・表示のいずれにも対応がないもの | 14（4.131.0 で BR-055 を足した） |
 | 実装・表示が未割当のもの（`TBD`。90.6.5） | **0** |
-| 実装仕様の総数（`IMP`） | 180（4.186.0 で IMP-145 / IMP-174 / IMP-257 / IMP-258 / IMP-259 / IMP-282 を足した。4.169.0 で IMP-139 / IMP-199 / IMP-235 / IMP-236 / IMP-256 / IMP-280 / IMP-281 / IMP-324 / IMP-334 を足した。4.130.0 で IMP-198 / IMP-319、4.131.0 で IMP-234 / IMP-269 / IMP-273、4.163.0 で IMP-138 を足した） |
+| 実装仕様の総数（`IMP`） | 183（4.214.0 で IMP-148 を足した。4.207.0 で IMP-147 を足した。4.204.0 で IMP-146 を足した。4.186.0 で IMP-145 / IMP-174 / IMP-257 / IMP-258 / IMP-259 / IMP-282 を足した。4.169.0 で IMP-139 / IMP-199 / IMP-235 / IMP-236 / IMP-256 / IMP-280 / IMP-281 / IMP-324 / IMP-334 を足した。4.130.0 で IMP-198 / IMP-319、4.131.0 で IMP-234 / IMP-269 / IMP-273、4.163.0 で IMP-138 を足した） |
 | 表示仕様の総数（`DSP`） | 98（4.186.0 で DSP-134 / DSP-135 / DSP-176 を足した。4.169.0 で DSP-132 / DSP-133 / DSP-175 / DSP-275 を足した。4.131.0 で DSP-024 / DSP-117 / DSP-274 を足した） |
 
 ### 90.6.2 対応がない要求とその理由 **MUST**
@@ -764,6 +765,19 @@ flowchart LR
 > | [BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)（段落の途中の `$$…$$` と、行をまたぐ `$…$` が、数式にならない。`v1.0.0` から。4.206.0 で足した） | UT-205 のケース 38〜49（新しい `mathdouble_test.go`）、UT-220 のケース 32、UT-826 のケース 27〜30。UT-214 のゴールデンは見本を足した分 | E2E-235 の手順 2・4 と確認内容 10。`testdata/showcase.md` の「数式」、`testdata/smoke.md` の終わりの節 | `internal/renderer/mathdouble.go`・`math.go`・`mathgithub.go`・`anchor.go`・`visiblebuild.go`・`sanitize.go`、`frontend/js/lazy.js`・`githubmath.js`・`hscroll.js`・`readpos.js`、`frontend/css/components.css`・`github.css`、`scripts/smoke`、`docs/markdown.md` | コードも済（4.206.0）。**push した後の `scripts/ghcompare` は未** |
 > | [BUG-146](../bugs/2026-12-27-bug-146-html-emoji-shortcode.md)（HTML の中に書いた絵文字のショートコードが、文字のまま出る。`v1.0.0` から。4.207.0 で足した） | **UT-237**（新しい `emojihtml_test.go`）、UT-203 のケース 17。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 3 と確認内容 68。`testdata/showcase.md` の「絵文字」 | `internal/renderer/emojihtml.go`（新）・`rawheading.go`・`lines.go`・`barelinkhtml.go`・`renderer.go`、`docs/markdown.md` | コードも済（4.207.0）。**push した後の `scripts/ghcompare` は未** |
 > | [BUG-147](../bugs/2026-12-27-bug-147-markdown-shortcode-rule.md)（Markdown に書いた絵文字のショートコードを、前の文字を見ずに替え、エスケープした名前を替えない。`v1.0.0` から。4.208.0 で足した） | **UT-238**（新しい `shortcode_test.go`）、UT-121 のケース 15、UT-203 のケース 25、UT-237 のケース 3・5。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 3 と確認内容 69。`testdata/showcase.md` の「絵文字」 | `internal/renderer/shortcode.go`（新）・`emojihtml.go`・`barelink.go`・`barelinktree.go`・`barelinkhtml.go`・`visiblebuild.go`・`anchor.go`・`renderer.go`・`frontmattergh.go`、`docs/markdown.md` | コードも済（4.208.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)（大きさの後ろに余分な文字が付いた画像が、元の大きさで出る。`v1.0.0` から。4.209.0 で足した） | UT-209 のケース 84・106。UT-214 のゴールデンは見本を足した分 | E2E-231 の確認内容 53、E2E-236 の手順 13 と確認内容 28。`testdata/showcase.md`・`testdata/e2e/README.md` | `internal/renderer/sanitizepatterns.go`、`frontend/js/imageframe.js`、`docs/markdown.md` | コードも済（4.209.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-149](../bugs/2026-12-27-bug-149-table-cell-size.md)（生 HTML の表のセルの `14.28%` や `300px` の幅が効かない。`v1.0.0` から。4.210.0 で足した） | UT-209 のケース 53・54・107。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 4 と確認内容 70。`testdata/showcase.md` | `internal/renderer/sanitizepatterns.go`、`docs/markdown.md` | コードも済（4.210.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)（生 HTML の `<image src="…">` の画像が出ない。`v1.0.0` から。4.211.0 で足した） | UT-209 のケース 108・109、UT-210 のケース 32、UT-220 のケース 33。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 7 と確認内容 71。`testdata/showcase.md` | `internal/renderer/` の `colorstyle.go`・`visibletags.go`、`docs/markdown.md` | コードも済（4.211.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)（段落と表のほかの要素に書いた `align` と、値の `middle` が効かない。`v1.0.0` から。4.212.0 で足した） | UT-209 のケース 38・39・110〜113。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 4 と確認内容 72。`testdata/showcase.md` | `internal/renderer/` の `sanitize.go`・`sanitizepatterns.go`・`colorstyle.go`、`docs/markdown.md` | コードも済（4.212.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)（`GitHub view` で、GitHub が `\` を落とす数式を書いたとおりに描く。`v1.2.0-rc.6` から。4.213.0 で足した） | UT-205 のケース 50〜57（新しい `mathtex_test.go`）、UT-826 のケース 31〜34、UT-815（見本を足した分）。UT-214 のゴールデンは見本を足した分 | E2E-235 の手順 2・4 と確認内容 11。`testdata/showcase.md` の「数式」、`testdata/smoke.md` の終わりの節 | `internal/renderer/mathtex.go`・`mathgithub.go`・`math.go`・`sanitize.go`、`frontend/js/githubmath.js`・`refs.js`、`scripts/smoke`、`docs/markdown.md`・`docs/usage.md` | コードも済（4.213.0）。**push した後の見本の確かめは未** |
+> | [BUG-153](../bugs/2026-12-27-bug-153-html-math.md)（HTML の中に書いた数式が、`$` も含めて文字のまま出る。`v1.0.0` から。4.214.0 で足した） | UT-205 のケース 58〜66（新しい `mathhtml_test.go`）。UT-214 のゴールデンは見本を足した分 | E2E-235 の手順 5 と確認内容 12・13。`testdata/showcase.md` の「数式」 | `internal/renderer/mathhtml.go`（新）・`math.go`・`rawheading.go`・`renderer.go`、`frontend/css/github.css`、`docs/markdown.md`・`docs/usage.md` | コードも済（4.214.0）。**push した後の `scripts/ghcompare` は未** |
+> | [BUG-154](../bugs/2026-12-27-bug-154-outline-image-alt.md)（HTML の画像だけを書いた `#` の見出しが、アウトラインで空の行になる。`v1.0.0` から。4.215.0 で足した） | UT-203 のケース 27〜30（10・16・25 の期待値と、UT-238 のケース 8 も改めた） | E2E-251 の確認内容 8 | `internal/renderer/anchor.go`・`rawheading.go`、`docs/usage.md` | コードも済（4.215.0） |
+> | [BUG-155](../bugs/2026-12-27-bug-155-image-mark-in-attribute.md)（引用符を閉じ忘れたタグが画像を飲み込むと、内部の印が属性の値に残る。`v1.2.0-rc.3` から。4.216.0 で足した） | UT-210 のケース 33・34 | 対象外（単体テストだけ） | `internal/renderer/sanitize.go`・`imageurl.go` | **済**（4.216.0） |
+> | [BUG-156](../bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md)（L1 で、リストの項目の頭に書いた折りたたみの三角に、黒丸や番号が重なる。`v1.0.0` から。4.217.0 で足した） | 対象外（画面の側） | E2E-231 の手順 3・確認内容 73（L1） | `frontend/js/decorate.js`・`frontend/css/markdown.css` | **済**（4.217.0） |
+> | [BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)（文の途中に `<!DOCTYPE>` と書くと、その文字だけが消える。`v1.0.0` から。4.218.0 で足した） | UT-209 のケース 114〜116、UT-203 のケース 31、UT-205 のケース 67、UT-220 のケース 34、UT-227 のケース 24（新しい `rawdecl_test.go`）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 4・確認内容 74。`testdata/showcase.md` | `internal/renderer/` の `rawdecl.go`（新しい）・`linkend.go`・`frontmattergh.go`・`mathgithub.go` | **済**（4.218.0） |
+> | [BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)（`GitHub view` で、Front Matter の値の中の数式が文字のまま出る。`v1.2.0-rc.6` から。4.219.0 で足した） | UT-227 のケース 25〜30（新しい `frontmattermath_test.go`）、UT-826 のケース 35〜38、UT-836 の v とケース 13・14。UT-214 のゴールデンは見本を足した分 | E2E-413 の手順 3・11・確認内容 19〜21。`testdata/e2e/frontmatter/` の `yaml.md`・`toml.md`、`testdata/showcase.md` | `internal/renderer/` の `frontmattermath.go`（新しい）・`frontmatter.go`・`mathhtml.go`・`sanitize.go`・`renderer.go` と、`frontend/js/` の `refs.js`・`githubmath.js`・`viewer.js`・`commentindex.js`・`commentpos.js` | **済**（4.219.0） |
+> | [BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)（`GitHub view` で、リストや折りたたみの中のブロック数式が、GitHub と違って独立した行に大きく出る。`v1.2.0-rc.6` から。4.220.0 で足した） | UT-205 のケース 68〜74（新しい `mathnest_test.go`）、UT-826 のケース 39〜42。UT-214 のゴールデンは見本を足した分 | E2E-235 の手順 2・4・確認内容 14。`testdata/showcase.md` | `internal/renderer/` の `mathplace.go`（新しい）・`mathgithub.go`・`mathhtml.go`・`math.go`・`sanitize.go` と、`frontend/js/` の `lazy.js`・`githubmath.js`・`linerows.js`、`frontend/css/github.css` | **済**（4.220.0） |
+> | [BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)（`> [!NOTE]\` や `> [!NOTE]<br>` のように、種別の行の終わりに強制改行・`<br>`・注釈を付けた Alert が、普通の引用で出る。`v1.0.0` から。4.221.0 で足した） | UT-204 のケース 12〜30、UT-220 のケース 35、UT-230 のケース 29〜31、UT-120 のケース 30。UT-214 のゴールデンは見本を足した分 | E2E-233 の手順 6・確認内容 10・11。`testdata/showcase.md` | `internal/renderer/` の `alertmarker.go`（新しい）・`alerts.go`・`lines.go` | **済**（4.221.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

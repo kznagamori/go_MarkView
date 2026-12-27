@@ -472,11 +472,11 @@ flowchart TD
 - **手順**:
   1. ブラウザで GitHub 上の**検証する rc のタグ**の `testdata/showcase.md` を開き（サインインしていれば、GitHub の表示のテーマも Light にする）、`GitHub view` を入れた MarkView の `testdata/showcase.md` と並べて比較する
   2. 見出し・段落・リスト・引用・表・水平線を上から順に見る
-  3. 折りたたみ（`<details>`）・脚注（文書の末尾の一覧の、上の区切り線の上下も）・絵文字ショートコードと、`GitHub が少し大きく出すもの:` で始まる段落と、その下の太字・斜体・表の中の絵文字を確認する
-  4. 生 HTML の節の、セルを結合した表と、左右に寄せた画像と、`<pre>`・`<dl>`・`<samp>`・`<sup>`・`<sub>`・`<u>`・`<small>` などの見本と、リストの節の項目の間を空行で分けたタスクリストと、引用の中のコードブロックと、「コードブロック」の節を見る（E2E-012）
+  3. 折りたたみ（`<details>`。`見出しを題にした折りたたみ` は、三角を押して開き、もう一度押して閉じ、題の文字にマウスを乗せる。4.202.0。`リストの項目に書いた折りたたみ` と `番号の項目に書いた折りたたみ` は、三角の左の端と真ん中を押して、開いて閉じる。4.217.0）・脚注（文書の末尾の一覧の、上の区切り線の上下も）・絵文字ショートコードと、`GitHub が少し大きく出すもの:` で始まる段落と、その下の太字・斜体・表の中の絵文字と、`文字のすぐ後ろに書いた` で始まる段落の下の 3 つの項目と、`HTML の中に書いた` で始まる段落の下の表と見出しを確認する
+  4. 生 HTML の節の、`<!DOCTYPE>` の文と、セルを結合した表と、列の幅を `14.28%` と `300px` で指定した表と、`段落と表のほかの要素に` の段落の下の見本 5 つと、左右に寄せた画像と、`<pre>`・`<dl>`・`<samp>`・`<sup>`・`<sub>`・`<u>`・`<small>` などの見本と、リストの節の項目の間を空行で分けたタスクリストと、引用の中のコードブロックと、「コードブロック」の節を見る（E2E-012）
   5. MarkView と GitHub の両方を Dark にして、手順 2〜4 の所をもう一度見る。終わったら両方を Light に戻す
   6. `GitHub view` のボタンを押して切り、既定の表示で手順 2〜4 の所を、GitHub と並べたまま見る
-  7. `GitHub view` のボタンを押してもう一度入れ、`testdata/showcase.md` の生 HTML の節の、大きさを書いた画像（`testdata/images/sample.png` を `width="50%"` と `width="200px"` で書いた、薄い赤の帯 2 つ）と、明暗で出し分ける画像（`<picture>`。`testdata/images/theme-light.png` と `testdata/images/theme-dark.png`）と、`コメントの前の段落` と `コメントの後の段落` の間と、`前のリスト` と `後のリスト` の 2 つのリストと、文書の末尾（WaveDrom の節の最後の図の下）を、GitHub と見比べる。MarkView と GitHub の両方を Dark にして、明暗で出し分ける画像をもう一度見る。両方を Light に戻し、`GitHub view` を切る（4.172.0）
+  7. `GitHub view` のボタンを押してもう一度入れ、`testdata/showcase.md` の生 HTML の節の、大きさを書いた画像（`testdata/images/sample.png` を `width="50%"`・`width="200px"`・`width="100px;"` で書いた、薄い赤の帯 3 つ）と、その下の `<image>` と書いた画像（薄い赤の帯 1 つ）と、明暗で出し分ける画像（`<picture>`。`testdata/images/theme-light.png` と `testdata/images/theme-dark.png`）と、`コメントの前の段落` と `コメントの後の段落` の間と、`前のリスト` と `後のリスト` の 2 つのリストと、文書の末尾（WaveDrom の節の最後の図の下）を、GitHub と見比べる。MarkView と GitHub の両方を Dark にして、明暗で出し分ける画像をもう一度見る。両方を Light に戻し、`GitHub view` を切る（4.172.0）
 - **確認内容**:
   1. 見出しの階層と大きさが GitHub と同等である
   2. `h1` / `h2` の下に境界線がある
@@ -530,7 +530,7 @@ flowchart TD
   50. 手順 6 で切った後、「後ろに日本語が続く裸の URL」の `https://example.com/b` を押すと、既定のブラウザで `https://example.com/b` が開く（後ろの「を見る」が付かない。FR-050。4.163.0）
   51. **手順 4 で、リンクの節の「行き先の無い a」の行の「文字を囲んだ目印」が、GitHub と同じく、リンクの青ではなく本文と同じ色で出る**（下線は付く）。**「title だけの a」には、色も下線も付かない。** どちらも押しても何も起きず、手順 6 で切っても同じに見える（DSP-121。4.164.0。[BUG-094](../bugs/2026-12-19-bug-094-anchor-without-href-color.md)）
   52. **手順 4 で、生 HTML の節の「小さな画像（middle）」「（absmiddle）」「（texttop）」の 3 行の赤い四角が、GitHub と同じ高さに出る**——`middle` と `absmiddle` は文字のほぼ中央、`texttop` は文字の上の端にそろい、行が GitHub より高くならない。手順 6 で切っても、文字との位置の関係は変わらない（DSP-121。4.166.0。[BUG-096](../bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）
-  53. **手順 7 で、`width="50%"` と `width="200px"` の画像の幅が、GitHub と同じである**（MD-072, FR-022。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）
+  53. **手順 7 で、`width="50%"`・`width="200px"`・`width="100px;"` の画像の幅が、GitHub と同じである**（3 つ目が 2 つ目より広ければ NG。[BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)。4.209.0）（MD-072, FR-022。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）
   54. **手順 7 で、明暗で出し分ける画像が、Light では `LIGHT`、Dark では `DARK` の画像になる**（GitHub と同じ。MD-072。4.172.0。BUG-100）
   55. **手順 7 で、`コメントの前の段落` と `コメントの後の段落` の間に、MarkView でも GitHub でもコメントの文が出ておらず、そこだけ間隔が広がっていない**（MD-093。4.172.0）
   56. 手順 7 で、`前のリスト` と `後のリスト` が、MarkView でも GitHub でも 2 つのリストに分かれている（間に中身の無い `<!-- -->` がある。MD-093。4.172.0）
@@ -547,6 +547,11 @@ flowchart TD
   67. 手順 3 で、`見出しを題にした折りたたみ` の文字にマウスを乗せると、アンカーのアイコンが三角の左の外に出て、三角に重ならない（DSP-023。4.202.0。BUG-141）
   68. **手順 3 で、`HTML の中に書いた` の段落の下の表が、GitHub と同じく、左から `🚀 と ⚠️`・`（:rocket:）`・`✨と:rocket:`・`:rocket:`（コードの書体）である**（1 つ目のセルが `:rocket:` の文字のままなら NG。2 つ目から 4 つ目の `:rocket:` は、GitHub でも文字である）。その下の見出しは `📝 HTML の見出し` で、アウトラインにも同じ文字で並ぶ（MD-051, FR-040。4.207.0。[BUG-146](../bugs/2026-12-27-bug-146-html-emoji-shortcode.md)）
   69. **手順 3 で、`文字のすぐ後ろに書いた` の段落の下の項目が、GitHub と同じく、上から `完了:tada: と（:tada:）`・`🎉 完了🎉 と（🎉）`・`重要⚠️ と、下線をエスケープした ✅` である**（1 つ目が絵文字になっているか、3 つ目の終わりが `:white_check_mark:` の文字なら NG）（MD-051。4.208.0。[BUG-147](../bugs/2026-12-27-bug-147-markdown-shortcode-rule.md)）
+  70. **手順 4 で、列の幅を指定した表の 1 列目と 2 列目の幅が、GitHub と同じである**（3 つの列がどれも文字の幅まで縮んでいたら NG。MD-072。4.210.0。[BUG-149](../bugs/2026-12-27-bug-149-table-cell-size.md)）
+  71. **手順 7 で、`<image>` と書いた画像が、幅 120px の薄い赤の帯で出る**（帯が無く、説明の文のすぐ下が次の説明の文なら NG。MD-072。4.211.0。[BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)）
+  72. **手順 4 で、`段落と表のほかの要素に` の段落の下が、GitHub と同じく、上から 中央（`strong で囲んだ段落`）・中央（`middle と書いた段落`）・右（リスト）・中央（`文字だけの pre`）・左（`code の入った pre`）に寄っている**（MD-072。4.212.0。[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)）
+  73. **手順 3 で、`リストの項目に書いた折りたたみ` と `番号の項目に書いた折りたたみ` の行頭に、左から、項目の黒丸（番号の項目は `1.`）・三角・題が、重ならずに並ぶ。三角の左の端を押しても真ん中を押しても開き、もう一度押すと閉じる**（黒丸か番号が三角に重なって読めないか、三角を押しても開かなければ NG。手順 6 の既定の表示でも同じ。**L1 で必ず見る**。MD-026, DSP-121。4.217.0。[BUG-156](../bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md)）
+  74. **手順 4 で、`文の中に書いた宣言の <!DOCTYPE> は` の文に、`<!DOCTYPE>` が文字で出て、その後ろのかぎ括弧の中は空である**（GitHub と同じ。手順 6 の既定の表示でも同じ。MD-072。4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)）
 
 > [!NOTE]
 > **画像はここで見ない。** `testdata/showcase.md` は読み込みに失敗するリモート画像を含むが、
@@ -585,7 +590,7 @@ flowchart TD
 - **環境**: W1 / L1
 - **優先度**: 中
 - **関連要求**: MD-040, MD-002, FR-072, MD-003
-- **概要**: 5 種類の Alert が色とアイコン付きで表示され、リストや引用の中の `[!NOTE]` は GitHub と同じく普通の引用になることを確認する
+- **概要**: 5 種類の Alert が色とアイコン付きで表示され、リストや引用の中の `[!NOTE]` は GitHub と同じく普通の引用になり、種別の行の終わりに `\` や `<br>` を書いても Alert になることを確認する
 - **前提条件**: `testdata/showcase.md` を開き、**`GitHub view` を入れている**（ツールバーのボタンが押した見た目。4.133.0）。ブラウザで GitHub 上の**検証する rc のタグ**の `testdata/showcase.md` を開いている
 - **手順**:
   1. GitHub Alerts の節の NOTE / TIP / IMPORTANT / WARNING / CAUTION の表示を確認する
@@ -593,6 +598,7 @@ flowchart TD
   3. **リストの項目の中の `> [!NOTE]` と、引用の中の `> > [!WARNING]` を、GitHub の表示と見比べる**
   4. 5 種類の Alert の見出しの行（アイコンとラベル）と左の線を、GitHub と見比べる。MarkView と GitHub の両方を Dark にして、もう一度見る。両方を Light に戻す
   5. `GitHub view` のボタンを押して切り、5 種類の Alert を見る
+  6. 同じ節の最後の、`種別の行の終わりに` で始まる段落の下の 7 つの Alert と、`種別の後ろに文字や空白が残るものは` の下の 3 つの引用を、`GitHub view` を切ったままと、入れた状態の両方で見て、GitHub と見比べる（4.221.0）
 - **確認内容**:
   1. 各種別が異なる色の左ボーダーとアイコンで表示される
   2. ラベルが `Note` / `Tip` / `Important` / `Warning` / `Caution` の英語表記である
@@ -603,6 +609,8 @@ flowchart TD
   7. **手順 4 で、Dark でも見出しの行の太さと上下の余白が GitHub と同じである**（4.133.0）
   8. 手順 5 で切った後も、5 種類とも色・アイコン・ラベルが出る（既定の表示。4.133.0）。**左の線の色は、入れていたときと同じ**（既定の表示も GitHub と同じ。DSP-261。4.150.0）
   9. **手順 4 で、左の線の色が、Light でも Dark でも GitHub と同じである**（Dark の線は文字より濃い色。DSP-024, MD-003。4.133.0）
+  10. **手順 6 で、7 つとも色・アイコン・ラベルの付いた Alert になる。** 上から `Note`・`Tip`・`Important`・`Warning`・`Caution`・`Note`・`Tip` で、`[!NOTE]` などの文字・`\`・余分な空の行が残っていない。**`GitHub view` を入れても切っても同じ**（MD-040。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)。4.221.0）
+  11. **手順 6 の 3 つの引用は Alert にならず、`[!NOTE]` の文字が残る**（4.221.0）。確認内容 10 とあわせて、GitHub とどれも同じである
 
 > [!IMPORTANT]
 > **確認内容 5 は v1.1.0 では NG になる**（v1.0.0 から、入れ子の引用でも Alert として描いていた。BUG-025）。GitHub の公式文書は「Alerts cannot be nested within other elements.」としている。
@@ -671,9 +679,10 @@ flowchart TD
 - **前提条件**: `testdata/showcase.md` を開いている（数式の節にインライン数式・ブロック数式・通貨表記がある）。ネットワークを切断しておく。**`GitHub view` は切っておく**（ツールバーのボタンが押していない見た目。4.133.0）。**W1 と L1 の両方で実施する**（4.105.0 で L1 を足した。それまでは W1 だけで、NFR-061 が両方の環境で同等とする数式を L1 で見るケースが無かった）
 - **手順**:
   1. 「数式」の節のインライン数式（`$E = mc^2$`）とブロック数式（`$$...$$`）の表示を確認する
-  2. `$100 と $200` のような通貨表記の表示を確認する
+  2. `通貨表記の $100 と $200` で始まる段落と、その次の `変数の名前の` で始まる段落、さらに次の `日本語の直後の数式` で始まる段落と、`バッククォートで囲んだ` で始まる段落、``書いた `\` を`` で始まる段落とその下の 2 行のブロック数式、`段落の途中の` で始まる段落からリストまでと、`リストの項目や折りたたみの中で` で始まる段落の下の番号付きのリスト・折りたたみ・黒丸のリスト（4.220.0）の表示を確認する
   3. `$x_1 + x_2 = y$` の表示を確認する
   4. ツールバーの `GitHub view` のボタンを押し、手順 1〜3 の数式を見る。もう一度押して切り、数式を見る
+  5. 「数式」の節の最後の、`HTML の中に書いた数式も描きます` で始まる段落の下の、表・中央に寄せた式・独立した行の式と、その下の `段落でも表でもない所に書いた` と `段落の中でも、` で始まる 2 行を見る。`GitHub view` を入れて同じ所を見て、もう一度押して切る（4.214.0）
 - **確認内容**:
   1. オフラインでも数式が描画される
   2. 通貨表記が数式にならず、そのまま表示される
@@ -685,6 +694,10 @@ flowchart TD
   8. **手順 2 の `日本語の直後の数式` の段落で、`f(x)` と `a` と、2 行目の 2 つ（下付きの F の付いたもの）が、数式として描かれている。手順 4 で `GitHub view` を入れると、4 つとも `$f(x)$`・`$a$`・`$\text{S}{F}$`・`$\Sigma{F}$` という文字になり、周りの文と同じ色で読める。切ると、4 つとも数式に戻る**（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)。GitHub では、2 行目の途中が斜体になる。MD-003 の 2 つ目の表）
   9. **手順 2 の `バッククォートで囲んだ` の段落で、3 つの数式（下付きの x の足し算・`a`・`i`）が、前後に引用符のような記号の無い数式として描かれ、最後の `i` のすぐ後ろに `th` が続く。手順 4 で `GitHub view` を入れている間も、3 つとも数式のまま**（4.205.0。[BUG-144](../bugs/2026-12-27-bug-144-math-in-backticks.md)）
   10. **手順 2 の `段落の途中の` の段落で、`a² + b² = c²` と、分数の 2 つの式が、それぞれ独立した行の中央に大きく描かれ、上下に文が続く。次の段落の 2 つ（`e` で始まる式と、`x₁ + x₂`）は、文の中に描かれる。続く 2 つの式（`x + y = 5` と `x − y = 1`）と、リストの中の `n! + 1` は、独立した行の中央に描かれる。`$` はどこにも残らない。手順 4 で `GitHub view` を入れると、`a² + b² = c²` と `n! + 1` は文の中の小さな式になり、分数の式は `$$ \frac{1}{1 + x} $$` という文字になる（ほかの 4 つの置き方は変わらない）。切ると、元の置き方に戻る**（4.206.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)）
+  11. **手順 2 の ``書いた `\` を`` の段落で、1 つ目と 3 つ目の数式に波かっこ（`{x₁, x₂}`）が出て、2 つ目の `a` と `b` の間が少し空いている。下のブロック数式は 2 行で、`S = {a, b}` と `T = {c d}` になっている。手順 4 で `GitHub view` を入れると、1 つ目は波かっこの無い `x₁, x₂`、2 つ目は `a, b`、ブロック数式は 2 行のまま `S = a, b` と `T = c, d` になり、3 つ目だけは波かっこが残る。切ると、すべて元に戻る**（4.213.0。[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)。GitHub の実物と同じ）
+  12. **手順 5 で、`$` がどこにも残らず、表の 3 つの式がセルの中に、`a² + b² = c²` が中央に、積分の式が独立した行の中央に大きく描かれる。表の 2 つ目の式には波かっこ（`{x₂}`）があり、`<` が 2 つとも出ている。下の 2 行の式も、文の中に描かれる。`GitHub view` を入れると、下の 2 行の式だけが `$y_1 + y_2$`・`$z_1 + z_2$` という文字になり、ほかは数式のまま**（波かっこも残る）**。切ると、元に戻る**（4.214.0。[BUG-153](../bugs/2026-12-27-bug-153-html-math.md)。GitHub の実物と同じ）
+  13. **手順 5 で `GitHub view` を入れている間も、中央に寄せた `a² + b² = c²` の文字の間隔が、表の中の式と同じである**（字が離れてばらけていたら NG。**L1 で見る**——描き方がエンジンで違う。NFR-061。4.214.0。[BUG-153](../bugs/2026-12-27-bug-153-html-math.md)）
+  14. **手順 2 の `リストの項目や折りたたみの中で` の段落の下で、6 つの式（`{a} = 1/2`・`b = 1/2`・`c = 1/2`・`d₁ = 1`・`d₂ = 2`・`e = 1/2`）が、それぞれ独立した行の中央に描かれる。手順 4 で `GitHub view` を入れると、`a = 1/2`（波かっこは消える）・`c = 1/2`・`e = 1/2` は、それぞれの行の左の端に小さく描かれ、`d₁ = 1` と `d₂ = 2` は 1 行に並び、`b` の式だけは `$$ b = \frac{1}{2} $$` という文字になる。切ると、6 つとも元の置き方に戻る**（4.220.0。[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)）
 
 ### E2E-236: 画像
 - **環境**: W1 / L1
@@ -705,7 +718,7 @@ flowchart TD
   10. `Ctrl+O` で `testdata/e2e/README.md` を開き、画像の節の「大きさを持たない SVG」の画像（`testdata/e2e/images/nosize.svg`）を見る
   11. 続けて、画像の節の「生 HTML の画像」の小節の 3 つの画像を見る——生 HTML の `<img>` で、相対パスの `docs/img/sample.png`（`testdata/e2e/docs/img/sample.png`）、`./` 付きの `./docs/img/medium.png`（`testdata/e2e/docs/img/medium.png`）、`<p align="center">` の中の `./docs/img/badge.png`（`testdata/e2e/docs/img/badge.png`）を埋め込んである
   12. `testdata/e2e/README.md` の画像の節の `生 HTML の、空白を含むパスの画像` を見る（4.160.0）
-  13. `testdata/e2e/README.md` の画像の節の「大きさを書いた生 HTML の画像」の 3 つ（`testdata/e2e/docs/img/medium.png` を、`width="50%"`・`width="200px"`・`<p align="center">` の中の `width="30%"` で書いたもの）を見る。ウィンドウの幅を広げたり狭めたりする（4.172.0）
+  13. `testdata/e2e/README.md` の画像の節の「大きさを書いた生 HTML の画像」の 4 つ（`testdata/e2e/docs/img/medium.png` を、`width="50%"`・`width="200px"`・`<p align="center">` の中の `width="30%"`・`width="100px;"` で書いたもの）を見る。ウィンドウの幅を広げたり狭めたりする（4.172.0）
   14. 続けて「明暗で出し分ける画像」の 1 つ目（`testdata/images/theme-light.png` と `testdata/images/theme-dark.png`）と 2 つ目（`testdata/e2e/docs/img/sample.png` と `testdata/e2e/docs/img/wide.svg`）を見る。`Ctrl+Shift+T` で Dark にして見て、もう一度押して Light に戻す。**OS のテーマは変えない**（4.172.0）
   15. `Ctrl+Shift+T` で Dark にし、「明暗で出し分ける画像」の 2 つ目（Dark では `testdata/e2e/docs/img/wide.svg`）の原寸表示のボタンを押して戻し、拡大画面のボタンを押して見てから `Esc` で閉じる。Light に戻す（4.172.0）
   16. `Ctrl+Shift+T` で Dark にし、「明暗で出し分ける画像」の 3 つ目（暗い側の `testdata/images/nosuch-dark.png` が無いもの）を見る。Light に戻して、もう一度見る（4.172.0）
@@ -739,6 +752,7 @@ flowchart TD
   25. **手順 16 で、Light に戻すと、3 つ目の画像が `testdata/images/theme-light.png`（`LIGHT` の文字）に戻る**（破線の枠のままなら NG。FR-022。4.172.0。BUG-100）
   26. **手順 17 で、本文が横に動かない**（`testdata/images/low.png`。右に何も無い帯が出たら NG。UI-050。4.175.0。[BUG-105](../bugs/2026-12-20-bug-105-image-buttons-horizontal-scroll-webkitgtk.md)。`v1.2.0-rc.6` までは L1 で動いた）
   27. **手順 18 で、表の右端に縦のスクロールバーが出ていない**（`testdata/e2e/docs/img/medium.png` を縮めた画像の表。DSP-124。4.175.0。[BUG-110](../bugs/2026-12-20-bug-110-image-buttons-table-scrollbar.md)。`v1.2.0-rc.6` までは W1 で出た）
+  28. **手順 13 で、`testdata/e2e/docs/img/medium.png` を `width="100px;"` で書いた 4 つ目の画像が、`width="200px"` の画像の半分の幅で出る**（元の大きさで出たら NG。FR-022, MD-072。4.209.0。[BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)）
 
 > [!IMPORTANT]
 > **確認内容 13 は v1.1.0 では NG になる**（ヘッドレスの Edge で、v1.1.0 のフロントエンドが同じ SVG を 0 × 0 で描くことを確かめた。BUG-029 の 7.1。配布物の実機では未確認）。**v1.1.0 の検証用データには SVG が 1 つも無く、どの手動テストも大きさを持たない画像を見ていなかった。**
@@ -1292,6 +1306,7 @@ flowchart TD
   5. 手順 2 で、ボタンを押すたびにアウトラインペインが閉じて開き、ボタンの押下状態も合わせて変わる（FR-043）
   6. 手順 5 で、生 HTML で書いた見出しも並ぶ（`寄せた見出し` が 2 つと、`字下げと id のある見出し`）。クリックすると本文がその見出しへ移り、アウトラインのその項目が強調される（FR-040, FR-041。[BUG-139](../bugs/2026-12-27-bug-139-raw-html-heading-anchor.md)）
   7. 手順 5 で、同じ範囲に `🚀 絵文字の名前` と `数式 O(\log N) の中身` が並ぶ（絵文字のショートコードは絵文字で、数式は書いたとおりの中身で出る。FR-040。4.201.0。[BUG-140](../bugs/2026-12-27-bug-140-outline-emoji-math.md)）
+  8. 手順 5 で、同じ範囲に `画像の隣` が並び、その前に画像の名前（`見本`）が付いていない（FR-040。4.215.0。[BUG-154](../bugs/2026-12-27-bug-154-outline-image-alt.md)）
 
 ### E2E-252: アウトラインからの移動
 - **環境**: W1 / L1
@@ -3800,7 +3815,7 @@ flowchart TD
 ### E2E-413: Front Matter の表示の切り替え
 - **環境**: W1 / L1
 - **優先度**: 高
-- **関連要求**: FR-029, UI-057, MD-073, MD-002, UI-020, UI-021, UI-024, UI-090, FR-080, FR-060, FR-130, FR-140, FR-142, FR-145, MD-087, NFR-030, NFR-061, UI-110, UI-105, MD-003, FR-022, FR-072, MD-070, FR-028
+- **関連要求**: FR-029, UI-057, MD-073, MD-002, UI-020, UI-021, UI-024, UI-090, FR-080, FR-060, FR-130, FR-140, FR-142, FR-145, MD-087, NFR-030, NFR-061, UI-110, UI-105, MD-003, FR-022, FR-072, MD-070, FR-028, MD-060
 - **概要**: 3 つの見せ方の巡り方とツールチップ、表の形と値の書き方、原文の見た目、検索の対象、切り替えで保つ状態、Mermaid ファイルと生 HTML の器が切り替わらないことを確認する
 - **前提条件**: MarkView を終了して設定ファイル（E2E-313）を削除し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動している（Front Matter は既定で非表示、`GitHub view` は切）。テーマは Light にしておく（設定を消すと OS のテーマに従う。Dark で起動したら `Ctrl+Shift+T` で変える。4.134.0）。**テキストエディタで新しい空の文書（保存しない）を開いている**（手順 4 で貼り付ける）。**このケースは GitHub 上の検証する rc のタグの `testdata/e2e/frontmatter/yaml.md` と `testdata/e2e/frontmatter/alias.md`（4.133.0）も使う**
 - **手順**:
@@ -3814,7 +3829,7 @@ flowchart TD
   8. `Ctrl+O` で `testdata/e2e/diagrams/flow.mmd` を開き、Front Matter のボタンを 3 回押す。`Ctrl+O` で Front Matter の無い `testdata/e2e/README.md` を開き、ボタンを 3 回押す（表に戻る。4.120.0——1 回では原文のまま手順 9 へ進み、確認内容 9 が成り立たなかった）
   9. Front Matter を表にしたまま終了し、`MarkView testdata/e2e/frontmatter/yaml.md` で起動し直す。原文にしてから非表示に戻す
   10. Front Matter を表にして、`Ctrl+O` で `testdata/e2e/frontmatter/alias.md`（別名 `&` / `*` を使った YAML）を開き、GitHub 上の検証する rc のタグの `testdata/e2e/frontmatter/alias.md` と見比べる。終わったら Front Matter を非表示に戻す
-  11. 行番号のボタンで番号を出し、`GitHub view` を入れ、`testdata/e2e/frontmatter/alias.md` と `testdata/e2e/frontmatter/toml.md` を順に開き、GitHub 上の検証する rc のタグの `testdata/e2e/frontmatter/alias.md` と `testdata/e2e/frontmatter/toml.md` と、それぞれ見比べる。終わったら `GitHub view` を切り、行番号を隠す（4.160.0）
+  11. 行番号のボタンで番号を出し、`GitHub view` を入れ、`testdata/e2e/frontmatter/yaml.md`（4.219.0。手順 3 の GitHub のページと見比べる）を開いてから、`testdata/e2e/frontmatter/alias.md` と `testdata/e2e/frontmatter/toml.md` を順に開き、GitHub 上の検証する rc のタグの `testdata/e2e/frontmatter/alias.md` と `testdata/e2e/frontmatter/toml.md` と、それぞれ見比べる。終わったら `GitHub view` を切り、行番号を隠す（4.160.0）
   12. Front Matter を非表示にして、`Ctrl+O` で `testdata/e2e/frontmatter/toml-image.md`（TOML の Front Matter と画像のある文書）を開き、本文の画像を見る。`GitHub view` を入れ、本文の先頭の URL と画像を見て、`GitHub view` を切る（4.172.0）
 - **確認内容**:
   1. **手順 1 で、Front Matter はどこにも出ず**（MD-073。`v1.2.0-rc.4` までと同じ）、**本文の最後の節の生 HTML の器（`偽の表` と `偽の原文`）は 2 つとも見えている**。件数は `1 / 1`（本文の段落だけ。非表示の Front Matter は探さない。FR-029）
@@ -3835,6 +3850,9 @@ flowchart TD
   16. **手順 12 で、`GitHub view` の間、本文の先頭の URL のリンク（下線の引かれる所）が、`https://example.com/toml-noteを見る` の最後まで続く**（GitHub の決まりと同じ。MD-070, FR-072。4.172.0。[BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)）
   17. 手順 12 で、`GitHub view` の間も画像が出ている（BUG-097。4.172.0）
   18. 手順 11 で、`GitHub view` の間、`testdata/e2e/frontmatter/alias.md` の原文には各行の番号が出て、`testdata/e2e/frontmatter/toml.md` の本文の段落として出た Front Matter には番号が出ない（FR-028。4.172.0）
+  19. **手順 3 で、`formula` の値が `式 $E = mc^2$ と、文字のままの$100$` と、書かれたとおりの文字で出る。GitHub は `E = mc²` を数式で描くが、既定の表示では違ってよく、NG にしない**（MD-003, MD-073。4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）
+  20. **手順 11 で、`GitHub view` の間、`testdata/e2e/frontmatter/yaml.md` の `formula` の値の `E = mc²` が、GitHub と同じく数式で描かれ、`文字のままの$100$` は文字のまま出る**（4.219.0。BUG-158）
+  21. **手順 11 で、`testdata/e2e/frontmatter/toml.md` の本文の段落として出た Front Matter の `E = mc²` も、GitHub と同じく数式で描かれる。`GitHub view` を切ると、表の値は書かれたとおりの文字に戻る**（4.219.0。BUG-158）
 
 ### E2E-414: Front Matter を読めないときと区切りの規則
 - **環境**: W1

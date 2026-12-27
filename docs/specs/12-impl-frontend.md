@@ -39,7 +39,7 @@ frontend/
 │   ├── outline.js          アウトラインペイン
 │   ├── viewer.js           本文の挿入と後処理の順序・リンク・スクロール・フォーカス
 │   ├── redraw.js           同じ文書の再描画で引き継ぐ状態の控えと当て直し（IMP-220 の 0a・1・6a・11。4.175.0 で viewer.js から分けた）
-│   ├── decorate.js         本文の飾り付け（Alerts のアイコン・読み込みに失敗した画像・見出しのアンカー。IMP-225〜IMP-227）
+│   ├── decorate.js         本文の飾り付け（Alerts のアイコン・読み込みに失敗した画像・見出しのアンカー・折りたたみの三角。IMP-220, IMP-225〜IMP-227）
 │   ├── linenumbers.js      行番号の列（IMP-267。4.116.0）
 │   ├── readpos.js          見ていた本文の位置を保つ（IMP-267 の keepReadingPosition。4.142.0 で linenumbers.js から分けた）
 │   ├── picturetheme.js     生 HTML の <picture> の明暗の条件を、アプリのテーマに合わせる（IMP-226。4.171.0）
@@ -576,7 +576,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **1.** `#markdown.innerHTML = doc.html` で**一度に**挿入する（AR-052）。分割挿入や逐次追加を行わない。**挿入した直後に、開いている `<details>`（`open` を書いたもの）を控える**（読み手が開閉を変えたかを、次の 0a で見分けるため。4.157.0）。
 - **1a.** **文書の種類を本文の器に写す**（4.75.0）。`#markdown` に、画像ファイル（`doc.kind === 'image'`）なら `is-image-file` のクラスを付け、それ以外では外す（市松模様と中央への配置。DSP-129）。**Markdown（`doc.kind === 'markdown'`）なら `is-markdown` を付け、それ以外では外す**（`GitHub view` の体裁を当てる相手。IMP-269, DSP-024。4.131.0）。**図のファイルで `doc.noDiagrams` が真なら、本文の先頭に `<p class="no-diagrams">` を差し込み、`textContent` で `S.noDiagrams` を入れる**（FR-025, FR-026）。**判断は `doc.kind` と `doc.noDiagrams` で行い、HTML の `class` を見ない**（IMP-302）。
 - **1b.** **Front Matter の見せ方を当てる**（IMP-268 の `applyFrontMatter(#markdown)`。FR-029。4.116.0）。**1 と同じタスクの中で、描かせる前に行う**——Go は表と原文の両方を `hidden` を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
-- **1c.** **`GitHub view` の間なら、裸の URL のリンクを GitHub の範囲にする**（IMP-269 の `applyGitHubLinks(#markdown)`。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。検索・ボタン・行番号が本文を読む前に行う。
+- **1c.** **`GitHub view` の間なら、裸の URL のリンクを GitHub の範囲にする**（IMP-269 の `applyGitHubLinks(#markdown)`。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。検索・ボタン・行番号が本文を読む前に行う。**続けて `applyGitHubMath(#markdown)` を呼び、GitHub が数式にしないものを文字にする**（IMP-269。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）。手順 8 の描画より前に行うので、文字で出すものは描かれず、それしか無ければ KaTeX も読み込まない（MD-061）。**逆に、Front Matter の値の数式（`data-math-only-github`）は、ここで数式にする**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。返り値（描いていない数式ができたか）を手順 8 に渡す。
 - **1d.** **`<picture>` の明暗の条件を、アプリのテーマに合わせる**（IMP-226 の `applyPictureTheme(#markdown, state.theme)`。FR-022。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。**1 と同じタスクの中で行う**——画像を選んで読み始めるのは、いまのタスクが終わってからなので、間に合わせれば選ばれない画像を読みに行かない。
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
@@ -589,7 +589,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **6c.** GFM の表に並べ替えのボタンを付け、控えた並べ替えを当て直す（IMP-229。`doc.trigger` を渡す）。**その後に、表の拡大画面のボタンを付ける（IMP-259。4.186.0。開いていた拡大画面へ表を移すのは 10c。4.196.0）。**
 - **6d.** 編集モードの状態を画面へ写す（IMP-260 の `applyEditMode(doc)`）。コードブロックと図の編集のボタン（IMP-264）と修飾の操作（IMP-265）もここで付け直す。**修飾で残すと決めた選択（IMP-265）は、ここで当て直す。**
 - **7.** スクロール連動の監視対象を作り直す（IMP-222）。
-- **8.** 図と数式の遅延ロードと描画を起動する（IMP-230。図は `lazy.js` の `drawDiagrams`、数式は `drawMath`）。**Mermaid は `doc.needsMermaid`、KaTeX は `doc.needsKaTeX` のときだけ描く。PlantUML と WaveDrom（4.131.0。IMP-234）は `doc.needs…` を条件にせず常に描かせ、描くもの（鍵の合うブロック。`GitHub view` の間の Markdown の文書では無いものとみなす。IMP-230）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックは `needsPlantUML` を立てないが、理由は出す。IMP-233。4.105.0 で IMP-233 に合わせた。それまでは 3 つとも `needs*` に応じて起動すると書いていた）。**図の描画が 1 つ終わるたびに（成功・失敗のどちらでも）、`media.js` の `onDiagramSettled` を呼ぶ**（IMP-228）。図のボタンの配線、原寸表示の当て直し、拡大画面の差し替え（IMP-253）はそこで行う。**描画の世代を 1 つ進める**——前の描画の図の知らせは、ここから先は届かない（IMP-230）。
+- **8.** 図と数式の遅延ロードと描画を起動する（IMP-230。図は `lazy.js` の `drawDiagrams`、数式は `drawMath`）。**Mermaid は `doc.needsMermaid`、KaTeX は `doc.needsKaTeX` か、手順 1c が数式を作ったとき（4.219.0）だけ描く。PlantUML と WaveDrom（4.131.0。IMP-234）は `doc.needs…` を条件にせず常に描かせ、描くもの（鍵の合うブロック。`GitHub view` の間の Markdown の文書では無いものとみなす。IMP-230）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックは `needsPlantUML` を立てないが、理由は出す。IMP-233。4.105.0 で IMP-233 に合わせた。それまでは 3 つとも `needs*` に応じて起動すると書いていた）。**図の描画が 1 つ終わるたびに（成功・失敗のどちらでも）、`media.js` の `onDiagramSettled` を呼ぶ**（IMP-228）。図のボタンの配線、原寸表示の当て直し、拡大画面の差し替え（IMP-253）はそこで行う。**描画の世代を 1 つ進める**——前の描画の図の知らせは、ここから先は届かない（IMP-230）。
 - **9.** スクロール位置を設定する（13 章 `ScrollDTO` の `mode` に従う）。
 - **10.** アウトライン（IMP-224）とステータス（DSP-150）を更新する。**`doc.warnings` があれば、最初のものの文言を警告の色で出す**（不正なバイト列の置き換え。FR-021, DSP-151, IMP-302。v1.0.0 からの実物を 4.132.0 で書いた）。**画像ファイルでは、文字コードと行数の代わりに大きさ（`doc.fileSize`）を出し、寸法は画像の読み込みを待って足す**（IMP-228。UI-060）。
 - **10a.** **差し替えた本文の行の目印を集めて見張る**（IMP-267 の `attachLineNumbers(#markdown)`。FR-028。4.116.0。列の表示と幅は 0c で当てた。4.125.0）。番号を置くのは次のフレーム以降であり（`requestAnimationFrame`）、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが変わるたびに置き直る（IMP-267 の `ResizeObserver`）。
@@ -643,6 +643,12 @@ export function focusViewer()   // #viewer へ focus({ preventScroll: true })。
 > フォーカス移動を忘れても「クリックすれば動く」状態になり、不具合が見つけにくい。**
 
 `innerHTML` に渡す HTML は Go 側でサニタイズ済みである（IMP-116）。**フロントエンドで追加のサニタイズを行わないが、Go 側を経由しない文字列を `innerHTML` に渡してはならない。** UI 文言の挿入には `textContent` を用いる。
+
+**リストの中の折りたたみの三角を、こちらで描くかを決める**（MD-026, DSP-121, NFR-061。4.217.0。[BUG-156](../bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md)）
+
+- L1 の WebKitGTK は、項目の頭に書いた折りたたみ（`- <details>…`）で、項目の記号（黒丸や番号）を三角と同じ所に置く。記号が三角に重なって読めず、三角を押しても項目に当たって開かない。
+- **起動時に 1 回だけ、`decorate.js` の `initFoldTriangle` が見分ける**（`initViewer` が呼ぶ。最初の `renderDocument` より前）。見えない試しの項目を画面に置き、三角の所を `document.elementFromPoint` で指して、項目（`li`）が返れば重なっている。**エンジンの名前では決めない。** 試しの要素は、その場で取り除く。
+- 重なるときだけ `#app` に `data-fold-triangle="own"` を付ける。三角は CSS が描く（DSP-121）。**重ならないエンジンでは、何も変えない**——W1 の三角は書体も幅も違うので、同じ字で描くと題の位置がずれる（実測で 2〜4px）。
 
 **スクロール位置を、図と数式を描き終えるまで保つ**（FR-014, DSP-350。4.186.0。[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)）
 
@@ -933,12 +939,12 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
   ```
 
 - **`img` が `<picture>` の直接の子なら、`<picture>` の要素ごと包む**（`span.media-frame > picture > img`。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。`img` だけを包むと `picture` の直接の子でなくなり、`<source>` が効かなくなる。番号（`data-media-index`）・`align`・大きさを読む相手は、今までどおり中の `img` である。**本来の大きさを測る画像（下の `naturalSize`）には、`img.src` ではなく `img.currentSrc`（選ばれた画像）を読ませる。** 選ばれた候補の添え書きが `2x` の形なら、測る画像の `srcset` に同じ添え書きを付けて渡す（付けないと、画素の数のまま 2 倍の大きさに測られ、縮んでいない画像に原寸表示のボタンが出る）。 選び直し（テーマの切り替え・幅の条件）で `currentSrc` が変わったら、`load` で測り直してボタンと原寸表示の幅を決め直す（`load` が来ても `currentSrc` が同じなら何もしない。4.175.0）。**固有の大きさを持たない画像かも、器の `is-fluid` を外してから見分け直す**——付けたまま測ると本文の幅いっぱいに描かれているので、「大きさがある」と誤り、幅 0 に縮む。**拡大画面へ移している間は見分けず、閉じたときに決め直す**（`expand.js` が `scheduleUpdate` を呼ぶ）。再描画の後に拡大画面へ残っている前の本文の画像は、選び直しても包まない
-- **`width` が `%` の `img` は、割合を器に写す**（4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）: 器に `is-percent` を付け、`--media-percent` に、値の頭の数だけを読んで `<数>%` の形にして入れる（`50%/` のような値をそのまま入れると、CSS では無効になる）。CSS が器の幅をその割合にし、中の画像を器の幅いっぱいにする（DSP-124）。器は中身に合わせて縮む `inline-block` なので、`img` に割合を付けたままでは「自分の大きさの割合」になり、大きさが決まらない。`200px` の形の値は、ブラウザが数字として読むので何もしない。**左右の余白（`hspace`）も器へ写す**（`--media-hspace`。4.175.0。中の画像は器の幅いっぱいなので、残すと器からはみ出す）
+- **`width` が `%` の `img` は、割合を器に写す**（4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）: 器に `is-percent` を付け、`--media-percent` に、値の頭の数だけを読んで `<数>%` の形にして入れる（`50%/` のような値をそのまま入れると、CSS では無効になる）。CSS が器の幅をその割合にし、中の画像を器の幅いっぱいにする（DSP-124）。器は中身に合わせて縮む `inline-block` なので、`img` に割合を付けたままでは「自分の大きさの割合」になり、大きさが決まらない。**割合とみなすのは、数のすぐ後ろに `%` がある値だけ**とする（ブラウザの読み方と同じ。`50.%` は 50 %、`50 %` は 50px。4.209.0。[BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)）。`200px`・`200px;` の形の値は、ブラウザが数字として読むので何もしない。**左右の余白（`hspace`）も器へ写す**（`--media-hspace`。4.175.0。中の画像は器の幅いっぱいなので、残すと器からはみ出す）
 - **生 HTML の `img` が `align="left"` / `align="right"` を持つなら、包むときに器（`.media-image`）へ写す**（例: `is-align-left` / `is-align-right` のクラス。名前は実装で決めてよい。4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。MD-072, IMP-116）。**回り込むのは器とする**——包むと `img` は `inline-block` の器の中に入り、`img` の回り込みは器の中に閉じて本文に効かない（包む前は効いていた）。見た目は DSP-121 / DSP-124 が定める。**`align="center"` は写さない**（HTML の既定どおり、`img` 単体では左右に寄らない）。**`align` の値を読むだけで、`img` の属性は書き換えない**（値の形は IMP-116 が縛る）。**値は小文字にそろえてから比べる**（IMP-116 が 4.131.0 で `LEFT` なども通すようになった）。
 - **固有の大きさを持たない画像（`width` / `height` の無い SVG）は、器（`.media-image`）に `is-fluid` を付けて本文の幅いっぱいに描く**（FR-022, DSP-124。4.91.0。[BUG-029](../bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）。`inline-block` の器は中身に合わせて縮み、大きさを持たない SVG はその中で幅 0 になる（包む前は本文の幅いっぱいに描かれる。v1.1.0 は見分けず、Markdown に埋め込んだ同じ SVG が見えなかった）。
   - **見分けるのは、`naturalWidth` が 0 か、包んだ後に器が描かれているのに画像の幅が 0 に縮んだもの**とする（包んだ直後に測る）。**`naturalWidth` だけでは見分けられない**——Chromium（WebView2）は 300 と返す（ヘッドレスの Edge 157 で測った）。
   - **器が描かれていない（`getClientRects()` が空。閉じた `<details>` の中をエンジンが配置しない場合）ときは決めずに残し**、判定のやり直しの契機（下の「縮小表示中の判定」）で決める。
-  - **書き手が `width` / `height` を書いた画像（生 HTML。数字・`px`・`%`。IMP-116）は見分けず、その大きさで描く。**
+  - **書き手が `width` / `height` を書いた画像（生 HTML。頭が数の値。IMP-116）は見分けず、その大きさで描く。**
 - **画像が小さく、ボタンが画像に収まらないときは、ボタンの器に `is-outside` を付けて画像の右上の外側に出す**（DSP-124。4.81.0。画像ファイルの `.ico` など）。`mediabuttons.js` の `placeImageButtons` が、ボタンの表示を決めるたびに置き直す。
   - **置く前に計算で決める。いちど置いてみて測り、戻すやり方にしない**（4.175.0。[BUG-105](../bugs/2026-12-20-bug-105-image-buttons-horizontal-scroll-webkitgtk.md)）。WebKitGTK（2.52.6）は、外側に出したものを戻しても、はみ出していた幅を器が持ち続け、本文や表が横に動かせるままになる（それまでは、外側に置いて測ってから戻していた）。**決めるまでの間は、はみ出しに数えられない置き方（`is-placing`。`position: fixed`）にしておく**——作ったときから付けておき、決めたら外す。
   - ボタンの寸法は測り、余白と間隔（`top`・`right`・`column-gap`）は CSS の計算後の値を 1 度だけ読む（JavaScript に書き写さない）。**置き場所を決めること（`planImageButtons`。読むだけ）と、置くこと（`placeImageButtons`。書くだけ。変わらなければ書かない）を分け、まとめて決め直すときは、すべて読んでから書く**（NFR-012）——画像ごとに読み書きを繰り返すと 1 枚ごとに配置の計算が走り、画像 200 枚の文書で幅を変えるたびに、L1 で 1 秒近く止まった。ボタンが 2 つとも隠れていれば、決めない。幅が狭まって外側から内側へ戻すときだけは、器を組み直す（知らせが届くまでにはみ出した幅が、L1 で残るため）。外側へ出すときの上端は画像の上端にそろえ、その位置を `--media-actions-top` に入れる（行の高さより小さい画像は、器の上端より下に描かれる）。
@@ -1073,7 +1079,7 @@ export async function drawMermaid(root, gen)    // Mermaid だけを描く（IMP
 export async function redrawMermaid(root, gen)  // Mermaid だけを描き直す（IMP-231）
 export async function switchDiagramView(root, needsMermaid, gen) // GitHub view の切り替えで図を合わせる（IMP-269。4.131.0）
 export async function switchDiagramStyle(root, kinds, gen)       // 図の見た目の設定が変わった種類だけを描き直す（IMP-256。4.169.0）
-export function drawMath(root)                  // 数式を描く（IMP-232）。手順 8 で doc.needsKaTeX のときに呼ぶ
+export function drawMath(root)                  // 数式を描く（IMP-232）。手順 8 で、doc.needsKaTeX か、手順 1c が数式を作ったとき（4.219.0）に呼ぶ
 export async function renderMermaidImage(source, theme) // 図の PNG 保存のための描き直し（IMP-231, IMP-255。4.116.0）。SVG の文字列を返す
 
 // 再 export（IMP-200。呼び出し側は lazy.js だけを import する）
@@ -1090,7 +1096,7 @@ export { startDrawing } from "./drawing.js";                               // �
 - 読み込みは `frontend/vendor/` 配下への相対パスで行う。外部 URL を参照しない（AR-020）。
 - 一度読み込んだら `state.lazy` に記録し、以降は再読み込みしない（AR-021）。
 - **読み込み中の資産は、その読み込みを待つ。** `drawing.js` の `loadScript` / `loadStyle` は同じ `src` / `href` の約束を共有し、要素を 1 度だけ挿す。文書の描画とテーマの切り替えによる描き直し（IMP-231, IMP-233）が読み込みの途中で重なっても、**同じ資産を 2 度実行しない**（`viz-global.js` の Graphviz を含む。IMP-233）。**読み込めなかった（`error` になった）約束は忘れ、次の文書の描画（`F5` を含む）で読み直す**——`error` になった `<script>` は実行されていない（テーマの切り替えは、描けなかった図を描き直さない。IMP-231）。
-- **Mermaid と KaTeX は、`doc.needsMermaid` / `doc.needsKaTeX` が false の文書では呼び出さない。PlantUML は `doc.needsPlantUML` を条件にせずに呼び、描くもの（鍵の合う、取り込み指令で拒まれていないブロック）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックの理由を出すため。IMP-233）。**WaveDrom も、`doc.needsWaveDrom` を条件にせずに呼び、描くものが無ければ資産を読まずに戻る**（IMP-220 の手順 8。4.131.0）。**この呼び分けと早期の戻りが NFR-013 の実体である。**（4.105.0 で IMP-233 に合わせた。それまでは 3 つとも「false の文書では呼び出さない」と書いていた。）
+- **Mermaid と KaTeX は、`doc.needsMermaid` / `doc.needsKaTeX` が false の文書では呼び出さない（`GitHub view` の間だけ数式にするもの（IMP-269。4.219.0）があれば、KaTeX は呼ぶ）。PlantUML は `doc.needsPlantUML` を条件にせずに呼び、描くもの（鍵の合う、取り込み指令で拒まれていないブロック）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックの理由を出すため。IMP-233）。**WaveDrom も、`doc.needsWaveDrom` を条件にせずに呼び、描くものが無ければ資産を読まずに戻る**（IMP-220 の手順 8。4.131.0）。**この呼び分けと早期の戻りが NFR-013 の実体である。**（4.105.0 で IMP-233 に合わせた。それまでは 3 つとも「false の文書では呼び出さない」と書いていた。）
 - **`ensurePlantUML()` は読み込む順序を守る**。`viz-global.js` を先に、`plantuml.js` を後にする（AR-020, IMP-233）。**前者の読み込みに失敗したら、後者を読まないで false を返す。** Graphviz 不在のまま描こうとすると処理系ごと止まる（IMP-233 の 4）。
 - 読み込みと描画は本文の表示をブロックしない。`renderDocument` の完了後に非同期で実行する（NFR-012）。
 - **図の描画が 1 つ終わるたびに、成功・失敗・描画しなかったのいずれでも `media.js` の `onDiagramSettled(block)` を呼ぶ**（IMP-228）。テーマの切り替えによる描き直し（IMP-231, IMP-233）でも呼ぶ。**失敗のときにも呼ぶ**のは、拡大画面の差し替え（IMP-253）が「その図はもう来ない」ことを知って閉じる判断をするためである（FR-120 の「描画が終わってから判断する」）。
@@ -1222,6 +1228,7 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
 
 - **KaTeX の auto-render 拡張（`renderMathInElement`）を使わない。** Go 側の変換段階でデリミタ（`$` / `$$`）は既に除去されているため、デリミタ走査では一致しない。加えて auto-render は本文全体を走査するため、コードブロック内の `$` を数式と誤認する余地が生じ、MD-060 の「コードブロック内の `$` は数式として解釈しない」に反する。数式の範囲判定は Go 側の 1 箇所に集約する。
 - 要素ごとに `katex.render` を呼ぶため、1 つの数式の失敗が他の数式へ波及しない。
+- **独立した行に描くか（`displayMode`）は、要素と Go の付けた印（`data-display`。IMP-113）だけで決める**（`isDisplayMath`。4.206.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)）: `data-display="default"` は `GitHub view` でない間だけ（**`.math-block` に付いたものも**。リストの項目などの中のもの。4.220.0。[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)）、印の無い `.math-block` と `data-display="block"` はいつも。**印を先に見る。**画面で前後の行を見て決めない（AR-031）。
 - **`GitHub view` の間に文字で出しているもの（`data-as-text`。IMP-269）は描かない。描く相手は、KaTeX を読み終えてから選び直す**（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）——待つ間に `GitHub view` が切り替わると、先に選んだものは中身が文字に替わっており、`$` を含む文字を TeX として描く。
 - 失敗時は `throwOnError: false` により元のソースが赤字で出力される。DSP-271 の「元のソースを `--danger-fg` の等幅テキストで表示」と一致する。
 - **`errorColor` を必ず渡す。** 省略すると KaTeX が既定の `#cc0000` を**インラインスタイル**として書き込み、CSS からは `!important` なしに上書きできない。テーマにも追従しなくなる。トークンを参照する式（`var(--danger-fg)`）をそのまま渡せば、解決は要素の位置で起きるため Light / Dark の双方に追従する。
@@ -2593,9 +2600,11 @@ export function lineOf(element)          // data-line（<鍵>:<行>。IMP-129）
 export function ownFrontMatter(root)     // root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が <鍵>:frontmatter。IMP-125）。無ければ null（IMP-268。4.116.0）
 export function ownGitHubLink(box)       // data-link-github（IMP-120）の鍵が合えば { written, mark }、合わなければ null（IMP-269。4.163.0）
 export function ownGitHubMath(element)   // data-math-github（IMP-120）の鍵が合えば GitHub が出す文字、合わなければ null（IMP-269。4.204.0）
+export function ownGitHubTeX(element)    // data-tex-github（IMP-120）の鍵が合えば GitHub が渡す TeX、合わなければ null（IMP-269。4.213.0）
+export function ownGitHubOnlyMath(element) // data-math-only-github（IMP-120）の鍵が合えばその TeX、合わなければ null（IMP-269。4.219.0）
 ```
 
-- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` の 7 関数（後の 3 つは 4.116.0 と 4.163.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
+- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` / `ownGitHubMath` / `ownGitHubTeX` / `ownGitHubOnlyMath` の 10 関数（後の 6 つは 4.116.0・4.163.0・4.204.0・4.213.0・4.219.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
 - **照合を `editmode.js` ではなく葉のモジュール（`refs.js`）に置くのは、`lazy.js` / `copy.js` / `media.js` からも使うためである。** これらが `editmode.js` を import すると、`editmode.js` の依存を通じて循環しうる（`viewer.js` → `lazy.js` → `editmode.js` → …）。**`refs.js` は `state.js` 以外を import しない。**
 - `data-ref` の値は `<鍵>:<種類>:<番号…>` とし、種類と番号の形は IMP-120 の表のとおりとする。**鍵と種類の両方が合うときだけ真とする。** `ownSource` は `data-mermaid` / `data-plantuml` / `data-wavedrom` の有無ではなく、鍵の合う `mermaid` / `plantuml` / `wavedrom` の目印で判断する。
 - `toggleEditMode()` は、`state.editable` が偽なら何もせず `false` を返す（UI-021 のボタンは淡色）。**編集欄が開いていれば、終える側でも始める側でも IMP-264 の `refuseIfEditing()` で拒む**（FR-140。始める側で開いているのは、コメントの入力欄だけである。4.169.0。4.168.0 までは終える側だけを書いていた）。真なら `api.setEditMode(!state.editMode)` を呼び、返った `EditModeDTO.on` を `state.editMode` へ入れて画面へ写す。**呼んだら応答を待たずに `true` を返す**（IMP-244 は戻り値が `false` でなければ既定の動作を止める。`Promise` を返すと、開始できない状態の `false` と区別できない）。**呼ぶ前に見た目を変えない**——開始できなかった場合に戻す処理が要り、得るものが無い。
@@ -2968,7 +2977,7 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 | 生 HTML のブロックの前の `span.line-mark` | **すぐ後ろの要素の先頭**（**中身が注釈だけのブロックには、Go が目印を付けない**。IMP-129。4.171.0）。ただし、後ろの要素が鍵の合う自分の目印を持つなら番号を出さない（その要素の番号を使う）、後ろが文字（テキストノード）なら目印そのものの位置に置く、後ろに何も無ければ出さない（IMP-129 と同じ規則。4.116.0）。**後ろの最初のノードを探すとき、ほかの `span.line-mark` と空白だけの文字は飛ばす**（生 HTML の表の中の目印は、ブラウザの HTML パーサで `<table>` の前へ移されうる。IMP-129。空白は 4.125.0 で書き足した——HTML のブロックの間の改行が文字のノードとして残る）。後ろの要素が表（`<table>`）なら最初のセルの 1 行目で測る（4.125.0。表の上の枠と余白の分だけ番号が上にずれた）。**後ろの要素の先頭が、鍵の合う自分の目印を持つブロック（見出し・コードブロック・表の見出しの行など）なら、そのブロックの先頭の番号の位置で測る**——最初の子を、空白だけの文字とほかの `span.line-mark` を飛ばしてたどり、先頭が文字になったら（要素の 1 行目がその文字の行）たどるのをやめる。同じ高さになり、小さいほう（生 HTML の行）だけが出る（UI-056。4.125.0。P42 の独立したレビュー。`<div align="center">` で包んだ `# Title` は、`div` の 1 行目の高さで測ると見出しの行の高さと 7px ずれ、2 つの番号が重なって読めなかった。README によくある形） |
 | コードブロックの器（`.code-block`） | 中の `pre` の `span.line` の i 番目（0 起点）に「器の行 ＋ i」（各行。囲いの行は画面に無い）。**中の空行にも出す**（FR-028。4.116.0。利用者の判断。空行も `span.line` 1 つに包まれている） |
 | 図の器（`.code-block`。Mermaid・PlantUML・WaveDrom） | **描いた図が見えている間は、図の上端に器の行（中身の 1 行目）だけ**。原文が見えている間（描き終えるまで出している原文・描けなかった図・描かなかった図・**`GitHub view` でコードのまま見せている PlantUML と WaveDrom**（4.131.0））は、原文の `span.line` で各行（コードブロックと同じ） |
-| 数式のブロック（`.math-block`） | 要素の上端に 1 つ（中身の 1 行目） |
+| 数式のブロック（`.math-block`） | 要素の上端に 1 つ（中身の 1 行目）。**`GitHub view` で文字のまま出している間（`data-as-text`）は、段落と同じく、文字の 1 行目の高さに置く**（4.220.0。BUG-159） |
 | Front Matter の器（`.front-matter`） | 表の状態では表の行（上の `tr`）。原文の状態（と、表の状態で読めずに原文を出しているとき）は、原文の `span.line` の i 番目に「器の行（1）＋ i」（区切りの行を含む各行）。**`GitHub view` の間、別名を使った YAML は原文の各行、TOML の本文には出さない**（FR-028） |
 
 - **各行の番号を「器の行 ＋ i」で求めるのは、Go が 1 行を `span.line` 1 つで包んだものだけ**である（言語のあるコードブロックは chroma が、言語の無いコードブロックと図の原文は Go が同じ形で包む。利用者の判断。IMP-115, IMP-129）。
@@ -3121,9 +3130,13 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 **文字のまま出す数式**（`js/githubmath.js` の `applyGitHubMath(root)`。MD-060, MD-003, IMP-146。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）
 
 - Go は、GitHub が数式にしない `$…$` と `$$…$$` の要素に、GitHub が出す文字を `data-math-github` で持たせている（IMP-120）。**入れるとき**は、要素の中身（描いた数式か、描く前の TeX ソース）を取り出して控え、文字に入れ替えて `data-as-text` を付ける。**切るとき**は控えた中身を戻し、印を外す。描き終えていた数式は描き直さない。
+- **要素（`span.math-inline` と、リストの項目などの中の `div.math-block`。4.220.0）は残す。** 見える文字の数え方（IMP-266）・コメントの控え（IMP-281）・修飾の対象外（IMP-265）が、どちらの表示でも変わらない。検索は、文字で出している間だけ中を探す（KaTeX の出力ではないため。IMP-241。切り替えると検索は閉じる）。
 - 色は周りの文字に合わせる（DSP-024）。リンクや斜体の中のものが多いためである。
 - **鍵の合う要素だけを触る**（`refs.js` の `ownGitHubMath`。NFR-030）。
 - **戻したものに、まだ描いていない数式があれば真を返す**（手順 7）。
+- **`data-display="default"` の数式（`.math-inline` と `.math-block`）は、切り替えのたびに TeX ソースへ戻し、描き直しを頼む**（真を返す。4.206.0。`.math-block` は 4.220.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)）。独立した行に描いたものと文の中に描いたものは、KaTeX の出す形（分数の大きさ・総和の添え字の置き方）が違い、CSS だけでは替えられない。ソースは KaTeX が残した `annotation` から取り、描けなかったものは文字のまま使う。KaTeX は読み終えているので、画面に出る前に描き終わる。
+- **`data-tex-github` を持つ数式（`.math-inline` と `.math-block`）は、入れるときに書いたとおりの TeX を控えて GitHub の TeX に入れ替え、切るときに戻す**（4.213.0。[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)）。どちらも `data-rendered` を外して描き直しを頼む（真を返す）。控えるソースの取り方は、上の `data-display` と同じ。**先にこちらを行う**——両方に当たる数式は、`data-rendered` が外れるので 2 度は戻さず、`drawMath` が新しい TeX を今の置き方で描く。鍵の合う要素だけを触る（`ownGitHubTeX`）。GitHub の TeX が描けない式は、既定の表示の書き間違いと同じく赤い原文になる（MD-060）。
+- **`data-math-only-github` を持つ文字（Front Matter の値と、TOML の本文の部分。IMP-125）は、入れるときに数式にし、切るときに書かれたとおりの文字へ戻す**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。入れるときは、文字を `data-as-math` に控え、`math-inline` のクラスを付けて、中身を目印の TeX に替え、描くよう頼む（真を返す）。切るときは、控えた文字を戻し、付けたものをすべて外す（往復した後の HTML が元と同じになる）。鍵の合う要素だけを触る（`ownGitHubOnlyMath`）。`data-as-math` はサニタイズが通さない（IMP-116）ので、書き手は装えない。
 
 **GitHub が変わったとき**（MD-002）は、`github.css` か `GITHUB_DIAGRAM`（IMP-231。4.169.0 から `mermaidstyle.js`）を直す。**コードの色（`genchroma` の言語ごとの組。IMP-114）は既定の表示にも効くので、変える前に、既定の表示をどうするかを利用者が決める**（MD-002, DSP-013。4.150.0。4.171.0 で書き分けた）。違いを挙げる道具は BR-055。
 
@@ -3393,6 +3406,7 @@ export function clearMarks()
   - **読み込めなかった画像の代替テキスト（`.img-broken`）**（4.179.0。画像には控える文字が無い（FR-161）。読めるようになると、同じ文字が見つからなくなる）
   - 自前の部品の文字（検索の走査から外すもの（IMP-241）と同じ一覧）、Front Matter の `front-matter-body`（行の目印が無い。`GitHub view` でしか見えない）
 - **見えていなくても入れるもの**（位置は求めるが、●は見えるまで出さない）: **閉じた `<details>` の中**と、**隠した Front Matter**。外すと、同じ文字が本文の別の所にあるときにそちらへ●が付き、まとめ直し（FR-162）で誤った行番号をファイルに書く（4.171.0）。**Front Matter は、見せている方（表か原文）だけを入れ、非表示の間は表（読めなければ原文）を入れる**——両方を入れると、同じ文字が 2 度出ることになる。
+- **`GitHub view` の間だけ数式で出している文字（`data-as-math` を持つもの。IMP-269）は、数式の要素の中を見ずに、控えた文字を入れる**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。既定の表示で値に付けたコメントが `GitHub view` でも見つかり、逆も同じになる。索引の部分には文字のノードの代わりに要素（`box`）を持たせ、範囲（`range`）の端がそこにかかるときは、数式の全体に広げる。`anchorFromRange` も、数式の全体を 1 つの文字の並びとして控える。
 - 行の番号は、その文字を含むまとまりの目印の行とする。コードブロックと原文は `span.line` の順番で 1 行ずつ数える（IMP-267 と同じ）。
 
 **探し方**（`locateAll`。FR-160）

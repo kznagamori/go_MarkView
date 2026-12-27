@@ -268,7 +268,7 @@ sequenceDiagram
     GM-->>DOC: HTML（目印付き。IMP-120。生 HTML には tagfilter を当てて書き出す。MD-072, IMP-111）
     DOC->>DOC: 生 HTML の pre lang をコードブロックへ / 生 HTML の文字の中の裸の URL をリンクへ（IMP-115, IMP-138）
     DOC->>DOC: Front Matter の器（表と原文）を goldmark の出力の前に置く（表の値の裸の URL もリンクへ。FR-029, IMP-125）
-    DOC->>DOC: サニタイズの前の走査（文字色の 1 宣言でない style を落とす / URL の空白を %20 に。IMP-116）
+    DOC->>DOC: サニタイズの前の走査（文字色の 1 宣言でない style を落とす / URL の空白を %20 に / src のある image を img に。IMP-116）
     DOC->>SAN: サニタイズ (MD-072)
     SAN->>SAN: サニタイズの後の走査（生 HTML の id と a の name に接頭辞 / type の無い input の除去 / 文字色の style をクラスへ / 生 HTML の画像の URL の書き換え。AR-031, AR-053）
     SAN-->>DOC: 安全な HTML

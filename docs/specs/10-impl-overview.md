@@ -111,22 +111,28 @@ go_MarkView/
 │   │   └── *_test.go
 │   ├── renderer/               IMP-110 系
 │   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter を YAML も TOML も除く。4.116.0 から。IMP-111, IMP-121, IMP-125）
+│   │   ├── alertmarker.go      GitHub Alerts の種別の行を読む（IMP-112。4.221.0）
 │   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
 │   │   ├── math.go             数式ノードの保護（IMP-113）
 │   │   ├── mathgithub.go       GitHub が文字のまま出す数式の目印（IMP-146。4.204.0）
 │   │   ├── mathdouble.go       段落の途中の `$$…$$` と、行をまたぐ `$…$`（IMP-113。4.206.0）
+│   │   ├── mathtex.go          GitHub が数式に渡す TeX の目印（IMP-146。4.213.0）
+│   │   ├── mathhtml.go         HTML の中の数式（IMP-148。4.214.0）
+│   │   ├── mathplace.go        数式がどの要素の中にあるか（IMP-146, IMP-148。4.220.0）
 │   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
 │   │   ├── wavedrom.go         wavedrom ブロックの取り出し（IMP-115。4.131.0）
 │   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
 │   │   ├── highlight.go        chroma 設定とコードブロックのラッパ（IMP-114, IMP-115）
 │   │   ├── prelang.go          生 HTML の pre lang をコードブロックへ置き換える（IMP-115。4.160.0）
 │   │   ├── rawfilter.go        生 HTML を書き出すときの tagfilter と noscript の読み替え（IMP-111。4.160.0）
+│   │   ├── rawdecl.go          文の途中の宣言を、GitHub と同じ決まりで読む（IMP-111。4.218.0）
 │   │   ├── rawscan.go          その下で、タグとして読まれる所の区切りを求める（IMP-111。4.161.0）
 │   │   ├── anchor.go           見出しスラッグ生成（IMP-117）
 │   │   ├── imageurl.go         画像 URL の書き換え（IMP-118。source の srcset は 4.171.0）
 │   │   ├── rootimage.go        一番外側に直に置いた生 HTML の画像を段落で包む（IMP-116。4.181.0）
 │   │   ├── rawheading.go       生 HTML の見出しのアンカーと一覧、生 HTML の有無の印（IMP-116, IMP-117。4.200.0）
 │   │   ├── drivelink.go        リンクのドライブ文字で始まる宛先（IMP-118, IMP-120。4.141.0）
+│   │   ├── emptylink.go        行き先が空か `#` だけのリンク（IMP-116。4.175.0）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
 │   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）
 │   │   ├── barelinkscan.go     その始まりと終わりの決まり（文字の並びだけを見る）
@@ -134,7 +140,7 @@ go_MarkView/
 │   │   ├── barelinkhtml.go     生 HTML と Front Matter の表の中の裸の URL
 │   │   ├── fence.go            フェンスの囲いの行の記録と FenceLocation・前置きの組み立て（IMP-111, IMP-121, IMP-122）
 │   │   ├── locate.go           書き換え位置の特定（Locate。IMP-121）
-│   │   ├── linkend.go          リンクと画像の閉じの位置の記録（IMP-111, IMP-123）
+│   │   ├── linkend.go          構文解析器の組み立てと、リンクと画像の閉じの位置の記録（IMP-111, IMP-123）
 │   │   ├── visible.go          修飾するブロックの見える文字の対応付け、文字色の一覧（IMP-123）
 │   │   ├── visiblebuild.go     見える文字の走査（IMP-123）
 │   │   ├── visiblemarks.go     記法の記号の区間（IMP-123）
@@ -148,6 +154,7 @@ go_MarkView/
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
 │   │   ├── frontmattergh.go    GitHub view のための Front Matter（別名の印・TOML の本文。IMP-125。4.160.0）
+│   │   ├── frontmattermath.go  GitHub view の間だけ数式にする所の目印（IMP-125。4.219.0）
 │   │   ├── emojisize.go        大きく出す絵文字の包み（IMP-145。4.186.0）
 │   │   ├── emojihtml.go        HTML の中の絵文字のショートコード（IMP-147。4.207.0）
 │   │   ├── shortcode.go        絵文字のショートコードの決まりと、Markdown の文字への当て方（IMP-147。4.208.0）
@@ -242,7 +249,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
-- **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）。**新しいパッケージは作らない。**
+- **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）と `mathgithub.go`（IMP-146。4.204.0）と `mathtex.go`（同。4.213.0）と `mathhtml.go`（IMP-148。4.214.0）と `mathplace.go`（IMP-146, IMP-148。4.220.0）と `alertmarker.go`（IMP-112。4.221.0）と `emojihtml.go`（IMP-147。4.207.0）と `shortcode.go`（同。4.208.0）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）、4.191.0・4.195.0 で分けた `commentmenu.js`・`commentnav.js`・`menuplace.js`・`errortext.js`・`commentindex.js`、4.204.0 で足した `githubmath.js`。**新しいパッケージは作らない。**
 - **4.169.0 で足すもの**（`v1.2.0-rc.7` の追加要望）: `document` の `comment*.go`（IMP-139）、`renderer` の `commentblocks.go`（IMP-139）、`desktop` の `comment.go` と `dto_comment.go`（IMP-199, IMP-324）、`frontend/js/` の図の見た目とコメントのモジュール（IMP-200）、`frontend/vendor/plantuml/themes.js`（IMP-236）。**新しいパッケージは作らない。**
 - **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。
 - **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。
