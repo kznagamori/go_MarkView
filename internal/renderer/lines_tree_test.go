@@ -12,7 +12,7 @@ import (
 // linkRangeSpan は GitHub view の広い範囲の囲み（data-link-github。IMP-120）。
 var linkRangeSpan = regexp.MustCompile(`(?s)<span data-link-github="[^"]*">(.*?)</span>`)
 
-// stripMarkers は出力 HTML から、目印の属性（data-ref / data-link / data-line / data-locked）と、
+// stripMarkers は出力 HTML から、目印の属性（data-ref / data-link / data-line / data-locked / data-math-github / data-tex-github / data-display）と、
 // span.line-mark・div.front-matter の要素（中身ごと）を取り除いた HTML を返す（UT-230 のケース 19）。
 //
 // **取り除くのは要素と属性だけとし、取り除いた要素の後ろの空白と改行の違いは比べない**（4.120.0）——
@@ -23,10 +23,11 @@ var linkRangeSpan = regexp.MustCompile(`(?s)<span data-link-github="[^"]*">(.*?)
 func stripMarkers(t *testing.T, s string) string {
 	t.Helper()
 
-	// GitHub view の広い範囲の span（IMP-138。4.163.0）は、鍵のあるときだけ付く。囲みだけを外し、中は残す
+	// GitHub view の広い範囲の span（IMP-138。4.163.0）は、鍵のあるときだけ付く。囲みだけを外し、中は残す。GitHub が独立した行に描くか
+	// （data-display。IMP-146）も、鍵のあるときだけ決める（4.220.0）
 	s = linkRangeSpan.ReplaceAllString(s, "$1")
 
-	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true}
+	drop := map[string]bool{"data-ref": true, "data-link": true, "data-line": true, "data-locked": true, attrDataMathGitHub: true, attrDataTeXGitHub: true, attrDataDisplay: true}
 	z := html.NewTokenizer(strings.NewReader(s))
 	var (
 		b       strings.Builder
@@ -120,8 +121,8 @@ func testLinesKeepTree(t *testing.T) {
 	}
 
 	// showcase.md の一番外の Alert の数（入れ子の例は普通の引用になる）。人が書いたリテラル（UT-031）。
-	if n := len(withClass(byTag(scanElements(t, keyed.HTML), "div"), "markdown-alert")); n != 5 {
-		t.Errorf("鍵ありの出力の div.markdown-alert が %d 個, want 5", n)
+	if n := len(withClass(byTag(scanElements(t, keyed.HTML), "div"), "markdown-alert")); n != 14 {
+		t.Errorf("鍵ありの出力の div.markdown-alert が %d 個, want 14", n)
 	}
 
 	got, want := stripMarkers(t, keyed.HTML), stripMarkers(t, plain.HTML)
