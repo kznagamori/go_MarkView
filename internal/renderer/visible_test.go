@@ -221,6 +221,30 @@ func TestVisible(t *testing.T) {
 		}
 	})
 
+	// ケース 35: 種別と同じ行に書いた本文（BUG-160）。取り除いた <br> とその後ろの空白を数えず、位置は本文の文字を指す。
+	t.Run("35 種別と同じ行の本文", func(t *testing.T) {
+		tb := visible(t, "> [!NOTE]<br> ab\n> c", textN(0))
+		if got := string(tb.Visible); got != "ab\nc" {
+			t.Errorf("text:0 = %q, want %q", got, "ab\nc")
+		}
+		want := []Span{{14, 15}, {15, 16}, {16, 17}, {19, 20}}
+		if len(tb.Source) != len(want) {
+			t.Fatalf("Source = %v, want %v", tb.Source, want)
+		}
+		for i := range want {
+			if tb.Source[i] != want[i] {
+				t.Errorf("Source[%d] = %v, want %v", i, tb.Source[i], want[i])
+			}
+		}
+	})
+
+	t.Run("35 種別の行の注釈と同じ文字", func(t *testing.T) { // 位置を探し始めるのは本文の頭から
+		tb := visible(t, "> [!NOTE]<!-- [^ --><br>[^1]\n\n[^1]: a\n", textN(0))
+		if len(tb.Source) != 1 || tb.Source[0] != (Span{24, 28}) {
+			t.Errorf("Source = %v, want [{24 28}]", tb.Source)
+		}
+	})
+
 	// ケース 14: 表のセルも対象（UT-110 の基本の文書の本体 1 行目 1 列目）。
 	t.Run("14 表のセル", func(t *testing.T) {
 		const src = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| x |\n"
@@ -495,6 +519,24 @@ func testVisibleMarks(t *testing.T) {
 		want := []Span{{0, 3}, {3, 6}}
 		if !reflect.DeepEqual(tb.Source, want) {
 			t.Errorf("Source = %v, want %v", tb.Source, want)
+		}
+	})
+
+	// ケース 31: $`…`$ は、バッククォートと、途中の改行・引用の記号も含めて 1 つの部品（BUG-144）。
+	t.Run("31 バッククォートで囲んだ数式", func(t *testing.T) {
+		tb := visible(t, "> a$`x +\n> y`$b", textN(0))
+		want := []Span{{2, 3}, {3, 14}, {14, 15}}
+		if !reflect.DeepEqual(tb.Source, want) || !hasAtom(tb, Span{Start: 1, Stop: 2}) {
+			t.Errorf("Source = %v, want %v（部品 %v）", tb.Source, want, tb.Atoms)
+		}
+	})
+
+	// ケース 32: 文の途中の $$…$$ と、行をまたぐ $…$ は、前後の区切りと、途中の改行・引用の記号も含めて 1 つの部品（BUG-145）。
+	t.Run("32 $$ と行をまたぐ数式", func(t *testing.T) {
+		tb := visible(t, "> a$$x$$, $y\n> +z$.", textN(0))
+		want := []Span{{2, 3}, {3, 8}, {8, 9}, {9, 10}, {10, 18}, {18, 19}}
+		if !reflect.DeepEqual(tb.Source, want) || !hasAtom(tb, Span{Start: 1, Stop: 2}) || !hasAtom(tb, Span{Start: 4, Stop: 5}) {
+			t.Errorf("Source = %v, want %v（部品 %v）", tb.Source, want, tb.Atoms)
 		}
 	})
 }

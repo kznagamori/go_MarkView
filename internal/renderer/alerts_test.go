@@ -238,3 +238,103 @@ func TestRender_AlertsNested(t *testing.T) {
 		}
 	})
 }
+
+// TestRender_AlertMarkerLine は、種別の行を「解いた後の文字」で見ることを検証する
+// （UT-204 のケース 12〜30。根拠: MD-040 / IMP-112。BUG-160）。
+//
+// v1.0.0 から、行を書かれたままの文字で見ており、行の終わりに `\`・`<br>`・注釈を付けた Alert や、`\[!NOTE]` と
+// 書いた Alert が、普通の引用で出ていた。**ケース 12〜22 とケース 23〜30 は対で書く**——前だけなら「種別で始まれば
+// Alert」とする実装が通る。
+func TestRender_AlertMarkerLine(t *testing.T) {
+	const (
+		head = "<div class=\"markdown-alert markdown-alert-note\">\n<p class=\"markdown-alert-title\">Note</p>\n"
+		body = head + "<p>body</p>\n</div>\n"
+	)
+
+	alerts := []struct{ name, in, want string }{
+		{"12 強制改行の \\", "> [!NOTE]\\\n> body", body},
+		{"12 小文字と \\", "> [!note]\\\n> body", body},
+		{"13 行の終わりの空白 2 つ", "> [!NOTE]  \n> body", body},
+		{"13 行の終わりの空白 1 つ", "> [!NOTE] \n> body", body},
+		{"13 行の終わりのタブ", "> [!NOTE]\t\n> body", body},
+		{"13 行の終わりのタブ 2 つ", "> [!NOTE]\t\t\n> body", body},
+		{"13 行の終わりの空白とタブ", "> [!NOTE]  \t\n> body", body},
+		{"14 <br> と行の終わりのタブ 2 つ", "> [!NOTE]<br>\t\t\n> body", body},
+		{"16 注釈と行の終わりのタブ 2 つ", "> [!NOTE]<!-- x -->\t\t\n> body", body},
+		{"14 <br> と行の終わりの空白", "> [!NOTE]<br> \n> body", body},
+		{"16 注釈と行の終わりの空白", "> [!NOTE]<!-- x --> \n> body", body},
+		{"14 <br>", "> [!NOTE]<br>\n> body", body},
+		{"14 <br/>", "> [!NOTE]<br/>\n> body", body},
+		{"14 <BR />", "> [!NOTE]<BR />\n> body", body},
+		{"14 属性のある <br>", "> [!NOTE]<br class=\"x\">\n> body", body},
+		{"15 <br> と同じ行の本文", "> [!NOTE]<br>body", body},
+		{"15 <br> と空白と同じ行の本文", "> [!NOTE]<br>  body", body},
+		{"15 同じ行の本文と次の行", "> [!NOTE]<br> body\n> next", head + "<p>body\nnext</p>\n</div>\n"},
+		{"16 注釈", "> [!NOTE]<!-- x -->\n> body", body},
+		{"16 2 行にわたる注釈", "> [!NOTE]<!-- x\n> y -->\n> body", body},
+		{"16 注釈と \\", "> [!NOTE]<!-- x -->\\\n> body", body},
+		{"16 注釈と <br>", "> [!NOTE]<!-- x --><br>body", body},
+		{"17 \\[", "> \\[!NOTE]\n> body", body},
+		{"17 \\[ と \\", "> \\[!NOTE]\\\n> body", body},
+		{"17 \\]", "> [!NOTE\\]\n> body", body},
+		{"17 文字参照", "> &#91;!NOTE&#93;\n> body", body},
+		// 取り除く改行は 1 つだけ（GitHub と同じ）
+		{"18 <br> が 2 つ", "> [!NOTE]<br><br>body", head + "<p><br>body</p>\n</div>\n"},
+		{"18 \\ の次の行の <br>", "> [!NOTE]\\\n> <br>body", head + "<p><br>body</p>\n</div>\n"},
+		{"18 <br> の後ろの \\", "> [!NOTE]<br>\\\n> body", head + "<p><br>\nbody</p>\n</div>\n"},
+		// 段落を終わらせるタグ
+		{"19 <hr>", "> [!NOTE]<hr>body", head + "<p><hr>body</p>\n</div>\n"},
+		{"19 <h4>", "> [!NOTE]<h4>body</h4>", head + "<p><h4 id=\"user-content-body\">body</h4></p>\n</div>\n"},
+		{"19 <div>", "> [!NOTE]<div align=\"center\">body</div>", head + "<p><div align=\"center\">body</div></p>\n</div>\n"},
+		// サニタイズで消えるタグでも、段落は終わる（<article> と <section>。GitHub と同じ）
+		{"19 <article>", "> [!NOTE]<article>body</article>", body},
+		{"19 <section> と <h4>", "> [!NOTE]<section><h4>body</h4></section>", head + "<p><h4 id=\"user-content-body\">body</h4></p>\n</div>\n"},
+		// 本文がほかのブロック（空の段落を残さない）
+		{"20 <br> の次がリスト", "> [!NOTE]<br>\n> - body", head + "<ul>\n<li>body</li>\n</ul>\n</div>\n"},
+		{"20 注釈の次がリスト", "> [!NOTE]<!-- x -->\n> - body", head + "<ul>\n<li>body</li>\n</ul>\n</div>\n"},
+		{"20 空行の後ろの段落", "> [!NOTE]<br>\n>\n> body", body},
+		// 本文の書き出しは、種別の行の後ろだけから決まる
+		{"21 本文が太字", "> [!NOTE]\\\n> **body**", head + "<p><strong>body</strong></p>\n</div>\n"},
+		{"22 本文の中の改行は残す", "> [!NOTE]\\\n> body\\\n> next", head + "<p>body<br>\nnext</p>\n</div>\n"},
+	}
+	for _, tt := range alerts {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := render(t, tt.in); got != tt.want {
+				t.Errorf("入力 %q\n got: %q\nwant: %q", tt.in, got, tt.want)
+			}
+		})
+	}
+
+	// ケース 23〜30: 普通の引用のまま（過検出の検査）。種別の文字が残る。
+	quotes := []struct{ name, in, keep string }{
+		{"23 \\ だけで終わる（改行にならない）", "> [!NOTE]\\", "[!NOTE]\\"},
+		{"23 \\ の次がリスト（改行にならない）", "> [!NOTE]\\\n> - body", "[!NOTE]\\"},
+		{"24 <br> だけ", "> [!NOTE]<br>", "[!NOTE]<br>"},
+		{"24 注釈だけ", "> [!NOTE]<!-- x -->", "[!NOTE]"},
+		{"25 \\ の後ろに文字", "> [!NOTE]\\ body\n> next", "[!NOTE]\\ body"},
+		{"25 注釈の後ろに文字", "> [!NOTE]<!-- x --> body\n> next", "[!NOTE] body"},
+		{"26 空白と <br>", "> [!NOTE] <br>body", "[!NOTE] <br>body"},
+		{"26 注釈と空白と <br>", "> [!NOTE]<!-- x --> <br>body", "[!NOTE] <br>body"},
+		{"27 太字", "> [!NOTE]**body**\n> next", "[!NOTE]<strong>body</strong>"},
+		{"27 <strong>", "> [!NOTE]<strong>body</strong><br>\n> next", "[!NOTE]<strong>body</strong>"},
+		{"27 コード", "> [!NOTE]`body`\n> next", "[!NOTE]<code>body</code>"},
+		{"28 種別が太字の中", "> **[!NOTE]**\\\n> body", "<strong>[!NOTE]</strong>"},
+		{"28 種別の前に <br>", "> <br>[!NOTE]<br>body", "<br>[!NOTE]<br>body"},
+		{"29 未知の種別と \\", "> [!FOO]\\\n> body", "[!FOO]<br>"},
+		{"29 未知の種別と <br>", "> [!FOO]<br>body", "[!FOO]<br>body"},
+		{"30 消えるタグの後ろに文字", "> [!NOTE]<meta charset=\"utf-8\">body", "[!NOTE]body"},
+		{"30 リストの項目の中", "- > [!NOTE]\\\n  > body", "[!NOTE]<br>"},
+		{"30 引用の中の引用", "> > [!NOTE]<br>body", "[!NOTE]<br>body"},
+	}
+	for _, tt := range quotes {
+		t.Run(tt.name, func(t *testing.T) {
+			got := render(t, tt.in)
+			if strings.Contains(got, "markdown-alert") || !strings.Contains(got, "<blockquote>") {
+				t.Errorf("入力 %q が普通の引用でない\n出力: %s", tt.in, got)
+			}
+			if !strings.Contains(got, tt.keep) {
+				t.Errorf("入力 %q の出力に %q が無い\n出力: %s", tt.in, tt.keep, got)
+			}
+		})
+	}
+}

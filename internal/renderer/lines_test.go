@@ -241,6 +241,31 @@ func TestRender_LineMarkers(t *testing.T) {
 		}
 	})
 
+	// ケース 29〜31: 種別の行に、強制改行・注釈・<br> を付けた Alert（BUG-160）。本文の番号は、本文のある行。
+	t.Run("29 種別の行の終わりの\\と注釈", func(t *testing.T) {
+		for _, src := range []string{"> [!NOTE]\\\n> a", "> [!NOTE]<br>\n> a", "> [!NOTE]<!-- x -->\n> a"} {
+			res, els := renderLines(t, src)
+			wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}, {"p", 2}})
+		}
+		res, els := renderLines(t, "> [!NOTE]<!-- x\n> y -->\n> a")
+		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}, {"p", 3}})
+	})
+
+	// ケース 30: 本文が種別と同じ行から始まる。同じ番号を 2 か所に出さない（番号は見出しだけに出る）。
+	t.Run("30 種別と同じ行の本文", func(t *testing.T) {
+		res, els := renderLines(t, "> [!NOTE]<br>a\n> b\n>\n> c")
+		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}, {"p", 4}})
+
+		res, els = renderLines(t, "> [!NOTE]<hr>a")
+		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}})
+	})
+
+	// ケース 31: 種別の行の後ろが別のブロック（段落が残らない）。
+	t.Run("31 種別の行の次がリスト", func(t *testing.T) {
+		res, els := renderLines(t, "> [!NOTE]<br>\n> - a")
+		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}, {"li", 2}})
+	})
+
 	// ケース 9: 広いリスト / 入れ子のリスト。
 	t.Run("9 広いリスト", func(t *testing.T) {
 		res, els := renderLines(t, "- a\n\n- b")
