@@ -16,9 +16,10 @@ import (
 
 // 生 HTML の寄せと表の属性の値（MD-072 の表, IMP-116。4.131.0）。**値の範囲を絞るのは、極端な値で表の
 // 組み立てを重くさせないためでもある。** 寄せの語は大文字と小文字を区別しない（GitHub と同じ）。
+// 文字の寄せの justify は 4.160.0、middle（ブラウザは中央と読む）は 4.212.0 で足した（BUG-151）。
 var (
 	alignPattern     = regexp.MustCompile(`(?i)^(?:left|center|right)$`)
-	alignTextPattern = regexp.MustCompile(`(?i)^(?:left|center|right|justify)$`)                                                          // 4.160.0
+	alignTextPattern = regexp.MustCompile(`(?i)^(?:left|center|middle|right|justify)$`)
 	alignImgPattern  = regexp.MustCompile(`(?i)^(?:left|center|right|top|middle|bottom|baseline|texttop|absmiddle|abscenter|absbottom)$`) // 4.160.0
 	valignPattern    = regexp.MustCompile(`(?i)^(?:top|middle|bottom|baseline)$`)
 	colspanPattern   = regexp.MustCompile(`^(?:1000|[1-9][0-9]{0,2})$`) // 1〜1000

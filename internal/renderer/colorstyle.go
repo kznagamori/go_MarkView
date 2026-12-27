@@ -63,6 +63,7 @@ func isTextColorValue(v string) bool {
 //     BUG-087）。bluemonday は `RequireParseableURLs` の下で空白を含む URL を落とす。**スキームの検査は今どおり
 //     サニタイズが行う**（置き換えるのは空白だけ）。Go が出した URL は空白を含まないため変わらない
 //   - `src` のある `image` を `img` に替える（readImageAlias。4.211.0。BUG-150）
+//   - すぐ中が `code` の `pre` の `align` を落とす（preAlign。4.212.0。BUG-151）
 //   - 行き先が空か `#` だけの `a` の href を、サニタイズを通る印に替える（emptyLinks。4.175.0。BUG-106）
 //   - `media` か `type` が書いてあって形に合わない `source` の `srcset` を消す（dropBadSource。4.171.0。BUG-100）
 //
@@ -71,6 +72,7 @@ func isTextColorValue(v string) bool {
 func beforeSanitize(converted []byte, links emptyLinks) []byte {
 	var out bytes.Buffer
 	out.Grow(len(converted))
+	var pre preAlign
 
 	z := html.NewTokenizer(bytes.NewReader(converted))
 	for {
@@ -80,12 +82,14 @@ func beforeSanitize(converted []byte, links emptyLinks) []byte {
 		}
 
 		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			pre.skip(tt, z.Raw())
 			out.Write(z.Raw())
 			continue
 		}
 
 		raw := append([]byte(nil), z.Raw()...)
 		tok := z.Token()
+		pre.see(&out, tok, len(raw))
 
 		changed := readImageAlias(&tok)
 		switch tok.Data {
@@ -129,6 +133,49 @@ func readImageAlias(tok *html.Token) bool {
 		}
 	}
 	return false
+}
+
+// preAlign は、すぐ中が `<code>` の `<pre>` の `align` を落とすために、直前の `<pre>` を控える（MD-072, IMP-116。4.212.0。
+// BUG-151）。
+//
+// GitHub は、`<pre>` のすぐ中が `<code>`（間は空白だけ）のとき、コードブロックとして `<pre>` を作り直し、書かれた align を
+// 落とす。中が文字の `<pre align="center">` では残す（どちらも公開ファイルで確かめた）。
+type preAlign struct {
+	at, end int    // 控えた <pre> の、出力の上の区間。end が 0 なら控えていない
+	bare    string // align を除いた綴り
+}
+
+// see は開始タグを読んだときに呼ぶ（out へ書く前）。控えた <pre> のすぐ中が <code> なら align を除いた綴りに書き直し、
+// align のある <pre> なら控える。size は、これから out へ書く綴りの長さ。
+func (p *preAlign) see(out *bytes.Buffer, tok html.Token, size int) {
+	if p.end > 0 && tok.Data == "code" {
+		space := append([]byte(nil), out.Bytes()[p.end:]...)
+		out.Truncate(p.at)
+		out.WriteString(p.bare)
+		out.Write(space)
+	}
+	*p = preAlign{}
+	if tok.Data != "pre" {
+		return
+	}
+	attr := make([]html.Attribute, 0, len(tok.Attr))
+	for _, a := range tok.Attr {
+		if a.Key != "align" {
+			attr = append(attr, a)
+		}
+	}
+	if len(attr) == len(tok.Attr) {
+		return
+	}
+	tok.Attr = attr
+	*p = preAlign{at: out.Len(), end: out.Len() + size, bare: tok.String()}
+}
+
+// skip は開始タグのほかを読んだときに呼ぶ。空白だけの文字なら控えたままにし、ほかは控えを捨てる。
+func (p *preAlign) skip(tt html.TokenType, raw []byte) {
+	if tt != html.TextToken || len(bytes.Trim(raw, " \t\n\f\r")) > 0 {
+		*p = preAlign{}
+	}
 }
 
 // escapeURLSpaces は属性 name の値の前後の空白（HTML の空白）を除き、中の半角の空白を %20 に置き換える。変えたかを返す。

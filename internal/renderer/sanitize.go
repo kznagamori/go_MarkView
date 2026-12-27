@@ -33,6 +33,19 @@ var allowedElements = []string{
 	"abbr", "cite", "q", "time", "ruby", "rt", "rp",
 }
 
+// alignTextElements は align を文字の寄せとして通す要素（MD-072, IMP-116。値は alignTextPattern）。
+//
+// ブラウザは、どの要素の align も文字の寄せとして扱い、中の段落や見出しに受け継ぐ。`<strong align="center">` で段落を
+// 囲んだ README が GitHub で中央に寄るのは、このためである。4.211.0 までは 1 行目だけで、中央に寄らなかった（BUG-151）。
+//
+// 入れていないもの: 自前の規則を持つ img・table、文字を寄せない hr・br・col・colgroup・picture・source、GitHub がタグごと
+// 落とす u・small・cite・abbr・time・figure・figcaption。
+var alignTextElements = []string{
+	"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "tr", "thead", "tbody", "tfoot",
+	"a", "b", "i", "strong", "em", "s", "del", "strike", "ins", "mark", "sub", "sup", "span", "code", "kbd", "samp", "var", "q",
+	"ruby", "rt", "rp", "blockquote", "pre", "ul", "ol", "li", "dl", "dt", "dd", "details", "summary",
+}
+
 // ownClasses は本アプリと goldmark が出力するクラス名（IMP-116）。
 //
 // chroma のトークンクラスは数が多く更新もされるため、ここには並べず
@@ -167,12 +180,13 @@ func Policy() *bluemonday.Policy {
 	//
 	// 生 HTML の寄せ（README でよく書かれる <p align="center"> など）にも、同じ 3 つの値だけを許す
 	// （MD-072, IMP-116。BUG-041。4.105.0）。**値を 3 つの語に絞るため、style と違い、配置や大きさを
-	// 変えて画面の要素（チェックボックス・セル）に重ねることには使えない。** 要素と値を広げない。
+	// 変えて画面の要素（チェックボックス・セル）に重ねることには使えない。** 値を縛らずに広げない。
 	//
 	// 4.160.0 で値を足した（GitHub と同じ。BUG-085）: 文字の並ぶ要素と表のセル・行・区画には justify、img には文字との縦の
 	// 位置。table は 3 つのまま。**1 つの要素に align の規則を 2 つ書かない**（どちらかに合えば通るため、値の縛りが緩む）。
-	p.AllowAttrs("align").Matching(alignTextPattern).
-		OnElements("th", "td", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "thead", "tbody", "tfoot")
+	//
+	// 4.212.0 で、文字を持つほかの要素（alignTextElements）と値の middle も通した（GitHub と同じ。BUG-151）。
+	p.AllowAttrs("align").Matching(alignTextPattern).OnElements(alignTextElements...)
 	p.AllowAttrs("align").Matching(alignPattern).OnElements("table")
 	p.AllowAttrs("align").Matching(alignImgPattern).OnElements("img")
 
