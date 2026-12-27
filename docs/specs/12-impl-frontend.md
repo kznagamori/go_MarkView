@@ -581,7 +581,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
 - **4.** GitHub Alerts のアイコンを付与する（IMP-225）。
-- **5.** 見出しにアンカーを付与する（IMP-227）。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。
+- **5.** 見出しにアンカーを付与する（IMP-227）。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。**表のセル（`td`）は、行の目印で終わるものにだけ付ける**（DSP-122。4.226.0。[BUG-161](../bugs/2026-12-28-bug-161-table-cell-tail-margin.md)）——目印で終わらないセルは CSS の `:last-child` で足り、セルの多い表で全部のセルを見て回らずに済む。
 - **5a.** 画像に番号（`data-media-index`）を振る（IMP-228 の `numberImages`）。**6 より前に行う**——6 で読み込みに失敗した画像が置き換わると、順番が数えられなくなる（FR-120）。 **図のブロックにも番号を控える**（IMP-228 の `numberDiagrams`。4.196.0）。
 - **6.** 画像の読み込み失敗を捉える配線を行う（IMP-226）。
 - **6a.** 0a で控えた `<details>` を、同じ順番のものについて、控えた開閉に戻す（FR-014。**閉じたものも戻す**。控えの無いものは文書のとおりのままにする。4.157.0）。**9 より前に行う**——開閉で高さが変わり、先にスクロール位置を合わせると位置がずれる。
@@ -687,6 +687,11 @@ export function attachCopyButtons(root) // root は #markdown
 - クリップボードへの書き込みは **Go 側の API を経由する**（AR-062, IMP-310）。`navigator.clipboard` は権限や実行文脈によって失敗しうるため、これを既定経路にしない。
 - 成功時はボタンのアイコンを `icon-check` に差し替え、1.5 秒後に戻す（DSP-252）。
 - **Front Matter の原文（`.front-matter-source`。IMP-125, IMP-268）にはコピーボタンを付けない**（FR-060, UI-057。4.116.0）——文書の中のコードブロックではない。原文は `.code-block` ではないため、上の走査に入らない。**Front Matter の器に `.code-block` のクラスを足さない**（足すと、このボタンと、編集のボタン（IMP-264）と、図の描画の対象選び（IMP-230）が拾う）。文字は選んでコピーできる。
+- **先に、生 HTML の `<pre>` のうち、すぐ中が `<code>` だけ（間は空白だけ）のものを `<div class="code-block raw-code">` で包む**（`wrapRawCode`。FR-060, MD-003。4.230.0。利用者の指示）。GitHub は、この形だけをコピーボタンの付いた箱に入れる。
+  - **どちらの表示でも包み、ボタンを見せるのは `GitHub view` の間だけとする**（既定の表示では `components.css` が出さない）。切り替えで要素を動かさないので、フォーカス・横に動かした位置・検索とコメントの控えが保たれる。
+  - 中が文字だけの `<pre>`・`<code>` の前後に文字のある `<pre>`・既に `.code-block` か Front Matter の原文の中にある `<pre>` は包まない。
+  - **器には目印（`data-ref`）が無い**ので、編集のボタン（IMP-264）と図の描画（IMP-230）の対象にはならない。行番号とコメントは、器の前の `span.line-mark` で今までどおり数える（IMP-267, IMP-281）。
+  - 末尾の余白の印（IMP-220 の手順 5 の `markTails`）は、包んだ後に付ける。**`<pre><code>` はコードブロックとして 16px を残し、包まない `<pre>` は 0 になる**（DSP-121, DSP-122, DSP-260）。
 
 **別名を使った YAML の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）の `data-alias` のあるものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
 
@@ -3100,7 +3105,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | # | 処理 |
 | --- | --- |
 | 1 | 編集欄が開いていれば `deps.refuseIfEditing()` で拒んで戻る（FR-140） |
-| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときは図の見た目の枚も閉じる**（`deps.closeDiagramStyle(false)`。UI-028。4.169.0）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`、`#btn-diagramstyle`（4.169.0））にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
+| 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときは図の見た目の枚も閉じる**（`deps.closeDiagramStyle(false)`。UI-028。4.169.0）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`、`#btn-diagramstyle`（4.169.0））にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠すコピーボタン（別名の原文の `.front-matter > .front-matter-source > .copy-btn`（IMP-268）と、生 HTML の `<pre><code>` の `.raw-code > .copy-btn`（IMP-221。4.230.0））にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——2 つの表示では図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
 | 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`applyGitHubMath`（下記。4.204.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |

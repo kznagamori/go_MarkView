@@ -125,7 +125,7 @@ flowchart LR
 | FR-063 | 右クリックメニュー | IMP-249, IMP-120, IMP-116, IMP-310, IMP-193, IMP-260, IMP-315, IMP-251, IMP-220, IMP-102, IMP-202, IMP-265, IMP-270, IMP-138, IMP-280 | DSP-140, DSP-015, DSP-352, DSP-141, DSP-350 |
 | FR-070 | テーマの切り替え | IMP-243, IMP-231, IMP-233, IMP-151, IMP-303, IMP-210, IMP-234, IMP-269, IMP-235, IMP-236, IMP-226 | DSP-011, DSP-370, DSP-041 |
 | FR-071 | 初回起動時のテーマ | IMP-151, IMP-175, IMP-303, IMP-210, IMP-243 | DSP-011 |
-| FR-072 | GitHub と同じ見た目（`GitHub view`） | IMP-269, IMP-150, IMP-151, IMP-303, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-229, IMP-230, IMP-231, IMP-232, IMP-241, IMP-243, IMP-244, IMP-247, IMP-249, IMP-255, IMP-264, IMP-265, IMP-267, IMP-268, IMP-290, IMP-302, IMP-321, IMP-114, IMP-153, IMP-295, IMP-254, IMP-138, IMP-235, IMP-256 | DSP-024, DSP-013, DSP-032, DSP-100, DSP-101, DSP-124, DSP-131, DSP-141, DSP-270, DSP-274, DSP-311, DSP-352, DSP-361, DSP-370, DSP-390, DSP-050, DSP-301, DSP-320, DSP-350, DSP-272, DSP-174 |
+| FR-072 | GitHub と同じ見た目（`GitHub view`） | IMP-269, IMP-150, IMP-151, IMP-303, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-221, IMP-229, IMP-230, IMP-231, IMP-232, IMP-241, IMP-243, IMP-244, IMP-247, IMP-249, IMP-255, IMP-264, IMP-265, IMP-267, IMP-268, IMP-290, IMP-302, IMP-321, IMP-114, IMP-153, IMP-295, IMP-254, IMP-138, IMP-146, IMP-235, IMP-256 | DSP-024, DSP-013, DSP-032, DSP-100, DSP-101, DSP-124, DSP-131, DSP-141, DSP-251, DSP-270, DSP-274, DSP-311, DSP-352, DSP-361, DSP-370, DSP-390, DSP-050, DSP-301, DSP-320, DSP-350, DSP-272, DSP-174 |
 | FR-073 | 図の見た目の設定（`Diagram style`） | IMP-256, IMP-235, IMP-236, IMP-234, IMP-230, IMP-231, IMP-233, IMP-150, IMP-151, IMP-153, IMP-303, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-243, IMP-254, IMP-255, IMP-264, IMP-267, IMP-269, IMP-290 | DSP-175, DSP-275, DSP-270, DSP-272, DSP-274, DSP-301, DSP-311, DSP-350, DSP-352, DSP-361, DSP-370, DSP-050 |
 | FR-080 | 文書内検索 | IMP-241, IMP-321, IMP-229, IMP-268, IMP-244, IMP-269, IMP-257 | DSP-160, DSP-161, DSP-360, DSP-361, DSP-352, DSP-132 |
 | FR-081 | 表示倍率の変更 | IMP-242, IMP-267 | DSP-021, DSP-350, DSP-130, DSP-311, DSP-180 |
@@ -219,7 +219,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | MD-001 | 準拠する仕様 | IMP-111 | DSP-001, DSP-012, DSP-024 |
 | MD-002 | 判定基準 | IMP-041 | DSP-001, DSP-024, DSP-012, DSP-121 |
-| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-111, IMP-114, IMP-229, IMP-231, IMP-232, IMP-268, IMP-138, IMP-235 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-270 |
+| MD-003 | 既定の表示と `GitHub view` の違い | IMP-269, IMP-111, IMP-114, IMP-221, IMP-229, IMP-231, IMP-232, IMP-268, IMP-138, IMP-146, IMP-148, IMP-235, IMP-125 | DSP-024, DSP-012, DSP-013, DSP-122, DSP-251, DSP-270 |
 | MD-010 | フォント | IMP-145, IMP-211, IMP-303 | DSP-020, DSP-121 |
 | MD-011 | 基本メトリクス | — | DSP-020, DSP-021 |
 | MD-020 | 見出し | IMP-117, IMP-227 | DSP-022, DSP-023, DSP-121 |
@@ -448,7 +448,7 @@ flowchart LR
 | IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
 | IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-014, FR-032, FR-050, MD-010, NFR-061 |
 | IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061, MD-026 |
-| IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053 |
+| IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053, FR-072, MD-003 |
 | IMP-222 | スクロール連動 | FR-042, AR-051, NFR-012, AR-053, FR-041, BR-054 |
 | IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140, FR-145, AR-051 |
 | IMP-224 | アウトラインの構築 | FR-040, FR-041, MD-026, UI-040, AR-053, FR-042, UI-052, BR-054 |
@@ -606,7 +606,7 @@ flowchart LR
 | DSP-182 | 状態画面のボタン | FR-016, UI-052, UI-100, UI-103 |
 | DSP-190 | ドロップオーバーレイ | FR-011, UI-070 |
 | DSP-250 | コードブロックの外観 | MD-032, FR-028, UI-057, FR-124 |
-| DSP-251 | コピーボタン | FR-060, FR-029, UI-057, FR-150, UI-053 |
+| DSP-251 | コピーボタン | FR-060, FR-029, UI-057, FR-150, UI-053, FR-072, MD-003 |
 | DSP-252 | コピー成功の表示 | FR-061 |
 | DSP-260 | GitHub Alerts の外観 | MD-040, FR-028 |
 | DSP-261 | Alerts の種別ごとの色とアイコン | MD-040 |
@@ -728,7 +728,7 @@ flowchart LR
 > | FR-126 / FR-122 / UI-053 / UI-104（表の拡大画面） | 対象外（画面） | **E2E-357**・**E2E-358**（W1 / L1）。`testdata/e2e/generated/edit/wide-tables.md`（結合した表・生 HTML の表・狭い表・リストの中の表）・`testdata/e2e/generated/large-table.md`（12 列 × 3,000 行） | `frontend/js/` の `tablebutton.js`・`tableexpand.js`（新）・`expand.js`・`expandbar.js`・`pngwire.js`・`shortcuts.js`・`contextmenu.js`・`menuplace.js`・`viewer.js`・`docswitch.js`、`css/` | `docs/usage.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（4.195.0）。**利用者向け文書は未** |
 > | BR-052 / BR-054 / BR-055（検査の追加） | UT-815〜UT-817・UT-825・UT-830・UT-831・UT-835・UT-836・UT-838〜UT-840 | E2E-109 の 11・12・14・21〜25 | `scripts/jscheck`・`scripts/smoke`・`scripts/ghcompare` | `CLAUDE.md` のコマンド | 道具とテストは済（4.187.0）。**`CLAUDE.md` は未** |
 >
-> **不具合 21 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0。BUG-134 は、速さと位置の直しの終わりの単体テストで、BUG-135 はその直しの途中で見つけた。4.193.0・4.194.0）:
+> **不具合 48 件**（どれも `v1.2.0-rc.8` の実装で直す。利用者の判断。BUG-131 は、テストを先に書く間に見つけた。BUG-132・BUG-133 は、Go の側の実装の確かめで見つけた。4.189.0。BUG-134 は、速さと位置の直しの終わりの単体テストで、BUG-135 はその直しの途中で見つけた。4.193.0・4.194.0。BUG-136 は、P75b の独立したレビューで見つけた。4.197.0。BUG-137 は、そのレビューの指摘を直す途中で見つけた。4.198.0。BUG-138 は、BUG-137 の直しの途中で、BUG-139 と BUG-140 は BUG-138 の調べで、BUG-141 は BUG-139 の調べで、BUG-142 は BUG-140 の調べで、BUG-143〜BUG-145 は BUG-142 の調べで、BUG-146 は BUG-139 の調べで、BUG-147 は BUG-140 と BUG-146 の調べで、BUG-148 は BUG-146 を、BUG-149 は BUG-148 を、BUG-150 は BUG-149 を、BUG-151 は BUG-139 を公開ページと比べていて、BUG-152 は BUG-143 の調べで、BUG-153 は BUG-152 の突き合わせで、BUG-154 は BUG-140 の調べで、BUG-155 は BUG-139 の調べで、BUG-156 は BUG-141 の調べで、BUG-157 は BUG-139 の調べで、BUG-158 は BUG-144 と BUG-152 の調べで、BUG-159 は BUG-145 の調べで、BUG-160 は BUG-146 の調べで、BUG-161 は、コードブロックで終わるセルの余白（4.225.0）の調べで、BUG-162 は BUG-161 の調べで見つけた。4.199.0〜4.229.0）:
 >
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
@@ -778,6 +778,8 @@ flowchart LR
 > | [BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)（`GitHub view` で、Front Matter の値の中の数式が文字のまま出る。`v1.2.0-rc.6` から。4.219.0 で足した） | UT-227 のケース 25〜30（新しい `frontmattermath_test.go`）、UT-826 のケース 35〜38、UT-836 の v とケース 13・14。UT-214 のゴールデンは見本を足した分 | E2E-413 の手順 3・11・確認内容 19〜21。`testdata/e2e/frontmatter/` の `yaml.md`・`toml.md`、`testdata/showcase.md` | `internal/renderer/` の `frontmattermath.go`（新しい）・`frontmatter.go`・`mathhtml.go`・`sanitize.go`・`renderer.go` と、`frontend/js/` の `refs.js`・`githubmath.js`・`viewer.js`・`commentindex.js`・`commentpos.js` | **済**（4.219.0） |
 > | [BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)（`GitHub view` で、リストや折りたたみの中のブロック数式が、GitHub と違って独立した行に大きく出る。`v1.2.0-rc.6` から。4.220.0 で足した） | UT-205 のケース 68〜74（新しい `mathnest_test.go`）、UT-826 のケース 39〜42。UT-214 のゴールデンは見本を足した分 | E2E-235 の手順 2・4・確認内容 14。`testdata/showcase.md` | `internal/renderer/` の `mathplace.go`（新しい）・`mathgithub.go`・`mathhtml.go`・`math.go`・`sanitize.go` と、`frontend/js/` の `lazy.js`・`githubmath.js`・`linerows.js`、`frontend/css/github.css` | **済**（4.220.0） |
 > | [BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)（`> [!NOTE]\` や `> [!NOTE]<br>` のように、種別の行の終わりに強制改行・`<br>`・注釈を付けた Alert が、普通の引用で出る。`v1.0.0` から。4.221.0 で足した） | UT-204 のケース 12〜30、UT-220 のケース 35、UT-230 のケース 29〜31、UT-120 のケース 30。UT-214 のゴールデンは見本を足した分 | E2E-233 の手順 6・確認内容 10・11。`testdata/showcase.md` | `internal/renderer/` の `alertmarker.go`（新しい）・`alerts.go`・`lines.go` | **済**（4.221.0） |
+> | [BUG-161](../bugs/2026-12-28-bug-161-table-cell-tail-margin.md)（表のセルの中に空行をはさんで書いた段落やリストの下に、16px の余分な余白が出る。`v1.2.0-rc.5` から。4.226.0 で足した） | 対象外（画面の側）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 4・6 と確認内容 75。`testdata/showcase.md` | `frontend/js/decorate.js`、`frontend/css/markdown.css` | コードも済（4.226.0）。**push した後の `scripts/ghcompare` は未**（公開ページでは直した後に確かめた） |
+> | [BUG-162](../bugs/2026-12-28-bug-162-list-item-gap.md)（空行をはさんで書いた `<li>` の間の 4px の余白が無くなる。`v1.2.0-rc.5` から。4.229.0 で足した） | 対象外（画面の側）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 4・6 と確認内容 76。`testdata/showcase.md` | `frontend/css/markdown.css` | コードも済（4.229.0）。**push した後の `scripts/ghcompare` は未**（公開ページでは直した後に確かめた） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
