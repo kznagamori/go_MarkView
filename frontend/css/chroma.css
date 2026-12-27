@@ -258,6 +258,16 @@
   color: #0550ae;
 }
 
+#app .markdown-body .code-block:is([data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]) .gh {
+  color: #0550ae;
+  font-weight: bold;
+}
+
+#app .markdown-body .code-block:is([data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]) .gu {
+  color: #0550ae;
+  font-weight: bold;
+}
+
 #app .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {
   color: #0550ae;
 }
@@ -428,6 +438,14 @@
 
 #app[data-theme="dark"] .markdown-body .code-block:is([data-lang="avsc" i], [data-lang="json" i]) .nt {
   color: #7ee787;
+}
+
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]) .gh {
+  color: #1f6feb;
+}
+
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]) .gu {
+  color: #1f6feb;
 }
 
 #app[data-theme="dark"] .markdown-body .code-block:is([data-lang="bzl" i], [data-lang="jy" i], [data-lang="py" i], [data-lang="py3" i], [data-lang="pyi" i], [data-lang="python" i], [data-lang="python3" i], [data-lang="pyw" i], [data-lang="sage" i], [data-lang="sc" i], [data-lang="tac" i]) .kc {

@@ -17,11 +17,12 @@ import (
 //
 // **ここは人が書いたデータである**（IMP-114）。値は、13 言語の見本（実現性検討の code.md）を GitHub の Markdown API で色付けした
 // ものと MarkView の出力を、文字ごとに突き合わせて求めた（2026-12-16。BR-055。Light 60.5 % → 93.2 %、Dark 67.3 % → 93.2 %）。
+// markdown の 2 行だけは、公開ページの計算後の値から採った（2026-12-28。4.222.0）。
 // **使う色は GitHub がコードに使う色の組に限る**（DSP-013）。1 組目と同じ色になる組は書かない。表に無い言語とクラスは 1 組目の
 // 色のまま。**genchroma はネットワークに出ない**（CI が毎回実行し、生成物との差を見る。BR-041）——GitHub が変わったら、比べ
 // 直してこの表を人が直す（**既定の表示にも効くため、変えるときは利用者が決める**。MD-002）。
 //
-// lang は見本の言語指定で、chroma の字句解析器を引く名前。gh は GitHub の系統（記録のため。生成には使わない）。
+// lang は見本の言語指定で、chroma の字句解析器を引く名前。gh は GitHub の系統で、太さを決める（boldFamilies）。
 type gitHubColor struct {
 	lang, class, gh, light, dark string
 }
@@ -52,6 +53,8 @@ var gitHubColors = []gitHubColor{
 	{"js", "si", "pl-kos", "#1f2328", "#f0f6fc"},
 	{"json", "kc", "pl-c1", "#0550ae", "#79c0ff"},
 	{"json", "nt", "pl-ent", "#0550ae", "#7ee787"},
+	{"markdown", "gh", "pl-mh", "#0550ae", "#1f6feb"},
+	{"markdown", "gu", "pl-mh", "#0550ae", "#1f6feb"},
 	{"python", "kc", "pl-c1", "#0550ae", "#79c0ff"},
 	{"python", "nb", "pl-en", "#6639ba", "#d2a8ff"},
 	{"python", "nc", "pl-v", "#953800", "#ffa657"},
@@ -72,7 +75,12 @@ var gitHubColors = []gitHubColor{
 	{"yaml", "nt", "pl-ent", "#0550ae", "#7ee787"},
 }
 
-// writeGitHubView は言語とクラスの組ごとの色を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。
+// boldFamilies は、GitHub が太字にする系統（DSP-013, IMP-114。4.222.0。公開ファイルの計算後の値で確かめたものだけを入れる）。
+var boldFamilies = map[string]bool{
+	"pl-mh": true, // Markdown の見出しの行
+}
+
+// writeGitHubView は言語とクラスの組ごとの色（と太さ）を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。
 // data-lang は書かれたとおりに出る）。Dark は #app[data-theme="dark"] と書き、詳細度で Light の行に勝たせる。4.149.0 までは
 // #app[data-view="github"] .is-markdown の下に書き、GitHub view の間だけ効いた。
 func writeGitHubView(b *bytes.Buffer) error {
@@ -99,7 +107,12 @@ func writeGitHubView(b *bytes.Buffer) error {
 				color = c.dark
 			}
 
-			fmt.Fprintf(b, "\n%s .markdown-body .code-block:is(%s) .%s {\n  color: %s;\n}\n", app, names, c.class, color)
+			weight := ""
+			if theme == "light" && boldFamilies[c.gh] { // 太さはテーマで変わらない。Light の行は Dark でも効く
+				weight = "  font-weight: bold;\n"
+			}
+
+			fmt.Fprintf(b, "\n%s .markdown-body .code-block:is(%s) .%s {\n  color: %s;\n%s}\n", app, names, c.class, color, weight)
 		}
 	}
 
