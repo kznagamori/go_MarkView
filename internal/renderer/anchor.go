@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode"
 
-	emojiast "github.com/yuin/goldmark-emoji/ast"
 	"github.com/yuin/goldmark/ast"
 	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
@@ -166,11 +165,9 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 			}
 		case *ast.AutoLink:
 			write(string(v.Label(source)))
-		case *emojiast.Emoji:
-			if images == 0 {
-				p.WriteString(string(v.Value.Unicode))
-				s.Write(v.ShortName)
-			}
+		case *shortcode: // 画像の代替テキストの中には無い（文字のまま。IMP-147）
+			p.WriteString(v.emoji)
+			s.WriteString(v.name)
 		case *mathInline:
 			if images == 0 {
 				write(strings.ReplaceAll(string(v.tex(source)), "\n", " ")) // 下線の見出しでは、行をまたぐことがある（BUG-145）

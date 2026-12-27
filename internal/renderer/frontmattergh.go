@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"slices"
 
-	emoji "github.com/yuin/goldmark-emoji"
 	yaml "go.yaml.in/yaml/v3"
 
 	"github.com/yuin/goldmark"
@@ -60,7 +59,7 @@ func newBodyMarkdown() goldmark.Markdown {
 			extension.Strikethrough,
 			extension.TaskList,
 			bareLinkExtension{},
-			emoji.Emoji,
+			shortcodeExtension{},
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // サニタイズ（IMP-116）と対。器ごと本文と一緒にサニタイズを通る

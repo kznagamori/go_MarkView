@@ -19,17 +19,16 @@ type bareLinkTransformer struct{}
 func (bareLinkTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	t := &bareLinker{source: reader.Source()}
 	t.githubOnly, _ = pc.Get(githubLinksKey).(bool)
-	if t.key, _ = pc.Get(refKeyKey).(string); t.key != "" {
-		wides, _ := pc.Get(wideLinksKey).([]wideLink)
-		t.wides = slices.SortedFunc(slices.Values(wides), func(a, b wideLink) int { return a.start - b.start })
-	}
+	t.key, _ = pc.Get(refKeyKey).(string)
+	wides, _ := pc.Get(wideLinksKey).([]wideLink)
+	t.wides = slices.SortedFunc(slices.Values(wides), func(a, b wideLink) int { return a.start - b.start })
 	t.visit(doc, false)
 }
 
 // bareLinker は構文木を文書の順に 1 回だけ辿る。
 type bareLinker struct {
 	source []byte
-	key    string     // 目印の鍵。空なら広い範囲の span を付けない（見える文字と位置の組み立て（Locate・Visible）も空）
+	key    string     // 目印の鍵。空なら、広い範囲のノードは作るが、目印の付いた span を書き出さない（newLinkRange）
 	wides  []wideLink // まだ囲んでいない広い範囲（位置の順）
 	tags   skipTags
 
@@ -190,11 +189,7 @@ func (t *bareLinker) link(run []*ast.Text, inRange bool) {
 	}
 
 	parent := run[0].Parent()
-	wide := t.key
-	if inRange {
-		wide = "" // 前の URL の範囲の中。範囲は入れ子にしない
-	}
-	for _, n := range r.build(hits, 0, len(r.text), wide) {
+	for _, n := range r.build(hits, 0, len(r.text), t.key, !inRange) { // 前の URL の範囲の中なら、範囲を入れ子にしない
 		parent.InsertBefore(parent, run[0], n)
 	}
 	for _, n := range run {
@@ -246,8 +241,8 @@ func newTextRun(nodes []*ast.Text, source []byte) *textRun {
 	return r
 }
 
-// build は [from, to) を、hits をリンクにしたノードの並びにする。key が空でなければ、広い範囲を linkRange で囲む。
-func (r *textRun) build(hits []linkHit, from, to int, key string) []ast.Node {
+// build は [from, to) を、hits をリンクにしたノードの並びにする。wide が真なら、広い範囲を linkRange で囲む。
+func (r *textRun) build(hits []linkHit, from, to int, key string, wide bool) []ast.Node {
 	var out []ast.Node
 	for _, h := range hits {
 		out = append(out, r.slice(from, h.start)...)
@@ -260,8 +255,8 @@ func (r *textRun) build(hits []linkHit, from, to int, key string) []ast.Node {
 			}
 			nodes = append(nodes, n)
 		}
-		nodes = append(nodes, r.build(h.inner, h.stop, h.full, "")...)
-		if key != "" && h.full > h.stop {
+		nodes = append(nodes, r.build(h.inner, h.stop, h.full, key, false)...)
+		if wide && h.full > h.stop {
 			box := newLinkRange(key, r.text[h.start:h.full], r.at[h.start])
 			for _, c := range nodes {
 				box.AppendChild(box, c)
@@ -309,6 +304,14 @@ func (r *textRun) slice(from, to int) []ast.Node {
 		out = append(out, t)
 	}
 	return out
+}
+
+// sourceStop は、text の stop バイト目の手前の文字の、ソースの上の終わりを返す。
+func (r *textRun) sourceStop(stop int) int {
+	if i, _ := slices.BinarySearch(r.ends, stop); stop == r.ends[i] {
+		return r.nodes[i].Segment.Stop
+	}
+	return r.at[stop]
 }
 
 // rawTagToken は行の中の生 HTML のタグを読む。

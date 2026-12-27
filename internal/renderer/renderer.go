@@ -15,7 +15,6 @@ import (
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
-	emoji "github.com/yuin/goldmark-emoji"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	gmrenderer "github.com/yuin/goldmark/renderer"
@@ -101,7 +100,7 @@ func New() *Renderer {
 					extension.WithFootnoteBacklinkHTML("&#x21a9;"),
 					extension.WithFootnoteIDPrefix(DocumentIDPrefix),
 				),
-				emoji.Emoji, // 絵文字ショートコード（MD-051）
+				shortcodeExtension{}, // 絵文字のショートコード（IMP-147, MD-051。4.208.0。BUG-147）
 				// Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（preprocess。IMP-125）。
 				// 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）
 

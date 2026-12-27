@@ -16,7 +16,6 @@ import (
 	"bytes"
 	"sort"
 
-	emojiast "github.com/yuin/goldmark-emoji/ast"
 	"github.com/yuin/goldmark/ast"
 	extast "github.com/yuin/goldmark/extension/ast"
 )
@@ -216,16 +215,13 @@ func (b *textBuilder) visit(n ast.Node) ext {
 		b.atom(start)
 		return ext{}
 
-	case *emojiast.Emoji:
+	case *shortcode:
 		start := len(b.tb.Visible)
-		s := b.find([]byte(":" + string(v.ShortName) + ":"))
-		if v.Value != nil {
-			for _, r := range v.Value.Unicode {
-				b.add(r, s)
-			}
+		for _, r := range v.emoji {
+			b.add(r, v.span)
 		}
 		b.atom(start)
-		return found(s)
+		return found(v.span)
 
 	case *ast.RawHTML:
 		return b.visitRawHTML(v)

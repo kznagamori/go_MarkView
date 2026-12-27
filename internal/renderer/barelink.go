@@ -52,9 +52,14 @@ type linkRange struct {
 }
 
 // newLinkRange は範囲を作る。written は GitHub のリンクの文字（目印の値。書かれたとおりのリンク先でもある）。
+//
+// **目印の鍵が無くても作る**（4.208.0。BUG-147）。span は書き出さないが、絵文字のショートコードを替えるかは続いた文字ごとに決まる
+// （IMP-147）ので、文字の区切りが鍵の有無で変わると、位置の特定（Visible。鍵なし）が画面と食い違う。
 func newLinkRange(key string, written []byte, pos int) *linkRange {
 	n := &linkRange{}
-	n.SetAttributeString(attrDataLinkGitHub, append([]byte(key+":"), written...))
+	if key != "" {
+		n.SetAttributeString(attrDataLinkGitHub, append([]byte(key+":"), written...))
+	}
 	n.SetPos(pos)
 	return n
 }
@@ -70,7 +75,7 @@ type bareLinkExtension struct{}
 
 func (bareLinkExtension) Extend(md goldmark.Markdown) {
 	md.Parser().AddOptions(
-		// 絵文字（`:` で始まる。999）より先に読む。強調（500）とリンクの後でよい（goldmark の Linkify と同じ所）
+		// 強調（500）とリンクの後でよい（goldmark の Linkify と同じ所）
 		parser.WithInlineParsers(util.Prioritized(bareLinkParser{}, 998)),
 		// 数式と図のブロックの差し替え（80〜87）の後、Alerts と見出し（90〜100）の前
 		parser.WithASTTransformers(util.Prioritized(bareLinkTransformer{}, 88)),
@@ -244,6 +249,9 @@ func bareLinkHref(prefix string, written []byte) []byte {
 }
 
 func renderLinkRange(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if len(node.Attributes()) == 0 {
+		return ast.WalkContinue, nil // 目印の鍵が無い
+	}
 	if !entering {
 		_, _ = w.WriteString("</span>")
 		return ast.WalkContinue, nil

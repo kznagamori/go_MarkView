@@ -24,6 +24,9 @@ func (s *skipTags) verbatim() bool { return s.math || s.pre+s.code > 0 }
 
 // read はタグ 1 つを数える。
 func (s *skipTags) read(tt html.TokenType, tok html.Token) {
+	if tt != html.StartTagToken && tt != html.SelfClosingTagToken && tt != html.EndTagToken {
+		return // 注釈（`<!--code-->`）の中身は、タグの名前ではない
+	}
 	var depth *int
 	switch tok.Data {
 	case "a":
