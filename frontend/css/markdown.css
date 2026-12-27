@@ -80,8 +80,9 @@
   margin-top: 0;
 }
 
-/* 表で終わるときは 0 にしない（GitHub と同じ 16px。GitHub は表を包みの中に置くため、包みの余白だけが消える。BUG-108） */
-.markdown-body > .is-tail.is-tail:not(table) {
+/* 表か見出しで終わるときは 0 にしない（GitHub と同じ 16px。GitHub は表と見出しを包みの中に置くため、包みの余白だけが消える。
+   BUG-108。見出しは 4.224.0） */
+.markdown-body > .is-tail.is-tail:not(table, h1, h2, h3, h4, h5, h6) {
   margin-bottom: 0;
 }
 
