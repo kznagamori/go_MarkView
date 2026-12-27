@@ -96,6 +96,19 @@ func TestRender_LargeEmoji_Places(t *testing.T) {
 		})
 	}
 
+	// 14 の逆向き: 閉じ忘れたものの中は、包まない。**<code> の閉じ忘れは、ブラウザも後ろの段落へ引き継ぐ**
+	for name, source := range map[string]string{
+		"14: 閉じ忘れた <kbd> の中":      "<kbd>Ctrl " + warn,
+		"14: 閉じ忘れた <code> の後ろの段落": "<code>a\n\n後ろ " + warn,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := emojiHTML(t, warn+" 初め\n\n"+source+"\n")
+			if n := strings.Count(got, "emoji-lg"); n != 1 || !strings.HasPrefix(got, "<p>"+lg(warn)) {
+				t.Errorf("包んだ数 = %d, want 1（初めの 1 つだけ）: %q", n, got)
+			}
+		})
+	}
+
 	t.Run("5: Front Matter の表と原文", func(t *testing.T) {
 		res, err := New().Render([]byte("---\na: "+warn+"\n---\n\n段落 "+warn+"\n"), Options{RefKey: goldenRefKey})
 		if err != nil {
@@ -110,6 +123,12 @@ func TestRender_LargeEmoji_Places(t *testing.T) {
 		{"7: 表のセル", "<table><tr><td>" + warn + "</td></tr></table>", "<td>" + lg(warn) + "</td>"},
 		{"7: 寄せた段落", `<p align="center">` + warn + "</p>", `<p align="center">` + lg(warn) + "</p>"},
 		{"7: 折りたたみの見出し", "<details><summary>" + warn + " 注意</summary></details>", "<summary>" + lg(warn) + " 注意</summary>"},
+		// 14: 閉じ忘れた <kbd> と <samp> は、画面では、まわりのブロックの終わりで閉じる（4.196.0）
+		{"14: 閉じ忘れた <kbd> の後ろの段落", "press <kbd>Ctrl " + warn + "\n\n後ろ " + warn, "<p>後ろ " + lg(warn) + "</p>"},
+		{"14: 閉じ忘れた <samp> の後ろの見出し", "<samp>a\n\n## " + warn, lg(warn) + "</h2>"},
+		{"14: 閉じ忘れた <kbd> のある項目の次の項目", "- <kbd>a\n- 次 " + warn, "<li>次 " + lg(warn) + "</li>"},
+		{"14: 閉じ忘れた <kbd> のあるセルの次のセル", "| <kbd>a | " + warn + " |\n| --- | --- |\n", "<th>" + lg(warn) + "</th>"},
+		{"14: 開いた段落の外で閉じた <kbd>", "<p><kbd>a</p>\n<p>" + warn + "</kbd></p>", "<p>" + lg(warn) + "</kbd></p>"}, // バイト列は変えない
 		{"8: 書き手の emoji-lg", `<span class="emoji-lg">x</span>`, "<p><span>x</span></p>"},
 		{"8: 書き手の emoji-lg の中", `<span class="emoji-lg">` + warn + "</span>", "<p><span>" + lg(warn) + "</span></p>"},
 	} {
@@ -125,10 +144,10 @@ func TestRender_LargeEmoji_Places(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Render がエラーを返した: %v", err)
 		}
-		if want := `<h2 id="user-content--注意">` + lg(warn) + " 注意</h2>\n"; res.HTML != want {
+		if want := "<h2 id=\"user-content-\ufe0f-注意\">" + lg(warn) + " 注意</h2>\n"; res.HTML != want {
 			t.Errorf("HTML = %q, want %q", res.HTML, want)
 		}
-		if want := (Heading{Level: 2, Text: warn + " 注意", ID: "user-content--注意"}); len(res.Headings) != 1 || res.Headings[0] != want {
+		if want := (Heading{Level: 2, Text: warn + " 注意", ID: "user-content-\ufe0f-注意"}); len(res.Headings) != 1 || res.Headings[0] != want {
 			t.Errorf("Headings = %+v, want %+v だけ", res.Headings, want)
 		}
 	})
@@ -196,7 +215,13 @@ func TestRender_LargeEmoji_OnlyWraps(t *testing.T) {
 	if n := strings.Count(got, lg(warn)); n != 15 { // 上の文書の @ の数（人が数えた）
 		t.Errorf("包んだ数 = %d, want 15", n)
 	}
-	if got = strings.ReplaceAll(got, lg(warn), warnText); got != want {
+	// 見出しの id には、異体字セレクタが残る（MD-021 の 4。4.199.0。BUG-138）。包みではなく、見出しの文字の違いから来る
+	const id, plainID = `id="user-content-` + "\ufe0f" + `-見出し"`, `id="user-content--見出し"`
+	if n := strings.Count(got, id); n != 1 {
+		t.Errorf("異体字セレクタの残る id = %d 個, want 1", n)
+	}
+	got = strings.Replace(strings.ReplaceAll(got, lg(warn), warnText), id, plainID, 1)
+	if got != want {
 		t.Errorf("包みのほかが変わった\n%s", firstDiff([]byte(want), []byte(got)))
 	}
 

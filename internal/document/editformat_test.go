@@ -90,6 +90,8 @@ func TestPlanFormat(t *testing.T) {
 		{"27 中身の全体の色を外す", red + "赤い文字</span>", textRef(0), 0, 4, "赤い文字", color("default"), "赤い文字", false},
 		// ケース 28: 改行で終わる区間の閉じは、次の行の前置きの後ろに置く（行の頭に置くと前置きを失う）。
 		{"28 引用の中の複数行", "> a\n> **b**\n", textRef(0), 0, 3, "a\nb", strike(), "> <del>a\n> </del><del>**b**</del>\n", false},
+		// ケース 30: Alert の種別と同じ行に書いた本文（BUG-160）。種別の行の <br> の後ろに差し込む
+		{"30 種別と同じ行の本文", "> [!NOTE]<br>ab\n", textRef(0), 0, 2, "ab", strike(), "> [!NOTE]<br><del>ab</del>\n", false},
 		{"28 リストの中の複数行", "- a\n  **b**\n", textRef(0), 0, 3, "a\nb", strike(), "- <del>a\n  </del><del>**b**</del>\n", false},
 	}
 
@@ -196,6 +198,9 @@ func TestPlanFormat_Refuses(t *testing.T) {
 		// ケース 14: 太字の記号の組み合わせが変わる（2 つの太字が 1 つの外側の太字になる）。見える文字は同じで、
 		// インラインの要素の並びの確かめだけが捕まえる（11・13 は太字の記号が文字として現れ、見える文字の照合でも捕まる）。
 		{"14 太字の記号の組み合わせが変わる", "**重要**と**重要**", textRef(0), op(1, 2, "重要と重要", strike()), ErrCannotFormat},
+		// ケース 15: 差し込むタグで文字が 2 つに分かれ、替えるショートコードが変わる（MD-051。4.208.0。BUG-147）。
+		{"15 文字のままのショートコードが絵文字になる", "祝:tada: a", textRef(0), op(0, 1, "祝:tada: a", strike()), ErrCannotFormat},
+		{"15 絵文字がショートコードの文字に戻る", ":tada: 祝:tada:", textRef(0), op(0, 1, "🎉 祝🎉", strike()), ErrCannotFormat},
 	}
 	for _, tt := range errTests {
 		t.Run(tt.name, func(t *testing.T) {
