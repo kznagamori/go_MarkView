@@ -12,7 +12,8 @@ import { state } from "./state.js";
 import { warningText } from "./errortext.js";
 import { S } from "./strings.js";
 import { hideStateScreen, isAboutOpen, isEditorsOpen } from "./overlay.js";
-import { attachTables, isExpandOpen } from "./pngwire.js";
+import { attachTables, isExpandOpen, lendTable, onTablesReady } from "./pngwire.js";
+import { numberDiagrams } from "./mediabuttons.js";
 import { isTreeFilterFocused } from "./treefilter.js";
 import { isTreeSortFocused } from "./treesort.js";
 import { isDiagramStyleFocused } from "./diagramstyle.js";
@@ -117,6 +118,7 @@ function preventLinkDefault(event) {
 export function scrollToAnchor(fragment) {
   flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   if (fragment === "") {
+    releaseHold(); // 図を描いている途中でも、前の行き先へ引き戻さない（IMP-267。4.196.0）
     $("viewer").scrollTop = 0;
     syncActive();
     return;
@@ -173,7 +175,10 @@ export function renderDocument(doc) {
   //     **右クリックメニューはどちらの場合も閉じる**（IMP-249。メニューが指していたリンクや選択範囲が無くなる）。
   //     **控えるより前に閉じる**——開く前のフォーカス（チェックボックス）へ戻してから、その順番を控える。
   //     **編集欄はここでは開いていない**（4.75.0）——開いている間は再描画を blockedit.js が控える（IMP-264）。
+  //     **表の拡大画面を開いていれば、表をいったん本文へ返す**（4.196.0）——控えも、この後の手順も、本文の中だけを見る。
+  //     新しい表は 10c で移す。文書の切り替えでは leaveDocument が閉じる
   closeContextMenu();
+  if (doc.sameDocument) lendTable();
   const kept = doc.sameDocument ? captureRedraw(markdown) : null;
   if (!doc.sameDocument) leaveDocument();
   //     図の保存の枚は、同じ文書の再描画なら閉じる。**保存の途中なら閉じない**（作り始めた画像のまま。UI-058, IMP-254）。
@@ -241,8 +246,9 @@ export function renderDocument(doc) {
   //     末尾の要素に、下の余白を取らない印を付ける（DSP-121。BUG-123）。
   markTails(markdown);
 
-  // 5a. 画像に番号を振る（IMP-228）。**6 より前**——6 で読み込みに失敗した画像が置き換わると数えられない。
+  // 5a. 画像と図に番号を振る（IMP-228）。**6 より前**——6 で読み込みに失敗した画像が置き換わると数えられない。
   numberImages(markdown);
+  numberDiagrams(markdown);
 
   // 6. 画像の読み込み失敗を捉える配線を行う（IMP-226, DSP-123）。
   //    **遅らせすぎない。** 配線までに読み込みが終わった画像は error を
@@ -263,7 +269,7 @@ export function renderDocument(doc) {
   //     照合する**（0b の後）。書き込みの直後（trigger が edit）は行の並びを保つ（FR-130）。
   attachSortButtons(markdown);
   restoreSort(kept ? kept.sort : null, doc.trigger);
-  //     その後に、画面に収まらない表のボタンを置き、表の拡大画面を開いていれば、新しい表と差し替える（IMP-259。4.186.0）。
+  //     その後に、画面に収まらない表のボタンを置く（IMP-259。4.186.0）。
   attachTables(markdown);
 
   // 6d. 編集モードの状態を画面へ写す（IMP-260）。**新しい鍵で照合する**（0b の後）。チェックボックスの
@@ -305,6 +311,10 @@ export function renderDocument(doc) {
 
   // 10b. コメントの位置を求め、●とハイライトを置く（IMP-280。FR-160。4.169.0）。10a と同じく、置くのは次のフレーム以降
   attachComments(markdown);
+
+  // 10c. 表の拡大画面を開いていれば、同じ番号の新しい表を移す（IMP-259, DSP-352）。**8・10a・10b より後**——数式・図・行の目印・
+  //      コメントは、対象をここまでに集める。先に移すと、表の中のものだけが抜け落ちる（4.196.0）。
+  onTablesReady(markdown);
 
   // 11. 本文ペインへフォーカスを移す（UI-051, IMP-220）。**ただし同じ文書で、控えたチェックボックスと
   //     同じ順番のものがあれば、そこへ移す**（FR-014, UI-051 の例外）。保存の途中の枚の中から移すときは、移す前に

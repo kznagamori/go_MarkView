@@ -26,12 +26,28 @@ export function diagramTarget(block) {
   return kind ? block.querySelector(`:scope > .${kind}-rendered > ${DIAGRAMS[kind]}`) : null;
 }
 
+// numbers は、差し替えた本文の図のブロックの番号（numberDiagrams）。
+const numbers = new WeakMap();
+
+// numberDiagrams は、本文を差し替えたときに、図のブロックの番号を控える（renderDocument の手順 5a）。**図は後から描き終わり、その間に、
+// 図の入った表が拡大画面へ移っていることがある**（FR-126。4.196.0）——そのときに本文の中で数えると、番号がずれる。
+export function numberDiagrams(root) {
+  const counts = {};
+  for (const block of root.querySelectorAll(".code-block")) {
+    const kind = diagramKindOf(block);
+    if (!kind) continue;
+    counts[kind] ??= 0;
+    numbers.set(block, counts[kind]++);
+  }
+}
+
 // diagramNumberOf は図のブロックの番号を返す（FR-120 の「同じ対象」）。
 //
 // **目印の番号を読まずに数える。** 鍵を読むのは refs.js だけであり（IMP-260）、鍵の合う同じ種類の
 // ブロックを文書の順に並べたときの位置は、Go 側が文書の順に振る番号（描画に失敗したもの・取り込み
 // 指令で拒んだものを含む。IMP-120）と一致する。
 export function diagramNumberOf(block, kind) {
+  if (numbers.has(block)) return numbers.get(block);
   const scope = $("markdown") || document;
   const blocks = [...scope.querySelectorAll(".code-block")].filter((candidate) => isOwnRef(candidate, kind));
   return blocks.indexOf(block);

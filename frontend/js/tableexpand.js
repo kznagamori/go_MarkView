@@ -30,6 +30,7 @@ let parts = null;
 //   table / key / opener / placeholder  移した表と、戻すための控え
 //   others   #expand-view に元から入っていたもの（図と画像の操作バーと舞台）
 //   zoom     文字の大きさ
+//   lent     本文が描き直される間、表を本文へ返しているときの、舞台の位置 { scrollTop, scrollLeft }（lendTable）。ほかは null
 //   head     上端に固定した見出し（無ければ null）、fixed は固定した左の列の幅（固定しなければ 0）、merged はセルの結合があるか
 //   left / opened  本文の表の横の位置と、開いた直後の舞台の横の位置（動かしていなければ、本文の位置をそのまま戻す）
 let view = null;
@@ -64,7 +65,7 @@ export function openTableExpand(table, key, opener) {
   holdTable(table); // 図を描いている途中でも、本文の表の高さを保つ（IMP-267。4.196.0）
 
   const from = placeOf(table, $("viewer").getBoundingClientRect().top, startEdge(table), table.scrollLeft !== 0, ROW_PEEK);
-  view = { table: null, key, opener, placeholder: null, others: [], zoom: 100, head: null, fixed: 0, merged: false, left: table.scrollLeft, opened: 0, unpin() {} };
+  view = { table: null, key, opener, placeholder: null, others: [], zoom: 100, lent: null, head: null, fixed: 0, merged: false, left: table.scrollLeft, opened: 0, unpin() {} };
   slow = false;
   $("app").classList.add("is-table-expanded");
 
@@ -122,7 +123,18 @@ export function closeTableExpand() {
   return true;
 }
 
-// onTablesReady は、同じ文書が描き直された後に、開いている表を同じ番号の新しい表と差し替える（FR-122, DSP-352）。無ければ閉じる。
+// lendTable は、同じ文書が描き直される前に、開いている表を本文の元の所へ返す（IMP-220 の手順 0a。4.196.0）。**描き直しの手順は、どれも
+// 本文の中だけを見る**——折りたたみの順番・数式・編集の印・行の目印から、表が抜け落ちない。手順 10c の onTablesReady が、新しい表を移す。
+export function lendTable() {
+  if (!view || !view.placeholder.isConnected) return;
+  const { stage } = parts;
+  view.lent = { scrollTop: stage.scrollTop, scrollLeft: stage.scrollLeft };
+  if (view.table.contains(document.activeElement)) stage.focus({ preventScroll: true });
+  if (view.head) view.head.classList.remove("is-table-head");
+  view.placeholder.replaceWith(view.table);
+}
+
+// onTablesReady は、同じ文書が描き直された後に、開いていた表と同じ番号の新しい表を舞台へ移す（FR-122, DSP-352）。無ければ閉じる。
 export function onTablesReady(root) {
   if (!view) return;
 
@@ -132,8 +144,8 @@ export function onTablesReady(root) {
     return;
   }
   const { stage } = parts;
-  const { scrollTop, scrollLeft } = stage;
-  if (view.table.contains(document.activeElement)) stage.focus({ preventScroll: true });
+  const { scrollTop, scrollLeft } = view.lent ?? stage;
+  view.lent = null;
   moveIn(actions.nextElementSibling);
   fixColumn();
   stage.scrollTop = scrollTop;

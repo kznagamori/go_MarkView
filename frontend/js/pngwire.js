@@ -36,11 +36,11 @@ export function leaveExpand() {
   table.dropTableExpand();
 }
 
-// attachTables は、本文の表に拡大画面のボタンを置き、表の拡大画面を開いていれば、同じ番号の表と差し替える（IMP-220 の手順 6c）。
-export function attachTables(root) {
-  attachTableButtons(root);
-  table.onTablesReady(root);
-}
+// 表の拡大画面を開いたまま、同じ文書が描き直されるときの受け渡し（IMP-220 の手順 0a と 10c。4.196.0）。
+export { lendTable, onTablesReady } from "./tableexpand.js";
+
+// attachTables は、本文の表に拡大画面のボタンを置く（IMP-220 の手順 6c）。
+export const attachTables = attachTableButtons;
 
 // andPlace は、行番号・Front Matter・倍率の切り替え（fn）の後に、本文から開いた図の保存の枚の位置を求め直す関数を返す
 // （ボタンの位置が動く。IMP-254。linenumbers.js / frontmatter.js / zoom.js は pngpanel.js を import しない）。fn の
