@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -85,6 +86,9 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 	pc.Set(headingsKey, headings)
 }
 
+// lineBreakTag は、生 HTML の改行のタグ。
+var lineBreakTag = regexp.MustCompile(`(?i)^<br[\s/>]`)
+
 // headingText は見出しからインライン記法を除いた文字を組み立てる（IMP-117 の 1）。
 // plain は Heading.Text（アウトライン）に、slug はスラッグの元に使う。
 //
@@ -101,8 +105,12 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 // 解き方は見える文字（IMP-123）と同じ decodeText である。
 // **インラインコードの中は解かない**（“ `&amp;` “ は文字どおり `&amp;` と表示される）。
 //
-// **2 つの文字が違うのは次の 4 つだけ**（4.199.0。BUG-138。GitHub の公開ファイルで確かめた）。画像の
-// 代替テキストは plain にだけ、絵文字のショートコードの名前・数式の中身・脚注の番号は slug にだけ入る。
+// **2 つの文字が違うのは次の 4 つだけ**（4.199.0。BUG-138。slug は GitHub の公開ファイルで確かめた）。画像の
+// 代替テキストは plain にだけ、脚注の番号は slug にだけ入る。絵文字のショートコードは、plain には絵文字の字、
+// slug には名前が入る。行の改行（`<br>` を含む）は、plain では画面と同じく区切りとして半角空白 1 つ、slug では
+// 何も残さない（4.201.0。BUG-140）。
+//
+// 画像の代替テキストの中の絵文字と数式は、どちらにも入れない（goldmark は alt 属性にも書かない）。
 func headingText(n ast.Node, source []byte) (plain, slug string) {
 	var p, s strings.Builder
 	images := 0 // いま中にいる画像の数。0 でなければ、文字は代替テキスト
@@ -147,17 +155,25 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 			} else {
 				write(decodedString(v.Segment.Value(source)))
 			}
+			if v.SoftLineBreak() || v.HardLineBreak() {
+				p.WriteByte(' ')
+			}
 		case *ast.String:
 			write(string(v.Value))
+		case *ast.RawHTML:
+			if lineBreakTag.Match(v.Segments.Value(source)) {
+				p.WriteByte(' ')
+			}
 		case *ast.AutoLink:
 			write(string(v.Label(source)))
 		case *emojiast.Emoji:
 			if images == 0 {
+				p.WriteString(string(v.Value.Unicode))
 				s.Write(v.ShortName)
 			}
 		case *mathInline:
 			if images == 0 {
-				s.Write(v.segment.Value(source))
+				write(string(v.segment.Value(source)))
 			}
 		case *extast.FootnoteLink:
 			if images == 0 {
