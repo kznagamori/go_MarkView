@@ -997,8 +997,9 @@
   margin-top: 0;
 }
 
-/* 末尾は行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.117.0。書き方は markdown.css の本文の末尾と同じ） */
-.markdown-body .markdown-alert > .is-tail.is-tail {
+/* 末尾は行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.117.0。書き方は markdown.css の本文の末尾と同じ）。
+   見出し・コードブロック・生 HTML の pre で終わるときは 0 にしない（GitHub と同じ 16px。表と Mermaid の図は 0。DSP-260。4.227.0） */
+.markdown-body .markdown-alert > .is-tail.is-tail:not(:where(pre, h1, h2, h3, h4, h5, h6, .code-block:not([data-mermaid]))) {
   margin-bottom: 0;
 }
 

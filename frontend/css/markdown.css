@@ -356,13 +356,16 @@
   padding: 0 var(--md-16);
 }
 
-/* 引用の中も行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.116.0 / 4.117.0） */
-.markdown-body blockquote > :not(.line-mark):not(:not(.line-mark) ~ *) {
+/* 引用の中も行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.116.0 / 4.117.0）。
+   見出しで始まるときは 0 にしない（GitHub と同じ 24px。GitHub は見出しを包みに入れるため、包みの余白だけが消える。4.227.0）。
+   この規則と次の規則の :where() は、ほかの規則との勝ち負け（詳細度）を変えないため */
+.markdown-body blockquote > :not(.line-mark):not(:not(.line-mark) ~ *):not(:where(h1, h2, h3, h4, h5, h6)) {
   margin-top: 0;
 }
 
-/* 末尾が表かコードブロックのときは 0 にしない（GitHub と同じ。余白は引用の外の余白と重なり、見た目には出ない。DSP-121。4.150.0） */
-.markdown-body blockquote > .is-tail.is-tail:not(table, .code-block) {
+/* 末尾が表・見出し・コードブロック・生 HTML の pre のときは 0 にしない（GitHub と同じ。Mermaid の図は 0。余白は、ふつうは引用の外の
+   余白と重なり、見た目には出ない。DSP-121。4.150.0 / 4.227.0） */
+.markdown-body blockquote > .is-tail.is-tail:not(.code-block:where(:not([data-mermaid])), :where(table, pre, h1, h2, h3, h4, h5, h6)) {
   margin-bottom: 0;
 }
 
