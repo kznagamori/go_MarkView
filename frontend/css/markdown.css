@@ -588,7 +588,9 @@
   background-color: var(--color-canvas-subtle);
 }
 
-.markdown-body table td > :last-child {
+/* コードブロックと生 HTML の pre で終わるときは 0 にしない（GitHub と同じ 16px。Mermaid の図は除く。DSP-122。4.225.0）。
+   :where() で囲み、ほかの規則との勝ち負け（詳細度）を変えない */
+.markdown-body table td > :last-child:not(:where(pre, .code-block:not([data-mermaid]))) {
   margin-bottom: 0;
 }
 
