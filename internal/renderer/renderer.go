@@ -255,8 +255,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		converted = expandHTMLShortcodes(converted, mark, marks)
 	}
 	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
-		// 表の値の裸の URL も（GitHub と同じ）。原文は pre の中なので変わらない
-		converted = append(linkHTMLText(container, refKey), converted...)
+		converted = append(container, converted...)
 	}
 	// TOML の本文（IMP-125。4.160.0）は生 HTML と同じ扱い（書き手の style・空白を含む URL・相対パスの画像がありうる）
 	walk := walksAround(pc)

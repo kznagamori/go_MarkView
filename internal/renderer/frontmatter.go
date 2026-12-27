@@ -115,7 +115,9 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 		return nil
 	}
 
-	table, err := frontMatterTable(fm, refKey)
+	// 別名の判定は木を広げずに読むので、上限を超える入力でも止まらない
+	alias := fm.Format == "yaml" && frontMatterHasAlias(fm)
+	table, err := frontMatterTable(fm, refKey, alias)
 
 	var b bytes.Buffer
 	fmt.Fprintf(&b, `<div class="front-matter" data-ref="%s:frontmatter" data-format="%s" data-line="%s:1"`, refKey, fm.Format, refKey)
@@ -123,8 +125,8 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 		fmt.Fprintf(&b, ` data-error="%s"`, fe.line)
 	}
 	// 表を組めない（上限で読めない）ものにも付ける（4.161.0。レビューの指摘 K33）——GitHub は最初の別名で拒むので、
-	// 表を組めるかに関わらず別名のエラーになる。別名の判定は木を広げずに読むので、上限を超える入力でも止まらない
-	if fm.Format == "yaml" && frontMatterHasAlias(fm) {
+	// 表を組めるかに関わらず別名のエラーになる
+	if alias {
 		b.WriteString(` data-alias="1"`)
 	}
 	b.WriteString(">")
@@ -136,7 +138,7 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	b.WriteString(`<div class="front-matter-source">`)
 	b.Write(highlightFrontMatter(fm))
 	b.WriteString("</div>")
-	b.Write(frontMatterBody(body, fm))
+	b.Write(frontMatterBody(body, fm, refKey))
 	b.WriteString("</div>\n")
 	return b.Bytes()
 }
@@ -153,18 +155,21 @@ func frontMatterHasAlias(fm *frontMatter) (has bool) {
 }
 
 // frontMatterBody は renderFrontMatterBody をパニックから守って呼ぶ（FR-111。パニックしたら本文の部分を出さない）。
-func frontMatterBody(md goldmark.Markdown, fm *frontMatter) (out []byte) {
+func frontMatterBody(md goldmark.Markdown, fm *frontMatter, refKey string) (out []byte) {
 	defer func() {
 		if v := recover(); v != nil {
 			applog.Recovered("renderer.frontMatterBody", v)
 			out = nil
 		}
 	}()
-	return renderFrontMatterBody(md, fm)
+	return markGitHubOnlyMath(renderFrontMatterBody(md, fm), refKey)
 }
 
 // frontMatterTable は表を組み立てる。パニックは読めないとして返す（FR-111）。
-func frontMatterTable(fm *frontMatter, refKey string) (table []byte, err error) {
+//
+// 値の裸の URL はリンクにする（GitHub と同じ。IMP-138）。数式にするのは `GitHub view` の間だけなので、目印を付けるのは、その間に見せる
+// 表だけとする（TOML は本文の部分、別名のあるもの（alias）は原文を見せる。BUG-158）。
+func frontMatterTable(fm *frontMatter, refKey string, alias bool) (table []byte, err error) {
 	defer func() {
 		if v := recover(); v != nil {
 			applog.Recovered("renderer.frontMatterTable", v)
@@ -172,9 +177,18 @@ func frontMatterTable(fm *frontMatter, refKey string) (table []byte, err error) 
 		}
 	}()
 	if fm.Format == "toml" {
-		return tomlTable(fm.Body, refKey)
+		table, err = tomlTable(fm.Body, refKey)
+	} else {
+		table, err = yamlTable(fm.Body, refKey)
 	}
-	return yamlTable(fm.Body, refKey)
+	if err != nil || table == nil {
+		return nil, err
+	}
+	table = linkHTMLText(table, refKey)
+	if fm.Format == "yaml" && !alias {
+		table = markGitHubOnlyMath(table, refKey)
+	}
+	return table, nil
 }
 
 // highlightFrontMatter は原文（区切りの行を含む）を chroma の yaml / toml の字句解析器で色付けする（IMP-125）。

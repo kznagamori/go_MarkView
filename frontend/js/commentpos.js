@@ -97,13 +97,16 @@ function isRepeated(index, needle, headOnly) {
 const lineAt = (index, at) => segAt(index, at).line;
 
 // rangeOf は text の at から length 文字を、本文の Range にする。**図を見せている間の、図のコードの文字なら null**（塗る所が無い。FR-160）。
+// GitHub view の間だけ数式で出している文字（box がある）にかかる端は、数式の全体に広げる。
 function rangeOf(index, at, length) {
   const range = document.createRange();
   const head = segAt(index, at);
   const tail = segAt(index, at + length - 1);
-  if (!head.node || !tail.node) return null;
-  range.setStart(head.node, offsetIn(head, at - head.at));
-  range.setEnd(tail.node, offsetIn(tail, at + length - 1 - tail.at) + 1);
+  if (!(head.node ?? head.box) || !(tail.node ?? tail.box)) return null;
+  if (head.node) range.setStart(head.node, offsetIn(head, at - head.at));
+  else range.setStart(head.box, 0);
+  if (tail.node) range.setEnd(tail.node, offsetIn(tail, at + length - 1 - tail.at) + 1);
+  else range.setEnd(tail.box, tail.box.childNodes.length);
   return range;
 }
 
@@ -141,12 +144,14 @@ export function anchorFromRange(index, range) {
 // spanOf は、選んだ範囲のうち、最初のまとまりに入っている分の { start, stop }（text の位置）を返す。空白のほかに文字が無いまとまりは
 // 飛ばす。1 つも無ければ null。**文字のノードは文書の順に並んでいるので、二分探索で求める**（全件を比べると大きな文書で止まる）。
 function spanOf(index, range) {
-  const segs = index.hasUnseen ? index.segs.filter((seg) => seg.node) : index.segs; // 図を見せているコードは選べない
+  // 図を見せているコードは選べない。GitHub view の間だけ数式で出している文字は、数式の全体を 1 つとして選べる
+  const segs = index.hasUnseen ? index.segs.filter((seg) => seg.node ?? seg.box) : index.segs;
+  const endOf = ({ node, box }) => (node ? range.comparePoint(node, node.length) : range.comparePoint(box, box.childNodes.length));
   let lo = 0;
   let hi = segs.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (range.comparePoint(segs[mid].node, segs[mid].node.length) < 0) lo = mid + 1;
+    if (endOf(segs[mid]) < 0) lo = mid + 1;
     else hi = mid;
   }
 
@@ -154,7 +159,7 @@ function spanOf(index, range) {
   let stop = -1;
   for (let i = lo; i < segs.length; i += 1) {
     const seg = segs[i];
-    if (range.comparePoint(seg.node, 0) > 0) break;
+    if (range.comparePoint(seg.node ?? seg.box, 0) > 0) break;
     const from = seg.node === range.startContainer ? countBefore(seg, range.startOffset) : 0;
     const to = seg.node === range.endContainer ? countBefore(seg, range.endOffset) : Infinity;
     const head = seg.at + from;

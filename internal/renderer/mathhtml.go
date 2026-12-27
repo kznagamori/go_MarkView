@@ -81,7 +81,8 @@ const (
 	htmlKeptAttr = "k"
 )
 
-// findHTMLMathRuns は、HTML のブロックの文字のうち、$ が 2 つ以上あるものを集め、どの要素の中にあるかを調べる。
+// findHTMLMathRuns は、HTML のブロック（印 mark で囲んだ所。mark が空なら converted の全体）の文字のうち、$ が 2 つ以上あるものを集め、
+// どの要素の中にあるかを調べる。
 //
 // **要素の中かは、ブラウザと同じ決まりで木を組んで決める**（wrapRootImages・scanHeadings と同じ形の骨組み）。外の要素が、前のブロックや
 // Markdown の書き方から来ることもあるので、骨組みは文書の全体で作る。木にできなければ（入れ子が深すぎる文書など）、どれも替えない。
@@ -100,7 +101,7 @@ func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
 		raw := z.Raw()
 		start := at
 		at += len(raw)
-		if bytes.Equal(raw, open) || bytes.Equal(raw, closing) {
+		if mark != "" && (bytes.Equal(raw, open) || bytes.Equal(raw, closing)) {
 			inside, program = bytes.Equal(raw, open), false
 			continue // 印は、木に無い
 		}

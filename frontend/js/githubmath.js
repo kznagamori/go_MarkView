@@ -11,13 +11,17 @@
 // 自分の行だけに書いた $$…$$（data-display="default"。IMP-113）は、既定の表示では独立した行に、GitHub view では GitHub と同じく文の中に
 // 描く。KaTeX の出す形が違うため、切り替えで描き直す（4.206.0。BUG-145）。
 //
+// 逆に、Front Matter の値の中の数式（data-math-only-github）は、既定の表示では書かれたとおりの文字で出し、GitHub view の間だけ数式で描く
+// （4.219.0。BUG-158）。
+//
 // **自前のモジュールのうち state.js・refs.js だけを import する**（IMP-200。viewer.js と githubview.js が使う）。
 
 import { state } from "./state.js";
-import { ownGitHubMath, ownGitHubTeX } from "./refs.js";
+import { ownGitHubMath, ownGitHubOnlyMath, ownGitHubTeX } from "./refs.js";
 
 const SELECTOR = ".math-inline[data-math-github]";
 const OTHER_TEX = ":is(.math-inline, .math-block)[data-tex-github]";
+const ONLY = "[data-math-only-github]";
 const OWN_LINE = '.math-inline[data-display="default"][data-rendered]:not([data-as-text])';
 
 // kept は、文字で出している数式の、元の中身（描いた数式か、描く前の TeX ソース）の控え（要素 → DocumentFragment）。
@@ -36,6 +40,30 @@ function putTeX(element, tex) {
   element.removeAttribute("data-rendered");
 }
 
+// applyOnlyMath は、GitHub view の間だけ数式にする文字を合わせる。**描いていない数式ができたら true を返す。**
+//
+// 数式で出している間は、書かれたとおりの文字を data-as-math に控える。コメントの位置を求めるとき（commentindex.js）もこれを読む——
+// どちらの表示で付けたコメントも、もう一方で見つかる。
+function applyOnlyMath(root) {
+  let undrawn = false;
+  for (const element of root.querySelectorAll(ONLY)) {
+    const tex = ownGitHubOnlyMath(element);
+    if (tex === null || state.gitHubView === element.hasAttribute("data-as-math")) continue;
+
+    if (state.gitHubView) {
+      element.setAttribute("data-as-math", element.textContent);
+      element.className = "math-inline";
+      putTeX(element, tex);
+      undrawn = true;
+    } else {
+      putTeX(element, element.getAttribute("data-as-math"));
+      element.removeAttribute("data-as-math");
+      element.removeAttribute("class");
+    }
+  }
+  return undrawn;
+}
+
 // applyGitHubMath は root の中の数式を、state.gitHubView に合わせる。**鍵の合うものだけを触る**（生 HTML で同じ形を書いても
 // 変わらない。NFR-030）。同じ状態で 2 度呼んでもよい。
 //
@@ -43,7 +71,7 @@ function putTeX(element, tex) {
 // **描いていない数式ができたら true を返す**（GitHub view の間に開いた文書で戻したものと、描き方の変わるもの。呼び出し側が drawMath を
 // 呼ぶ）。
 export function applyGitHubMath(root) {
-  let undrawn = false;
+  let undrawn = applyOnlyMath(root);
   for (const element of root.querySelectorAll(SELECTOR)) {
     const text = ownGitHubMath(element);
     if (text === null) continue;

@@ -1,7 +1,8 @@
 // refs.js — 目印の照合（IMP-260, IMP-120）。
 //
-// **目印（data-ref / data-link / data-link-github / data-math-github / data-tex-github / data-line）の鍵を読むのはこのモジュールだけにする**
-// （IMP-260。data-line は 4.116.0、data-link-github は 4.163.0、data-math-github は 4.204.0、data-tex-github は 4.213.0）。
+// **目印（data-ref / data-link / data-link-github / data-math-github / data-tex-github / data-math-only-github / data-line）の鍵を読むのはこのモジュールだけにする**
+// （IMP-260。data-line は 4.116.0、data-link-github は 4.163.0、data-math-github は 4.204.0、data-tex-github は 4.213.0、
+// data-math-only-github は 4.219.0）。
 // サニタイズを通った後の HTML では、生 HTML で書いた属性と、GFM や図のブロックに
 // Go 側が付けた属性を**形で区別できない**。区別できるのは、変換ごとに作る乱数の鍵
 // （state.doc.refKey。IMP-102）が合うかどうかだけである。照合を 1 か所でも忘れると、
@@ -116,6 +117,12 @@ export function ownGitHubMath(element) {
 // TeX を、合わなければ null を返す（IMP-269）。
 export function ownGitHubTeX(element) {
   return keyedValue(element, "data-tex-github");
+}
+
+// ownGitHubOnlyMath は、GitHub view の間だけ数式にする文字（data-math-only-github。IMP-120, IMP-125。4.219.0）の鍵が合えば、その TeX を、
+// 合わなければ null を返す（IMP-269）。
+export function ownGitHubOnlyMath(element) {
+  return keyedValue(element, "data-math-only-github");
 }
 
 // ownSource は鍵の合う図のブロック（mermaid / plantuml / wavedrom）なら data-source を、それ以外は null を返す

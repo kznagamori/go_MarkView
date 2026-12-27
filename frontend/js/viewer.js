@@ -144,11 +144,12 @@ export function scrollToAnchor(fragment) {
 
 // startDrawings は手順 8 の描画を始め、描き終えるまで手順 9 の位置を保たせる（FR-014, DSP-350。BUG-124）。**数式の書体の読み込みも
 // 待つ**——届くと、行の折り返しが変わりうる。描くものが無い文書では何も待たせない。
-function startDrawings(markdown, doc) {
+function startDrawings(markdown, doc, hasGitHubMath) {
   const jobs = [drawDiagrams(markdown, doc.needsMermaid, startDrawing())];
-  if (doc.needsKaTeX) jobs.push(drawMath(markdown).then(() => mathFonts(markdown)));
+  const needsKaTeX = doc.needsKaTeX || hasGitHubMath;
+  if (needsKaTeX) jobs.push(drawMath(markdown).then(() => mathFonts(markdown)));
 
-  const draws = doc.needsMermaid || doc.needsPlantUML || doc.needsWaveDrom || doc.needsKaTeX;
+  const draws = doc.needsMermaid || doc.needsPlantUML || doc.needsWaveDrom || needsKaTeX;
   holdUntil(draws ? Promise.allSettled(jobs) : null);
 }
 
@@ -228,9 +229,10 @@ export function renderDocument(doc) {
   applyFrontMatter(markdown);
 
   // 1c. GitHub view の間なら、裸の URL のリンクを GitHub の範囲にし（IMP-269。4.163.0。BUG-093）、GitHub が数式にしないものを
-  //     文字にする（4.204.0。BUG-143。**手順 8 の描画より前に行う**——文字で出すものは描かない）。
+  //     文字に、GitHub だけが数式にするもの（Front Matter の値）を数式にする（4.204.0。BUG-143。4.219.0。BUG-158。**手順 8 の描画より前に
+  //     行う**——文字で出すものは描かない）。
   applyGitHubLinks(markdown);
-  applyGitHubMath(markdown);
+  const hasGitHubMath = applyGitHubMath(markdown);
 
   // 1d. <picture> の明暗の条件をアプリのテーマに合わせる（IMP-226。BUG-100）。**1 と同じタスクの中で行う**（選ぶのはこの後）。
   applyPictureTheme(markdown, state.theme);
@@ -292,7 +294,7 @@ export function renderDocument(doc) {
   //    ここから先は描かれず、DOM にも書き込まれない。
   //    図を 1 つ描き終えるたびに media.js の onDiagramSettled が、両方を出し終えたら
   //    onAllDiagramsSettled が呼ばれる（IMP-230, IMP-228）。PlantUML と WaveDrom は条件を付けずに描く（drawDiagrams）。
-  startDrawings(markdown, doc);
+  startDrawings(markdown, doc, hasGitHubMath);
 
   // 9. スクロール位置を設定する（13 章 ScrollDTO）。図と数式を描き終えるまで保つ（BUG-124）。
   applyScroll(doc.scroll, previous);

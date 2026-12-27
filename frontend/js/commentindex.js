@@ -31,8 +31,9 @@ const DIAGRAM_SOURCE = ":scope > :is(.mermaid-source, .plantuml-source, .wavedro
 // buildIndex は root（#markdown）の見えている文字をつないだ索引を作る（IMP-281 の「文字の並べ方」）。
 //
 //   text      つないだ文字。続く空白は半角空白 1 つに詰め、まとまりの境目に BREAK を入れる
-//   segs      文字のノードごとの { at, length, node, spaced, line, unit }。at は text の中の始まり、spaced は直前が空白か境目だったか。
-//             **図を見せている間の、図のコードの行は、node が null**（画面に文字が無い。FR-160）
+//   segs      文字のノードごとの { at, length, node, spaced, line, unit, box }。at は text の中の始まり、spaced は直前が空白か境目だったか。
+//             **図を見せている間の、図のコードの行は、node が null**（画面に文字が無い。FR-160）。GitHub view の間だけ数式で出して
+//             いる文字（Front Matter の値。IMP-269）も null で、box がその数式の要素
 //   heads     まとまりの頭（コードブロックと原文では、各行の頭）の位置。字下げは数えない
 //   first     行 → その行の最初の文字の位置
 //   drawn     図を見せているブロックの行（中身の 1 行目） → そのコードの行数
@@ -51,7 +52,7 @@ export function buildIndex(root) {
   let atHead = false; // まとまりか行の、最初の文字を待っている
   let raw = null; // 生 HTML のブロックのまとまり { line, within }
 
-  const addText = (data, node, unit, line) => {
+  const addText = (data, node, unit, line, box = null) => {
     const starts = unit !== last;
     const before = starts || spaced;
     const text = squeeze(data, before);
@@ -64,7 +65,7 @@ export function buildIndex(root) {
       }
       atHead = true;
     }
-    index.segs.push({ at: length, length: text.length, node, spaced: before, line, unit });
+    index.segs.push({ at: length, length: text.length, node, spaced: before, line, unit, box });
     if (atHead && text !== " ") {
       const head = length + (text[0] === " " ? 1 : 0);
       index.heads.add(head);
@@ -102,6 +103,13 @@ export function buildIndex(root) {
         const owner = raw && raw.within === unit ? raw : unit;
         if (source === null) visit(child, unit);
         else if (owner) visitDiagram(child, source, owner, false);
+      } else if (unit) {
+        // 書かれたとおりの文字で入れる——既定の表示で付けたコメントが、GitHub view でも見つかる（逆も）
+        const written = child.getAttribute("data-as-math");
+        if (written !== null) {
+          index.hasUnseen = true;
+          addText(written, null, unit, unit.line, child);
+        }
       }
     }
   };
