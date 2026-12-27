@@ -27,6 +27,9 @@ const headingMarkPrefix = "heading-mark-"
 // hasRawHeadingKey は、構文木の生 HTML に見出しのタグがあったかを parser.Context へ置く鍵。
 var hasRawHeadingKey = parser.NewContextKey()
 
+// htmlMarkKey は、HTML のブロックの前後に書く印（IMP-147。無ければ空）を parser.Context へ置く鍵。
+var htmlMarkKey = parser.NewContextKey()
+
 // headingMarksKey は、headingMarks を parser.Context へ置く鍵。
 var headingMarksKey = parser.NewContextKey()
 
@@ -44,16 +47,35 @@ func (m *headingMarks) id(i int) string {
 	return DocumentIDPrefix + m.mark + "-" + strconv.Itoa(i)
 }
 
+// emoji は、ショートコード `:name:` から替えた絵文字を、名前を控えた形で返す。生 HTML の見出しのアンカーは、絵文字ではなく名前で作る
+// （MD-021）。どこに書いても、shown か clean が絵文字だけに戻す。
+func (m *headingMarks) emoji(name, emoji string) string {
+	return m.mark + ":" + name + ":" + emoji + ":"
+}
+
+// shown は、文字 s の中の emoji の形を絵文字に、named は名前に戻す。
+func (m *headingMarks) shown(s string) string { return m.replaceEmoji(s, "$2") }
+func (m *headingMarks) named(s string) string { return m.replaceEmoji(s, "$1") }
+
+func (m *headingMarks) replaceEmoji(s, to string) string {
+	if !strings.Contains(s, m.mark) {
+		return s
+	}
+	return regexp.MustCompile(m.mark+":([^:]*):([^:]*):").ReplaceAllString(s, to)
+}
+
 func newHeadingMarks() *headingMarks {
 	return &headingMarks{mark: headingMarkPrefix + rand.Text()}
 }
 
 // rawHTMLTransformer は構文木に生 HTML（HTMLBlock / RawHTML）と、その中の見出しのタグがあるかを調べ、Context に置く
 // （走査を省いてよいかの判断（walksAround）。IMP-116。見出しの番号をいつ付けるかの判断（headingTransformer）。IMP-117）。
+// 絵文字のショートコードがあるブロックには、書き出すときに前後へ書く印を持たせる（expandHTMLShortcodes。IMP-147）。
 type rawHTMLTransformer struct{}
 
 func (rawHTMLTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	found, heading := false, false
+	var mark htmlMark
 	source := reader.Source()
 	look := func(segments *text.Segments) {
 		for i := 0; !heading && i < segments.Len(); i++ {
@@ -72,17 +94,21 @@ func (rawHTMLTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 			if v.HasClosure() {
 				heading = heading || rawHeadingTag.Match(v.ClosureLine.Value(source))
 			}
+			if hasShortcode(htmlBlockSource(v, source)) {
+				if mark == "" {
+					mark = newHTMLMark()
+				}
+				v.SetAttributeString(attrHTMLMark, mark)
+			}
 		case *ast.RawHTML:
 			found = true
 			look(v.Segments)
-		}
-		if heading {
-			return ast.WalkStop, nil
 		}
 		return ast.WalkContinue, nil
 	})
 	pc.Set(hasRawHTMLKey, found)
 	pc.Set(hasRawHeadingKey, heading)
+	pc.Set(htmlMarkKey, mark)
 }
 
 // containsRawHeading は、Markdown の見出し h の中に、生 HTML の見出しのタグがあるかを返す。
@@ -193,14 +219,15 @@ func writeRawHeading(out *bytes.Buffer, tag []byte, e headingElement, id string)
 	}
 }
 
-// clean は、見出しのタグの外へ出た印を取り除く。閉じていない引用符の属性（`<p title='`）は、後ろの見出しを HTML ごと値として
+// clean は、見出しのタグの外へ出た印を取り除き、名前を控えた絵文字（emoji）を絵文字だけに戻す。閉じていない引用符の属性（`<p title='`）は、後ろの見出しを HTML ごと値として
 // 飲み込む。残すと、描くたびに違う文字が本文に出る。
 func (m *headingMarks) clean(body []byte) []byte {
 	if !bytes.Contains(body, []byte(m.mark)) {
 		return body
 	}
 	id := DocumentIDPrefix + m.mark + `-[0-9]+`
-	return regexp.MustCompile(` id="`+id+`"|`+id).ReplaceAll(body, nil)
+	body = regexp.MustCompile(` id="`+id+`"|`+id).ReplaceAll(body, nil)
+	return []byte(m.shown(string(body)))
 }
 
 // headingIndexAttr・headingTextAttr・headingAltAttr は、骨組みの要素に、見出し・文字・画像の番号を控える属性の名前、
@@ -262,7 +289,7 @@ func scanHeadings(body []byte, m *headingMarks) (elements []headingElement, orde
 	if err != nil {
 		return elements, nil
 	}
-	r := headingReader{elements: elements, texts: texts, alts: alts, order: make([]int, 0, len(elements))}
+	r := headingReader{marks: m, elements: elements, texts: texts, alts: alts, order: make([]int, 0, len(elements))}
 	for _, n := range nodes {
 		r.read(n, nil, false)
 	}
@@ -284,6 +311,7 @@ func (m *headingMarks) index(id string) int {
 
 // headingReader は、骨組みの木をたどって、見出しの順と、生 HTML の見出しの文字を読む。
 type headingReader struct {
+	marks       *headingMarks
 	elements    []headingElement
 	texts, alts []string
 	order       []int
@@ -308,8 +336,8 @@ func (r *headingReader) read(n *html.Node, open *openHeading, skip bool) {
 			skip = true
 		case headingTextAttr:
 			if open != nil {
-				open.plain.WriteString(r.texts[i])
-				open.slug.WriteString(r.texts[i])
+				open.plain.WriteString(r.marks.shown(r.texts[i]))
+				open.slug.WriteString(r.marks.named(r.texts[i]))
 			}
 		case headingAltAttr:
 			if open != nil {

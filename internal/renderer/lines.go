@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"bytes"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -195,6 +196,10 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 			raw = append(raw, '\n')
 		}
 		// 閉じていない注釈で終わっていても、ここでは閉じない（脚注の一覧の前で閉じる。renderTree）
+		mark, _ := n.AttributeString(attrHTMLMark)
+		if m, ok := mark.(htmlMark); ok {
+			raw = slices.Concat(m.open(), raw, m.closing()) // 絵文字に替える範囲（IMP-147）
+		}
 		gmhtml.DefaultWriter.SecureWrite(w, filterRawHTML(raw)) // tagfilter（IMP-111。BUG-084）
 	}
 	return ast.WalkContinue, nil

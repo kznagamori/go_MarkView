@@ -246,6 +246,10 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		needsWaveDrom = needsWaveDrom || pre.wavedrom
 		// 生 HTML の文字の中の裸の URL（IMP-138。4.163.0。BUG-093）。pre を置き換えた後に行う（中をリンクにしない）
 		converted = linkHTMLText(converted, refKey)
+		// HTML のブロックの文字の中の絵文字のショートコード（IMP-147。4.207.0。BUG-146）。リンクにした後に行う（URL の中を替えない）
+		mark, _ := pc.Get(htmlMarkKey).(htmlMark)
+		marks, _ := pc.Get(headingMarksKey).(*headingMarks)
+		converted = expandHTMLShortcodes(converted, mark, marks)
 	}
 	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
 		// 表の値の裸の URL も（GitHub と同じ）。原文は pre の中なので変わらない
