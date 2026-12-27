@@ -23,7 +23,8 @@ var (
 	valignPattern    = regexp.MustCompile(`(?i)^(?:top|middle|bottom|baseline)$`)
 	colspanPattern   = regexp.MustCompile(`^(?:1000|[1-9][0-9]{0,2})$`) // 1〜1000
 	rowspanPattern   = regexp.MustCompile(`^[0-9]{1,5}$`)               // 0（その区画の終わりまで）〜99999
-	tableSizePattern = regexp.MustCompile(`^[0-9]{1,4}%?$`)
+	// table・th・td の width / height（値の形は sizePattern。4.210.0。BUG-149）
+	tableSizePattern = sizePattern(4)
 )
 
 // 生 HTML の画像の大きさと、<picture> の出し分けの値（MD-072 の表, IMP-116。4.171.0。BUG-100）。
@@ -37,11 +38,13 @@ var (
 	srcsetDensity      = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3})?x$`) // 〃（画素の密度）
 )
 
-// sizePattern は、生 HTML の画像の `width` / `height` に通す値の正規表現を返す（MD-072, IMP-116。BUG-148）。
+// sizePattern は、生 HTML の画像と表の `width` / `height` に通す値の正規表現を返す（MD-072, IMP-116。BUG-148・BUG-149）。
 //
 // **頭が数なら、その後ろに何が付いていても通す。** GitHub は値をそのまま残し、ブラウザは HTML の属性の読み方で頭の数だけを
 // 読む——数のすぐ後ろの `%` は割合になり、それ以外（`px`・`px;`・`em`・引用符の無い `width=50%/>` で入る `/`）は読み飛ばされる。
 // 数のすぐ後ろの `*` は、エンジンによって読み方が違うので通さない。縛るのは整数の部分の桁数（digits）だけである。
+//
+// **画像と表で別々に書かない。** 形を 2 か所に書いていたため、画像の値を広げても、表のセルの `14.28%` は落ちたままだった。
 func sizePattern(digits int) *regexp.Regexp {
 	return regexp.MustCompile(`(?s)^[\t\n\f\r ]*[0-9]{1,` + strconv.Itoa(digits) + `}(?:\.[0-9]*)?(?:[^0-9.*].*)?$`)
 }
