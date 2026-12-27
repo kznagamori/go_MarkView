@@ -240,7 +240,7 @@ func TestRender_IDPrefix_SlugUnchanged(t *testing.T) {
 		{"`code` を含む", "code-を含む"},
 		{"正引き（要求 → 実装・表示）", "正引き要求--実装表示"},
 		{"a ! b", "a--b"},
-		{"概要　詳細", "概要-詳細"},
+		{"概要　詳細", "概要詳細"}, // 全角空白は落とす（4.199.0。BUG-138）
 	}
 
 	for _, tt := range tests {
