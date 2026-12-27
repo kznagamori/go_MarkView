@@ -278,13 +278,15 @@ export async function redrawMermaid(root, gen = startDrawing()) {
 //
 // **auto-render を使わない。** Go 側が `.math-inline` / `.math-block` として
 // 範囲を確定させており（IMP-113）、デリミタ走査は不要かつ有害である。
+//
+// **GitHub view の間に文字で出しているもの（data-as-text。IMP-269）は描かない。** KaTeX を待つ間に切り替わりうるので、描く相手は
+// 読み終えてから選び直す——先に選んだものを描くと、`$` を含む文字を TeX ソースとして描く。
 export function drawMath(root) {
-  const targets = [
-    ...root.querySelectorAll(".math-inline:not([data-rendered]), .math-block:not([data-rendered])"),
-  ];
-  if (targets.length === 0) return Promise.resolve();
+  const undrawn = () => [...root.querySelectorAll(":is(.math-inline, .math-block):not([data-rendered], [data-as-text])")];
+  if (undrawn().length === 0) return Promise.resolve();
 
   return ensureKaTeX().then(() => {
+    const targets = undrawn();
     for (const element of targets) {
       const source = element.textContent; // Go 側が入れた TeX ソース
       element.dataset.rendered = "1";

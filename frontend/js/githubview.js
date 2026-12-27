@@ -1,22 +1,23 @@
 // githubview.js — GitHub view の切り替え（IMP-269。FR-072, UI-027, MD-003, DSP-024。4.131.0）。
 //
 // **本文を挿し直さず、Go も呼ばない**（AR-031。設定の保存だけ）。見た目は #app の data-view と github.css が持ち、ここは属性と
-// ボタンと「出すもの」（PlantUML と WaveDrom の原文・Front Matter の表・表の元の順）を合わせ、図の描き直しを起動する。
+// ボタンと「出すもの」（PlantUML と WaveDrom の原文・Front Matter の表・表の元の順・数式にしない `$…$`）を合わせ、図の描き直しを起動する。
 //
 // **自前のモジュールのうち state.js・strings.js・refs.js・util.js・toolbar.js・linenumbers.js・readpos.js・lazy.js・
-// tablesort.js・frontmatter.js・githublinks.js・codeview.js（4.186.0）だけを import する**（IMP-200）。**このモジュールに依存するのは main.js だけ**で、ほかの
-// モジュールは state.gitHubView を読む（lazy.js などが import すると循環する）。検索・図の保存の枚・編集欄・修飾のボタン・
-// 本文ペインへのフォーカスは deps で受ける。
+// tablesort.js・frontmatter.js・githublinks.js・githubmath.js（4.204.0）・codeview.js（4.186.0）だけを import する**（IMP-200）。
+// **このモジュールに依存するのは main.js だけ**で、ほかのモジュールは state.gitHubView を読む（lazy.js などが import すると
+// 循環する）。検索・図の保存の枚・編集欄・修飾のボタン・本文ペインへのフォーカスは deps で受ける。
 
 import { diagramLook, saveConfig, state } from "./state.js";
 import { isOwnRef } from "./refs.js";
 import { $, withoutTransitions } from "./util.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { keepReadingPosition } from "./readpos.js";
-import { plantUMLSource, switchDiagramView, waveDromSource } from "./lazy.js";
+import { drawMath, plantUMLSource, switchDiagramView, waveDromSource } from "./lazy.js";
 import { suspendSort } from "./tablesort.js";
 import { applyFrontMatter, syncFrontMatterButton } from "./frontmatter.js";
 import { applyGitHubLinks, inGitHubLink } from "./githublinks.js";
+import { applyGitHubMath } from "./githubmath.js";
 import { resumeCodeViews, suspendCodeViews } from "./codeview.js";
 
 const NO_DEPS = {
@@ -86,9 +87,11 @@ export function toggleGitHubView() {
     // 4. data-view とボタン（トランジションを止める。IMP-243 と同じ）
     withoutTransitions(syncView);
     // 5. Markdown の文書の、出すものを合わせる
+    let undrawn = false;
     if (markdown) {
       applyFrontMatter(root);
       applyGitHubLinks(root);
+      undrawn = applyGitHubMath(root); // 切ったときの、まだ描いていない数式（BUG-143）
       suspendSort(state.gitHubView);
       // コードの表示の図は、いったん図に戻してから合わせ、終えたら当て直す（FR-124, IMP-257。4.186.0）
       suspendCodeViews(root);
@@ -101,7 +104,9 @@ export function toggleGitHubView() {
     //    描き直すため、大きさの変化で気づけないことがある。IMP-243）。**Markdown の文書と Mermaid ファイルだけ**——図と画像の
     //    ファイル・状態画面は見せ方が変わらず、呼ぶと描画の世代が進んで、描いている途中の図を捨てて描き直す（4.149.0）
     if (!state.doc || !["markdown", "mermaid"].includes(state.doc.kind)) return undefined;
-    return switchDiagramView(root, state.doc.needsMermaid === true).then(requestLineNumbers);
+    const draws = [switchDiagramView(root, state.doc.needsMermaid === true)];
+    if (undrawn) draws.push(drawMath(root));
+    return Promise.all(draws).then(requestLineNumbers);
   });
 
   // 8. 設定に保存する（UI-110）

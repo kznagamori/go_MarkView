@@ -99,6 +99,11 @@
   font-size: 1em;
 }
 
+/* GitHub が数式にしない `$…$`（文字で出しているもの。IMP-269。BUG-143）は、周りの文字と同じ色 */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-as-text] {
+  color: inherit;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown .math-block {
   margin-top: 0;
   margin-bottom: var(--md-16);

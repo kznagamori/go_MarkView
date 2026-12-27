@@ -32,6 +32,7 @@ import { decorateAlerts, decorateHeadings, markBrokenImages, markTails } from ".
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
+import { applyGitHubMath } from "./githubmath.js";
 import { applyPictureTheme } from "./picturetheme.js";
 import { attachLineNumbers, prepareLineNumbers } from "./linenumbers.js";
 import { applyScroll, holdUntil, moveTo, releaseHold } from "./readpos.js";
@@ -225,8 +226,10 @@ export function renderDocument(doc) {
   //     Go は表と原文の両方を hidden を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
   applyFrontMatter(markdown);
 
-  // 1c. GitHub view の間なら、裸の URL のリンクを GitHub の範囲にする（IMP-269。4.163.0。BUG-093）。
+  // 1c. GitHub view の間なら、裸の URL のリンクを GitHub の範囲にし（IMP-269。4.163.0。BUG-093）、GitHub が数式にしないものを
+  //     文字にする（4.204.0。BUG-143。**手順 8 の描画より前に行う**——文字で出すものは描かない）。
   applyGitHubLinks(markdown);
+  applyGitHubMath(markdown);
 
   // 1d. <picture> の明暗の条件をアプリのテーマに合わせる（IMP-226。BUG-100）。**1 と同じタスクの中で行う**（選ぶのはこの後）。
   applyPictureTheme(markdown, state.theme);

@@ -66,13 +66,16 @@ type Renderer struct {
 	md     goldmark.Markdown
 	policy *bluemonday.Policy
 	body   goldmark.Markdown // TOML の Front Matter を本文として描く（IMP-125。4.160.0。frontmattergh.go）
+
+	unguarded parser.Parser // GitHub が数式にするかを見る（IMP-146。4.204.0。mathgithub.go）
 }
 
 // New は変換器を作る（IMP-111）。
 func New() *Renderer {
 	return &Renderer{
-		policy: Policy(),
-		body:   newBodyMarkdown(),
+		policy:    Policy(),
+		body:      newBodyMarkdown(),
+		unguarded: newUnguardedParser(),
 		md: goldmark.New(
 			// 既定の構文解析器のリンクだけを包んだもの（linkend.go。IMP-123）。拡張と構文解析器の
 			// 設定より前に置く——後に置くと、それまでに足した設定ごと置き換わる。
@@ -196,6 +199,9 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	var buf bytes.Buffer
 	doc := r.md.Parser().Parse(text.NewReader(source), parser.WithContext(pc))
 	comments, _ := collectComments(doc, source, shift)
+	if needs, _ := pc.Get(needsKaTeXKey).(bool); needs && refKey != "" {
+		r.markGitHubMath(doc, source, refKey) // GitHub が文字のまま出す数式の目印（IMP-146。BUG-143）
+	}
 	if err := r.renderTree(&buf, source, doc); err != nil {
 		return Result{}, fmt.Errorf("cannot convert markdown: %w", err)
 	}

@@ -226,7 +226,13 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 		return ast.WalkContinue, nil
 	}
 
-	_, _ = w.WriteString(`<span class="math-inline">`)
+	_, _ = w.WriteString(`<span class="math-inline"`)
+	if v, ok := n.AttributeString(attrDataMathGitHub); ok { // GitHub が文字のまま出すもの（mathgithub.go）
+		_, _ = w.WriteString(` ` + attrDataMathGitHub + `="`)
+		_, _ = w.Write(util.EscapeHTML(v.([]byte)))
+		_ = w.WriteByte('"')
+	}
+	_ = w.WriteByte('>')
 	_, _ = w.Write(util.EscapeHTML(n.(*mathInline).segment.Value(source)))
 	_, _ = w.WriteString("</span>")
 
