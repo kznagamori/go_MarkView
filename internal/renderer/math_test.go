@@ -127,12 +127,11 @@ func TestRender_Math(t *testing.T) {
 			notContains: []string{"math-block", "math-inline"},
 		},
 		{
-			// 段落の途中の $$…$$ は本文のまま残す。ブロック要素を段落の
-			// 内側へ置けないため、インラインの数式には落とさない。
-			name:        "段落の途中の $$",
+			// 文の途中の $$…$$ は、文の中の数式にする（4.206.0。BUG-145。4.205.0 までは文字のまま）。詳しくは ケース 38〜
+			name:        "文の途中の $$",
 			in:          "text $$a+b$$ more",
-			contains:    []string{"$$a+b$$"},
-			notContains: []string{"math-inline", "math-block"},
+			contains:    []string{`<p>text <span class="math-inline">a+b</span> more</p>`},
+			notContains: []string{"$$", "math-block", "data-display"},
 		},
 		{
 			name:     "ブロック数式に続く本文",
