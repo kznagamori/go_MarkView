@@ -165,7 +165,7 @@ func Policy() *bluemonday.Policy {
 	// ```math のブロック数式の印（IMP-113。4.146.0）。GitHub view が下の余白を合わせるだけで、値は 1 だけを通す。
 	p.AllowAttrs("data-fence").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
 	// 段落の中で独立した行に描く $$…$$ の印（IMP-113。4.206.0。BUG-145）。これも見た目にしか効かない。
-	p.AllowAttrs(attrDataDisplay).Matching(regexp.MustCompile(`^(?:block|default)$`)).OnElements("span")
+	p.AllowAttrs(attrDataDisplay).Matching(regexp.MustCompile(`^(?:block|default)$`)).OnElements("span", "div")
 
 	// Front Matter の器（IMP-125。4.116.0）。種類は yaml / toml、読めないときの行は数か空文字。
 	// **hidden は許可しない**——表と原文を隠すのはフロントエンドであり（IMP-268）、許すと書き手が生 HTML で
@@ -224,8 +224,8 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
 	// GitHub view の間だけ使うもの（裸の URL の広い範囲。IMP-138。文字のまま出す数式。IMP-146。
 	// Front Matter の数式。IMP-125）
-	p.AllowAttrs(attrDataLinkGitHub, attrDataMathGitHub, attrDataMathOnlyGitHub).Matching(linkRefPattern).OnElements("span")
-	p.AllowAttrs(attrDataTeXGitHub).Matching(linkRefPattern).OnElements("span", "div")
+	p.AllowAttrs(attrDataLinkGitHub, attrDataMathOnlyGitHub).Matching(linkRefPattern).OnElements("span")
+	p.AllowAttrs(attrDataMathGitHub, attrDataTeXGitHub).Matching(linkRefPattern).OnElements("span", "div")
 
 	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
 	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。

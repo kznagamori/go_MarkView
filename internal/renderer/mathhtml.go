@@ -28,19 +28,6 @@ type htmlMathRun struct {
 	place htmlPlace
 }
 
-// htmlPlace は、続いた文字がどの要素の中にあるか。
-type htmlPlace struct {
-	searched bool // GitHub が数式を探す要素の中か
-	kept     bool // GitHub が文字のまま出す要素（斜体・太字・リンク）の中か
-	details  bool // 折りたたみの中か
-
-	// 次の 5 つは、すぐ外のブロックの要素（span などの、行の中の要素は飛ばす）について
-	block       bool // 中に、独立した行を置けるか
-	paragraph   bool // p か
-	first, last bool // 前・後ろに、同じ行の文字や要素が無いか（要素の端か、改行・ブロックの要素の隣）
-	whole       bool // 中身のすべてか
-}
-
 // mathHTML は converted（サニタイズの前の HTML）の、印 mark で囲んだ所——HTML のブロック（IMP-147）——の文字の中の数式を、数式の
 // 要素に替える。替えたかも返す（MD-061）。印は残す（expandHTMLShortcodes が取り除く）。替えない所は、元のバイト列をそのまま書く。
 //
@@ -84,14 +71,14 @@ const (
 // findHTMLMathRuns は、HTML のブロック（印 mark で囲んだ所。mark が空なら converted の全体）の文字のうち、$ が 2 つ以上あるものを集め、
 // どの要素の中にあるかを調べる。
 //
-// **要素の中かは、ブラウザと同じ決まりで木を組んで決める**（wrapRootImages・scanHeadings と同じ形の骨組み）。外の要素が、前のブロックや
-// Markdown の書き方から来ることもあるので、骨組みは文書の全体で作る。木にできなければ（入れ子が深すぎる文書など）、どれも替えない。
+// **要素の中かは、木を組んで決める**（readPlaces）。外の要素が、前のブロックや Markdown の書き方から来ることもあるので、骨組みは文書の
+// 全体で作る。木にできなければ（入れ子が深すぎる文書など）、どれも替えない。
 func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
 	open, closing := mark.open(), mark.closing()
 	var runs []htmlMathRun
 	var skeleton bytes.Buffer
 	var tags skipTags
-	inside, program := false, false
+	inside, program := mark == "", false
 	at := 0
 	for z := html.NewTokenizer(bytes.NewReader(converted)); ; {
 		tt := z.Next()
@@ -132,32 +119,12 @@ func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
 		return nil
 	}
 
-	nodes, err := html.ParseFragment(&skeleton, &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
-	if err != nil {
-		return nil
-	}
 	found := make([]bool, len(runs))
-	var read func(n *html.Node, outer htmlPlace)
-	read = func(n *html.Node, outer htmlPlace) {
-		if n.Type != html.ElementNode {
-			return
+	readPlaces(&skeleton, func(wbr *html.Node, place htmlPlace) {
+		if i, ok := htmlRunIndex(wbr); ok {
+			runs[i].place, found[i] = place, true
 		}
-		if n.DataAtom == atom.Wbr {
-			if i, ok := htmlRunIndex(n); ok {
-				runs[i].place, found[i] = outer.beside(n), true
-			}
-			return
-		}
-		inner := outer.enter(n)
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			read(c, inner)
-		}
-	}
-	root := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
-	for _, n := range nodes { // ばらばらに返るので、前後をたどれるように並べ直す
-		root.AppendChild(n)
-	}
-	read(root, htmlPlace{})
+	})
 	return keepFound(runs, found)
 }
 
@@ -176,57 +143,6 @@ func htmlRunIndex(n *html.Node) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// enter は、要素 n の中の場所を返す。
-//
-// GitHub が数式を探すのは、下に挙げた要素の中（いくつ外でもよい）だけで、`div`・`blockquote`・`dl` の中と一番外側では探さない。
-// どれも公開ファイルで確かめた（MD-060 の表）。
-func (p htmlPlace) enter(n *html.Node) htmlPlace {
-	switch n.DataAtom {
-	case atom.P, atom.Li:
-		p.searched, p.block = true, true
-	case atom.Details:
-		p.searched, p.block, p.details = true, true, true
-	case atom.Td, atom.Th, atom.Summary, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
-		p.searched, p.block = true, false // 独立した行を置く場所ではない
-	case atom.Em, atom.B:
-		p.kept = true
-		return p.beside(n)
-	case atom.A:
-		p.kept = p.kept || len(n.Attr) > 0
-		return p.beside(n)
-	default:
-		if !isHTMLBlock(n.DataAtom) {
-			return p.beside(n)
-		}
-		p.block = true
-	}
-	p.paragraph = n.DataAtom == atom.P
-	p.first, p.last, p.whole = true, true, true
-	return p
-}
-
-// beside は、要素の中の文字か、行の中の要素 n の場所を返す。
-func (p htmlPlace) beside(n *html.Node) htmlPlace {
-	if prev := n.PrevSibling; prev != nil {
-		p.first, p.whole = prev.DataAtom == atom.Br || isHTMLBlock(prev.DataAtom), false
-	}
-	if next := n.NextSibling; next != nil {
-		p.last, p.whole = next.DataAtom == atom.Br || isHTMLBlock(next.DataAtom), false
-	}
-	return p
-}
-
-// isHTMLBlock は、前後で行が変わる要素かを返す。
-func isHTMLBlock(a atom.Atom) bool {
-	switch a {
-	case atom.P, atom.Div, atom.Ul, atom.Ol, atom.Li, atom.Dl, atom.Dt, atom.Dd, atom.Table, atom.Pre, atom.Blockquote, atom.Details,
-		atom.Summary, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.Hr, atom.Center, atom.Figure, atom.Figcaption,
-		atom.Section, atom.Article:
-		return true
-	}
-	return false
 }
 
 // isGitHubLink は、a が GitHub でもリンクか目印として残るかを返す。行き先を落とされたもの（`javascript:` など）は、GitHub では a ごと
@@ -322,7 +238,7 @@ func (p htmlPlace) setDisplay(m *mathInline, raw []byte, all bool) bool {
 	}
 	if all {
 		m.display = mathOwnLine
-		if p.paragraph && !p.details && !p.kept { // GitHub も独立した行に描く
+		if p.paragraph && !p.nested && !p.kept { // GitHub も独立した行に描く
 			m.display = mathOwnLineAll
 		}
 		return true

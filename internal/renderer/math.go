@@ -78,6 +78,10 @@ type mathBlock struct {
 	fence bool
 
 	outer text.Segment // $$ のものの、両端の $$ も含めたソースの範囲（IMP-146。4.213.0）
+
+	// inText は、GitHub が独立した行に描かないものか（リスト・折りたたみ・セルの中。IMP-146。4.220.0。BUG-159）。既定の表示では独立した
+	// 行に、GitHub view では文の中に描く（data-display="default"）。
+	inText bool
 }
 
 func (n *mathBlock) Kind() ast.NodeKind { return kindMathBlock }
@@ -332,6 +336,9 @@ func renderMathBlock(w util.BufWriter, source []byte, n ast.Node, entering bool)
 	}
 
 	_, _ = w.WriteString(`<div class="math-block"`)
+	if n.(*mathBlock).inText {
+		_, _ = w.WriteString(` ` + attrDataDisplay + `="` + string(mathOwnLine) + `"`)
+	}
 	if n.(*mathBlock).fence {
 		_, _ = w.WriteString(` data-fence="1"`)
 	}

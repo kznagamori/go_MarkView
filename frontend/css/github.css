@@ -102,7 +102,7 @@
 }
 
 /* GitHub が数式にしない `$…$`（文字で出しているもの。IMP-269。BUG-143）は、周りの文字と同じ色 */
-#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-as-text] {
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-inline, .math-block)[data-as-text] {
   color: inherit;
 }
 
@@ -142,9 +142,24 @@
   display: block;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.math-block, .math-inline[data-display="block"]) math {
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-block:not([data-display]), .math-inline[data-display="block"]) math {
   padding-top: var(--md-6);
   padding-bottom: var(--md-6);
+}
+
+/* リスト・折りたたみ・セルの中の、段落の全体が $$…$$ のもの（IMP-146。4.220.0。BUG-159）。GitHub は、段落の中に、文の中の数式か文字で
+   出す。**器を段落（p）と同じに置く**。本文より広い数式は、器の中で横に動く */
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] {
+  text-align: inherit;
+  overflow: auto hidden;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-as-text] {
+  overflow: visible;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown li > .math-block[data-display] {
+  margin-top: var(--md-16);
 }
 
 /* --- PlantUML と WaveDrom（FR-072, IMP-269） ---

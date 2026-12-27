@@ -9,7 +9,8 @@
 // （4.213.0。BUG-152）。この TeX を決めるのも Go である。
 //
 // 自分の行だけに書いた $$…$$（data-display="default"。IMP-113）は、既定の表示では独立した行に、GitHub view では GitHub と同じく文の中に
-// 描く。KaTeX の出す形が違うため、切り替えで描き直す（4.206.0。BUG-145）。
+// 描く。KaTeX の出す形が違うため、切り替えで描き直す（4.206.0。BUG-145）。リスト・折りたたみ・セルの中の、段落の全体が $$…$$ のもの
+// （同じ印の付いた .math-block。IMP-146）も同じ（4.220.0。BUG-159）。
 //
 // 逆に、Front Matter の値の中の数式（data-math-only-github）は、既定の表示では書かれたとおりの文字で出し、GitHub view の間だけ数式で描く
 // （4.219.0。BUG-158）。
@@ -19,10 +20,10 @@
 import { state } from "./state.js";
 import { ownGitHubMath, ownGitHubOnlyMath, ownGitHubTeX } from "./refs.js";
 
-const SELECTOR = ".math-inline[data-math-github]";
+const SELECTOR = ":is(.math-inline, .math-block)[data-math-github]";
 const OTHER_TEX = ":is(.math-inline, .math-block)[data-tex-github]";
 const ONLY = "[data-math-only-github]";
-const OWN_LINE = '.math-inline[data-display="default"][data-rendered]:not([data-as-text])';
+const OWN_LINE = ':is(.math-inline, .math-block)[data-display="default"][data-rendered]:not([data-as-text])';
 
 // kept は、文字で出している数式の、元の中身（描いた数式か、描く前の TeX ソース）の控え（要素 → DocumentFragment）。
 const kept = new WeakMap();

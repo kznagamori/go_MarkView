@@ -50,6 +50,7 @@ type plainText struct {
 func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 	var maths []*mathInline
 	var blocks []*mathBlock
+	var paragraphs []ast.Node // 段落の全体が $$…$$ のもの
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
@@ -59,11 +60,14 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 			if !m.code { // $`…`$ は、GitHub でもいつも数式になり、中身も書いたとおり
 				maths = append(maths, m)
 			}
+			if m.display == mathOwnLineAll && !slices.Contains(paragraphs[max(0, len(paragraphs)-1):], m.Parent()) {
+				paragraphs = append(paragraphs, m.Parent())
+			}
 		case *mathBlock:
 			if m.fence { // ```math の中身は、Markdown として読まれない
 				markGitHubTeX(m, key, addBreaks(m.value), m.value)
 			} else {
-				blocks = append(blocks, m)
+				blocks, paragraphs = append(blocks, m), append(paragraphs, m)
 			}
 		}
 		return ast.WalkContinue, nil
@@ -73,9 +77,14 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 	}
 
 	texts := plainTexts(r.unguarded.Parse(text.NewReader(source)))
+	nested := nestedMaths(doc, source, paragraphs, key)
 	for _, b := range blocks {
 		run := findShown(source, texts, b.outer.Start, b.outer.Stop)
-		markGitHubTeX(b, key, run.gitHubTeX(2, true), b.value)
+		if b.inText = nested[b]; b.inText {
+			markInText(b, source, texts, run, b.outer.Start, b.outer.Stop, 2, b.value, key)
+		} else {
+			markGitHubTeX(b, key, run.gitHubTeX(2, true), b.value)
+		}
 	}
 	var paragraph text.Segment // 前に見た段落（同じ段落に並ぶ数式の数だけ、段落の全体を見直さない）
 	unbroken := false
@@ -86,7 +95,7 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 				run := findShown(source, texts, paragraph.Start, paragraph.Stop)
 				unbroken = !run.cut && !run.broken
 			}
-			if unbroken { // GitHub も独立した行に描く
+			if unbroken && !nested[m.Parent()] { // GitHub も独立した行に描く
 				from, to := m.outer()
 				markGitHubTeX(m, key, findShown(source, texts, from, to).gitHubTeX(m.mark, true), m.tex(source))
 				continue
@@ -94,12 +103,17 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 			m.display = mathOwnLine
 		}
 		from, to := m.outer()
-		run := findShown(source, texts, from, to)
-		if isGitHubText(source, texts, run, from, to, m.mark) {
-			m.SetAttributeString(attrDataMathGitHub, append([]byte(key+":"), run.shown...))
-		} else {
-			markGitHubTeX(m, key, run.gitHubTeX(m.mark, false), m.tex(source))
-		}
+		markInText(m, source, texts, findShown(source, texts, from, to), from, to, m.mark, m.tex(source), key)
+	}
+}
+
+// markInText は、GitHub が独立した行に描かない数式 n（ソースの from から to まで。run はその文字、written は書いたとおりの TeX）に、文字の
+// まま出すか、渡す TeX が違うかの目印を付ける。
+func markInText(n ast.Node, source []byte, texts []plainText, run shownRun, from, to, mark int, written []byte, key string) {
+	if isGitHubText(source, texts, run, from, to, mark) {
+		n.SetAttributeString(attrDataMathGitHub, append([]byte(key+":"), run.shown...))
+	} else {
+		markGitHubTeX(n, key, run.gitHubTeX(mark, false), written)
 	}
 }
 

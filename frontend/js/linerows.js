@@ -289,7 +289,7 @@ function ownHead(element) {
   if (source) return rectOf(source[0]);
   if (element.classList.contains("front-matter")) return null;
   if (element.classList.contains("code-block") && !["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(element, kind))) return null;
-  if (element.classList.contains("code-block") || element.classList.contains("math-block")) {
+  if (element.matches(".code-block, .math-block:not([data-as-text])")) { // 文字で出している数式（IMP-269）は、段落と同じ
     return { top: element.getBoundingClientRect().top, height: 0, atTop: true };
   }
   if (element.tagName === "HR") return rectOf(element);

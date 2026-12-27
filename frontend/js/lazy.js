@@ -311,11 +311,12 @@ export function drawMath(root) {
   });
 }
 
-// isDisplayMath は、数式を独立した行に大きく描くか。段落の途中のものは Go の付けた印（data-display。IMP-113）で決め、default は既定の表示の
-// 間だけにする（GitHub は文の中に描く。MD-003）。
+// isDisplayMath は、数式を独立した行に大きく描くか。段落の途中のものと、リストなどの中のブロックは Go の付けた印（data-display。IMP-113,
+// IMP-146）で決め、default は既定の表示の間だけにする（GitHub は文の中に描く。MD-003）。
 function isDisplayMath(element) {
   const { display } = element.dataset;
-  return element.classList.contains("math-block") || display === "block" || (display === "default" && !state.gitHubView);
+  if (display === "default") return !state.gitHubView;
+  return display === "block" || element.classList.contains("math-block");
 }
 
 async function drawOne(pre, gen) {
