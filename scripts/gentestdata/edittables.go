@@ -30,11 +30,12 @@ func wideTableHead(b *strings.Builder, columns int) {
 	b.WriteString("\n|" + strings.Repeat(" --- |", columns) + "\n")
 }
 
-// wideTableRow は r 行目。`Score` は (r * 17) % 41 で、**ファイルの順は昇順でも降順でもない**（並べ替えが見て分かる）。
+// wideTableRow は r 行目。`Score` は (r * 17) % 41 で、**ファイルの順は昇順でも降順でもない**（並べ替えが見て分かる）。セルの文字は
+// 切れ目の無い 1 語にする——折り返せると、拡大画面（ウィンドウの幅いっぱい）では横にはみ出さない。
 func wideTableRow(b *strings.Builder, r, columns int) {
 	fmt.Fprintf(b, "| R-%04d | %d |", r, (r*17)%41)
 	for c := 3; c <= columns; c++ {
-		fmt.Fprintf(b, " value %d of row %d |", c, r)
+		fmt.Fprintf(b, " value_%d_of_row_%d |", c, r)
 	}
 	b.WriteString("\n")
 }
@@ -47,6 +48,12 @@ func wideTable(columns, rows int) string {
 	}
 
 	return b.String()
+}
+
+// withFormula は、table の 5 行目の Column 3 を数式にする。拡大画面を開いたまま再描画されても、数式が原文へ戻らないことを見る
+// （E2E-358。IMP-220 の手順 10c。4.196.0）。
+func withFormula(table string) string {
+	return strings.Replace(table, " value_3_of_row_5 |", " $x_5^2$ |", 1)
 }
 
 // tallTable は 3 節の表。幅は収まり、縦だけにはみ出す。1 列目にリンクを 1 つ持つ。
@@ -64,22 +71,23 @@ func tallTable() string {
 	return b.String()
 }
 
-// mergedTable は 4 節の、セルを結合した生 HTML の表（見出しが 2 行）。
+// mergedTable は 4 節の、セルを結合した生 HTML の表（見出しが 2 行）。折り返さない（nowrap）ので、拡大画面でも横にはみ出す。
 func mergedTable() string {
+	const quarters = 6
 	var b strings.Builder
 	b.WriteString("<table>\n<thead>\n<tr><th rowspan=\"2\">Item</th>")
-	for q := 1; q <= 5; q++ {
+	for q := 1; q <= quarters; q++ {
 		fmt.Fprintf(&b, "<th colspan=\"2\">Quarter %d</th>", q)
 	}
 	b.WriteString("</tr>\n<tr>")
-	for q := 1; q <= 5; q++ {
-		b.WriteString("<th>Planned amount</th><th>Actual amount</th>")
+	for q := 1; q <= quarters; q++ {
+		b.WriteString("<th nowrap>Planned amount</th><th nowrap>Actual amount</th>")
 	}
 	b.WriteString("</tr>\n</thead>\n<tbody>\n")
 	for r := 1; r <= wideRows; r++ {
 		fmt.Fprintf(&b, "<tr><td>item %d</td>", r)
-		for q := 1; q <= 5; q++ {
-			fmt.Fprintf(&b, "<td>planned %d-%d</td><td>actual %d-%d</td>", r, q, r, q)
+		for q := 1; q <= quarters; q++ {
+			fmt.Fprintf(&b, "<td nowrap>planned %d-%d</td><td nowrap>actual %d-%d</td>", r, q, r, q)
 		}
 		b.WriteString("</tr>\n")
 	}
@@ -151,7 +159,7 @@ func wideTablesMD() string {
 
 ## 2. 横にも縦にもはみ出す表
 
-` + wideTable(wideColumns, wideRows) + `
+` + withFormula(wideTable(wideColumns, wideRows)) + `
 ## 3. 縦だけにはみ出す表
 
 ` + tallTable() + `

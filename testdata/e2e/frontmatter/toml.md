@@ -1,5 +1,6 @@
 +++
 title = "TOML sample"
+formula = "式 $E = mc^2$ と、文字のままの$100$"
 count = 0x1F
 date = 1979-05-27 07:32:00
 tags = ["a", "b"]
