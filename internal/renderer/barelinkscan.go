@@ -355,3 +355,8 @@ func htmlURLEnd(b []byte, start, host int) int {
 	}
 	return end
 }
+
+// isASCIIAlnum は ASCII の英数字かどうかを返す。
+func isASCIIAlnum(r rune) bool {
+	return ('0' <= r && r <= '9') || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z')
+}

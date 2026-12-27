@@ -2,10 +2,13 @@ package renderer
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 
+	emojiast "github.com/yuin/goldmark-emoji/ast"
 	"github.com/yuin/goldmark/ast"
+	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 )
@@ -45,7 +48,7 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 			return ast.WalkContinue, nil
 		}
 
-		plain := plainText(h, source)
+		plain, slugSource := headingText(h, source)
 
 		// 重複の判定と連番はスラッグで行い、接頭辞は id 属性へ書くときに
 		// ここ 1 か所で付ける（IMP-117 の 6）。Slug の中で付けると UT-202 が
@@ -53,7 +56,7 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 		// **スラッグが接頭辞で始まっていても必ず付ける**（`## user-content-foo`）。
 		// 「二重に付けない」は生 HTML の id だけの規則である（IMP-116）。
 		var id string
-		if slug := s.Slug(plain); slug != "" {
+		if slug := s.Slug(slugSource); slug != "" {
 			id = DocumentIDPrefix + slug
 			h.SetAttributeString("id", []byte(id))
 		}
@@ -68,8 +71,8 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 	pc.Set(headingsKey, headings)
 }
 
-// plainText はノードからインライン記法を除いたプレーンテキストを組み立てる
-// （IMP-117 の 1）。得られた文字列は Heading.Text とスラッグの両方に使う。
+// headingText は見出しからインライン記法を除いた文字を組み立てる（IMP-117 の 1）。
+// plain は Heading.Text（アウトライン）に、slug はスラッグの元に使う。
 //
 // 強調・リンク・コードスパンは、いずれも内側に文字列ノードを持つため、
 // それらを拾えば記法だけが落ちる。自動リンクは子を持たないため、
@@ -77,19 +80,39 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 // `<del>` や文字色の `<span>` を付けても中の文字だけが残る（MD-021 の 1。修飾
 // （FR-146, FR-147）でアンカーが変わらない。UT-202 のケース 14）。
 //
-// **エスケープと文字参照は解く**（MD-021 の 1。`## A &amp; B` は Text が `A & B`、スラッグが
-// `a--b`。`## a\*b` は Text が `a*b`。UT-202 のケース 15、UT-203 のケース 8）。goldmark の文字の
+// **エスケープと文字参照は解く**（MD-021 の 1。`## A &amp; B` は plain が `A & B`、スラッグが
+// `a--b`。`## a\*b` は plain が `a*b`。UT-202 のケース 15、UT-203 のケース 8）。goldmark の文字の
 // ノードは、どちらも書かれたとおりの綴りで持ち、描画のときに解く（実測）。解かずに使うと、
 // アウトラインに `&amp;` や `\*` が出て、スラッグも `a-amp-b` になり GitHub と食い違う。
 // 解き方は見える文字（IMP-123）と同じ decodeText である。
 // **インラインコードの中は解かない**（“ `&amp;` “ は文字どおり `&amp;` と表示される）。
-func plainText(n ast.Node, source []byte) string {
-	var b strings.Builder
+//
+// **2 つの文字が違うのは次の 4 つだけ**（4.199.0。BUG-138。GitHub の公開ファイルで確かめた）。画像の
+// 代替テキストは plain にだけ、絵文字のショートコードの名前・数式の中身・脚注の番号は slug にだけ入る。
+func headingText(n ast.Node, source []byte) (plain, slug string) {
+	var p, s strings.Builder
+	images := 0 // いま中にいる画像の数。0 でなければ、文字は代替テキスト
+
+	write := func(text string) {
+		p.WriteString(text)
+		if images == 0 {
+			s.WriteString(text)
+		}
+	}
 
 	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if _, ok := c.(*ast.Image); ok {
+			if entering {
+				images++
+			} else {
+				images--
+			}
+			return ast.WalkContinue, nil
+		}
 		if !entering {
 			return ast.WalkContinue, nil
 		}
+
 		switch v := c.(type) {
 		case *ast.CodeSpan:
 			// 中の文字は書かれたとおりに表示される。文字参照を解かない。行の改行は半角空白 1 つにする
@@ -98,27 +121,39 @@ func plainText(n ast.Node, source []byte) string {
 			for t := v.FirstChild(); t != nil; t = t.NextSibling() {
 				switch tv := t.(type) {
 				case *ast.Text:
-					b.WriteString(strings.ReplaceAll(string(tv.Segment.Value(source)), "\n", " "))
+					write(strings.ReplaceAll(string(tv.Segment.Value(source)), "\n", " "))
 				case *ast.String:
-					b.Write(tv.Value)
+					write(string(tv.Value))
 				}
 			}
 			return ast.WalkSkipChildren, nil
 		case *ast.Text:
 			if v.IsRaw() { // 裸の URL の中（IMP-138）。綴りのまま表示される
-				b.Write(v.Segment.Value(source))
+				write(string(v.Segment.Value(source)))
 			} else {
-				b.WriteString(decodedString(v.Segment.Value(source)))
+				write(decodedString(v.Segment.Value(source)))
 			}
 		case *ast.String:
-			b.Write(v.Value)
+			write(string(v.Value))
 		case *ast.AutoLink:
-			b.Write(v.Label(source))
+			write(string(v.Label(source)))
+		case *emojiast.Emoji:
+			if images == 0 {
+				s.Write(v.ShortName)
+			}
+		case *mathInline:
+			if images == 0 {
+				s.Write(v.segment.Value(source))
+			}
+		case *extast.FootnoteLink:
+			if images == 0 {
+				s.WriteString(strconv.Itoa(v.Index))
+			}
 		}
 		return ast.WalkContinue, nil
 	})
 
-	return b.String()
+	return p.String(), s.String()
 }
 
 // slugger は 1 文書分の見出しアンカーを生成する（IMP-117）。
@@ -155,46 +190,42 @@ func (s *slugger) Slug(text string) string {
 
 // slugify は MD-021 の 2〜4 を適用する。
 //
-// **連続する空白をまとめない。** 空白 1 つにつきハイフンを 1 つ書く
+// **連続する空白をまとめず、前後の空白も落とさない。** 半角空白 1 つにつきハイフンを 1 つ書く
 // （MD-021 の 3）。記号を除いた跡に空白が並ぶことがあり——`要求 → 実装` は
 // `→` を落とすと空白が 2 つ並ぶ——まとめると GitHub と違うアンカーになる。
 // 本仕様書 90 章の `#903-正引き要求--実装表示` がまさにこれに当たる。
+// 前後に残るのは、見出しの中の画像の隣の空白である（`![logo](a.png) Bar` は `-bar`）。
 //
 // **「非 ASCII なら残す」と書かない**（MD-021 の 4）。全角の括弧・中黒・
-// 矢印まで残り、やはり GitHub と食い違う。Unicode の「文字」「数字」で見る。
+// 矢印まで残り、やはり GitHub と食い違う。Unicode の分類で見る。
 func slugify(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 
-	// 前後の空白は先に落とす（MD-021 の 3）。GitHub の見出しリンクに
-	// 前後のハイフンは現れない。
-	for _, r := range strings.TrimSpace(strings.ToLower(s)) {
-		switch {
-		case unicode.IsSpace(r):
+	// İ（U+0130）の小文字は i と点（U+0307）の 2 文字（MD-021 の 2）。unicode.ToLower は 1 文字の i にする。
+	for _, r := range strings.ReplaceAll(s, "İ", "i\u0307") {
+		switch r = unicode.ToLower(r); {
+		case r == ' ':
 			b.WriteByte('-')
 
 		case isSlugRune(r):
 			b.WriteRune(r)
 
 		default:
-			// MD-021 の 4。記号・句読点は取り除く。
+			// MD-021 の 3・4。記号・句読点と、半角空白のほかの空白（全角空白・タブなど）は取り除く。
 		}
 	}
 
 	return b.String()
 }
 
-// isSlugRune はスラッグに残す文字かどうかを返す（MD-021 の 4）。
+// isSlugRune はスラッグに残す文字かどうかを返す（MD-021 の 4。4.199.0。BUG-138）。
 //
-// 日本語の仮名・漢字は IsLetter に当たるため残り、`（` `）` `・` `、` `。`
-// `→` のような全角の記号・句読点は当たらないため落ちる。
+// 日本語の仮名・漢字は「文字」に当たるため残り、`（` `）` `・` `、` `。`
+// `→` のような全角の記号・句読点は当たらないため落ちる。**結合文字（M）を落とさない**——
+// 異体字セレクタ（`⚠️`）や、タイ語・ヒンディー語の母音がこれに当たる。Nl は `Ⅰ` と `〇`、
+// Other_Alphabetic は `Ⓐ`、Pc は `_` と `＿`、Join_Control は絵文字とペルシア語をつなぐ見えない文字。
 func isSlugRune(r rune) bool {
-	return isASCIIAlnum(r) || r == '-' || r == '_' ||
-		unicode.IsLetter(r) || unicode.IsDigit(r)
-}
-
-// isASCIIAlnum は ASCII の英数字かどうかを返す。
-// 呼び出し時点で小文字化されているが、規則そのものは大文字も含めて書く。
-func isASCIIAlnum(r rune) bool {
-	return ('0' <= r && r <= '9') || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z')
+	return r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r) ||
+		unicode.In(r, unicode.M, unicode.Nl, unicode.Pc, unicode.Other_Alphabetic, unicode.Join_Control)
 }
