@@ -241,7 +241,10 @@
   margin-top: var(--md-16);
 }
 
-.markdown-body li + li {
+/* 空行をはさんで書いた生 HTML の <li> の間には、行の目印（span.line-mark。IMP-129）が入る（DSP-121。4.229.0。BUG-162）。
+   :where() は、詳細度を li + li と同じにするため */
+.markdown-body li + li,
+.markdown-body li + :where(.line-mark) + li {
   margin-top: 0.25em;
 }
 
