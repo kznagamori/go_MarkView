@@ -94,9 +94,7 @@ export function find(query) {
 
   // **正規表現を組み立てない**（IMP-241）。メタ文字を含む入力をそのまま
   // 扱えるうえ、エスケープ漏れの余地が残らない。
-  const needle = query.toLowerCase();
-
-  if (needle) state.search.hits = highlight($("markdown"), needle);
+  if (query) state.search.hits = highlight($("markdown"), query);
 
   updateCount();
 
@@ -161,7 +159,7 @@ export function syncHits(root) {
   let added = [];
   if (area && !kept.some((mark) => area.contains(mark))) {
     clearHighlights(area);
-    added = highlight(area, query.toLowerCase());
+    added = highlight(area, query);
   }
 
   const merged = added.length === 0 ? kept : kept.concat(added).sort(inDocumentOrder);

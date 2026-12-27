@@ -27,12 +27,21 @@ const EMOJI = "span.emoji-lg"; // 大きく出す絵文字の包み（IMP-145。
 //              編集欄で隠した元の中身。数えると、移っても見えないヒットが件数に残る（BUG-004 と同じ形）
 export const EXCLUDED = "svg, .katex, script, style, p.no-diagrams, .edit-actions, .plantuml-error, .mermaid-error, .wavedrom-error, p.front-matter-error, div.front-matter-alias, [hidden]";
 
-// highlight は、root の中の needle（小文字にしたもの）に一致する所をすべて包み、<mark> を文書の順に返す。
+// highlight は、root の中の query（空でない検索語）に一致する所をすべて包み、<mark> を文書の順に返す。大文字と小文字は区別しない。
 //
 // **絵文字の包みは、またいで探す**（4.196.0）——`⚠️ 注意` は、画面では続いた 1 つの文字に見える。ほかの要素（太字・リンクなど）は、
 // またがない。
-export function highlight(root, needle) {
+export function highlight(root, query) {
+  const needle = fold(query);
   return textRuns(root).flatMap((run) => wrap(run, needle));
+}
+
+// fold は、大文字と小文字の違いを除く（IMP-241。4.198.0。BUG-137）。
+//
+// **文字の数を変えず、前後の文字にも左右されない**——見つけた位置を、そのまま本文の位置として使う。toLowerCase() だけでは、
+// 2 つの文字で崩れる: İ（U+0130）は 2 文字になって後ろの位置がずれ、Σ は語の終わりでだけ ς になって途中の σ と合わない。
+function fold(text) {
+  return text.replaceAll("İ", "i").toLowerCase().replaceAll("ς", "σ");
 }
 
 // textRuns は、つながりとして探すテキストノードの並びを、文書の順に返す。絵文字の包みと、そのすぐ隣の文字を 1 つにつなぐ。
@@ -50,10 +59,11 @@ function textRuns(root) {
     },
   });
 
+  const joins = root.querySelector(EMOJI) !== null; // 包みが無ければ、つなぐものも無い（大きな文書で、ノードごとに隣を見ない。NFR-012）
   const runs = [];
   let last = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (last && unitOf(last).nextSibling === unitOf(node)) runs[runs.length - 1].push(node);
+    if (joins && last && unitOf(last).nextSibling === unitOf(node)) runs[runs.length - 1].push(node);
     else runs.push([node]);
     last = node;
   }
@@ -68,9 +78,9 @@ function unitOf(node) {
 // wrap は 1 つの並びの中の一致箇所を <mark> で包む（IMP-241）。**後ろから包む**——前の位置がずれない。始まりを含むノード first も、
 // 後ろからたどる（絵文字がたくさん並ぶ文書で、一致のたびに先頭から数えない。NFR-012）。
 function wrap(run, needle) {
-  const lower = run.map((node) => node.nodeValue).join("").toLowerCase();
+  const text = fold(run.map((node) => node.nodeValue).join(""));
   const found = [];
-  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) found.push(at);
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length)) found.push(at);
 
   let first = run.length;
   let start = run.reduce((sum, node) => sum + node.length, 0);
