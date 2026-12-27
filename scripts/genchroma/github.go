@@ -77,7 +77,8 @@ var gitHubColors = []gitHubColor{
 
 // boldFamilies は、GitHub が太字にする系統（DSP-013, IMP-114。4.222.0。公開ファイルの計算後の値で確かめたものだけを入れる）。
 var boldFamilies = map[string]bool{
-	"pl-mh": true, // Markdown の見出しの行
+	"pl-mh":  true, // Markdown の見出しの行
+	"pl-mdr": true, // diff の範囲の行（@@ -1,3 +1,4 @@）。4.223.0
 }
 
 // writeGitHubView は言語とクラスの組ごとの色（と太さ）を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。

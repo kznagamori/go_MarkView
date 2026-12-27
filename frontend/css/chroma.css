@@ -204,6 +204,7 @@
 
 #app .markdown-body .code-block:is([data-lang="diff" i], [data-lang="patch" i], [data-lang="udiff" i]) .gu {
   color: #8250df;
+  font-weight: bold;
 }
 
 #app .markdown-body .code-block:is([data-lang="go" i], [data-lang="golang" i]) .kc {
