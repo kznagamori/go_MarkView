@@ -98,27 +98,40 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 	}
 
 	// 開始の $ の直後が空白なら数式ではない（MD-060）。
-	// この規則が `$100 と $200` を通貨表記のまま残す。
 	if util.IsSpace(line[1]) {
 		return nil
 	}
 
-	for i := 2; i < len(line); i++ {
-		if line[i] != '$' {
-			continue
-		}
-		// 終了の $ の直前が空白なら、その $ は終端ではない（MD-060）。
-		if util.IsSpace(line[i-1]) {
-			continue
-		}
-
-		block.Advance(i + 1)
-		pc.Set(needsKaTeXKey, true)
-		return &mathInline{segment: text.NewSegment(seg.Start+1, seg.Start+i)}
+	// **見るのは次の $ だけ。** それで閉じられなければ、開始の $ を文字にして、次の $ から見直す——先の $ まで
+	// 探すと、`$5 and $x$` が「5 and $x」という数式になる。閉じられない $ の並んだ長い行で、時間が長さの
+	// 2 乗に伸びることも防ぐ（IMP-113。BUG-142）。
+	i := bytes.IndexByte(line[1:], '$') + 1
+	if i == 0 || !closesMath(line, i) {
+		return nil
 	}
+	block.Advance(i + 1)
+	pc.Set(needsKaTeXKey, true)
+	return &mathInline{segment: text.NewSegment(seg.Start+1, seg.Start+i)}
+}
 
-	// 同じ行に終端がない。数式ではないので $ は本文のまま残す。
-	return nil
+// closesMath は、行の i 番目の $ がインラインの数式を閉じるかを返す（MD-060, IMP-113）。
+//
+//   - 直前が空白なら閉じない。`$100 と $200` を通貨表記のまま残す
+//   - エスケープした $（`\$`）では閉じない。書き手が文字と決めた $ である
+//   - 直後が ASCII の英数字か _ なら閉じない。`$_GET,$_POST` と `$5-$10` の 2 つ目の $ は、次の変数や金額の
+//     始まりである。`\_` も同じ——GitHub は、エスケープを外した後の文字で見る。日本語が続くものは閉じる（`$x$は`）
+//
+// どれも GitHub の公開ファイルで確かめた（BUG-142）。
+func closesMath(line []byte, i int) bool {
+	if util.IsSpace(line[i-1]) {
+		return false
+	}
+	escaped := false
+	for j := i - 1; line[j] == '\\'; j-- { // 先頭は必ず $ なので、行の外へは出ない
+		escaped = !escaped
+	}
+	next := line[i+1:]
+	return !escaped && (len(next) == 0 || !util.IsAlphaNumeric(next[0]) && next[0] != '_' && !bytes.HasPrefix(next, []byte(`\_`)))
 }
 
 // mathTransformer はブロック数式を専用ノードへ差し替える（IMP-113, MD-060）。
