@@ -76,6 +76,8 @@ type mathBlock struct {
 	// fence は ```math のブロックか（IMP-113。4.146.0）。描画で data-fence="1" を付ける。GitHub は $$ を段落の中に置いて
 	// 下に余白を取り、```math は段落に包まず余白を取らない。GitHub view（DSP-024）がこの違いに合わせるための印である。
 	fence bool
+
+	outer text.Segment // $$ のものの、両端の $$ も含めたソースの範囲（IMP-146。4.213.0）
 }
 
 func (n *mathBlock) Kind() ast.NodeKind { return kindMathBlock }
@@ -282,7 +284,7 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		if string(bytes.TrimSpace(first.Value(source))) == "$$" && lines.Len() > 1 {
 			start = lines.At(1).Start
 		}
-		return &mathBlock{value: inner, start: start}
+		return &mathBlock{value: inner, start: start, outer: text.NewSegment(v.Lines().At(0).Start, v.Lines().At(v.Lines().Len()-1).Stop)}
 	}
 
 	return nil
@@ -310,11 +312,7 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 	if m.display != mathInText {
 		_, _ = w.WriteString(` ` + attrDataDisplay + `="` + string(m.display) + `"`)
 	}
-	if v, ok := n.AttributeString(attrDataMathGitHub); ok { // GitHub が文字のまま出すもの（mathgithub.go）
-		_, _ = w.WriteString(` ` + attrDataMathGitHub + `="`)
-		_, _ = w.Write(util.EscapeHTML(v.([]byte)))
-		_ = w.WriteByte('"')
-	}
+	writeGitHubMathAttrs(w, n)
 	_ = w.WriteByte('>')
 	_, _ = w.Write(util.EscapeHTML(m.tex(source)))
 	_, _ = w.WriteString("</span>")
@@ -332,6 +330,7 @@ func renderMathBlock(w util.BufWriter, source []byte, n ast.Node, entering bool)
 	if n.(*mathBlock).fence {
 		_, _ = w.WriteString(` data-fence="1"`)
 	}
+	writeGitHubMathAttrs(w, n)
 	writeLineAttr(w, lineAttr(n)) // 行番号の目印（中身の 1 行目。IMP-129）
 	_, _ = w.WriteString(`>`)
 	_, _ = w.Write(util.EscapeHTML(n.(*mathBlock).value))

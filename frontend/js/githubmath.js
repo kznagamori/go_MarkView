@@ -5,19 +5,36 @@
 // 文字を決めるのは Go である**（AR-031。data-math-github）。ここは、数式の要素の中身を、その文字と入れ替えるか、元へ戻すかだけを
 // 行う（本文を挿し直さない。IMP-269）。
 //
+// GitHub が書いたとおりには渡さない数式（data-tex-github。`\{` が `{` になるなど）は、GitHub view の間、GitHub が渡す TeX で描く
+// （4.213.0。BUG-152）。この TeX を決めるのも Go である。
+//
 // 自分の行だけに書いた $$…$$（data-display="default"。IMP-113）は、既定の表示では独立した行に、GitHub view では GitHub と同じく文の中に
 // 描く。KaTeX の出す形が違うため、切り替えで描き直す（4.206.0。BUG-145）。
 //
 // **自前のモジュールのうち state.js・refs.js だけを import する**（IMP-200。viewer.js と githubview.js が使う）。
 
 import { state } from "./state.js";
-import { ownGitHubMath } from "./refs.js";
+import { ownGitHubMath, ownGitHubTeX } from "./refs.js";
 
 const SELECTOR = ".math-inline[data-math-github]";
+const OTHER_TEX = ":is(.math-inline, .math-block)[data-tex-github]";
 const OWN_LINE = '.math-inline[data-display="default"][data-rendered]:not([data-as-text])';
 
 // kept は、文字で出している数式の、元の中身（描いた数式か、描く前の TeX ソース）の控え（要素 → DocumentFragment）。
 const kept = new WeakMap();
+
+// written は、GitHub が渡す TeX で出している数式の、書いたとおりの TeX の控え（要素 → 文字列）。
+const written = new WeakMap();
+
+// texOf は、数式の要素が出している TeX を返す。KaTeX は、描いたものにソースを残している（まだ描いていないものと、描けなかったものは、
+// ソースの文字のまま）。
+const texOf = (element) => (element.querySelector("annotation") ?? element).textContent;
+
+// putTeX は、数式を TeX ソースに戻して、drawMath が描く相手にする。
+function putTeX(element, tex) {
+  element.textContent = tex;
+  element.removeAttribute("data-rendered");
+}
 
 // applyGitHubMath は root の中の数式を、state.gitHubView に合わせる。**鍵の合うものだけを触る**（生 HTML で同じ形を書いても
 // 変わらない。NFR-030）。同じ状態で 2 度呼んでもよい。
@@ -45,12 +62,23 @@ export function applyGitHubMath(root) {
     }
   }
 
-  // 描き方の変わるものは、TeX ソースに戻して drawMath に渡す。KaTeX は、描いたものにソースを残している（描けなかったものは、ソースの文字の
-  // まま）。KaTeX は読み終えているので、画面に出る前に描き直る
+  // TeX か描き方の変わるものは、TeX ソースに戻して drawMath に渡す。KaTeX は読み終えているので、画面に出る前に描き直る
+  for (const element of root.querySelectorAll(OTHER_TEX)) {
+    const tex = ownGitHubTeX(element);
+    if (tex === null || state.gitHubView === written.has(element)) continue;
+
+    if (state.gitHubView) {
+      written.set(element, texOf(element));
+      putTeX(element, tex);
+    } else {
+      putTeX(element, written.get(element));
+      written.delete(element);
+    }
+    undrawn = true;
+  }
   for (const element of root.querySelectorAll(OWN_LINE)) {
     if ((element.querySelector(".katex-display") !== null) !== state.gitHubView) continue;
-    element.textContent = (element.querySelector("annotation") ?? element).textContent;
-    element.removeAttribute("data-rendered");
+    putTeX(element, texOf(element));
     undrawn = true;
   }
   return undrawn;

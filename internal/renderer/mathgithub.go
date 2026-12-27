@@ -7,7 +7,8 @@ package renderer
 // 数式のつもりで書いたものとして数式で描く（中身を守る。IMP-113）。
 //
 // `GitHub view` の切り替えは文書を読み直さない（IMP-269）ため、Go は 1 つの HTML に両方を書く——数式の要素に GitHub が出す文字を
-// 持たせ、どちらを見せるかはフロントエンドが決める（githubmath.js）。
+// 持たせ、どちらを見せるかはフロントエンドが決める（githubmath.js）。GitHub が数式にするもののうち、書いたとおりには渡さないもの
+// （`\{` が `{` になるなど）には、GitHub が渡す TeX を持たせる（mathtex.go。4.213.0。BUG-152）。
 
 import (
 	"bytes"
@@ -38,41 +39,66 @@ type plainText struct {
 	segment text.Segment
 	head    bool // 文字の並びの頭か（要素の始まり・要素のすぐ後ろ・行の頭。前の文字のノードと、ソースで続いていない）
 	wrapped bool // 前の文字のノードとの間にあるのが、行の折り返しだけか（GitHub の文字の並びは、ここでは切れない。4.206.0）
+	broken  bool // 前の文字のノードとの間にあるのが、強制改行だけか
 	wraps   bool // 後ろで行が変わるか
 	raw     bool // エスケープと文字参照を解かない（コードの中）
 	kept    bool // GitHub が中の数式を探さない要素（斜体・リンク・脚注）の中か
 }
 
-// markGitHubMath は、doc のインラインの数式のうち、GitHub が文字のまま出すものに目印を付ける（IMP-146）。
+// markGitHubMath は、doc の数式のうち、GitHub が文字のまま出すものと、GitHub が書いたとおりには渡さないものに、目印を付ける
+// （IMP-146）。
 func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 	var maths []*mathInline
+	var blocks []*mathBlock
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if m, ok := n.(*mathInline); ok && entering && !m.code { // $`…`$ は、GitHub でもいつも数式になる
-			maths = append(maths, m)
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch m := n.(type) {
+		case *mathInline:
+			if !m.code { // $`…`$ は、GitHub でもいつも数式になり、中身も書いたとおり
+				maths = append(maths, m)
+			}
+		case *mathBlock:
+			if m.fence { // ```math の中身は、Markdown として読まれない
+				markGitHubTeX(m, key, addBreaks(m.value), m.value)
+			} else {
+				blocks = append(blocks, m)
+			}
 		}
 		return ast.WalkContinue, nil
 	})
-	if len(maths) == 0 {
+	if len(maths)+len(blocks) == 0 {
 		return // 数式の無い文書は、もう一度読まない（NFR-010）
 	}
 
 	texts := plainTexts(r.unguarded.Parse(text.NewReader(source)))
+	for _, b := range blocks {
+		run := findShown(source, texts, b.outer.Start, b.outer.Stop)
+		markGitHubTeX(b, key, run.gitHubTeX(2, true), b.value)
+	}
 	var paragraph text.Segment // 前に見た段落（同じ段落に並ぶ数式の数だけ、段落の全体を見直さない）
 	unbroken := false
 	for _, m := range maths {
 		if m.display == mathOwnLineAll {
 			if m.paragraph != paragraph {
 				paragraph = m.paragraph
-				unbroken = !findShown(source, texts, paragraph.Start, paragraph.Stop).cut
+				run := findShown(source, texts, paragraph.Start, paragraph.Stop)
+				unbroken = !run.cut && !run.broken
 			}
-			if unbroken {
-				continue // GitHub も独立した行に描く
+			if unbroken { // GitHub も独立した行に描く
+				from, to := m.outer()
+				markGitHubTeX(m, key, findShown(source, texts, from, to).gitHubTeX(m.mark, true), m.tex(source))
+				continue
 			}
 			m.display = mathOwnLine
 		}
 		from, to := m.outer()
-		if shown, ok := gitHubMathText(source, texts, from, to, m.mark); ok {
-			m.SetAttributeString(attrDataMathGitHub, append([]byte(key+":"), shown...))
+		run := findShown(source, texts, from, to)
+		if isGitHubText(source, texts, run, from, to, m.mark) {
+			m.SetAttributeString(attrDataMathGitHub, append([]byte(key+":"), run.shown...))
+		} else {
+			markGitHubTeX(m, key, run.gitHubTeX(m.mark, false), m.tex(source))
 		}
 	}
 }
@@ -90,6 +116,7 @@ func plainTexts(doc ast.Node) []plainText {
 					segment: v.Segment,
 					head:    !ok || prev.Segment.Stop != v.Segment.Start,
 					wrapped: ok && prev.SoftLineBreak() && !prev.HardLineBreak(),
+					broken:  ok && prev.HardLineBreak(),
 					wraps:   v.SoftLineBreak() || v.HardLineBreak(),
 					raw:     v.IsRaw(),
 					kept:    kept > 0,
@@ -119,8 +146,10 @@ func plainTexts(doc ast.Node) []plainText {
 type shownRun struct {
 	first, end int    // texts の中の範囲
 	shown      []byte // その範囲で画面に出る文字。改行は空白にする
-	whole      bool   // 範囲の全体が、1 つの文字の並びに収まるか（`_` や `*` の組・タグ・リンクで切れていない）
-	cut        bool   // `_` や `*` の組のほかの、タグ・リンク・コードで切れているか
+	tex        []byte // 〃。改行を残し、組になって消えた記号を戻したもの（mathtex.go。4.213.0）
+	whole      bool   // 範囲の全体が、1 つの文字の並びに収まるか（`_` や `*` の組・タグ・リンク・強制改行で切れていない）
+	cut        bool   // `_` や `*` の組と強制改行のほかの、タグ・リンク・コードで切れているか
+	broken     bool   // 強制改行で切れているか
 	kept       bool   // GitHub が中の数式を探さない要素の中か
 }
 
@@ -141,18 +170,29 @@ func findShown(source []byte, texts []plainText, from, to int) shownRun {
 		}
 		if start != at && !t.wrapped {
 			run.whole = false
-			run.cut = run.cut || len(bytes.Trim(source[at:max(at, start)], "_*~")) > 0
+			if t.broken {
+				run.broken = true
+			} else {
+				gap := source[at:max(at, start)]
+				run.cut = run.cut || len(bytes.Trim(gap, "_*~")) > 0
+				run.tex = append(run.tex, gitHubMarks(gap)...)
+			}
 		}
 		run.kept = run.kept || t.kept
 		at = stop
-		if piece := source[start:stop]; t.raw {
-			run.shown = append(run.shown, piece...)
-		} else {
+		piece := source[start:stop]
+		if !t.raw {
 			runes, _ := decodeText(piece, 0) // GitHub は、エスケープと文字参照を解いて出す
-			run.shown = append(run.shown, string(runes)...)
+			piece = []byte(string(runes))
 		}
+		run.shown = append(run.shown, piece...)
+		run.tex = append(run.tex, piece...)
 		if t.wraps && stop < to {
 			run.shown = append(run.shown, ' ')
+			if endsWithBreak(source[start:stop]) {
+				run.tex = run.tex[:len(run.tex)-1]
+			}
+			run.tex = append(run.tex, '\n')
 		}
 	}
 	run.end = i
@@ -160,33 +200,32 @@ func findShown(source []byte, texts []plainText, from, to int) shownRun {
 	return run
 }
 
-// gitHubMathText は、ソースの from から to まで（両端の mark 個ずつの $ を含む）のインラインの数式を、GitHub が文字のまま出すかと、
-// そのときの文字を返す。**公開ファイルで確かめた形だけを文字とする**（MD-003）——確かめていない形（取り消し線の中など）は、数式の
-// ままにする。
-func gitHubMathText(source []byte, texts []plainText, from, to, mark int) ([]byte, bool) {
-	run := findShown(source, texts, from, to)
+// isGitHubText は、ソースの from から to まで（両端の mark 個ずつの $ を含む。run はその文字）のインラインの数式を、GitHub が文字の
+// まま出すかを返す。**公開ファイルで確かめた形だけを文字とする**（MD-003）——確かめていない形（取り消し線の中など）は、数式のままに
+// する。
+func isGitHubText(source []byte, texts []plainText, run shownRun, from, to, mark int) bool {
 	if !run.whole || run.kept {
-		return run.shown, true
+		return true
 	}
 
 	// 開きの $ の直前が、並びの頭・半角の空白・( のどれでもないもの
 	if t := texts[run.first]; !t.head || t.segment.Start < from {
 		if !bytes.ContainsRune([]byte(" \t("), rune(source[from-1])) {
-			return run.shown, true
+			return true
 		}
 	}
 
 	if mark == 2 {
 		// $$ のすぐ後ろが空白か改行のものと、中に $ があるもの（4.206.0。BUG-145）。$…$ は、この形なら Go も数式にしていない
 		if util.IsSpace(source[from+2]) || bytes.IndexByte(source[from+2:to-2], '$') >= 0 {
-			return run.shown, true
+			return true
 		}
 	} else if last := run.end - 1; texts[last].segment.Stop > to || run.end < len(texts) && texts[run.end].segment.Start == to && !texts[run.end].head {
 		// 閉じの $ が同じ記号にはさまれているもの（`…)$)`・`…-$-`）。$$ には当たらない。**すぐ後ろの字は、同じ並びの中だけを
 		// 見る**——`**$p^*$**` の後ろの * は、GitHub が数式を探すときには太字の終わりになっている
 		if c := source[to]; util.IsPunct(c) && c == source[to-2] {
-			return run.shown, true
+			return true
 		}
 	}
-	return run.shown, bytes.Contains(source[from:to], []byte(`\begin{`))
+	return bytes.Contains(source[from:to], []byte(`\begin{`))
 }

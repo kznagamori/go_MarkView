@@ -224,6 +224,7 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
 	// GitHub view の間だけ使うもの（裸の URL の広い範囲。IMP-138。文字のまま出す数式。IMP-146）
 	p.AllowAttrs(attrDataLinkGitHub, attrDataMathGitHub).Matching(linkRefPattern).OnElements("span")
+	p.AllowAttrs(attrDataTeXGitHub).Matching(linkRefPattern).OnElements("span", "div")
 
 	// 行番号の目印（IMP-129。4.116.0）。付ける要素（IMP-129 の表）に限り、行は 1 以上の数（先頭に 0 を
 	// 付けない）。偽装を防ぐのは鍵であり、形を縛る理由は data-ref と同じ。
