@@ -39,7 +39,7 @@ func onlyImg(t *testing.T, html string) element {
 // TestRender_Sanitize_Align は、生 HTML の align を値を限って通すことを検証する
 // （UT-209 のケース 37〜39・46・52。根拠: MD-072, MD-024 / IMP-116, IMP-111。BUG-041。46・52 は 4.133.0）。
 //
-// **ケース 37 と 38・39 も両方向である。** 37 だけなら「align をどの要素にも通す」実装が通り、値を絞らないと
+// **ケース 37 と 38・39 も両方向である。** 37 だけなら「align をどの値でも通す」実装が通り、値を絞らないと
 // 寄せ以外の指定まで通る。38・39 だけなら v1.0.0〜v1.2.0-rc.2 の「th / td だけ」の実装が通り、README で
 // よく書かれる <p align="center"> の中央寄せが効かない（GitHub は寄せる）。39 の表の桁揃えを欠くと、align の
 // 許可を作り直したときに GFM の表の桁揃え（MD-024）が消えても気づかない。
@@ -64,7 +64,7 @@ func TestRender_Sanitize_Align(t *testing.T) {
 		{"52 tfoot の center", `<table><tfoot align="center"><tr><td>x</td></tr></tfoot></table>`, "tfoot", "center"},
 
 		// ケース 38: 一覧に無い値は落ちる（要素は残る）。前後に空白のある値も通さない（4.134.0）。
-		{"38 p の middle", `<p align="middle">x</p>`, "p", ""},
+		// （4.212.0 で p の middle を外した。ブラウザは中央と読み、GitHub も残す。ケース 111。BUG-151）
 		{"38 div の up", `<div align="up">x</div>`, "div", ""},                // 4.160.0 から div の justify は通す（ケース 67。BUG-085）
 		{"38 img の justify", `<img src="a.png" align="justify">`, "img", ""}, // img の top は 4.160.0 から通す
 		{"38 p の centre", `<p align="centre">x</p>`, "p", ""},
@@ -120,14 +120,17 @@ func TestRender_Sanitize_Align(t *testing.T) {
 		}
 	})
 
-	// ケース 39: 許していない要素（span / li）の align は落ちる。
+	// ケース 39: 文字を寄せない要素と、GitHub がタグごと落とす要素の align は落ちる。4.211.0 までは span と li も
+	// ここで落ちることを見ていた（GitHub は残す。ケース 110。BUG-151）。
 	for _, tt := range []struct{ name, in string }{
-		{"39 span の center", `<span align="center">x</span>`},
-		{"39 li の right", `<ul><li align="right">x</li></ul>`},
+		{"39 hr の left", "<hr width=\"50%\" align=\"left\">"},
+		{"39 br の center", `x<br align="center">y`},
+		{"39 figure の center", `<figure align="center"><figcaption align="center">x</figcaption></figure>`},
+		{"39 u の center", `<u align="center">x</u>`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if html := render(t, tt.in); strings.Contains(html, "align=") {
-				t.Errorf("align が残っている（span と li には許さない）\n出力: %s", html)
+				t.Errorf("align が残っている\n出力: %s", html)
 			}
 		})
 	}
@@ -322,9 +325,9 @@ func TestRender_RawHTMLImage(t *testing.T) {
 		})
 	}
 
-	// ケース 18 の続き: 文字のトークンに入った印を外す枝を直に確かめる（4.161.0。レビューの指摘 K29）。**tagfilter と
-	// noscript の読み替えの後は、中身を文字として読む要素が出力に残らず、変換を通しては作れない**——守りとして残す枝が
-	// 働くことを、サニタイズの後の走査に文字のトークンを渡して見る。
+	// ケース 18 の続き: 文字のトークンに入った印も取り除くことを直に確かめる（4.161.0。レビューの指摘 K29）。**tagfilter と
+	// noscript の読み替えの後は、中身を文字として読む要素が出力に残らず、変換を通しては作れない**ので、サニタイズの後の
+	// 走査に文字のトークンを渡して見る。
 	t.Run("18 文字のトークンの中の印", func(t *testing.T) {
 		mark := imageMarkPrefix + "0123456789abcdef"
 		in := `<p>x /__local/C:/docs/a.png` + mark + ` y</p><textarea>/__local/C:/docs/b.png` + mark + `</textarea>`
@@ -334,6 +337,50 @@ func TestRender_RawHTMLImage(t *testing.T) {
 		}
 		if want := `<p>x /__local/C:/docs/a.png y</p><textarea>/__local/C:/docs/b.png</textarea>`; got != want {
 			t.Errorf("出力 = %q, want %q（印のほかは変えない）", got, want)
+		}
+	})
+
+	// ケース 33: 引用符を閉じ忘れた属性が、後ろの画像の記法を HTML ごと値として飲み込むとき（4.216.0。BUG-155）。値に
+	// 残った文字にも印を残さない。url は、値の中に残る画像の場所
+	const url = `<img src="/__local/%2Fdocs%2Fa.png" alt="図">`
+	for _, tt := range []struct{ name, source, tag, attr string }{
+		{"title", "<p title='\n\n![図](a.png)\n\n'>x</p>\n", "p", "title"},
+		{"見出しの title", "<h2 title='\n\n![図](a.png)\n\n'>x</h2>\n", "h2", "title"},
+		{"details の open", "<details open='\n\n![図](a.png)\n\n'>x</details>\n", "details", "open"},
+		{"HTML ブロックの中の a の title", "<div>\n<a title='\n\n![図](a.png)\n\n'>x</a>\n</div>\n", "a", "title"},
+		{"img の alt", "<div>\n<img alt='\n\n![図](a.png)\n\n'>\n</div>\n", "img", "alt"},
+		{"id を付け直すタグ", "<p id=\"k\" title='\n\n![図](a.png)\n\n'>x</p>\n", "p", "title"},
+		{"空のリンクと絵文字と見出しも飲み込む", "<p title='\n\n## [a]() ![図](a.png)\n\n<b>:rocket: $x$</b>\n\n'>x</p>\n\n<h2>y</h2>\n", "p", "title"},
+	} {
+		t.Run("33 閉じていない引用符の "+tt.name, func(t *testing.T) {
+			html := renderBase(t, tt.source, baseDir)
+			els := byTag(scanElements(t, html), tt.tag)
+			if len(els) == 0 {
+				t.Fatalf("%s が無い\n出力: %s", tt.tag, html)
+			}
+			if got, _ := els[0].Attr(tt.attr); strings.Count(got, url) != 1 {
+				t.Errorf("%s = %q, %q を 1 つ含むはず\n出力: %s", tt.attr, got, url, html)
+			}
+			if again := renderBase(t, tt.source, baseDir); again != html {
+				t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が出力に出る）\n1 回目: %s\n2 回目: %s", html, again)
+			}
+		})
+	}
+
+	// ケース 34: 飲み込んだのが img の src のとき（4.216.0。BUG-155）。値がまとめて URL としてエスケープされるので、印の中に
+	// エスケープされる文字があると、形が変わって取り除けない。
+	t.Run("34 閉じていない引用符の src", func(t *testing.T) {
+		source := "<div>\n<img src='\n\n![](a.png)![](b.png)'>x\n\n</div>\n"
+		html := renderBase(t, source, baseDir)
+		img := byTag(scanElements(t, html), "img")
+		if len(img) == 0 {
+			t.Fatalf("img が無い\n出力: %s", html)
+		}
+		if src, _ := img[0].Attr("src"); !strings.HasPrefix(src, "/__local/") || !strings.Contains(src, "b.png") {
+			t.Fatalf("src = %q, 後ろの画像を飲み込んだ形になっていない\n出力: %s", src, html)
+		}
+		if again := renderBase(t, source, baseDir); again != html {
+			t.Errorf("2 回の変換で出力が違う（変換ごとに変わる値が出力に出る）\n1 回目: %s\n2 回目: %s", html, again)
 		}
 	})
 

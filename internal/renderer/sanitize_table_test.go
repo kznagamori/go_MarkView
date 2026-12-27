@@ -52,7 +52,7 @@ func TestRender_Sanitize_TableAttrs(t *testing.T) {
 		{"51 table の valign", `<table valign="top"><tr><td>x</td></tr></table>`, "table", "valign", "", true},
 		{"51 p の valign", `<p valign="top">x</p>`, "p", "valign", "", true},
 
-		// ケース 54: 通すのは 4 桁までの整数と、その後ろの % だけ。tr と p には通さない。**img の 50% は、落ちることを
+		// ケース 54: tr と p には通さない（通す値はケース 53・107）。**img の 50% は、落ちることを
 		// 正しい動きとしていたのでここから外した**（4.172.0。BUG-100。img はケース 83・84）。
 		{"54 tr の width", `<table><tr width="50"><td>x</td></tr></table>`, "tr", "width", "", true},
 		{"54 p の height", `<p height="50">x</p>`, "p", "height", "", true},
@@ -71,7 +71,7 @@ func TestRender_Sanitize_TableAttrs(t *testing.T) {
 		{"47 td の rowspan 0", cell(`rowspan="0"`), "td", "rowspan", "0", false},
 		{"47 th の rowspan 99999", headCell(`rowspan="99999"`), "th", "rowspan", "99999", false},
 
-		// ケース 53: 4 桁までの整数と、その後ろの %。境界値。
+		// ケース 53: 整数の部分は 4 桁まで。境界値。
 		{"53 table の 100%", `<table width="100%"><tr><td>x</td></tr></table>`, "table", "width", "100%", false},
 		{"53 td の 1", cell(`width="1"`), "td", "width", "1", false},
 		{"53 th の高さ 9999%", headCell(`height="9999%"`), "th", "height", "9999%", false},
@@ -85,9 +85,17 @@ func TestRender_Sanitize_TableAttrs(t *testing.T) {
 	for _, v := range []string{"100000", "-1", "x", ""} {
 		tests = append(tests, attrCase{"48 rowspan " + v, cell(`rowspan="` + v + `"`), "td", "rowspan", "", true})
 	}
-	// ケース 54: 5 桁・単位・負・小数・% だけ・空文字は落ちる。
-	for _, v := range []string{"10000", "10000%", "50px", "-5", "1.5", "%", ""} {
+	// ケース 54: 5 桁・負・数で始まらない値・数のすぐ後ろの *・空文字は落ちる。
+	for _, v := range []string{"10000", "10000%", "10000.5%", "-5", ".5", "50*", "%", "%50", "auto", ""} {
 		tests = append(tests, attrCase{"54 td の " + v, cell(`width="` + v + `"`), "td", "width", "", true})
+	}
+	// ケース 107: 頭が数なら、続きに何が付いていても残る（4.210.0。BUG-149）。GitHub は値をそのまま残し、ブラウザは頭の数だけを
+	// 読む。14.28% は貢献者の一覧の表（7 列）の形、300px は公開ファイルに例がある。
+	for _, v := range []string{"14.28%", "300px", "1.5", "33.333333%", "50%;", "100px;", "20em", "50 %", " 50%", "50.%", "9999.9%"} {
+		tests = append(tests,
+			attrCase{"107 td の width " + v, cell(`width="` + v + `"`), "td", "width", v, false},
+			attrCase{"107 th の height " + v, headCell(`height="` + v + `"`), "th", "height", v, false},
+			attrCase{"107 table の width " + v, `<table width="` + v + `"><tr><td>x</td></tr></table>`, "table", "width", v, false})
 	}
 	// ケース 50: 4 つの語を th / td / tr / thead / tbody / tfoot に。
 	for _, tag := range []string{"th", "td", "tr", "thead", "tbody", "tfoot"} {

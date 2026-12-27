@@ -17,24 +17,28 @@ import (
 // BUG-100）と、TOML の Front Matter がある文書の画像（UT-210 のケース 22〜24。BUG-097）を検証する。
 
 // TestRender_Sanitize_ImageSize は、生 HTML の画像の大きさの値を検証する
-// （UT-209 のケース 83・84。根拠: MD-072, FR-022 / IMP-116。BUG-100）。
+// （UT-209 のケース 83・84・106。根拠: MD-072, FR-022 / IMP-116。BUG-100・BUG-148）。
 //
-// **両方向である。** 83 だけなら値を縛らない実装が、84 だけなら `v1.2.0-rc.6` までの「数字だけ」の実装が通る。
+// **両方向である。** 83 と 106 だけなら値を縛らない実装が、84 だけなら `v1.2.0-rc.6` までの「数字だけ」の実装が通る。
+//
+// 106 は、頭の数の後ろに余分な文字がある値である。GitHub は値をそのまま残し、ブラウザは頭の数だけを読む（`50 %` は 50px、
+// `50.%` は 50 %。W1 と L1 のエンジンで測った）。`100px;`・`280em`・`128"` は、公開ファイルに例がある。
 func TestRender_Sanitize_ImageSize(t *testing.T) {
 	var cases []attrCase
 	for _, attr := range []string{"width", "height"} {
 		for _, v := range []string{"50%", "200px", "200", "12.5%", "99999", "50%/"} {
 			cases = append(cases, attrCase{"83 img の " + attr + "=" + v, `<img src="a.png" ` + attr + `="` + v + `">`, "img", attr, v, false})
 		}
-		for _, v := range []string{"100000", "-5", "50em", "50 %", "1.2345%", "%", "", "calc(50%)"} {
+		for _, v := range []string{"100px;", "100;", "50%;", "280em", `128"`, "100 px", "50 %", " 50%", "1.2345%", "33.333333%", "50.%", "100.", "100px\n;"} {
+			cases = append(cases, attrCase{"106 img の " + attr + "=" + v, `<img src="a.png" ` + attr + `='` + v + `'>`, "img", attr, v, false})
+		}
+		for _, v := range []string{"100000", "100000px;", "-5", "+5", ".5", "50*", "%", "%50", "", " ", "auto", "５０", "calc(50%)"} {
 			cases = append(cases, attrCase{"84 img の " + attr + "=" + v, `<img src="a.png" ` + attr + `="` + v + `">`, "img", attr, "", true})
 		}
 	}
 	// 引用符の無い `width=50%/>` も、GitHub と同じく効く（属性の値に `/` が入る形。83 の最後の値）
 	cases = append(cases,
 		attrCase{"83 引用符の無い width=50%/>", "<img src=a.png width=50%/>\n", "img", "width", "50%/", false},
-		// 表のセルの規則は変えない
-		attrCase{"84 td の 50px", cell(`width="50px"`), "td", "width", "", true},
 	)
 	checkAttrCases(t, cases, Options{})
 }
