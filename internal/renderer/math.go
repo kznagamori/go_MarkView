@@ -23,17 +23,30 @@ var (
 	kindMathBlock  = ast.NewNodeKind("MathBlock")
 )
 
-// mathInline は $...$ のインライン数式（IMP-113）。
+// mathInline は $...$ と $`...`$ のインライン数式（IMP-113）。
 type mathInline struct {
 	ast.BaseInline
 
-	segment text.Segment // TeX ソースの位置
+	segment text.Segment   // 前後の $ にはさまれた範囲。$...$ では TeX ソースそのもの
+	code    []text.Segment // $`...`$ の、バッククォートの中身（行ごと。4.205.0。BUG-144）。$...$ なら nil
+}
+
+// tex は、KaTeX へ渡す TeX ソースを返す。$`...`$ は中身だけで、途中の改行は空白にする（GitHub と同じ）。
+func (n *mathInline) tex(source []byte) []byte {
+	if n.code == nil {
+		return n.segment.Value(source)
+	}
+	var b []byte
+	for _, s := range n.code {
+		b = append(b, s.Value(source)...)
+	}
+	return bytes.ReplaceAll(b, []byte("\n"), []byte(" "))
 }
 
 func (n *mathInline) Kind() ast.NodeKind { return kindMathInline }
 
 func (n *mathInline) Dump(source []byte, level int) {
-	ast.DumpHelper(n, source, level, map[string]string{"TeX": string(n.segment.Value(source))}, nil)
+	ast.DumpHelper(n, source, level, map[string]string{"TeX": string(n.tex(source))}, nil)
 }
 
 // mathBlock は $$...$$ および ```math のブロック数式（IMP-113, MD-060）。
@@ -102,6 +115,12 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 		return nil
 	}
 
+	if line[1] == '`' {
+		if n := parseMathCode(parent, block, pc); n != nil {
+			return n
+		}
+	}
+
 	// **見るのは次の $ だけ。** それで閉じられなければ、開始の $ を文字にして、次の $ から見直す——先の $ まで
 	// 探すと、`$5 and $x$` が「5 and $x」という数式になる。閉じられない $ の並んだ長い行で、時間が長さの
 	// 2 乗に伸びることも防ぐ（IMP-113。BUG-142）。
@@ -112,6 +131,34 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 	block.Advance(i + 1)
 	pc.Set(needsKaTeXKey, true)
 	return &mathInline{segment: text.NewSegment(seg.Start+1, seg.Start+i)}
+}
+
+// parseMathCode は、開始の $ の位置から $`...`$ を読む（IMP-113。BUG-144）。その形でなければ、位置を戻して nil を返す。
+//
+// GitHub は先にコードスパンとして読み、その両側に $ があれば数式にする。同じ読み方をするので、**バッククォートの数・改行・両端の
+// 空白の扱いは goldmark のコードスパンに任せる。** $...$ と違い、閉じの $ の後ろの文字は見ない（$`i`$th も数式。公開ファイル）。
+// 中身が空白だけなら数式にせず、開始の $ を文字にする（数式にすると、画面に何も出ない）。
+func parseMathCode(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	at, pos := block.Position()
+	block.Advance(1)
+	if span, ok := parser.NewCodeSpanParser().Parse(parent, block, pc).(*ast.CodeSpan); ok {
+		if line, end := block.PeekLine(); len(line) > 0 && line[0] == '$' {
+			if span.IsBlank(block.Source()) {
+				block.SetPosition(at, pos)
+				block.Advance(1)
+				return ast.NewTextSegment(pos.WithStop(pos.Start + 1))
+			}
+			m := &mathInline{segment: text.NewSegment(pos.Start+1, end.Start)}
+			for c := span.FirstChild(); c != nil; c = c.NextSibling() {
+				m.code = append(m.code, c.(*ast.Text).Segment)
+			}
+			block.Advance(1)
+			pc.Set(needsKaTeXKey, true)
+			return m
+		}
+	}
+	block.SetPosition(at, pos)
+	return nil
 }
 
 // closesMath は、行の i 番目の $ がインラインの数式を閉じるかを返す（MD-060, IMP-113）。
@@ -233,7 +280,7 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 		_ = w.WriteByte('"')
 	}
 	_ = w.WriteByte('>')
-	_, _ = w.Write(util.EscapeHTML(n.(*mathInline).segment.Value(source)))
+	_, _ = w.Write(util.EscapeHTML(n.(*mathInline).tex(source)))
 	_, _ = w.WriteString("</span>")
 
 	return ast.WalkContinue, nil

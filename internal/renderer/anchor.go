@@ -173,7 +173,7 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 			}
 		case *mathInline:
 			if images == 0 {
-				write(string(v.segment.Value(source)))
+				write(string(v.tex(source)))
 			}
 		case *extast.FootnoteLink:
 			if images == 0 {

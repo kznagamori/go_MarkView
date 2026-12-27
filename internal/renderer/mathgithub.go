@@ -47,7 +47,7 @@ type plainText struct {
 func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 	var maths []*mathInline
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if m, ok := n.(*mathInline); ok && entering {
+		if m, ok := n.(*mathInline); ok && entering && m.code == nil { // $`…`$ は、GitHub でもいつも数式になる
 			maths = append(maths, m)
 		}
 		return ast.WalkContinue, nil
