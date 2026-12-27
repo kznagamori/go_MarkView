@@ -146,7 +146,7 @@ function measure(at) {
 }
 
 // foldOf は、閉じた折りたたみの中にあって見えていない位置 at を、{ y, element } で返す（FR-164, IMP-282）。y は、折りたたみの見えている
-// 見出し（<summary>）の中央の高さ、element は、開くときに openAncestorDetails（util.js）へ渡す要素。**ほかの理由で見えないもの（隠した
+// 見出し（<summary>）の下端の高さ（見出しそのものに付けたものより後。4.196.0）、element は、開くときに openAncestorDetails（util.js）へ渡す要素。**ほかの理由で見えないもの（隠した
 // Front Matter）は null。**
 export function foldOf(at) {
   const element = at.range ? at.range.startContainer.parentElement : elementOfLine(at.line);
@@ -156,7 +156,16 @@ export function foldOf(at) {
   }
   if (!closed || !isShownInBody(closed)) return null;
   const rect = (closed.querySelector(":scope > summary") ?? closed).getBoundingClientRect();
-  return { y: rect.top + rect.height / 2 - originTop(), element };
+  return { y: rect.bottom - originTop(), element };
+}
+
+// compareInFold は、閉じた折りたたみの中の 2 つの位置を、文書の順で比べる（IMP-282。4.196.0）。**見えないものの高さは比べられない**ので、
+// 要素の並びで決める。同じまとまりの中では、行、選んだ文字の始まりの順。
+export function compareInFold(a, b) {
+  const [x, y] = [a, b].map((at) => elementOfLine(at.line) ?? at.range.startContainer.parentElement);
+  if (x !== y) return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  if (a.line !== b.line) return a.line - b.line;
+  return a.range && b.range ? a.range.compareBoundaryPoints(Range.START_TO_START, b.range) : 0;
 }
 
 // rowAt は、高さ y を押すと付く行を返す（FR-161）。**段落の 2 行目以降の高さなら、段落の最初の行**——y より上で始まる行のうち最も下の

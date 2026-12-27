@@ -126,8 +126,10 @@ function dress(dot, group, isOpen) {
   dot.style.setProperty("--dot-top", `${Math.round((group.y - DOT_SIZE / 2) * 100) / 100}px`);
 }
 
-// clearDots は●と点線の丸をすべて取り除く。
+// clearDots は●と点線の丸をすべて取り除き、ペインの高さの指定も消す——前の本文の高さが残ると、次に出したとき（別の文書・出し直し）、
+// 合わせ直すまでの間だけ、本文が実物より長くなる（4.196.0）。
 export function clearDots() {
+  $("commentpane").style.removeProperty("--comment-pane-height");
   for (const dot of groups.keys()) dot.remove();
   groups = new Map();
   hideGhost();

@@ -6,10 +6,11 @@
 import { refuseIfEditing } from "./blockedit.js";
 import { showCode } from "./codeview.js";
 import { DOT_SIZE, dotOf } from "./commentdots.js";
-import { currentIndex, foldOf, placeOf, spotOf } from "./commentplace.js";
-import { nextOpen } from "./commentstate.js";
+import { compareInFold, currentIndex, foldOf, placeOf, spotOf } from "./commentplace.js";
+import { comparePlaces, nextOpen } from "./commentstate.js";
 import { closeCommentBubble, deps, flash, isCommentPaneShown, openCommentBubble, refresh, view } from "./commentview.js";
 import { elementOfLine } from "./linerows.js";
+import { holdHere } from "./readpos.js";
 import { state } from "./state.js";
 import { showMessage } from "./status.js";
 import { S } from "./strings.js";
@@ -53,26 +54,34 @@ export function jumpToComment(item) {
   reveal(item);
 }
 
-// reachable は、●を出せるコメントの位置 [{ item, y, done }]。閉じた折りたたみの中のものは、見えている見出しの高さとし、移るときに
-// 開く。隠した Front Matter の中のものは入れない（FR-164）。
+// reachable は、●を出せるコメントの位置 [{ item, y, rank, done }]。閉じた折りたたみの中のものは、見えている見出しの下端の高さとし、
+// 文書の順に rank を振る（どれも同じ高さになる。4.196.0）。移るときに開く。隠した Front Matter の中のものは入れない（FR-164）。
 function reachable() {
-  return state.comments.flatMap(({ done }, item) => {
+  const folded = [];
+  const places = state.comments.flatMap(({ done }, item) => {
     const at = placeOf(item);
-    const spot = spotOf(at) ?? foldOf(at);
-    return spot ? [{ item, y: spot.y, done }] : [];
+    const spot = spotOf(at);
+    const fold = spot ? null : foldOf(at);
+    if (!spot && !fold) return [];
+    const place = { item, y: (spot ?? fold).y, rank: 0, done };
+    if (fold) folded.push(place);
+    return [place];
   });
+  folded.sort((a, b) => compareInFold(placeOf(a.item), placeOf(b.item)) || a.item - b.item);
+  folded.forEach((place, i) => (place.rank = i + 1));
+  return places;
 }
 
-// startOf は、移り始める所 { y, item }。吹き出しを開いていれば、その●の最後（backwards なら最初）のもの。無ければ、見えている範囲の
+// startOf は、移り始める所 { y, rank, item }。吹き出しを開いていれば、その●の最後（backwards なら最初）のもの。無ければ、見えている範囲の
 // 端——番号は、同じ高さのものを飛ばさない値にする。
 function startOf(places, backwards) {
   const open = view.reading ? places.filter(({ item }) => view.reading.items.includes(item)) : [];
   if (open.length > 0) {
-    open.sort((a, b) => a.y - b.y || a.item - b.item);
+    open.sort(comparePlaces);
     return open[backwards ? 0 : open.length - 1];
   }
   const { scrollTop, clientHeight } = $("viewer");
-  return backwards ? { y: scrollTop + clientHeight, item: state.comments.length } : { y: scrollTop, item: -1 };
+  return backwards ? { y: scrollTop + clientHeight, rank: Infinity, item: state.comments.length } : { y: scrollTop, rank: 0, item: -1 };
 }
 
 // reveal は、一覧の item 番目の●が見える所までスクロールして、●とハイライトを置き直す。折りたたみの中なら開く。見えていなければ、
@@ -86,5 +95,7 @@ function reveal(item) {
   const viewer = $("viewer");
   const top = spot ? spot.y - DOT_SIZE / 2 - viewer.scrollTop : 0;
   if (top < 0 || top + DOT_SIZE > viewer.clientHeight) viewer.scrollTop = spot.y - viewer.clientHeight / 3;
+  const element = at.range ? at.range.startContainer.parentElement : elementOfLine(at.line);
+  if (spot && element) holdHere(element); // 図を描いている途中でも、前の行き先へ引き戻さず、移った所を同じ高さに保つ（IMP-267。4.196.0）
   refresh();
 }

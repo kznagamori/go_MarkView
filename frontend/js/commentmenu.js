@@ -9,7 +9,7 @@ import { swatchOf } from "./commentbubble.js";
 import { deleteAllComments, deleteComment, deleteDoneComments, editComment, markComment, moveCommentsToEnd } from "./commentedit.js";
 import { moveToOpenComment } from "./commentnav.js";
 import { COLORS, colorName, countComments, isDoneHidden, toggleDoneHidden, toneOf } from "./commentstate.js";
-import { canWriteComments, commentOfDot, deps, refresh } from "./commentview.js";
+import { canWriteComments, commentOfDot, deps, refresh, view } from "./commentview.js";
 import { isCommentBusy } from "./commentwait.js";
 import { keyLabel } from "./shortcuts.js";
 import { state } from "./state.js";
@@ -43,15 +43,17 @@ function switchDoneHidden() {
 }
 
 // dotMenu は、コメント 1 つの●の右クリックメニューの項目（UI-085）。**開いたときに指していたコメントを、一覧の版と一緒に控える**
-// （開いている間に一覧が替わったら、選んでも何もしない）。
+// （開いている間に一覧が替わったら、選んでも何もしない）。**書き込みの応答を待つ間に先に見せている●は、まだ一覧に無い**ので、付けて
+// いる途中の値を出す（項目は、どれも押せない。4.196.0）。
 export function dotMenu(dot) {
   const { item, rev } = commentOfDot(dot);
-  const { color, done } = state.comments[item];
+  const comment = state.comments[item] ?? view.preview.added.comment;
+  const { color, done } = comment;
   const disabled = !canWriteComments() || isCommentBusy();
   return [
     { label: done ? S.commentReopen : S.commentDone, disabled, run: () => markComment(item, color, !done, rev) },
     null,
-    ...colorEntries(item, rev, disabled).map((entry) => ({ ...entry, marksRight: true })), // 印は右端（DSP-140）
+    ...colorEntries(item, comment, rev, disabled).map((entry) => ({ ...entry, marksRight: true })), // 印は右端（DSP-140）
     null,
     { label: S.commentEdit, disabled, run: () => editComment(item, rev) },
     { label: S.commentDelete, disabled, run: () => deleteComment(item, rev) },
@@ -60,11 +62,10 @@ export function dotMenu(dot) {
 
 // openColorMenu は、吹き出しの色の名前のボタンの下に、4 色の一覧を出す（UI-059）。吹き出しは閉じない。
 export function openColorMenu(item, event) {
-  deps.openButtonMenu(event.currentTarget, colorEntries(item, state.commentRev, false), { byKey: event.detail === 0, colors: true });
+  deps.openButtonMenu(event.currentTarget, colorEntries(item, state.comments[item], state.commentRev, false), { byKey: event.detail === 0, colors: true });
 }
 
-function colorEntries(item, rev, disabled) {
-  const { color: current, done } = state.comments[item];
+function colorEntries(item, { color: current, done }, rev, disabled) {
   return COLORS.map((color) => ({
     label: colorName(color),
     role: "menuitemradio",

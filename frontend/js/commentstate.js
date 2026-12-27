@@ -49,12 +49,17 @@ export function countComments(comments) {
 }
 
 // nextOpen は、移る先の一覧の番号を返す。無ければ null（IMP-282 の「移動」）。
-//   places: ●を出せるもの [{ item, y, done }]。並びの順は問わない。y は縦の位置
-//   from: { y, item }。(y, item) の組で比べ、これより後ろ（backwards では前）の、未完了の最初のもの。無ければ反対の端から
+//   places: ●を出せるもの [{ item, y, rank, done }]。並びの順は問わない。y は縦の位置、rank は閉じた折りたたみの中での文書の順（1 から。
+//           中に無ければ省く。4.196.0）
+//   from: { y, rank, item }。comparePlaces の順で、これより後ろ（backwards では前）の、未完了の最初のもの。無ければ反対の端から
 export function nextOpen(places, from, backwards) {
-  const order = (a, b) => a.y - b.y || a.item - b.item;
-  const open = places.filter((place) => !place.done).sort(order);
+  const open = places.filter((place) => !place.done).sort(comparePlaces);
   if (open.length === 0) return null;
-  if (backwards) return (open.findLast((place) => order(place, from) < 0) ?? open[open.length - 1]).item;
-  return (open.find((place) => order(place, from) > 0) ?? open[0]).item;
+  if (backwards) return (open.findLast((place) => comparePlaces(place, from) < 0) ?? open[open.length - 1]).item;
+  return (open.find((place) => comparePlaces(place, from) > 0) ?? open[0]).item;
+}
+
+// comparePlaces は、移動の順（縦の位置 → 折りたたみの中の順 → ファイルに書かれた順）で比べる。
+export function comparePlaces(a, b) {
+  return a.y - b.y || (a.rank ?? 0) - (b.rank ?? 0) || a.item - b.item;
 }
