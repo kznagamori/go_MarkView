@@ -2,7 +2,6 @@ package renderer
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -51,6 +50,9 @@ type alert struct {
 	ast.BaseBlock
 
 	kind alertKind
+
+	// sameLine は、本文が種別の行と同じ行から始まるか（`> [!NOTE]<br>本文`）。最初の段落に行番号の目印を付けない（IMP-129）。
+	sameLine bool
 }
 
 func (n *alert) Kind() ast.NodeKind { return kindAlert }
@@ -104,20 +106,19 @@ func convertAlert(q *ast.Blockquote, source []byte) {
 		return
 	}
 
-	firstLine := p.Lines().At(0)
-	kind, ok := parseAlertMarker(firstLine.Value(source))
+	m, ok := readAlertMarker(p, source, p.NextSibling() == nil)
 	if !ok {
 		return
 	}
 
-	stripMarker(p, firstLine)
+	stripAlertMarker(p, m)
 
 	// マーカーだけの引用では段落が空になる。空の <p> を残さない。
 	if p.FirstChild() == nil {
 		q.RemoveChild(q, p)
 	}
 
-	a := &alert{kind: kind}
+	a := &alert{kind: m.kind, sameLine: m.same}
 	// 引用の位置を写す（行番号の目印は `> [!NOTE]` の行。Alert の見出しの位置に出る。IMP-111, IMP-112, IMP-129。
 	// 4.116.0）。**目印のノードを差し込まない**——判定 2（引用の最初の子が段落か）が外れる。
 	a.SetPos(q.Pos())
@@ -128,46 +129,6 @@ func convertAlert(q *ast.Blockquote, source []byte) {
 		c = next
 	}
 	q.Parent().ReplaceChild(q.Parent(), q, a)
-}
-
-// parseAlertMarker は先頭行が [!種別] 形式かを調べる（IMP-112 の判定規則 2, 3）。
-//
-// 大文字小文字は区別しない（MD-040）。5 種のいずれにも一致しない場合は
-// ok が false になり、呼び出し側は通常の引用として残す。
-func parseAlertMarker(line []byte) (alertKind, bool) {
-	s := string(util.TrimRightSpace(util.TrimLeftSpace(line)))
-
-	if len(s) < len("[!]")+1 || s[:2] != "[!" || s[len(s)-1] != ']' {
-		return 0, false
-	}
-
-	token := strings.ToUpper(s[2 : len(s)-1])
-	for i, k := range alertKinds {
-		if k.token == token {
-			return alertKind(i), true
-		}
-	}
-	return 0, false
-}
-
-// stripMarker は先頭行のマーカーに当たるインラインノードを取り除く。
-//
-// AST 変換器はインライン解析の後に走るため、マーカーは既に Text ノードへ
-// 分かれている（`[` `!NOTE` `]` の 3 つ）。先頭行のセグメント内に収まる
-// Text ノードを先頭から取り除けば、本文だけが残る。
-func stripMarker(p *ast.Paragraph, firstLine text.Segment) {
-	for c := p.FirstChild(); c != nil; {
-		t, ok := c.(*ast.Text)
-		if !ok || t.Segment.Stop > firstLine.Stop {
-			break
-		}
-		next := c.NextSibling()
-		p.RemoveChild(p, c)
-		c = next
-	}
-
-	// 行の一覧からもマーカー行を落とし、ノードの内容を食い違わせない。
-	p.Lines().SetSliced(1, p.Lines().Len())
 }
 
 // alertRenderer は alert ノードを描画する（IMP-112）。

@@ -77,7 +77,8 @@ func markLines(doc ast.Node, key string, li *lineInfo) {
 // linePos は、行番号の目印を付ける要素なら、その行を決める本文の位置を返す（IMP-129 の表。FR-028）。
 //
 //   - 段落: **Lines() の最初の区間の頭**（Pos() は使わない——Alert の中の最初の段落は、[!NOTE] の行を Lines() から
-//     外しても Pos() がその行のまま残る）。区間が無ければ付けない
+//     外しても Pos() がその行のまま残る）。区間が無ければ付けない。**Alert の見出しと同じ行から始まる段落
+//     （`> [!NOTE]<br>本文`）にも付けない**（同じ番号が見出しと本文の 2 か所に出る。BUG-160）
 //   - 見出し: 文字の行（Setext 見出しは下線ではなく文字の行）。文字の無い見出し（`#` だけ）は Pos()
 //   - リストの項目・水平線・表の見出しの行（thead）と本体の行（tr）・Alert（`> [!NOTE]` の行）: Pos()
 //   - コードブロック（フェンス・字下げ）・図のブロック・生 HTML のブロック: **中身の 1 行目**（無ければ付けない）
@@ -87,6 +88,9 @@ func markLines(doc ast.Node, key string, li *lineInfo) {
 func linePos(n ast.Node) (int, bool) {
 	switch v := n.(type) {
 	case *ast.Paragraph:
+		if a, ok := n.Parent().(*alert); ok && a.sameLine && n.PreviousSibling() == nil {
+			return 0, false
+		}
 		return firstLine(n)
 	case *ast.Heading:
 		if v.Lines().Len() > 0 {
