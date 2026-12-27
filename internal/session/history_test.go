@@ -60,7 +60,7 @@ func TestHistory(t *testing.T) {
 		wantAround(t, h, "-", "-")
 		h.Drop(-1)
 		h.Drop(0)
-		h.SetScrollTop(100) // 落ちないことが要求（FR-111）
+		h.SetScrollTop(100, "") // 落ちないことが要求（FR-111）
 		wantAround(t, h, "-", "-")
 	})
 
@@ -127,11 +127,29 @@ func TestHistory(t *testing.T) {
 	t.Run("7 スクロール位置", func(t *testing.T) {
 		h := NewHistory()
 		h.Push(Entry{Path: "A"})
-		h.SetScrollTop(120)
+		h.SetScrollTop(120, "")
 		h.Push(Entry{Path: "B"})
 		e, ok := h.Peek(-1)
 		if !ok || e.Path != "A" || e.ScrollTop != 120 {
 			t.Errorf("Peek(-1) = %+v, %v, want A の ScrollTop 120", e, ok)
+		}
+	})
+
+	// ケース 15: 図を描き終える前に離れたときは、移っていた見出しも控える。**次に控えるときに消える**（消さない実装は、
+	// 読み進めてから離れても、見出しへ戻す）。
+	t.Run("15 見出しを控える", func(t *testing.T) {
+		h := NewHistory()
+		h.Push(Entry{Path: "A"})
+		h.SetScrollTop(341, "設計")
+		h.Push(Entry{Path: "B"})
+		if e, _ := h.Peek(-1); e.ScrollTop != 341 || e.ScrollAnchor != "設計" {
+			t.Errorf("Peek(-1) = %+v, want ScrollTop 341, ScrollAnchor 設計", e)
+		}
+		h.Step(-1)
+		h.SetScrollTop(900, "")
+		h.Step(+1)
+		if e, _ := h.Peek(-1); e.ScrollTop != 900 || e.ScrollAnchor != "" {
+			t.Errorf("控え直した後の Peek(-1) = %+v, want ScrollTop 900, ScrollAnchor 空", e)
 		}
 	})
 
@@ -220,7 +238,7 @@ func TestHistory(t *testing.T) {
 		pushPaths(h, "A")
 		h.Drop(0)
 		wantAround(t, h, "-", "-")
-		h.SetScrollTop(100) // 落ちないことが要求（FR-111）
+		h.SetScrollTop(100, "") // 落ちないことが要求（FR-111）
 		h.Push(Entry{Path: "B"})
 		wantAround(t, h, "-", "-")
 	})
@@ -233,7 +251,7 @@ func TestHistory(t *testing.T) {
 		wantAround(t, h, "A", "-")
 		h.Step(-5)
 		wantAround(t, h, "A", "-")
-		h.SetScrollTop(100)
+		h.SetScrollTop(100, "")
 
 		h2 := NewHistory()
 		h2.Step(-1)
