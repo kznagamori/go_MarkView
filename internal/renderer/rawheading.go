@@ -27,7 +27,7 @@ const headingMarkPrefix = "heading-mark-"
 // hasRawHeadingKey は、構文木の生 HTML に見出しのタグがあったかを parser.Context へ置く鍵。
 var hasRawHeadingKey = parser.NewContextKey()
 
-// htmlMarkKey は、HTML のブロックの前後に書く印（IMP-147。無ければ空）を parser.Context へ置く鍵。
+// htmlMarkKey は、HTML のブロックの前後に書く印（IMP-147, IMP-148。無ければ空）を parser.Context へ置く鍵。
 var htmlMarkKey = parser.NewContextKey()
 
 // headingMarksKey は、headingMarks を parser.Context へ置く鍵。
@@ -70,7 +70,8 @@ func newHeadingMarks() *headingMarks {
 
 // rawHTMLTransformer は構文木に生 HTML（HTMLBlock / RawHTML）と、その中の見出しのタグがあるかを調べ、Context に置く
 // （走査を省いてよいかの判断（walksAround）。IMP-116。見出しの番号をいつ付けるかの判断（headingTransformer）。IMP-117）。
-// 絵文字のショートコードがあるブロックには、書き出すときに前後へ書く印を持たせる（expandHTMLShortcodes。IMP-147）。
+// 絵文字のショートコードか、数式の区切りになりうる $ があるブロックには、書き出すときに前後へ書く印を持たせる
+// （expandHTMLShortcodes。IMP-147。mathHTML。IMP-148）。
 type rawHTMLTransformer struct{}
 
 func (rawHTMLTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
@@ -94,7 +95,7 @@ func (rawHTMLTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 			if v.HasClosure() {
 				heading = heading || rawHeadingTag.Match(v.ClosureLine.Value(source))
 			}
-			if hasShortcode(htmlBlockSource(v, source)) {
+			if raw := htmlBlockSource(v, source); hasShortcode(raw) || bytes.Count(raw, []byte("$")) >= 2 {
 				if mark == "" {
 					mark = newHTMLMark()
 				}

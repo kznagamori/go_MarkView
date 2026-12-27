@@ -94,9 +94,11 @@
   border: 0;
 }
 
+/* 寄せるのは式の箱だけにする。WebKitGTK は、段落やセルの text-align を MathML の中の 1 つ 1 つの字にも当て、式がばらける（BUG-153） */
 #app[data-view="github"] .markdown-body.is-markdown math {
   font-family: math;
   font-size: 1em;
+  text-align: start;
 }
 
 /* GitHub が数式にしない `$…$`（文字で出しているもの。IMP-269。BUG-143）は、周りの文字と同じ色 */

@@ -308,16 +308,21 @@ func renderMathInline(w util.BufWriter, source []byte, n ast.Node, entering bool
 	}
 
 	m := n.(*mathInline)
+	writeMathInline(w, m, m.tex(source))
+
+	return ast.WalkContinue, nil
+}
+
+// writeMathInline は、数式 m の要素を、中身を tex にして書く（HTML のブロックの中の数式も同じ形で書く。IMP-148）。
+func writeMathInline(w util.BufWriter, m *mathInline, tex []byte) {
 	_, _ = w.WriteString(`<span class="math-inline"`)
 	if m.display != mathInText {
 		_, _ = w.WriteString(` ` + attrDataDisplay + `="` + string(m.display) + `"`)
 	}
-	writeGitHubMathAttrs(w, n)
+	writeGitHubMathAttrs(w, m)
 	_ = w.WriteByte('>')
-	_, _ = w.Write(util.EscapeHTML(m.tex(source)))
+	_, _ = w.Write(util.EscapeHTML(tex))
 	_, _ = w.WriteString("</span>")
-
-	return ast.WalkContinue, nil
 }
 
 // renderMathBlock は <div class="math-block"> を出力する。```math のものには data-fence="1" も付ける（IMP-113。4.146.0）。

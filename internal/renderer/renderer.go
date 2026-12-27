@@ -243,10 +243,14 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		needsMermaid = needsMermaid || pre.mermaid
 		needsPlantUML = needsPlantUML || pre.plantuml
 		needsWaveDrom = needsWaveDrom || pre.wavedrom
+		mark, _ := pc.Get(htmlMarkKey).(htmlMark)
+		// HTML のブロックの文字の中の数式（IMP-148。4.214.0。BUG-153）。リンクと絵文字の前に行う（中を替えない）
+		var math bool
+		converted, math = mathHTML(converted, mark, refKey)
+		needsKaTeX = needsKaTeX || math
 		// 生 HTML の文字の中の裸の URL（IMP-138。4.163.0。BUG-093）。pre を置き換えた後に行う（中をリンクにしない）
 		converted = linkHTMLText(converted, refKey)
 		// HTML のブロックの文字の中の絵文字のショートコード（IMP-147。4.207.0。BUG-146）。リンクにした後に行う（URL の中を替えない）
-		mark, _ := pc.Get(htmlMarkKey).(htmlMark)
 		marks, _ := pc.Get(headingMarksKey).(*headingMarks)
 		converted = expandHTMLShortcodes(converted, mark, marks)
 	}
