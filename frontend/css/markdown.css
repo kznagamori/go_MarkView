@@ -1143,6 +1143,28 @@
   border-bottom: 0;
 }
 
+/* リストの中の折りたたみの三角（DSP-121。BUG-156）。**項目の記号が三角に重なるエンジンだけ**（起動時に decorate.js の
+   initFoldTriangle が測って印を付ける）、三角を疑似要素で描く。WebView の三角（題の記号）が無くなれば、項目の記号は元の所に戻る。
+   書体を sans-serif にするのは、本文の書体の並びでは開いた三角だけが別の書体の小さな字になるため。行の高さは変えない。
+   **後ろは余白ではなく空白の文字にする**——題の前の改行や空白が詰まり、折り返す所も、リストの外の三角と同じになる */
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type {
+  list-style: none;
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type::before {
+  content: "\25B6" " ";
+  font-family: sans-serif;
+  line-height: 0;
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type:dir(rtl)::before {
+  content: "\25C0" " ";
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details[open] > summary:first-of-type::before {
+  content: "\25BC" " ";
+}
+
 /* --- 脚注（DSP-121, MD-051） ---
    **区切り線は goldmark が .footnotes の内側に <hr> として出す。**
    同梱物のように .footnotes へ border-top を引くと線が 2 本になる。

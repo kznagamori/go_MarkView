@@ -63,6 +63,33 @@ export function markTails(root) {
   }
 }
 
+// initFoldTriangle は、リストの項目の頭に書いた折りたたみ（- <details>…）の三角を、こちらで描くかを決める（IMP-220, DSP-121。
+// BUG-156）。起動時に 1 回だけ呼ぶ。
+//
+// WebKitGTK は、項目の記号（黒丸や番号）を、題の三角と同じ行の、三角の幅だけ右へ置く。記号が三角に重なって読めず、三角を押しても
+// 項目に当たって開かない。**見えない試しの項目を置いて、三角の所を指すと項目が返るかで見分ける**——エンジンの名前で決めない
+// （NFR-061）。重なるときだけ #app に印を付け、三角は CSS が描く。重ならないエンジンでは、WebView の三角のまま変えない。
+export function initFoldTriangle() {
+  const list = document.createElement("ul");
+  list.style.cssText = "position:fixed;left:0;top:0;margin:0;padding:0 0 0 40px;font-size:16px;line-height:1.5;opacity:0;z-index:2147483647";
+  const item = list.appendChild(document.createElement("li"));
+  const summary = item.appendChild(document.createElement("details")).appendChild(document.createElement("summary"));
+  summary.textContent = "0"; // 画面には出ない。1 行分の高さを持たせるだけ
+  document.body.appendChild(list);
+  try {
+    const rect = summary.getBoundingClientRect();
+    for (let y = rect.top + 1; y < rect.bottom; y += 2) {
+      for (let x = 1; x < 12; x += 2) {
+        if (document.elementFromPoint(rect.left + x, y) !== item) continue;
+        document.getElementById("app").dataset.foldTriangle = "own";
+        return;
+      }
+    }
+  } finally {
+    list.remove();
+  }
+}
+
 // decorateHeadings は見出しにアンカーを付与する（IMP-227, MD-020, DSP-023）。
 //
 // **クリックの処理は書かない。** 本文中のリンクは onLinkClick が捕捉し、

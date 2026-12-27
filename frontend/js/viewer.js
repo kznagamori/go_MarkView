@@ -28,7 +28,7 @@ import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
 import { captureRedraw, noteDetails, ownTaskCheckboxes, restoreDetails } from "./redraw.js";
 import { closeSearch } from "./search.js";
-import { decorateAlerts, decorateHeadings, markBrokenImages, markTails } from "./decorate.js";
+import { decorateAlerts, decorateHeadings, initFoldTriangle, markBrokenImages, markTails } from "./decorate.js";
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
@@ -59,6 +59,7 @@ let onFollow = null;
 // リンクをたどる処理はその既定の動作である（Chromium と WebKitGTK 2.46 以降）。click だけを受けていると、
 // WebView2 では Go を通らずにブラウザへ回り、WebKitGTK ではウィンドウの中が遷移して戻れなくなる。
 export function initViewer(deps) {
+  initFoldTriangle(); // 折りたたみの三角をこちらで描くか（最初の renderDocument より前に。BUG-156）
   onFollow = deps.onFollow;
   $("markdown").addEventListener("click", onLinkClick);
   $("expand-view").addEventListener("click", preventLinkDefault);
