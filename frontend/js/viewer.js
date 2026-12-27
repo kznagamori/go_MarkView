@@ -12,7 +12,7 @@ import { state } from "./state.js";
 import { warningText } from "./errortext.js";
 import { S } from "./strings.js";
 import { hideStateScreen, isAboutOpen, isEditorsOpen } from "./overlay.js";
-import { isExpandOpen } from "./expand.js";
+import { attachTables, isExpandOpen } from "./pngwire.js";
 import { isTreeFilterFocused } from "./treefilter.js";
 import { isTreeSortFocused } from "./treesort.js";
 import { isDiagramStyleFocused } from "./diagramstyle.js";
@@ -21,6 +21,7 @@ import { applyEditMode, isEditableBlock, isEditableCell } from "./editmode.js";
 import { restoreSelection } from "./format.js";
 import { renderOutline, observeHeadings, syncActive } from "./outline.js";
 import { attachCopyButtons } from "./copy.js";
+import { restoreCodeViews } from "./codeview.js";
 import { drawDiagrams, drawMath, startDrawing } from "./lazy.js";
 import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
@@ -255,12 +256,15 @@ export function renderDocument(doc) {
   // 6b. 控えた原寸表示を当て直しを待つ集合に置いてから、読み込みの済んだ画像を包んでボタンを置く
   //     （IMP-228, DSP-352）。図は描画が終わってから当て直す（手順 8 の onDiagramSettled）。
   restoreMedia(kept ? kept.media : null);
+  restoreCodeViews(kept ? kept.codeViews : null); // コードの表示も、図が描けた時点で当て直す（IMP-257。FR-124）
   attachImageButtons(markdown);
 
   // 6c. GFM の表に並べ替えのボタンを付け、控えた並べ替えを当て直す（IMP-229, DSP-352）。**新しい鍵で
   //     照合する**（0b の後）。書き込みの直後（trigger が edit）は行の並びを保つ（FR-130）。
   attachSortButtons(markdown);
   restoreSort(kept ? kept.sort : null, doc.trigger);
+  //     その後に、画面に収まらない表のボタンを置き、表の拡大画面を開いていれば、新しい表と差し替える（IMP-259。4.186.0）。
+  attachTables(markdown);
 
   // 6d. 編集モードの状態を画面へ写す（IMP-260）。**新しい鍵で照合する**（0b の後）。チェックボックスの
   //     有効化とセルの印は差し替えた本文に付け直す。6c の並べ替えのボタンより後に置く（セルの子を数えない）。

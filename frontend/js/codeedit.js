@@ -9,6 +9,7 @@
 // editmode.js を import しない。**
 
 import { canSubmit, canTakeFocus, closeBox, isEditBoxOpen, markSubmitting, openBox, refuseIfEditing } from "./blockedit.js";
+import { isCodeShown } from "./drawing.js";
 import { redrawDiagrams } from "./lazy.js";
 import { diagramKeyOf } from "./mediabuttons.js";
 import { onBlockEditing } from "./pngpanel.js";
@@ -340,9 +341,11 @@ function showOriginal(current) {
   // **描いている印の付いた PlantUML の器は見せない**（IMP-264, IMP-233。4.109.0）——描き終えれば原文の hidden を
   // 引き継いで入れ替わる。見せると描きかけの器が原文の下に出て、描けない図では処理系の英文が猶予の間出る
   // **GitHub view の間の Markdown の文書では、隠している PlantUML と WaveDrom の器と理由の行を見せない**（原文だけ。IMP-264,
-  // IMP-269。4.131.0）
+  // IMP-269。4.131.0）。**コードの表示の図では、原文だけを見せる**（FR-124。描いた図の器は隠れたまま。4.186.0）
   const sourceView = state.gitHubView && state.doc && state.doc.kind === "markdown";
-  const shown = sourceView
+  const shown = isCodeShown(current.block)
+    ? ":scope > pre"
+    : sourceView
     ? ":scope > .mermaid-rendered, :scope > .mermaid-error, :scope > .plantuml-source, :scope > .wavedrom-source"
     : ":scope > .mermaid-rendered, :scope > .plantuml-rendered:not([data-pending]), :scope > .plantuml-source, :scope > .plantuml-error, " +
       ":scope > .mermaid-error, :scope > .wavedrom-rendered, :scope > .wavedrom-source, :scope > .wavedrom-error";

@@ -3,6 +3,7 @@
 // viewer.js が 400 行の目安（IMP-011）を超えるため分けた。**呼び出しの順序は viewer.js の renderDocument が決める**
 // （IMP-220）。**このモジュールは viewer.js / overlay.js / main.js / navigate.js / docswitch.js を import しない。**
 
+import { captureCodeViews } from "./codeview.js";
 import { captureMedia } from "./media.js";
 import { isOwnRef } from "./refs.js";
 import { captureSort } from "./tablesort.js";
@@ -23,6 +24,7 @@ export function noteDetails(markdown) {
 //   checkbox     フォーカスのあるチェックボックスの順番（鍵の合う task の目印を持つものの中で）。無ければ -1
 //   sort         表の並べ替えの写し（IMP-229 の captureSort）。無ければ null
 //   media        原寸表示の写し（IMP-228 の captureMedia）。無ければ null
+//   codeViews    コードの表示にした図の写し（IMP-257 の captureCodeViews）。無ければ null
 //
 // **チェックボックスの順番は目印の番号を読まずに数える。** 鍵を読むのは refs.js だけであり（IMP-260）、
 // 鍵の合う task の要素を文書の順に並べたときの位置は、目印の番号（Go 側が文書の順に振る。IMP-120）と
@@ -36,7 +38,7 @@ export function captureRedraw(markdown) {
   const active = document.activeElement;
   const checkbox = markdown.contains(active) ? ownTaskCheckboxes(markdown).indexOf(active) : -1;
 
-  return { details, checkbox, sort: captureSort(), media: captureMedia() };
+  return { details, checkbox, sort: captureSort(), media: captureMedia(), codeViews: captureCodeViews() };
 }
 
 // restoreDetails は控えた順番の <details> を、控えた開閉に戻す（IMP-220 の手順 6a, FR-014）。

@@ -1146,6 +1146,13 @@
   color: var(--danger-fg);
 }
 
+/* コードの表示の図（FR-124, DSP-270, DSP-272, DSP-274。4.186.0）。描いた図の器は隠れて残っているので、上の 3 つの「図の地と角丸」を
+   コードブロック（DSP-250）のものに戻す。**上の 3 つより強く、後に置く**（PlantUML の規則は印の否定の分だけ強い） */
+.markdown-body .code-block.is-code-shown {
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
 /* 理由の行を、右上に重ねて置くボタン（コピーと、編集モードの編集）の下に入れない（DSP-128。4.186.0。BUG-126）。右の余白を、並んで
    いるボタンの分だけ空ける——コピーだけなら 8 ＋ 28 ＋ 8、編集も並べば 8 ＋ 28 ＋ 4 ＋ 28 ＋ 8。**1 行目だけにせず、すべての行に
    効かせる**（折り返しの位置をそろえる）。ボタンは倍率に追随しない（DSP-021）ので、この余白も px。上の 3 つの規則より後に置く */
@@ -1718,6 +1725,43 @@
   right: calc(12px + var(--viewer-scrollbar-width, 0px) + var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px));
 }
 
+/* --- 重ねる横スクロールバー（DSP-135, IMP-258。4.186.0） ---
+
+   本文ペインの下端に重ねる。左右の位置は hscroll.js が、対象の見えている端にそろえる。**溝は透かさず、出している間は薄くしない**
+   （WebKitGTK の元のスクロールバーは薄れて消える。FR-125）。高さは倍率に追随しない（画面の部品） */
+.hscroll {
+  position: absolute;
+  bottom: 0;
+  z-index: var(--z-content);
+  box-sizing: border-box;
+  height: 14px;
+  background: var(--canvas-subtle);
+  border-top: 1px solid var(--border-default);
+  cursor: default;
+}
+
+.hscroll-thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: 8px;
+  background: var(--fg-subtle);
+  border-radius: 4px;
+}
+
+.hscroll-thumb:hover {
+  background: var(--fg-muted);
+}
+
+.hscroll-thumb.is-dragging {
+  background: var(--fg-default);
+}
+
+/* バーを出している間は、編集モードのラベルを上へ寄せる */
+.hscroll:not([hidden]) ~ .editmode-badge {
+  bottom: 26px;
+}
+
 /* --- 拡大画面（DSP-173, UI-104, IMP-253） --- */
 
 /* ダイアログ（DSP-170）と違い、暗幕の上の枠ではなく**ステータス領域を除く画面いっぱいの不透明な面**。
@@ -1873,6 +1917,96 @@
   display: inline-block;
   width: var(--placeholder-width);
   height: var(--placeholder-height);
+}
+
+/* --- 表の拡大画面（DSP-176, UI-104, IMP-259。4.186.0） ---
+
+   同じ #expand-view に、別の操作バーと舞台を入れて使う（is-table）。舞台は .markdown-body も持ち、文字・罫線・しま模様・GitHub view は
+   本文の表の規則がそのまま当たる。ここに書くのは、本文と違う所だけ。文字の大きさ（--table-zoom）は、本文の倍率の代わりに効かせる */
+.expand-view.is-table > .expand-stage {
+  --zoom: var(--table-zoom);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  /* 固定した見出しと列の重なり順を、舞台の中に閉じる */
+  isolation: isolate;
+  user-select: text;
+  cursor: auto;
+  background: var(--canvas-default);
+}
+
+.expand-view.is-table > .expand-stage:focus-visible {
+  outline: none;
+}
+
+/* 重ねる横スクロールバー（L1。DSP-135）を出している間は、最後の行をその下に隠さない */
+.expand-view.is-table:has(> .hscroll:not([hidden])) > .expand-stage {
+  padding-bottom: 14px;
+}
+
+/* 本文では表そのものが横に動く器（DSP-122）。ここでは舞台が動く。**collapse のままでは、固定したセルの線が流れる**ので、セルの右と下に
+   だけ線を引く（見た目は同じ 1px） */
+.expand-view.is-table > .expand-stage > table {
+  display: table;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+  border-collapse: separate;
+}
+
+.expand-view.is-table > .expand-stage > table > * > tr > :is(th, td) {
+  border-width: 0 1px 1px 0;
+}
+
+/* 見出しは、2 行あっても丸ごと上端に固定する。印は tableexpand.js が付ける（thead か、thead の無い表の先頭の行） */
+.expand-view.is-table > .expand-stage .is-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.expand-view.is-table > .expand-stage.is-column-fixed > table > * > tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  border-inline-end: 2px solid var(--border-default);
+}
+
+/* 左上の角。ほかの見出しの並べ替えのボタン（--z-copy）も、その下を流れる */
+.expand-view.is-table > .expand-stage.is-column-fixed :is(thead.is-table-head > tr, tr.is-table-head) > :first-child {
+  z-index: calc(var(--z-copy) + 1);
+}
+
+/* 下を流れる文字を透かさない。しま模様の行では、その行の地 */
+.expand-view.is-table > .expand-stage.is-column-fixed > table > * > tr > td:first-child {
+  background-color: inherit;
+}
+
+/* セルの書き換え・チェックボックス・リンクは、ここでは働かない（FR-126）。押せる見た目にしない */
+.expand-view.is-table > .expand-stage table :is(th, td).is-editable,
+.expand-view.is-table > .expand-stage table :is(th, td).is-editable:hover {
+  outline: none;
+  cursor: auto;
+}
+
+.expand-view.is-table > .expand-stage input[type="checkbox"] {
+  pointer-events: none;
+}
+
+.expand-view.is-table > .expand-stage a {
+  cursor: auto;
+}
+
+/* セルの中の図と画像のボタンは、本文でだけ使う（拡大画面を重ねて開かない） */
+.expand-view.is-table .media-actions {
+  display: none;
+}
+
+/* 本文に残す代わりの要素。表は本文の流れの中のブロックなので、これもブロックにする */
+#app.is-table-expanded .markdown-body .expand-placeholder {
+  display: block;
 }
 
 /* --- 右クリックメニュー（FR-063, UI-085, DSP-140） --- */

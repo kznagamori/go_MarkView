@@ -9,7 +9,7 @@
 //
 // **自前のモジュールのうち refs.js・util.js だけを import する**（IMP-200）。
 
-import { isOwnRef, lineOf } from "./refs.js";
+import { isOwnRef, lineOf, ownSource } from "./refs.js";
 import { $ } from "./util.js";
 
 const clients = new Map(); // 使う側の名前 → onRows(rows)。誰もいなければ見張らない
@@ -49,14 +49,15 @@ export function unwatchLines(name) {
 }
 
 // requestRows は、次のフレームで 1 回だけ位置を求め、登録した全員の onRows を呼ぶ。scrolled は、スクロールのためだけに頼むとき真。
+// **表の拡大画面を開いている間は、何もしない**——表が本文に無い（IMP-259）。閉じたときに、pngwire.js が頼み直す。
 export function requestRows(scrolled = false) {
   if (!scrolled) scrolledOnly = false;
   if (frame || clients.size === 0) return;
   frame = requestAnimationFrame(() => {
     frame = 0;
+    if (clients.size === 0 || $("app").classList.contains("is-table-expanded")) return;
     const same = scrolledOnly;
     scrolledOnly = true;
-    if (clients.size === 0) return;
     seen = new Map();
     const rows = visibleRows();
     for (const onRows of [...clients.values()]) onRows(rows, same);
@@ -161,14 +162,20 @@ function collect(root) {
     const target = isLineMark(mark) ? markTarget(mark) : mark;
     if (!target || items.has(target)) continue;
     items.set(target, mark);
-    // 原文の行数は、描く前（原文がまだある間）に数える——描いた図は、原文の要素を持たない
-    const count = isHolder(mark) ? Math.max(1, mark.querySelectorAll("pre span.line").length) : 1;
+    const count = isHolder(mark) ? Math.max(1, countLines(mark)) : 1;
     marks.push({ line, count, mark, target });
     watcher.observe(target);
   }
   // 脚注は末尾へ移り、並べ替えた表は行の順が変わるので、行の順に並べ直す（同じ行は文書の順のまま）
   marks.sort((a, b) => a.line - b.line);
   holders = marks.filter((entry) => isHolder(entry.mark));
+}
+
+// countLines は器の原文の行数を返す。**図は data-source から数える**——描いた図は、原文の要素を持たない（コメントペインや行番号を後から
+// 出すと、集めるのは描き終えた後になる。FR-160）。
+function countLines(mark) {
+  const source = ownSource(mark);
+  return source === null ? mark.querySelectorAll("pre span.line").length : (source.match(/[^\n]*\n|[^\n]+$/g) || []).length;
 }
 
 function onIntersect(entries) {
@@ -182,12 +189,12 @@ function onIntersect(entries) {
 
 // markTarget は生 HTML のブロックの前の目印（span.line-mark）の、位置を測る要素を返す（IMP-267 の表）。
 //
-// 後ろの最初のノードを、ほかの目印と空白だけの文字を飛ばして探す（生 HTML の表の中の目印は、ブラウザの HTML パーサで
+// 後ろの最初のノードを、ほかの目印と空白だけの文字と、表のボタンの器（tablebutton.js）を飛ばして探す（生 HTML の表の中の目印は、ブラウザの HTML パーサで
 // <table> の前へ移されうる。IMP-129）。要素で、それ自身が鍵の合う目印を持てば出さない（その要素の番号を使う）。
 // 文字なら目印そのものの位置。何も無ければ出さない。
 function markTarget(mark) {
   let node = mark.nextSibling;
-  while (node && (isLineMark(node) || isBlankText(node))) node = node.nextSibling;
+  while (node && (isLineMark(node) || isBlankText(node) || isTableActions(node))) node = node.nextSibling;
   if (!node) return null;
   if (node.nodeType === Node.TEXT_NODE) return mark;
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -196,6 +203,10 @@ function markTarget(mark) {
 
 function isLineMark(node) {
   return node.nodeType === Node.ELEMENT_NODE && node.classList.contains("line-mark");
+}
+
+function isTableActions(node) {
+  return node.nodeType === Node.ELEMENT_NODE && node.classList.contains("table-actions");
 }
 
 function isBlankText(node) {

@@ -177,6 +177,8 @@ export const S = {
   // 図と画像・表のボタン（UI-053, UI-054）。ツールチップは英語だけ（UI-024）
   tipActualSize: "Actual size",
   tipExpand: "Expand",
+  tipShowCode: "Show code", // 図とコードの切り替え（FR-124。4.186.0）。**押すと出るほうを言う**
+  tipShowDiagram: "Show diagram",
   tipSort: "Sort",
   tipEditBlock: "Edit", // コードブロックと図の編集のボタン（UI-053。4.75.0）
 
@@ -189,6 +191,8 @@ export const S = {
   tipZoomOut: "Zoom out",
   tipZoomIn: "Zoom in",
   tipExpandClose: "Close",
+  tipExpandTextSmaller: "Smaller text", // 表の拡大画面（FR-126）。キーの表記は足さない（UI-104）
+  tipExpandTextLarger: "Larger text",
   expandZoom: (z) => `${z}%`,
 
   // 右クリックメニュー（FR-063, UI-085）

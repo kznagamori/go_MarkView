@@ -73,6 +73,37 @@ export function sourcePre(className, source) {
   return pre;
 }
 
+// isCodeShown は、図のブロックがコードの表示か（FR-124。codeview.js が付ける印。IMP-257）。原文の pre が見えていて、描いた図の器は後ろに
+// 隠れている。
+export function isCodeShown(block) {
+  return block.classList.contains("is-code-shown");
+}
+
+// takeDown は、描き直すために、描いた図の器 rendered を外して原文を見せる（IMP-230, IMP-231）。make(block) は原文の pre を作る関数。
+//
+// **原文が既に見えていれば、器を外すだけにする**——コードの表示（FR-124）と、PlantUML の描きかけ（BUG-030）。入れ替えると原文が 2 つ
+// 並び、コードを読んでいる間に高さを固定することにもなる。
+export function takeDown(block, rendered, make) {
+  if (block.querySelector(":scope > pre")) {
+    rendered.remove();
+    return;
+  }
+  holdHeight(block);
+  rendered.replaceWith(make(block));
+}
+
+// putUp は、描いた図の器 holder を、原文の pre と入れ替えて見せる。**コードの表示の間は、原文を残し、器は隠したまま後ろに置く**
+// （FR-124, IMP-230）。編集欄を開いている間は、置き換える原文と同じく隠したままにする（IMP-264。取り消したら codeedit.js が見せる）。
+export function putUp(pre, holder) {
+  if (isCodeShown(pre.parentElement)) {
+    holder.hidden = true;
+    pre.after(holder);
+    return;
+  }
+  holder.hidden = pre.hidden;
+  pre.replaceWith(holder);
+}
+
 // releaseHeight は holdHeight を解く。**図の知らせ（media.js の onDiagramSettled）より前に呼ぶ**——原寸表示の
 // 判定と当て直しは、図の本来の配置で測る（IMP-228）。保っていなければ何もしない。
 export function releaseHeight(block) {

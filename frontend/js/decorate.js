@@ -180,7 +180,7 @@ function replaceBrokenImage(img) {
 
   // 拡大画面へ移している画像（選び直しで読めなくなった）は、先に閉じて本文へ戻す（IMP-253）。戻らなければ、差し替えられた
   // 前の本文の画像なので何もしない
-  if (img.closest("#expand-view") && !leaveExpand(img)) return;
+  if (img.closest(".expand-content") && !leaveExpand(img)) return;
 
   const span = document.createElement("span");
   span.className = "img-broken";

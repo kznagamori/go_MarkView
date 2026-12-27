@@ -11,7 +11,7 @@
 import * as api from "./api.js";
 import { S } from "./strings.js";
 import { canEdit } from "./toolbar.js";
-import { isExpandOpen } from "./expand.js";
+import { isExpandOpen } from "./pngwire.js";
 import { showEditors } from "./overlay.js";
 import { ALL_SHEETS, closeSheets } from "./sheets.js";
 import { showError } from "./navigate.js";

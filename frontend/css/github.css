@@ -124,13 +124,13 @@
 /* --- PlantUML と WaveDrom（FR-072, IMP-269） ---
    原文をコードブロック（DSP-250）の見た目で出す。描いた図の器は githubview.js が hidden で隠す——**器が隠れていればコード
    ブロックの見た目にする**（DSP-272 の図の地と角丸を外す。編集欄を開いているときの規則（hidden で選ばない）は変えない）。
-   右上の図のボタン（原寸表示・拡大画面・PNG 保存）は出さない。コピーボタンと編集のボタンは既定の表示と同じ */
+   右上の図のボタン（原寸表示・拡大画面・PNG 保存・コードの切り替え）は出さない。コピーボタンと編集のボタンは既定の表示と同じ */
 #app[data-view="github"] .markdown-body.is-markdown .code-block:has(> :is(.plantuml-rendered, .wavedrom-rendered)[hidden]) {
   background: var(--canvas-subtle);
   border-radius: var(--radius-block);
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png) {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png, .media-btn-code) {
   display: none;
 }
 
@@ -147,6 +147,21 @@
 #app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-mermaid], .media-image):is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .media-actions > .media-btn:not(.media-btn-edit),
 #app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid]:is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .copy-btn {
   opacity: 1;
+}
+
+/* 画面に収まらない表のボタンも、表かボタンにマウスを乗せたときと、フォーカスがあるときだけ見せる（DSP-176。4.186.0） */
+#app[data-view="github"] .markdown-body.is-markdown .table-actions > .media-btn {
+  opacity: 0;
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .table-actions:is(:hover, :focus-within, :has(+ table:hover)) > .media-btn {
+  opacity: 1;
+}
+
+/* 表の拡大画面で左端に固定した見出しのセル。見出しに地を敷かないので、下を流れる文字が透けないよう、行の地にする（DSP-176） */
+#app[data-view="github"] .expand-stage.markdown-body.is-column-fixed > table > * > tr > th:first-child {
+  background-color: inherit;
 }
 
 /* --- コードブロックのコピーボタン（DSP-024, DSP-251。4.160.0。BUG-090。利用者の判断） ---

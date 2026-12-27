@@ -15,7 +15,7 @@
 //
 // **描くのは鍵の合う図のブロックだけであり、描く原文は ownSource から取る**（IMP-230, IMP-260, BUG-014）。
 
-import { holdHeight, isCurrentDrawing, loadScript, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
+import { isCurrentDrawing, loadScript, putUp, releaseHeight, sourcePre, startDrawing, takeDown } from "./drawing.js";
 import { onDiagramSettled } from "./media.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
@@ -68,7 +68,7 @@ export async function drawWaveDrom(root, gen = startDrawing()) {
   if (state.gitHubView && state.doc && state.doc.kind === "markdown") return void ownWaveDromBlocks(root).forEach(releaseHeight);
 
   const targets = ownWaveDromBlocks(root)
-    .filter((block) => !block.querySelector(":scope > .wavedrom-error"))
+    .filter((block) => !block.querySelector(":scope > :is(.wavedrom-error, .wavedrom-rendered)"))
     .map((block) => block.querySelector(":scope > pre.wavedrom-source"))
     .filter((pre) => pre !== null);
   if (targets.length === 0) return;
@@ -98,7 +98,7 @@ export async function drawWaveDrom(root, gen = startDrawing()) {
 // redrawWaveDrom はテーマの切り替えで、描けた図を描き直す（IMP-243, FR-070）。描けなかった図は描き直さない（同じ原文
 // からは描けない。DSP-370）。**編集欄を開いているブロックは飛ばす**（IMP-264。取り消したら codeedit.js が描き直す）。
 //
-// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の holdHeight）。図を原文へ戻してから、
+// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の takeDown。コードの表示の図は、器だけを外す。FR-124）。図を原文へ戻してから、
 // 原文の出ているブロックを drawWaveDrom で描く。
 export async function redrawWaveDrom(root, gen = startDrawing()) {
   if (state.gitHubView && state.doc && state.doc.kind === "markdown") return; // 隠している図は描き直さない（IMP-243, IMP-269）
@@ -106,8 +106,7 @@ export async function redrawWaveDrom(root, gen = startDrawing()) {
     const rendered = block.querySelector(":scope > .wavedrom-rendered");
     if (!rendered || block.classList.contains("is-code-editing")) continue;
 
-    holdHeight(block);
-    rendered.replaceWith(sourceElement(block));
+    takeDown(block, rendered, sourceElement);
   }
 
   await drawWaveDrom(root, gen);
@@ -165,10 +164,8 @@ async function drawOneWaveDrom(pre, gen, canvas) {
   holder.className = "wavedrom-rendered media-frame";
   // 描いたときの見え方（GitHub view を切ったときと、編集欄を閉じたときに、今と違えば描き直す。IMP-269, IMP-264）
   holder.dataset.drawnLook = diagramLook();
-  // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
-  holder.hidden = pre.hidden;
   holder.appendChild(image);
-  pre.replaceWith(holder);
+  putUp(pre, holder);
 
   const stale = block.querySelector(":scope > .wavedrom-error");
   if (stale) stale.remove();

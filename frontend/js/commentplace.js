@@ -77,7 +77,7 @@ function onRows(given, scrolled) {
 function settleLater() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    if (!on || !stale) return;
+    if (!on || !stale || $("app").classList.contains("is-table-expanded")) return; // 表が戻れば、また知らせが届く（IMP-259）
     locate();
     on.refresh();
   }, SETTLE_MS);

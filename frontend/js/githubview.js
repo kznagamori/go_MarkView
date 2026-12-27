@@ -4,7 +4,7 @@
 // ボタンと「出すもの」（PlantUML と WaveDrom の原文・Front Matter の表・表の元の順）を合わせ、図の描き直しを起動する。
 //
 // **自前のモジュールのうち state.js・strings.js・refs.js・util.js・toolbar.js・linenumbers.js・readpos.js・lazy.js・
-// tablesort.js・frontmatter.js・githublinks.js だけを import する**（IMP-200）。**このモジュールに依存するのは main.js だけ**で、ほかの
+// tablesort.js・frontmatter.js・githublinks.js・codeview.js（4.186.0）だけを import する**（IMP-200）。**このモジュールに依存するのは main.js だけ**で、ほかの
 // モジュールは state.gitHubView を読む（lazy.js などが import すると循環する）。検索・図の保存の枚・編集欄・修飾のボタン・
 // 本文ペインへのフォーカスは deps で受ける。
 
@@ -17,6 +17,7 @@ import { plantUMLSource, switchDiagramView, waveDromSource } from "./lazy.js";
 import { suspendSort } from "./tablesort.js";
 import { applyFrontMatter, syncFrontMatterButton } from "./frontmatter.js";
 import { applyGitHubLinks, inGitHubLink } from "./githublinks.js";
+import { resumeCodeViews, suspendCodeViews } from "./codeview.js";
 
 const NO_DEPS = {
   closeSearch() {},
@@ -41,7 +42,7 @@ const SOURCE_KINDS = [
 const HIDDEN_WHEN_ON = [
   ".sort-btn",
   ":is(.code-block[data-plantuml], .code-block[data-wavedrom]) > :is(.plantuml-rendered, .wavedrom-rendered)",
-  ":is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png)",
+  ":is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png, .media-btn-code)",
 ].join(", ");
 
 // HIDDEN_WHEN_OFF は、切ると隠れる本文の中の部品のうち、CSS が隠すもの（別名を使った YAML の原文のコピーボタン。既定の
@@ -89,7 +90,10 @@ export function toggleGitHubView() {
       applyFrontMatter(root);
       applyGitHubLinks(root);
       suspendSort(state.gitHubView);
+      // コードの表示の図は、いったん図に戻してから合わせ、終えたら当て直す（FR-124, IMP-257。4.186.0）
+      suspendCodeViews(root);
       applySourceView(root);
+      resumeCodeViews();
     }
     // 6. 行番号の置き直し（本文の書体と行の高さが変わる。列の幅は測り直さない——列は #markdown の外にある。DSP-130）
     requestLineNumbers();

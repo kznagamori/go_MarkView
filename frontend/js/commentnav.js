@@ -4,10 +4,12 @@
 // import してよいのは comments.js と commentmenu.js だけとする（IMP-200）。
 
 import { refuseIfEditing } from "./blockedit.js";
+import { showCode } from "./codeview.js";
 import { DOT_SIZE, dotOf } from "./commentdots.js";
 import { currentIndex, foldOf, placeOf, spotOf } from "./commentplace.js";
 import { nextOpen } from "./commentstate.js";
 import { closeCommentBubble, deps, flash, isCommentPaneShown, openCommentBubble, refresh, view } from "./commentview.js";
+import { elementOfLine } from "./linerows.js";
 import { state } from "./state.js";
 import { showMessage } from "./status.js";
 import { S } from "./strings.js";
@@ -34,11 +36,19 @@ export function moveToOpenComment(backwards) {
 }
 
 // jumpToComment は、一覧の item 番目の所へ移り、付けた文字をしばらく目立たせる（吹き出しの行番号と、控えた文字のボタン）。元の文字が
-// 見つからないものでは、書いてある行番号の所へ移る。
+// 見つからないものでは、書いてある行番号の所へ移る。**描いた図のコードに付けたものなら、その図をコードの表示にしてから移る**（FR-124,
+// FR-160）。
 export function jumpToComment(item) {
   closeCommentBubble(false);
   deps.focusViewer(); // WebKit は、押したボタンにフォーカスを移さない
   flushZoom();
+  const { line, lost } = placeOf(item);
+  const element = lost ? null : elementOfLine(line);
+  const diagram = element && element.closest(".code-block");
+  if (diagram) {
+    showCode(diagram);
+    currentIndex(); // 見えるようになったコードの行で、位置を求め直す
+  }
   flash(item);
   reveal(item);
 }

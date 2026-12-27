@@ -17,7 +17,7 @@
 // 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014。v1.0.0 はこの形だった）。
 // **鍵の合わないブロックは HTML のまま残し、理由も書き込まない。**
 
-import { holdHeight, isCurrentDrawing, loadScript, loadStyle, nextDiagramId, releaseHeight, startDrawing } from "./drawing.js";
+import { isCurrentDrawing, loadScript, loadStyle, nextDiagramId, putUp, releaseHeight, sourcePre, startDrawing, takeDown } from "./drawing.js";
 import { onAllDiagramsSettled, onDiagramSettled } from "./media.js";
 import { drawPlantUML, redrawPlantUML } from "./puml.js";
 import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
@@ -220,10 +220,11 @@ export async function ensureKaTeX() {
 //
 // **描けなかったブロック（理由を添えたもの）は描かない**（DSP-370, IMP-231）。文書の描画では理由はまだ
 // 無く、効くのはテーマの切り替えによる描き直しである。原文のコードブロックは CSS だけで新しい配色に
-// 追随する。読み込めなかった資産の読み直しは、次の文書の描画（F5 を含む）で行う。
+// 追随する。読み込めなかった資産の読み直しは、次の文書の描画（F5 を含む）で行う。**描き終えた図も描かない**——コードの表示の間は、
+// 器を隠して原文を見せている（FR-124）。
 export async function drawMermaid(root, gen = startDrawing()) {
   const targets = ownMermaidBlocks(root)
-    .filter((block) => !block.querySelector(":scope > .mermaid-error"))
+    .filter((block) => !block.querySelector(":scope > :is(.mermaid-error, .mermaid-rendered)"))
     .map((block) => block.querySelector("pre.mermaid-source"))
     .filter((pre) => pre !== null);
   if (targets.length === 0) return;
@@ -259,18 +260,15 @@ export async function drawMermaid(root, gen = startDrawing()) {
 // 図が原文のまま残る（v1.0.0 には世代が無く起きなかった）。読み込み中なら同じ読み込みを待ち
 // （drawing.js の loadScript）、鍵の合うブロックが無ければ資産を読まずに戻る（drawMermaid。NFR-013）。
 //
-// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の holdHeight）。
+// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の takeDown）。コードの表示の図は、原文を見せたまま、
+// 隠れている器の中で描き直す（FR-124）。
 export async function redrawMermaid(root, gen = startDrawing()) {
   for (const block of ownMermaidBlocks(root)) {
     const rendered = block.querySelector(".mermaid-rendered");
     // **編集欄を開いているブロックは飛ばす**（FR-140 の表の「保ったまま」。IMP-264。取り消したら codeedit.js が描き直す）
     if (!rendered || block.classList.contains("is-code-editing")) continue;
 
-    holdHeight(block);
-    const pre = document.createElement("pre");
-    pre.className = "mermaid-source";
-    pre.textContent = ownSource(block) ?? "";
-    rendered.replaceWith(pre);
+    takeDown(block, rendered, () => sourcePre("mermaid-source", ownSource(block) ?? ""));
   }
 
   await drawMermaid(root, gen);
@@ -324,14 +322,13 @@ async function drawOne(pre, gen) {
     const holder = document.createElement("div");
     holder.className = "mermaid-rendered";
     holder.dataset.drawnLook = diagramLook();
-    // 編集欄を開いている間に描き終えたら、置き換える原文と同じく隠したままにする（IMP-264。取り消したら戻す）
-    holder.hidden = pre.hidden;
 
-    pre.replaceWith(holder);
+    putUp(pre, holder);
     try {
       mountDiagram(holder, drawn);
     } catch (error) {
-      holder.replaceWith(pre); // ラベルを差し込めなければ、文字の無い図を残さず、原文と理由を出す（FR-023）
+      if (pre.isConnected) holder.remove();
+      else holder.replaceWith(pre); // ラベルを差し込めなければ、文字の無い図を残さず、原文と理由を出す（FR-023）
       throw error;
     }
 

@@ -57,6 +57,9 @@ var cssVars = []cssVar{
 	{"panes.js", "--pane-*-width", "2 つのペインの、それぞれの要素だけに書き、値が変わらなければ書かない（IMP-240）"},
 	{"pngpanel.js", "--pngpanel-left", "図の保存の枚だけに書く"},
 	{"pngpanel.js", "--pngpanel-top", "図の保存の枚だけに書く"},
+	{"tableexpand.js", "--placeholder-width", "表の拡大画面の間、表の代わりに置く要素だけに書く"},
+	{"tableexpand.js", "--placeholder-height", "表の拡大画面の間、表の代わりに置く要素だけに書く"},
+	{"tableexpand.js", "--table-zoom", "表の拡大画面の中だけに書く"},
 	{"treenodes.js", "--depth", "ツリーの行 1 つだけに書く"},
 	{"zoom.js", "--zoom", "本文の文字の大きさそのものであり、本文の全体を計算し直すためにある（FR-081）"},
 }

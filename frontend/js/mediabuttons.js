@@ -48,19 +48,21 @@ export function diagramKeyOf(block) {
 //
 // **描き直し（テーマの切り替え）ではブロックが残るため、ボタンを作り直さない。** フォーカスを失わない。描き直しの間に
 // PNG 保存のボタンへ付けた aria-disabled（drawing.js の holdHeight）は、描けたここで外す（IMP-228。4.116.0）。
-// handlers: { onActual(key), onExpand(key, button), onSavePng(key, button) }。
+// handlers: { onActual(key), onExpand(key, button), onSavePng(key, button), onCode(key, button) }。
 export function diagramButtons(block, key, handlers) {
   const existing = block.querySelector(":scope > .media-actions");
   if (existing && existing.dataset.mediaKey === key) {
-    // **編集のボタンの器が先にあれば、それを使い、PNG 保存・原寸表示・拡大画面のボタンを編集のボタンの右に足す**
+    // **編集のボタンの器が先にあれば、それを使い、ほかのボタンを編集のボタンの右に足す**
     // （IMP-264 が描画を待つ間の図にも編集のボタンを置く。4.76.0）
     if (!existing.querySelector(".media-btn-actual")) existing.append(...createButtons(key, "div", handlers, true).actions.children);
     const png = existing.querySelector(".media-btn-png");
     if (png && !document.getElementById("app").classList.contains("is-png-saving")) png.removeAttribute("aria-disabled");
     return {
       actions: existing,
+      pngButton: png,
       actualButton: existing.querySelector(".media-btn-actual"),
       expandButton: existing.querySelector(".media-btn-expand"),
+      codeButton: existing.querySelector(".media-btn-code"),
     };
   }
   if (existing) existing.remove();
@@ -72,7 +74,8 @@ export function diagramButtons(block, key, handlers) {
 
 // createButtons は原寸表示と拡大画面のボタンを作る（UI-053, DSP-124）。器は図なら div、画像なら span
 // （段落の中に置くため）。右から「拡大画面」「原寸表示」の順に見え、Tab は左から巡る。**図（withPng）には PNG 保存の
-// ボタンを原寸表示の左に置く**（FR-123, UI-053。aria-haspopup と枚の開閉に合わせた aria-expanded。4.116.0）。
+// ボタンを原寸表示の左に置く**（FR-123, UI-053。aria-haspopup と枚の開閉に合わせた aria-expanded。4.116.0）。**図とコードの切り替えは
+// 拡大画面の右**（FR-124。名前とアイコンは codeview.js が替える）。
 export function createButtons(key, tag, handlers, withPng) {
   const actions = document.createElement(tag);
   actions.className = "media-actions";
@@ -83,16 +86,29 @@ export function createButtons(key, tag, handlers, withPng) {
   actualButton.setAttribute("aria-pressed", "false");
   const expandButton = button("media-btn-expand", S.tipExpand, "icon-expand", () => handlers.onExpand(key, expandButton));
 
+  let pngButton, codeButton;
   if (withPng) {
-    const pngButton = button("media-btn-png", S.tipSavePng, "icon-download", () => {
+    pngButton = button("media-btn-png", S.tipSavePng, "icon-download", () => {
       if (pngButton.getAttribute("aria-disabled") !== "true") handlers.onSavePng(key, pngButton);
     });
     pngButton.setAttribute("aria-haspopup", "dialog");
     pngButton.setAttribute("aria-expanded", "false");
-    actions.append(pngButton);
+    codeButton = button("media-btn-code", S.tipShowCode, "icon-code", () => handlers.onCode(key, codeButton));
+    actions.append(pngButton, actualButton, expandButton, codeButton);
+  } else {
+    actions.append(actualButton, expandButton);
   }
-  actions.append(actualButton, expandButton);
-  return { actions, actualButton, expandButton };
+  return { actions, pngButton, actualButton, expandButton, codeButton };
+}
+
+// hideForCode は、コードの表示（on。FR-124, IMP-228）の間、図のための 3 つのボタン（PNG 保存・原寸表示・拡大画面）を隠す。**隠すボタンに
+// フォーカスがあれば、先に切り替えのボタンへ移す**（IMP-202）。図の表示では、PNG 保存だけを見せる（残りは media.js が決める）。on を返す。
+export function hideForCode({ pngButton, actualButton, expandButton, codeButton }, on) {
+  const hiding = on ? [pngButton, actualButton, expandButton] : [];
+  if (hiding.includes(document.activeElement)) codeButton.focus({ preventScroll: true });
+  for (const element of hiding) element.hidden = true;
+  if (!on) pngButton.hidden = false;
+  return on;
 }
 
 // insets は画像のボタンの余白と間隔（{ top, right, gap }。px）。**CSS から 1 度だけ読む**（JavaScript に書き写さない。倍率でも

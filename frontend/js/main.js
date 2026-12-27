@@ -42,8 +42,9 @@ import { initSearch, openSearch, closeSearch, jump } from "./search.js";
 import { initShortcuts } from "./shortcuts.js";
 import { initOverlay, showAbout, isAboutOpen, isEditorsOpen } from "./overlay.js";
 import { initDnd } from "./dnd.js";
-import { isExpandOpen } from "./expand.js";
-import { andPlace, initPngWiring } from "./pngwire.js";
+import { initHScroll } from "./hscroll.js";
+import { updateDiagramButtons } from "./media.js";
+import { andPlace, initPngWiring, isExpandOpen } from "./pngwire.js";
 import { closePngPanel, isPngPanelFocused, isPngSaving } from "./pngpanel.js";
 import { initTableSort } from "./tablesort.js";
 import { initContextMenu, isContextMenuOpen, openButtonMenu } from "./contextmenu.js";
@@ -53,6 +54,7 @@ import { COLORS, applyColor, canColor, canFormat, initFormat, selectionState, to
 import { holdIfEditing, initBlockEdit, refuseIfEditing } from "./blockedit.js";
 import { initCellEdit } from "./celledit.js";
 import { initCodeEdit } from "./codeedit.js";
+import { initCodeView } from "./codeview.js";
 import { endEditModeStarting, initEditMode, isEditModeStarting, leaveEditMode, redoEdit, toggleEditMode, undoEdit } from "./editmode.js";
 import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
@@ -229,10 +231,12 @@ async function boot() {
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）
   initOverlay({ onLink: followLink, onBrowse: browseEditor, onOpenEditor: openInEditor, onCloseEditors: closeEditorDialog });
   initDnd();
-  // 図と画像のボタン・拡大画面・図の保存の枚（IMP-228, IMP-253, IMP-254。配線は pngwire.js）。上限は Go の定数（IMP-185）
+  // 図と画像と表のボタン・拡大画面・図の保存の枚（IMP-228, IMP-253, IMP-254, IMP-259。配線は pngwire.js）。上限は Go の定数（IMP-185）
   const limits = { maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide };
   initPngWiring({ api, notify: notifyError, focusViewer, isDialogOpen, isExpandOpen, limits });
   initTableSort({ closeSearch });
+  initCodeView({ closeSearch, onSwitched: updateDiagramButtons }); // 図とコードの切り替え（IMP-257。4.186.0）
+  initHScroll(); // 重ねる横スクロールバー（IMP-258。4.186.0）
   // 編集モード（IMP-260〜IMP-263）。書き込みの失敗はステータス領域に出す（DSP-321）
   initEditMode({ api, notify: notifyError, focusViewer });
   // コメントペイン（IMP-280。4.169.0）。最初の renderDocument より前に配線する

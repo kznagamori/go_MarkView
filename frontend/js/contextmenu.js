@@ -13,7 +13,7 @@
 
 import { S } from "./strings.js";
 import { $, isUnknownButton, linkHref } from "./util.js";
-import { isExpandOpen } from "./expand.js";
+import { isExpandOpen } from "./pngwire.js";
 import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "./menuactions.js";
 import { handleMenuKey, hasModifier, initMenuKeys, markActive } from "./menukeys.js";
 import { initMenuPlace, notePointer, placeOf, targetOf } from "./menuplace.js";
@@ -34,7 +34,7 @@ const NO_DEPS = {
 let deps = NO_DEPS;
 
 // menu は開いているメニューの状態。閉じていれば null。
-//   kind: input / licenses / viewer、place: 場所の要素（入力欄・ライセンス欄・#viewer）、
+//   kind: input / licenses / viewer / expand、place: 場所の要素（入力欄・ライセンス欄・#viewer・表の拡大画面の舞台）、
 //   focus: 開く前のフォーカス要素、start / end: 入力欄の選択範囲、link: 書かれたとおりのリンク先（無ければ null）、
 //   pasteText: Paste で入れる文字列（readClipboard の応答で控える）、button: ボタンの下に出したメニューの、そのボタン
 let menu = null;
@@ -237,11 +237,9 @@ function onContextMenu(event) {
 
   closeContextMenu();
 
-  // 拡大画面の表示中は、どこでも出さない（UI-104）
-  if (isExpandOpen()) return;
-
+  // 拡大画面の表示中は、表の拡大画面の表の上でだけ出す（UI-104, FR-126）
   const found = placeOf(target);
-  if (!found || !found.kind) return;
+  if (!found || !found.kind || (isExpandOpen() && found.kind !== "expand")) return;
 
   const { kind, place } = found;
   // 2 つ以上のコメントをまとめた●では、メニューではなく吹き出しを開く（どれを直すか・消すかを、中で選ぶ。FR-160, UI-059）
@@ -305,9 +303,9 @@ function onPointerDown(event) {
 function onScroll(event) {
   if (!menu) return;
 
-  // 本文ペイン・ライセンス欄・ファイルツリー（.pane-body。UI-032）と、一覧を出した吹き出しのスクロールで閉じる
+  // 本文ペイン・ライセンス欄・ファイルツリー（.pane-body。UI-032）・表の拡大画面と、一覧を出した吹き出しのスクロールで閉じる
   const target = event.target;
-  if (target === $("viewer") || (target instanceof Element && target.matches(".about-licenses, .comment-bubble, #pane-filetree .pane-body"))) closeContextMenu();
+  if (target === $("viewer") || (target instanceof Element && target.matches(".about-licenses, .comment-bubble, .expand-stage, #pane-filetree .pane-body"))) closeContextMenu();
 }
 
 function onClick(event) {

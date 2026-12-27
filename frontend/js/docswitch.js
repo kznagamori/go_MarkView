@@ -9,16 +9,17 @@
 // から viewer.js を呼ぶと循環する（IMP-201）。**このモジュールが import するモジュールは、viewer.js /
 // overlay.js / main.js / navigate.js / docswitch.js を import しない。**
 
+import { clearCodeViews } from "./codeview.js";
 import { closeContextMenu } from "./contextmenu.js";
 import { closeSearch } from "./search.js";
 import { clearSort } from "./tablesort.js";
 import { clearMedia } from "./media.js";
-import { onDocumentSwitched } from "./expand.js";
 import { leaveEditMode } from "./editmode.js";
 import { clearFormatState } from "./format.js";
 import { clearLineNumbers } from "./linenumbers.js";
 import { clearComments } from "./comments.js";
 import { leavePngPanel } from "./pngpanel.js";
+import { leaveExpand } from "./pngwire.js";
 import { releaseHold } from "./readpos.js";
 
 // leaveDocument は前の文書に結び付いた画面の状態を解く（IMP-250）。**足すときもこの関数の中に置き、
@@ -40,15 +41,18 @@ export function leaveDocument() {
   // 拡大画面を閉じる前に閉じる（枚は #app の直下へ戻る）。
   leavePngPanel();
 
-  // 拡大画面を閉じる（FR-122, IMP-253）。移していた要素は捨て、フォーカスは戻さない（新しい文書の
+  // 拡大画面を閉じる（FR-122, FR-126, IMP-253, IMP-259）。移していた要素は捨て、フォーカスは戻さない（新しい文書の
   // renderDocument の手順 11 が移す）。
-  onDocumentSwitched();
+  leaveExpand();
 
   // 並べ替えの状態を空にする（FR-130, IMP-229）。文書の切り替えでは解除する（DSP-352）。
   clearSort();
 
   // 原寸表示の状態を空にする（FR-121, IMP-228）。文書の切り替えでは縮小表示に戻す（DSP-352）。
   clearMedia();
+
+  // 図をコードの表示にした状態も空にする（FR-124, IMP-257。4.186.0）。文書の切り替えでは図の表示に戻す（DSP-352）。
+  clearCodeViews();
 
   // 編集モードは文書の切り替えで終わる（FR-140, DSP-352）。Go 側は既に終えており（IMP-109 の
   // Loaded / Left）、ここは写しを揃えて画面へ写すだけである（editSeq は変えない。IMP-260）。

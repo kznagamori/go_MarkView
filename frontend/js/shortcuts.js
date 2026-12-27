@@ -6,7 +6,7 @@
 // window の keydown に 1 つだけリスナを置き、表を引いて処理する。
 // 個々の要素にキーハンドラを分散させない（IMP-244）。
 
-import { handleExpandKey, isExpandOpen } from "./expand.js";
+import { handleExpandKey, isExpandOpen, isTableExpandOpen } from "./pngwire.js";
 import { isContextMenuOpen } from "./contextmenu.js";
 import { isUnknownButton } from "./util.js";
 
@@ -197,10 +197,12 @@ function onKeyDown(event) {
   }
 
   // **拡大画面を開いている間は、Esc を下の振り分け（close）で先に扱い、UI-104 の表の残りのキーを
-  // expand.js へ渡し、それ以外の割り当てを止める**（Ctrl+Q を除く。IMP-244）。止めるときは既定の動作も
+  // 開いている拡大画面へ渡し、それ以外の割り当てを止める**（Ctrl+Q を除く。IMP-244）。止めるときは既定の動作も
   // 抑止する（Ctrl + `+` が WebView 自身の拡大になる）。ただし Enter / Shift+Enter はフォーカスしている
-  // 操作バーのボタンの実行に任せる（IMP-253。ダイアログの KEEP_DEFAULT_IN_DIALOG と同じ理由）。
+  // 操作バーのボタンの実行に任せる（IMP-253。ダイアログの KEEP_DEFAULT_IN_DIALOG と同じ理由）。**表の拡大画面では、選んだ文字の
+  // コピーも WebView に任せる**（FR-126, IMP-259。4.186.0）。
   if (isExpandOpen() && id !== "close" && id !== "quit") {
+    if (id === "copySelection" && isTableExpandOpen()) return;
     if (handleExpandKey(event) || (id && !KEEP_DEFAULT_IN_EXPAND.has(id))) event.preventDefault();
     return;
   }

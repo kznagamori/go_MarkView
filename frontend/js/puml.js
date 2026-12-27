@@ -8,7 +8,7 @@
 //
 // **描くのは鍵の合う図のブロックだけであり、描く原文は ownSource から取る**（IMP-230, IMP-260, BUG-014）。
 
-import { holdHeight, isCurrentDrawing, nextDiagramId, releaseHeight, sourcePre, startDrawing } from "./drawing.js";
+import { isCurrentDrawing, nextDiagramId, putUp, releaseHeight, sourcePre, startDrawing, takeDown } from "./drawing.js";
 import { onDiagramSettled } from "./media.js";
 import { PLANTUML_MAX_SVG_SIZE, ensurePlantUML, ensureThemes, inTurn, paintStyled, primePlantUML } from "./pumlengine.js";
 import { isOwnRef, ownSource } from "./refs.js";
@@ -38,7 +38,7 @@ export async function drawPlantUML(root, gen = startDrawing()) {
   markRejected(root);
 
   const targets = ownPlantUMLBlocks(root)
-    .filter((block) => !block.querySelector(":scope > .plantuml-error"))
+    .filter((block) => !block.querySelector(":scope > :is(.plantuml-error, .plantuml-rendered:not([data-pending]))"))
     .map((block) => block.querySelector("pre.plantuml-source"))
     .filter((pre) => pre !== null);
   if (targets.length === 0) return;
@@ -81,7 +81,8 @@ export async function drawPlantUML(root, gen = startDrawing()) {
 // **資産を読み込んでいる途中でも描く**（lazy.js の redrawMermaid と同じ理由。IMP-233）。読み込み中なら
 // 同じ読み込みを待つ——viz-global.js を 2 度実行しない（drawing.js の loadScript）。
 //
-// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の holdHeight）。
+// **描き直す図のブロックは、描き終えるまで高さを保つ**（DSP-370。drawing.js の takeDown）。**原文が見えているもの（描きかけと、
+// コードの表示。BUG-030, FR-124）は、器だけを外す。**
 export async function redrawPlantUML(root, gen = startDrawing()) {
   if (state.gitHubView && state.doc && state.doc.kind === "markdown") return; // 隠している図は描き直さない（IMP-243, IMP-269）
   for (const block of ownPlantUMLBlocks(root)) {
@@ -89,15 +90,7 @@ export async function redrawPlantUML(root, gen = startDrawing()) {
     // **編集欄を開いているブロックは飛ばす**（FR-140 の表の「保ったまま」。IMP-264。取り消したら codeedit.js が描き直す）
     if (!rendered || block.classList.contains("is-code-editing")) continue;
 
-    // **描きかけ（原文がまだ出ている）なら、描かせていた器だけを外す**（DSP-272。BUG-030）。原文はそのまま描き直す。
-    // 器を原文に置き換えると、原文が 2 つ並ぶ
-    if (block.querySelector(":scope > pre.plantuml-source")) {
-      rendered.remove();
-      continue;
-    }
-
-    holdHeight(block);
-    rendered.replaceWith(sourceElement(block));
+    takeDown(block, rendered, sourceElement);
   }
 
   await drawPlantUML(root, gen);
@@ -154,14 +147,11 @@ async function drawOnePlantUML(pre, gen) {
     // **構文エラーは失敗ではない**（FR-024, DSP-272）。PlantUML が行番号付きの
     // エラー図を返しているので、そのまま図として見せる。
     //
-    // 原文と入れ替える。**編集欄を開いている間（IMP-264）は、図も原文と同じく隠したままにする**
-    // （原文の hidden を引き継ぐ。取り消したら codeedit.js が見せる）。
-    holder.hidden = pre.hidden;
-    // 描き終えた。印を外して図の地と角丸にする（BUG-037。外すのはここだけ）
+    // 描き終えた。印を外して図の地と角丸にし（BUG-037。外すのはここだけ）、原文と入れ替える
     delete holder.dataset.pending;
     // Classic を Dark で描いた図は、明るい色なので白い地を敷く（components.css。DSP-272, IMP-236）。**SVG は変えない**
     holder.classList.toggle("is-light-ground", lightGround);
-    pre.replaceWith(holder);
+    putUp(pre, holder);
     const stale = block.querySelector(".plantuml-error");
     if (stale) stale.remove();
     settleDiagram(block);

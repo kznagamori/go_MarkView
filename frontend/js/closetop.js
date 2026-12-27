@@ -7,9 +7,9 @@ import { cancelEditBox } from "./blockedit.js";
 import { closeCommentBubble, isCommentBubbleFocused, isCommentBubbleOpen } from "./comments.js";
 import { closeContextMenu, closeSubmenu } from "./contextmenu.js";
 import { closeDiagramStyle, isDiagramStyleFocused, isDiagramStyleOpen } from "./diagramstyle.js";
-import { closeExpand } from "./expand.js";
 import { hideAbout, hideEditors } from "./overlay.js";
 import { closePngPanel, isPngPanelFocused, isPngPanelFromExpand, isPngPanelOpen, isPngSaving } from "./pngpanel.js";
+import { closeExpand } from "./pngwire.js";
 import { closeSearch, isSearchOpen } from "./search.js";
 import { closeTreeFilter, isTreeFilterFocused, isTreeFilterOpen } from "./treefilter.js";
 import { closeTreeSort, isTreeSortFocused, isTreeSortOpen } from "./treesort.js";
@@ -48,7 +48,7 @@ export function closeTop() {
   // (2) 拡大画面から開いた図の保存の枚。**保存の途中なら何もせずに戻る**（拡大画面も閉じない。UI-090, IMP-254）
   if (isPngPanelFromExpand()) return isPngSaving() || closePngPanel(true);
 
-  // (3) 拡大画面は情報ダイアログ・エディタ選択ダイアログと同時に開かない（IMP-251, IMP-253）
+  // (3) 拡大画面（表のものも。IMP-259）は情報ダイアログ・エディタ選択ダイアログと同時に開かない（IMP-251, IMP-253）
   if (closeExpand()) return true;
   if (hideAbout()) return true;
   if (hideEditors()) return true;

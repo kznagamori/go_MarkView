@@ -68,8 +68,8 @@ async function onDoubleClick(event) {
   const token = ++opening;
   const result = await deps.api.getCellSource(ref).catch(() => null);
 
-  // 応答を待つ間に、再描画でセルが消えた・編集モードが終わった・別のセルをダブルクリックした
-  if (token !== opening || !cell.isConnected || !state.editMode) return;
+  // 応答を待つ間に、再描画でセルが消えた・編集モードが終わった・別のセルをダブルクリックした・表の拡大画面へ移した
+  if (token !== opening || !$("markdown").contains(cell) || !state.editMode) return;
   if (!result || result.stale) return;
   if (result.error) {
     // edit-conflict のときは Go 側が読み直しを送っている（IMP-195）

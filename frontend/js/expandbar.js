@@ -1,7 +1,7 @@
-// expandbar.js — 拡大画面の操作バーとキーの表（FR-122, UI-104, IMP-253, DSP-173）。
+// expandbar.js — 拡大画面の操作バーとキーの表（FR-122, FR-126, UI-104, IMP-253, IMP-259, DSP-173, DSP-176）。
 //
 // expand.js が 400 行の目安（IMP-011）を超えたため、操作バーの組み立てとキーの表だけを分けた。**倍率と位置の
-// 状態は expand.js が持ち、押されたときの処理は expand.js が渡す。** このモジュールは自前のモジュールのうち
+// 状態は expand.js（表は tableexpand.js）が持ち、押されたときの処理も渡してもらう。** このモジュールは自前のモジュールのうち
 // strings.js と util.js だけを import する（expand.js の import の制約を崩さない。IMP-253）。
 
 import { S } from "./strings.js";
@@ -26,7 +26,7 @@ const KEYS = {
 // 返す値は { bar, zoomValue, fit, actual, zoomOut, zoomIn, save, close }（ボタンは KEYS と同じ名前）。PNG 保存の
 // ボタン（save）は `+` と閉じるボタンの間（DSP-173）。
 export function buildBar(actions, isOpen) {
-  const make = (className, tip, id) => barButton(className, tip, id, actions[id], isOpen);
+  const make = (className, tip, id) => barButton(className, `${tip} (${KEYS[id].label})`, actions[id], isOpen);
   const parts = {
     bar: document.createElement("div"),
     zoomValue: document.createElement("span"),
@@ -42,6 +42,22 @@ export function buildBar(actions, isOpen) {
   parts.bar.className = "expand-bar";
   parts.zoomValue.className = "expand-zoom-value";
   parts.bar.append(parts.fit, parts.actual, parts.zoomOut, parts.zoomValue, parts.zoomIn, parts.save, parts.close);
+  return parts;
+}
+
+// buildTableBar は表の拡大画面の操作バーを組み立てる（IMP-259, DSP-176。4.186.0）。actions: { zoomOut, zoomIn, close }。返す値は
+// { bar, zoomValue, zoomOut, zoomIn, close }。
+export function buildTableBar(actions, isOpen) {
+  const parts = {
+    bar: document.createElement("div"),
+    zoomValue: document.createElement("span"),
+    zoomOut: iconButton(barButton("expand-zoom-out", S.tipExpandTextSmaller, actions.zoomOut, isOpen), "icon-zoom-out"),
+    zoomIn: iconButton(barButton("expand-zoom-in", S.tipExpandTextLarger, actions.zoomIn, isOpen), "icon-zoom-in"),
+    close: iconButton(barButton("expand-close", `${S.tipExpandClose} (${KEYS.close.label})`, actions.close, isOpen), "icon-close"),
+  };
+  parts.bar.className = "expand-bar";
+  parts.zoomValue.className = "expand-zoom-value";
+  parts.bar.append(parts.zoomOut, parts.zoomValue, parts.zoomIn, parts.close);
   return parts;
 }
 
@@ -73,11 +89,10 @@ function iconButton(button, symbol) {
   return button;
 }
 
-function barButton(className, tip, id, onClick, isOpen) {
+function barButton(className, label, onClick, isOpen) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = `tb-btn ${className}`;
-  const label = `${tip} (${KEYS[id].label})`;
   button.dataset.tip = label;
   button.setAttribute("aria-label", label);
   button.addEventListener("click", () => {

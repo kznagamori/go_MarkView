@@ -380,9 +380,10 @@ function measureStage() {
 }
 
 // trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。**保存の枚（#pngpanel）の中からのキーは
-// 扱わない**（枚が自分の中で巡らせる。IMP-254）。隠したボタン（画像のときの PNG 保存）は巡らない。
+// 扱わない**（枚が自分の中で巡らせる。IMP-254）。隠したボタン（画像のときの PNG 保存）は巡らない。表の拡大画面（IMP-259）は、同じ
+// #expand-view を使い、自分で巡らせる。
 function trapTab(event) {
-  if (!isTabKey(event) || $("pngpanel").contains(event.target)) return;
+  if (!view || !isTabKey(event) || $("pngpanel").contains(event.target)) return;
 
   const buttons = [...parts.bar.querySelectorAll("button:not([hidden])")];
   const index = buttons.indexOf(document.activeElement);

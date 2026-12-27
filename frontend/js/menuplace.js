@@ -10,6 +10,9 @@ const PLACES = [
   { selector: ".about-licenses", kind: "licenses" },
   // コメントペインの●（FR-063。4.169.0）。**下の #viewer button より先に見る**。項目と実行は comments.js（deps.comments）
   { selector: ".comment-dot", kind: "comment" },
+  // 表の拡大画面（UI-104。4.186.0）。Copy と Select all だけを出す
+  { selector: "#expand-view button", kind: null },
+  { selector: "#expand-view.is-table .expand-stage", kind: "expand" },
   { selector: "#searchbar, #viewer button, #treefilter, #treesort, #pngpanel, #diagramstyle, #commentbubble, #commentpane", kind: null },
   { selector: "#viewer", kind: "viewer" },
   // ファイルツリーの項目とツリールートの名前の行（FR-036。4.75.0）。項目と実行は treemenu.js（deps.treeMenu）

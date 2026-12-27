@@ -11,8 +11,9 @@
 // import しない**（それぞれから呼ばれるため、循環する。IMP-250）。拡大画面（IMP-253）へは main.js が
 // 渡す deps で知らせる。
 
+import { applyCodeView, dropPendingCodeViews, isCodeShown, toggleCodeView } from "./codeview.js";
 import { classifyImage, frameImage } from "./imageframe.js";
-import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, placeImageButtons, planImageButtons } from "./mediabuttons.js";
+import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, hideForCode, placeImageButtons, planImageButtons } from "./mediabuttons.js";
 import { measureImage, naturalSize, rememberDiagramImage, setActual } from "./mediasize.js";
 import { state } from "./state.js";
 import { setImageSize } from "./status.js";
@@ -136,15 +137,16 @@ export function onDiagramSettled(block) {
 
   if (!target) {
     // 描画に失敗した図・描画しなかった図は対象にしない（FR-120）。**編集のボタンは残す**（描けなかった図も編集
-    // できる。IMP-264。4.76.0）——原寸表示と拡大画面のボタンだけを外し、器が空になったら器も外す
+    // できる。IMP-264。4.76.0）——図のためのボタンだけを外し、器が空になったら器も外す
     const stale = block.querySelector(":scope > .media-actions");
     if (stale) {
-      for (const button of stale.querySelectorAll(".media-btn-png, .media-btn-actual, .media-btn-expand")) button.remove();
+      for (const button of stale.querySelectorAll(".media-btn:not(.media-btn-edit)")) button.remove();
       if (stale.children.length === 0) stale.remove();
     }
     entries.delete(key);
     pending.delete(key);
     actual.delete(key);
+    applyCodeView(key, block); // コードの表示をやめる（FR-124）
     deps.onTargetSettled(key, null);
     return;
   }
@@ -153,6 +155,7 @@ export function onDiagramSettled(block) {
   // WaveDrom の図の本来の大きさは img の width / height の属性から読む（naturalWidth を使わない。IMP-228）
   if (target instanceof HTMLImageElement) rememberDiagramImage(target);
   const buttons = diagramButtons(block, key, handlers);
+  applyCodeView(key, block); // ボタンの表示を決める前に（IMP-257）
   settle({ key, kind, frame, target, ...buttons });
 }
 
@@ -164,6 +167,7 @@ export function onAllDiagramsSettled() {
   for (const key of [...pending.keys()]) {
     if (!keep.test(key)) pending.delete(key);
   }
+  dropPendingCodeViews(keep);
   deps.onAllDiagramsSettled();
 }
 
@@ -217,7 +221,7 @@ function wrapImage(img) {
     return;
   }
   // 再描画の後に拡大画面へ残っている前の本文の画像（<picture> の選び直し）も包まない（新しい画像を待っている。IMP-253）
-  if (img.closest(".media-frame, #expand-view")) return;
+  if (img.closest(".media-frame, .expand-content")) return;
 
   // 器の組み立て（align と % の幅の写しを含む）は imageframe.js
   const { outer, frame } = frameImage(img);
@@ -299,6 +303,7 @@ const handlers = {
     const entry = liveEntry(key);
     if (entry) deps.onSavePng(key, entry.frame.closest(".code-block"), button);
   },
+  onCode: (key, button) => toggleCodeView(key, button.closest(".code-block"), button),
 };
 
 // toggleActual は対象を縮小表示と原寸表示の間で切り替える（FR-121）。
@@ -325,9 +330,11 @@ function toggleActual(key) {
 
 // showButtons はボタンの表示を決める（FR-120 の表。hidden で切り替える。IMP-202）。
 //
-// 原寸表示のボタンは「縮小表示中 **または** 原寸表示中」。拡大画面のボタンは、図なら常に、画像なら
-// 原寸表示のボタンと同じ条件。**画像ファイルの画像は、読み込めていれば常に**（FR-027。包むのは読み込めた画像だけ）。
+// 原寸表示のボタンは「縮小表示中 **または** 原寸表示中」。拡大画面のボタンは、図なら常に、画像なら原寸表示のボタンと同じ条件。
+// **画像ファイルの画像は、読み込めていれば常に**（FR-027）。**コードの表示の図では、縮小表示中かを判定しない**（幅が 0。FR-124）。
 function showButtons(entry) {
+  if (entry.kind !== "image" && hideForCode(entry, isCodeShown(entry.frame.closest(".code-block")))) return;
+
   const shown = actual.has(entry.key) || isReduced(entry.target);
   entry.actualButton.hidden = !shown;
   entry.expandButton.hidden = entry.kind === "image" ? !(shown || isImageFile()) : false;
@@ -338,6 +345,12 @@ function showButtons(entry) {
 function updateButtons(entry) {
   showButtons(entry);
   if (entry.kind === "image") placeImageButtons(entry, planImageButtons(entry));
+}
+
+// updateDiagramButtons は、図とコードを切り替えた後に、その図のボタンの表示を決め直す（codeview.js の deps.onSwitched）。
+export function updateDiagramButtons(key) {
+  const entry = liveEntry(key);
+  if (entry) showButtons(entry);
 }
 
 // scheduleUpdate は縮小表示中の判定のやり直しを次のフレームへまとめる（IMP-228, NFR-012）。**拡大画面へ

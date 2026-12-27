@@ -979,6 +979,24 @@
   cursor: default;
 }
 
+/* 画面に収まらない表のボタン（DSP-176, UI-053, FR-126。4.186.0）。**表の直前の、高さ 0 の器に置く**（前後の余白は変わらない）。
+   位置は tablebutton.js が決める——表の見えている右端のすぐ外側（本文の右の余白の中）に、上端をそろえて */
+.markdown-body .table-actions {
+  height: 0;
+  user-select: none;
+}
+
+/* ボタンのある器だけを、位置の基準にする（1,000 個の空の器まで描画の層にすると、L1 のスクロールが重くなる） */
+.markdown-body .table-actions:not(:empty) {
+  position: relative;
+}
+
+/* 余白が足りずに表へ重なるときも、見出しの並べ替えのボタン（--z-copy）の上に出す */
+.markdown-body .table-actions > .media-btn {
+  position: absolute;
+  z-index: calc(var(--z-copy) + 1);
+}
+
 /* 画像を包む器。**包む前と位置と大きさを変えない**（段落の中の流れを崩さない。DSP-124） */
 .markdown-body .media-image {
   display: inline-block;
