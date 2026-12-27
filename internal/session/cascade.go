@@ -22,13 +22,21 @@ func ParseCascade(value string) int {
 	return min(max(n, 0), MaxCascade)
 }
 
-// CascadeStep は、steps 段ずらしてもウィンドウが作業領域に収まるなら steps を、はみ出すなら 0 を返す（UI-011）。
-// step は 1 段の大きさ、marginX / marginY は中央に置いたときの作業領域の左上からの余白（単位はどれも同じ）。
+// CascadeShift は、steps 段目のウィンドウを、中央から右下へずらす量を返す（UI-011。4.196.0）。step は 1 段の大きさ、
+// marginX / marginY は中央に置いたときの作業領域の左上からの余白（単位はどれも同じ）。
+//
+// **縦と横を別々に数え、はみ出す向きだけ 1 段目に戻る。** 片方がはみ出したら中央へ戻すと、続けて開いた 3 つ目から後が、
+// すべて元のウィンドウに重なる（フル HD・表示スケール 100 % では縦に 2 段、125 % では縦に 1 段も入らない）。
+func CascadeShift(steps, step, marginX, marginY int) (x, y int) {
+	return shiftAlong(steps, step, marginX), shiftAlong(steps, step, marginY)
+}
+
+// shiftAlong は 1 つの向きにずらす量を返す。1 段も入らなければ 0。
 //
 // 中央に置いたときは、右と下にも同じだけの余白がある。ずらす量がそれを超えると、はみ出す。
-func CascadeStep(steps, step, marginX, marginY int) int {
-	if shift := steps * step; shift > marginX || shift > marginY {
+func shiftAlong(steps, step, margin int) int {
+	if steps <= 0 || step <= 0 || margin < step {
 		return 0
 	}
-	return steps
+	return ((steps-1)%(margin/step) + 1) * step
 }

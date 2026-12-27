@@ -19,8 +19,7 @@ const cascadeStep = 32
 // 作業領域を得る API は無いが、(0, 0) へ置いてから読むと作業領域の左上が分かり、中央に置いたときの位置との差が、左と上の
 // 余白になる。どれも物理ピクセルなので、1 段の大きさにも画面の拡大率を掛ける。
 //
-// はみ出すかは session.CascadeStep が決める（IMP-012）。0 が返ったら中央へ戻す。**使った段数を控え、このウィンドウから
-// 開くものは、その次の段から始める**（takeCascade）。
+// ずらす量は session.CascadeShift が決める（IMP-012）。このウィンドウから開くものは、その次の段から始める（takeCascade）。
 //
 // 位置の API が落ちても起動は続ける（FR-111）。
 func (a *App) cascadeWindow(ctx context.Context) {
@@ -40,13 +39,8 @@ func (a *App) cascadeWindow(ctx context.Context) {
 	marginX, marginY := centerX-left, centerY-top
 
 	step := int(math.Round(cascadeStep * screenScale(ctx)))
-	used := session.CascadeStep(steps, step, marginX, marginY)
-	runtime.WindowSetPosition(ctx, marginX+used*step, marginY+used*step)
-
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.cascade, a.nextCascade = used, used
+	x, y := session.CascadeShift(steps, step, marginX, marginY)
+	runtime.WindowSetPosition(ctx, marginX+x, marginY+y)
 }
 
 // screenScale は、ウィンドウを置いた画面の拡大率（物理ピクセル ÷ 論理ピクセル）を返す。求められなければ 1（IMP-193）。

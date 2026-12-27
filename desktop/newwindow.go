@@ -95,8 +95,8 @@ func (a *App) openNewWindow(path, treeRoot, anchor string) error {
 
 // takeCascade は、次に開くウィンドウをずらす段数を返す（UI-011, IMP-193）。
 //
-// **開くたびに 1 段ずつ増やす。** このウィンドウの段数（App.cascade）に足すだけでは、続けて開いた 2 つが重なる。上限
-// （session.MaxCascade）を超えたら 1 に戻す。位置を決めない OS（Linux）でも渡す（受け取った側が使わない）。
+// **開くたびに 1 段ずつ増やす。** このウィンドウの段数（App.cascade）に足すだけでは、続けて開いた 2 つが重なる。画面に収まら
+// ない向きを 1 段目に戻すのは、受け取った側（session.CascadeShift）である。上限（session.MaxCascade）を超えたら 1 に戻す。位置を決めない OS（Linux）でも渡す（受け取った側が使わない）。
 func (a *App) takeCascade() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()

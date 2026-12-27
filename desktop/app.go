@@ -185,7 +185,7 @@ type App struct {
 	// anchor は起動時の文書で移る見出し（--anchor。FR-012, FR-054, IMP-193）。空なら先頭。起動時の openRequest だけが使う。
 	anchor string
 
-	// cascade は、このウィンドウを中央からずらした段数（UI-011, IMP-193）。起動時は --cascade の値で、中央へ戻したら 0。
+	// cascade は、このウィンドウを中央からずらす段数（--cascade の値。UI-011, IMP-193）。
 	// nextCascade は、このウィンドウから最後に開いたウィンドウに渡した段数（takeCascade が 1 ずつ増やす）。
 	cascade, nextCascade int
 
