@@ -265,12 +265,12 @@ export function releaseHold() {
 
 // readingPlace は、いま読んでいる所 { top, anchor }（履歴に記録する値。IMP-311）。**図を描き終えるのを待っている間は、保っているものを
 // 返す**——描きかけの本文では、そこまで動かせていないことがある。見出しなどを上端に保っていれば、anchor はその名前（戻ったときは、
-// 描き終えた本文でそこへ移る。4.196.0）。ほかは空。
+// 描き終えた本文でそこへ移る。4.196.0）。ほかは空。**top は整数に丸める**——Go は int で受け、端数を断る。表示スケールが 125 % などの
+// ときは scrollTop が端数になる（BUG-136）。
 export function readingPlace() {
   const held = heldTarget();
-  const { scrollTop } = $("viewer");
-  if (!held) return { top: scrollTop, anchor: "" };
-  return held.element ? { top: scrollTop, anchor: fragmentOf(held.element) } : { top: topOf(held), anchor: "" };
+  const top = held && !held.element ? topOf(held) : $("viewer").scrollTop;
+  return { top: Math.round(top), anchor: held && held.element ? fragmentOf(held.element) : "" };
 }
 
 // isHoldingPlace は、見出しか当て直す値を保っている間か。その間は、本文の相対位置で位置を決めない（IMP-240。4.196.0）。

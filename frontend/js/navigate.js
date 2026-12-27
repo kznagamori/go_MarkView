@@ -240,5 +240,9 @@ export async function recordScroll() {
 
   flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   const { top, anchor } = readingPlace();
-  await api.setScrollTop(top, anchor);
+  try {
+    await api.setScrollTop(top, anchor);
+  } catch {
+    // **記録できなくても、文書を開く操作は続ける**（IMP-311。BUG-136）。失うのは戻ったときの位置だけである
+  }
 }
