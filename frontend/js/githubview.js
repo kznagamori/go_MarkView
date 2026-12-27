@@ -46,10 +46,10 @@ const HIDDEN_WHEN_ON = [
   ":is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png, .media-btn-code)",
 ].join(", ");
 
-// HIDDEN_WHEN_OFF は、切ると隠れる本文の中の部品のうち、CSS が隠すもの（別名を使った YAML の原文のコピーボタン。既定の
-// 表示では components.css が隠す。4.161.0。レビューの指摘 K32）。中にフォーカスがあれば、隠す前に本文ペインへ移す。
+// HIDDEN_WHEN_OFF は、切ると隠れる本文の中の部品のうち、CSS が隠すもの（別名を使った YAML の原文と、生 HTML の <pre><code>
+// （4.230.0）のコピーボタン。既定の表示では components.css が隠す。4.161.0）。中にフォーカスがあれば、隠す前に本文ペインへ移す。
 // hidden で隠す部品（TOML の本文の部分・別名の理由の行）は、applyFrontMatter が移す。
-const HIDDEN_WHEN_OFF = ".front-matter > .front-matter-source > .copy-btn";
+const HIDDEN_WHEN_OFF = ":is(.front-matter > .front-matter-source, .raw-code) > .copy-btn";
 
 let deps = NO_DEPS;
 
@@ -71,7 +71,7 @@ export function toggleGitHubView() {
 
   // 2. Markdown の文書なら検索を閉じる（PlantUML の原文などの文字が増減する。FR-080）。保存の途中でなければ図の保存の枚を
   //    閉じる（テーマの切り替えと同じ。IMP-254）。これから隠す・淡色にする部品からフォーカスを移す（切るときは、CSS が隠す
-  //    別名の原文のコピーボタン。4.161.0）
+  //    コピーボタン。4.161.0）
   const root = $("markdown");
   const markdown = isMarkdown();
   if (markdown) deps.closeSearch();

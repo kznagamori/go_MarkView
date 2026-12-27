@@ -19,6 +19,7 @@ const timers = new WeakMap();
 //
 // ボタンは常に置く。**`display: none` にして隠さない**（FR-060）。
 export function attachCopyButtons(root) {
+  wrapRawCode(root);
   for (const block of root.querySelectorAll(".code-block")) {
     block.appendChild(createButton(block));
   }
@@ -28,6 +29,27 @@ export function attachCopyButtons(root) {
   const box = ownFrontMatter(root);
   const source = box && box.hasAttribute("data-alias") ? box.querySelector(":scope > .front-matter-source") : null;
   if (source) source.appendChild(createButton(source));
+}
+
+// wrapRawCode は、生 HTML の <pre> のうち、すぐ中が <code> だけ（間は空白だけ）のものを、コードブロックと同じ器で包む（IMP-221。
+// 4.230.0）。GitHub は、この形だけをコピーボタンの付いた箱に入れ、中が文字だけの <pre> は箱に入れない（公開ファイルで確かめた）。
+//
+// **どちらの表示でも包み、ボタンを見せるのは GitHub view の間だけ**（既定の表示では components.css が出さない）。表示を切り替える
+// ときに要素を動かさないので、フォーカス・横に動かした位置・検索とコメントの控えが保たれる。目印（data-ref）は付かないので、編集の
+// ボタンも図も付かない（refs.js）。
+function wrapRawCode(root) {
+  for (const pre of root.querySelectorAll("pre")) {
+    if (pre.closest(".code-block, .front-matter-source") || !holdsOnlyCode(pre)) continue;
+    const box = document.createElement("div");
+    box.className = "code-block raw-code";
+    pre.replaceWith(box);
+    box.append(pre);
+  }
+}
+
+function holdsOnlyCode(pre) {
+  if (pre.children.length !== 1 || pre.firstElementChild.localName !== "code") return false;
+  return [...pre.childNodes].every((node) => node.nodeType !== Node.TEXT_NODE || node.data.trim() === "");
 }
 
 // **title も data-tip も付けない**（UI-053。利用者の判断。BUG-045）。title を付けると、OS の標準のツールチップが出る。
