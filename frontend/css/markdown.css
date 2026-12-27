@@ -588,9 +588,10 @@
   background-color: var(--color-canvas-subtle);
 }
 
-/* コードブロックと生 HTML の pre で終わるときは 0 にしない（GitHub と同じ 16px。Mermaid の図は除く。DSP-122。4.225.0）。
+/* 行の目印（span.line-mark）で終わるセルは、その前の要素に付けた印（is-tail）で選ぶ（decorate.js の markTails。BUG-161）。
+   見出し・コードブロック・生 HTML の pre で終わるときは 0 にしない（GitHub と同じ 16px。Mermaid の図は 0。DSP-122。4.225.0 / 4.226.0）。
    :where() で囲み、ほかの規則との勝ち負け（詳細度）を変えない */
-.markdown-body table td > :last-child:not(:where(pre, .code-block:not([data-mermaid]))) {
+.markdown-body table td > :is(:last-child, .is-tail):not(:where(h1, h2, h3, h4, h5, h6, pre, .code-block:not([data-mermaid]))) {
   margin-bottom: 0;
 }
 

@@ -158,6 +158,11 @@
   overflow: visible;
 }
 
+/* 表のセルの最後にあるときは、段落と同じく下の余白を取らない（DSP-122。BUG-161） */
+#app[data-view="github"] .markdown-body.is-markdown td > .math-block:is(:last-child, .is-tail) {
+  margin-bottom: 0;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown li > .math-block[data-display] {
   margin-top: var(--md-16);
 }

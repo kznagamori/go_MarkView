@@ -53,10 +53,14 @@ function symbolFor(alert) {
 // markTails は、本文・引用・Alerts の、それぞれの末尾の要素に印（is-tail）を付ける（下の余白を取らない。DSP-121）。**行の目印
 // （span.line-mark。IMP-129）は数えない**——後ろの生 HTML がサニタイズで丸ごと落ちると、目印だけが末尾に残る。
 //
+// 表のセルは、目印で終わるものだけに付ける（DSP-122。BUG-161）。空行をはさんで書いたセルでは、閉じのタグの前の目印が最後の子に
+// なる。ほかのセルは CSS の :last-child で足りるので、セルの多い表で全部を見て回らない。
+//
 // **CSS の :nth-last-child(1 of …) で選ばない**（BUG-123）。WebKitGTK は、その選択子があるだけで、倍率を変えるたびの計算が重くなる。
 // 末尾の画像が後から器に包まれるか置き換わると印は外れるが、器も置き換えた後の枠も下の余白を持たない。
 export function markTails(root) {
-  for (const box of [root, ...root.querySelectorAll("blockquote, .markdown-alert")]) {
+  const cells = Array.from(root.querySelectorAll("td > .line-mark:last-child"), (mark) => mark.parentElement);
+  for (const box of [root, ...root.querySelectorAll("blockquote, .markdown-alert"), ...cells]) {
     let last = box.lastElementChild;
     while (last && last.classList.contains("line-mark")) last = last.previousElementSibling;
     if (last) last.classList.add("is-tail");
