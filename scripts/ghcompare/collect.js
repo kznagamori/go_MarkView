@@ -59,7 +59,7 @@ async function drawn(el) {
     }
     await wait(() =>
       [...el.querySelectorAll(".code-block[data-mermaid]")].every((b) => b.querySelector(".mermaid-rendered svg, .mermaid-error")) &&
-      [...el.querySelectorAll(".math-inline, .math-block")].every((m) => m.querySelector(".katex")), 30000);
+      [...el.querySelectorAll(":is(.math-inline, .math-block):not([data-as-text])")].every((m) => m.querySelector(".katex")), 30000);
   }
   await wait(() => [...el.querySelectorAll("img")].every((img) => img.complete), 20000);
   await sleep(800);
@@ -94,11 +94,14 @@ const PROPS = [
 const WORD_PROPS = ["color", "font-weight", "font-style"];
 const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary figure figcaption " +
   "a strong em b i u small samp var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
-// 比べないもの（図と数式の中身・アイコン・行の目印）。**MarkView の脚注の区切りの hr も**——GitHub は同じ線を脚注の器の
-// 上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べず、**線そのものは footnoteRule が集める**
+// 比べないもの（図と数式の中身・アイコン・行の目印。**GitHub が数式にせず文字で出すもの（data-as-text。BUG-143）は比べる**）。
+// **MarkView の脚注の区切りの hr も**——GitHub は同じ線を脚注の器の上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べず、**線そのものは footnoteRule が集める**
 const SKIP = "svg, button, script, style, template, iframe, .mermaid-rendered, section.js-render-needs-enrichment, " +
-  ".code-block[data-mermaid], math-renderer, .katex, .math-inline, .math-block, .line-mark" + (gh ? "" : ", .footnotes > hr");
+  ".code-block[data-mermaid], math-renderer, .katex, .math-inline:not([data-as-text]), .math-block:not([data-display]), .line-mark" + (gh ? "" : ", .footnotes > hr");
 const INLINE_HTML = "del, s, strike, span";
+// リスト・折りたたみ・セルの中の、段落の全体が $$…$$ のもの（IMP-146）。GitHub は p の中に、文の中の数式か文字で出すので、p として並べる
+// （4.220.0。BUG-159）
+const NESTED_MATH = ".math-block[data-display]";
 
 const rootRect = root.getBoundingClientRect();
 const rootStyle = getComputedStyle(root);
@@ -127,7 +130,7 @@ function partOf(el) {
   }
   if (el.matches(".heading-anchor")) return "heading-anchor";
   if (el.matches(".copy-btn")) return "copy-button";
-  if (el.matches(".media-actions")) return "diagram-button";
+  if (el.matches(".media-actions, .table-actions")) return "diagram-button";
   if (el.matches(".img-broken")) return "broken-image";
   if (el.matches(".mermaid-error, .plantuml-error, .wavedrom-error")) return "diagram-error";
   return "";
@@ -188,10 +191,41 @@ function attrsOf(el) {
 // 違うので、同じ名前（element.go の emojiTag）で並べる。**黙って飛ばすと、行の中の大きさの違いが出ない**（4.186.0 まで）。
 const isEmoji = (el) => el.matches(gh ? "g-emoji" : ".emoji-lg");
 
+// anchorOf は、見出しのアンカー（MD-021）を、計算後の値と並べて比べる項目にする（4.199.0。BUG-138）。GitHub は見出しの隣の
+// a.anchor に、MarkView は見出しそのものに id を付ける。**画面では見えない違いだが、違うと `#…` のリンクで移れない。**
+function anchorOf(el) {
+  if (!el.matches("h1, h2, h3, h4, h5, h6")) return {};
+  const holder = gh ? el.parentElement.querySelector(":scope > a.anchor") : el;
+  return { anchor: (holder && holder.id) || "" };
+}
+
+// mathAround は、GitHub の斜体・太字・取り消し線の**始まりを含む** `$` から `$` までの文字を返す（element.go の Math）。前か後ろに
+// `$` が無ければ ""。判定はしない——それが式かどうかは、MarkView の側が文字で出している式と突き合わせて pair が決める。
+// 描いた数式・コード・中のブロックは、式の文字に続かないので、式には現れない 1 文字に置き換える。
+const EMPHASIS = "em, strong, del";
+const squashAll = (text) => text.replace(/\s+/g, " ").trim();
+function mathAround(el) {
+  let block = el.parentElement;
+  while (block !== root && !isBlock(block)) block = block.parentElement;
+  let text = "";
+  let at = 0;
+  const walk = (node) => {
+    if (node === el) at = text.length;
+    if (node.nodeType === Node.TEXT_NODE) text += node.data;
+    else if (node.nodeType !== Node.ELEMENT_NODE) return;
+    else if (node !== block && (node.matches("math-renderer, code") || isBlock(node))) text += "\u0000";
+    else node.childNodes.forEach(walk);
+  };
+  walk(block);
+  const start = text.slice(0, at).lastIndexOf("$");
+  const end = text.indexOf("$", at);
+  return start < 0 || end < 0 ? "" : squashAll(text.slice(start + 1, end));
+}
+
 const out = [];
 const emit = (el, ins, part, extra) =>
-  out.push(Object.assign({ tag: el.tagName.toLowerCase(), text: part ? "" : squash(ownText(el)), box: boxOf(el), style: part ? {} : styleOf(el, PROPS),
-    in: ins, attrs: attrsOf(el), part }, extra || {}));
+  out.push(Object.assign({ tag: el.tagName.toLowerCase(), text: part ? "" : squash(ownText(el)), box: boxOf(el), style: part ? {} : Object.assign(styleOf(el, PROPS), anchorOf(el)),
+    in: ins, attrs: attrsOf(el), part, math: gh && el.matches(EMPHASIS) ? mathAround(el) : "" }, extra || {}));
 
 // alignedImage は、MarkView の左右に寄せた画像の器（DSP-121）の外側の余白を、中の画像の内側の余白と大きさに数えた値を
 // 返す（BR-055。BUG-078）。GitHub は文字との間の余白を画像そのもの（img[align] の padding）に付け、MarkView は器に付ける。
@@ -238,6 +272,7 @@ function code(boxEl, pre, ins) {
   const inner = ins.concat(["code-block"]);
   const plantuml = gh ? boxEl.matches(".highlight-source-wsd") : boxEl.matches(".code-block[data-plantuml], .code-block[data-puml-error]");
   if (plantuml) inner.push("plantuml");
+  if (boxEl.matches(gh ? ".highlight-text-md" : '[data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]')) inner.push("markdown-code");
 
   // 箱: 地の色と角丸は塗っている要素から、外側の余白は外側の要素から、ほかは pre から
   const style = styleOf(pre, PROPS);
@@ -302,8 +337,10 @@ function visit(parent, ins, bare) {
       continue;
     }
     if (el.matches(SKIP)) continue;
-    // GitHub は $$…$$ の数式を段落で包む（MarkView は段落の外の div.math-block）。数式の中身は比べないので、数式だけの段落も比べない
-    if (gh && el.matches("p") && el.children.length === 1 && el.firstElementChild.matches("math-renderer.js-display-math") && el.textContent.trim() === el.firstElementChild.textContent.trim()) continue;
+    // GitHub は $$…$$ の数式を段落で包む（MarkView は段落の外の div.math-block。HTML で書いた <p>$$…$$</p> は、どちらも段落）。数式の
+    // 中身は比べないので、独立した行の数式だけの段落も比べない
+    const only = el.matches("p") && el.children.length === 1 ? el.firstElementChild : null;
+    if (only && only.matches(gh ? "math-renderer.js-display-math" : '.math-inline[data-display="block"]') && el.textContent.trim() === only.textContent.trim()) continue;
     if (transparent(el)) {
       visit(el, ins, bare);
       continue;
@@ -328,10 +365,20 @@ function visit(parent, ins, bare) {
     if (el.matches(INLINE_HTML) && !inner.includes("inline-html")) inner.push("inline-html");
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
-    if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert") || hasBareText(el)) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
+    if (el.matches(NESTED_MATH)) emit(el, inner, "", { tag: "p" });
+    else if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert") || hasBareText(el)) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
     visit(el, inner, false);
   }
 }
 
 visit(root, [], true);
+
+// MarkView が文字で出している式（element.go の mathTextTag）。`$$…$$` も、間の文字だけを出す
+if (!gh) {
+  for (const el of root.querySelectorAll("[data-as-text]")) {
+    for (const math of el.textContent.split("$").map(squashAll).filter(Boolean)) {
+      out.push({ tag: "#math-text", text: "", box: { x: 0, y: 0, width: 0, height: 0 }, style: {}, in: ["math"], attrs: {}, part: "", math });
+    }
+  }
+}
 return JSON.stringify({ contentWidth: round(contentWidth), elements: out });

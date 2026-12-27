@@ -80,6 +80,10 @@ func TestDiff(t *testing.T) {
 		{"高さの違いが 0.5px", []pairing{sized(20, 20.5)}, []string{}},
 		{"高さの違いが 1px", []pairing{sized(20, 21)}, []string{"size:height"}},
 
+		// ケース 9（4.199.0。BUG-138）: 見出しのアンカー。collect.js が、計算後の値と並べて渡す
+		{"見出しのアンカー", []pairing{sameAt("h3", map[string]string{"anchor": "user-content-第1章概要"}, map[string]string{"anchor": "user-content-第1章-概要"})}, []string{"style:anchor"}},
+		{"MarkView にだけアンカーが無い見出し", []pairing{sameAt("h1", map[string]string{"anchor": "user-content-a"}, map[string]string{"anchor": ""})}, []string{"style:anchor"}},
+
 		// ケース 7
 		{"片方にだけある要素と、文字の違う要素", []pairing{
 			{kind: onlyGitHub, github: &element{Tag: "p", Text: "a"}},

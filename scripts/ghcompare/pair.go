@@ -36,6 +36,10 @@ type pairing struct {
 	// brokenImageOnly は、両側とも、段落の中にあるのが読めない画像だけで、**段落の高さがその画像の高さで決まっている**ことを
 	// 表す（BUG-114）。段落と中の画像は別の要素として並ぶため、並びの全体を持つ pair が決める。
 	brokenImageOnly bool
+
+	// inMathText は、GitHub の側にだけある要素が、**MarkView の側が文字で出している式の中で始まる**ことを表す（BUG-143）。式を
+	// 文字で出していることは MarkView の側の並びにしか無いため、並びの全体を持つ pair が決める。
+	inMathText bool
 }
 
 // errNoElements は、比べる要素が無いことを表す番兵エラー（IMP-021）。
@@ -70,13 +74,26 @@ func pair(github, markview []element) ([]pairing, error) {
 
 	hasFrontMatter := slices.ContainsFunc(gh, func(e *element) bool { return e.in(inFrontMatter) })
 	ghBroken, mvBroken := brokenParagraphs(gh), brokenParagraphs(mv)
+	mathTexts := mathTextsOf(markview)
 	pairs := align(gh, mv)
 	for i := range pairs {
 		p := &pairs[i]
 		p.frontMatterOnly = p.kind == onlyMarkView && p.markview.in(inFrontMatter) && !hasFrontMatter
 		p.brokenImageOnly = ghBroken[p.github] && mvBroken[p.markview]
+		p.inMathText = p.kind == onlyGitHub && mathTexts[p.github.Math]
 	}
 	return pairs, nil
+}
+
+// mathTextsOf は、MarkView の側が文字で出している式の文字を返す（inMathText）。
+func mathTextsOf(markview []element) map[string]bool {
+	texts := map[string]bool{}
+	for i := range markview {
+		if e := &markview[i]; e.Tag == mathTextTag && e.Math != "" {
+			texts[e.Math] = true
+		}
+	}
+	return texts
 }
 
 // brokenParagraphs は、中にあるのが読めない画像だけで、上端から下端までがその画像である段落を返す（brokenImageOnly）。

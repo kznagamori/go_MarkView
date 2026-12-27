@@ -64,6 +64,21 @@ func withText(e element, text string) element {
 	return e
 }
 
+// mdWord は、Markdown のコードブロックの中の単語（4.222.0）。
+func mdWord(text string) element {
+	return element{Tag: "#word", Text: text, In: []string{"code-block", "markdown-code"}}
+}
+
+// weight は、同じ要素の太さの違い。
+func weight(e element, github, markview string) difference {
+	return styled(e, "font-weight", github, markview)
+}
+
+// ruleIn は、その入れ物の中の、太さを持つ水平線の単語。
+func ruleIn(weight string, in ...string) *element {
+	return &element{Tag: "#word", Text: "***", In: in, Style: map[string]string{"font-weight": weight}}
+}
+
 // withSrc は、生 HTML の src を持つ写しを返す。
 func withSrc(e element, src string) element {
 	e.Attrs = map[string]string{"src": src}
@@ -82,6 +97,7 @@ func TestClassify_Check(t *testing.T) {
 		d    difference
 	}{
 		{"ケース 1: 段落の行の高さ", styled(p, "line-height", "24px", "25.6px")},
+		{"ケース 1: 見出しのアンカー", styled(element{Tag: "h2"}, "anchor", "user-content-第1章概要", "user-content-第1章-概要")},
 		{"ケース 1: 段落の大きさ", between(sizeDiffers, p, p)},
 		{"ケース 2: 見出しの下線の色", styled(element{Tag: "h2", Text: "概要"}, "border-bottom-color", "rgba(209, 217, 224, 0.7)", "rgb(223, 228, 233)")},
 		{"ケース 2: 表の見出しのセルの地の色", styled(element{Tag: "th", Text: "項目", In: []string{"table"}}, "background-color", "rgba(0, 0, 0, 0)", "rgb(246, 248, 250)")},
@@ -95,6 +111,21 @@ func TestClassify_Check(t *testing.T) {
 		{"ケース 4: PlantUML のブロックの地の色", styled(umlBox, "background-color", "rgb(246, 248, 250)", "rgba(0, 0, 0, 0)")},
 		{"ケース 4: PlantUML の原文の単語の太さ", styled(umlWord, "font-weight", "400", "700")},
 		{"ケース 4: PlantUML のブロックそのものの文字の色", styled(umlBox, "color", "rgb(31, 35, 40)", "rgb(89, 99, 110)")},
+		// 4.222.0。受け入れたのは、Markdown のコードの水平線の太さだけ。条件を 1 つずつ外す
+		{"ケース 4: Markdown のコードの見出しの行の太さ（画面を GitHub に合わせた）", weight(mdWord("見出し"), "700", "400")},
+		{"ケース 4: Markdown のコードの見出しの行の #", weight(mdWord("##"), "700", "400")},
+		{"ケース 4: ほかの言語の --- の太さ", weight(withText(codeWord, "---"), "700", "400")},
+		{"ケース 4: Markdown のコードの、2 つだけの記号の太さ", weight(mdWord("**"), "700", "400")},
+		{"ケース 4: Markdown のコードの、違う記号の混ざった並びの太さ", weight(mdWord("*-*"), "700", "400")},
+		{"ケース 4: Markdown のコードの、水平線で始まる単語の太さ", weight(mdWord("---|"), "700", "400")},
+		{"ケース 4: Markdown のコードの水平線で、太字なのが MarkView の側", weight(mdWord("***"), "400", "700")},
+		{"ケース 4: Markdown のコードの、水平線で終わる単語の太さ", weight(mdWord("|---"), "700", "400")},
+		{"ケース 4: Markdown のコードの水平線の、700 でない太さ", weight(mdWord("***"), "600", "400")},
+		{"ケース 4: Markdown のコードの水平線で、MarkView の太さが 400 でない", weight(mdWord("***"), "700", "600")},
+		{"ケース 4: Markdown のコードの、太さも違う水平線の字の傾き", difference{pairing: pairing{kind: styleDiffers, github: ruleIn("700", "code-block", "markdown-code"), markview: ruleIn("400", "code-block", "markdown-code")}, prop: "font-style"}},
+		{"ケース 4: MarkView の側だけが Markdown のコード", difference{pairing: pairing{kind: styleDiffers, github: ruleIn("700", "code-block"), markview: ruleIn("400", "code-block", "markdown-code")}, prop: "font-weight"}},
+		{"ケース 4: GitHub の側だけが Markdown のコード", difference{pairing: pairing{kind: styleDiffers, github: ruleIn("700", "code-block", "markdown-code"), markview: ruleIn("400", "code-block")}, prop: "font-weight"}},
+		{"ケース 4: Markdown のコードブロックそのものの太さ", weight(element{Tag: "pre", Text: "---", In: []string{"code-block", "markdown-code"}}, "700", "400")},
 		{"コードの外の文字の色", styled(element{Tag: "code", Text: "fmt.Println"}, "color", "rgb(31, 35, 40)", "rgb(89, 99, 110)")},
 		{"コードの単語が違う", between(textDiffers, codeWord, withText(codeWord, "main"))},
 
@@ -108,6 +139,8 @@ func TestClassify_Check(t *testing.T) {
 		{"ケース 7: GitHub の側にだけある段落", gitHubOnly(p)},
 		{"ケース 7: MarkView の側にだけある段落", markViewOnly(p)},
 		{"ケース 7: GitHub の側にだけある読めない画像", gitHubOnly(deadImg)},
+		{"ケース 7: GitHub の側にだけある、$ を含まない斜体", gitHubOnly(element{Tag: "em", Text: "普通の斜体"})},
+		{"ケース 7: GitHub の側にだけある、$ を含む段落", gitHubOnly(element{Tag: "p", Text: "関数$f$は"})},
 		{"ケース 7: 同じ位置の、違う要素", between(tagDiffers, p, element{Tag: "div", Text: "本文"})},
 
 		// 4.187.0。受け入れる行を足さない（どちらも、MarkView が GitHub に合わせるもの。BUG-115・BUG-116）
@@ -167,6 +200,10 @@ var acceptedExamples = []struct {
 	row  string
 }{
 	{"ケース 3: コードの単語の色", styled(codeWord, "color", "rgb(207, 34, 46)", "rgb(31, 35, 40)"), "コードの色"},
+	{"ケース 3: Markdown のコードの水平線（*）の太さ", weight(mdWord("***"), "700", "400"), "コードの色"},
+	{"ケース 3: Markdown のコードの水平線（-）の太さ", weight(mdWord("---"), "700", "400"), "コードの色"},
+	{"ケース 3: Markdown のコードの水平線（_）の太さ", weight(mdWord("_____"), "700", "400"), "コードの色"},
+	{"ケース 3: Markdown のコードの単語の色", styled(mdWord("見出し"), "color", "rgb(5, 80, 174)", "rgb(31, 35, 40)"), "コードの色"},
 	{"ケース 5: PlantUML の原文の単語の色", styled(umlWord, "color", "rgb(207, 34, 46)", "rgb(31, 35, 40)"), "PlantUML の原文の色"},
 	{"ケース 7: MarkView の側にだけある、読めない画像の枠", markViewOnly(frame), "読めない画像"},
 	{"ケース 8: どちらでも読めない画像", between(tagDiffers, deadImg, frame), "読めない画像"},
@@ -175,6 +212,8 @@ var acceptedExamples = []struct {
 	{"ケース 8: Front Matter の 16 進の数", between(textDiffers, withText(fmTD, "31"), withText(fmTD, "0x1F")), "Front Matter の値の書き方"},
 	{"ケース 8: Front Matter の 8 進の数", between(textDiffers, withText(fmTD, "8"), withText(fmTD, "010")), "Front Matter の値の書き方"},
 	{"ケース 8: Front Matter の区切りのある数", between(textDiffers, withText(fmTD, "1000"), withText(fmTD, "1,000")), "Front Matter の値の書き方"},
+	{"ケース 8: 数式の中の _ が作る斜体", gitHubOnly(element{Tag: "em", Text: "{F}$ と $\\Sigma"}), "数式の中の _ や * が作る斜体"},
+	{"ケース 8: 数式の中の ~~ が作る取り消し線", gitHubOnly(element{Tag: "del", Text: "y$ と $z"}), "数式の中の _ や * が作る斜体"},
 	{"ケース 8: Front Matter の 60 進の数", between(textDiffers, withText(fmTD, "90"), withText(fmTD, "1:30")), "Front Matter の値の書き方"},
 }
 
@@ -196,7 +235,7 @@ func TestClassify_Accepted(t *testing.T) {
 // **表に行を足したら、ここと道具の一覧を同じ変更で直す。** 見出しのアンカーは MD-003 の行ではないため、
 // 一覧に入れない（pair のケース 2）。
 func TestRows(t *testing.T) {
-	want := []string{ // MD-003 の 2 つ目の表の「違い」の列（4.134.0。4.147.0 で 1 行足し、4.160.0 で 6 行を外して 4 行を足し、4.161.0・4.163.0・4.168.0・4.183.0 で足した）。強調の記号と末尾のかっこ書きを除く
+	want := []string{ // MD-003 の 2 つ目の表の「違い」の列（4.134.0。4.147.0 で 1 行足し、4.160.0 で 6 行を外して 4 行を足し、4.161.0・4.163.0・4.168.0・4.183.0・4.189.0・4.204.0・4.231.0 で足した）。強調の記号と末尾のかっこ書きを除く
 		"コードの色",
 		"日本語の書体",
 		"読めない画像",
@@ -207,12 +246,15 @@ func TestRows(t *testing.T) {
 		"一部の数式",
 		"Front Matter の値の書き方",
 		"<video>・<details name>",
+		"GitHub に上げた動画へのリンクだけの段落",
 		"段落と見出しの dir=\"auto\"",
 		"画像を押したとき",
 		"生 HTML のブロックの中の <script/x> の形",
 		"裸の URL が飲み込む範囲の中の Markdown の記号",
 		"xmpp: の付いたアドレス",
 		"リストの項目や引用のすぐ次の行に、タグだけを書いたもの",
+		"閉じていない <!-- のある文書の、脚注の一覧",
+		"数式の中の _ や * が作る斜体",
 	}
 
 	var got []string

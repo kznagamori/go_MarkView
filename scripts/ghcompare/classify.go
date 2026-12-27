@@ -3,6 +3,7 @@ package main
 import (
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // 本ファイルは、違い 1 つを「確かめるもの」か「受け入れた違い」に分ける（BR-055, MD-003, UT-831）。
@@ -55,10 +56,11 @@ type rule struct {
 // PlantUML の原文はコードブロックの中でもあり、表示しないパスの画像は読めない画像でもある）。
 var acceptedRules = []rule{
 	{"PlantUML の原文の色", func(d difference) bool { return isWordColor(d, inPlantUML) }},
-	{"コードの色", func(d difference) bool { return isWordColor(d, inCodeBlock) }},
+	{"コードの色", func(d difference) bool { return isWordColor(d, inCodeBlock) || isMarkdownRule(d) }},
 	{"読めない画像", isBrokenImage},
 	{"Mermaid の図の操作のボタンと、描けなかった図の表示", func(d difference) bool { return d.bothAre(partDiagramError) }},
 	{"Front Matter の値の書き方", isFrontMatter},
+	{"数式の中の _ や * が作る斜体", isMathEmphasis},
 }
 
 // omission は、比べない違い 1 つ。row は MD-003 の 2 つ目の表の行の名前。
@@ -84,6 +86,8 @@ var notCompared = []omission{
 	{row: "コードブロックのコピーボタンを押した後の Copied! の吹き出し", parts: []string{partCopyButton}},
 	// 計算後の値に差が出ないもの（4.160.0 に表へ記録した。GitHub だけが付ける dir="auto" と画像を包むリンクは、見た目に出ない）
 	{row: "<video>・<details name>"},
+	// 見本に入れていない書き方（公開ファイルで確かめた。4.231.0 に表へ記録した）。入れると、直さない違いが毎回出る
+	{row: "GitHub に上げた動画へのリンクだけの段落"},
 	{row: "段落と見出しの dir=\"auto\""},
 	{row: "画像を押したとき"},
 	// 見本に入れられない書き方（GitHub は後ろの本文を消す。4.161.0 に表へ記録した）
@@ -93,6 +97,7 @@ var notCompared = []omission{
 	{row: "xmpp: の付いたアドレス"},
 	// 見本に入れていない書き方（<img> のものを公開ファイルで確かめた。4.183.0）。入れると、直さない違いが毎回出る
 	{row: "リストの項目や引用のすぐ次の行に、タグだけを書いたもの"},
+	{row: "閉じていない <!-- のある文書の、脚注の一覧"}, // 見本に入れると、後ろの見本が消える（4.189.0 に表へ記録した）
 }
 
 // classify は、違いが受け入れたものなら MD-003 の 2 つ目の表の行の名前を返す。**空なら「確かめるもの」。**
@@ -114,10 +119,22 @@ func excluded(e *element) bool {
 
 // isWordColor は、その入れ物の中の**単語の文字の色**の違いかを返す。
 //
-// 太さ・書体・地の色と、**ブロックそのもの（pre）の文字の色は受け入れない**。ブロックの文字の色は、引用の中の
+// 太さ（Markdown の水平線だけは isMarkdownRule）・書体・地の色と、**ブロックそのもの（pre）の文字の色は受け入れない**。ブロックの文字の色は、引用の中の
 // コードブロックが引用の薄い色になっていた拾い漏らし（BUG-069 の 6）が現れる所である。
 func isWordColor(d difference, container string) bool {
 	return d.style("color") && d.github.Tag == wordTag && d.bothIn(container)
+}
+
+// ruleWord は、Markdown の水平線の行をなす単語（同じ記号が 3 つ以上）。
+var ruleWord = regexp.MustCompile(`^(?:\*{3,}|-{3,}|_{3,})$`)
+
+// isMarkdownRule は、Markdown のコードブロックの中の水平線を、GitHub だけが太字にしている違いかを返す（4.222.0）。chroma は
+// 水平線を見分けないため、画面では合わせられない。
+//
+// **見出しの行の太さは受け入れない**——画面を GitHub に合わせた（DSP-013）ので、違えば退行である。
+func isMarkdownRule(d difference) bool {
+	return d.style("font-weight") && d.github.Tag == wordTag && d.bothIn(inMarkdownCode) &&
+		d.github.Style["font-weight"] == "700" && d.markview.Style["font-weight"] == "400" && ruleWord.MatchString(d.github.Text)
 }
 
 // isBrokenImage は、読めない画像の見せ方の違いかを返す。
@@ -132,6 +149,16 @@ func isWordColor(d difference, container string) bool {
 func isBrokenImage(d difference) bool {
 	return d.bothAre(partBrokenImage) || d.kind == onlyMarkView && d.markview.is(partBrokenImage) ||
 		d.kind == sizeDiffers && d.prop == "height" && d.brokenImageOnly
+}
+
+// isMathEmphasis は、GitHub が数式の中の `_` や `*`（`~~`）を強調の記号として読み、数式をまたいで作った要素かを返す（BUG-143）。
+//
+// 文字（記号が消えること）は GitHub view でも同じにしている。受け入れるのは、`$` を含むもの（数式をまたいで組になったもの）と、
+// **MarkView の側が文字で出している式の中で始まるもの**（inMathText。1 つの式の中だけで組になると、文字の中に `$` は無い。
+// 4.232.0）だけである。どちらでもなければ、MarkView が普通の斜体を落としたのかもしれない。
+func isMathEmphasis(d difference) bool {
+	return d.kind == onlyGitHub && slices.Contains([]string{"em", "strong", "del"}, d.github.Tag) &&
+		(d.inMathText || strings.Contains(d.github.Text, "$"))
 }
 
 // Front Matter の値の書き方のうち、違いを受け入れるもの（MD-073 の「値の書き方」の表）。左が MarkView

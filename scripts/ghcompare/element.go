@@ -48,6 +48,14 @@ type element struct {
 	// Part は、文書の中身ではない部品と、読めない画像・描けなかった図の表示の種類（下の part… の値）。
 	// どちらでもなければ空。
 	Part string `json:"part"`
+
+	// Math は、数式の中の `_` や `*` が作る斜体（MD-003）を見分けるための文字。**`$` から `$` までの間**（`$` は含めず、空白の
+	// 並びを 1 つにならす。頭だけに切らない）。
+	//
+	//   - GitHub の側: em・strong・del の**始まりを含む** `$` から `$` まで。前か後ろに `$` が無ければ空
+	//   - MarkView の側: 文字で出している式（data-as-text。BUG-143）。mathTextTag の要素として、"in" に math を付けて出す
+	//     （対応付けでは除き、pair が Math だけを読む）
+	Math string `json:"math"`
 }
 
 type box struct {
@@ -70,17 +78,20 @@ const (
 
 	emojiTag = "#emoji"         // 大きく出す絵文字の包み
 	ruleTag  = "#footnote-rule" // 脚注の区切り線の上（下）の間隔
+
+	mathTextTag = "#math-text" // MarkView が文字で出している式（Math だけを持つ。対応付けでは除く）
 )
 
 // element.In の値。
 const (
-	inCodeBlock   = "code-block"   // コードブロック
-	inPlantUML    = "plantuml"     // PlantUML のブロックの原文。code-block を一緒に付けてもよい
-	inTable       = "table"        // 表
-	inDiagram     = "diagram"      // 図の中身（Mermaid）
-	inMath        = "math"         // 数式の中身
-	inFrontMatter = "front-matter" // Front Matter の表（GitHub の側も表だけ。読めないときのエラーと原文には付けない）
-	inInlineHTML  = "inline-html"  // 生 HTML の行内のタグ（del・s・strike・span）の中
+	inCodeBlock    = "code-block"    // コードブロック
+	inMarkdownCode = "markdown-code" // 言語が markdown のコードブロック。code-block と一緒に付く（4.222.0）
+	inPlantUML     = "plantuml"      // PlantUML のブロックの原文。code-block を一緒に付けてもよい
+	inTable        = "table"         // 表
+	inDiagram      = "diagram"       // 図の中身（Mermaid）
+	inMath         = "math"          // 数式の中身
+	inFrontMatter  = "front-matter"  // Front Matter の表（GitHub の側も表だけ。読めないときのエラーと原文には付けない）
+	inInlineHTML   = "inline-html"   // 生 HTML の行内のタグ（del・s・strike・span）の中
 )
 
 // element.Part の値。
