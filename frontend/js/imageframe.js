@@ -45,14 +45,15 @@ function writeAlign(outer, img) {
 // writePercent は `width` が `%` の画像の割合を器へ写す（IMP-228, DSP-124。BUG-100）。
 //
 // 器は中身に合わせて縮む inline-block なので、img に割合を付けたままでは「自分の大きさの割合」になる。**値の頭の数だけを
-// 読む**——`width=50%/>` と書くと値は `50%/` になり、そのまま CSS に入れると無効になる。`200px` の形は、ブラウザが数字として
-// 読むので何もしない。左右の余白（hspace）も器へ写す（中の画像は器の幅いっぱいなので、残すと器からはみ出す）。
+// 読む**——`width=50%/>` と書くと値は `50%/` になり、そのまま CSS に入れると無効になる。割合になるのは、**数のすぐ後ろに `%` が
+// ある値だけ**である（ブラウザの読み方と同じ。BUG-148）: `50.%` は 50 %、`50 %` は 50px。`200px`・`200px;` の形は、ブラウザが
+// 数字として読むので何もしない。左右の余白（hspace）も器へ写す（中の画像は器の幅いっぱいなので、残すと器からはみ出す）。
 function writePercent(outer, img) {
-  const percent = /^\s*(\d+(?:\.\d+)?)%/.exec(img.getAttribute("width") || "");
-  if (!percent) return;
+  const width = img.getAttribute("width") || "";
+  if (!/^\s*\d+(?:\.\d*)?%/.test(width)) return;
 
   outer.classList.add("is-percent");
-  outer.style.setProperty("--media-percent", `${percent[1]}%`);
+  outer.style.setProperty("--media-percent", `${parseFloat(width)}%`);
   if (img.hasAttribute("hspace")) outer.style.setProperty("--media-hspace", getComputedStyle(img).marginLeft);
 }
 

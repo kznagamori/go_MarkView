@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2"
@@ -27,15 +28,23 @@ var (
 
 // 生 HTML の画像の大きさと、<picture> の出し分けの値（MD-072 の表, IMP-116。4.171.0。BUG-100）。
 //
-// 大きさの単位は CSS ではなく HTML の属性の読み方で効く（`px` は読み飛ばされ、`%` は包んでいる要素の幅に対する割合になる）。
-// 末尾の `/` は、引用符の無い `width=50%/>` で値に入るもの（ブラウザは読み飛ばす）。
+// 画像の大きさは、整数の部分が 5 桁までである（値の形は sizePattern）。
 var (
-	imgSizePattern     = regexp.MustCompile(`^[0-9]{1,5}(?:\.[0-9]{1,3})?(?:px|%)?/?$`)
+	imgSizePattern     = sizePattern(5)
 	sourceMediaPattern = regexp.MustCompile(`^[A-Za-z0-9 ():,.\-/<>=]{1,200}$`)
 	sourceTypePattern  = regexp.MustCompile(`(?i)^image/[a-z0-9.+\-]{1,40}$`)
 	srcsetWidth        = regexp.MustCompile(`^[0-9]{1,5}w$`)                  // srcset の候補の添え書き（幅）
 	srcsetDensity      = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3})?x$`) // 〃（画素の密度）
 )
+
+// sizePattern は、生 HTML の画像の `width` / `height` に通す値の正規表現を返す（MD-072, IMP-116。BUG-148）。
+//
+// **頭が数なら、その後ろに何が付いていても通す。** GitHub は値をそのまま残し、ブラウザは HTML の属性の読み方で頭の数だけを
+// 読む——数のすぐ後ろの `%` は割合になり、それ以外（`px`・`px;`・`em`・引用符の無い `width=50%/>` で入る `/`）は読み飛ばされる。
+// 数のすぐ後ろの `*` は、エンジンによって読み方が違うので通さない。縛るのは整数の部分の桁数（digits）だけである。
+func sizePattern(digits int) *regexp.Regexp {
+	return regexp.MustCompile(`(?s)^[\t\n\f\r ]*[0-9]{1,` + strconv.Itoa(digits) + `}(?:\.[0-9]*)?(?:[^0-9.*].*)?$`)
+}
 
 // 表の外の属性の値（MD-072 の表, IMP-116。4.160.0。BUG-085・BUG-086）。語の値は ol の type を除き大文字と小文字を区別しない。
 var (
