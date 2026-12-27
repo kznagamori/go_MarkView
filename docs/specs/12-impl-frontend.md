@@ -58,10 +58,12 @@ frontend/
 │   ├── commentfloat.js     文字を選ぶと浮かぶ Comment のボタン（IMP-280。4.179.0）
 │   ├── commentbubble.js    コメントの吹き出しと入力欄の組み立て・置き場所（状態を持たない。IMP-280。4.169.0）
 │   ├── commentpos.js       控えた文字と行の対応（探す・選択から作る。IMP-281。4.169.0）
+│   ├── commentindex.js     本文の文字の索引（どの行のどの文字が、どのノードにあるか。IMP-281。4.195.0 で commentpos.js から分けた）
 │   ├── commentstate.js     コメントの色と完了・未完了の移動と数（IMP-282。4.186.0）
 │   ├── commentmark.js      コメントのハイライト（CSS Custom Highlight API。IMP-281。4.169.0）
 │   ├── copy.js             コードブロックのコピー
 │   ├── search.js           文書内検索
+│   ├── searchmark.js       検索のハイライトを本文に付ける・解く（IMP-241。4.196.0 で search.js から分けた）
 │   ├── zoom.js             表示倍率
 │   ├── theme.js            テーマ適用
 │   ├── panes.js            ペインの見出し・開閉・リサイズ
@@ -73,7 +75,7 @@ frontend/
 │   ├── pumlengine.js       PlantUML の処理系の読み込みと 1 枚の描画・捨てる図（lazy.js が再 export する。IMP-233。4.175.0 で puml.js から分けた）
 │   ├── wave.js             WaveDrom の読み込み・読み取り・描画（lazy.js が再 export する。IMP-234。4.131.0）
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
-│   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・資産の読み込み（lazy.js と puml.js と wave.js が共有する。IMP-230, DSP-370）
+│   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・原文と図の入れ替え・資産の読み込み（lazy.js と puml.js と wave.js と codeview.js が共有する。IMP-230, IMP-257, DSP-370）
 │   ├── diagramfix.js       描いた Mermaid の図の影を filter 要素に替える・GitHub の見た目の影とリンクの色の直し（IMP-231。4.186.0）
 │   ├── ghlabels.js         GitHub view の Mermaid の図のラベルを、GitHub の図のページの許可リストで絞る（IMP-231。4.160.0）
 │   ├── diagramcolors.js    図の色の表（Light / Dark の 5 色と白黒。値だけ。DSP-275。4.169.0）
@@ -105,7 +107,7 @@ frontend/
 │   ├── pngpanel.js         図の保存の枚と保存の流れ（IMP-254。4.116.0）
 │   ├── pngimage.js         図を PNG にする（IMP-255。4.116.0）
 │   ├── pngparts.js         図の保存の枚の中身の組み立てとラジオボタンの読み方（状態を持たない。IMP-254。4.126.0）
-│   ├── pngwire.js          図と画像のボタン・拡大画面・保存の枚の配線（IMP-228, IMP-253, IMP-254。4.126.0）
+│   ├── pngwire.js          図と画像と表のボタン・2 つの拡大画面・保存の枚の配線と、開いている拡大画面への振り分け（IMP-228, IMP-253, IMP-254, IMP-259。4.126.0）
 │   ├── sheets.js           枚と右クリックメニューの排他の登録簿（IMP-254, IMP-271, IMP-272。4.116.0）
 │   ├── editmode.js         編集モード・チェックボックス・取り消し・修飾の群（#tb-format）の出し入れ（IMP-260, IMP-261, IMP-263, IMP-202。4.105.0 で toolbar.js の行から移した）
 │   ├── blockedit.js        編集欄の共通の部品（開いている間の拒む・保留・確定の待ち・開き直し。IMP-264。4.75.0）
@@ -126,7 +128,7 @@ frontend/
 - **v1.2.0 で、セルの編集欄（IMP-262）を `celledit.js` へ分け、セルとコードブロックの編集欄に共通する部品を `blockedit.js` に置いた**（4.75.0。v1.1.0 の `editmode.js` は 358 行で、コードブロックの編集欄を足すと 400 行の目安（IMP-011）を超える）。分けても、鍵を読むのは `refs.js` だけとする（IMP-260）。
 - **`blockedit.js` は `celledit.js` / `codeedit.js` / `editmode.js` / `viewer.js` / `navigate.js` / `main.js` を import しない**（いずれもこのモジュールを呼ぶ。IMP-264）。
 - **`visible.js` は自前の他のモジュールを import しない**（描画スモーク（BR-054）が直接読み、Go 側の数え方と突き合わせる。IMP-266）。
-- **`mediabuttons.js` は、自前のモジュールのうち `refs.js`・`strings.js`・`util.js` だけを、`expandbar.js` は `strings.js` と `util.js` だけを import する**（4.91.0。4.105.0 で実物に合わせた。それまでは両方とも `strings.js` と `util.js` だけとしていた——`mediabuttons.js` は図のブロックの種類と番号を鍵で照合するため `refs.js` の `isOwnRef` を使う。`refs.js` は `state.js` しか import しないため循環しない。IMP-260）。`media.js` と `expand.js` はどちらも 400 行で、画像ファイルの表示（FR-027）を足すと 400 行の目安を超えるため、状態を持たない組み立ての部分を分けた。**状態は元のモジュールが持ち、押されたときの処理を渡す**（IMP-228, IMP-253）。元のモジュールの import の制約（IMP-228 / IMP-253）を崩さない。
+- **`mediabuttons.js` は、自前のモジュールのうち `refs.js`・`strings.js`・`util.js` だけを、`expandbar.js` は `strings.js` と `util.js` だけを import する**（`viewer.js` は、図に番号を振る `numberDiagrams` のために `mediabuttons.js` を import する。4.196.0）（4.91.0。4.105.0 で実物に合わせた。それまでは両方とも `strings.js` と `util.js` だけとしていた——`mediabuttons.js` は図のブロックの種類と番号を鍵で照合するため `refs.js` の `isOwnRef` を使う。`refs.js` は `state.js` しか import しないため循環しない。IMP-260）。`media.js` と `expand.js` はどちらも 400 行で、画像ファイルの表示（FR-027）を足すと 400 行の目安を超えるため、状態を持たない組み立ての部分を分けた。**状態は元のモジュールが持ち、押されたときの処理を渡す**（IMP-228, IMP-253）。元のモジュールの import の制約（IMP-228 / IMP-253）を崩さない。
 - **`menuparts.js` は、自前のモジュールのうち `refs.js`・`strings.js`・`util.js` だけを import し、状態を持たない**（4.93.0）。`contextmenu.js` は v1.2.0 の修飾の項目・サブメニュー・文字色の一覧（IMP-249, IMP-265）を足すと 469 行になったため、場所ごとの項目（`buildItems`）・印（`checkable`）・Text color の項目・色の一覧（`colorItems`）・置き場所（`placeAt` / `placeBeside` / `placeBelow`）・リンク先と選択範囲とキーボードから開いたときの位置の求め方（`linkTargetOf` / `selectionIn` / `keyboardPoint`）を分けた。**開閉・フォーカス・場所の判定は `contextmenu.js` に残す。**
 - **`editorflow.js` は `main.js` を import しない**（4.93.0）。`main.js` はツリーのメニューの配線（IMP-270）を足すと 400 行の目安を超えるため、エディタで開く流れ（`showEditorDialog` / `openEditorsForTree` / `browseEditor` / `openInEditor` / `closeEditorDialog`）を分けた。**`overlay.js` / `editors.js` は描くだけ**（IMP-201, IMP-252）という分担は変えない。
 - **`navigate.js` は `main.js` を import しない**（`main.js` が配線のために `navigate.js` を import する）。`main.js` が 400 行の目安を超えたため、文書を開く経路（ダイアログ・ツリー・リンク・履歴・再読み込み・確認画面の `Open anyway`）と、その結果（`OpenResultDTO` / `LinkResultDTO` / イベントの `DocumentDTO` / `ErrorDTO`）の反映を分けた。
@@ -139,7 +141,8 @@ frontend/
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
 - **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
-  - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` と、`viewer.js`・`docswitch.js`・`navigate.js`（決めた位置を保つ。4.192.0）が使う。
+  - **`readpos.js` は、自前のモジュールのうち `refs.js`（`ownFrontMatter`・`lineOf`）と `util.js` だけを import する**。`linenumbers.js`・`frontmatter.js`・`zoom.js`・`githubview.js` と、`viewer.js`・`docswitch.js`・`navigate.js`（決めた位置を保つ。4.192.0）、`outline.js`・`search.js`・`panes.js`・`theme.js`・`commentnav.js`・`tablesort.js`・`tableexpand.js`（4.196.0）が使う。
+  - **`searchmark.js` は、自前のモジュールのうち `util.js` だけを import し、使うのは `search.js` だけとする**（4.196.0）。
   - **`zoom.js` は、自前のモジュールのうち `state.js`・`status.js`・`linenumbers.js`・`readpos.js`・`util.js` だけを import する**（4.192.0。IMP-242）。拡大画面を開いているかは `deps.isExpandOpen` で受ける——`expand.js` を直接 import すると、`flushZoom` を使う `search.js`・`outline.js`・`commentnav.js`・`viewer.js`・`navigate.js` との間で循環する。
   - **`mediasize.js` は自前の他のモジュールを import しない**。`media.js` が `naturalSize` を再 export し、`expand.js` と `pngimage.js` は今どおり `media.js` から使う。
 - **4.143.0 で、同じ理由で分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
@@ -157,18 +160,18 @@ frontend/
   - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
   - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
   - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
-  - **`commentpos.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する**（描画スモークが直接読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js`・`util.js`・`commentstate.js`（4.191.0。色の名前と並び）だけを import し、状態を持たない。**
+  - **`commentindex.js` は、自前のモジュールのうち `refs.js` だけを、`commentpos.js` は `commentindex.js` だけを import する**（描画スモークが直接読む。4.195.0 で、図のコードの行を索引に入れて 400 行に近づいた `commentpos.js` を分けた。`buildIndex` は `commentpos.js` が再 export し、ほかのモジュールは今までどおり `commentpos.js` を読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js`・`util.js`・`commentstate.js`（4.191.0。色の名前と並び）だけを import し、状態を持たない。**
   - **コメントの画面の入口は `comments.js` だけとする**（4.179.0。1 つのモジュールでは 600 行を超えたため、7 つに分けた）。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`closetop.js`（IMP-244 の `Esc`）・`main.js` は、`comments.js` だけを import する（**`comments.js` と下のモジュールは、この 5 つを import しない**。4.178.0 までは `search.js` も挙げていたが、`search.js` からは頼まない。IMP-280 の「求め直す契機」）。`comments.js` は、外で使う関数を下のモジュールから再 export する。Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。
     - **`commentwait.js` は `state.js` だけを、`commentfloat.js` は `strings.js` と `util.js` だけを、`commentdots.js` はそれに `commentstate.js` を加えた 3 つだけを import する**（`commentdots.js` は 4.191.0 で改めた）。
     - **`commentplace.js` は、`state.js`・`util.js`・`linerows.js`・`commentpos.js`・`commentdots.js`（●の大きさ）だけを import する。**
     - **`commentview.js` は `commentedit.js` を import しない**（`commentedit.js` が `commentview.js` を import する）。吹き出しのボタンの処理は、`comments.js` が `deps` に入れる。
     - **`commentmenu.js` を import してよいのは `comments.js` だけ、`commentnav.js` は `comments.js` と `commentmenu.js` だけとする**（4.191.0。`commentview.js` と `commentedit.js` からは呼ばない——循環する）。
-    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）、`commentnav.js` だけは `zoom.js`（`flushZoom`。IMP-242。4.192.0）とする。
+    - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）、`commentnav.js` だけは `zoom.js`（`flushZoom`。IMP-242。4.192.0）と `codeview.js`（`showCode`。IMP-257。4.195.0）とする。
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
-  - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`commentview.js` は `codeview.js` を import してよい。
+  - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`viewer.js`・`docswitch.js`・`commentnav.js` は `codeview.js` を import してよい（4.195.0 で実装に合わせた）。**ブロックがコードの表示かを見る `isCodeShown` と、原文と図の入れ替え（`takeDown` / `putUp`）は `drawing.js` に置き**、図を描く側（`lazy.js`・`puml.js`・`wave.js`）は `codeview.js` を import しない（循環する）。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
   - **`hscroll.js` は `util.js` だけを import する**（IMP-258）。
-  - **`tablebutton.js` は `strings.js` と `util.js` だけを、`tableexpand.js` は `state.js`・`strings.js`・`util.js`・`tablesort.js`・`sheets.js`・`menukeys.js` だけを import する**（IMP-259）。`expand.js` と互いに import しない——`#expand-view` の開いている側へキーと知らせを振り分けるのは、`pngwire.js`（拡大画面を開く入口）とする。
+  - **`tablebutton.js` は `strings.js` と `util.js` だけを、`tableexpand.js` は `state.js`・`strings.js`・`util.js`・`expandbar.js`（操作バーとキーの表）・`hscroll.js`（`pinHScroll`）だけを import する**（IMP-259。4.195.0 で実装に合わせた）。`expand.js` と互いに import しない——`#expand-view` の開いている側へキーと知らせを振り分けるのは、`pngwire.js`（拡大画面を開く入口）とする。**`expand.js` と `tableexpand.js` を import してよいのは `pngwire.js` だけとし、`shortcuts.js`・`closetop.js`・`docswitch.js`・`contextmenu.js`・`editorflow.js`・`viewer.js`・`main.js` は、`pngwire.js` の `isExpandOpen`・`closeExpand`・`handleExpandKey`・`leaveExpand`・`attachTables`・`lendTable`・`onTablesReady`・`isTableExpandOpen` を使う**（4.195.0。`pngwire.js` は、この 7 つのどれも import しない）。
   - **`commentstate.js` は `strings.js` だけを import する**（IMP-282。画面に触れない判断だけを置き、描画スモークが直接読む。4.191.0 で、実装した形に狭めた）。
   - **`errortext.js` は `strings.js` だけを import する**（4.191.0）。`strings.js` が 400 行になったため、種別ごとの分岐（`errorText`・`errorLevel`・`warningText`）を分けた。文言そのものは `strings.js` に残す（IMP-290）。
   - **`menuplace.js` は自前の他のモジュールを import しない**（4.191.0。IMP-249）。
@@ -578,11 +581,11 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **3.** コピーボタンを付与する（IMP-221）。
 - **4.** GitHub Alerts のアイコンを付与する（IMP-225）。
 - **5.** 見出しにアンカーを付与する（IMP-227）。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。
-- **5a.** 画像に番号（`data-media-index`）を振る（IMP-228 の `numberImages`）。**6 より前に行う**——6 で読み込みに失敗した画像が置き換わると、順番が数えられなくなる（FR-120）。
+- **5a.** 画像に番号（`data-media-index`）を振る（IMP-228 の `numberImages`）。**6 より前に行う**——6 で読み込みに失敗した画像が置き換わると、順番が数えられなくなる（FR-120）。 **図のブロックにも番号を控える**（IMP-228 の `numberDiagrams`。4.196.0）。
 - **6.** 画像の読み込み失敗を捉える配線を行う（IMP-226）。
 - **6a.** 0a で控えた `<details>` を、同じ順番のものについて、控えた開閉に戻す（FR-014。**閉じたものも戻す**。控えの無いものは文書のとおりのままにする。4.157.0）。**9 より前に行う**——開閉で高さが変わり、先にスクロール位置を合わせると位置がずれる。
 - **6b.** 画像に原寸表示・拡大画面のボタンを配線し、控えた原寸表示を当て直す（IMP-228）。**あわせて、控えたコードの表示を、当て直しを待つ集合に入れる**（IMP-257 の `restoreCodeViews`。4.186.0）。**`restoreMedia` を `attachImageButtons` より前に呼ぶ**——読み込みの済んだ画像は `attachImageButtons` の中で包まれ、その時点で当て直すためである。
-- **6c.** GFM の表に並べ替えのボタンを付け、控えた並べ替えを当て直す（IMP-229。`doc.trigger` を渡す）。**その後に、表の拡大画面のボタンを付け、開いていれば同じ番号の表と差し替える（IMP-259。4.186.0）。**
+- **6c.** GFM の表に並べ替えのボタンを付け、控えた並べ替えを当て直す（IMP-229。`doc.trigger` を渡す）。**その後に、表の拡大画面のボタンを付ける（IMP-259。4.186.0。開いていた拡大画面へ表を移すのは 10c。4.196.0）。**
 - **6d.** 編集モードの状態を画面へ写す（IMP-260 の `applyEditMode(doc)`）。コードブロックと図の編集のボタン（IMP-264）と修飾の操作（IMP-265）もここで付け直す。**修飾で残すと決めた選択（IMP-265）は、ここで当て直す。**
 - **7.** スクロール連動の監視対象を作り直す（IMP-222）。
 - **8.** 図と数式の遅延ロードと描画を起動する（IMP-230。図は `lazy.js` の `drawDiagrams`、数式は `drawMath`）。**Mermaid は `doc.needsMermaid`、KaTeX は `doc.needsKaTeX` のときだけ描く。PlantUML と WaveDrom（4.131.0。IMP-234）は `doc.needs…` を条件にせず常に描かせ、描くもの（鍵の合うブロック。`GitHub view` の間の Markdown の文書では無いものとみなす。IMP-230）が無ければ資産を読まずに戻る**（取り込み指令で拒んだブロックは `needsPlantUML` を立てないが、理由は出す。IMP-233。4.105.0 で IMP-233 に合わせた。それまでは 3 つとも `needs*` に応じて起動すると書いていた）。**図の描画が 1 つ終わるたびに（成功・失敗のどちらでも）、`media.js` の `onDiagramSettled` を呼ぶ**（IMP-228）。図のボタンの配線、原寸表示の当て直し、拡大画面の差し替え（IMP-253）はそこで行う。**描画の世代を 1 つ進める**——前の描画の図の知らせは、ここから先は届かない（IMP-230）。
@@ -590,6 +593,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **10.** アウトライン（IMP-224）とステータス（DSP-150）を更新する。**`doc.warnings` があれば、最初のものの文言を警告の色で出す**（不正なバイト列の置き換え。FR-021, DSP-151, IMP-302。v1.0.0 からの実物を 4.132.0 で書いた）。**画像ファイルでは、文字コードと行数の代わりに大きさ（`doc.fileSize`）を出し、寸法は画像の読み込みを待って足す**（IMP-228。UI-060）。
 - **10a.** **差し替えた本文の行の目印を集めて見張る**（IMP-267 の `attachLineNumbers(#markdown)`。FR-028。4.116.0。列の表示と幅は 0c で当てた。4.125.0）。番号を置くのは次のフレーム以降であり（`requestAnimationFrame`）、本文の表示を待たせない（NFR-012）。図の描き終わり・画像の読み込みで本文の大きさが変わるたびに置き直る（IMP-267 の `ResizeObserver`）。
 - **10b.** **コメントの位置を求め、●とハイライトを置く**（IMP-280 の `attachComments(#markdown)`。FR-160。4.169.0）。10a と同じく、置くのは次のフレーム以降とする。
+- **10c.** **表の拡大画面を開いていれば、同じ番号の新しい表を移す**（IMP-259 の `onTablesReady(#markdown)`。FR-126, DSP-352。4.196.0）。**6d・8・10a・10b より後に行う**——編集の印・数式・図・行の目印・コメントは、対象を `#markdown` の中からここまでに集める。先に移すと、表の中のものだけが抜け落ちる（4.195.0 までは 6c で移しており、拡大画面の中の数式が原文のまま残った）。
 - **11.** **本文ペインへフォーカスを移す**（UI-051。`focusViewer()`）。**ただし 0a でチェックボックスの順番を控えていて、同じ順番のチェックボックスがあれば、そこへ移す**（FR-014, UI-051 の例外）。
 - **`GitHub view`（FR-072）の間も、手順の番号と順序は変えない**（4.131.0）。違うのは中身だけである: 1b は表の状態を当て（IMP-268）、6c は並べ替えのボタンを付けて状態を控えるが行を並べ直さず（IMP-229）、8 は PlantUML と WaveDrom のブロックを描かず原文のまま残す（IMP-269。資産も読まない）。
 
@@ -643,18 +647,18 @@ export function focusViewer()   // #viewer へ focus({ preventScroll: true })。
 
 - 手順 9 で決めた位置は、その後に上の図が描かれて高さが変わるとずれる。W1 の Chromium は自分で補正する（`overflow-anchor`）が、L1 の WebKitGTK はしない。**描画エンジンに委ねず**（NFR-061）、`readpos.js` で保つ（関数は IMP-267 の「4.186.0 で変えたもの」）。
 - **手順 8 で、`drawDiagrams` と `drawMath` が返す約束を 1 つにまとめて `holdUntil` に渡し**（`Promise.allSettled`。その文書の図と数式をすべて描き終えたら済む。手順 8 の「待たずに進む」は変えない）、**手順 9 の `applyScroll` が、決めた位置をその約束が済むまで保つ**（4.192.0 で実物に合わせた）。何を保つかは `mode` で違う:
-  - `anchor`: その見出しを、本文ペインの上端に保つ。
+  - `anchor`: その見出しを、本文ペインの上端に保つ。見出しが無ければ `Top` の値へ（戻る・進むで控えた見出しが、文書から無くなっていたとき。リンクでは 0 なので先頭。4.196.0）。
   - `restore`（戻る・進む）と `keep`（再描画・`F5`）: **控えた `scrollTop` の値そのものを当て直す。** 控えた値は図を描き終えた本文でのものなので、描く前の本文で合わせたブロックを保つと、違う所になる。
-  - **前の描画の図をまだ描き終えないうちの `keep`（続けて届いた更新）では、画面の位置ではなく、保とうとしていたもの（見出しか、当て直す値）を引き継ぐ**（手順 0a より前に `releaseHold()` で受け取る。4.192.0）。描きかけの本文での値を控えると、更新のたびにずれていく。見出しは前の本文の要素なので、同じ id のものを探し直す。
+  - **前の描画の図をまだ描き終えないうちの `keep`（続けて届いた更新）では、画面の位置ではなく、保とうとしていたもの（見出しか、当て直す値）を引き継ぐ**（手順 0a より前に `releaseHold()` で受け取る。4.192.0）。描きかけの本文での値を控えると、更新のたびにずれていく。見出しは前の本文の要素なので、同じ名前のものを `findInDocument` で探し直す（`id` の無い `<a name>` も。4.196.0）。**検索やコメントで移って保っていたもの（名前の無い段落や表の行）は、同じ行の目印（`data-line`。IMP-129。表は見出し行のもの）を持つものを探し、同じ高さに保つ**（4.196.0）。
   - `top`: 何もしない。
 - **数式は、書体が届くまで待つ**（4.192.0）。書体が後から届くと行の折り返しが変わり、L1 で 40px ずれた。**描いた数式を一度組んでから（`offsetHeight` を読んでから）`document.fonts.ready` を読む**——書体を読み始めるのは組むときで、その前に読むと、WebKitGTK は済んだ約束を返す。起動してから初めて数式を描いたときだけ起きる。
 - 当て直すのは、本文の大きさが変わるたびと、描き終えたときと、その次のフレームとする（IMP-267）。描き終えるまでに本文が短くて控えた値まで動かせない間は、動かせる所まで動かして待つ。
 - 図も数式も無い文書では、何もしない。
-- **利用者がスクロールしたら、そこでやめる**（自分が当てた値と違えば、利用者が動かしたとみなす。本文が短くなって下端で切り詰められただけのものは数えない）。検索・アウトライン・コメントでの移動も同じである。**本文のリンクで同じ文書の見出しへ移ったときは、移った先を保つ**（4.192.0）。
+- **利用者がスクロールしたら、そこでやめる**（自分が当てた値と違えば、利用者が動かしたとみなす。本文が短くなって下端で切り詰められただけのものは数えない。見分け方は IMP-267）。**本文のリンクで同じ文書の見出しへ移ったときは、移った先を保つ**（4.192.0）。**アウトラインで移ったとき（`moveTo`）と、検索・コメントで移ったとき（動かした後に `holdHere(要素)`）も、移った先を保つ**（4.196.0。どちらも、前に保っていたものは `stay` が外す）。描きかけの本文が短くて動く余地が無いと、移動しても `scrollTop` が変わらず、利用者が動かしたことに気づけない——4.195.0 までは、描き終えたときに前の行き先へ引き戻していた。`#` だけのリンクで先頭へ移るときは、`releaseHold()` を呼んでから動かす（4.196.0）。
 - **保っている間は `#viewer` に `is-holding` を付け、Chromium の働きを止める**（`overflow-anchor: none`。4.192.0）。動かしていると、エンジンが動かした分を利用者のスクロールと見分けられない。
-- **描いている間に文書を離れるときは、履歴に、画面の位置ではなく当て直す値を記録する**（`readingTop()`。IMP-311。4.192.0）。状態画面へ移るときと別の文書へ切り替えるときは、保つのをやめる（`leaveDocument()`。IMP-250）。
+- **描いている間に文書を離れるときは、履歴に、画面の位置ではなく当て直す値を記録する**（`readingPlace()`。IMP-311。4.192.0。見出しを保っているなら、その名前も。4.196.0）。状態画面へ移るときと別の文書へ切り替えるときは、保つのをやめる（`leaveDocument()`。IMP-250）。
 - **画像の読み込みは待たない**（遅いリモート画像を待つ間ずっと位置を動かすことになる）。
-- 図の描き直し（テーマ・図の見た目）では、今までどおり `keepReadingPosition` が受け持つ。**描いている間に倍率・行番号・`GitHub view` などを切り替えたときは、`keepReadingPosition` が、残りの図を描き終えるまで続けて保つ**（4.192.0）。見出しを保っていたのなら、その見出しを上端に保ち続ける。
+- 図の描き直し（テーマ・図の見た目・`GitHub view`）では、`keepReadingPosition` が受け持つ（**テーマは 4.196.0 から。** それまでは何もしておらず、描いている途中に切り替えると、L1 で行き先がずれた）。**描き直しの約束は、その後に決める位置（`moveTo`）を保つ終わりにも加える**——切り替えた直後に見出しへ移っても、ずれない（4.196.0）。**描いている間に倍率・行番号・`GitHub view` などを切り替えたときは、`keepReadingPosition` が、残りの図を描き終えるまで続けて保つ**（4.192.0）。見出しを保っていたのなら、その見出しを上端に保ち続ける。**当て直す値を保っていたのなら、値を、切り替えた後の本文での値に写しながら保つ**（IMP-267。4.196.0）。
 - **保っていたものを引き継ぐ前と、履歴に記録する値を読む前に、必ず一度合わせ直す**（4.192.0）。図が置き換わってから `ResizeObserver` の知らせが届くまでの間は、位置がずれている。その間に倍率を変えたり更新が届いたりすると、ずれた所を基準に取ってしまう（W1 で最大 1,482px。図の高さの差がそのまま残る）。
 
 ### IMP-221: コピーボタン **MUST**
@@ -770,6 +774,7 @@ export function renderOutline(headings)
 
 - `DocumentDTO.headings`（Go 側が生成、IMP-117）をそのまま用いる。フロントエンドで DOM から見出しを抽出しない。抽出規則を 2 箇所に持たないため。
 - 項目のクリックで移る先は、`Heading.ID`（`user-content-` 付き）を `util.js` の `findHeading(id)`（IMP-223）に渡して探す。**`findInDocument` と `document.getElementById` を使わない**（AR-053。理由は IMP-223）。
+- **移るのは `readpos.js` の `moveTo({ element })` とする**（4.196.0）。本文のリンクと同じく、図と数式を描き終えるまで上端に保つ（IMP-220）。
 - 見出しが 0 件の場合、`strings.noHeadings` を表示する（FR-040）。**状態画面へ移るときは、IMP-250 が空の一覧で呼ぶ**（UI-052。4.130.0。[BUG-066](../bugs/2026-12-13-bug-066-outline-on-state-screen.md)）。
 - インデントは**相対的な深さ**に応じた CSS カスタムプロパティで与える（DSP-113）。深さはレベルそのものではなく、`#` の次が `###` でも 1 段だけ下げる（FR-040 の「出現順を保ったまま相対的な深さで表示する」）。文字サイズはレベルで決める（DSP-113）ため、両者を別の属性で持つ。
 - **項目のクリックで移動する際、見出しが折りたたみ（`<details>`。[MD-026](04-markdown.md)）の中にあれば、祖先の `<details>` を開いてからスクロールする**（[FR-041](02-functional.md)）。**アウトラインは本文の見出しをすべて挙げるため、折りたたみの中の見出しも項目として並ぶ。** 閉じたままの要素は `scrollIntoView` の対象にならず、**大きさを返すのにスクロールは起きない**。**IMP-241 / IMP-223 と同じ関数を使う**（`util.js` に置く）。
@@ -899,7 +904,7 @@ export function naturalSize(target)          // 本来の大きさ { width, heig
 | WaveDrom 図（4.131.0） | **鍵の合う**（`isOwnRef(block, 'wavedrom')`）`.code-block` の `.wavedrom-rendered img` | `wavedrom:<n>` | Mermaid と同じ（**描けなかったブロックも数える**） |
 | 画像 | `#markdown img`（`span.img-broken` へ置き換わる前の順。**WaveDrom の図の `img`（`.wavedrom-rendered` の中）は数えない**。4.131.0） | `image:<n>` | `innerHTML` の直後に `img` を走査した順。**読み込みに失敗したものも数える** |
 
-- **番号は描画の成否を見る前に振る**（FR-120）。画像は `numberImages`（IMP-220 の手順 5a）が、手順 6（IMP-226）で置き換わる前に `data-media-index` 属性として振る。図は鍵の合う同じ種類のブロックを DOM の順に数える。**目印の番号を読まない**——鍵を読むのは `refs.js` だけであり（IMP-260）、Go 側は図のブロックに描画される順（DOM の順。脚注の中のものは末尾。BUG-027）で番号を振る（IMP-120）ため、両者は一致する（IMP-229 の表の番号、IMP-220 の手順 0a のチェックボックスと同じ求め方）。**1 つ壊れただけで後ろがすべて「別の対象」にならないようにする。**
+- **番号は描画の成否を見る前に振る**（FR-120）。画像は `numberImages`（IMP-220 の手順 5a）が、手順 6（IMP-226）で置き換わる前に `data-media-index` 属性として振る。図は鍵の合う同じ種類のブロックを DOM の順に数える。**目印の番号を読まない**——鍵を読むのは `refs.js` だけであり（IMP-260）、Go 側は図のブロックに描画される順（DOM の順。脚注の中のものは末尾。BUG-027）で番号を振る（IMP-120）ため、両者は一致する（IMP-229 の表の番号、IMP-220 の手順 0a のチェックボックスと同じ求め方）。**1 つ壊れただけで後ろがすべて「別の対象」にならないようにする。** **図の番号は、本文を差し替えたとき（手順 5a の `numberDiagrams`）に控えておく**（4.196.0。`WeakMap`）。図は後から描き終わり、その間に、図の入った表が拡大画面へ移っていることがある（FR-126）——そのときに `#markdown` の中で数えると、番号がずれて、原寸表示やコードの表示を別の図に当てる。控えの無いブロックだけを、その場で数える。
 - **WaveDrom の図は `img` だが、画像ではなく図として扱う**（FR-120, FR-123。4.131.0。IMP-234）。器（`.wavedrom-rendered`）に `media-frame` を足し、ボタンは `.code-block` に置く（`.media-image` では包まない）。拡大画面のボタンと PNG 保存のボタンを常に出す。**図を「`.code-block` の中の `svg`」と決め打ちしている所（拡大画面への受け渡し・PNG 保存・縮小表示中の判定・本来の大きさ）を、種類ごとの選択子 1 つにまとめる**（`mediabuttons.js` の `diagramTarget(block)`。Mermaid と PlantUML は `svg`、WaveDrom は `img` を返す）。**本来の大きさは、`img` の `width` / `height` 属性（IMP-234 が図の大きさを書く）から読み、`naturalWidth` / `naturalHeight` を使わない**（4.137.0。**読むのは描けた図ごとの `onDiagramSettled` で、`img` の要素ごとに控える**——拡大画面へ移した後（器の外）と、そこから開いた PNG 保存の枚でも同じ値を引く。`mediasize.js` の `rememberDiagramImage`。4.145.0）——L1 の WebKitGTK は、縮めて出した SVG の画像の `naturalWidth` に**表示中の幅**を返す（2.52.6 で測った。幅 3,300 px の図を 916 px に縮めると 916。W1 は 3,300）。そのまま使うと、L1 でだけ縮小表示中とみなされず、原寸表示のボタンが出ない。**画像の読み込みの失敗（IMP-226）・画像の番号・市松模様・埋め込み画像の数え上げの対象にしない。**
 - **鍵の合わない図のブロック（生 HTML で書いたもの）は対象にしない。** ボタンを付けず、拡大画面の対象にも数えない（NFR-030。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。そもそも描画されない（IMP-230）。
 - **対象の準備が済んだら、成否とともに拡大画面へ知らせる**（`deps.onTargetSettled(key, target)`。IMP-253）。図は `onDiagramSettled` の中で、画像は包んだ時点（成功）と `onImageBroken(span)` が呼ばれた時点（失敗。`target` は `null`）で知らせる。
@@ -986,6 +991,7 @@ function isReduced(target)           // naturalSize(target).width > target.getBo
 - コードの表示の間は、「PNG 保存」「原寸表示」「拡大画面」に `hidden` を付ける。「編集」とこのボタンは残す。**隠す前に、隠すボタンにフォーカスがあれば、このボタンへ移す**（IMP-202）。
 - **コードの表示の図は、「縮小表示中」を判定し直さない**（図の幅が 0 になるため）。戻したときに 1 度判定する。
 - 表の `Expand` のボタンは `tablebutton.js`（IMP-259）が受け持つ。
+- **表の拡大画面へ移した表の中の画像も、読み終えたら本文と同じに包む**（4.195.0。`#expand-view` の中かではなく、図と画像の舞台の `.expand-content` の中かで見分ける。IMP-226 も同じ）。移している間、そのボタンは出さない（DSP-176）。
 
 ### IMP-229: 表の表示上の並べ替え **SHOULD**
 
@@ -1019,7 +1025,7 @@ export function parseNumber(text)               // 数値として解釈でき�
 - ボタンを押すと、その列で **昇順 → 降順 → 元の順** を巡回する。別の列のボタンでは、その列の昇順から始める。
 - **`GitHub view`（FR-072）の間は、行を元の順（`data-sort-row`）に戻して見せ、状態（列と向き）は控えたままにする**（`suspendSort(true)`。FR-130。4.131.0）。ボタンは CSS で隠す（DSP-024）——付けたまま残すので、切ったときに作り直さない。`aria-sort` は外す。**この間の再描画（手順 6c の `restoreSort`）は、状態を引き継ぐが行は並べ直さない**（`state.gitHubView` を見る）。切ったら（`suspendSort(false)`）、控えた状態で並べ直す——編集モードの書き込みの直後に「並べ直さない」とした行の並びは、この往復で失われ、並べ直される（FR-130 の例外。4.132.0 で要求に書き写した）。
 - 並べ替えは `tbody` の `tr` を並べ直すだけで行う（`appendChild` で付け替える）。**セルの中身を作り直さない**（ボタン・`<mark>`・図のボタンが消える）。
-- **並べ替える前に `deps.closeSearch()` を呼ぶ**（FR-080。ヒットの順序が本文と食い違う）。
+- **並べ替える前に `deps.closeSearch()` を呼ぶ**（FR-080。ヒットの順序が本文と食い違う）。続けて `holdTable(表)` を呼ぶ（IMP-267。4.196.0）。
 - **並べ替えたら、行番号の置き直しを頼む**（IMP-267 の `requestLineNumbers()`。FR-028。4.116.0）。行は高さを変えずに入れ替わるため、本文の大きさの変化（`ResizeObserver`）では気づけない。番号は `tr` の目印に付いており、行と一緒に動く（FR-028 の「表を並べ替えたら、行の番号も行と一緒に動く」）。
 
 **比較**（FR-130）
@@ -1554,6 +1560,7 @@ export function applyResponsive()    // ウィンドウ幅に応じた一時的�
 - ドラッグ中は Go 側へ通知せず、`pointerup` の時点で 1 回だけ通知する（UI-114）。
 - ドラッグ中は `pointermove` を `requestAnimationFrame` でまとめ、レイアウト計算の頻度を抑える（NFR-012）。
 - **開閉・リサイズの前後で本文のスクロール位置を維持する**（DSP-311）。幅が変わると折り返し位置が変わるため、絶対座標ではなく「文書全体に対する相対位置」（`scrollTop / scrollHeight`）を保存し、レイアウト確定後に復元する。
+- **図と数式を描き終えるのを待って位置を保っている間は（`isHoldingPlace()`。IMP-267）、相対位置ではなく、その行き先を保つ**（4.196.0。開閉も、ドラッグの間の 1 フレームごとも、`keepReadingPosition` を通す。ドラッグを始めたときに保っていれば、終わるまで続ける）。描きかけの本文での相対位置は、描き終えた後と違う所を指す。
 - 維持の対象は**ペインの操作**（開閉・ドラッグによる幅変更・幅不足による一時的な非表示）とする。**ウィンドウ自体のリサイズは対象外**である。`resize` イベントが届く時点で本文は既に新しい幅で組み直されており、変更前の相対位置を読む手段がない。DSP-350 の表も「ペインの開閉・リサイズ」を対象としている。
 
 - **ペインの幅の変数は、その 2 つのペイン（`#pane-outline` と `#pane-filetree`）に書く**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`#app` や `:root` に書くと、変えるたびに、変数を継承する本文の全体の体裁が計算し直される（L1 の 1 MB の文書で 1 回 2.6 秒）。**値が変わらないときは書かない。**
@@ -1570,14 +1577,16 @@ export function find(query)      // インクリメンタル
 export function jump(delta)      // +1 / -1
 export function isSearchOpen()   // 開いているか（Esc の振り分けに使う）
 export function syncHits(root)   // 図・数式を描き終えたときに件数とハイライトを合わせる（FR-080）
+// js/searchmark.js（4.196.0）
 ```
 
 - **本文を表示している状態でのみ開く。** 状態画面を表示中（`welcome` / `confirm-large` / `too-large` / `render-error`）は `Ctrl+F` を無視する（DSP-300）。
-- **開くとき、まだ開いていなければ、`#markdown` の中で選んでいる文字（前後の空白を除く）を入力欄の初期値にする。改行を含む選択は使わない**（1 つのテキストノードの中を探すため、必ず 0 件になる）。入力欄へフォーカスを移し、全体を選ぶ（UI-080。v1.0.0 からの実物を 4.171.0 で書いた）。
+- **開くとき、まだ開いていなければ、`#markdown` の中で選んでいる文字（前後の空白を除く）を入力欄の初期値にする。改行を含む選択は使わない**（ブロックをまたいで探さないため、必ず 0 件になる）。入力欄へフォーカスを移し、全体を選ぶ（UI-080。v1.0.0 からの実物を 4.171.0 で書いた）。
 - 走査対象は `#markdown` のテキストノードのみ。`<script>` や属性値は対象外。
 - **フロントエンドが後から描いた領域を走査から外す。** 対象は `svg`（**Mermaid と PlantUML の描画結果**。HTML の `<mark>` を差し込むと図が壊れる。WaveDrom の図は `<img>` であり、中の文字は DOM に無い。4.131.0）と `.katex`（KaTeX の描画結果。MathML と HTML に同じ文字が二重に入っており、包むと数式が崩れるうえ件数も倍になる）。いずれも Go が出力した本文ではなく、原文は `data-source` と TeX ソースとして別に残っている。**PlantUML の図は文字を多く含む**ため、除外を忘れると図の中の語が大量にヒットする。
 - **折りたたみ（`<details>`。[MD-026](04-markdown.md)）の中は除外しない。** 上の 2 つは「原文が別に残っている描画の副産物」だが、**折りたたみの中身は原文そのもの**であり、除外の理由が当てはまらない。除外すると、件数が利用者の開閉で変わるうえ、**「文書にあるのに見つからない」**状態になる。折りたたみの中は「まだ読んでいない箇所」であり、検索で見つけたい場所そのものである（FR-080, UI-080）。
 - **テキストノードは先にすべて集めてから包む。** 包む処理はテキストノードを分割するため、走査しながら変更すると同じ箇所を二重に処理する。
+- **大きく出す絵文字の包み（`span.emoji-lg`。IMP-145）は、またいで探す**（FR-080。4.196.0。`searchmark.js`）。包みの分だけテキストノードが分かれるので、1 つずつ探すと `⚠️ 注意` が見つからない（`v1.2.0-rc.7` までは包みが無く、見つかった）。
 - 解除時は、`<mark>` を外したあとに親要素へ `normalize()` を呼び、分割したテキストノードを 1 つへ結合し直す。これを省くと、次の検索で分割の境界をまたぐ語が見つからなくなる。
 - ハイライトは `<mark class="search-hit">` で包む方式とし、原文の DOM 構造を壊さないよう、テキストノードの分割のみで実現する。要素の入れ子構造を変更しない。
 - 現在位置のヒットには `search-hit` に加えて `search-hit-current` を付与する。配色は DSP-161 で定める。クラス名を 2 種に分けることで、移動時は付け替えだけで済み、DOM の作り直しが起きない。
@@ -1687,7 +1696,7 @@ export function toggleTheme()      // 切り替えて反映し、保存する
 - `#app` の `data-theme` 属性を書き換えるだけで全体に反映する。CSS 変数の切り替えで完結させ、要素の再生成や本文の再変換を行わない（UI-105）。これにより DSP-370 が求める維持（スクロール位置・検索状態・ツリー・アウトライン・倍率・**並べ替え・編集モード**）は、何もしなくても成り立つ。**手を入れるのは図の描き直しに関わる 2 つだけである**——原寸表示は描き直した図へ当て直し（IMP-228 の `onDiagramSettled`）、**編集欄（コードブロックと図）を開いているブロック（`.is-code-editing`）は描き直さない**（編集欄と入力を保つ。DSP-370。閉じた時点で整える。IMP-264）。4.105.0 で後者を書き足した（それまでは「原寸表示だけは」としていた）。
 - **WaveDrom（IMP-234。4.131.0）も再描画が必要。** **`GitHub view` の間、隠している PlantUML と WaveDrom の図は描き直さず**、`GitHub view` を切った時点で今のテーマと違えば描き直す（IMP-269）。
 - Mermaid（IMP-231）・PlantUML（IMP-233）・WaveDrom（IMP-234。4.131.0）は再描画が必要。**どれも待たない。** 図の描画で画面全体の切り替えを遅らせない。PlantUML は Graphviz を要する図で 1 枚 1 秒近くかかる（NFR-011）。
-- **テーマを切り替えたら、保存の途中でなければ図の保存の枚を閉じる**（IMP-254 の `closePngPanel(false)`。UI-058。4.116.0）——枚の `Colors` の初めの値は表示中のテーマであり、図も描き直される。**保存の途中なら閉じない**（作り始めた画像のまま。FR-123）。**図の描き直し（`redrawDiagrams`）が終わったら、行番号の置き直しを頼む**（IMP-267 の `requestLineNumbers()`。描き直しの間は高さを固定している（DSP-370）ため、大きさの変化で気づけないことがある。FR-028）。
+- **テーマを切り替えたら、保存の途中でなければ図の保存の枚を閉じる**（IMP-254 の `closePngPanel(false)`。UI-058。4.116.0）——枚の `Colors` の初めの値は表示中のテーマであり、図も描き直される。**保存の途中なら閉じない**（作り始めた画像のまま。FR-123）。**図の描き直し（`redrawDiagrams`）が終わったら、行番号の置き直しを頼む**（IMP-267 の `requestLineNumbers()`。**描き直しは `keepReadingPosition` に通す**（IMP-220。4.196.0）。描き直しの間は高さを固定している（DSP-370）ため、大きさの変化で気づけないことがある。FR-028）。
 - **図の見た目の設定（FR-073。4.169.0）は、テーマの切り替えで変えない。** 描き直す図は、IMP-235 と IMP-236 が今のテーマの値で設定を作り直す。**図の見た目の枚は閉じず**（UI-028）、色の見本だけが CSS で入れ替わる。コメントのハイライトと●も CSS だけで替わる。
 - **生 HTML の `<picture>` は、`applyPictureTheme(#markdown, theme)`（IMP-226）で選び直す**（FR-022。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。
 - **起動時の適用と切り替えを別の関数に分ける。** `applyTheme` は反映のみを行う。起動時にここが保存すると、利用者が選んでいないテーマが記録され、OS 設定への追従（FR-071）が失われる。
@@ -2450,25 +2459,28 @@ export function syncDiagramStyleButton()          // GitHub view の入・切で
 FR-124 / UI-053 を実装する（4.186.0）。配置は `js/codeview.js`。
 
 ```js
-export function initCodeView(deps)                 // { closeSearch }。main.js が配線する
+export function initCodeView(deps)                 // { closeSearch, onSwitched }。main.js が配線する。onSwitched は、図のボタンを決め直す（IMP-228）
 export function toggleCodeView(key, block, button) // ボタン（IMP-228）から
 export function showCode(block)                    // コードの表示にする（コメントの行番号を押したとき。IMP-280）。既にそうなら何もしない
-export function isCodeShown(block)
+export function isCodeShown(block)                // drawing.js から再 export する
 export function captureCodeViews()                 // IMP-220 の手順 0a。コードの表示の鍵の集合（当て直しを待つものを含む）
 export function restoreCodeViews(snapshot)         // 手順 6b。以後、onDiagramSettled のたびに当て直す
+export function dropPendingCodeViews(keep)         // 描き終えた後に、keep（描けた図の鍵）に無い、当て直しを待つものを捨てる
 export function clearCodeViews()                   // IMP-250 の leaveDocument
 export function applyCodeView(key, block)          // 図を描き終えたとき（media.js の onDiagramSettled）に呼ぶ
 export function suspendCodeViews(root)             // GitHub view の切り替えの前（IMP-269）。root の中のコードの表示を、図の表示に戻す
+export function resumeCodeViews()                  // その後（applySourceView のすぐ後）。描いた図がそのまま残っているものに、当て直す
 ```
 
 - **見せ方**: 図の器（`.mermaid-rendered` ほか）に `hidden` を付け、その前に、原文の `pre` を `drawing.js` の `sourcePre(className, source)` で作って置く（`source` は `refs.js` の `ownSource(block)`。`GitHub view` の PlantUML / WaveDrom と同じ作り。IMP-269）。ブロックに `is-code-shown` を付ける。戻すときは `pre` を取り除いて `hidden` を外す。**図の要素は作り直さない。**
 - **鍵（`key`）は `<種類>:<番号>`**（`mermaid:0` など。目印（IMP-120）から変換ごとの乱数を除いたもの。再描画しても同じ図は同じ鍵になる）、`button` は押したボタン（IMP-228）、`isCodeShown(block)` の `block` は `.code-block` とする。**鍵の合わないブロック（生 HTML で書いた偽の図）は切り替えない**（NFR-030。4.187.0）。
+- **原文が既に見えているとき（まだ描いていない・`GitHub view` の PlantUML と WaveDrom）は、コードの表示にしない**（4.196.0）。コメントの行番号を押したとき（`showCode`）に、同じ原文を 2 つ並べない。
 - `pre` の行は Go の出力と同じ形（1 行が `span.line` 1 つ）なので、行番号（IMP-267 の `sourceLines`）・検索（IMP-241）・コピー（`data-source`。IMP-221）は、普通のコードブロックと同じに働く。見た目は DSP-270 / DSP-272 に従う（図の地と角丸を外し、コードブロックの地にする）。
 - **手順**: (1) `deps.closeSearch()`（FR-080。Front Matter の切り替えと同じ。フォーカスは動かさない）。(2) 押した図の上端（`.code-block` の上端）の、本文ペインの上端からのずれを控える。(3) 切り替える。(4) 同じずれになるよう `#viewer.scrollTop` を足し引きする。図の途中を見ていて、切り替えた後のブロックが短く、上端より上に出てしまうときは、ブロックの下端が見える所までにする。(5) `requestLineNumbers()` を頼む。
 - ボタンの `data-tip` と `aria-label`・アイコンを、押すと出るほうのもの（`S.tipShowCode` / `S.tipShowDiagram`。`icon-code` / `icon-diagram`）に替える。**ボタンの要素は使い回す**（フォーカスを失わない）。
 - **修飾（IMP-265）・チェックボックス・セルの対象にはならない**（目印が違う）。ダブルクリックでの編集（FR-145）は、図の表示と同じに働く。
 - **引き継ぎ**（DSP-352）は、原寸表示の集合（IMP-228）と同じ形とする: 鍵の集合をモジュール変数に持ち、再描画では `restoreCodeViews` が当て直しを待つ集合に入れ、図が描き終わった時点で当てる。**原文で出ている間（描く前）に、コードの表示にする必要は無い**（同じものが見えている）。描けなかったら捨てる。
-- **`GitHub view` の切り替え**（IMP-269）: 入れるとき・切るときのどちらも、`applySourceView` の前に、コードの表示の `pre` を外して図の器を見せた形に戻す（`suspendCodeViews(root)`）。集合は残し、PlantUML と WaveDrom は切ったときに、Mermaid は描き直しの後に当て直す。2 つの仕組みが、同じブロックに `pre` を 2 つ置かないようにするためである。
+- **`GitHub view` の切り替え**（IMP-269）: 入れるとき・切るときのどちらも、`applySourceView` の前に、コードの表示の `pre` を外して図の器を見せた形に戻す（`suspendCodeViews(root)`）。集合は残し、PlantUML と WaveDrom は切ったときに（`applySourceView` のすぐ後の `resumeCodeViews()`）、Mermaid は描き直しの後に当て直す。2 つの仕組みが、同じブロックに `pre` を 2 つ置かないようにするためである。
 - **図の保存の枚（IMP-254）が、その図から開いていれば、切り替える前に閉じる**（`sheets.js` の `closeSheets`）。保存の途中なら、切り替えない。
 
 ### IMP-258: 重ねる横スクロールバー **MUST**
@@ -2477,17 +2489,16 @@ FR-125 / DSP-135 を実装する（4.186.0）。配置は `js/hscroll.js`。
 
 ```js
 export function initHScroll()          // #hscroll の要素を作り、見張りを始める（main.js）
-export function refreshHScroll()       // 対象を選び直す（下の契機）
 export function pinHScroll(scroller, host) // 決まった 1 つの器に、いつも出す（表の拡大画面。IMP-259）。戻り値は外す関数
 ```
 
 - 要素は `<div id="hscroll" aria-hidden="true" hidden><div class="hscroll-thumb"></div></div>` を、**`#viewer-frame` の中（スクロールする `#viewer` の外）**に置く。**WebView のスクロールバーを借りない**——L1 では、出した後に薄れて見えなくなり（FR-125 の「出している間は見え続ける」を満たさない）、触るまで戻らない（試作で確かめた）。
 - **対象の候補**: `#markdown` の中の、`table`（`display: block` の、横に動く器そのもの）・`.code-block pre`・`.media-frame.is-actual`・Front Matter の表と原文の器のうち、`scrollWidth > clientWidth + 1` のもの。
 - **選び方**: 候補のうち、下端が本文ペインの下端より下にあり、上端が本文ペインの下端より上にあるもの（下端をまたいでいるもの）。2 つ以上当たるとき（表の中のコードブロックなど）は、いちばん外側にする。上端が見えたばかりで、見えている高さがバーの高さの 2 倍に満たないものは選ばない。
-- **見つけ方**: 候補の要素は、`IntersectionObserver`（`#viewer`）で見えているものだけを持ち、はみ出しているかは、選ぶときに見えているものだけを測る（全件を測らない。NFR-012）。
-- **選び直す契機**: スクロールが **100 ms 落ち着いた後**、本文の大きさの変化（`ResizeObserver`）、`#markdown` の子の入れ替わり（本文の差し替え・コードの表示・並べ替え）。**スクロールの 1 コマごとに選び直さない**（L1 で、1 コマ 52 ms が 70 ms になった）。ただし、**いまの対象の下端が見えたら、その場で消す**（`IntersectionObserver` の知らせ）。
+- **見つけ方**（4.195.0 で改めた）: 候補の、本文の中での上端と下端を控えておき（本文の大きさか中身が変わったら捨てて、次に選ぶときに測り直す）、下端の線をまたぐものだけを、いまの位置とはみ出しで確かめる。**候補のすべてを `IntersectionObserver` で見張らない**——表が 1,013 個ある 1 MB の文書で、L1 のスクロールの 1 フレームが 3 ms 延びた（NFR-012 の 2 ms を超える）。閉じた折りたたみの中のものは `checkVisibility()` で除く（W1 は、その中の要素も位置と大きさを返す）。
+- **選び直す契機**: スクロールが **100 ms 落ち着いた後**、本文の大きさの変化（`ResizeObserver`）、`#markdown` の子の入れ替わり（本文の差し替え・コードの表示・並べ替え）。**スクロールの 1 コマごとに選び直さない**（L1 で、1 コマ 52 ms が 70 ms になった）。ただし、**いまの対象の下端が見えたら、その場で消す**（スクロールの 1 フレームごとに、いまの対象の位置だけを見る。4.195.0）。
 - 位置と幅は、対象の見えている左右の端に合わせる（`#viewer-frame` の座標）。下端は、本文ペインの中身の見えている下端とする（本文ペインに横スクロールバーは無い。UI-050）。
-- **つまみ**: 幅は `clientWidth / scrollWidth` の割合（最小 32px）、位置は `scrollLeft` から決める。対象の `scroll` を `passive` で受けて追従させる。`pointerdown` で `setPointerCapture` し、`pointermove` を 1 フレームにまとめて `scrollLeft` を書く。溝の `pointerdown` は、押した側へ `clientWidth` の 9 割だけ動かす。**`preventDefault()` でフォーカスと選択を動かさない。** 左ボタン以外（`isUnknownButton` を含む。IMP-244）では何もしない。
+- **つまみ**: 幅は `clientWidth / scrollWidth` の割合（最小 32px）、位置は `scrollLeft` から決める。対象の `scroll` を `passive` で受けて追従させる。`pointerdown` で `setPointerCapture` し、`pointermove` を 1 フレームにまとめて `scrollLeft` を書く。溝の `pointerdown` は、押した側へ `clientWidth` の 9 割だけ動かす。**`mousedown` の `preventDefault()` でフォーカスと選択を動かさない。** 右から左に書く器（`dir="rtl"`）では、`scrollLeft` が 0 から負へ動くので、つまみは右端から始める（4.195.0）。 左ボタン以外（`isUnknownButton` を含む。IMP-244）では何もしない。
 - 拡大画面・ダイアログの間は、覆われるので何もしない。**`#hscroll` の上のホイールは、本文へ渡す**（`#viewer-frame` の中にあって `#viewer` の外なので、そのままでは本文が動かない。`wheel` を受けて `#viewer.scrollTop` に足す）。
 - 検索（IMP-241）・見出しへの移動は、対象の `scrollLeft` を今までどおり動かす。バーは追従するだけである。
 - **表の拡大画面では、スクロールバーが重なる形のとき（`util.js` の `overlayScrollbarWidth` が 0 より大きいとき。L1）だけ、`pinHScroll` で舞台の下端に同じ部品を出す。** 場所を取る形（W1）では、舞台そのもののスクロールバーがいつも見えている。エンジンの名前で決めない（NFR-061）。
@@ -2498,49 +2509,55 @@ FR-126 / UI-053 / UI-104 / DSP-176 を実装する（4.186.0）。ボタンは `
 
 ```js
 // js/tablebutton.js
-export function initTableButtons(deps)       // { onExpand(table, key, button) }
+export function initTableButtons(deps)       // { onExpand(table, key, button), focusViewer }
 export function attachTableButtons(root)     // IMP-220 の手順 6c の後。表に番号を振る（図と画像の番号とは別。key は "table:<n>"）
 export function refreshTableButtons()        // 出すかを決め直す
 // js/tableexpand.js
-export function initTableExpand(deps)        // { focusViewer, copyText, notify }
+export function initTableExpand(deps)        // { focusViewer, onClosed }。onClosed は、表を本文へ戻した後、フォーカスを戻す前に呼ぶ
 export function openTableExpand(table, key, opener)
 export function closeTableExpand()           // 閉じたら true
 export function isTableExpandOpen()
 export function handleTableExpandKey(event)  // IMP-244 から（pngwire.js の振り分けを通る）
-export function onTablesReady(root)          // 同じ文書の再描画の後。同じ番号の表と差し替える
+export function lendTable()                  // 同じ文書の再描画の前（手順 0a）。表を本文の元の所へ返す（4.196.0）
+export function onTablesReady(root)          // 同じ文書の再描画の後（手順 10c）。同じ番号の新しい表を移す
+export function dropTableExpand()            // 文書の切り替えと状態画面への移行。移していた表を捨てて閉じ、フォーカスは戻さない
 ```
 
 **ボタン**
 
 - 対象は、`#markdown` の `table` のうち、ほかの `table` と `.front-matter` の中に無いもの。番号は DOM の順とする。
 - 表の直前に `<div class="table-actions"><button class="media-btn media-btn-expand">…</button></div>` を置く。**高さ 0 で余白も持たない**ので、前後の余白の重なりは変わらない（DSP-176）。**表を包まない**——包むと、末尾の要素の余白の規則・検索・行の目印の並びに影響する。表が先頭の要素のときは、`.markdown-body > :first-child` の規則が当たらなくなるが、表は上の余白を持たないので見た目は変わらない。
-- **出すかの判定**: 横にはみ出している（`scrollWidth > clientWidth + 1`）か、高さが本文ペインの見えている高さより大きい。図と画像の「縮小表示中」と同じ契機（IMP-228）で決め直し、**すべて読んでから書く**（NFR-012）。見えている範囲の近く（`IntersectionObserver`。上下 1 画面）の表だけを測る。隠すボタンにフォーカスがあれば、先に本文ペインへ移す。
+- **出すかの判定**: 横にはみ出している（`scrollWidth > clientWidth + 1`）か、高さが本文ペインの見えている高さより大きい。図と画像の「縮小表示中」と同じ契機（IMP-228）で決め直し、**すべて読んでから書く**（NFR-012）。見えている範囲の近く（上下 1 画面）の表だけを測る。隠すボタンにフォーカスがあれば、先に本文ペインへ移す。
+- **ボタンは、要る表が近くに来たときに初めて作り、空の器には `position` を与えない。器を `IntersectionObserver` で見張らない**（4.195.0）。表が 1,013 個ある 1 MB の文書で、すべてに作って見張ると、L1 のスクロールの 1 フレームが 7 ms 延びた（器の 1 つずつが描画の層になる）。器の、本文の中での高さを控えておき（本文の大きさが変わったら捨てる）、前に決めた所から半画面動いたら決め直す。
+- **位置は JavaScript が決める**（4.195.0）: 表の見えている右端の 2px 外。ただし、本文ペインの右端（コメントペインを出していれば、その左端）より右へは出さない。**L1 では、本文に重なるスクロールバーが右端の 21px の押下を受け取る**ので、その分も空ける（`overlayScrollbarWidth()`。UI-059 と同じ）——アウトラインを出した幅 1280px のウィンドウでは、表に 17px ほど重なる（UI-053 が許す）。見出しの並べ替えのボタンより手前に出す（`z-index` を 1 つ上げる）。
 - `GitHub view` の間の「マウスを乗せたときとフォーカスがあるときだけ」は、CSS で行う（DSP-176）。
 
 **開く**
 
-- `#expand-view`（IMP-253 と同じ器。`is-table` を付ける）の舞台に、**表の要素そのものを移す**。複製しない——並べ替え（IMP-229）の状態と、並べ替えの後の行の順がそのまま両方に効き、戻すときに写し直しが要らない。元の位置には、IMP-253 と同じ代わりの要素（`.expand-placeholder`）を置く。
-- 移す前に、本文での `scrollLeft` と、本文ペインの上端に見えている最初の行（`tr`）を控える。開いた後の舞台を、その行が見出し行のすぐ下に来る位置に合わせる。
+- `#expand-view`（IMP-253 と同じ器。`is-table` を付ける）に、**表のための操作バー（`expandbar.js` の `buildTableBar`）と舞台を入れ替えて置き**（図と画像のものは、閉じるときに戻す。4.195.0）、その舞台に、**表の要素そのものを移す**。舞台は `.markdown-body` も持ち、文字・罫線・しま模様・`GitHub view` は本文の規則がそのまま当たる。複製しない——並べ替え（IMP-229）の状態と、並べ替えの後の行の順がそのまま両方に効き、戻すときに写し直しが要らない。元の位置には、IMP-253 と同じ代わりの要素（`.expand-placeholder`）を置く。
+- 初めに `holdTable(表)` を呼ぶ（IMP-267。4.196.0）。
+- 移す前に、本文での `scrollLeft` と、本文ペインの上端に見えている最初の行（`tr`）を控える。開いた後の舞台を、その行が見出し行のすぐ下に来る位置に合わせる。**横は、本文で左端に見えていた列（とその中の割合）を、固定した左の列のすぐ隣に合わせる**——列の幅が移した先で変わるため、px では写さない。本文で横に動かしていなければ、左端から見せる（4.195.0）。
 - 開く入口で、IMP-253 と同じく枚とメニューと吹き出しを閉じる。**編集欄が開いていれば開かない**（`refuseIfEditing()`。セルの編集欄は表の中にあり、移すと入力の途中でフォーカスを失う）。
-- **開いている間は、コメントの位置・行番号・重ねた横スクロールバー・表のボタンを求め直さない**（`#app` の `is-table-expanded` を見て戻る）。閉じたら、1 度ずつ求め直す。検索は、本文を触れないので動かない（ヒットの印は、表と一緒に移って見える）。
-- 固定する左の列の判定（FR-126。幅が舞台の 1/3 以下で、表に `colspan` / `rowspan` が 1 より大きいセルが無い）は、開いたとき・文字の大きさ・ウィンドウの幅が変わったときに行い、舞台に `is-column-fixed` を付ける。固定そのものは CSS の `position: sticky` で行う（DSP-176）。
+- **開いている間は、コメントの位置・行番号・重ねた横スクロールバー・表のボタンを求め直さない**（`#app` の `is-table-expanded` を見て戻る）。閉じたら、1 度ずつ求め直す（`onClosed`。印は、表を戻す前に外す）。検索は、本文を触れないので動かない（ヒットの印は、表と一緒に移って見える）。
+- 固定する左の列の判定（FR-126。幅が舞台の 1/3 以下で、表に `colspan` / `rowspan` が 1 より大きいセルが無い）は、開いたとき・文字の大きさ・ウィンドウの幅が変わったときに行い、舞台に `is-column-fixed` を付ける。**初めは付けて組み、広ければ外す**（大きな表の組み直しが 1 回で済む。4.195.0）。固定そのものは CSS の `position: sticky` で行う（DSP-176）。
 - 横スクロールバーは、IMP-258 の最後の項に従う。
 - セルの書き換え（IMP-262）とチェックボックス（IMP-261）は、`#markdown` に置いたリスナが受けるので、移した表では働かない。**見た目でも押せないことを示す**（帯を出さない。編集モードの間も）。リンクは、`#expand-view` の既定の止め方（IMP-223）で何も起きない。
 
 **操作**
 
-- 舞台（`.expand-stage`）を縦と横にスクロールする器にする。ホイールと `Shift` + ホイール・方向キー・`PageUp` ほかは、舞台に `tabindex="-1"` のフォーカスを置いて、WebView のスクロールに任せる。**開いたときのフォーカスは、舞台に置く**（図と画像は操作バーのボタン。UI-104 のキーがすぐ効くように）。
-- 文字の大きさは、`--table-zoom`（50〜300、刻みは 10）を舞台に書いて変える。`Ctrl` + ホイールと `+` / `-` / `0`。本文の倍率（`--zoom`）は、移した先では 100 とする。範囲の端の扱いは IMP-253 と同じ。続けて届いた変更は、IMP-242 と同じく 1 回にまとめる。
+- 舞台（`.expand-stage`）を縦と横にスクロールする器にする。ホイールと `Shift` + ホイール・方向キー・`PageUp` ほかは、舞台に `tabindex="-1"` のフォーカスを置いて、WebView のスクロールに任せる。**開いたときのフォーカスは、舞台に置く**（図と画像は操作バーのボタン。UI-104 のキーがすぐ効くように）。操作バーにフォーカスがある間にスクロールのキーを押したら、先に舞台へフォーカスを移す（4.195.0）。
+- 文字の大きさは、`--table-zoom`（50〜300、刻みは 10）を舞台に書いて変える。`Ctrl` + ホイールと `+` / `-` / `0`。本文の倍率（`--zoom`）は、移した先では 100 とする。範囲の端の扱いは IMP-253 と同じ。続けて届いた変更は、IMP-242 と同じく 1 回にまとめる。**見ていた行と列（とその中の割合）を保つ**（4.195.0）。
 - `Ctrl+A` は表の全体を選び、`Ctrl+C` は WebView の既定に任せる。右クリックは `Copy` と `Select all`（IMP-249。実行は AR-062 の経路）。
 - 並べ替えは、見出しのボタンの既定の動作（IMP-229）のまま。並べ替えの後は、舞台の縦の位置を先頭へ戻さない。
-- `Tab` / `Shift+Tab` は、操作バー → 舞台の中の並べ替えのボタンを巡る（IMP-251 と同じ形）。`Esc` は IMP-244 の拡大画面と同じ段で閉じる。
+- `Tab` / `Shift+Tab` は、操作バー → 舞台の中の並べ替えのボタンを巡る（IMP-251 と同じ形）。**移った先の見出しが、固定した左の列の下や画面の外に隠れていれば、見える所まで横に動かす**（4.195.0）。`Esc` は IMP-244 の拡大画面と同じ段で閉じる。
 
 **閉じる・再描画・切り替え**
 
-- 閉じたら、表を代わりの要素の位置へ戻し、本文の `scrollTop` と、舞台で最後に見ていた横の位置（表の `scrollLeft`）を当てる。縦に見ていた行には移らない（FR-122 の「本文のスクロール位置を開く前のまま保つ」）。フォーカスは IMP-253 と同じ順で戻す。
+- 閉じたら、表を代わりの要素の位置へ戻し、本文の `scrollTop` と、舞台で最後に見ていた横の位置（表の `scrollLeft`）を当てる（**舞台で横に動かしていなければ、開く前の位置をそのまま戻す。** 右端まで動かしていれば右端、途中なら同じ列。4.195.0）。縦に見ていた行には移らない（FR-122 の「本文のスクロール位置を開く前のまま保つ」）。フォーカスは IMP-253 と同じ順で戻す。
 - **同じ文書の再描画**では閉じずに、新しい本文の同じ番号の表と差し替え、舞台の縦と横の位置と文字の大きさを保つ。**番号の表が無ければ閉じる。** 並べ替えは、DSP-352 のとおり引き継いだもの（IMP-229 の `restoreSort` の後）を受け取る。
+- **描き直しの前に、表をいったん本文の元の所へ返す**（`lendTable()`。手順 0a の控えより前。4.196.0）。表が無いまま控えを取ると、表の中の折りたたみ・チェックボックスの分だけ、番号がずれる。表の中にフォーカスがあれば、先に舞台へ移す。舞台の位置は控えておき、10c で新しい表を移したときに当てる。拡大画面は開いたままなので、画面の上では何も動かない（返してから移すまでが、1 つのタスクの中に収まる）。
 - **文書の切り替え**では閉じ、移していた表を捨てる。
-- **数千行の表では、開閉に数秒かかる**（FR-126, NFR-012）。待つ間の表示は設けない（配置の計算はメインスレッドで起き、出しても描かれない）。
+- **数千行の表では、開閉に数秒かかる**（FR-126, NFR-012。4.195.0 の実測: 3,000 行 × 12 列で W1 約 1 秒・L1 約 3 秒。300 行 × 12 列では W1 95〜135 ms・L1 230〜330 ms で、L1 の分は表の組み直し 1 回の時間そのものである）。待つ間の表示は設けない（配置の計算はメインスレッドで起き、出しても描かれない）。
 
 ## 12.7 編集モードと、行番号・Front Matter の切り替え（IMP-260 系）
 
@@ -2969,7 +2986,7 @@ export function readingTop()          // 履歴に記録する値。保ってい
   - **書く `scrollTop` は整数に丸める**（4.142.0）。WebKitGTK は端数を切り捨てるため、そのままでは、倍率を続けて変えるたびに同じ向きへずれていく（L1 で、10 段上げて 10 段戻すと 8px ずれた）。
   - **`change` が `Promise` を返したら、それが終わるまで、`#markdown` の大きさが変わるたびに同じずれへ戻す**（`ResizeObserver`。図の描き直しは後から終わり、上にある図の高さが変わる）。**その間に利用者がスクロールしたら（自分が書いた `scrollTop` と違う値になったら）やめる。**
   - **`proportional` が真（表示倍率）で、基準の要素の上端が本文ペインの上端より上にあるとき（ブロックの途中を読んでいるとき）は、ずれの px ではなく、要素の高さに対する割合を保つ**（FR-081。4.132.0）。倍率ではブロックの中身も一緒に拡大されるため、px のずれに戻すと、長いコードブロックの途中では読んでいた行が大きく動く（200 行目で 110 % にすると約 400px）。倍率に追随しない図と画像（DSP-021）は高さが変わらないので、割合でも同じ所になる。ほかの切り替えでは、要素の中身の高さがほとんど変わらないので px のままとする。**段落は倍率で折り返しが変わるため、割合を保っても、読んでいた語は前後する**（4.152.0。利用者の判断で受け入れる）——W1 で、高さ 2,150px の段落の真ん中の語を上端に置いて 300 % にすると、本文ペインの上端の段落の中の割合は 0.524 のまま保てるが、語の割合が 0.525 から 0.530 に変わり、語は約 122px（行の高さ 76.8px の 1.6 行）動いた。行番号を出していると番号の列の幅も変わり、2.5 行ほど動く。110 %・150 % では 0〜23px。**語（文字の位置）を基準に合わせる方式は採らない。** **スクロールが本文の下端に当たって同じ高さに置けないときは、下端までとする**（文書の末尾の近くで倍率を下げたとき。どの方式でも保てない。4.152.0）。
-- ペインの開閉の位置の保ち方（IMP-240 の相対位置）とは別に持つ。
+- ペインの開閉の位置の保ち方（IMP-240 の相対位置）とは別に持つ（**図を描き終えるのを待って位置を保っている間だけは、ペインの操作もこちらを通す**。4.196.0）。
 - **本文ペインが文書の先頭にある（`scrollTop` が 0）ときは、先頭のまま保つ**（Front Matter を出したときに、出した表が上へ押し出されて見えなくならないように。4.116.0）。
 - **この保ち方（`#markdown` の直下の要素のうち Front Matter の器を除いたものから、いちばん内側のブロックまでたどる）を正とする**（DSP-311 の見え方もこれに合わせる）。行番号・Front Matter・`GitHub view`・表示倍率のどの切り替えでも同じ関数を使い、基準の取り方を分けない（戻し方だけ、表示倍率では上の割合を使う）。
 
@@ -2977,6 +2994,19 @@ export function readingTop()          // 履歴に記録する値。保ってい
 
 - **`--line-col-width` は `#viewer` ではなく、`#markdown` と `#linenumbers` に書き、`inherits: false` とする**（[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)。IMP-246, DSP-130）。`#viewer` に書くと、本文の全体の体裁が計算し直される。
 - **`readpos.js` に、決めた位置を保つ関数を足す**（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。IMP-220 の「描き終えるまで保つ」。4.192.0 で、1 つの `holdPosition` としていたものを、上の一覧の 5 つに分けた——終わりを知っているのは手順 8、位置を決めるのは手順 9 と本文のリンクで、呼ぶ所が違うため）。`moveTo` に渡すのは、上端に保つ要素か、当て直す `scrollTop` のどちらか 1 つとする。当て直しと、利用者のスクロールの見分け方と、終わり方は、`keepReadingPosition` と同じ 1 つの関数（`stay`）が受け持つ。**保つものは同時に 1 つだけ**で、後から始めたほうが引き継ぐ。
+- **当て直す値（`{ scrollTop }`）を保っている間に、本文の高さの変わる操作（倍率・行番号・コメントペイン・ペインの幅・Front Matter・`GitHub view`・テーマ）が来たら、値を、操作の後の本文での値に写しながら保つ**（4.196.0）。控えた値は、操作の前の本文で描き終えたときのものなので、そのまま当てると違う所になる（倍率を 1 段変えただけで、検査の文書で 5,840px ずれた）。描いていない図の高さはまだ分からないので、1 度に写せない。
+  - 操作の直前と直後に、`#markdown` の直下の要素ごとの長さ（その上端から、次の上端まで）を控える。図を描き終えるたびに、上から数え直して、値の指す要素と、その中の割合を求め、いまの本文での位置に直す。
+  - 操作の前の長さは、操作の後に変わっていない要素では控えたもの、**描いた図と画像では、いまの長さ**（倍率にも書体にも追随しない。DSP-021）、そのほか（数式など）では、本文と同じ割合で変わったものとする。
+  - 続けて操作が来たら、写し方を重ねる。要素の数が変わったら（ふつうは起きない）、写さずに値を当てる。
+  - **操作の前の長さは、操作を行う前に求める**——テーマなどの切り替えは、描いた図を原文へ戻すので、後では図かどうかを見分けられない。
+  - **`GitHub view` の切り替えだけは、ぴったりにはならない**——図の見た目が変わり（Mermaid）、描かなくなる（PlantUML・WaveDrom）ので、操作の前の高さが分からない。検査の文書では、Mermaid の図だけのもので 357px、PlantUML の図の多いもので約 3,100px ずれた。描き終えてから切り替えれば、ずれない。**本文の幅より広い図のある文書でのペインの開閉と幅の変更**も、描いていなかった図が縮む分だけずれる（検査の文書で 78px）。
+- **コメントペインの高さも見張り、文書を替えるときと隠すときに消す**（4.196.0。IMP-280）。前の本文の高さが残っていると、出したときに本文が実物より長くなり、すぐに縮んで、位置が下端で切り詰められる。L1 で、それを利用者のスクロールと取り違えて、保つのをやめることがあった。
+- **検索やコメントで移ったとき（`holdHere`）に保つのは、渡された要素そのものではなく、途中で消えないブロックとする**（4.196.0）: 図とコードのブロック（`.code-block`）、無ければ行の目印を持つ要素、無ければ `<mark>` の親。検索のハイライトは検索を閉じると、図の原文は図が描けると、本文から無くなる。無くなった要素を保っていると、合わせ直さないまま、エンジンの働きだけが止まり、図が描けるたびに画面が飛ぶ。長い原文の途中を見ていて、図に替わって短くなり、保った高さではそのブロックが本文ペインの上へ出てしまうときは、ブロックの上端を見せる。
+- **表の中のものを保っている間に、並べ替えるか、表の拡大画面を開くときは、表そのものに替える**（`holdTable`。4.196.0）。並べ替えると行と一緒に動き、拡大画面を開くと本文から出ていくので、それを追いかけてしまう。拡大画面へ移している間の表の高さは、本文に残した器（`.expand-placeholder`）で見る。
+- **行き先の要素が本文から無くなったら、保つのをやめる**（生 HTML の要素が差し替わったときなど。4.196.0）。
+- **下端での切り詰めと、利用者のスクロールの見分け方**（4.196.0）: 位置が、自分の書いた値より**下**なら、利用者が動かした。**上**で、いま下端に居れば、切り詰め。上で、下端に居ないときは、**動かせる範囲（`scrollHeight - clientHeight`）が、値を書いたときから変わっていて、保ち始めてから利用者の操作（`wheel`・`keydown`・`pointerdown`）が 1 つも無ければ、切り詰め**とみなし、合わせ直す。ほかは利用者が動かした。
+  - 図を差し替える途中では、本文が一瞬短くなって下端で切り詰められ、`ResizeObserver` の知らせが届く前にまた伸びることがある。下端に居るかだけで見分けると、利用者のスクロールと取り違え、下の方を読んでいて離れて戻ったときに、読んでいた所より上に戻った（W1 の実行ファイルで 492px）。
+- **戻る・進むでは、保っていた高さまでは戻らない**（控えるのは、値か、上端に保つ見出しの名前だけ。検索やコメントで移った直後に離れたときは、その見出しが上端に来るか、描きかけの本文での値になる）。
 - **`--line-col-width` も、値が変わらなければ書かない**（4.192.0。IMP-246 の「値が変わらなければ書かない」と同じ）。
 - 表の拡大画面のボタンの器（`.table-actions`。IMP-259）は、生 HTML のブロックの前の目印から後ろの要素を探すとき（`markTarget`）に、空白だけの文字と同じく飛ばす。
 - 表の拡大画面を開いている間（IMP-259）は、位置を求め直さない。
@@ -3246,7 +3276,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 - `toggleComments()`: Markdown の文書を表示していなければ何もしない。**コメントの入力欄が開いていれば `refuseIfEditing()` で拒む**（セルとコードブロックの編集欄なら拒まない。FR-140）。`state.commentsVisible` を反転し、`keepReadingPosition`（IMP-267）の中で切り替え、`saveConfig()` を呼ぶ。**返った `Promise` を控え、コメントの操作はこれが解決するまで受け付けない**（下の「1 つずつ」と同じ扱い。Go 側は、ペインを出す設定が届いてから受け付ける。IMP-303。4.171.0）。**●か吹き出しの中にフォーカスがあれば、隠す前に `deps.focusViewer()`**（UI-051）。
 - **ボタン**: `#btn-comments` の `disabled`（Markdown の文書を表示していない）・`aria-pressed`（出しているか）・**`data-has-comments`（隠していて、一覧が空でない。黄色い点は CSS。DSP-101）**。点を出している間だけ、`aria-label` を `S.tipCommentsMarked` にする（ツールチップは変えない。UI-021）。
 - **設定を保存しないウィンドウ**（`GetInitialState` がゼロ値を返したとき。IMP-211）では、ペインを出す設定が Go 側に届かず、書き込みがすべて拒まれる。コメントのボタンを淡色のままにする（4.171.0）。
-- **ペインの高さ**: `#commentpane` の `--comment-pane-height` に、`#markdown` の下端までの高さを入れ、CSS が `height: max(100%, var(--comment-pane-height))` とする（4.171.0。Claude の案。絶対配置の `100%` は本文ペインの見えている高さなので、短い文書では、ウィンドウの高さが変わっても CSS だけで追随する）。スクロールする器の中の絶対配置は、`top: 0; bottom: 0` では見えている 1 画面分の高さにしかならない（IMP-202）。求め直すのは、行の位置と同じ契機（`#markdown` の大きさの変化。IMP-267）とする。**本文の下端より下へは伸ばさない**（スクロールできる範囲を広げない）。W1 と L1 の両方で、広がらないことを確かめた（4.179.0）。
+- **ペインの高さ**: `#commentpane` の `--comment-pane-height` に、`#markdown` の下端までの高さを入れ、CSS が `height: max(100%, var(--comment-pane-height))` とする（4.171.0。Claude の案。絶対配置の `100%` は本文ペインの見えている高さなので、短い文書では、ウィンドウの高さが変わっても CSS だけで追随する）。**文書を替えるときとペインを隠すときに消す**（`clearDots`。4.196.0。前の本文の高さが残ると、合わせ直すまでの間だけ本文が長くなり、読んでいた所を保つ処理（IMP-267）が、下端での切り詰めを利用者のスクロールと取り違える）。スクロールする器の中の絶対配置は、`top: 0; bottom: 0` では見えている 1 画面分の高さにしかならない（IMP-202）。求め直すのは、行の位置と同じ契機（`#markdown` の大きさの変化。IMP-267）とする。**本文の下端より下へは伸ばさない**（スクロールできる範囲を広げない）。W1 と L1 の両方で、広がらないことを確かめた（4.179.0）。
 - **重なる形のスクロールバー**（4.179.0。DSP-132。利用者の判断）: `initComments` が、見えない試しの器（`overflow-y: scroll`）を 1 度だけ置いて、その場で捨てる。`offsetWidth` と `clientWidth` が同じ（場所を取らない）なら、右端から何 px まで `elementFromPoint` が中身ではなく器そのものを返すかを数え、`#viewer-frame` の `--overlay-scrollbar-width` に入れる（`util.js` の `overlayScrollbarWidth`）。WebKitGTK 2.52.6 で 21px、WebView2 は 0。**エンジンの名前で決めない**（NFR-061）。スクロールするかどうかで動かさない（短い文書でも同じ位置）。
 
 **●の置き方**
@@ -3287,6 +3317,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 - **待ち終えるのは次のときとする。** 応答が届いた（`redraw` でないとき）／`redraw` なら、`state.commentRev` が送ったときの値より大きくなった（その `document:changed` を写した。**応答より先に届いていれば待たない**）／**`error` イベントが届いた・文書が切り替わった・状態画面へ移った・削除を知らされた**（書き込みの後の読み直しだけが失敗すると、`document:changed` は届かない。IMP-195）。取り消しとやり直しでは、`changed` が真で `comments` が `null` なら `redraw` とみなす。**このときは、一覧の版ではなく、送った後に文書が描かれたことで待ち終える**（4.179.0）——本文だけが戻ったとき（チェックボックスなど）は、一覧の版が変わらない（IMP-109 の `crev`）ので、版を待つと終わらない。
 - **編集モードの間の取り消し・やり直しは、続けて押せる**（4.179.0。FR-143）。応答を待つ間、止めるのはコメントの操作だけとする——取り消しは一覧の版を持たないので、取り違えない。**止めるのは、送ったすべての応答が届き、描き直しを待つものの数だけ描き直しが届くまでとする**——1 つ目の描き直しでやめると、残りで一覧がずれる間に次の操作を受け付ける。編集欄が開いていて控えた描き直しは 1 つにまとまるので（IMP-264）、当てたときではなく届いたときに数える。コメントの操作の応答を待つ間は、上のとおり受け付けない。
 - **届いた応答が前の文書のものなら（待つ間に文書が切り替わった）、何もしない**（先に見せた●を戻すこともしない。新しい文書の一覧は版が大きいので、上書きもされない）。
+- **応答を待つ間に先に見せている●は、まだ一覧に無い。** 右クリックメニュー（`dotMenu`）は、付けている途中のコメントの色と完了で組み立て、項目はどれも押せなくする（4.196.0。4.195.0 までは、一覧を引いて例外になり、メニューが出なかった）。
 - 続けて送らない理由: コメントは番号と一覧の版で指す（IMP-324）。前の応答の前に送ると必ず `Stale` になり、消したコメントが理由も無く戻る。**送る直前の版に付け替える作りにしない**——版の照合は、古い一覧で作った指示が別のコメントや別の文書に当たるのを防ぐためのもので、付け替えると守りが働かない（IMP-109）。列に並べて順に送る作りも、描き直しを控える入力欄（IMP-264）と互いに待ち合う形ができるので採らない。
 - ふつうは一瞬である（書き込みと、解き直しが 2 回）。大きな文書で描き直しを伴うときは数秒になりうる。
 
@@ -3320,7 +3351,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 FR-160 / FR-161 / MD-093 / DSP-132 を実装する（4.169.0）。配置は `js/commentpos.js`（探す・控えを作る）と `js/commentmark.js`（ハイライト）。
 
 ```js
-// js/commentpos.js — 自前のモジュールのうち refs.js・util.js だけを import する（描画スモークが直接読む。BR-054）
+// js/commentpos.js — 自前のモジュールのうち commentindex.js（本文の文字の索引。refs.js だけを import する）だけを import する（描画スモークが直接読む。BR-054）
 export function buildIndex(root)                 // 本文の見えている文字を 1 本につなぎ、文字の位置 ↔ ノード・行の対応を持つ
 export function locateAll(index, comments, lastLine)  // [{ line, range, lost }]。range は選んだ文字のものだけ。lastLine は文書の行数（省くと、目印のある最後の行。4.179.0）
 export function rangeOfAnchor(index, anchor)     // 作った控え 1 つの範囲を求め直す（4.179.0）
@@ -3409,10 +3440,11 @@ export function nextOpen(places, from, backwards)    // 移る先の item。無�
 **移動**（`F8` / `Shift+F8` とメニュー。IMP-244）
 
 - ペインを出しているときだけ働く。`refuseIfEditing()` で拒む。ダイアログ・拡大画面・メニューの間は働かない（IMP-244 の振り分け）。
-- 並びは、未完了のコメントのうち●を出せるものを、`rowOfLine`（IMP-267）で求めた縦の位置の順に並べたものとする。同じ高さなら、ファイルに書かれた順。**閉じた折りたたみの中のものは、折りたたみの `<summary>` の位置で並べ、移るときに `openAncestorDetails` で開く。** 隠した Front Matter の中のものは入れない。
+- 並びは、未完了のコメントのうち●を出せるものを、`rowOfLine`（IMP-267）で求めた縦の位置の順に並べたものとする。同じ高さなら、ファイルに書かれた順。**閉じた折りたたみの中のものは、折りたたみの `<summary>` の下端の高さで並べ（見出しそのものに付けたものより後。4.196.0）、その中では文書の順とし、移るときに `openAncestorDetails` で開く。** 隠した Front Matter の中のものは入れない。
 - 始まりは、読む吹き出しが開いていればその●の次（まとめた●なら、その●の最後の次）、無ければ、本文ペインの見えている範囲の上端より下（`Shift+F8` では下端より上）の最初のものとする。無ければ反対の端へ回る。
-- **`nextOpen` の `places` は `[{ item, y, done }]`**（●を出せるものだけ。並びの順は問わない。`item` は一覧の番号、`y` は縦の位置）、`from` は `{ y, item }` とする（4.187.0）。`(y, item)` の組で比べ、`from` より後ろ（`backwards` では前）の、未完了の最初のものを返す。無ければ反対の端から探す。完了したものは飛ばし、未完了が 1 つも無ければ `null`。**始まりが見えている範囲の端のときは、`item` に、同じ高さのものを飛ばさない値（`F8` は -1、`Shift+F8` は一覧の数）を渡す。**
-- **折りたたみの `<summary>` の位置は、`commentplace.js` の `foldOf(at)` が求める**（いちばん外の、閉じた折りたたみ。その見出しも見えなければ `null`。4.191.0）。行だけのコメントでは、`linerows.js` の `elementOfLine(line)` でその行の要素を引いてから探す。
+- **`nextOpen` の `places` は `[{ item, y, rank, done }]`**（●を出せるものだけ。並びの順は問わない。`item` は一覧の番号、`y` は縦の位置、`rank` は閉じた折りたたみの中での文書の順（1 から。中に無ければ 0）。`rank` は 4.196.0）、`from` は `{ y, rank, item }` とする（4.187.0）。`(y, rank, item)` の組で比べ（`comparePlaces`）、`from` より後ろ（`backwards` では前）の、未完了の最初のものを返す。無ければ反対の端から探す。完了したものは飛ばし、未完了が 1 つも無ければ `null`。**始まりが見えている範囲の端のときは、`item` に、同じ高さのものを飛ばさない値（`F8` は -1、`Shift+F8` は一覧の数。`rank` は 0 と `Infinity`）を渡す。**
+- **折りたたみの中の順は、`commentplace.js` の `compareInFold(a, b)` が決める**（4.196.0）: その行の要素（`elementOfLine`。無ければ、選んだ文字を含む要素）の文書の順、同じ要素なら行の番号、選んだ文字の始まりの順。**閉じた中のものは、どれも同じ高さになる**ので、4.195.0 まではファイルに書かれた順になり、開くと順が入れ替わった。
+- **折りたたみの `<summary>` の位置は、`commentplace.js` の `foldOf(at)` が求める**（いちばん外の、閉じた折りたたみ。その見出しも見えなければ `null`。4.191.0。`y` は見出しの下端。4.196.0）。行だけのコメントでは、`linerows.js` の `elementOfLine(line)` でその行の要素を引いてから探す。
 - 移った先が見えていなければ、本文ペインの上から 1/3 の所に来るようにスクロールし（スムーズにしない。FR-041）、●の置き直しを待ってから吹き出しを開く。
 - **1 つも無ければ `S.commentsNoOpen` を情報で出す。** `Hide done` には左右されない。
 

@@ -73,8 +73,8 @@ type ScrollDTO struct {
 | `Mode` | 動作 | 使う場面 |
 | --- | --- | --- |
 | `top` | 文書の先頭へ | ファイルを開く、ツリー選択、リンク遷移（アンカーなし） |
-| `anchor` | `Anchor` の見出しがペイン上端付近に来る位置へ | アンカー付きリンク |
-| `restore` | `Top` の値へ復元する | 履歴移動（FR-051） |
+| `anchor` | `Anchor` の見出しがペイン上端付近に来る位置へ（無ければ `Top` の値へ。リンクでは 0。4.196.0） | アンカー付きリンク |
+| `restore` | `Top` の値へ復元する | 履歴移動（FR-051。**見出しを上端に保っている間に離れたものは `anchor`**。IMP-311。4.196.0） |
 | （上の 3 つのどれか） | 確認画面を出した時点で控えた指示（`pendingScroll`）をそのまま渡す | 確認画面の `Open anyway` と、確認画面の間の `F5` でそのまま描画できたとき（FR-016, IMP-192, IMP-314。4.132.0） |
 | `keep` | **フロントエンドが現在の位置をそのまま保つ**。`Top` は使わない | 再読み込み、更新の自動検知（FR-014, FR-015） |
 
@@ -372,7 +372,7 @@ type EditorResultDTO struct {
 | `CopyTreePath(path string)` | 絶対パス | `TreeActionDTO`（絶対パスをコピーする。`Copy absolute path`） | FR-036, AR-062 |
 | `CopyTreeRelativePath(path string)` | 絶対パス（ツリールートそのものは受け付けない） | `TreeActionDTO`（ツリールートからの相対パスをコピーする。`Copy relative path`。4.101.0） | FR-036, AR-062 |
 | `GetTreeRoot()` | — | `string`（フロントエンドは呼ばない。ツリールートは `InitialStateDTO.TreeRoot`・`tree:root-changed`・`TreeActionDTO` で受け取る） | FR-030 |
-| `SetScrollTop(top int)` | 現在のスクロール位置 | — | FR-051 |
+| `SetScrollTop(top int, anchor string)` | 現在のスクロール位置と、上端に保っている行き先の名前（無ければ空。4.196.0） | — | FR-051 |
 | `NoteWindowSize()` | — | —（最大化も最小化もしていなければ、いまのウィンドウの大きさを `App.cfg` に控える。ディスクへは書かず、保存も予約しない（UI-114 の例外）。`OnBeforeClose` の後は何もしない。IMP-194。4.104.0。最小化と `OnBeforeClose` の後は 4.105.0。[BUG-032](../bugs/2026-11-29-bug-032-window-size-maximized.md)） | UI-110, UI-111, UI-114 |
 | `UpdateConfig(patch ConfigDTO)` | 変更後の設定（テーマは light / dark のときだけ受け取る。IMP-303） | — | UI-110, UI-114 |
 | `CopyToClipboard(text string)` | コピー対象 | `error` | FR-061, FR-063, AR-062 |

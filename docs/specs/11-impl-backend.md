@@ -1958,6 +1958,7 @@ MD-051 を実装する（4.186.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emo
 - **HTML に U+FE0F が無ければ何もしない**（NFR-011）。
 - **IMP-116 の走査には混ぜない。** そちらの走査をするかどうかは、画像の記法の URL に印を付けるかと一緒に、描く前に決める（`walksAround`。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)）。U+FE0F があるかは描いた後でないと分からない（ショートコードが絵文字に替わる）ため、条件に足すと、印の無い画像の URL を 2 度書き換えることになる。
 - `pre`・`code`・`kbd`・`samp`・数式の器（`math-inline` / `math-block`）の中は包まない。**Front Matter の表の中も包まない**（GitHub の実物で確かめていない。確かめたら決める）。
+- **「中か」は、ブラウザと同じ決まりで木を組んで確かめる**（4.196.0。`wrapRootImages`（IMP-116）と同じ形の骨組みを `html.ParseFragment` に通す）。開きと閉じのタグを数えるだけだと、閉じ忘れた `<kbd>`（段落の終わりで閉じる）の後ろを、文書の終わりまでコードの中とみなし、絵文字が小さいままになる。閉じ忘れた `<code>` のように、ブラウザが次の段落へ引き継ぐものは、引き継いだ先も中とみなす。**木にできない文書（入れ子が深すぎるなど）では、どれも包まない**（大きさのために、文書を開けなくしない）。970 KB の文書に絵文字が 42,000 個あるとき、0.13 秒かかった（変換の全体は 1.2 秒）。
 - `class="emoji-lg"` はサニタイズの許可リストに足さない（書き手が同じクラスを書いて、文字を大きくできないようにする。NFR-030）。
 - 見えている文字は変わらないので、`VisibleTexts`（IMP-123）と `visible.js`（IMP-266）の数え方、修飾の書き換えの確かめ（IMP-124。ソースから作る並びを比べる）は変えない。
 - 見出しのアウトライン（`Heading.Text`）・スラッグ（IMP-117）は、包む前の文字から作るので変わらない。
@@ -2999,6 +3000,7 @@ type Entry struct {
     Path      string
     ScrollTop int    // フロントエンドから受け取るスクロール位置
     Anchor    string // アンカー付きリンクで開いた場合のフラグメント（復号済み。IMP-302）
+    ScrollAnchor string // 図と数式を描き終える前に離れたとき、上端に保っていた行き先の名前。無ければ空（IMP-311。4.196.0）
 }
 
 type History struct {
@@ -3010,7 +3012,7 @@ const MaxHistory = 50 // FR-051
 
 func NewHistory() *History
 func (h *History) Push(e Entry)              // 前方履歴を破棄して追加
-func (h *History) SetScrollTop(top int)      // 現在位置のスクロール位置を更新
+func (h *History) SetScrollTop(top int, anchor string) // 現在位置のスクロール位置と ScrollAnchor を更新（anchor は 4.196.0）
 
 // 戻る・進む（4.75.0。v1.1.0 の Back / Forward は、開く前に位置を動かしていた。BUG-023）
 func (h *History) Peek(delta int) (Entry, bool) // 位置を動かさずに、delta（-1: 戻る / +1: 進む）先の項目を返す
@@ -3148,7 +3150,7 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error)
 | `openFromDialog` / `openFromDrop` | 親ディレクトリへ変更 | 積む | 先頭 |
 | `openFromArgs` | **変更しない**（起動時に `session.ResolveStartup` が決めたツリールートのまま。IMP-193。4.188.0） | 積む | 先頭（`--anchor` があれば、その見出しの位置。IMP-193。4.186.0） |
 | `openFromTree` / `openFromLink` | **変更しない**（FR-030, FR-052） | 積む | 先頭（アンカー指定時はその位置） |
-| `openFromHistory` | 変更しない | 積まない | `restore`: 記録された位置を復元 |
+| `openFromHistory` | 変更しない | 積まない | `restore`: 記録された位置を復元（**`ScrollAnchor` が空でなければ、`anchor`: その見出しの位置。`Top` に記録された位置も入れ、見出しが無くなっていたらそこへ**。描きかけの本文での位置は、描き終えた後と違う。IMP-311。4.196.0） |
 | `openFromReload` | 変更しない | **積まない**（FR-051） | `keep`: 現在位置を維持（**確認画面を読み直して描画できたときは、控えた指示 `pendingScroll`**。4.132.0） |
 | `openFromConfirm` | **変更しない**（確認時に変更済み） | **積まない**（確認時に積み済み） | **確認画面を出した時点で控えた指示**（`pendingScroll`。アンカーの位置・記録された位置・先頭のどれか。FR-016。4.132.0。それまでは常に先頭） |
 
@@ -3256,9 +3258,9 @@ func ParseCascade(value string) int
 
 const MaxCascade = 20
 
-// CascadeStep は、steps 段ずらしてもウィンドウが作業領域に収まるなら steps を、はみ出すなら 0 を返す（UI-011。4.186.0）。
+// CascadeShift は、steps 段目のウィンドウを、中央から右下へずらす量を返す（UI-011。4.196.0。4.195.0 までの CascadeStep に代わる）。
 // step は 1 段の大きさ、marginX / marginY は中央に置いたときの作業領域の左上からの余白（単位はどれも同じ）。
-func CascadeStep(steps, step, marginX, marginY int) int
+func CascadeShift(steps, step, marginX, marginY int) (x, y int)
 ```
 
 `os.Getwd()` と `os.Executable()` の呼び出しは `main.go` 側で行い、結果を引数として渡す。**実行環境に依存する値を関数内で直接取得しない**（UT-035）。
@@ -3312,8 +3314,8 @@ func FindReadme(dir string) (string, bool)
 - `--cascade` は、`onStartup` の `WindowCenter` の直後に使う。**Windows だけで行う**（`desktop/cascade_windows.go`。ほかの OS は何もしない `cascade_other.go`）:
   1. `runtime.WindowGetPosition` で中央の位置を控え、`runtime.WindowSetPosition(0, 0)` の後にもう一度読む。Wails v2.15.0 の Windows の実装は、**読む値は画面の座標、書く値は作業領域の左上からの座標**なので、2 つの差が、中央に置いたときの余白になる
   2. 1 段の大きさは、32 に画面の拡大率（`ScreenGetAll` の `PhysicalSize` と `Size` の幅の比。取れなければ 1）を掛けた画素数とする
-  3. `CascadeStep` の返した段数だけ、余白に足した位置へ `WindowSetPosition` で置く
-- 使った段数を `App.cascade` に控える（中央へ戻したら 0）。**新しいウィンドウを開くたびに 1 ずつ増やした値を渡す**（`App.nextCascade`。同じウィンドウから続けて開いても重ならない）。20 を超えたら 1 に戻す。
+  3. `CascadeShift` の返した量を、余白に足した位置へ `WindowSetPosition` で置く。**縦と横を別々に数え、余白に入る段数（`margin / step`）を超えたら、その向きだけ 1 段目に戻る**（`((steps - 1) % 入る段数 + 1) * step`。1 段も入らなければ 0。4.196.0。利用者の判断）
+- 渡された段数を `App.cascade` に控える（1 段目に戻した向きがあっても変えない。4.196.0）。**新しいウィンドウを開くたびに 1 ずつ増やした値を渡す**（`App.nextCascade`。同じウィンドウから続けて開いても重ならない）。20 を超えたら 1 に戻す。
 - 段数が 0 のとき（ふつうの起動）は、位置を読み直さず、`WindowCenter` のままとする。
 - **`--anchor` と `--cascade` の値は、`desktop.StartOptions`（`Anchor`・`Cascade`）として `desktop.NewApp` に渡す**（4.188.0）。`session.Startup` には入れない——`ResolveStartup` が決めるのは、開くものとツリールートだけである。
 
