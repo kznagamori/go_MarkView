@@ -1125,6 +1125,22 @@
 .markdown-body summary {
   display: list-item;
   cursor: pointer;
+  /* 題に書いた見出しのアイコンを、三角の左の外へ置くための基準（DSP-023。BUG-141） */
+  position: relative;
+}
+
+/* 題にじかに書いた見出しは、三角の横に並べる（DSP-121。GitHub と同じ。BUG-141）。ブロックのままだと、三角の下の行に落ちる。
+   **見出しをアイコンの基準にしない**（position: static）——基準のままだと、見えていないアイコン（リンク）が三角に重なり、
+   三角を押しても開かずに見出しへ移ってしまう */
+.markdown-body summary > :is(h1, h2, h3, h4, h5, h6) {
+  display: inline-block;
+  position: static;
+}
+
+/* 題の中では、下線と下の余白を付けない（GitHub と同じ） */
+.markdown-body summary :is(h1, h2) {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 /* --- 脚注（DSP-121, MD-051） ---
