@@ -8,6 +8,10 @@ type Entry struct {
 	Path      string // 絶対パス（IMP-025）
 	ScrollTop int    // フロントエンドから受け取るスクロール位置
 	Anchor    string // アンカー付きリンクで開いた場合の見出し ID
+
+	// ScrollAnchor は、図と数式を描き終える前に離れたときに、上端に保っていた行き先（見出しなどの名前。IMP-311。4.196.0）。
+	// 空でなければ、戻ったときは ScrollTop ではなくこちらへ移る——描きかけの本文での位置は、描き終えた後と違う。
+	ScrollAnchor string
 }
 
 // History は表示履歴を保持する（FR-051, IMP-191）。
@@ -109,12 +113,13 @@ func (h *History) at(delta int) (int, bool) {
 	return i, true
 }
 
-// SetScrollTop は現在位置のスクロール位置を更新する（IMP-191, FR-050）。
+// SetScrollTop は現在位置のスクロール位置を更新する（IMP-191, FR-050）。anchor は ScrollAnchor に控えるもの（無ければ空）。
 //
 // 履歴が空のときは何もしない。
-func (h *History) SetScrollTop(top int) {
+func (h *History) SetScrollTop(top int, anchor string) {
 	if h.index < 0 {
 		return
 	}
 	h.entries[h.index].ScrollTop = top
+	h.entries[h.index].ScrollAnchor = anchor
 }

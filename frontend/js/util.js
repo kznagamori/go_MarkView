@@ -87,6 +87,13 @@ function findByName(root, name) {
   return root.querySelector(`a[name="${CSS.escape(name)}"]`);
 }
 
+// fragmentOf は、findInDocument で同じ要素に戻れる名前（id か a の name から、接頭辞を 1 つだけ除いた値）を返す。どちらも無ければ
+// 空（IMP-220 の手順 9, IMP-311。4.196.0）。
+export function fragmentOf(element) {
+  const name = element.id || element.getAttribute("name") || "";
+  return name.startsWith(DOC_ID_PREFIX) ? name.slice(DOC_ID_PREFIX.length) : name;
+}
+
 // findHeading は #markdown の中の h1〜h6 で id が完全に一致する最初の要素を返す。無ければ null
 // （IMP-223, IMP-224, IMP-222）。
 //

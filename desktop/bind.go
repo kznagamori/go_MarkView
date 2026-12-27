@@ -222,17 +222,18 @@ func (a *App) GetTreeRoot() string {
 	return a.treeRoot
 }
 
-// SetScrollTop は現在のスクロール位置を履歴へ記録する（IMP-310, IMP-311）。
+// SetScrollTop は現在のスクロール位置を履歴へ記録する（IMP-310, IMP-311）。anchor は、図と数式を描き終える前に離れるときの、
+// 上端に保っていた行き先（見出しなどの名前）。無ければ空（4.196.0）。
 //
 // フロントエンドは**文書を離れる直前に 1 回だけ**呼ぶ。スクロールのたびには
 // 呼ばない。
-func (a *App) SetScrollTop(top int) {
+func (a *App) SetScrollTop(top int, anchor string) {
 	defer recoverQuiet()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.history.SetScrollTop(top)
+	a.history.SetScrollTop(top, anchor)
 }
 
 // UpdateConfig は設定を更新する（IMP-310, UI-110, UI-114）。

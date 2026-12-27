@@ -131,7 +131,7 @@ type ScrollDTO struct {
 	// **user-content- を Go 側で付けない**（IMP-302）。フロントエンドの findInDocument が
 	// 生のままの値と接頭辞を補った値の順に、本文の中だけを探す（IMP-223, AR-053）。
 	Anchor string `json:"anchor"`
-	Top    int    `json:"top"` // Mode == scrollRestore のときの位置
+	Top    int    `json:"top"` // Mode == scrollRestore のときの位置。戻る・進むの scrollAnchor では、見出しが無いときの位置（4.196.0）
 }
 
 // DocumentDTO は 1 つの文書の表示に必要な情報をまとめる（IMP-302）。

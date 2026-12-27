@@ -198,8 +198,9 @@ export function copyTreeRelativePath(path) {
 
 // setScrollTop は現在のスクロール位置を履歴へ記録する（IMP-311）。
 // **文書を離れる直前に 1 回だけ呼ぶ。** スクロールのたびには呼ばない。
-export function setScrollTop(top) {
-  return App.SetScrollTop(top);
+// anchor は、図と数式を描き終える前に離れるときの、上端に保っていた行き先の名前（無ければ空。4.196.0）。
+export function setScrollTop(top, anchor) {
+  return App.SetScrollTop(top, anchor);
 }
 
 // updateConfig は設定を更新する（UI-110, UI-114）。

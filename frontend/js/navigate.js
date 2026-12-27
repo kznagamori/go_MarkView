@@ -13,7 +13,7 @@ import { leaveDocument } from "./docswitch.js";
 import { loadTreeRoot, markSelected, revealCurrent } from "./filetree.js";
 import { observeHeadings, renderOutline } from "./outline.js";
 import { showStateScreen } from "./overlay.js";
-import { readingTop } from "./readpos.js";
+import { readingPlace } from "./readpos.js";
 import { state } from "./state.js";
 import { updateStatus, notifyError } from "./status.js";
 import { $ } from "./util.js";
@@ -239,5 +239,6 @@ export async function recordScroll() {
   if (!state.doc) return;
 
   flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
-  await api.setScrollTop(readingTop());
+  const { top, anchor } = readingPlace();
+  await api.setScrollTop(top, anchor);
 }

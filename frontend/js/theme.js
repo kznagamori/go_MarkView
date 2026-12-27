@@ -16,6 +16,7 @@ import { switchPictures } from "./decorate.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
 import { requestLineNumbers } from "./linenumbers.js";
 import { closePngPanel, isPngSaving } from "./pngpanel.js";
+import { keepReadingPosition } from "./readpos.js";
 import { $, withoutTransitions } from "./util.js";
 
 // applyTheme はテーマを画面へ反映する。値は "light" | "dark"。
@@ -70,5 +71,8 @@ export function toggleTheme() {
   //
   // **描き直しが終わったら行番号の置き直しを頼む**（IMP-243, IMP-267。4.116.0）。描き直しの間は高さを固定している
   // （DSP-370）ため、本文の大きさの変化では気づけないことがある（FR-028）。
-  redrawDiagrams($("markdown"), startDrawing()).then(requestLineNumbers);
+  //
+  // **描き終えるまで、読んでいた所を保つ**（IMP-267, DSP-350。4.196.0）。前の描画を止めて描き直すので、見出しへ移った直後（図を描いている
+  // 途中）の切り替えでは、描いていなかった図の分だけ本文が伸びる。
+  keepReadingPosition(() => redrawDiagrams($("markdown"), startDrawing()).then(requestLineNumbers));
 }

@@ -3,6 +3,7 @@
 // 見出しは Go 側が返す DocumentDTO.headings から作る（IMP-117）。
 // **HTML を走査して見出しを抽出しない。** 抽出規則を 2 か所に持たないため。
 
+import { moveTo } from "./readpos.js";
 import { S } from "./strings.js";
 import { $, clear, findHeading, openAncestorDetails } from "./util.js";
 import { flushZoom } from "./zoom.js";
@@ -139,7 +140,7 @@ function onClick(event) {
   // **アウトラインは折りたたみの中の見出しも項目として並べる**（IMP-224）。
   openAncestorDetails(target);
   flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
-  target.scrollIntoView();
+  moveTo({ element: target }); // 本文のリンクと同じく、図を描き終えるまで上端に保つ（FR-014。4.196.0）
   syncActive();
 }
 

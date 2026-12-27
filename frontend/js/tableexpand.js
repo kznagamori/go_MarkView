@@ -10,6 +10,7 @@
 
 import { buildTableBar, comboOf, commandOf } from "./expandbar.js";
 import { pinHScroll } from "./hscroll.js";
+import { holdTable } from "./readpos.js";
 import { state } from "./state.js";
 import { S } from "./strings.js";
 import { $, isTabKey, overlayScrollbarWidth } from "./util.js";
@@ -60,6 +61,7 @@ export function isTableExpandOpen() {
 // openTableExpand は表を移して開く。key は表の番号（`table:<n>`）、opener は押したボタン。
 export function openTableExpand(table, key, opener) {
   if (view || !table.isConnected) return;
+  holdTable(table); // 図を描いている途中でも、本文の表の高さを保つ（IMP-267。4.196.0）
 
   const from = placeOf(table, $("viewer").getBoundingClientRect().top, startEdge(table), table.scrollLeft !== 0, ROW_PEEK);
   view = { table: null, key, opener, placeholder: null, others: [], zoom: 100, head: null, fixed: 0, merged: false, left: table.scrollLeft, opened: 0, unpin() {} };

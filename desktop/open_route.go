@@ -86,7 +86,12 @@ func scrollFor(req openRequest, pending ScrollDTO) ScrollDTO {
 	switch req.src {
 	case openFromHistory:
 		// 記録された位置を復元する（FR-051）。アンカーで開いた文書でも、
-		// 離れる直前に記録した実際の位置のほうが正確である（IMP-311）。
+		// 離れる直前に記録した実際の位置のほうが正確である（IMP-311）。**図を描き終える前に離れたときだけは、
+		// 上端に保っていた見出しへ移る**（描きかけの本文での位置は、描き終えた後と違う。4.196.0）。Top は、その見出しが
+		// 文書から無くなっていたときに使う。
+		if req.scrollTo != "" {
+			return ScrollDTO{Mode: scrollAnchor, Anchor: req.scrollTo, Top: req.scrollTop}
+		}
 		return ScrollDTO{Mode: scrollRestore, Top: req.scrollTop}
 
 	case openFromReload:

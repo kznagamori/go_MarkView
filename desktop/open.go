@@ -26,8 +26,10 @@ type openRequest struct {
 	// anchor はアンカー付きリンク（./a.md#sec）を踏んだときのフラグメント（復号済み。IMP-302）。
 	anchor string
 
-	// scrollTop は openFromHistory で復元するスクロール位置（FR-051）。
+	// scrollTop は openFromHistory で復元するスクロール位置（FR-051）。scrollTo は、空でなければその代わりに移る行き先
+	// （図を描き終える前に離れたときの見出しなど。IMP-311。4.196.0）。
 	scrollTop int
+	scrollTo  string
 
 	// confirmed は FR-016 の「Open anyway」。10 MB 超でも描画する。
 	// 同じファイルの読み直しでは、呼び出し元が渡さなくても openLocked が同意を引き継ぐ。

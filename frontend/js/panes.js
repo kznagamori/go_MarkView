@@ -12,6 +12,7 @@
 import { noteWindowSize } from "./api.js";
 import { state, saveConfig } from "./state.js";
 import { syncActive } from "./outline.js";
+import { isHoldingPlace, keepReadingPosition } from "./readpos.js";
 import { S } from "./strings.js";
 import { $ } from "./util.js";
 
@@ -223,7 +224,15 @@ function clampWidth(px) {
 // keepScroll は本文のスクロール位置を相対位置で維持する（IMP-240, DSP-311）。
 //
 // 幅が変わると折り返し位置が変わるため、絶対座標では読んでいた箇所がずれる。
+//
+// **図を描き終えるのを待って位置を保っている間は、その行き先を保つ**（IMP-267。4.196.0）——描きかけの本文での相対位置は、描き終えた後と違う。
 function keepScroll(mutate) {
+  if (isHoldingPlace()) {
+    keepReadingPosition(mutate);
+    syncActive();
+    return;
+  }
+
   const viewer = $("viewer");
   const before = viewer.scrollHeight - viewer.clientHeight;
   const ratio = before > 0 ? viewer.scrollTop / before : 0;
@@ -256,6 +265,10 @@ function startDrag(name, event) {
   const before = viewer.scrollHeight - viewer.clientHeight;
   const ratio = before > 0 ? viewer.scrollTop / before : 0;
 
+  // 図を描き終えるのを待って位置を保っている間に始めたら、幅を変えるたびに保つ（keepScroll と同じ理由）。途中で描き終えても続ける
+  const held = isHoldingPlace();
+  const apply = held ? keepReadingPosition : (change) => change();
+
   let latest = startWidth;
   let frame = 0;
 
@@ -266,7 +279,7 @@ function startDrag(name, event) {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      writeWidth(name, clampWidth(latest));
+      apply(() => writeWidth(name, clampWidth(latest)));
     });
   };
 
@@ -278,12 +291,14 @@ function startDrag(name, event) {
     $("app").classList.remove("dragging");
 
     // **通知は pointerup で 1 回だけ**（UI-114）。ドラッグ中は Go を呼ばない。
-    setPaneWidth(name, latest);
-    applyResponsive();
-    refresh();
+    apply(() => {
+      setPaneWidth(name, latest);
+      applyResponsive();
+      refresh();
+    });
 
     const after = viewer.scrollHeight - viewer.clientHeight;
-    viewer.scrollTop = Math.round(ratio * after);
+    if (!held) viewer.scrollTop = Math.round(ratio * after);
     syncActive();
   };
 

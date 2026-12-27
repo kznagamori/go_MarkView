@@ -58,6 +58,7 @@ func (a *App) historyMove(delta int) (res OpenResultDTO) {
 		src:       openFromHistory,
 		anchor:    entry.Anchor,
 		scrollTop: entry.ScrollTop,
+		scrollTo:  entry.ScrollAnchor,
 	})
 
 	// 3, 4. **開けなかったときだけ取り除く。** 状態画面は「開けなかった」に入れない——画面がその
