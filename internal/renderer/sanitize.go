@@ -6,9 +6,7 @@ import (
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
-	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/text"
 	"golang.org/x/net/html"
 )
 
@@ -377,24 +375,4 @@ func walksAround(pc parser.Context) bool {
 	raw, known := pc.Get(hasRawHTMLKey).(bool)
 	toml, _ := pc.Get(tomlBodyKey).(bool)
 	return raw || !known || toml
-}
-
-// rawHTMLTransformer は構文木に生 HTML（HTMLBlock / RawHTML）があるかを調べ、
-// Context に置く（走査を省いてよいかの判断（walksAround）。IMP-116）。
-type rawHTMLTransformer struct{}
-
-func (rawHTMLTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
-	found := false
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch n.Kind() {
-		case ast.KindHTMLBlock, ast.KindRawHTML:
-			found = true
-			return ast.WalkStop, nil
-		}
-		return ast.WalkContinue, nil
-	})
-	pc.Set(hasRawHTMLKey, found)
 }

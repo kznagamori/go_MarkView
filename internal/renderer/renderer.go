@@ -262,6 +262,9 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	if walk {
 		sanitized = wrapRootImages(sanitized) // 一番外側に直にある生 HTML の画像を段落で包む（rootimage.go。BUG-113）
 	}
+	if marks, ok := pc.Get(headingMarksKey).(*headingMarks); ok {
+		sanitized, headings = numberHeadings(sanitized, headings, marks) // 生 HTML の見出し（rawheading.go。BUG-139）
+	}
 
 	return Result{
 		HTML:          wrapLargeEmoji(string(sanitized)), // 最後に 1 度だけ（IMP-145。emojisize.go。BUG-115）

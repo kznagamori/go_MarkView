@@ -40,6 +40,12 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 	s := newSlugger()
 	// 空スライスへの変換は Render が行う（UT-203 ケース 5）。ここでは追加した分だけを持つ。
 	var headings []Heading
+	// 生 HTML の見出しがあれば、合わせて文書の順に番号を付けるため、ここでは印を入れるだけにする（rawheading.go。BUG-139）。
+	var marks *headingMarks
+	if raw, _ := pc.Get(hasRawHeadingKey).(bool); raw {
+		marks = newHeadingMarks()
+		pc.Set(headingMarksKey, marks)
+	}
 
 	// ast.Walk はここでは失敗しない。walker がエラーを返さないため。
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -49,6 +55,14 @@ func (headingTransformer) Transform(doc *ast.Document, reader text.Reader, pc pa
 		}
 
 		plain, slugSource := headingText(h, source)
+		if marks != nil {
+			if !containsRawHeading(h, source) { // `## <h3>A</h3>` の中身は、内側の見出しのもの（ブラウザは外側をそこで閉じる）
+				h.SetAttributeString("id", []byte(marks.id(len(headings))))
+				marks.slugs = append(marks.slugs, slugSource)
+				headings = append(headings, Heading{Level: h.Level, Text: plain})
+			}
+			return ast.WalkSkipChildren, nil
+		}
 
 		// 重複の判定と連番はスラッグで行い、接頭辞は id 属性へ書くときに
 		// ここ 1 か所で付ける（IMP-117 の 6）。Slug の中で付けると UT-202 が
