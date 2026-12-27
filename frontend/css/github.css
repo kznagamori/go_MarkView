@@ -158,8 +158,9 @@
   overflow: visible;
 }
 
-/* 表のセルの最後にあるときは、段落と同じく下の余白を取らない（DSP-122。BUG-161） */
-#app[data-view="github"] .markdown-body.is-markdown td > .math-block:is(:last-child, .is-tail) {
+/* 本文・引用・Alert・表のセルの最後にあるときは、段落と同じく下の余白を取らない（DSP-024, DSP-122。4.228.0。セルは BUG-161）。
+   is-tail は decorate.js の markTails が付ける */
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-block.is-tail, td > .math-block:last-child) {
   margin-bottom: 0;
 }
 
