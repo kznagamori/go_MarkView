@@ -11,22 +11,25 @@ import (
 
 // okComments は、決めたコメントがどれも期待のとおりに求まった結果を組み立てる。
 func okComments() commentsReport {
-	results := func(drawn bool) []commentResult {
+	results := func(drawn, view bool) []commentResult {
 		var out []commentResult
 		for _, p := range commentProbes {
 			r := commentResult{Line: p.Line, Lost: p.Lost}
 			if p.Comment.Kind == "text" && !p.Lost && !(p.Diagram && drawn) {
-				r.Text = p.wantText()
+				r.Text, r.Again = p.wantText(), p.wantText()
+				if view && p.Math {
+					r.Text = strings.Replace(r.Text, "$z_1$", "z1z_1z1", 1) // KaTeX の描いた数式の文字
+				}
 			}
 			out = append(out, r)
 		}
 		return out
 	}
-	round := func(drawn bool) []commentsLocate {
-		return []commentsLocate{{"hidden", results(drawn)}, {"table", results(drawn)}, {"source", results(drawn)}}
+	round := func(drawn, view bool) []commentsLocate {
+		return []commentsLocate{{"hidden", results(drawn, view)}, {"table", results(drawn, view)}, {"source", results(drawn, view)}}
 	}
 	got := commentsReport{
-		Imported: true, Lines: 36, Drawn: 3, Before: round(false), After: round(true),
+		Imported: true, Lines: 36, Drawn: 3, Before: round(false, false), After: round(true, false), GitHub: round(true, true),
 		CanHighlight: true, Highlights: okLayers(),
 	}
 	for _, s := range commentSelections {
@@ -155,6 +158,16 @@ func TestCheckCommentPositions(t *testing.T) {
 			same, []string{"mv-comment-done-current（4）が mv-comment-red（4）より手前にない"}},
 		{"11 完了したものを、開いていないのに塗る", func(c *commentsReport) { c.Highlights[0].Size = 2 },
 			same, []string{"mv-comment-red の範囲が 2 個"}},
+		{"13 GitHub view の間、値の数式を含む文字が見つからない", func(c *commentsReport) { c.GitHub[1].Results[probeAt(t, "v")].Lost = true },
+			same, []string{"GitHub view・Front Matter table [v GitHub view でだけ数式になる所を含む文字]: 見つからない"}},
+		{"13 GitHub view の間、範囲が無い", func(c *commentsReport) { c.GitHub[1].Results[probeAt(t, "v")+1].Text = "" },
+			same, []string{"GitHub view・Front Matter table [v GitHub view でだけ数式になる所だけ]: 範囲の文字が"}},
+		{"13 GitHub view の間、範囲が別の所", func(c *commentsReport) { c.GitHub[1].Results[probeAt(t, "v")].Text = "value of" },
+			same, []string{"GitHub view・Front Matter table [v GitHub view でだけ数式になる所を含む文字]: 範囲の文字が"}},
+		{"14 見つけた範囲から作り直した控えが違う", func(c *commentsReport) { c.GitHub[1].Results[probeAt(t, "v")].Again = "value of here" },
+			same, []string{"GitHub view・Front Matter table [v GitHub view でだけ数式になる所を含む文字]: 見つけた範囲から作り直した控えが"}},
+		{"13 GitHub view の間の結果が無い", func(c *commentsReport) { c.GitHub = nil },
+			same, []string{"GitHub viewの結果が 0 件"}},
 		{"10 結果が 1 つ足りない", func(c *commentsReport) { c.Before[1].Results = c.Before[1].Results[1:] },
 			same, []string{"描く前・Front Matter table: 結果が"}},
 		{"10 Front Matter の見せ方が足りない", func(c *commentsReport) { c.After = c.After[:2] },

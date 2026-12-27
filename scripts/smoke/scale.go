@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -14,6 +16,9 @@ import (
 // 手当てを外したが（4.168.0）、**検査は残す**。ほかの部は 100 % でしか描かないので、この部だけ 175 % で起動して描く。
 //
 // **題（title:）のある図も、ここで見る**（BUG-082）。縮めて出す横長の図の題が出ていることも確かめる。
+//
+// **文書を離れるときに履歴へ記録する位置（IMP-311）も、ここで見る**（BUG-136。4.197.0）。表示スケールが 100 % でないと、
+// scrollTop は端数になる。Go の SetScrollTop は int で受けるので、端数のまま渡すと断られ、文書を開く操作まで止まっていた。
 
 // scaleFactor は表示スケール。**Windows の標準の選択肢のうち、誤差が乗るもの**（ほかは 350 %）。
 const scaleFactor = 1.75
@@ -30,6 +35,9 @@ const (
 
 	// scaleShrunk は、縮めて出す図とみなす縮尺。縮めた図は、これより小さく出ていなければ、確かめたことにならない。
 	scaleShrunk = 0.5
+
+	// scaleRound は、記録する位置が画面の位置とずれてよい差（px）。整数に丸める分だけ。
+	scaleRound = 0.5
 )
 
 // scaleDiagram は決めた図 1 つ。**ラベルは英語にする**——CI の Linux に日本語の書体が無くても、折り返す長さになる。
@@ -108,6 +116,17 @@ func verifyScaleDoc(rendered renderer.Result, path string) error {
 type scaleReport struct {
 	DPR      float64        `json:"dpr"` // ページの devicePixelRatio
 	Diagrams []scaledResult `json:"diagrams"`
+
+	RecordError string         `json:"recordError"` // navigate.js の recordScroll を呼べなかった理由
+	Records     []scaledRecord `json:"records"`     // 見出しへ移るたびに、recordScroll を呼んだ結果（見出しの数だけ）
+	Refused     string         `json:"refused"`     // Go が断ったときに、recordScroll が投げた例外。無ければ空
+}
+
+// scaledRecord は、見出し 1 つへ移って recordScroll を呼んだ結果（BUG-136）。
+type scaledRecord struct {
+	Shown float64  `json:"shown"` // 画面の scrollTop
+	Sent  *float64 `json:"sent"`  // SetScrollTop に渡った値。呼ばれなければ nil
+	Error string   `json:"error"` // recordScroll が投げた例外。無ければ空
 }
 
 type scaledResult struct {
@@ -128,7 +147,65 @@ type scaledLabel struct {
 
 // checkScale は scale 部の判定。
 func checkScale(_ renderer.Result, _ goVisible, got report) []string {
-	return append(checkCommon(got), checkScaledLabels(got.Scale)...)
+	return slices.Concat(checkCommon(got), checkScaledLabels(got.Scale), checkScaledRecords(got.Scale))
+}
+
+// checkScaledRecords は、端数の位置から文書を離れるときに、整数を Go へ渡すことを判定する（UT-834。BUG-136。IMP-311）。
+// **空なら合格。** 端数の位置が 1 つも無ければ、確かめたことにならない。
+func checkScaledRecords(got scaleReport) []string {
+	if got.RecordError != "" {
+		return []string{"位置の記録: recordScroll を呼べない: " + got.RecordError}
+	}
+
+	if len(got.Records) != len(scaleDiagrams) {
+		return []string{fmt.Sprintf("位置の記録: 記録が %d 件（見出しの数の %d 件を期待）", len(got.Records), len(scaleDiagrams))}
+	}
+
+	var failures []string
+
+	fractions, bad, first := 0, 0, ""
+
+	for _, r := range got.Records {
+		if r.Shown != math.Trunc(r.Shown) {
+			fractions++
+		}
+
+		if reason := checkRecord(r); reason != "" {
+			if bad++; bad == 1 {
+				first = reason
+			}
+		}
+	}
+
+	if bad > 0 {
+		failures = append(failures, fmt.Sprintf("位置の記録: %d 件のうち %d 件が誤り（初めのもの: %s）", len(got.Records), bad, first))
+	}
+
+	if fractions == 0 {
+		failures = append(failures, "位置の記録: 端数の位置が 1 つも無い（端数のときを確かめられていない）")
+	}
+
+	if got.Refused != "" {
+		failures = append(failures, "位置の記録: 記録を断られると例外を投げる（文書を開く操作まで止まる。IMP-311）: "+got.Refused)
+	}
+
+	return failures
+}
+
+// checkRecord は記録 1 件の理由を返す。問題が無ければ空。
+func checkRecord(r scaledRecord) string {
+	switch {
+	case r.Sent == nil:
+		return "Go へ渡していない " + r.Error
+	case *r.Sent != math.Trunc(*r.Sent):
+		return fmt.Sprintf("整数でない値 %v を渡した（Go は int で受ける。BUG-136）", *r.Sent)
+	case math.Abs(*r.Sent-r.Shown) > scaleRound:
+		return fmt.Sprintf("画面の位置 %v に、%v を渡した", r.Shown, *r.Sent)
+	case r.Error != "":
+		return "例外: " + r.Error
+	}
+
+	return ""
 }
 
 // checkScaledLabels は、175 % で描いた図のラベルが折り返されて、文字が切れていないことを判定する（UT-834）。

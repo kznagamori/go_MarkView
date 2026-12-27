@@ -247,7 +247,7 @@ func TestCheckRefMatching(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Cells = r.Cells[:len(r.Cells)-1]
 			},
-			want: []string{"セルが 30 個（一覧は 31 個"},
+			want: []string{"セルが 32 個（一覧は 33 個"},
 		},
 		{
 			name: "9 一覧に 4 種類の由来のどれかが無ければ落ちる",

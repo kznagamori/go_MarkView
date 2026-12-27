@@ -1,6 +1,6 @@
 // collectmisc.js — 描画スモークテストのページ側で、PlantUML の処理系の動き・画面の枠・見出しの多い文書の速さ・
-// 表示スケールを変えたときの Mermaid のラベルの事実を集める（BR-054, E2E-109, UT-827〜UT-829, UT-834。4.133.0・4.159.0）。
-// **ここでも判定しない。**
+// 表示スケールを変えたときの Mermaid のラベル・検索のハイライトの事実を集める（BR-054, E2E-109, UT-827〜UT-829, UT-834, UT-840。
+// 4.133.0・4.159.0・4.198.0）。**ここでも判定しない。**
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -121,7 +121,35 @@ export async function collectScale(lazy, root, report) {
         })),
     });
   }
+
+  try {
+    await collectRecords(root, out);
+  } catch (error) {
+    out.recordError = message(error);
+  }
 }
+
+// collectRecords は、見出しへ移るたびに本番の recordScroll（navigate.js。IMP-311）を呼び、Go へ渡った値を集める（UT-834。
+// BUG-136）。代役の SetScrollTop（stub-app.js）は、本物と同じく整数でない値を断る。
+async function collectRecords(root, out) {
+  const { recordScroll } = await import("./js/navigate.js");
+  const { moveTo } = await import("./js/readpos.js");
+  const { scrollTops } = await import("./wailsjs/go/desktop/App.js");
+  const viewer = document.getElementById("viewer");
+  const record = () => recordScroll().then(() => "", message);
+
+  for (const element of root.querySelectorAll("h2")) {
+    moveTo({ element });
+    scrollTops.sent.length = 0;
+    const error = await record();
+    out.records.push({ shown: viewer.scrollTop, sent: scrollTops.sent[0] ?? null, error });
+  }
+
+  scrollTops.refuse = true;
+  out.refused = await record();
+  scrollTops.refuse = false;
+}
+
 
 const PICTURE_LIMIT_MS = 5000;
 const PICTURE_STEP_MS = 50;
@@ -159,3 +187,35 @@ export async function collectPicture(apply, root, report) {
 // themesLoaded は、PlantUML のテーマの定義を読み込んだかを返す（UT-827 のケース 14。MD-085。4.172.0）。
 export const themesLoaded = () =>
   performance.getEntriesByType("resource").some((entry) => new URL(entry.name).pathname.endsWith("/vendor/plantuml/themes.js"));
+
+// collectSearch は、本番の searchmark.js で決めた検索をして、ハイライトした文字と、解いて元へ戻ったかを返す（UT-840。BUG-137）。
+// 本文につないでいない器の中で行うので、ほかの検査の対象は変わらない。
+export async function collectSearch(cases, out) {
+  let mod = null;
+  try {
+    mod = await import("./js/searchmark.js");
+  } catch (error) {
+    out.error = message(error);
+    return;
+  }
+  if (typeof mod.highlight !== "function" || typeof mod.clearHighlights !== "function") {
+    out.error = "searchmark.js に highlight / clearHighlights がない（IMP-241）";
+    return;
+  }
+  out.imported = true;
+
+  out.results = cases.map(({ html, query }) => {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    const before = box.innerHTML;
+    const result = { query, error: "", hits: [], restored: false };
+    try {
+      result.hits = mod.highlight(box, query).map((mark) => mark.textContent);
+      mod.clearHighlights(box);
+      result.restored = box.innerHTML === before;
+    } catch (error) {
+      result.error = message(error);
+    }
+    return result;
+  });
+}

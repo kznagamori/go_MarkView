@@ -65,6 +65,7 @@ func printV110(got report) {
 
 	if got.Sort.Imported || got.Sort.Error != "" {
 		fmt.Printf("  sort     imported=%t results=%d %s\n", got.Sort.Imported, len(got.Sort.Results), got.Sort.Error)
+		fmt.Printf("  search   imported=%t results=%d %s\n", got.Search.Imported, len(got.Search.Results), got.Search.Error)
 	}
 
 	if got.Refs.Imported || got.Refs.Error != "" {
@@ -127,7 +128,7 @@ func printV133(got report, mode string) {
 			got.Speed.SyncMS, got.Speed.Error)
 
 	case modeScale:
-		fmt.Printf("  scale    dpr=%v diagrams=%d\n", got.Scale.DPR, len(got.Scale.Diagrams))
+		fmt.Printf("  scale    dpr=%v diagrams=%d records=%d\n", got.Scale.DPR, len(got.Scale.Diagrams), len(got.Scale.Records))
 
 		for _, d := range got.Scale.Diagrams {
 			fmt.Printf("           svg=%d scale=%.2f title=%q labels=%d %s\n", d.SVG, d.Scale, d.Title, len(d.Labels), d.Error)

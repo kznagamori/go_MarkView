@@ -24,10 +24,11 @@ var smokeRefLayout = refLayout{
 	},
 	Cells: []string{
 		// 先頭の Front Matter の器の中のセル（4.118.0。文書の順）: title の th・td、tags の th・td と中の 1 行の表の
-		// td 2 つ（smoke / e2e）、owner の th・td と中の横の表の th 2 つ（name / role）・td 2 つ（markview / test）。
+		// td 2 つ（smoke / e2e）、math の th・td（4.219.0）、owner の th・td と中の横の表の th 2 つ（name / role）・td 2 つ（markview / test）。
 		// どれも cell: の目印を持たない（gfm-none）
 		originGFMNone, originGFMNone,
 		originGFMNone, originGFMNone, originGFMNone, originGFMNone,
+		originGFMNone, originGFMNone,
 		originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
 		// 本体 2 行の表: 見出し 2 + 本体 2 行 x 2 列
 		originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
@@ -57,6 +58,16 @@ var smokeRefLayout = refLayout{
 		{originGFM, "https://example.com/b"},
 		{originGFM, "www.example.com/c"},
 		{Origin: originNoKey},
+		// GitHub が文字のまま出す数式の段落（4.204.0。BUG-143）
+		{originGFM, "../docs/bugs/2026-12-27-bug-143-github-view-math-text.md"},
+		// 段落の途中の $$…$$ の段落（4.206.0。BUG-145）
+		{originGFM, "../docs/bugs/2026-12-27-bug-145-math-in-paragraph.md"},
+		// GitHub が書いたとおりには渡さない数式の段落（4.213.0。BUG-152）
+		{originGFM, "../docs/bugs/2026-12-27-bug-152-github-view-math-backslash.md"},
+		// Front Matter の値の数式を装ったものの説明の段落（4.219.0。BUG-158）
+		{originGFM, "../docs/bugs/2026-12-27-bug-158-front-matter-math.md"},
+		// リストや折りたたみの中の $$…$$ の説明の段落（4.220.0。BUG-159）
+		{originGFM, "../docs/bugs/2026-12-27-bug-159-github-view-nested-display-math.md"},
 		{Origin: originGFMNone},
 	},
 	Blocks: []blockSpec{
@@ -100,7 +111,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（111 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（123 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -148,12 +159,25 @@ var smokeTextLayout = []string{
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 106〜108: 裸の URL の段落・偽装した範囲の説明と生 HTML の p（4.163.0）
 	originGFM, originGFM, originNoKey,
-	// 109・110: 脚注（li は gfm-none、中の p は gfm）
+	// 109〜111: GitHub が文字のまま出す数式の段落・偽装したものの説明と生 HTML の p（4.204.0）
+	originGFM, originGFM, originNoKey,
+	// 112・113: 段落の途中の $$…$$ の段落と、$$…$$ を 2 つ並べた段落（4.206.0）
+	originGFM, originGFM,
+	// 114・115: GitHub が書いたとおりには渡さない数式の段落と、生 HTML で偽装したものの p（4.213.0）
+	originGFM, originNoKey,
+	// 116・117: Front Matter の値の数式を装ったものの説明と、生 HTML の p（4.219.0）
+	originGFM, originNoKey,
+	// 118〜120: リストや折りたたみの中の $$…$$ の節（段落と、広いリストの li と中の p。4.220.0）
+	originGFM, originGFMNone, originGFM,
+	// 121・122: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（160 個。4.118.0。WaveDrom の節の
-// 20 個は 4.133.0、裸の URL の 3 個は 4.163.0、大きく出す絵文字の 1 個は 4.187.0。UT-815 のケース 26〜28）。
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（179 個。4.118.0。WaveDrom の節の
+// 20 個は 4.133.0、裸の URL の 3 個は 4.163.0、大きく出す絵文字の 1 個は 4.187.0、文字のまま出す数式の 3 個は 4.204.0、
+// 段落の途中の $$…$$ の 2 個は 4.206.0、書いたとおりには渡さない数式の 3 個は 4.213.0、Front Matter の値の数式の 3 個（表の行 1 つと、
+// 装ったものの 2 個。**ここから後ろのコメントの番号は、1 つずつ小さい**）は 4.219.0、リストや折りたたみの中の $$…$$ の 8 個は 4.220.0。UT-815 の
+// ケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
 // **IMP-129 の表を testdata/smoke.md に当てて人が数えた**（v1.2.0-rc.4 までの実装は data-line を出さないため、
@@ -167,8 +191,8 @@ var smokeTextLayout = []string{
 // 由来は gfm と raw-wrong-key だけである（形の崩れた値はサニタイズが落とし、鍵の無い要素は data-line を持たない）。
 // **行の値は持たない**——判定は lineOf の結果と data-line に書かれた行を比べる（marks.go）。
 var smokeLineLayout = []string{
-	// 0〜3: 先頭の Front Matter の器（1 行目）と、一番外の縦の表の tr 3 つ（title / tags / owner。キーの行）
-	originGFM, originGFM, originGFM, originGFM,
+	// 0〜4: 先頭の Front Matter の器（1 行目）と、一番外の縦の表の tr 4 つ（title / tags / math / owner。キーの行）
+	originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 4〜10: 冒頭（h1・段落 2・IMPORTANT の Alert の div と中の p を 2 組）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
 	// 11〜25: Mermaid の h2 と、h3 と図の器を 7 組
@@ -222,6 +246,17 @@ var smokeLineLayout = []string{
 	originGFM, originGFM, originGFM,
 	// 155〜157: 裸の URL の段落・偽装した範囲の説明と、生 HTML の p の前の span.line-mark（4.163.0）
 	originGFM, originGFM, originGFM,
-	// 158: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 158〜160: 文字のまま出す数式の段落・偽装したものの説明と、生 HTML の p の前の span.line-mark（4.204.0）
+	originGFM, originGFM, originGFM,
+	// 161・162: 段落の途中の $$…$$ の段落と、$$…$$ を 2 つ並べた段落（4.206.0）
+	originGFM, originGFM,
+	// 163〜165: GitHub が書いたとおりには渡さない数式の段落と、数式のブロックと、偽装したものの前の目印（4.213.0）
+	originGFM, originGFM, originGFM,
+	// 166・167: Front Matter の値の数式を装ったものの説明と、生 HTML の p の前の span.line-mark（4.219.0）
+	originGFM, originGFM,
+	// 168〜175: リストや折りたたみの中の $$…$$ の節（段落・広いリストの li と中の p・数式のブロック 2 つ・折りたたみの開きの前の
+	// span.line-mark・数式のブロック・閉じの前の span.line-mark。4.220.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 176: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }

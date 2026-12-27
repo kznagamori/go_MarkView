@@ -71,6 +71,7 @@ func checkAssets(rendered renderer.Result, visible goVisible, got report) []stri
 	failures = append(failures, checkCodeViews(smokeRefLayout, got.CodeView)...) // 4.187.0（codeview.go）
 
 	failures = append(failures, checkLargeEmoji(rendered.HTML)...) // 4.187.0（visible.go）
+	failures = append(failures, checkSearch(got.Search)...)        // 4.198.0（search.go）
 
 	return append(failures, checkVisibleText(visible, got.Visible)...)
 }

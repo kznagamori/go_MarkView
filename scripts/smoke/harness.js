@@ -43,7 +43,7 @@ import {
 import { collectMarks } from "./_smoke_marks.js";
 
 // 4.133.0 の検査（WaveDrom・GitHub view・処理系の動き・画面の枠・速さ。UT-825〜UT-829）。
-import { collectEngine, collectOverflow, collectPicture, collectScale, collectSpeed, themesLoaded } from "./_smoke_misc.js";
+import { collectEngine, collectOverflow, collectPicture, collectScale, collectSearch, collectSpeed, themesLoaded } from "./_smoke_misc.js";
 import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
 // Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
@@ -178,12 +178,13 @@ async function main() {
     speed: { imported: false, error: "", headings: 0, items: 0, current: 0, renderMs: 0, observeMs: 0, syncMs: 0 },
     // 4.168.0（assets 部と limits 部）と 4.159.0（scale 部）の検査。
     measure: { drawn: 0, bbox: 0, probe: 0 },
-    scale: { dpr: 0, diagrams: [] },
+    scale: { dpr: 0, diagrams: [], recordError: "", records: [], refused: "" }, // 後の 3 つは 4.197.0（BUG-136）
     // 4.172.0（assets 部の <picture> と themes.js、style 部）。
     picture: { imported: false, error: pictureError, stages: [] },
     themesLoaded: false,
     style: { imported: false, error: "", stages: [] },
     codeView: { imported: false, error: "", blocks: [], turns: [] }, // 4.187.0（assets 部と github 部）
+    search: { imported: false, error: "", results: [] }, // 4.198.0（assets 部。BUG-137）
     comments: {
       imported: false,
       error: "",
@@ -191,6 +192,7 @@ async function main() {
       drawn: 0,
       before: [],
       after: [],
+      gitHub: [],
       selections: [],
       anchors: [],
       canHighlight: false,
@@ -326,6 +328,7 @@ async function drawDocument(root, config, report) {
     collectOverflow(report);
 
     report.themesLoaded = themesLoaded();
+    await collectSearch(config.searchCases || [], report.search);
     if (report.picture.imported) await collectPicture(applyPictureTheme, root, report);
     if (refs) await collectCodeViews(refs, root, blocks, originalLines, report.codeView);
   }

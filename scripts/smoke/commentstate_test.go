@@ -15,7 +15,7 @@ func okState() commentStateReport {
 		Colors:   []string{"red=Must fix", "=Comment", "blue=Question", "green=Suggestion"},
 		Heaviest: []string{"", "blue", "", "red", "green", "done", "done", "", "blue", "red"},
 		Count:    commentCount{Open: 5, Done: 3, ByColor: map[string]int{"red": 1, "": 2, "blue": 1, "green": 1}},
-		Next:     []int{7, 0, 0, 0, 1, 3, 7, 3, 1, 0, 3, 7, -1, -1},
+		Next:     []int{7, 0, 0, 0, 1, 3, 7, 3, 1, 0, 3, 1, 2, 7, -1, -1},
 		Visible: []visibleState{
 			{false, []int{0, 1, 2, 3, 4, 5, 6, 7}, true}, {true, []int{0, 1, 3, 4, 7}, true}, {false, []int{0, 1, 2, 3, 4, 5, 6, 7}, true},
 		},
@@ -52,7 +52,11 @@ func TestCheckCommentState(t *testing.T) {
 			[]string{"移る先 [同じ高さはファイルの順] が 7（3 を期待"}},
 		{"4 端で止まる", func(c *commentStateReport, _ *commentStateInput) { c.Next[6] = -1 },
 			[]string{"移る先 [終わりで反対の端へ回る] が -1（7 を期待"}},
-		{"4 1 つも無いのに移る", func(c *commentStateReport, _ *commentStateInput) { c.Next[12] = 5 },
+		{"4 折りたたみの中を、ファイルに書かれた順に移る", func(c *commentStateReport, _ *commentStateInput) { c.Next[11] = 0 },
+			[]string{"移る先 [折りたたみの中は文書の順] が 0（1 を期待"}},
+		{"4 後ろへ移るとき、折りたたみの中を飛ばす", func(c *commentStateReport, _ *commentStateInput) { c.Next[12] = 4 },
+			[]string{"移る先 [後ろへ: 折りたたみの中は文書の順] が 4（2 を期待"}},
+		{"4 1 つも無いのに移る", func(c *commentStateReport, _ *commentStateInput) { c.Next[14] = 5 },
 			[]string{"移る先 [未完了が 1 つも無い] が 5（-1 を期待"}},
 		{"5 隠しても、完了したものが残る", func(c *commentStateReport, _ *commentStateInput) { c.Visible[1].Items = wantAll },
 			[]string{"Hide done の 1 回目の一覧が"}},
@@ -72,7 +76,7 @@ func TestCheckCommentState(t *testing.T) {
 		{"8 本番のモジュールが無い", func(c *commentStateReport, _ *commentStateInput) { *c = commentStateReport{Error: "not found"} },
 			[]string{"not found"}},
 		{"8 途中で止まった", func(c *commentStateReport, _ *commentStateInput) { c.Error = "boom" }, []string{"boom"}},
-		{"8 結果が足りない", func(c *commentStateReport, _ *commentStateInput) { c.Next = c.Next[1:] }, []string{"結果の数が 10・13・3"}},
+		{"8 結果が足りない", func(c *commentStateReport, _ *commentStateInput) { c.Next = c.Next[1:] }, []string{"結果の数が 10・15・3"}},
 	}
 
 	for _, tt := range tests {

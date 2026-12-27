@@ -19,9 +19,11 @@ const SETTLE_STEPS = 3; // 続けてこの回数そろえば、落ち着いた�
 export async function collectGitHub({ lazy, refs, state, tablesort }, root, blocks, report) {
   let view = null;
   let links = null;
+  let math = null;
   try {
     view = await import("./js/githubview.js");
     links = await import("./js/githublinks.js");
+    math = await import("./js/githubmath.js");
   } catch (error) {
     report.github.error = message(error);
     return;
@@ -50,8 +52,9 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     updateFormatButtons() {},
     focusViewer() {},
   });
-  // 裸の URL のリンクの範囲（renderDocument の手順 1c。4.163.0。BUG-093）
+  // 裸の URL のリンクの範囲と、文字のまま出す数式（renderDocument の手順 1c。4.163.0・4.204.0。BUG-093, BUG-143）
   links.applyGitHubLinks(root);
+  math.applyGitHubMath(root);
 
   // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
   await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
@@ -95,6 +98,10 @@ async function collectStage(refs, state, root, blocks) {
     settled,
     blocks: collectSources(root, blocks),
     math: collectMathSides(root),
+    texts: collectMathTexts(refs, root),
+    ownLines: collectOwnLineMaths(root),
+    tex: collectMathTeX(refs, root),
+    only: collectMathOnly(refs, root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
     links: collectLinkRanges(refs, root),
@@ -114,6 +121,48 @@ function collectLinkRanges(refs, root) {
       href: a.getAttribute("href") || "",
       target: refs.ownLinkTarget(a) || "",
     })),
+  }));
+}
+
+// collectMathTexts は、GitHub が文字のまま出す数式ごとに、鍵が合うかと、いま文字で出している文字（数式なら空）を返す
+// （UT-826 のケース 23〜26。4.204.0。BUG-143）。
+function collectMathTexts(refs, root) {
+  return [...root.querySelectorAll("[data-math-github]")].map((element) => {
+    const drawn = element.querySelector(".katex") !== null;
+    return {
+      own: refs.ownGitHubMath(element) !== null,
+      drawn,
+      text: drawn ? "" : element.textContent,
+    };
+  });
+}
+
+// collectMathTeX は、GitHub が書いたとおりには渡さない数式ごとに、鍵が合うかと、いま描いている TeX（描いていなければ空）を返す（UT-826 の
+// ケース 31〜34。4.213.0。BUG-152）。
+function collectMathTeX(refs, root) {
+  return [...root.querySelectorAll("[data-tex-github]")].map((element) => ({
+    own: refs.ownGitHubTeX(element) !== null,
+    tex: element.querySelector(".katex annotation")?.textContent ?? "",
+  }));
+}
+
+// collectMathOnly は、GitHub view の間だけ数式にする文字ごとに、鍵が合うかと、いま描いている TeX か、出している文字を返す（UT-826 の
+// ケース 35〜38。4.219.0。BUG-158）。
+function collectMathOnly(refs, root) {
+  return [...root.querySelectorAll("[data-math-only-github]")].map((element) => {
+    const tex = element.querySelector(".katex annotation")?.textContent ?? "";
+    return { own: refs.ownGitHubOnlyMath(element) !== null, tex, text: tex ? "" : element.textContent };
+  });
+}
+
+// collectOwnLineMaths は、独立した行に描く印（data-display）の付いた数式ごとに、描き方を返す（UT-826 のケース 27〜30。4.206.0。BUG-145）。
+// 独立した行かは、KaTeX の描き方（katex-display）と、要素がブロックとして置かれているかの両方で見る。リストなどの中のブロックも同じ（4.220.0。
+// BUG-159）。GitHub が文字のまま出すものは、collectMathTexts が見る。
+function collectOwnLineMaths(root) {
+  return [...root.querySelectorAll("[data-display]:not([data-math-github])")].map((element) => ({
+    display: element.dataset.display,
+    drawn: element.querySelector(".katex") !== null,
+    own: element.querySelector(".katex-display") !== null && getComputedStyle(element).display === "block",
   }));
 }
 
@@ -179,7 +228,8 @@ function collectSources(root, blocks) {
 function collectMathSides(root) {
   const size = (element) => (element ? element.getBoundingClientRect() : { width: 0, height: 0 });
 
-  return [...root.querySelectorAll(".math-inline, .math-block")].map((element) => {
+  // 文字のまま出しているものは、collectMathTexts が見る
+  return [...root.querySelectorAll(":is(.math-inline, .math-block):not([data-as-text])")].map((element) => {
     const mathml = size(element.querySelector(".katex-mathml"));
     const html = size(element.querySelector(".katex-html"));
     return {

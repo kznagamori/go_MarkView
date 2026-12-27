@@ -43,7 +43,8 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 		name  string
 		modes []commentsLocate
 		drawn bool
-	}{{"描く前", got.Before, false}, {"描いた後", got.After, true}} {
+		view  bool // GitHub view の間か
+	}{{"描く前", got.Before, false, false}, {"描いた後", got.After, true, false}, {"GitHub view", got.GitHub, true, true}} {
 		if len(round.modes) != len(frontMatterModes) {
 			add("%sの結果が %d 件（Front Matter の見せ方 %d つを期待）", round.name, len(round.modes), len(frontMatterModes))
 			continue
@@ -56,6 +57,9 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 			}
 			for k, p := range commentProbes {
 				r := mode.Results[k]
+				if r.Text != "" && p.Comment.Kind == "text" && !p.Lost && !(p.Diagram && round.drawn) && r.Again != p.wantText() {
+					add("%s [%s]: 見つけた範囲から作り直した控えが %q（%q を期待。直すたびに、コメントの付いた文字が変わる）", at, p.Mark, r.Again, p.wantText())
+				}
 				switch {
 				case r.Lost != p.Lost:
 					add("%s [%s]: 見つからない = %t（%t を期待）。返った行 %d", at, p.Mark, r.Lost, p.Lost, r.Line)
@@ -64,6 +68,12 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 				case p.Diagram && round.drawn:
 					if r.Text != "" {
 						add("%s [%s]: 図を見せているのに、範囲の文字 %q がある（見えない所を塗る。IMP-281）", at, p.Mark, r.Text)
+					}
+				case p.Math && round.view:
+					// 数式の要素の文字は書かれたものと違うので、前後の文字と、範囲があることだけを見る
+					before, after, _ := strings.Cut(p.wantText(), commentsMath)
+					if r.Text == "" || !strings.HasPrefix(r.Text, before) || !strings.HasSuffix(r.Text, after) {
+						add("%s [%s]: 範囲の文字が %q（%q で始まり %q で終わることを期待）", at, p.Mark, r.Text, before, after)
 					}
 				case p.Comment.Kind == "text" && !p.Lost && r.Text != p.wantText():
 					add("%s [%s]: 範囲の文字が %q（控えた文字 %q を期待。行は合っていても、別の所をハイライトする）", at, p.Mark, r.Text, p.wantText())
@@ -91,7 +101,7 @@ func withoutDiagramText(modes []commentsLocate) []commentsLocate {
 		results := slices.Clone(mode.Results)
 		for k := range results {
 			if commentProbes[k].Diagram {
-				results[k].Text = ""
+				results[k].Text, results[k].Again = "", ""
 			}
 		}
 		out = append(out, commentsLocate{FrontMatter: mode.FrontMatter, Results: results})

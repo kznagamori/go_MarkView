@@ -16,10 +16,12 @@ export async function collectComments(lazy, state, root, config, report) {
   let pos = null;
   let mark = null;
   let frontMatter = null;
+  let math = null;
   try {
     pos = await import("./js/commentpos.js");
     mark = await import("./js/commentmark.js");
     frontMatter = await import("./js/frontmatter.js");
+    math = await import("./js/githubmath.js");
   } catch (error) {
     out.error = message(error);
     return;
@@ -38,10 +40,16 @@ export async function collectComments(lazy, state, root, config, report) {
     FM_MODES.map((mode) => {
       state.frontMatter = mode;
       frontMatter.applyFrontMatter(root);
-      const found = pos.locateAll(pos.buildIndex(root), config.comments);
+      const index = pos.buildIndex(root);
+      const found = pos.locateAll(index, config.comments);
       return {
         frontMatter: mode,
-        results: found.map((r) => ({ line: r.line, lost: Boolean(r.lost), text: r.range ? squeeze(r.range.toString()) : "" })),
+        results: found.map((r) => ({
+          line: r.line,
+          lost: Boolean(r.lost),
+          text: r.range ? squeeze(r.range.toString()) : "",
+          again: r.range ? (pos.anchorFromRange(index, r.range)?.quote ?? "") : "",
+        })),
       };
     });
 
@@ -58,6 +66,14 @@ export async function collectComments(lazy, state, root, config, report) {
     await lazy.drawMath(root);
     out.drawn = root.querySelectorAll(".mermaid-rendered svg, .wavedrom-rendered img, .katex").length;
     out.after = locate();
+
+    // GitHub view の間だけ数式になる文字（Front Matter の値。4.219.0。BUG-158）を数式にして、もう一度求め、元へ戻す
+    state.gitHubView = true;
+    math.applyGitHubMath(root);
+    await lazy.drawMath(root);
+    out.gitHub = locate();
+    state.gitHubView = false;
+    math.applyGitHubMath(root);
 
     state.frontMatter = "hidden";
     frontMatter.applyFrontMatter(root);

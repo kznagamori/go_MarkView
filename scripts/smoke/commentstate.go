@@ -57,6 +57,7 @@ var stateGroups = []struct {
 type statePlace struct {
 	Item int     `json:"item"`
 	Y    float64 `json:"y"`
+	Rank int     `json:"rank,omitempty"` // 閉じた折りたたみの中での、文書の順（1 から）。中に無ければ 0
 	Done bool    `json:"done"`
 }
 
@@ -75,6 +76,12 @@ const (
 // 高さ（ファイルに書かれた順にする）。4 は●を出せない（隠した Front Matter の中）ので、入っていない。
 var statePlaces = []statePlace{
 	{Item: 3, Y: 300}, {Item: 0, Y: 100}, {Item: 5, Y: 400, Done: true}, {Item: 7, Y: 50}, {Item: 2, Y: 200, Done: true}, {Item: 1, Y: 300},
+}
+
+// foldPlaces は、閉じた折りたたみの中のものを持つ並び（4.196.0）。4 は折りたたみの見出しの行、0・1・2 は中（文書の順では 1 → 0 → 2。
+// 高さはどれも見出しの下端）、3 は折りたたみの後ろ。
+var foldPlaces = []statePlace{
+	{Item: 0, Y: 60, Rank: 2}, {Item: 1, Y: 60, Rank: 1}, {Item: 2, Y: 60, Rank: 3}, {Item: 3, Y: 90}, {Item: 4, Y: 50},
 }
 
 // stateStep は、F8（Back なら Shift+F8）を 1 回押したときの、移る先。
@@ -99,6 +106,8 @@ var stateSteps = []stateStep{
 	{Name: "後ろへ: 同じ高さ", Places: statePlaces, From: stateFrom{300, 3}, Back: true, Want: 1},
 	{Name: "後ろへ: 完了を飛ばす", Places: statePlaces, From: stateFrom{300, 1}, Back: true, Want: 0},
 	{Name: "後ろへ: 先頭で反対の端へ回る", Places: statePlaces, From: stateFrom{50, 7}, Back: true, Want: 3},
+	{Name: "折りたたみの中は文書の順", Places: foldPlaces, From: stateFrom{50, 4}, Want: 1},
+	{Name: "後ろへ: 折りたたみの中は文書の順", Places: foldPlaces, From: stateFrom{90, 3}, Back: true, Want: 2},
 	{Name: "未完了が 1 つだけなら、同じものへ", Places: statePlaces[3:4], From: stateFrom{50, 7}, Want: 7},
 	{Name: "未完了が 1 つも無い", Places: []statePlace{{Item: 5, Y: 400, Done: true}}, From: stateFrom{0, beforeAll}, Want: -1},
 	{Name: "●が 1 つも無い", Places: []statePlace{}, From: stateFrom{0, beforeAll}, Want: -1},

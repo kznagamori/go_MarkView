@@ -13,3 +13,13 @@
 export function UpdateConfig() {
   return Promise.resolve();
 }
+
+// **位置の記録も受ける**（collectmisc.js の collectRecords。UT-834。BUG-136）。渡された値を控え、本物と同じく整数でない値を断る
+// ——Go は int で受けるので、Wails が引数を読めずに断る。refuse を立てると、整数も断る。
+export const scrollTops = { sent: [], refuse: false };
+
+export function SetScrollTop(top) {
+  scrollTops.sent.push(top);
+  if (Number.isInteger(top) && !scrollTops.refuse) return Promise.resolve();
+  return Promise.reject(new Error(`cannot unmarshal number ${top} into Go value of type int`));
+}

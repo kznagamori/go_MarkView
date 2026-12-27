@@ -47,7 +47,11 @@ type githubStage struct {
 	Math      []mathView     `json:"math"`    // 数式
 	Mermaid   []diagramBlock `json:"mermaid"` // Mermaid の図（UT-816 の判定へ渡す）
 	Resources []string       `json:"resources"`
-	Links     []linkRange    `json:"links"` // 裸の URL の広い範囲（4.163.0。BUG-093）
+	Links     []linkRange    `json:"links"`    // 裸の URL の広い範囲（4.163.0。BUG-093）
+	Texts     []mathText     `json:"texts"`    // GitHub が文字のまま出す数式（4.204.0。BUG-143）
+	OwnLines  []ownLineMath  `json:"ownLines"` // 独立した行に描く数式（4.206.0。BUG-145）
+	TeX       []mathTeX      `json:"tex"`      // GitHub が書いたとおりには渡さない数式（4.213.0。BUG-152）
+	Only      []mathOnly     `json:"only"`     // GitHub view の間だけ数式にする文字（4.219.0。BUG-158）
 
 	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜17。4.160.0。BUG-091）。githubmermaid.go が判定する。
 	Labels []string    `json:"labels"` // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
@@ -262,6 +266,10 @@ func checkGitHubStage(set *failureSet, layout refLayout, stage githubStage) {
 	}
 
 	checkLinkRanges(set, stage)
+	checkMathTexts(set, stage)
+	checkOwnLineMaths(set, stage)
+	checkMathTeX(set, stage)
+	checkMathOnly(set, stage)
 
 	if len(stage.Math) == 0 {
 		set.add("数式が 1 つも無い（何も見ないまま通らない）", 0)

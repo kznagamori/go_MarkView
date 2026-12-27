@@ -15,12 +15,12 @@ import (
 
 // commentsDoc は決めた文書の行。**添字 + 1 が行番号である。** 行を足すときは、後ろの期待をすべて数え直す。
 var commentsDoc = []string{
-	"---",                 // 1
-	"title: Front value",  // 2
-	"owner: team",         // 3
-	"---",                 // 4
-	"# Comment positions", // 5
-	"",                    // 6
+	"---",                              // 1
+	"title: Front value of $z_1$ here", // 2（GitHub view の間だけ数式になる。4.219.0）
+	"owner: team",                      // 3
+	"---",                              // 4
+	"# Comment positions",              // 5
+	"",                                 // 6
 	"A first paragraph with one unique phrase inside.", // 7
 	"",                                  // 8
 	"The words repeat me appear here.",  // 9
@@ -124,7 +124,10 @@ func numbered(prefix string, n int) string {
 
 const commentsLastLine = 90
 
-// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜u）。
+// commentsMath は、2 行目の値の、GitHub view の間だけ数式になる文字。
+const commentsMath = "$z_1$"
+
+// commentProbe は決めたコメント 1 つと、期待（UT-836 の a〜v）。
 type commentProbe struct {
 	Mark    string
 	Comment commentAnchor
@@ -132,6 +135,7 @@ type commentProbe struct {
 	Lost    bool   // 元の文字が見つからない
 	Text    string // 範囲の文字。空なら、控えた文字（Comment.Quote）と同じ
 	Diagram bool   // 図のコードに付いたもの。図を見せている間は、範囲が無い（FR-160。4.187.0）
+	Math    bool   // GitHub view の間だけ数式になる文字に付いたもの。その間は、範囲の文字が数式のものになる（4.219.0）
 }
 
 // wantText は、範囲の文字として期待するもの（空白を詰めたもの）。
@@ -192,6 +196,9 @@ var commentProbes = []commentProbe{
 	// 生 HTML で偽装した図の data-source は、画面のどこにも見えない（NFR-030, IMP-260）
 	{Mark: "u 偽装した図の原文", Comment: textAt(90, "", "forged source", ""), Line: 90, Lost: true},
 	{Mark: "u 偽装した図の、見えている文字", Comment: textAt(1, "", "plain words", ""), Line: 90},
+	// GitHub view の間だけ数式になる文字（4.219.0。BUG-158）。**どちらの表示で付けても、もう一方で見つかる**
+	{Mark: "v GitHub view でだけ数式になる所を含む文字", Comment: textAt(2, "", "value of $z_1$ here", ""), Line: 2, Math: true},
+	{Mark: "v GitHub view でだけ数式になる所だけ", Comment: textAt(2, "", "$z_1$", ""), Line: 2, Math: true},
 }
 
 // commentSelection は決めた選択（UT-836 のケース 5）。From の Skip 文字目（UTF-16 の単位）から To の終わりまで。
@@ -280,6 +287,7 @@ type commentsReport struct {
 	Drawn    int              `json:"drawn"`  // 描けた数式と図の数
 	Before   []commentsLocate `json:"before"` // 数式と図を描く前
 	After    []commentsLocate `json:"after"`  // 描き終えた後
+	GitHub   []commentsLocate `json:"gitHub"` // 描き終えた後、GitHub view の間だけの数式も描いたもの（4.219.0。BUG-158）
 
 	Selections   []commentMade `json:"selections"`
 	Anchors      []commentMade `json:"anchors"`
@@ -303,9 +311,10 @@ type commentsLocate struct {
 }
 
 type commentResult struct {
-	Line int    `json:"line"`
-	Lost bool   `json:"lost"`
-	Text string `json:"text"` // 選んだ文字のコメントの、範囲の文字（空白を詰めたもの）
+	Line  int    `json:"line"`
+	Lost  bool   `json:"lost"`
+	Text  string `json:"text"`  // 選んだ文字のコメントの、範囲の文字（空白を詰めたもの）
+	Again string `json:"again"` // その範囲から作り直した控えの文字（4.219.0）
 }
 
 // commentMade は作った控えと、それを使って求め直した行。

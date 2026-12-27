@@ -233,6 +233,8 @@ type pageConfig struct {
 	Mode      string          `json:"mode"` // 部の名前（passes.go）
 	RefKey    string          `json:"refKey"`
 	SortCases []sortCaseInput `json:"sortCases"`
+	// SearchCases は決めた検索（UT-840。4.198.0）。
+	SearchCases []searchCaseInput `json:"searchCases"`
 
 	// WaveLimits は見積もりに渡す WaveJSON の原文（UT-825）、Headings は本文の見出し（outline.js に渡す。UT-829）。
 	WaveLimits []string      `json:"waveLimits"`
@@ -291,7 +293,7 @@ func runPass(p pass, frontendDir, browser, refKey string, timeout time.Duration)
 
 	config, err := json.Marshal(pageConfig{
 		Mode: p.mode, RefKey: refKey, SortCases: sortCaseInputs(), WaveLimits: waveLimitInputs(), Headings: pageHeadings(rendered),
-		StyleStages: styleStages(), Comments: commentsInput(),
+		StyleStages: styleStages(), Comments: commentsInput(), SearchCases: searchCaseInputs(),
 	})
 	if err != nil {
 		return 0, nil, fmt.Errorf("ページへ渡す値を組み立てられない: %w", err)

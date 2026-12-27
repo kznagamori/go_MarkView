@@ -1,6 +1,7 @@
 ---
 title: 描画スモークテスト用の文書
 tags: [smoke, e2e]
+math: 値の中の $x_1$ と、関数$y$は
 owner: {name: markview, role: test}
 ---
 
@@ -471,4 +472,43 @@ WaveDrom の 3 種類の図（波形 `signal`・ビットの配置 `reg`・論�
 
 <p><span data-link-github="0123456789abcdef:https://example.com/fake">fake <a href="https://example.com/wide">wide</a> range</span></p>
 
+GitHub が文字のまま出す数式（`GitHub view` でだけ文字にする。[BUG-143](../docs/bugs/2026-12-27-bug-143-github-view-math-text.md)）: 関数$f\{x\}$は、空けて書いた $g(x)$ と違う。
+
+生 HTML で偽装した数式（別の鍵。**どちらの表示でも数式のまま**）:
+
+<p>関数<span class="math-inline" data-math-github="0123456789abcdef:$fake$">h(x)</span>は</p>
+
+段落の途中の `$$…$$`（自分の行だけに書いたものは、既定の表示でだけ独立した行に描く。[BUG-145](../docs/bugs/2026-12-27-bug-145-math-in-paragraph.md)）: 文の途中の $$a+b$$ と、
+$$c+d$$
+の後の文。
+
+$$e_1$$
+$$e_2$$
+
 [^v]: 脚注の本文。
+
+GitHub が書いたとおりには渡さない数式（`GitHub view` でだけ GitHub の TeX で描く。[BUG-152](../docs/bugs/2026-12-27-bug-152-github-view-math-backslash.md)）: 空けて書いた $\{x\}\,y$ と、次のブロック。
+
+$$\{z\}$$
+
+<p>偽装したもの <span class="math-inline" data-tex-github="0123456789abcdef:fake">h(y)</span></p>
+
+Front Matter の値の数式（`math` の値。`GitHub view` でだけ数式で描く。[BUG-158](../docs/bugs/2026-12-27-bug-158-front-matter-math.md)）を装ったもの（別の鍵。**どちらの表示でも文字のまま**）:
+
+<p>式 <span data-math-only-github="0123456789abcdef:fake">not math</span></p>
+
+リストや折りたたみの中の、段落の全体が `$$…$$` のもの（`GitHub view` でだけ、文の中に描くか文字で出す。[BUG-159](../docs/bugs/2026-12-27-bug-159-github-view-nested-display-math.md)）:
+
+- 項目
+
+  $$i$$
+
+  $$
+  j
+  $$
+
+<details open><summary>折りたたみ</summary>
+
+$$k$$
+
+</details>

@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // UT-834: 表示スケールを変えたときの Mermaid のラベルの判定（BR-054, MD-080, UI-012, IMP-231。BUG-083・BUG-082）。
 // 期待値は人が書いたリテラル（UT-031）。
@@ -67,5 +70,66 @@ func TestCheckScaledLabels(t *testing.T) {
 				t.Errorf("失敗が %d 件（%d 件を期待）: %v", len(got), c.want, got)
 			}
 		})
+	}
+}
+
+// UT-834（ケース 19〜29）: 端数の位置から文書を離れるときに記録する位置の判定（FR-051, UI-012, IMP-311。BUG-136。4.197.0）。
+func TestCheckScaledRecords(t *testing.T) {
+	sent := func(v float64) *float64 { return &v }
+
+	ok := func() scaleReport {
+		return scaleReport{Records: []scaledRecord{
+			{Shown: 258.28570556640625, Sent: sent(258)},
+			{Shown: 671.4285888671875, Sent: sent(671)},
+			{Shown: 1200, Sent: sent(1200)},
+			{Shown: 1500.5714111328125, Sent: sent(1501)},
+			{Shown: 2000, Sent: sent(2000)},
+			{Shown: 2100, Sent: sent(2100)},
+			{Shown: 2200, Sent: sent(2200)},
+			{Shown: 2300, Sent: sent(2300)},
+			{Shown: 2400, Sent: sent(2400)},
+			{Shown: 2500, Sent: sent(2500)},
+			{Shown: 2600, Sent: sent(2600)},
+			{Shown: 2700, Sent: sent(2700)},
+		}}
+	}
+
+	cases := []struct {
+		name   string
+		change func(*scaleReport)
+		want   int // 失敗の数
+	}{
+		{"19: 端数の位置でも整数を渡す", func(*scaleReport) {}, 0},
+		{"20: 端数のまま渡した（BUG-136）", func(r *scaleReport) { r.Records[0].Sent = sent(258.28570556640625) }, 1},
+		{"21: 2 か所で端数のまま渡した（1 件にまとめる）", func(r *scaleReport) {
+			r.Records[0].Sent, r.Records[3].Sent = sent(258.28570556640625), sent(1500.5714111328125)
+		}, 1},
+		{"22: 画面の位置とちょうど 0.5 px 違う", func(r *scaleReport) { r.Records[0] = scaledRecord{Shown: 258.5, Sent: sent(259)} }, 0},
+		{"23: 画面の位置と 1 px 違う", func(r *scaleReport) { r.Records[2].Sent = sent(1201) }, 1},
+		{"24: Go へ渡していない", func(r *scaleReport) { r.Records[2].Sent = nil }, 1},
+		{"25: 整数を渡したが、例外を投げた", func(r *scaleReport) { r.Records[2].Error = "boom" }, 1},
+		{"26: 端数の位置が 1 つも無い", func(r *scaleReport) {
+			for i := range r.Records {
+				r.Records[i] = scaledRecord{Shown: 100, Sent: sent(100)}
+			}
+		}, 1},
+		{"27: Go が断ると、例外を投げる", func(r *scaleReport) { r.Refused = "cannot unmarshal" }, 1},
+		{"28: recordScroll を呼べない", func(r *scaleReport) { *r = scaleReport{RecordError: "navigate.js を読めない"} }, 1},
+		{"28: 記録はそろったが、その後で止まった", func(r *scaleReport) { r.RecordError = "boom" }, 1},
+		{"29: 記録の数が足りない・何も無い", func(r *scaleReport) { r.Records = slices.Clone(r.Records[:11]) }, 1},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := ok()
+			c.change(&r)
+			if got := checkScaledRecords(r); len(got) != c.want {
+				t.Errorf("失敗が %d 件（%d 件を期待）: %v", len(got), c.want, got)
+			}
+		})
+	}
+
+	if got := checkScaledRecords(scaleReport{}); len(got) != 1 {
+		t.Errorf("29: 何も集めていないのに、失敗が %d 件（1 件を期待）: %v", len(got), got)
 	}
 }
