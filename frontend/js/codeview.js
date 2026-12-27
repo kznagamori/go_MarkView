@@ -42,7 +42,8 @@ export function initCodeView(given) {
 export function toggleCodeView(key, block, button) {
   const on = !isCodeShown(block);
   if (kindOf(block) === null || block.classList.contains("is-redrawing") || $("app").classList.contains("is-png-saving")) return;
-  if (on && !boxOf(block)) return; // まだ描いていない（原文が見えている）
+  const box = boxOf(block);
+  if (on && (!box || box.hidden)) return; // 原文が見えている（まだ描いていないか、GitHub view の PlantUML と WaveDrom。4.196.0）
 
   // 見えている文字が変わるので検索を閉じ（FR-080）、図から開いた保存の枚も閉じる（IMP-254）
   deps.closeSearch();
