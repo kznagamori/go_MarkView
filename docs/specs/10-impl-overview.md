@@ -113,6 +113,8 @@ go_MarkView/
 │   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter を YAML も TOML も除く。4.116.0 から。IMP-111, IMP-121, IMP-125）
 │   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
 │   │   ├── math.go             数式ノードの保護（IMP-113）
+│   │   ├── mathgithub.go       GitHub が文字のまま出す数式の目印（IMP-146。4.204.0）
+│   │   ├── mathdouble.go       段落の途中の `$$…$$` と、行をまたぐ `$…$`（IMP-113。4.206.0）
 │   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
 │   │   ├── wavedrom.go         wavedrom ブロックの取り出し（IMP-115。4.131.0）
 │   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
@@ -147,6 +149,8 @@ go_MarkView/
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
 │   │   ├── frontmattergh.go    GitHub view のための Front Matter（別名の印・TOML の本文。IMP-125。4.160.0）
 │   │   ├── emojisize.go        大きく出す絵文字の包み（IMP-145。4.186.0）
+│   │   ├── emojihtml.go        HTML の中の絵文字のショートコード（IMP-147。4.207.0）
+│   │   ├── shortcode.go        絵文字のショートコードの決まりと、Markdown の文字への当て方（IMP-147。4.208.0）
 │   │   ├── commentblocks.go    文書の一番外側に単独で置かれた注釈の位置（CommentBlocks。IMP-139。4.169.0。末尾だけでなく全部を返すのは 4.170.0）
 │   │   ├── lines.go            行番号の目印（行の数え方・付ける要素・生 HTML の前の目印。IMP-129。4.116.0）
 │   │   ├── unclosed.go         閉じていない注釈の見分けと、脚注の一覧の前で閉じること（IMP-111, IMP-121。4.189.0）

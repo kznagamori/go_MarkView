@@ -301,7 +301,7 @@ sequenceDiagram
 | WebView2 の版の取得（Windows） | `github.com/wailsapp/go-webview2`（IMP-181） | MIT |
 | Markdown パーサ | `github.com/yuin/goldmark`（GFM 拡張を含む） | MIT |
 | 脚注 | goldmark 標準の Footnote 拡張 | MIT |
-| 絵文字 | `github.com/yuin/goldmark-emoji` | MIT |
+| 絵文字 | `github.com/yuin/goldmark-emoji`（名前の表だけを使う。IMP-147。4.208.0） | MIT |
 | シンタックスハイライト | `github.com/alecthomas/chroma/v2` | MIT |
 | goldmark との接続 | `github.com/yuin/goldmark-highlighting/v2` | MIT |
 | **Front Matter の表の YAML**（FR-029。4.114.0） | `go.yaml.in/yaml/v3`（値の型・引用符の有無・行が分かる。`yaml.v2` では引用符の有無が分からない。**4.116.0 から、YAML の Front Matter はこれだけで読む**。**4.122.0 で `gopkg.in/yaml.v3` から替えた**——2025-04 に作者がアーカイブし、保守は YAML の団体のフォーク `go.yaml.in/yaml/v3` へ移った。API は同じで、v3 の系統はセキュリティの直しだけを出す。利用者の判断） | MIT と Apache-2.0 |

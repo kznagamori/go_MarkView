@@ -46,6 +46,7 @@ frontend/
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
 │   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）
+│   ├── githubmath.js       GitHub view の間、GitHub が数式にしない $…$ を文字で出す（IMP-269。4.204.0）
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
 │   ├── comments.js         コメントの画面の入口。ペインの出し入れと、ペインを押したときの振り分け（IMP-280。4.169.0。4.179.0 で下の 6 つに分けた）
 │   ├── commentview.js      コメントの画面の状態と、●・ハイライト・読む吹き出しの出し方（IMP-280。4.179.0）
@@ -136,8 +137,8 @@ frontend/
 - **`lazy.js` は `puml.js` の `drawPlantUML` / `redrawPlantUML` と、`pumlengine.js` の `ensurePlantUML` / `renderPlantUMLImage`（最後のものは 4.116.0。IMP-233。`pumlengine.js` は 4.175.0 で `puml.js` から分けた）と、`wave.js` の `ensureWaveDrom` / `drawWaveDrom` / `redrawWaveDrom` / `renderWaveDromImage`（IMP-234。4.131.0）と、2 つの `sourceElement`（`plantUMLSource` / `waveDromSource` の名前で。IMP-269。4.131.0）と、`drawing.js` の `startDrawing` を再 export する。** 呼び出し側（`viewer.js` は `drawDiagrams` / `drawMath` / `startDrawing`、`theme.js` は `redrawDiagrams` / `startDrawing`、`codeedit.js` は `redrawDiagrams`（IMP-264）、`pngimage.js` は `renderMermaidImage` / `renderPlantUMLImage`（IMP-255。4.116.0）と `renderWaveDromImage`（4.131.0）、`githubview.js` は `switchDiagramView` / `plantUMLSource` / `waveDromSource`（IMP-269。4.131.0）、描画スモークの `harness.js` は `drawMermaid` / `drawMath` / `drawPlantUML` / `drawWaveDrom`（最後は 4.131.0。BR-054））は `lazy.js` だけを import する（IMP-230 の export の置き場所は変えない）。**`drawing.js` は自前の他のモジュールを import しない**——図の器の連番（IMP-233 の 2 で Mermaid と PlantUML が共有する）と描画の世代を片方に置くと循環する。**`diagramstyle.js` は `switchDiagramStyle` を使う**（IMP-256。4.169.0。本項へは 4.171.0 で書き足した）。
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
-  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカス・**図の見た目の枚を閉じることとボタンの淡色（4.169.0）**は `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
-  - **`githublinks.js` は、自前のモジュールのうち `state.js`・`refs.js` だけを import する**（4.163.0）。`viewer.js` と `githubview.js` が使う。
+  - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）・`githubmath.js`（4.204.0）・`codeview.js`（4.186.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカス・**図の見た目の枚を閉じることとボタンの淡色（4.169.0）**は `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
+  - **`githublinks.js` と `githubmath.js`（4.204.0）は、自前のモジュールのうち `state.js`・`refs.js` だけを import する**（4.163.0）。`viewer.js` と `githubview.js` が使う。
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
 - **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
@@ -1211,7 +1212,7 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
   .forEach((el) => {
     const src = el.textContent;           // Go 側が入れた TeX ソース
     katex.render(src, el, {
-      displayMode:  el.classList.contains('math-block'),
+      displayMode:  isDisplayMath(el),      // .math-block と、段落の途中の独立した行に描くもの（下記。4.206.0）
       throwOnError: false,                // FR-023 と同じ方針。エラーでも描画を継続する
       errorColor:   'var(--danger-fg)',   // 既定の #cc0000 を使わせない（下記）
       trust:        false,                // NFR-030
@@ -1221,6 +1222,7 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
 
 - **KaTeX の auto-render 拡張（`renderMathInElement`）を使わない。** Go 側の変換段階でデリミタ（`$` / `$$`）は既に除去されているため、デリミタ走査では一致しない。加えて auto-render は本文全体を走査するため、コードブロック内の `$` を数式と誤認する余地が生じ、MD-060 の「コードブロック内の `$` は数式として解釈しない」に反する。数式の範囲判定は Go 側の 1 箇所に集約する。
 - 要素ごとに `katex.render` を呼ぶため、1 つの数式の失敗が他の数式へ波及しない。
+- **`GitHub view` の間に文字で出しているもの（`data-as-text`。IMP-269）は描かない。描く相手は、KaTeX を読み終えてから選び直す**（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）——待つ間に `GitHub view` が切り替わると、先に選んだものは中身が文字に替わっており、`$` を含む文字を TeX として描く。
 - 失敗時は `throwOnError: false` により元のソースが赤字で出力される。DSP-271 の「元のソースを `--danger-fg` の等幅テキストで表示」と一致する。
 - **`errorColor` を必ず渡す。** 省略すると KaTeX が既定の `#cc0000` を**インラインスタイル**として書き込み、CSS からは `!important` なしに上書きできない。テーマにも追従しなくなる。トークンを参照する式（`var(--danger-fg)`）をそのまま渡せば、解決は要素の位置で起きるため Light / Dark の双方に追従する。
 - **`GitHub view`（FR-072）でも描き直さない**（4.131.0）。KaTeX は、見える HTML（`.katex-html`）と、読み上げのための MathML（`.katex-mathml`）の両方を出している（`output` の既定の `htmlAndMathml`。**変えない**）。`GitHub view` では CSS が MathML の側を見せて HTML の側を隠す（DSP-024）——描き直した場合と寸法が同じになることを試作で確かめた。
@@ -2501,7 +2503,7 @@ export function pinHScroll(scroller, host) // 決まった 1 つの器に、い�
 ```
 
 - 要素は `<div id="hscroll" aria-hidden="true" hidden><div class="hscroll-thumb"></div></div>` を、**`#viewer-frame` の中（スクロールする `#viewer` の外）**に置く。**WebView のスクロールバーを借りない**——L1 では、出した後に薄れて見えなくなり（FR-125 の「出している間は見え続ける」を満たさない）、触るまで戻らない（試作で確かめた）。
-- **対象の候補**: `#markdown` の中の、`table`（`display: block` の、横に動く器そのもの）・`.code-block pre`・`.media-frame.is-actual`・Front Matter の表と原文の器のうち、`scrollWidth > clientWidth + 1` のもの。
+- **対象の候補**: `#markdown` の中の、`table`（`display: block` の、横に動く器そのもの。Front Matter の表を含む）・`pre`（コードブロック・図の原文・Front Matter の原文・生 HTML のもの）・`.math-block`・`.math-inline[data-display]`（4.206.0）・`.media-frame.is-actual` のうち、`scrollWidth > clientWidth + 1` のもの（FR-125 の「横に動かせるものすべて」。4.195.0 で、数式と生 HTML の `pre` を足した）。
 - **選び方**: 候補のうち、下端が本文ペインの下端より下にあり、上端が本文ペインの下端より上にあるもの（下端をまたいでいるもの）。2 つ以上当たるとき（表の中のコードブロックなど）は、いちばん外側にする。上端が見えたばかりで、見えている高さがバーの高さの 2 倍に満たないものは選ばない。
 - **見つけ方**（4.195.0 で改めた）: 候補の、本文の中での上端と下端を控えておき（本文の大きさか中身が変わったら捨てて、次に選ぶときに測り直す）、下端の線をまたぐものだけを、いまの位置とはみ出しで確かめる。**候補のすべてを `IntersectionObserver` で見張らない**——表が 1,013 個ある 1 MB の文書で、L1 のスクロールの 1 フレームが 3 ms 延びた（NFR-012 の 2 ms を超える）。閉じた折りたたみの中のものは `checkVisibility()` で除く（W1 は、その中の要素も位置と大きさを返す）。
 - **選び直す契機**: スクロールが **100 ms 落ち着いた後**、本文の大きさの変化（`ResizeObserver`）、`#markdown` の子の入れ替わり（本文の差し替え・コードの表示・並べ替え）。**スクロールの 1 コマごとに選び直さない**（L1 で、1 コマ 52 ms が 70 ms になった）。ただし、**いまの対象の下端が見えたら、その場で消す**（スクロールの 1 フレームごとに、いまの対象の位置だけを見る。4.195.0）。
@@ -2590,6 +2592,7 @@ export function ownRef(element, kind)    // isOwnRef が真なら data-ref の�
 export function lineOf(element)          // data-line（<鍵>:<行>。IMP-129）の鍵が合えば行（1 以上の整数）、合わなければ 0（IMP-267。4.116.0）
 export function ownFrontMatter(root)     // root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が <鍵>:frontmatter。IMP-125）。無ければ null（IMP-268。4.116.0）
 export function ownGitHubLink(box)       // data-link-github（IMP-120）の鍵が合えば { written, mark }、合わなければ null（IMP-269。4.163.0）
+export function ownGitHubMath(element)   // data-math-github（IMP-120）の鍵が合えば GitHub が出す文字、合わなければ null（IMP-269。4.204.0）
 ```
 
 - **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` の 7 関数（後の 3 つは 4.116.0 と 4.163.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
@@ -3091,9 +3094,9 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときは図の見た目の枚も閉じる**（`deps.closeDiagramStyle(false)`。UI-028。4.169.0）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`、`#btn-diagramstyle`（4.169.0））にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠す別名の原文のコピーボタン（`.front-matter > .front-matter-source > .copy-btn`。IMP-268）にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——2 つの表示では図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
-| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
+| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`applyGitHubMath`（下記。4.204.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
 | 6 | 行番号とコメント（IMP-280。4.169.0）の置き直しを頼む（`requestLineNumbers()`。コメントペインの●も同じ知らせで置き直る。IMP-267。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
-| 7 | 図の描き直しを起動する（待たない）: **Markdown の文書と Mermaid ファイルのときだけ、`lazy.js` の `switchDiagramView` を 1 回だけ呼ぶ**（IMP-230。**PlantUML・WaveDrom・画像のファイルと状態画面では呼ばない**——見せ方が変わらず、呼ぶと描画の世代が進み、描いている途中の図を捨てて描き直す。4.149.0。P55 の独立したレビュー）。Mermaid の図は新しい設定で描き直し（Mermaid ファイルでも）、切ったときは、まだ描いていない PlantUML と WaveDrom の図を描く。**描き終えたら、行番号の置き直しをもう一度頼む**（テーマの切り替えと同じ。描き直しの間は高さを固定しているため、大きさの変化で気づけないことがある。IMP-243。4.132.0） |
+| 7 | 図の描き直しを起動する（待たない）: **Markdown の文書と Mermaid ファイルのときだけ、`lazy.js` の `switchDiagramView` を 1 回だけ呼ぶ**（IMP-230。**PlantUML・WaveDrom・画像のファイルと状態画面では呼ばない**——見せ方が変わらず、呼ぶと描画の世代が進み、描いている途中の図を捨てて描き直す。4.149.0。P55 の独立したレビュー）。Mermaid の図は新しい設定で描き直し（Mermaid ファイルでも）、切ったときは、まだ描いていない PlantUML と WaveDrom の図を描く。**`applyGitHubMath` が「まだ描いていない数式がある」と返したら、`drawMath`（IMP-232）も呼ぶ**（`GitHub view` の間に開いた文書。4.204.0）。**描き終えたら、行番号の置き直しをもう一度頼む**（テーマの切り替えと同じ。描き直しの間は高さを固定しているため、大きさの変化で気づけないことがある。IMP-243。4.132.0） |
 | 8 | `saveConfig()`（IMP-210） |
 
 - **文書が無い・状態画面・画像ファイルなどでも切り替えられる**（設定とボタンと `data-view` だけが変わる。FR-072）。
@@ -3114,6 +3117,13 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 - `href` は、`www.` に `http://` を足し、ASCII でない文字を `%` で書く（GitHub と同じ）。`Copy link address`（FR-063）は書かれたとおりの文字列を渡す。
 - **鍵の合う `span` だけを触る**（`refs.js` の `ownGitHubLink`。NFR-030）。
 - **範囲の中にフォーカスがあれば、切り替えの前に本文ペインへ移す**（手順 2）。要素を動かすとフォーカスが外れるためである（IMP-202）。
+
+**文字のまま出す数式**（`js/githubmath.js` の `applyGitHubMath(root)`。MD-060, MD-003, IMP-146。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）
+
+- Go は、GitHub が数式にしない `$…$` と `$$…$$` の要素に、GitHub が出す文字を `data-math-github` で持たせている（IMP-120）。**入れるとき**は、要素の中身（描いた数式か、描く前の TeX ソース）を取り出して控え、文字に入れ替えて `data-as-text` を付ける。**切るとき**は控えた中身を戻し、印を外す。描き終えていた数式は描き直さない。
+- 色は周りの文字に合わせる（DSP-024）。リンクや斜体の中のものが多いためである。
+- **鍵の合う要素だけを触る**（`refs.js` の `ownGitHubMath`。NFR-030）。
+- **戻したものに、まだ描いていない数式があれば真を返す**（手順 7）。
 
 **GitHub が変わったとき**（MD-002）は、`github.css` か `GITHUB_DIAGRAM`（IMP-231。4.169.0 から `mermaidstyle.js`）を直す。**コードの色（`genchroma` の言語ごとの組。IMP-114）は既定の表示にも効くので、変える前に、既定の表示をどうするかを利用者が決める**（MD-002, DSP-013。4.150.0。4.171.0 で書き分けた）。違いを挙げる道具は BR-055。
 
