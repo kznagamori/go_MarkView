@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // ColorOfStyle は style 属性の値が「一覧の色の color の宣言 1 つだけ」なら、その色の名前を返す
@@ -61,6 +62,7 @@ func isTextColorValue(v string) bool {
 //   - `img` の `src` と `a` の `href` の値の前後の空白を除き、中の半角の空白を `%20` に置き換える（MD-072。4.160.0。
 //     BUG-087）。bluemonday は `RequireParseableURLs` の下で空白を含む URL を落とす。**スキームの検査は今どおり
 //     サニタイズが行う**（置き換えるのは空白だけ）。Go が出した URL は空白を含まないため変わらない
+//   - `src` のある `image` を `img` に替える（readImageAlias。4.211.0。BUG-150）
 //   - 行き先が空か `#` だけの `a` の href を、サニタイズを通る印に替える（emptyLinks。4.175.0。BUG-106）
 //   - `media` か `type` が書いてあって形に合わない `source` の `srcset` を消す（dropBadSource。4.171.0。BUG-100）
 //
@@ -85,12 +87,12 @@ func beforeSanitize(converted []byte, links emptyLinks) []byte {
 		raw := append([]byte(nil), z.Raw()...)
 		tok := z.Token()
 
-		changed := false
+		changed := readImageAlias(&tok)
 		switch tok.Data {
 		case "span":
 			changed = dropStyleUnlessColor(&tok)
 		case "img":
-			changed = escapeURLSpaces(&tok, "src")
+			changed = escapeURLSpaces(&tok, "src") || changed
 		case "a":
 			spaced := escapeURLSpaces(&tok, "href")
 			changed = links.holdTag(&tok) || spaced
@@ -105,6 +107,28 @@ func beforeSanitize(converted []byte, links emptyLinks) []byte {
 	}
 
 	return out.Bytes()
+}
+
+// readImageAlias は、tok が `src` のある `<image>` の開始タグなら名前を `img` に替え、替えたかを返す（MD-072, IMP-116。
+// 4.211.0。BUG-150）。呼ぶのは開始タグ（自己終了を含む）だけ。
+//
+// HTML の決まりで、`<image>` の開始タグは `<img>` と読まれる（ブラウザも GitHub も画像を出す）。ポリシーの許可に `image`
+// を足しても、出力に `image` のタグが残り、後ろの走査（相対パスの書き換え・段落で包む）が画像と見ない。
+//
+// **`src` の無いものは替えない**——説明の文の `docker run <image>` と、場所を `href` に書く SVG の `<image>` を画像に
+// しないため。替えるものは、見える文字の数え方（visitRawHTML。1 文字の部品）と同じでなければならない（IMP-123）。
+func readImageAlias(tok *html.Token) bool {
+	if tok.Data != "image" {
+		return false
+	}
+	for _, a := range tok.Attr {
+		if a.Key == "src" {
+			tok.Data = "img"
+			tok.DataAtom = atom.Img
+			return true
+		}
+	}
+	return false
 }
 
 // escapeURLSpaces は属性 name の値の前後の空白（HTML の空白）を除き、中の半角の空白を %20 に置き換える。変えたかを返す。

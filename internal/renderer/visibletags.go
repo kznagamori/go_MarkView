@@ -23,7 +23,7 @@ type rawTag struct {
 }
 
 // visitRawHTML は生 HTML のタグを 0 文字として扱い、対を組むために控える（IMP-123）。
-// `<img>` は 1 文字の部品とする。
+// `<img>`（と、`src` のある `<image>`）は 1 文字の部品とする。
 func (b *textBuilder) visitRawHTML(v *ast.RawHTML) ext {
 	var raw []byte
 	span := Span{Start: -1}
@@ -62,6 +62,9 @@ func (b *textBuilder) visitRawHTML(v *ast.RawHTML) ext {
 		return e
 	}
 	tok := z.Token()
+	if tt != html.EndTagToken {
+		readImageAlias(&tok) // src のある <image> は <img> と読まれ、画像になる（4.211.0。BUG-150）
+	}
 	if tok.Data == "img" && tt != html.EndTagToken {
 		start := len(b.tb.Visible)
 		b.add(objectChar, span)
