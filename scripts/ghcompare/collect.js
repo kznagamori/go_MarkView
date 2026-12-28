@@ -91,7 +91,7 @@ const PROPS = [
   "text-decoration-line", "text-decoration-style", "text-underline-offset", "list-style-type", "display", "white-space",
   "vertical-align", "text-align", "box-shadow", "font-variant-numeric", "tab-size",
 ];
-const WORD_PROPS = ["color", "font-weight", "font-style"];
+const WORD_PROPS = ["color", "font-size", "font-weight", "font-style"]; // 大きさは BUG-167
 const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary figure figcaption " +
   "a strong em b i u small samp var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
 // 比べないもの（図と数式の中身・アイコン・行の目印。**GitHub が数式にせず文字で出すもの（data-as-text。BUG-143）は比べる**）。
@@ -145,6 +145,11 @@ function codeBox(el) {
   return el.matches("pre") ? el : null;
 }
 
+// ghFrontMatter は、GitHub の側の Front Matter の表（本文の最初にある、見出しの行の無い表。無ければ null）。値の中の入れ子の表には、
+// 見出しの行のあるものもある（対応の表）ので、**一番外側の表で決める**。
+const firstTable = gh ? root.querySelector(":scope > markdown-accessiblity-table:first-child > table") : null;
+const ghFrontMatter = firstTable && !firstTable.tHead ? firstTable : null;
+
 // transparent は、出さずに中身だけを並べる包みか（GitHub の表の包みと、画像を元の画像へつなぐリンクと、display: contents の要素と、
 // GitHub が落として文字だけを残すタグ（MD-003 の 1 つ目の表。GitHub view では体裁を付けない。DSP-024）と、行き先も目印も
 // 無い a（GitHub は a ごと外す。MarkView は色も下線も付けない。DSP-121。BUG-094））。
@@ -152,6 +157,9 @@ function transparent(el) {
   if (getComputedStyle(el).display === "contents") return true;
   // GitHub は表をこの要素で包み、表の題（caption。タグは落とす）の文字を、包みの中の表の前に置く（BUG-095）
   if (gh && el.matches("markdown-accessiblity-table")) return true;
+  // GitHub は、Front Matter の値の中の一覧と対応の表のセルの中身を、1 つの div で包む（4.246.0。公開ファイル 296 個で確かめた）。
+  // **大きさと余白の違いは、外のセルと表の値として出る**
+  if (ghFrontMatter && el.matches('table table td > div[dir="auto"]:only-child') && ghFrontMatter.contains(el)) return true;
   if (!gh && el.matches("u, small, cite, abbr, time, figure, figcaption, a:not([href], [name], [id])")) return true;
   return gh && el.matches('a[target="_blank"][rel~="noopener"]') && el.children.length === 1 && el.firstElementChild.matches("img") &&
     el.textContent.trim() === "";
@@ -338,8 +346,9 @@ function visit(parent, ins, bare) {
     }
     if (el.matches(SKIP)) continue;
     // GitHub は $$…$$ の数式を段落で包む（MarkView は段落の外の div.math-block。HTML で書いた <p>$$…$$</p> は、どちらも段落）。数式の
-    // 中身は比べないので、独立した行の数式だけの段落も比べない
-    const only = el.matches("p") && el.children.length === 1 ? el.firstElementChild : null;
+    // 中身は比べないので、独立した行の数式だけの段落も比べない。画面に出ないもの（GitHub が消す br。BUG-172）は数えない
+    const shown = el.matches("p") ? [...el.children].filter((child) => !hidden(child)) : [];
+    const only = shown.length === 1 ? shown[0] : null;
     if (only && only.matches(gh ? "math-renderer.js-display-math" : '.math-inline[data-display="block"]') && el.textContent.trim() === only.textContent.trim()) continue;
     if (transparent(el)) {
       visit(el, ins, bare);
@@ -360,8 +369,7 @@ function visit(parent, ins, bare) {
 
     const inner = ins.slice();
     if (el.matches("table") && !inner.includes("table")) inner.push("table");
-    const frontMatter = gh ? el.matches("table") && !el.tHead && el.closest("markdown-accessiblity-table") === root.firstElementChild : el.matches(".front-matter-table");
-    if (frontMatter && !inner.includes("front-matter")) inner.push("front-matter");
+    if ((gh ? el === ghFrontMatter : el.matches(".front-matter-table")) && !inner.includes("front-matter")) inner.push("front-matter");
     if (el.matches(INLINE_HTML) && !inner.includes("inline-html")) inner.push("inline-html");
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）

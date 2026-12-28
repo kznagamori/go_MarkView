@@ -104,6 +104,7 @@ func TestClassify_Check(t *testing.T) {
 
 		// **「コードの中だから」で広く受け入れない。** 拾い漏らし（BUG-069）が二度と出てこなくなる
 		{"ケース 4: コードの単語の太さ", styled(codeWord, "font-weight", "400", "700")},
+		{"ケース 4: コードの単語の大きさ（BUG-167）", styled(codeWord, "font-size", "13.6px", "11.56px")},
 		{"ケース 4: コードの単語の地の色", styled(codeWord, "background-color", "rgba(0, 0, 0, 0)", "rgb(255, 235, 233)")},
 		{"ケース 4: コードブロックの地の色", styled(codeBox, "background-color", "rgb(246, 248, 250)", "rgba(0, 0, 0, 0)")},
 		{"ケース 4: コードブロックのタブの幅（BUG-069 の 4）", styled(codeBox, "tab-size", "4", "8")},
@@ -252,6 +253,7 @@ func TestRows(t *testing.T) {
 		"生 HTML のブロックの中の <script/x> の形",
 		"裸の URL が飲み込む範囲の中の Markdown の記号",
 		"xmpp: の付いたアドレス",
+		"ブロック数式だけの段落に書いた、画像と空のタグ",
 		"リストの項目や引用のすぐ次の行に、タグだけを書いたもの",
 		"閉じていない <!-- のある文書の、脚注の一覧",
 		"数式の中の _ や * が作る斜体",
