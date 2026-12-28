@@ -22,10 +22,11 @@ import (
 // なる。**どこからどこまでが数式かは、Markdown の文と同じ構文解析器に決めさせる**（mathInlineParser）。ここで決めるのは、文字の
 // 切れ目と、独立した行に描くかと、GitHub が文字のまま出すか（IMP-146）だけである。
 
-// htmlMathRun は、数式を探す文字 1 続き（タグと注釈で切れる）。
-type htmlMathRun struct {
+// htmlTextRun は、数式か絵文字のショートコードを探す文字 1 続き（タグと注釈で切れる）。
+type htmlTextRun struct {
 	span  Span // converted の中の区間
 	place htmlPlace
+	found bool // 組んだ木の中にあったか
 }
 
 // mathHTML は converted（サニタイズの前の HTML）の、印 mark で囲んだ所——HTML のブロック（IMP-147）——の文字の中の数式を、数式の
@@ -68,14 +69,23 @@ const (
 	htmlKeptAttr = "k"
 )
 
-// findHTMLMathRuns は、HTML のブロック（印 mark で囲んだ所。mark が空なら converted の全体）の文字のうち、$ が 2 つ以上あるものを集め、
-// どの要素の中にあるかを調べる。
+// findHTMLMathRuns は、HTML のブロック（印 mark で囲んだ所。mark が空なら converted の全体）の文字のうち、$ が 2 つ以上あって、コードの中に
+// ないものを集める。木にできなければ（入れ子が深すぎる文書など）、1 つも返さない。
+func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlTextRun {
+	runs := findHTMLTexts(converted, mark, func(raw []byte, program bool) bool {
+		return !program && bytes.Count(raw, []byte("$")) >= 2
+	})
+	return slices.DeleteFunc(runs, func(r htmlTextRun) bool { return !r.found || r.place.code })
+}
+
+// findHTMLTexts は、HTML のブロック（印 mark で囲んだ所。mark が空なら converted の全体）の文字のうち、wanted が真を返すものを集め、
+// どの要素の中にあるかを調べる。wanted には、文字と、文字で出している `<script>`・`<style>` の中かを渡す。数式の器の中は、除く。
 //
 // **要素の中かは、木を組んで決める**（readPlaces）。外の要素が、前のブロックや Markdown の書き方から来ることもあるので、骨組みは文書の
-// 全体で作る。木にできなければ（入れ子が深すぎる文書など）、どれも替えない。
-func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
+// 全体で作る。木に無かったもの（found が偽）は、コードの中かだけを、タグの数で決めておく。
+func findHTMLTexts(converted []byte, mark htmlMark, wanted func(raw []byte, program bool) bool) []htmlTextRun {
 	open, closing := mark.open(), mark.closing()
-	var runs []htmlMathRun
+	var runs []htmlTextRun
 	var skeleton bytes.Buffer
 	var tags skipTags
 	inside, program := mark == "", false
@@ -95,9 +105,9 @@ func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
 		switch tt {
 		case html.TextToken:
 			code := inProgram(raw, &program)
-			if inside && !code && !tags.verbatim() && bytes.Count(raw, []byte("$")) >= 2 {
+			if inside && !tags.math && wanted(raw, code) {
 				skeleton.WriteString("<wbr " + htmlRunAttr + `="` + strconv.Itoa(len(runs)) + `">`)
-				runs = append(runs, htmlMathRun{span: Span{Start: start, Stop: at}})
+				runs = append(runs, htmlTextRun{span: Span{Start: start, Stop: at}, place: htmlPlace{code: tags.inCode()}})
 			} else if len(bytes.TrimSpace(raw)) > 0 {
 				skeleton.WriteString("<wbr>")
 			}
@@ -119,19 +129,12 @@ func findHTMLMathRuns(converted []byte, mark htmlMark) []htmlMathRun {
 		return nil
 	}
 
-	found := make([]bool, len(runs))
 	readPlaces(&skeleton, func(wbr *html.Node, place htmlPlace) {
 		if i, ok := htmlRunIndex(wbr); ok {
-			runs[i].place, found[i] = place, true
+			runs[i].place, runs[i].found = place, true
 		}
 	})
-	return keepFound(runs, found)
-}
-
-// keepFound は、木の中にあった文字だけを残す。
-func keepFound(runs []htmlMathRun, found []bool) []htmlMathRun {
-	i := -1
-	return slices.DeleteFunc(runs, func(htmlMathRun) bool { i++; return !found[i] })
+	return runs
 }
 
 // htmlRunIndex は、骨組みの wbr が控える文字の番号を返す。

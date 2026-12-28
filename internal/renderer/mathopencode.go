@@ -24,7 +24,6 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 )
 
 // openCodeKey は、この変換の openCode（[]Span）を parser.Context へ置く鍵。
@@ -95,35 +94,16 @@ func countTags(b []byte, name string, depth int) int {
 // 深すぎる文書など）、1 つも返さない。
 func openCodeSpans(doc ast.Node, source []byte) []Span {
 	mark := rand.Text() + ":"
-	nodes, err := html.ParseFragment(codeSkeleton(doc, source, mark), &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
-	if err != nil {
-		return nil
-	}
-
 	inCode := map[int]bool{} // 目印の位置から、次の目印までが、中か
 	var places []int
-	var read func(n *html.Node, in bool)
-	read = func(n *html.Node, in bool) {
-		switch n.DataAtom {
-		case atom.Code, atom.Pre:
-			in = true
-		case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6: // GitHub は、見出しの中を、外側の要素に関わらず数式と絵文字にする
-			in = false
-		case atom.Wbr:
-			for _, a := range n.Attr {
-				if v, ok := strings.CutPrefix(a.Val, mark); ok {
-					at, _ := strconv.Atoi(v)
-					inCode[at], places = in, append(places, at)
-				}
+	readPlaces(codeSkeleton(doc, source, mark), func(wbr *html.Node, place htmlPlace) {
+		for _, a := range wbr.Attr {
+			if v, ok := strings.CutPrefix(a.Val, mark); ok {
+				at, _ := strconv.Atoi(v)
+				inCode[at], places = place.code, append(places, at)
 			}
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			read(c, in)
-		}
-	}
-	for _, n := range nodes {
-		read(n, false)
-	}
+	})
 
 	slices.Sort(places) // 脚注の中身は、木では最後にある
 	var spans []Span

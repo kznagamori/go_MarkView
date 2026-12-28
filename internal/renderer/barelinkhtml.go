@@ -61,6 +61,9 @@ func (s *skipTags) read(tt html.TokenType, tok html.Token) {
 // bareLinkTransformer が済ませており、ここで新しくリンクになるのは、構文木の文字のノードではない所——HTML ブロック・
 // 文字で出すタグ（tagfilter。IMP-111）・Front Matter の表——だけである。
 //
+// **コードの中かは、タグの数で決める**（数式と絵文字は、木を組んで決める。findHTMLTexts）。GitHub は、閉じ忘れた <pre> の後ろの URL を、
+// 外の要素を出た後も、文字のまま出していた（公開ファイルで確かめた。BUG-170）。
+//
 // リンクの無い所は Raw() のバイト列をそのまま書く。**サニタイズの前に行う**（ここで足した a も同じ検査を通す。AR-031）。
 func linkHTMLText(converted []byte, key string) []byte {
 	return linkHTML(converted, key, false)

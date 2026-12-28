@@ -71,7 +71,6 @@ func expandHTMLShortcodes(converted []byte, mark htmlMark, headings *headingMark
 	if mark == "" {
 		return converted
 	}
-	open, closing := mark.open(), mark.closing()
 	write := func(_, emoji string) string { return emoji }
 	if headings != nil {
 		write = headings.emoji
@@ -79,29 +78,19 @@ func expandHTMLShortcodes(converted []byte, mark htmlMark, headings *headingMark
 
 	var out bytes.Buffer
 	out.Grow(len(converted))
-	var tags skipTags
-	inside := false
-	for z := html.NewTokenizer(bytes.NewReader(converted)); ; {
-		tt := z.Next()
-		raw := z.Raw()
-		switch {
-		case tt == html.TextToken && inside && !tags.verbatim():
-			if text, ok := expandShortcodes(html.UnescapeString(string(raw)), write); ok {
-				out.WriteString(html.EscapeString(text))
-				continue
-			}
-		case bytes.Equal(raw, open):
-			inside = true
-		case bytes.Equal(raw, closing):
-			inside = false
+	done := 0
+	for _, r := range findHTMLTexts(converted, mark, func(raw []byte, _ bool) bool { return hasShortcode(raw) }) {
+		if r.place.code {
+			continue
 		}
-		out.Write(raw)
-		switch tt {
-		case html.ErrorToken:
-			// 閉じていない引用符や注釈が飲み込んだものも含めて、印をすべて取り除く
-			return bytes.ReplaceAll(bytes.ReplaceAll(out.Bytes(), open, nil), closing, nil)
-		case html.StartTagToken, html.SelfClosingTagToken, html.EndTagToken:
-			tags.read(tt, z.Token())
+		raw := string(converted[r.span.Start:r.span.Stop])
+		if text, ok := expandShortcodes(html.UnescapeString(raw), write); ok {
+			out.Write(converted[done:r.span.Start])
+			out.WriteString(html.EscapeString(text))
+			done = r.span.Stop
 		}
 	}
+	out.Write(converted[done:])
+	// 閉じていない引用符や注釈が飲み込んだものも含めて、印をすべて取り除く
+	return bytes.ReplaceAll(bytes.ReplaceAll(out.Bytes(), mark.open(), nil), mark.closing(), nil)
 }

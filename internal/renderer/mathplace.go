@@ -11,13 +11,14 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// 本ファイルは、数式がどの要素の中にあるかを調べる（IMP-146, IMP-148）。GitHub が数式にするかと、独立した行に描くかは、変換した後の
+// 本ファイルは、数式と絵文字がどの要素の中にあるかを調べる（IMP-146〜IMP-148）。GitHub が数式にするかと、独立した行に描くかは、変換した後の
 // HTML の、外側の要素で決まる。
 
 // htmlPlace は、続いた文字がどの要素の中にあるか。
 type htmlPlace struct {
 	searched bool // GitHub が数式を探す要素の中か
 	kept     bool // GitHub が文字のまま出す要素（斜体・太字・リンク）の中か
+	code     bool // code か pre の中か（見出しに入ると、外側を忘れる）
 	nested   bool // すぐ外の、GitHub が数式を探す要素の外側にも、そのような要素があるか
 
 	// 次の 5 つは、すぐ外のブロックの要素（span などの、行の中の要素は飛ばす）について
@@ -61,6 +62,12 @@ func readPlaces(skeleton *bytes.Buffer, visit func(wbr *html.Node, place htmlPla
 // GitHub が数式を探すのは、下に挙げた要素の中（いくつ外でもよい）だけで、`div`・`blockquote`・`dl` の中と一番外側では探さない。
 // どれも公開ファイルで確かめた（MD-060 の表）。
 func (p htmlPlace) enter(n *html.Node) htmlPlace {
+	switch n.DataAtom {
+	case atom.Code, atom.Pre:
+		p.code = true
+	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6: // GitHub は、見出しの中を、外側の要素に関わらず数式と絵文字にする
+		p.code = false
+	}
 	switch n.DataAtom {
 	case atom.P, atom.Li, atom.Details:
 		p.searched, p.nested, p.block = true, p.searched, true
