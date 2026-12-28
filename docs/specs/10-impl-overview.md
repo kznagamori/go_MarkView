@@ -118,7 +118,9 @@ go_MarkView/
 │   │   ├── mathdouble.go       段落の途中の `$$…$$` と、行をまたぐ `$…$`（IMP-113。4.206.0）
 │   │   ├── mathtex.go          GitHub が数式に渡す TeX の目印（IMP-146。4.213.0）
 │   │   ├── mathhtml.go         HTML の中の数式（IMP-148。4.214.0）
-│   │   ├── mathplace.go        数式がどの要素の中にあるか（IMP-146, IMP-148。4.220.0）
+│   │   ├── mathplace.go        数式と絵文字がどの要素の中にあるか（IMP-146〜IMP-148。4.220.0）
+│   │   ├── mathrawcode.go      文の中に HTML のタグで書いた code・pre の中の $（IMP-113。4.235.0）
+│   │   ├── mathopencode.go     ブロックをまたぐ code・pre の範囲（IMP-113。4.236.0）
 │   │   ├── mermaid.go          mermaid ブロックの取り出し（IMP-115）
 │   │   ├── wavedrom.go         wavedrom ブロックの取り出し（IMP-115。4.131.0）
 │   │   ├── plantuml.go         plantuml ブロックの取り出しと指令の検査（IMP-119）
@@ -145,7 +147,7 @@ go_MarkView/
 │   │   ├── visiblebuild.go     見える文字の走査（IMP-123）
 │   │   ├── visiblemarks.go     記法の記号の区間（IMP-123）
 │   │   ├── visibletags.go      生 HTML のタグの対（IMP-123）
-│   │   ├── decode.go           エスケープと文字参照の解き方（IMP-117, IMP-123）
+│   │   ├── decode.go           エスケープと文字参照の解き方（IMP-117, IMP-123, IMP-113）
 │   │   ├── colorstyle.go       文字色の style の判定 ColorOfStyle（IMP-116, IMP-123, IMP-124）
 │   │   ├── plantumlfile.go     PlantUML ファイルの切り分けと変換（IMP-126）
 │   │   ├── mermaidfile.go      1 ファイル 1 図のファイル（Mermaid ファイルと WaveDrom ファイル）の変換（IMP-127。WaveDrom は 4.131.0）
@@ -249,7 +251,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
-- **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）と `mathgithub.go`（IMP-146。4.204.0）と `mathtex.go`（同。4.213.0）と `mathhtml.go`（IMP-148。4.214.0）と `mathplace.go`（IMP-146, IMP-148。4.220.0）と `alertmarker.go`（IMP-112。4.221.0）と `emojihtml.go`（IMP-147。4.207.0）と `shortcode.go`（同。4.208.0）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）、4.191.0・4.195.0 で分けた `commentmenu.js`・`commentnav.js`・`menuplace.js`・`errortext.js`・`commentindex.js`、4.204.0 で足した `githubmath.js`。**新しいパッケージは作らない。**
+- **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）と `mathgithub.go`（IMP-146。4.204.0）と `mathtex.go`（同。4.213.0）と `mathhtml.go`（IMP-148。4.214.0）と `mathrawcode.go`（IMP-113。4.235.0）と `mathopencode.go`（同。4.236.0）と `mathplace.go`（IMP-146, IMP-148。4.220.0）と `alertmarker.go`（IMP-112。4.221.0）と `emojihtml.go`（IMP-147。4.207.0）と `shortcode.go`（同。4.208.0）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）、4.191.0・4.195.0 で分けた `commentmenu.js`・`commentnav.js`・`menuplace.js`・`errortext.js`・`commentindex.js`、4.204.0 で足した `githubmath.js`。**新しいパッケージは作らない。**
 - **4.169.0 で足すもの**（`v1.2.0-rc.7` の追加要望）: `document` の `comment*.go`（IMP-139）、`renderer` の `commentblocks.go`（IMP-139）、`desktop` の `comment.go` と `dto_comment.go`（IMP-199, IMP-324）、`frontend/js/` の図の見た目とコメントのモジュール（IMP-200）、`frontend/vendor/plantuml/themes.js`（IMP-236）。**新しいパッケージは作らない。**
 - **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。
 - **`internal/` の一覧は 4.105.0 で実物に合わせた**（400 行の目安で分けた renderer のファイル、BUG-031 の `config/merge.go`、`opener/opendir.go`、`localurl/version.go`、`mdfile/kind.go` が載っていなかった）。テストのファイルは `*_test.go` でまとめ、個別には挙げない。
