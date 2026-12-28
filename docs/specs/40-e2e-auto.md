@@ -120,6 +120,7 @@ testdata/
     ├── frontmatter/inner-dash.md
     ├── frontmatter/dash4.md
     ├── frontmatter/empty.md
+    ├── frontmatter/rule.md       水平線で始まる文書（Front Matter ではない。E2E-414）
     ├── node_modules/ignored.md
     ├── vendor/ignored.md
     ├── .hidden/ignored.md
@@ -204,7 +205,8 @@ testdata/
 | `testdata/e2e/frontmatter/deep.md` | 一番外の `a` の値に、フロー形式のリストを 32 重に入れた YAML（深さ 33。MD-073 の上限を超える）と見出し |
 | `testdata/e2e/frontmatter/inner-dash.md` | 開きの区切りが `---` の後ろに空白 1 つ、中に `-` だけの行と `title: inner dash`、閉じの区切りが `---` の後ろに空白 2 つ（[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の (c)・(d)。読めない YAML）と見出し |
 | `testdata/e2e/frontmatter/dash4.md` | 1 行目が `----`（`-` 4 つ）、`title: not front matter`、`---`、見出し（Front Matter ではない。BUG-042 の (b)） |
-| `testdata/e2e/frontmatter/empty.md` | 中身の無い Front Matter（`---` と `---`）と見出し |
+| `testdata/e2e/frontmatter/empty.md` | `---` と `---` と見出し（Front Matter ではなく、2 本の水平線。4.242.0） |
+| `testdata/e2e/frontmatter/rule.md` | `---` の間に見出しと段落、後ろに見出しと段落（Front Matter ではなく、水平線と本文。4.242.0。[BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md)） |
 
 **`testdata/e2e/generated/sort/` の中身**（`go run ./scripts/gentestdata` が作る。E2E-249。4.119.0）。**名前の順・作成日時の順・更新日時の順が、逆順も含めてどれも違うように作る**——基準を変えても並びが変わらなければ、その基準が効いていない（4.120.0 で作る順を改めた。4.119.0 の順は名前のちょうど逆で、作成日時の降順が名前の昇順と同じ並びだった）。
 
@@ -489,6 +491,10 @@ testdata/
 | [BUG-168](../bugs/2026-12-29-bug-168-shortcode-in-code-across-blank-line.md) HTML のブロックで開いた `<pre><code>` の中の、空行の後ろの `:tada:` を、絵文字にする | `internal/renderer` の `shortcode.go`（前のブロックで開いたタグを数えていなかった）。**仕様の不足** | **UT-238 のケース 12・13 が捕まえる** | ウィンドウの中を見ない | 見ない（`smoke.md` に見本が無い） | **`scripts/ghcompare`**（見本。BR-055）と **E2E-231 の手順 3・確認内容 78**（4.238.0） |
 | [BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md) `<code>` か `<pre>` を閉じ忘れた文書で、後ろの `$…$` と `:tada:` を、数式と絵文字にする | `internal/renderer` の `mathopencode.go`（閉じのタグがあるものだけを範囲にしていた）。**前提の誤り** | **UT-205 のケース 90・93・94 と、UT-238 のケース 6・13 が捕まえる** | ウィンドウの中を見ない | 見ない（`smoke.md` に見本が無い） | **対象外**（見本を置くと、文書の終わりまで文字になる。公開ファイルの描画と、画面の検査で確かめた）（4.239.0） |
 | [BUG-170](../bugs/2026-12-29-bug-170-html-text-after-unclosed-pre.md) 表のセルの中などで `<pre>` を閉じ忘れると、後ろの HTML の中の `:memo:` と `$…$` が、文字のまま残る | `internal/renderer` の `emojihtml.go`・`mathhtml.go`（タグの数だけで決めていた）。**仕様の不足** | **UT-237 のケース 11〜13 が捕まえる** | ウィンドウの中を見ない | 見ない（`smoke.md` に見本が無い） | **`scripts/ghcompare`**（見本。BR-055）と **E2E-231 の手順 4・確認内容 79**（4.240.0） |
+| [BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md) `---` で始まる文書の題や段落が、Front Matter とみなされて消える | `internal/renderer` の `frontmatter.go`（区切りだけで決めていた）。**前提の誤り** | **UT-211 のケース 14・16〜19 が捕まえる** | ウィンドウの中を見ない | 見ない（文書の頭でだけ起きるので、`smoke.md` に見本を置けない） | **E2E-414 の手順 6・7 と確認内容 6・7**（4.242.0。`testdata/showcase.md` には見本を置けない） |
+| [BUG-172](../bugs/2026-12-29-bug-172-github-view-math-with-tags.md) `GitHub view` で、`<br>` などと一緒に書いたブロック数式が、文字のまま出るか、文の中に小さく出る | `internal/renderer` の `mathdouble.go`・`mathgithub.go`（タグが 1 つでもあれば、独立した行にしなかった）。**仕様の不足** | **UT-205 のケース 40・95・98・99 が捕まえる** | ウィンドウの中を見ない | 見ない（数式の印の決まりは単体テストで、描き方は UT-826 のケース 27〜30 で見る） | **E2E-235 の手順 2・4 と確認内容 20**（4.243.0）。`scripts/ghcompare` の見本でも見る |
+| [BUG-173](../bugs/2026-12-29-bug-173-math-followed-by-tag-on-same-line.md) 閉じの `$$` と同じ行に、注釈か `<br>` などのタグがあるブロック数式が、文字のまま出るか、文の中に小さく出る | `internal/renderer` の `mathdouble.go`（後ろに空白のほかのものがあれば、自分の行だけとしなかった）。**仕様の不足** | **UT-205 のケース 97・100・102〜104 が捕まえる** | ウィンドウの中を見ない | 見ない（数式の印の決まりは単体テストで、描き方は UT-826 のケース 27〜30 で見る） | **E2E-235 の手順 2・4 と確認内容 21**（4.244.0）。`scripts/ghcompare` の見本でも見る |
+| [BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md) Linux で、式から始まるリストの項目の印（黒丸と番号）が出ず、式が 1 行分下がることがある | `frontend/css/` の `components.css`・`github.css` と、`frontend/js/` の `hscroll.js`・`githubmath.js`・`githubview.js`。**仕様の不足**（エンジンごとの、印の置き方の違いを考えていなかった） | 対象外 | ウィンドウの中を見ない | **UT-826 のケース 43・44**（原因の CSS の値だけを見る。印が見えるかは、WebKitGTK でしか分からない） | **E2E-235 の手順 2・4 と確認内容 22**（4.245.0。L1 で見る） |
 
 > [!IMPORTANT]
 > **BUG-010 と BUG-030（描画スモークの limits 部）と、BUG-011 / BUG-014 / BUG-021 の一部と、Go 側の変換だけで症状が決まる BUG-025 / BUG-027 / BUG-033 / BUG-041 / BUG-042 と、描画スモークの速さ・処理系の動きの検査（BUG-043 / BUG-051 / BUG-056。4.133.0。**BUG-103 / BUG-104** も。4.176.0）と、監視の錠の持ち方と外し方（BUG-077 の UT-405 のケース 5。4.154.0。BUG-134 の同じケース 6。4.193.0）と、描画スモークの模擬（BUG-082。4.158.0）と 175 % で描く検査（BUG-083。4.159.0。BUG-136 も。4.197.0）と検索のハイライトの検査（BUG-137。4.198.0）と、**rc.7 で見つけたもののうち、変換の結果で決まる BUG-115（UT-236）・図の色と影で決まる BUG-117 / BUG-127 / BUG-131（描画スモーク）・線の間隔を比べる BUG-116（`scripts/ghcompare`。**折りたたみの題の見出しの BUG-141** も。4.202.0）**（4.187.0）と、**書き換えと変換の結果で決まる BUG-132 / BUG-133（単体テスト）**（4.189.0。**BUG-138 / BUG-139 / BUG-140 / BUG-146 / BUG-147 / BUG-148 / BUG-149 / BUG-150 / BUG-151** も。4.199.0〜4.201.0・4.207.0〜4.212.0）を除き、症状そのものを自動テストで捕まえる手立ては現時点では無い。** 判断の部品に単体テストがあっても（BUG-023 の UT-804、BUG-026 の UT-808、BUG-031 の UT-507 / UT-508、BUG-034 の UT-105、BUG-035 の UT-820。後の 2 つは 4.105.0）、**症状は呼び出し側と WebView で起き、手動テストでしか見えない**（4.79.0）。 「テストを書き忘れた」のではなく、**UT-002（`internal/` のみ）・本要求（ウィンドウを操作しない）・AR-050 / BR-001（Node.js を入れない）の 3 つが重なった結果、この範囲に自動検証の手段が存在しない**という状態である。

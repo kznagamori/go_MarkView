@@ -2515,7 +2515,7 @@ export function pinHScroll(scroller, host) // 決まった 1 つの器に、い�
 ```
 
 - 要素は `<div id="hscroll" aria-hidden="true" hidden><div class="hscroll-thumb"></div></div>` を、**`#viewer-frame` の中（スクロールする `#viewer` の外）**に置く。**WebView のスクロールバーを借りない**——L1 では、出した後に薄れて見えなくなり（FR-125 の「出している間は見え続ける」を満たさない）、触るまで戻らない（試作で確かめた）。
-- **対象の候補**: `#markdown` の中の、`table`（`display: block` の、横に動く器そのもの。Front Matter の表を含む）・`pre`（コードブロック・図の原文・Front Matter の原文・生 HTML のもの）・`.math-block`・`.math-inline[data-display]`（4.206.0）・`.media-frame.is-actual` のうち、`scrollWidth > clientWidth + 1` のもの（FR-125 の「横に動かせるものすべて」。4.195.0 で、数式と生 HTML の `pre` を足した）。
+- **対象の候補**: `#markdown` の中の、`table`（`display: block` の、横に動く器そのもの。Front Matter の表を含む）・`pre`（コードブロック・図の原文・Front Matter の原文・生 HTML のもの）・`.katex-display`・`.math-block > .katex`・`.math-inline[data-display]`（数式。4.206.0。**4.245.0 で、`.math-block` から、横に動く中の器に改めた**。DSP-271。[BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md)）・`.media-frame.is-actual` のうち、`scrollWidth > clientWidth + 1` のもの（FR-125 の「横に動かせるものすべて」。4.195.0 で、数式と生 HTML の `pre` を足した）。
 - **選び方**: 候補のうち、下端が本文ペインの下端より下にあり、上端が本文ペインの下端より上にあるもの（下端をまたいでいるもの）。2 つ以上当たるとき（表の中のコードブロックなど）は、いちばん外側にする。上端が見えたばかりで、見えている高さがバーの高さの 2 倍に満たないものは選ばない。
 - **見つけ方**（4.195.0 で改めた）: 候補の、本文の中での上端と下端を控えておき（本文の大きさか中身が変わったら捨てて、次に選ぶときに測り直す）、下端の線をまたぐものだけを、いまの位置とはみ出しで確かめる。**候補のすべてを `IntersectionObserver` で見張らない**——表が 1,013 個ある 1 MB の文書で、L1 のスクロールの 1 フレームが 3 ms 延びた（NFR-012 の 2 ms を超える）。閉じた折りたたみの中のものは `checkVisibility()` で除く（W1 は、その中の要素も位置と大きさを返す）。
 - **選び直す契機**: スクロールが **100 ms 落ち着いた後**、本文の大きさの変化（`ResizeObserver`）、`#markdown` の子の入れ替わり（本文の差し替え・コードの表示・並べ替え）。**スクロールの 1 コマごとに選び直さない**（L1 で、1 コマ 52 ms が 70 ms になった）。ただし、**いまの対象の下端が見えたら、その場で消す**（スクロールの 1 フレームごとに、いまの対象の位置だけを見る。4.195.0）。
@@ -3069,7 +3069,7 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 | `hidden` | `hidden` | — | — | — |
 | `table`（読めた） | 見せる | 見せる | 無し | `hidden` |
 | `table`（読めない。`data-error` がある） | 見せる | （無い） | **見せる** | **見せる**（UI-057。行番号は原文の各行。FR-028） |
-| `table`（中身が無い。表も `data-error` も無い） | `hidden`（MD-073 の「表の状態でも何も出さない」） | — | — | — |
+| `table`（中身が無い TOML と空の対応表。表も `data-error` も無い） | `hidden`（MD-073 の「表の状態でも何も出さない」） | — | — | — |
 | `source` | 見せる | `hidden` | `hidden` | 見せる |
 
   - **`state.gitHubView` が真の間は、`state.frontMatter` の値に関わらず `table` の行を当てる**（FR-029, FR-072。4.131.0。**別名を使った YAML と TOML を除く。下の「`GitHub view` の間の 2 つ」**。4.160.0）。当てる値は 1 つの関数（`effectiveFrontMatter()`）で決め、`applyFrontMatter` だけが使う。`state.frontMatter` は書き換えない。
@@ -3108,7 +3108,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 | 2 | 文書が Markdown なら `deps.closeSearch()`（FR-080）。**保存の途中でなければ（`deps.isPngSaving()`）図の保存の枚を閉じる**（`deps.closePngPanel(false)`。テーマの切り替えと同じ。IMP-254）。**入れるときは図の見た目の枚も閉じる**（`deps.closeDiagramStyle(false)`。UI-028。4.169.0）。**入れるときに、これから隠す・淡色にする部品（並べ替えのボタン、PlantUML と WaveDrom の図のボタン、`#btn-frontmatter`、`#btn-color`、`#btn-diagramstyle`（4.169.0））にフォーカスがあれば、先に `deps.focusViewer()` で本文ペインへ移す**（隠した後ではフォーカスが `body` へ落ちる。BUG-036 と同じ形）。**切るときも、CSS が隠すコピーボタン（別名の原文の `.front-matter > .front-matter-source > .copy-btn`（IMP-268）と、生 HTML の `<pre><code>` の `.raw-code > .copy-btn`（IMP-221。4.230.0））にフォーカスがあれば同じく移す**（4.161.0。レビューの指摘。`hidden` で隠す部品は IMP-268 の `applyFrontMatter` が移す） |
 | 3 | `state.gitHubView` を反転し、**`keepReadingPosition`（IMP-267）の中で** 4〜7 を行う（読んでいた所を動かさない。FR-072）。渡す関数は 7 の描き直しの `Promise` を返す——2 つの表示では図の高さが違い、描き終えるたびに下の本文が動くためである |
 | 4 | `#app` の `data-view` とボタンの状態を合わせる。**属性を書き換える間だけトランジションを止める**（`util.js` の `withoutTransitions`。IMP-243 と同じ） |
-| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`applyGitHubMath`（下記。4.204.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
+| 5 | Markdown の文書なら、`applyFrontMatter`（IMP-268）・`applyGitHubLinks`（下記。4.163.0）・`applyGitHubMath`（下記。4.204.0）・`refreshItemMarkers`（下記。4.245.0）・`suspendSort`（IMP-229）・`applySourceView`（下記）を呼ぶ |
 | 6 | 行番号とコメント（IMP-280。4.169.0）の置き直しを頼む（`requestLineNumbers()`。コメントペインの●も同じ知らせで置き直る。IMP-267。本文の書体と行の高さが変わり、番号の位置が動く）。**列の幅は測り直さない**——列は `#markdown` の外にあり、書体も倍率も変わらない（IMP-267, DSP-130） |
 | 7 | 図の描き直しを起動する（待たない）: **Markdown の文書と Mermaid ファイルのときだけ、`lazy.js` の `switchDiagramView` を 1 回だけ呼ぶ**（IMP-230。**PlantUML・WaveDrom・画像のファイルと状態画面では呼ばない**——見せ方が変わらず、呼ぶと描画の世代が進み、描いている途中の図を捨てて描き直す。4.149.0。P55 の独立したレビュー）。Mermaid の図は新しい設定で描き直し（Mermaid ファイルでも）、切ったときは、まだ描いていない PlantUML と WaveDrom の図を描く。**`applyGitHubMath` が「まだ描いていない数式がある」と返したら、`drawMath`（IMP-232）も呼ぶ**（`GitHub view` の間に開いた文書。4.204.0）。**描き終えたら、行番号の置き直しをもう一度頼む**（テーマの切り替えと同じ。描き直しの間は高さを固定しているため、大きさの変化で気づけないことがある。IMP-243。4.132.0） |
 | 8 | `saveConfig()`（IMP-210） |
@@ -3142,6 +3142,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 - **`data-display="default"` の数式（`.math-inline` と `.math-block`）は、切り替えのたびに TeX ソースへ戻し、描き直しを頼む**（真を返す。4.206.0。`.math-block` は 4.220.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)）。独立した行に描いたものと文の中に描いたものは、KaTeX の出す形（分数の大きさ・総和の添え字の置き方）が違い、CSS だけでは替えられない。ソースは KaTeX が残した `annotation` から取り、描けなかったものは文字のまま使う。KaTeX は読み終えているので、画面に出る前に描き終わる。
 - **`data-tex-github` を持つ数式（`.math-inline` と `.math-block`）は、入れるときに書いたとおりの TeX を控えて GitHub の TeX に入れ替え、切るときに戻す**（4.213.0。[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)）。どちらも `data-rendered` を外して描き直しを頼む（真を返す）。控えるソースの取り方は、上の `data-display` と同じ。**先にこちらを行う**——両方に当たる数式は、`data-rendered` が外れるので 2 度は戻さず、`drawMath` が新しい TeX を今の置き方で描く。鍵の合う要素だけを触る（`ownGitHubTeX`）。GitHub の TeX が描けない式は、既定の表示の書き間違いと同じく赤い原文になる（MD-060）。
 - **`data-math-only-github` を持つ文字（Front Matter の値と、TOML の本文の部分。IMP-125）は、入れるときに数式にし、切るときに書かれたとおりの文字へ戻す**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。入れるときは、文字を `data-as-math` に控え、`math-inline` のクラスを付けて、中身を目印の TeX に替え、描くよう頼む（真を返す）。切るときは、控えた文字を戻し、付けたものをすべて外す（往復した後の HTML が元と同じになる）。鍵の合う要素だけを触る（`ownGitHubOnlyMath`）。`data-as-math` はサニタイズが通さない（IMP-116）ので、書き手は装えない。
+- **項目の印の付け直し**（`refreshItemMarkers(root)`。4.245.0。[BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md)）: `data-display="default"` のインラインの数式は、切り替えで、行の中の箱とブロックの間を行き来する。同時に項目の書体と行の高さも変わるため、WebKitGTK は、外側の項目の印を元の行に残し、式がその 1 行分下がることがある（`- - $$x$$` で見つけた）。そのような数式を含む項目（外側のものもすべて）の `list-style-position` を一度 `inside` にし、スタイルだけを計算させて戻す。**配置はやり直させない。** 使った `style` の属性は残さない。エンジンの名前で分けない（NFR-061）。
 
 **GitHub が変わったとき**（MD-002）は、`github.css` か `GITHUB_DIAGRAM`（IMP-231。4.169.0 から `mermaidstyle.js`）を直す。**コードの色（`genchroma` の言語ごとの組。IMP-114）は既定の表示にも効くので、変える前に、既定の表示をどうするかを利用者が決める**（MD-002, DSP-013。4.150.0。4.171.0 で書き分けた）。違いを挙げる道具は BR-055。
 
