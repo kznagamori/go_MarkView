@@ -22,7 +22,7 @@ func bodyTags(els []element) []string {
 }
 
 // TestRender_FrontMatterRegion は Front Matter の区間の決め方を、本文に何が出るかで検証する
-// （UT-211 のケース 1〜15。根拠: MD-073, FR-029 / IMP-111, IMP-125。BUG-042）。
+// （UT-211 のケース 1〜22。根拠: MD-073, FR-029 / IMP-111, IMP-125。BUG-042, BUG-171）。
 //
 // 鍵は空文字とする（Front Matter の器を出さない。器は UT-227）。**Front Matter とみなさないケースを
 // 先に書く**（UT-013）。ケース 1〜7 を欠くと、どの `---` でも Front Matter にする実装が通る——1 行目の
@@ -70,8 +70,24 @@ func TestRender_FrontMatterRegion(t *testing.T) {
 		{"12 閉じの行の後ろだけに空白", "---\na: 1\n---  \n# T", []string{"h1"}, []string{"T"}, []string{"a: 1"}},
 		// ケース 13: TOML も区切りの後ろの空白を許す。
 		{"13 TOMLの区切りの後ろの空白", "+++ \na = 1\n+++\t\n# T", []string{"h1"}, []string{"T"}, []string{"a = 1"}},
-		// ケース 14: 中身が無い。
-		{"14 中身が無い", "---\n---\n# T", []string{"h1"}, []string{"T"}, nil},
+		// ケース 14・16〜19: 一番外が対応表でなければ、水平線と本文（4.242.0。BUG-171）。
+		{"14 中身が無い", "---\n---\n# T", []string{"hr", "hr", "h1"}, []string{"T"}, nil},
+		{"14 空行だけ", "---\n\n  \n---\n# T", []string{"hr", "hr", "h1"}, []string{"T"}, nil},
+		{"16 文字", "---\n\nhello\nworld\n\n---\n# T", []string{"hr", "p", "hr", "h1"}, []string{"hello\nworld"}, nil},
+		{"16 表", "---\nT | D\n-- | --\na | b\n---\n# U", []string{"hr", "table", "thead", "tr", "th", "th", "tbody", "tr", "td", "td", "hr", "h1"}, []string{"a"}, nil},
+		{"16 引用符の中のコロン", "---\n\n\"a: 1\"\n\n---", []string{"hr", "p", "hr"}, []string{"a: 1"}, nil},
+		{"17 リスト", "---\n- a: 1\n- b: 2\n---\n# T", []string{"hr", "ul", "li", "li", "hr", "h1"}, []string{"a: 1", "b: 2"}, nil},
+		{"18 注釈だけ", "---\n# 注釈だけ\n---\n# T", []string{"hr", "h1", "hr", "h1"}, []string{"注釈だけ"}, nil},
+		{"19 HTML のブロック", "---\n\n<div align=\"center\">\n  <h1>題</h1>\n</div>\n\n---\n\n本文", []string{"hr", "div", "h1", "hr", "p"}, []string{"題", "本文"}, nil},
+		// ケース 20: 対応表なら、値が空でも、注釈や空行が前にあっても、中が空でも Front Matter。
+		{"20 値が空", "---\na:\n---\n# T", []string{"h1"}, nil, []string{"a:"}},
+		{"20 前に空行と注釈", "---\n\n# 注釈\na: 1\n---\n# T", []string{"h1"}, nil, []string{"注釈", "a: 1"}},
+		{"20 空の対応表", "---\n{}\n---\n# T", []string{"h1"}, nil, []string{"{}"}},
+		// ケース 21: 読めないものは、今どおり本文に出さない。
+		{"21 読めない文字", "---\n\n**a**: b: c\n\n---\n# T", []string{"h1"}, nil, []string{"a", "b: c"}},
+		// ケース 22: TOML は、中身を見ない。
+		{"22 中身の無い TOML", "+++\n+++\n# T", []string{"h1"}, nil, []string{"+++"}},
+		{"22 注釈だけの TOML", "+++\n# 注釈\n+++\n# T", []string{"h1"}, nil, []string{"注釈"}},
 
 		// UT-090 に従って足した境界値（4.115.0 までのテストから引き継いだもの）。
 		{"区切りだけの文書", "---", []string{"hr"}, nil, nil},
@@ -179,7 +195,8 @@ func TestRender_FrontMatterContainer(t *testing.T) {
 	})
 
 	// ケース 2: Front Matter の無い文書 / 閉じの区切りの無い文書には器が無い。
-	for _, src := range []string{"# T\n\n本文", "---\na: 1"} {
+	// 一番外が対応表でないもの（BUG-171）も同じ。
+	for _, src := range []string{"# T\n\n本文", "---\na: 1", "---\n---", "---\n# 注釈だけ\n---", "---\nhello\n---", "---\n- a\n---"} {
 		t.Run("2 器が無い "+strings.ReplaceAll(src, "\n", "⏎"), func(t *testing.T) {
 			res, _, fms := frontMatterOf(t, src)
 			if len(fms) != 0 {
@@ -330,8 +347,7 @@ func TestRender_FrontMatterContainer(t *testing.T) {
 		name, src string
 		lines     int
 	}{
-		{"YAMLの区切りだけ", "---\n---", 2},
-		{"YAMLの注釈だけ", "---\n# 注釈だけ\n---", 3},
+		{"YAMLの空の対応表", "---\n{}\n---", 3},
 		{"TOMLの区切りだけ", "+++\n+++", 2},
 	} {
 		t.Run("10 中身が無い "+tt.name, func(t *testing.T) {

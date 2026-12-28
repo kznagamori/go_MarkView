@@ -31,9 +31,6 @@ func TestRender_FrontMatterYAML(t *testing.T) {
 		{"3 リスト", "tags: [a, b]", "V{tags=R[a,b]}"},
 		// ケース 4: リストの中の対応表は、1 行の表のセルの中の横の表。
 		{"4 リストの中の対応表", "items: [{a: 1}, {a: 2}]", "V{items=R[H[a|1],H[a|2]]}"},
-		// ケース 5: 一番外がリスト / 文字だけ（Claude の案。IMP-125）。
-		{"5 一番外がリスト", "- a\n- b", "R[a,b]"},
-		{"5 一番外が文字", "hello", "R[hello]"},
 		// ケース 6: 別名は先のノードで描く。
 		{"6 別名", "base: &b x\nref: *b", "V{base=x;ref=x}"},
 		// ケース 7: 合成で足すのは、その対応表に無いキーだけ。<< の位置に足す。上書きされた y は 3。
@@ -145,13 +142,13 @@ func TestRender_FrontMatterYAML(t *testing.T) {
 
 	// ケース 15: 表のセルの数。表に出す th と td の数で、入れ子の表の中も数える。
 	t.Run("15 セル10000は表になる", func(t *testing.T) {
-		res, table := fmTopTable(t, yamlFM(strings.TrimSuffix(strings.Repeat("- x\n", 10000), "\n")))
-		if n := len(domByTag(table, "td")); n != 10000 {
-			t.Errorf("td が %d 個, want 10000\n出力: %.2000s", n, res.HTML)
+		res, table := fmTopTable(t, yamlFM("a:\n"+strings.TrimSuffix(strings.Repeat("- x\n", 9998), "\n")))
+		if n := len(domByTag(table, "td")); n != 9999 {
+			t.Errorf("td が %d 個, want 9999（と th が 1 個）\n出力: %.2000s", n, res.HTML)
 		}
 	})
 	t.Run("15 セル10001は読めない", func(t *testing.T) {
-		res, v := fmUnreadable(t, yamlFM(strings.TrimSuffix(strings.Repeat("- x\n", 10001), "\n")))
+		res, v := fmUnreadable(t, yamlFM("a:\n"+strings.TrimSuffix(strings.Repeat("- x\n", 9999), "\n")))
 		if v != "" {
 			t.Errorf("data-error = %q, want 空文字\n出力: %.2000s", v, res.HTML)
 		}

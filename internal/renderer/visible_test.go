@@ -380,6 +380,7 @@ func TestVisible(t *testing.T) {
 		{"TOML", "+++\na = 1\n+++\n会議", Span{14, 17}},
 		{"YAML", "---\na: 1\n---\n会議", Span{13, 16}},
 		{"閉じの無いYAML", "---\n会議", Span{4, 7}},
+		{"対応表でないYAML", "---\n会議\n\n---\n", Span{4, 7}},
 	} {
 		t.Run("24 Front Matter "+tt.name, func(t *testing.T) {
 			tb := visible(t, tt.src, textN(0))

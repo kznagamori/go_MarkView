@@ -232,3 +232,19 @@ func TestPlanCell_KeepsTableShape(t *testing.T) {
 		})
 	}
 }
+
+// TestPlanCell_BecomesFrontMatter は、文書の頭の `---` の間の表を、書き換えると Front Matter になってしまうとき（表が本文から消える）に
+// 拒むことを検証する（UT-110 のケース 24。根拠: FR-143, MD-073 / IMP-106, IMP-125。BUG-171）。
+func TestPlanCell_BecomesFrontMatter(t *testing.T) {
+	r := renderer.New()
+	raw := []byte("---\nT | D\n-- | --\na | b\n---\n\n本文\n")
+	head := Ref{Kind: RefCell, Index: 0, Row: 0, Col: 0}
+
+	p, changed, err := PlanCell(r, raw, head, "x")
+	if err != nil || !changed || p.Offset != 4 || string(p.Old) != "T" || string(p.New) != "x" {
+		t.Errorf("PlanCell(x) = %+v, %v, %v, want 位置 4 の T を x に", p, changed, err)
+	}
+	if _, _, err := PlanCell(r, raw, head, "x: y"); !errors.Is(err, ErrRejected) {
+		t.Errorf("PlanCell(x: y) のエラー = %v, want ErrRejected", err)
+	}
+}
