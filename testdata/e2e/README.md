@@ -42,7 +42,7 @@
 | `id-collision.md` | 文書の id と画面の id の衝突（E2E-327） |
 | `markers.md` | 生 HTML で偽装した図とコードブロックの目印（E2E-328） |
 | `lines.md` | 行番号（G21。E2E-411, E2E-412） |
-| `frontmatter/` | Front Matter の表と原文、別名を使った YAML、画像のある TOML、読めないときと区切りの規則（G21。E2E-413, E2E-414） |
+| `frontmatter/` | Front Matter の表と原文、別名を使った YAML、画像のある TOML、読めないときと区切りの規則、`---` で始まるが Front Matter ではない文書（G21。E2E-413, E2E-414） |
 | `png.md` | 図の PNG 保存（G22。E2E-421〜E2E-425）。**ケースは `go run ./scripts/gentestdata -edit` が `generated/edit/work/` へ写したものを開く** |
 | `node_modules/` `vendor/` `.hidden/` | **ツリーに出てはいけない**ディレクトリ（FR-031, E2E-241） |
 | `notes.txt` | 開けないファイル。**ツリーに出てはいけない**（FR-031）。リンクでは既定のアプリケーションで開く（E2E-264） |
