@@ -47,6 +47,7 @@ type ownLineMath struct {
 	Display string `json:"display"` // 印の値。default（既定の表示でだけ）か block（GitHub view でも）
 	Drawn   bool   `json:"drawn"`   // 数式として描いているか
 	Own     bool   `json:"own"`     // 独立した行に大きく描いているか
+	Clips   bool   `json:"clips"`   // ブロックとして置いた器が、はみ出したものを切り取るか（4.245.0。BUG-174）
 }
 
 // smokeOwnLines は testdata/smoke.md の、印の値の並び。最後の 2 つは、リストと折りたたみの中のブロック（4.220.0。BUG-159）。
@@ -63,6 +64,11 @@ func checkOwnLineMaths(set *failureSet, stage githubStage) {
 			set.add(fmt.Sprintf("独立した行に描く数式（%s）が描かれていない", math.Display), i)
 		} else if math.Own != want {
 			set.add(fmt.Sprintf("独立した行に描く数式（%s）の描き方が違う（独立した行: %t、%t を期待）", math.Display, math.Own, want), i)
+		}
+
+		// 横に動くのは中の器だけ（DSP-271）。WebKitGTK でだけ見える不具合なので、画面ではなく、原因の CSS を見る
+		if math.Clips {
+			set.add(fmt.Sprintf("独立した行に描く数式（%s）の器が、項目の印（黒丸と番号）を切り取る（overflow が visible でない）", math.Display), i)
 		}
 	}
 

@@ -157,13 +157,18 @@ function collectMathOnly(refs, root) {
 
 // collectOwnLineMaths は、独立した行に描く印（data-display）の付いた数式ごとに、描き方を返す（UT-826 のケース 27〜30。4.206.0。BUG-145）。
 // 独立した行かは、KaTeX の描き方（katex-display）と、要素がブロックとして置かれているかの両方で見る。リストなどの中のブロックも同じ（4.220.0。
-// BUG-159）。GitHub が文字のまま出すものは、collectMathTexts が見る。
+// BUG-159）。GitHub が文字のまま出すものは、collectMathTexts が見る。ブロックとして置いた器は、overflow が visible かも見る（ケース 43・44。
+// 4.245.0。BUG-174）。
 function collectOwnLineMaths(root) {
-  return [...root.querySelectorAll("[data-display]:not([data-math-github])")].map((element) => ({
-    display: element.dataset.display,
-    drawn: element.querySelector(".katex") !== null,
-    own: element.querySelector(".katex-display") !== null && getComputedStyle(element).display === "block",
-  }));
+  return [...root.querySelectorAll("[data-display]:not([data-math-github])")].map((element) => {
+    const { display, overflowX } = getComputedStyle(element);
+    return {
+      display: element.dataset.display,
+      drawn: element.querySelector(".katex") !== null,
+      own: element.querySelector(".katex-display") !== null && display === "block",
+      clips: display === "block" && overflowX !== "visible",
+    };
+  });
 }
 
 // settle は図の描画が落ち着くのを待つ。固定の時間では待たない（UT-037 と同じ理由）。

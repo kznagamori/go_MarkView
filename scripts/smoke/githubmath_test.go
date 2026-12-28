@@ -53,7 +53,7 @@ func ownLinesOK(on bool) []ownLineMath {
 	}
 }
 
-// TestCheckOwnLineMaths は UT-826 のケース 27〜30・39・40 を検証する（根拠: MD-060, MD-003 / IMP-232, IMP-269, BR-054。BUG-145, BUG-159）。
+// TestCheckOwnLineMaths は UT-826 のケース 27〜30・39・40・43・44 を検証する（根拠: MD-060, MD-003 / IMP-232, IMP-269, BR-054。BUG-145, BUG-159）。
 func TestCheckOwnLineMaths(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -66,6 +66,8 @@ func TestCheckOwnLineMaths(t *testing.T) {
 		{"27 入れても独立した行のままなら落ちる", true, slices.Replace(ownLinesOK(true), 0, 1, ownLinesOK(false)[0]), "独立した行に描く数式（default）の描き方が違う"},
 		{"28 切った後も文の中のままなら落ちる", false, slices.Replace(ownLinesOK(false), 0, 1, ownLinesOK(true)[0]), "独立した行に描く数式（default）の描き方が違う"},
 		{"29 GitHub も独立した行に描くものを、文の中に描いたら落ちる", true, slices.Replace(ownLinesOK(true), 1, 2, ownLineMath{Display: "block", Drawn: true}), "独立した行に描く数式（block）の描き方が違う"},
+		{"43 GitHub view の間、独立した行の器が中身を切り取っていれば落ちる", true, slices.Replace(ownLinesOK(true), 1, 2, ownLineMath{Display: "block", Drawn: true, Own: true, Clips: true}), "の器が、項目の印（黒丸と番号）を切り取る"},
+		{"44 切っている間、項目の中の器が中身を切り取っていれば落ちる", false, slices.Replace(ownLinesOK(false), 3, 4, ownLineMath{Display: "default", Drawn: true, Own: true, Clips: true}), "の器が、項目の印（黒丸と番号）を切り取る"},
 		{"29 描き直していなければ落ちる", false, slices.Replace(ownLinesOK(false), 0, 1, ownLineMath{Display: "default"}), "独立した行に描く数式（default）が描かれていない"},
 		{"30 1 つも無ければ落ちる（何も見ないまま通らない）", true, nil, "独立した行に描く数式の並びが []"},
 		{"39 リストの中のブロックが独立した行のままなら落ちる", true, slices.Replace(ownLinesOK(true), 3, 4, ownLinesOK(false)[3]), "独立した行に描く数式（default）の描き方が違う（独立した行: true、false を期待）"},
