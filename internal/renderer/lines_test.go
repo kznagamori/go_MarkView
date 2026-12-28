@@ -230,15 +230,21 @@ func TestRender_LineMarkers(t *testing.T) {
 		}
 	})
 
-	// ケース 8: 中身の無い Alert。見出しのほかの p が無く、data-line を持つ p も無い。
-	t.Run("8 中身の無いAlert", func(t *testing.T) {
-		res, els := renderLines(t, "> [!NOTE]")
-		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}})
+	// ケース 8: 段落の無い Alert（種別の段落が空になる）。見出しのほかの p が無く、data-line を持つ p も無い。
+	// 4.247.0 までは `> [!NOTE]` だけで見ていたが、通常の引用になった（BUG-176。その番号は下の行）。
+	t.Run("8 段落の無いAlert", func(t *testing.T) {
+		res, els := renderLines(t, "> [!NOTE]\n> ***")
+		wantLineMarks(t, res, els, []lineMark{{"div.markdown-alert", 1}, {"hr", 2}})
 		for _, p := range byTag(els, "p") {
 			if cls, _ := p.Attr("class"); cls != "markdown-alert-title" {
 				t.Errorf("見出しのほかに p がある\n出力: %s", res.HTML)
 			}
 		}
+	})
+
+	t.Run("8 本文の無い種別の行", func(t *testing.T) {
+		res, els := renderLines(t, "> [!NOTE]")
+		wantLineMarks(t, res, els, []lineMark{{"p", 1}})
 	})
 
 	// ケース 29〜31: 種別の行に、強制改行・注釈・<br> を付けた Alert（BUG-160）。本文の番号は、本文のある行。

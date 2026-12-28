@@ -71,12 +71,13 @@ func TestRender_Alerts(t *testing.T) {
 			contains: []string{"markdown-alert-caution", `<p class="markdown-alert-title">Caution</p>`},
 		},
 
-		// UT-204 ケース 5: 本文がない
+		// UT-204 ケース 5: 本文がない。**4.247.0 までは Alert にしていた**（GitHub は引用のまま出す。BUG-176）。
+		// ほかの形はケース 42〜45（TestRender_AlertWithoutBody）
 		{
 			name:        "マーカーのみ",
 			in:          "> [!NOTE]",
-			contains:    []string{"markdown-alert-note", `<p class="markdown-alert-title">Note</p>`},
-			notContains: []string{"[!NOTE]", "<p></p>"},
+			contains:    []string{"<blockquote>", "<p>[!NOTE]</p>"},
+			notContains: []string{"markdown-alert"},
 		},
 
 		// UT-090 に従って追加した境界値
