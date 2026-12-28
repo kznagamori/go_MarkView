@@ -17,7 +17,7 @@ import { drawMath, plantUMLSource, switchDiagramView, waveDromSource } from "./l
 import { suspendSort } from "./tablesort.js";
 import { applyFrontMatter, syncFrontMatterButton } from "./frontmatter.js";
 import { applyGitHubLinks, inGitHubLink } from "./githublinks.js";
-import { applyGitHubMath } from "./githubmath.js";
+import { applyGitHubMath, refreshItemMarkers } from "./githubmath.js";
 import { resumeCodeViews, suspendCodeViews } from "./codeview.js";
 
 const NO_DEPS = {
@@ -92,6 +92,7 @@ export function toggleGitHubView() {
       applyFrontMatter(root);
       applyGitHubLinks(root);
       undrawn = applyGitHubMath(root); // まだ描いていない数式（BUG-143）と、描き直す数式（BUG-145）
+      refreshItemMarkers(root); // 項目の印（BUG-174）
       suspendSort(state.gitHubView);
       // コードの表示の図は、いったん図に戻してから合わせ、終えたら当て直す（FR-124, IMP-257。4.186.0）
       suspendCodeViews(root);

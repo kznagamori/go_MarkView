@@ -1180,8 +1180,24 @@
   display: block;
   margin: var(--md-16) 0;
   text-align: center;
-  /* 横に溢れる場合はその要素の中で横スクロールさせる（DSP-271） */
+}
+
+/* 横に溢れる場合は、その式の中で横スクロールさせる（DSP-271）。**動かすのは、外の器ではなく、中の器（KaTeX の .katex-display）**——
+   WebKitGTK は、リストの項目の印（黒丸と番号）を、項目の最初の行がある器の中に置く。外の器を overflow にすると、器の左の外に出る印が
+   切り取られて見えない。行の中の箱（inline-block）にするのは、印の行と式の行を分けないため（分かれると、式が 1 行分下がる。4.245.0。
+   BUG-174）。上下の余白は、KaTeX の margin と同じ大きさを内側に取る（外側だと、器に縦のスクロールバーが出る） */
+.markdown-body .katex-display {
+  display: inline-block;
+  width: 100%;
+  margin: 0;
+  padding: 1em 0;
   overflow-x: auto;
+  vertical-align: middle;
+}
+
+/* 器の行の高さ（本文と同じ）を式の行に効かせない。効くと、背の低い式の器が 1px ほど高くなる */
+:is(.math-block, .math-inline[data-display]):has(> .katex-display) {
+  line-height: 0;
 }
 
 /* 描画に失敗した数式。元のソースがそのまま残る（MD-060, DSP-271） */

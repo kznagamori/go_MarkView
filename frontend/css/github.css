@@ -128,6 +128,7 @@
 /* 独立した行に描くものは上下の余白を取らない。GitHub が文字のまま出すものは、周りの文字と同じに折り返す */
 #app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] {
   display: block;
+  overflow: visible; /* 横に動くのは中の .katex-display（DSP-271） */
 }
 
 /* 独立した行の数式だけの段落では、GitHub は br を消す。残すと、数式の後ろに空の行ができる（IMP-146。4.243.0。BUG-172） */
@@ -140,7 +141,7 @@
 }
 
 #app[data-view="github"] .markdown-body.is-markdown .katex-display {
-  margin: 0;
+  padding: 0;
 }
 
 #app[data-view="github"] .markdown-body.is-markdown .katex-display > .katex {
@@ -153,14 +154,22 @@
 }
 
 /* リスト・折りたたみ・セルの中の、段落の全体が $$…$$ のもの（IMP-146。4.220.0。BUG-159）。GitHub は、段落の中に、文の中の数式か文字で
-   出す。**器を段落（p）と同じに置く**。本文より広い数式は、器の中で横に動く */
+   出す。**器を段落（p）と同じに置き、中の数式を、文の中の数式（上の .math-inline）と同じ箱にする**。器を overflow にしない（リストの
+   項目の印が、WebKitGTK で切り取られる。DSP-271。4.245.0。BUG-174） */
 #app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] {
   text-align: inherit;
-  overflow: auto hidden;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown .math-block[data-as-text] {
-  overflow: visible;
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] > .katex {
+  display: inline-block;
+  max-width: 100%;
+  overflow: auto hidden;
+  line-height: inherit; /* 箱の行の高さは、文の中の数式と同じく本文のもの。数式は、上の .katex と同じ normal */
+  vertical-align: bottom;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] > .katex > .katex-mathml {
+  line-height: normal;
 }
 
 /* 本文・引用・Alert・表のセルの最後にあるときは、段落と同じく下の余白を取らない（DSP-024, DSP-122。4.228.0。セルは BUG-161）。

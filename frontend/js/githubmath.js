@@ -112,3 +112,21 @@ export function applyGitHubMath(root) {
   }
   return undrawn;
 }
+
+// refreshItemMarkers は、独立した行と文の中を行き来する数式のある項目の印（黒丸と番号）を、WebView に付け直させる（IMP-269。4.245.0。
+// BUG-174）。切り替えでは、項目の書体と行の高さも同時に変わる。WebKitGTK は、そのとき外側の項目の印を元の行に残すことがあり、式がその
+// 1 行分下がる。印の置き方を一度変えて戻すと、置き直す。**計算させるのはスタイルだけ**（配置はやり直させない）。
+export function refreshItemMarkers(root) {
+  const items = new Set();
+  for (const math of root.querySelectorAll('li .math-inline[data-display="default"]')) {
+    for (let item = math.closest("li"); item && root.contains(item); item = item.parentElement.closest("li")) items.add(item);
+  }
+  if (items.size === 0) return;
+
+  for (const item of items) item.style.listStylePosition = "inside";
+  void getComputedStyle(root).listStylePosition;
+  for (const item of items) {
+    item.style.removeProperty("list-style-position");
+    if (item.getAttribute("style") === "") item.removeAttribute("style"); // 読んでから消す。読まないと、エンジンが後から空の属性を書き出す
+  }
+}
