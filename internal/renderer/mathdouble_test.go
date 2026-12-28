@@ -89,7 +89,8 @@ func TestRender_MathDouble(t *testing.T) {
 			[]drawnMath{{`\text{S}_{F}`, both, ""}, {`\Sigma_{F}`, both, ""}}, ""},
 		{"中がリンクになる", "$$a = b$$\n$$[a + b](x) = c$$", // GitHub は、切れた数式を文字に、切れていない数式を文の中に描く
 			[]drawnMath{{"a = b", own, ""}, {"[a + b](x) = c", own, "$$a + b = c$$"}}, ""},
-		{"間が強制改行（未確認）", "$$a$$\\\n$$b$$", []drawnMath{{"a", own, ""}, {"b", own, ""}}, "<br"},
+		{"間が強制改行", "$$a$$  \n$$b$$", []drawnMath{{"a", both, ""}, {"b", both, ""}}, "<br"}, // 4.243.0（BUG-172）まで own
+		{"間が強制改行の \\（未確認）", "$$a$$\\\n$$b$$", []drawnMath{{"a", both, ""}, {"b", both, ""}}, "<br"},
 		{"間にコードがある", "$$a$$ `c` $$b$$", []drawnMath{{"a", "", ""}, {"b", "", ""}}, "<code>c</code>"},
 
 		// ケース 41: 数式にしないもの

@@ -52,6 +52,7 @@ func TestRender_FrontMatterMath(t *testing.T) {
 		{"25 バッククォート", "a: \"choose $`...`$ inline\"", "choose $`...`$ inline", []fmMath{{"$`...`$", "..."}}},
 		{"25 記号と < >", `a: "$\\{d_1,d_2\\}$ と $p<2$ と $q>2$"`, `$\{d_1,d_2\}$ と $p<2$`, []fmMath{{`$\{d_1,d_2\}$`, `\{d_1,d_2\}`}, {"$p<2$", "p<2"}, {"$q>2$", "q>2"}}},
 		{"25 引用符と &（未確認）", `a: '式 $a"b&c$ と'`, `式 $a"b&c$ と`, []fmMath{{`$a"b&c$`, `a"b&c`}}},
+		{"25 文字参照は書いたとおり（未確認）", "a: $a &lt; b$", "$a &lt; b$", []fmMath{{"$a &lt; b$", "a &lt; b"}}},
 		{"25 後ろの文字と、次の行", "a: 式 $x$ の後\nb: 次", "a式 $x$ の後b次", []fmMath{{"$x$", "x"}}},
 		{"25 折り返した値", "a: >\n  one $a$\n  two $b$", "one $a$ two $b$", []fmMath{{"$a$", "a"}, {"$b$", "b"}}},
 		{"25 改行を残す値", "a: |\n  one $a$\n  two $b$", "one $a$\ntwo $b$", []fmMath{{"$a$", "a"}, {"$b$", "b"}}},
