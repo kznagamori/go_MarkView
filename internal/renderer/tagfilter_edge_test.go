@@ -108,3 +108,31 @@ func hasAttr(n *html.Node, name string) bool {
 	_, ok := domAttr(n, name)
 	return ok
 }
+
+// TestRender_Noscript_Swallowed は、引用符を閉じ忘れた属性が後ろのブロックの noscript のタグを値として飲み込んでも、読み替えた名前が
+// 出力に残らないことを検証する（UT-209 のケース 117。根拠: MD-072 / IMP-111。4.241.0）。
+func TestRender_Noscript_Swallowed(t *testing.T) {
+	for _, tt := range []struct{ what, source, want string }{
+		{"HTML のブロック", "<p title='a\n\n<div><noscript>x</noscript></div>\n\n' >c</p>\n", "<div><noscript>x</noscript></div>"},
+		{"段落の中", "<p title='a\n\nb <noscript>x</noscript>\n\n' >c</p>\n", "b <noscript>x</noscript>"},
+		{"大文字と属性", "<p title='a\n\n<div><NoScript id=\"n\">x</NOSCRIPT ></div>\n\n' >c</p>\n", "<div><NoScript id=\"n\">x</NOSCRIPT ></div>"},
+		{"書き手が書いた mv-noscript", "<p title='a\n\n<div><mv-noscript>x</div>\n\n' >c</p>\n", "<div><mv-noscript>x</div>"},
+	} {
+		t.Run(tt.what, func(t *testing.T) {
+			res := render(t, tt.source)
+			els := domFind(parseDOM(t, res), func(n *html.Node) bool { return n.Data == "p" && hasAttr(n, "title") })
+			if len(els) != 1 {
+				t.Fatalf("title を持つ p が %d 個, want 1\n出力: %s", len(els), res)
+			}
+			if got, _ := domAttr(els[0], "title"); !strings.Contains(got, tt.want) {
+				t.Errorf("title = %q, want %q を含む", got, tt.want)
+			}
+		})
+	}
+
+	// 文字として書いた名前と、URL として書き換えられる値
+	res := render(t, "`<mv-noscript>` と mv-noscript\n\n<noscript>\n\nx\n\n</noscript>\n\n<img alt=\"a\" src='b\n\n<div><noscript>x</noscript></div>\n\n'>\n")
+	if strings.Count(res, "mv-") != 2 {
+		t.Errorf("mv- が %d 個, want 2（書いたものだけ）\n出力: %s", strings.Count(res, "mv-"), res)
+	}
+}
