@@ -6,7 +6,7 @@ package renderer
 // goldmark にとって <code> はただの生 HTML なので、中の `$a$` は文の中のものと同じに読まれる。GitHub は、バッククォートのコードと同じく
 // 書いたとおりの文字で出す。HTML のブロックの中のもの（mathhtml.go）も、4.215.0 からそうしている。
 //
-// 決まりは 2 つ。どちらも、開きの $ を見つけた時点で決める——閉じの $ から後ろは読まずに済み、開きの $ は文字になって、続きが
+// 決まりは 2 つ（ブロックをまたぐものは mathopencode.go）。どちらも、開きの $ を見つけた時点で決める——閉じの $ から後ろは読まずに済み、開きの $ は文字になって、続きが
 // ふつうの Markdown として読まれる。
 //
 //   - 開きの $ が、code か pre の中にあるもの（inRawCode）
@@ -19,7 +19,6 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
-	"golang.org/x/net/html"
 )
 
 // rawCodeKey は、いま読んでいるブロックの rawCode を parser.Context へ置く鍵。
@@ -51,9 +50,8 @@ func (p rawCodeRecorder) Parse(parent ast.Node, block text.Reader, pc parser.Con
 		state = &rawCode{block: parent}
 		pc.Set(rawCodeKey, state)
 	}
-	z := html.NewTokenizer(bytes.NewReader(rawHTMLOf(n, block.Source())))
-	if tt := z.Next(); tt != html.ErrorToken {
-		state.tags.read(tt, z.Token())
+	if raw, ok := n.(*ast.RawHTML); ok {
+		state.tags.read(rawTagToken(raw, block.Source()))
 	}
 	return n
 }

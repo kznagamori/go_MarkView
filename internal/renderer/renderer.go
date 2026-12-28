@@ -66,15 +66,16 @@ type Renderer struct {
 	policy *bluemonday.Policy
 	body   goldmark.Markdown // TOML の Front Matter を本文として描く（IMP-125。4.160.0。frontmattergh.go）
 
-	unguarded parser.Parser // GitHub が数式にするかを見る（IMP-146。4.204.0。mathgithub.go）
+	unguarded parser.Parser // 数式を守らずに読む。GitHub が数式にするか（IMP-146）と、またいだコード（IMP-113）を見る
 }
 
 // New は変換器を作る（IMP-111）。
 func New() *Renderer {
+	unguarded := newUnguardedParser()
 	return &Renderer{
 		policy:    Policy(),
 		body:      newBodyMarkdown(),
-		unguarded: newUnguardedParser(),
+		unguarded: unguarded,
 		md: goldmark.New(
 			// 既定の構文解析器のリンクだけを包んだもの（linkend.go。IMP-123）。拡張と構文解析器の
 			// 設定より前に置く——後に置くと、それまでに足した設定ごと置き換わる。
@@ -106,7 +107,7 @@ func New() *Renderer {
 
 				alertExtension{}, // GitHub Alerts（IMP-112, MD-040）
 
-				mathExtension{}, // 数式の保護（IMP-113, MD-060）
+				mathExtension{plain: unguarded}, // 数式の保護（IMP-113, MD-060）
 
 				mermaidExtension{}, // Mermaid ブロックの取り出し（IMP-115, MD-080）
 

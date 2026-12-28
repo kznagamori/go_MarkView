@@ -105,11 +105,13 @@ func (n *mathBlock) Dump(source []byte, level int) {
 }
 
 // mathExtension は数式の保護を登録する（IMP-111, IMP-113）。
-type mathExtension struct{}
+type mathExtension struct {
+	plain parser.Parser // 数式を守らずに読む構文解析器（findOpenCode）
+}
 
-func (mathExtension) Extend(md goldmark.Markdown) {
+func (e mathExtension) Extend(md goldmark.Markdown) {
 	md.Parser().AddOptions(
-		parser.WithInlineParsers(util.Prioritized(mathInlineParser{}, 500)),
+		parser.WithInlineParsers(util.Prioritized(mathInlineParser(e), 500)),
 		parser.WithASTTransformers(util.Prioritized(mathTransformer{}, 80)),
 	)
 	md.Renderer().AddOptions(gmrenderer.WithNodeRenderers(
@@ -126,13 +128,17 @@ func (mathExtension) Extend(md goldmark.Markdown) {
 // コードスパンの内側は対象にならない。goldmark は行を左から処理し、
 // バッククォートに当たった時点でコードスパンを丸ごと取り込むため、内側の
 // $ はこのパーサへ渡ってこない（IMP-113, UT-205 ケース 6）。
-type mathInlineParser struct{}
+type mathInlineParser struct {
+	plain parser.Parser // 数式を守らずに読む構文解析器（findOpenCode）
+}
 
 func (mathInlineParser) Trigger() []byte { return []byte{'$'} }
 
-func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+func (p mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	findOpenCode(parent, block.Source(), p.plain, pc)
 	line, seg := block.PeekLine()
-	if len(line) < 2 || inRawCode(parent, pc) { // <code>$a$</code> の中は、書いたとおりの文字（BUG-165）
+	// <code>$a$</code> の中は、書いたとおりの文字（BUG-165, BUG-166）
+	if len(line) < 2 || inRawCode(parent, pc) || inOpenCode(seg.Start, pc) {
 		return nil
 	}
 
@@ -253,6 +259,9 @@ func (mathTransformer) Transform(doc *ast.Document, reader text.Reader, pc parse
 	})
 
 	for _, n := range targets {
+		if _, fence := n.(*ast.FencedCodeBlock); !fence && n.Lines().Len() > 0 && inOpenCode(n.Lines().At(0).Start, pc) {
+			continue // インラインの解析でも、文字にしている（BUG-166）
+		}
 		b := mathBlockFrom(n, source)
 		if b == nil {
 			continue
