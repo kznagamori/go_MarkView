@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -146,5 +147,55 @@ func TestRender_ShortcodesInHTML_Long(t *testing.T) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+// TestRender_HTMLText_OpenCode は、HTML のブロックの中の文字が code・pre の中かを、タグの数ではなく、ブラウザが閉じる所で決めることを
+// 検証する（UT-237 のケース 11〜13。根拠: MD-051 / MD-060 / IMP-147 / IMP-148。4.240.0。BUG-170）。`$` は GitHub では未確認。
+func TestRender_HTMLText_OpenCode(t *testing.T) {
+	tests := []struct {
+		name, in string
+		emoji    int
+		maths    []string
+	}{
+		// ケース 11: 閉じ忘れても、外の要素の終わりで閉じるもの
+		{"セルの中の pre", "<table>\n<tr><td><pre>:tada: $x$</td><td>:tada: $a$</td></tr>\n</table>\n\n<p>:tada: $b$</p>", 2, []string{"a", "b"}},
+		{"セルの中の code（未確認）", "<table>\n<tr><td><code>:tada: $x$</td><td>:tada: $a$</td></tr>\n</table>\n\n<p>:tada: $b$</p>", 2, []string{"a", "b"}},
+		{"閉じが字下げのコードになったもの", "<table>\n<tr>\n<td>\n<pre>\nx\n\n    </pre>\n\n</td>\n</tr>\n</table>\n* :tada: $a$", 1, []string{"a"}},
+		{"項目の中の pre（未確認）", "<ul>\n<li><pre>:tada: $x$</li>\n<li>:tada: $a$</li>\n</ul>", 1, []string{"a"}},
+		{"Markdown のセルの中（未確認）", "|x|\n|-|\n|<code> y|\n\n<p>:tada: $a$</p>", 1, []string{"a"}},
+
+		// ケース 12: 閉じ忘れて、続くもの（未確認）
+		{"div と段落の中の code", "<div><code>a</div>\n\n<p>:tada: $x$</p>\n\n<table><tr><td>:tada: $y$</td></tr></table>", 0, nil},
+		{"Markdown の段落の中の code", "文 <code> と\n\n<p>:tada: $x$</p>", 0, nil},
+		{"外の code を閉じられない、セルの中の閉じ", "<div><code><table><tr><td></code>:tada: $x$</td></tr></table></code></div>\n\n<p>:tada: $a$</p>", 1, []string{"a"}},
+
+		// ケース 13: 見出し（未確認）と、閉じたもの
+		{"code を閉じ忘れた後ろの見出し", "<div><code>a</div>\n\n<h3>:tada: $a$</h3>\n\n<p>:tada: $x$</p>", 1, []string{"a"}},
+		{"見出しの中の code", "<h3><code>:tada: $x$</code> $a$ と</h3>\n\n<p>:tada:</p>", 1, []string{"a"}},
+		{"閉じたもの", "<p><code>:tada: $x$</code><b>:tada:</b> $a$</p>\n<pre>:tada: $y$</pre>\n<p>:tada:</p>", 2, []string{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := New().Render([]byte(tt.in), Options{RefKey: mathKey})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Count(res.HTML, "🎉"); got != tt.emoji {
+				t.Errorf("絵文字 = %d 個, want %d\nHTML = %q", got, tt.emoji, res.HTML)
+			}
+			if got := mathTeX(res.HTML); !slices.Equal(got, tt.maths) {
+				t.Errorf("数式 = %q, want %q\nHTML = %q", got, tt.maths, res.HTML)
+			}
+		})
+	}
+}
+
+// TestRender_HTMLText_TooDeep は、入れ子が深すぎて木にできない文書では、絵文字はタグの数で決めて替え、数式は文字のまま出すことを
+// 検証する（UT-237 のケース 14。根拠: IMP-147 / IMP-148）。
+func TestRender_HTMLText_TooDeep(t *testing.T) {
+	got := emojiHTML(t, strings.Repeat("<div>", 600)+"<code>:tada:</code><p>:tada: $x$</p>"+strings.Repeat("</div>", 600))
+	if !strings.Contains(got, "<code>:tada:</code><p>🎉 $x$</p>") {
+		t.Errorf("HTML の中ほど = %q", got[len(got)/2-80:len(got)/2+80])
 	}
 }

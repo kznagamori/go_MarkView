@@ -54,7 +54,7 @@ func TestRender_Shortcodes(t *testing.T) {
 		// ケース 6: 替えない所
 		{"6 インラインコード", "`:tada:` a :tada:", p("<code>:tada:</code> a 🎉")},
 		{"6 生 HTML のコード", "<code>:tada:</code> :tada: <kbd>:tada:</kbd>", p("<code>:tada:</code> 🎉 <kbd>🎉</kbd>")},
-		{"6 閉じていないコードは、次の段落に及ばない", "a <code>:tada:</b>\n\n:tada: b", p("a <code>:tada:</b>") + "\n" + p("🎉 b")},
+		{"6 閉じていないコードは、次の段落に及ぶ（4.239.0。BUG-169）", "a <code>:tada:</b>\n\n:tada: b", p("a <code>:tada:</b>") + "\n" + p(":tada: b")},
 		{"6 代替テキスト", "![:tada: x](https://example.com/a.png)", p(`<img src="https://example.com/a.png" alt=":tada: x">`)},
 		{"6 知らない名前と、GitHub だけの画像", ":foo: :octocat: :Tada:", p(":foo: :octocat: :Tada:")},
 		{"6 下線の対に見えるもの", "a _b_ :white_check_mark: _c_", p("a <em>b</em> ✅ <em>c</em>")},
@@ -104,7 +104,7 @@ func TestVisible_Shortcodes(t *testing.T) {
 		t.Errorf("絵文字の後ろの位置 = %+v, want %+v", tb.Source[3], want)
 	}
 
-	for _, in := range []string{"祝:tada: a", "https://example.com/あ\n:tada:", "WWW.example.com/あ\n:tada:", "- [ ] :tada: 祝:tada:", "x\n:octocat: :tada:"} {
+	for _, in := range []string{"祝:tada: a", "https://example.com/あ\n:tada:", "WWW.example.com/あ\n:tada:", "- [ ] :tada: 祝:tada:", "x\n:octocat: :tada:", "<div><code>\n\n:tada: a\n\n</code></div>"} {
 		const key = "0123456789abcdef"
 		res, err := New().Render([]byte(in), Options{RefKey: key, TextRefs: true})
 		if err != nil {
@@ -159,6 +159,43 @@ func TestRender_Shortcodes_Long(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if _, err := renderWithin(t, strings.Repeat(unit, 256*1024/len(unit))+"\n", Options{}, renderLimit()); err != nil {
 				t.Error(err)
+			}
+		})
+	}
+}
+
+// TestRender_Shortcodes_OpenCode は、前のブロックで開いた code と pre が、空行をまたいで後ろのブロックで閉じるとき、間のショート
+// コードを替えないことと、閉じのタグが無いときに、ブラウザが閉じる所まで替えないことを検証する（UT-238 のケース 12・13。BUG-168）。範囲の求め方は、数式と同じ
+// ものを使う（UT-205 のケース 89〜92）。
+//
+// 「未確認」と書いたもののほかは、GitHub の公開ファイルで、そのとおりの文字で出ていた形である（1 個のファイルの 2 か所）。
+func TestRender_Shortcodes_OpenCode(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		in   string
+		want string // 出力に含まれるもの
+		n    int    // 絵文字（🎉）の数
+	}{
+		// ケース 12: 開いた後、閉じるまで
+		{"空行で切れたもの", "<blockquote><pre><code>\n\nvar e;\n\nemojify('I :heart: :tada:!');\n\n:tada: x\n\n</code></pre></blockquote>\n\n:tada:", "emojify(&#39;I :heart: :tada:!&#39;);</p>\n<p>:tada: x</p>", 1},
+		{"閉じた後ろの文字（未確認）", "<div><pre><code>a\n\n:tada:</code></pre> :tada:\n</div>", "<p>:tada:</code></pre> 🎉", 1},
+		{"code だけ・pre だけ（未確認）", "<div><code>\n\n:tada: a\n\n</code></div>\n\n:tada:\n\n<div><PRE>\n\n:tada: b\n\n</Pre></div>", "<p>:tada: b</p>", 1},
+		{"リスト・引用・セル（未確認）", "<div><code>\n\n- :tada:\n\n> **:tada:**\n\n|x|\n|-|\n|:tada:|\n\n</code></div>\n\n:tada:", "<td>:tada:</td>", 1},
+		{"文の中で開いたもの（未確認）", "文 <code>:tada:\n\n:tada:</code> と :tada:", "<p>:tada:</code> と 🎉</p>", 1},
+		{"Front Matter の後ろ（未確認）", "---\nt: 1\n---\n<div><code>x\n\n:tada:</code></div>\n\n:tada:", "<p>:tada:</code></div></p>", 1},
+
+		// ケース 13: 閉じのタグが無いもの（4.239.0。BUG-169。4.238.0 までは、どれも後ろを絵文字にしていた）
+		{"段落と項目で閉じ忘れた code", "- 文 <code> と\n\n:tada: a\n\n|x|\n|-|\n|:tada:|", "<td>:tada:</td>", 0},
+		{"HTML のブロックで閉じ忘れたもの（未確認）", "<div><pre><code>x\n\n:tada: a", "<p>:tada: a</p>", 0},
+		{"見出し・項目・セルで閉じ忘れた pre", "# 文 <pre> と\n\n:tada:\n\n- 文 <pre> と\n- :tada:\n\n|x|y|\n|-|-|\n|<pre> z|:tada:|\n\n:tada:", "", 4},
+		{"見出しは、外の code に関わらず絵文字", "文 <code> と\n\n### :tada: a\n\n- :tada: b\n\n:tada: c\n---", ">:tada: b</li>", 2},
+		{"タグの形の文字", "`<code>` \\<code> <!-- <code> --> :tada:\n\n:tada: </code> :tada:", "", 3},
+		{"同じブロックで閉じたもの", "<div><pre><code>:tada:</code></pre></div>\n\n:tada:\n\n<div><pre><code>:tada:</code></pre></div>", "", 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := emojiHTML(t, tt.in+"\n")
+			if n := strings.Count(got, "🎉"); n != tt.n || !strings.Contains(got, tt.want) {
+				t.Errorf("絵文字 = %d 個, want %d 個（%q を含む）\nHTML = %q", n, tt.n, tt.want, got)
 			}
 		})
 	}
