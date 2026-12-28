@@ -1,6 +1,7 @@
 package renderer
 
 import (
+	"bytes"
 	"strconv"
 	"unicode/utf8"
 
@@ -89,6 +90,27 @@ func decodeRawText(b []byte, base int) ([]rune, []Span) {
 	}
 
 	return runes, spans
+}
+
+// decodeReferences は b の中の文字参照だけを文字に解く（数式の中身。IMP-113。4.233.0。BUG-163）。`\` は残す——TeX の命令の始まりである。
+func decodeReferences(b []byte) []byte {
+	var out []byte
+	for {
+		i := bytes.IndexByte(b, '&')
+		if i < 0 {
+			break
+		}
+		decoded, n := decodeReference(b[i:])
+		if n == 0 {
+			decoded, n = "&", 1
+		}
+		out = append(append(out, b[:i]...), decoded...)
+		b = b[i+n:]
+	}
+	if out == nil {
+		return b
+	}
+	return append(out, b...)
 }
 
 // decodeReference は b の先頭の文字参照を解き、解いた文字と参照の長さを返す。参照でなければ長さ 0。

@@ -41,9 +41,9 @@ func (n *mathInline) outer() (start, stop int) {
 	return n.segment.Start - n.mark, n.segment.Stop + n.mark
 }
 
-// tex は、KaTeX へ渡す TeX ソースを返す。$`...`$ の途中の改行は空白にする（GitHub と同じ）。ほかの改行は残す——TeX の % の注釈は、
+// written は、書いたとおりの中身を返す。$`...`$ の途中の改行は空白にする（GitHub と同じ）。ほかの改行は残す——TeX の % の注釈は、
 // 行の終わりまでだから。$$...$$ は、ブロック数式と同じく両端の空白を落とす。
-func (n *mathInline) tex(source []byte) []byte {
+func (n *mathInline) written(source []byte) []byte {
 	var b []byte
 	for _, s := range n.parts {
 		b = append(b, s.Value(source)...)
@@ -51,6 +51,20 @@ func (n *mathInline) tex(source []byte) []byte {
 	if n.code {
 		b = bytes.ReplaceAll(b, []byte("\n"), []byte(" "))
 	}
+	if n.mark == 2 {
+		b = bytes.TrimSpace(b)
+	}
+	return b
+}
+
+// tex は、Markdown の文字の中の数式の、KaTeX へ渡す TeX ソースを返す。HTML のブロックの中のものには使わない（mathhtml.go が HTML として
+// 解く）。$`...`$ は、コードと同じく書いたとおり。
+func (n *mathInline) tex(source []byte) []byte {
+	b := n.written(source)
+	if n.code {
+		return b
+	}
+	b = decodeReferences(b)
 	if n.mark == 2 {
 		b = bytes.TrimSpace(b)
 	}
@@ -277,7 +291,7 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 			markDisplayAll(v, source)
 			return nil
 		}
-		inner := bytes.TrimSpace(raw[2 : len(raw)-2])
+		inner := bytes.TrimSpace(decodeReferences(raw[2 : len(raw)-2]))
 		if len(inner) == 0 {
 			return nil
 		}

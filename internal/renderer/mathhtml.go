@@ -44,7 +44,7 @@ func mathHTML(converted []byte, mark htmlMark, key string) ([]byte, bool) {
 		raw := converted[r.span.Start:r.span.Stop]
 		for _, m := range r.place.findMath(raw) {
 			from, to := m.outer()
-			tex := []byte(html.UnescapeString(string(m.tex(raw))))
+			tex := []byte(html.UnescapeString(string(m.written(raw))))
 			if key != "" {
 				r.place.markGitHub(m, raw, tex, key)
 			}

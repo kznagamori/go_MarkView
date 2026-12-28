@@ -31,7 +31,7 @@ func markGitHubOnlyMath(fragment []byte, key string) []byte {
 			if r.place.isGitHubText(m, raw) {
 				continue
 			}
-			tex := []byte(html.UnescapeString(string(m.tex(raw))))
+			tex := []byte(html.UnescapeString(string(m.written(raw))))
 			display := ""
 			if m.display == mathOwnLineAll {
 				tex = addBreaks(tex)
