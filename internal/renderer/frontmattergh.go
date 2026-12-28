@@ -22,16 +22,12 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// yamlHasAlias は、読める YAML の木に別名のノード（`*name`。`<<: *name` を含む）があるかを返す。読めなければ偽。
+// yamlHasAlias は、YAML の木に別名のノード（`*name`。`<<: *name` を含む）があるかを返す。読めないもの（root が nil）は偽。
 //
 // **錨（`&name`）だけでは真にしない**——GitHub（Ruby の Psych）が拒むのは別名を読むときである。別名の先はたどらない
 // （たどると、何重にも広げる入力で止まらない）。木は書かれたとおりの大きさなので、行きがけに 1 度ずつ見るだけでよい。
-func yamlHasAlias(body []byte) bool {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(body, &doc); err != nil {
-		return false
-	}
-	stack := []*yaml.Node{&doc}
+func yamlHasAlias(root *yaml.Node) bool {
+	stack := []*yaml.Node{root}
 	for len(stack) > 0 {
 		n := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]

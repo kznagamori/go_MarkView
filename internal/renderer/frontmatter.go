@@ -9,6 +9,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/yuin/goldmark"
+	yaml "go.yaml.in/yaml/v3"
 
 	"github.com/kznagamori/go_MarkView/internal/applog"
 )
@@ -27,6 +28,10 @@ type frontMatter struct {
 	Format string // "yaml" | "toml"
 	Text   []byte // 開きの区切りの行から閉じの区切りの行まで（区切りの行を含む。閉じの行の後ろの改行は含めない）。原文に出す
 	Body   []byte // 区切りの間（開きの行の次の行の頭から、閉じの行の頭まで）。表を作るために解釈する。2 行目から始まる
+
+	// YAML だけが持つ、Body を読んだ結果（readYAML）。区間を決めるときに 1 度だけ読み、別名の判定と表の組み立てにも使う。
+	root    *yaml.Node // 一番外の対応表。読めなければ nil
+	yamlErr error      // 読めない理由（*fmError）
 }
 
 // preprocess は Front Matter を本文から取り除き、goldmark に渡す本文と、本文の位置を元のソースの位置へ
@@ -41,11 +46,19 @@ type frontMatter struct {
 // （MD-073。1 行目の水平線や書きかけの文書を消さない。GitHub とも同じ）。そのときのずれは 0。
 // v1.2.0-rc.4 までの「先頭に空行を足して goldmark-meta に読ませない」処理は要らない。
 //
-// Front Matter の行は、YAML や TOML として読めなくても本文に出さない（MD-073）。読めるかは器を作るとき
-// （renderFrontMatter）に決める。
+// **YAML は、一番外が対応表（キーと値）のものだけを Front Matter とする**（MD-073。4.242.0。BUG-171。GitHub と同じ）。文字だけ・
+// リスト・空・注釈だけのものは、`---` を水平線として書いた文書なので、本文として描く（README の題が消えていた）。
+//
+// Front Matter の行は、YAML や TOML として読めなくても本文に出さない（MD-073）。
 func preprocess(source []byte) (body []byte, shift int, fm *frontMatter) {
 	for _, f := range [...]struct{ fence, format string }{{yamlFence, "yaml"}, {tomlFence, "toml"}} {
 		if fm, rest, ok := cutFrontMatter(source, f.fence, f.format); ok {
+			if f.format == "yaml" {
+				fm.root, fm.yamlErr = readYAML(fm.Body)
+				if fm.yamlErr == nil && (fm.root == nil || fm.root.Kind != yaml.MappingNode) {
+					break
+				}
+			}
 			// rest は source の末尾の部分スライスである。
 			return rest, len(source) - len(rest), fm
 		}
@@ -116,7 +129,7 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	}
 
 	// 別名の判定は木を広げずに読むので、上限を超える入力でも止まらない
-	alias := fm.Format == "yaml" && frontMatterHasAlias(fm)
+	alias := yamlHasAlias(fm.root)
 	table, err := frontMatterTable(fm, refKey, alias)
 
 	var b bytes.Buffer
@@ -141,17 +154,6 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	b.Write(frontMatterBody(body, fm, refKey))
 	b.WriteString("</div>\n")
 	return b.Bytes()
-}
-
-// frontMatterHasAlias は yamlHasAlias をパニックから守って呼ぶ（FR-111。パニックしたら別名が無いとみなす）。
-func frontMatterHasAlias(fm *frontMatter) (has bool) {
-	defer func() {
-		if v := recover(); v != nil {
-			applog.Recovered("renderer.frontMatterHasAlias", v)
-			has = false
-		}
-	}()
-	return yamlHasAlias(fm.Body)
 }
 
 // frontMatterBody は renderFrontMatterBody をパニックから守って呼ぶ（FR-111。パニックしたら本文の部分を出さない）。
@@ -179,7 +181,7 @@ func frontMatterTable(fm *frontMatter, refKey string, alias bool) (table []byte,
 	if fm.Format == "toml" {
 		table, err = tomlTable(fm.Body, refKey)
 	} else {
-		table, err = yamlTable(fm.Body, refKey)
+		table, err = yamlTable(fm, refKey)
 	}
 	if err != nil || table == nil {
 		return nil, err

@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	yaml "go.yaml.in/yaml/v3"
+
+	"github.com/kznagamori/go_MarkView/internal/applog"
 )
 
 // 本ファイルは Front Matter の表を組み立てる（IMP-125。4.116.0）。YAML は go.yaml.in/yaml/v3 の Node で読み、
@@ -34,32 +36,46 @@ func (e *fmError) Error() string { return "front matter cannot be read (line " +
 // yamlLinePattern は go.yaml.in/yaml/v3 の誤りの文言から行を取る（"yaml: line 2: …"）。
 var yamlLinePattern = regexp.MustCompile(`\bline ([0-9]+)\b`)
 
-// yamlTable は YAML の Front Matter の表（table 要素）を返す（IMP-125）。中身が無ければ nil（表を出さない）。
+// readYAML は YAML の Front Matter の中身を読み、一番外のノードを返す（IMP-125）。空白と注釈だけなら nil。
 //
 // **go.yaml.in/yaml/v3 の yaml.Unmarshal(Body, &node) だけで読む**（AR-032。v3 で読めなければ読めないとする）。
 // 値の型・引用符の有無・キーの行を Node から取る。読めないときの行は、v3 の誤りの line（区切りの間の 1 起点）に
 // 開きの区切りの 1 行を足したファイルの行（v3 は崩れた行の手前を報告しうる。フロントエンドが near を付ける）。
 // **v3 の行（誤りの line とキーの Node.Line）は LF の行に直してから使う**（yamlLines。4.123.0）。
-func yamlTable(body []byte, refKey string) ([]byte, error) {
-	lines := newYAMLLines(body)
+//
+// パニックは読めないとして返す（FR-111。区間を決める所から呼ぶので、文書ごと状態画面にしない）。
+func readYAML(body []byte) (root *yaml.Node, err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.readYAML", v)
+			root, err = nil, &fmError{}
+		}
+	}()
+
 	var doc yaml.Node
 	if err := yaml.Unmarshal(body, &doc); err != nil {
 		line := ""
 		if m := yamlLinePattern.FindStringSubmatch(err.Error()); m != nil {
 			if n, convErr := strconv.Atoi(m[1]); convErr == nil {
-				line = strconv.Itoa(lines.line(n) + 1)
+				line = strconv.Itoa(newYAMLLines(body).line(n) + 1)
 			}
 		}
 		return nil, &fmError{line: line}
 	}
-	// 空白と注釈だけなら Kind が 0 のまま（MD-073 の「中身の無い Front Matter」。build が nil を返す）。
-	root := &doc
-	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
-		root = root.Content[0]
+	if len(doc.Content) == 0 {
+		return nil, nil
+	}
+	return doc.Content[0], nil
+}
+
+// yamlTable は YAML の Front Matter の表（table 要素）を返す（IMP-125）。中身が無ければ（`{}`）nil（表を出さない）。
+func yamlTable(fm *frontMatter, refKey string) ([]byte, error) {
+	if fm.yamlErr != nil {
+		return nil, fm.yamlErr
 	}
 	t := newFMTable(refKey)
-	t.lines = lines
-	return t.build(root)
+	t.lines = newYAMLLines(fm.Body)
+	return t.build(fm.root)
 }
 
 // yamlLines は go.yaml.in/yaml/v3 の行を、区切りの間の LF の行に直す（IMP-125, IMP-129。4.123.0）。
@@ -99,7 +115,7 @@ func (y *yamlLines) line(n int) int {
 // fmTable は Front Matter の表の HTML を組み立てる（IMP-125）。
 //
 // 表の形は MD-073 の表（いまの GitHub の描き方）: 一番外の対応表は縦の表（1 キー 1 行。行に行番号の目印）、
-// 入れ子の対応表は横の表、リストは見出しの無い 1 行の表、一番外が文字なら 1 つのセルだけの表。
+// 入れ子の対応表は横の表、リストは見出しの無い 1 行の表。
 // **Node を自分で辿るので、yaml.v3 の Unmarshal が持つ別名の抑えは効かない**——深さとセルの数を数え、
 // 上限を超えた時点で組み立てを打ち切る（別名を広げきってから数えない。UT-228 のケース 16）。
 type fmTable struct {
@@ -122,29 +138,10 @@ func newFMTable(refKey string) *fmTable {
 	return &fmTable{refKey: refKey, entries: map[*yaml.Node][]fmEntry{}, merging: map[*yaml.Node]bool{}}
 }
 
-// build は一番外のノードから表を組み立てる。項目が無ければ nil を返す。
+// build は一番外の対応表から表を組み立てる。項目が無ければ nil を返す（YAML の一番外が対応表でないものは、preprocess が本文に
+// している。TOML の一番外はいつも対応表）。
 func (t *fmTable) build(root *yaml.Node) ([]byte, error) {
-	root = resolveAlias(root)
-	var err error
-	switch root.Kind {
-	case yaml.MappingNode:
-		err = t.vertical(root)
-	case yaml.SequenceNode:
-		if len(root.Content) == 0 {
-			return nil, nil
-		}
-		err = t.row(root, 1)
-	case yaml.ScalarNode:
-		// 一番外が文字なら、1 つのセルだけの表（Claude の案。IMP-125）。
-		t.buf.WriteString("<table><tbody><tr>")
-		if err = t.cell(); err == nil {
-			t.buf.WriteString("<td>" + html.EscapeString(yamlScalar(root)) + "</td>")
-		}
-		t.buf.WriteString("</tr></tbody></table>")
-	default:
-		return nil, nil
-	}
-	if err != nil {
+	if err := t.vertical(root); err != nil {
 		if errors.Is(err, errFMLimit) {
 			return nil, &fmError{}
 		}
