@@ -23,9 +23,9 @@ type alertMarker struct {
 	same bool     // 本文が種別の行と同じ行から始まる（`> [!NOTE]<br>本文`）
 }
 
-// readAlertMarker は、段落 p の 1 行目の文字が `[!種別]` だけかを調べる（IMP-112 の判定規則 3・4）。alone は、引用の中に
-// 段落 p しか無いか。
-func readAlertMarker(p *ast.Paragraph, source []byte, alone bool) (alertMarker, bool) {
+// readAlertMarker は、段落 p の 1 行目の文字が `[!種別]` だけかを調べる（IMP-112 の判定規則 3・4）。**本文が
+// あるかは見ない**（判定規則 7。hasAlertBody）。
+func readAlertMarker(p *ast.Paragraph, source []byte) (alertMarker, bool) {
 	n, line, ended := readAlertText(p.FirstChild(), source)
 	if ended {
 		// 行の終わりの空白は出ない（goldmark は、タブを含む 2 つ以上の空白を 1 つ残す）。`[!NOTE] <br>` の空白は落とさない
@@ -61,7 +61,7 @@ func readAlertMarker(p *ast.Paragraph, source []byte, alone bool) (alertMarker, 
 		case tagBreak:
 			m := afterBreakTag(p, raw, source)
 			m.kind = kind
-			return m, m.rest != nil || !alone
+			return m, true
 		case tagBlock:
 			start := raw.Segments.At(0).Start
 			return alertMarker{kind: kind, rest: n, stop: start, same: true}, true
@@ -69,7 +69,7 @@ func readAlertMarker(p *ast.Paragraph, source []byte, alone bool) (alertMarker, 
 			return alertMarker{}, false
 		}
 	}
-	return alertMarker{kind: kind, stop: p.Lines().At(p.Lines().Len() - 1).Stop}, !alone
+	return alertMarker{kind: kind, stop: p.Lines().At(p.Lines().Len() - 1).Stop}, true
 }
 
 // readAlertText は、段落の頭から続く文字を、行の終わりか、文字でないノードまで読む。返す n は、行を終わらせた文字のノード

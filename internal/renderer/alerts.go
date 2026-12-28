@@ -106,13 +106,14 @@ func (alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 	}
 }
 
-// markerOf は、引用 q が Alerts の記法で始まれば、種別の行を返す（IMP-112 の判定規則 2〜4）。
+// markerOf は、引用 q が Alerts の記法で始まれば、種別の行を返す（IMP-112 の判定規則 2〜4・7）。
 func markerOf(q *ast.Blockquote, source []byte) (alertMarker, bool) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	if !ok || p.Lines().Len() == 0 {
 		return alertMarker{}, false
 	}
-	return readAlertMarker(p, source, p.NextSibling() == nil)
+	m, ok := readAlertMarker(p, source)
+	return m, ok && hasAlertBody(p, m, source) // 本文の無いものは、通常の引用のまま（BUG-176）
 }
 
 // convertAlert は、種別の行が m の引用 q を、alert ノードに差し替える。
