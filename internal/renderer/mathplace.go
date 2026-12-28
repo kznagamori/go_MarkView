@@ -12,7 +12,7 @@ import (
 )
 
 // 本ファイルは、数式と絵文字がどの要素の中にあるかを調べる（IMP-146〜IMP-148）。GitHub が数式にするかと、独立した行に描くかは、変換した後の
-// HTML の、外側の要素で決まる。
+// HTML の、外側の要素で決まる。Alert にするか（IMP-112。alertplace.go）も、同じ骨組みと木で調べる。
 
 // htmlPlace は、続いた文字がどの要素の中にあるか。
 type htmlPlace struct {
@@ -32,8 +32,8 @@ type htmlPlace struct {
 // visit に渡す。開いたタグを数えると、閉じ忘れた `<p>` や `<td>` の後ろで取り違える。木にできなければ（入れ子が深すぎる文書など）、1 度も
 // 呼ばない。
 func readPlaces(skeleton *bytes.Buffer, visit func(wbr *html.Node, place htmlPlace)) {
-	nodes, err := html.ParseFragment(skeleton, &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
-	if err != nil {
+	root := skeletonTree(skeleton)
+	if root == nil {
 		return
 	}
 	var read func(n *html.Node, outer htmlPlace)
@@ -50,11 +50,20 @@ func readPlaces(skeleton *bytes.Buffer, visit func(wbr *html.Node, place htmlPla
 			read(c, inner)
 		}
 	}
+	read(root, htmlPlace{})
+}
+
+// skeletonTree は、骨組みをブラウザと同じ決まりで組んだ木の根（文書の一番外側を表す div）を返す。木にできなければ nil。
+func skeletonTree(skeleton *bytes.Buffer) *html.Node {
+	nodes, err := html.ParseFragment(skeleton, &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
+	if err != nil {
+		return nil
+	}
 	root := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	for _, n := range nodes { // ばらばらに返るので、前後をたどれるように並べ直す
 		root.AppendChild(n)
 	}
-	read(root, htmlPlace{})
+	return root
 }
 
 // enter は、要素 n の中の場所を返す。
@@ -186,13 +195,13 @@ func insideItem(n ast.Node) bool {
 	return false
 }
 
-// blockSkeleton は、文書を描いた HTML と**同じ並びのタグ**を書き出す。paragraphs の所には、鍵と番号を持つ wbr を置く。raw は、生 HTML が
-// あったか。
+// blockSkeleton は、文書を描いた HTML と**同じ並びのタグ**を書き出す。marked のうち、引用は blockquote のタグに鍵と番号を付け、段落の所には、
+// 鍵と番号を持つ wbr を置く。raw は、生 HTML があったか。
 //
 // 文字（どれも x にする）と改行も、描いた HTML と同じ所に書く。閉じ忘れた `<b>` や `<a>` は、次の文字の前で開き直され、その中に続きが入る。
-func blockSkeleton(doc ast.Node, source []byte, paragraphs []ast.Node, key string) (skeleton *bytes.Buffer, raw bool) {
-	index := make(map[ast.Node]int, len(paragraphs))
-	for i, n := range paragraphs {
+func blockSkeleton(doc ast.Node, source []byte, marked []ast.Node, key string) (skeleton *bytes.Buffer, raw bool) {
+	index := make(map[ast.Node]int, len(marked))
+	for i, n := range marked {
 		index[n] = i
 	}
 	skeleton = &bytes.Buffer{}
@@ -200,7 +209,12 @@ func blockSkeleton(doc ast.Node, source []byte, paragraphs []ast.Node, key strin
 		open, end := skeletonTags(n)
 		b := rawHTMLOf(n, source)
 		i, wanted := index[n]
+		if wanted && n.Kind() == ast.KindBlockquote { // 中の生 HTML も、続きに効く（閉じ忘れた `<b>` など）ので、飛ばさない
+			open, wanted = "<blockquote "+htmlRunAttr+`="`+key+":"+strconv.Itoa(i)+`">`+"\n", false
+		}
+		_, notes := n.(*extast.FootnoteList)
 		switch { // 中を飛ばしたノードも、出るときに 1 度呼ばれる
+		case notes && n.NextSibling() != nil: // 組み立ての途中の脚注は、書いた所にある。描くときは文書の終わりへ移る
 		case b != nil && entering:
 			raw = true
 			skeleton.Write(filterRawHTML(b)) // 書き出すとき（renderRawHTML・htmlBlockRenderer）と同じ
@@ -269,12 +283,16 @@ func skeletonTags(n ast.Node) (open, end string) {
 			return "<th>", "</th>\n"
 		}
 		return "<td>", "</td>\n"
+	case *ast.Link, *bareLink: // 生 HTML の閉じ忘れた `<a>` を、ここで閉じる
+		return `<a href="x">`, "</a>"
+	case *ast.AutoLink, *extast.FootnoteLink:
+		return `<a href="x">x`, "</a>"
 	}
 	if n.Type() == ast.TypeBlock {
 		return "<div>x", "</div>\n" // コード・図・` ```math `・水平線
 	}
 	if n.HasChildren() {
-		return "", "" // 斜体やリンク。タグを書いても、数式の段落の外側は変わらない
+		return "", "" // 斜体など。タグを書いても、段落や引用の外側は変わらない
 	}
 	return "x", ""
 }

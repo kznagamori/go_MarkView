@@ -85,32 +85,39 @@ func (alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 	// 残す（GitHub と同じ。公式文書も「Alerts cannot be nested within other elements.」）。
 	// v1.0.0 から v1.1.0 までは木全体を辿り、すべての引用を Alert にしていた。
 	//
-	// 走査しながら木を書き換えないよう、対象を集めてから差し替える。
-	var quotes []*ast.Blockquote
+	// 走査しながら木を書き換えないよう、対象を集めてから差し替える。記法でない引用は集めず、通常の引用として
+	// 残す（MD-040）。
+	var quotes []ast.Node
+	markers := map[ast.Node]alertMarker{}
 	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
 		if q, ok := n.(*ast.Blockquote); ok {
-			quotes = append(quotes, q)
+			if m, ok := markerOf(q, source); ok {
+				quotes, markers[q] = append(quotes, q), m
+			}
 		}
 	}
 
+	// 文書の直下にあっても、`<details>` や `<div>` の中に書かれたものは、通常の引用として残す（判定規則 6。BUG-175）。
+	plain := plainQuotes(doc, source, quotes)
 	for _, q := range quotes {
-		convertAlert(q, source)
+		if !plain[q] {
+			convertAlert(q, markers[q])
+		}
 	}
 }
 
-// convertAlert は引用が Alerts の記法であれば差し替える。
-// 記法でない場合は何もせず、通常の引用として残す（MD-040）。
-func convertAlert(q *ast.Blockquote, source []byte) {
+// markerOf は、引用 q が Alerts の記法で始まれば、種別の行を返す（IMP-112 の判定規則 2〜4）。
+func markerOf(q *ast.Blockquote, source []byte) (alertMarker, bool) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	if !ok || p.Lines().Len() == 0 {
-		return
+		return alertMarker{}, false
 	}
+	return readAlertMarker(p, source, p.NextSibling() == nil)
+}
 
-	m, ok := readAlertMarker(p, source, p.NextSibling() == nil)
-	if !ok {
-		return
-	}
-
+// convertAlert は、種別の行が m の引用 q を、alert ノードに差し替える。
+func convertAlert(q ast.Node, m alertMarker) {
+	p := q.FirstChild().(*ast.Paragraph)
 	stripAlertMarker(p, m)
 
 	// マーカーだけの引用では段落が空になる。空の <p> を残さない。
