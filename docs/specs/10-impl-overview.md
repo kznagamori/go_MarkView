@@ -112,7 +112,9 @@ go_MarkView/
 │   ├── renderer/               IMP-110 系
 │   │   ├── renderer.go         goldmark パイプラインの構築と実行、前処理（Front Matter を YAML も TOML も除く。4.116.0 から。IMP-111, IMP-121, IMP-125）
 │   │   ├── alertmarker.go      GitHub Alerts の種別の行を読む（IMP-112。4.221.0）
+│   │   ├── alertplace.go       HTML の要素の中の引用を Alert にするかを決める（IMP-112。4.247.0）
 │   │   ├── alerts.go           GitHub Alerts 拡張（IMP-112）
+│   │   ├── alertbody.go        種別の行のほかに、画面に残る本文があるかを調べる（IMP-112。4.248.0）
 │   │   ├── math.go             数式ノードの保護（IMP-113）
 │   │   ├── mathgithub.go       GitHub が文字のまま出す数式の目印（IMP-146。4.204.0）
 │   │   ├── mathdouble.go       段落の途中の `$$…$$` と、行をまたぐ `$…$`（IMP-113。4.206.0）
