@@ -91,11 +91,13 @@ func (n *shortcode) Dump(source []byte, level int) {
 }
 
 // shortcodeExtension は絵文字のショートコードを登録する（IMP-111）。
-type shortcodeExtension struct{}
+type shortcodeExtension struct {
+	plain parser.Parser // 数式を守らずに読む構文解析器（findOpenCode）
+}
 
-func (shortcodeExtension) Extend(md goldmark.Markdown) {
+func (e shortcodeExtension) Extend(md goldmark.Markdown) {
 	// 裸の URL（88。リンクの前後で文字が分かれる）と Alerts（90。印の行が除かれる）の後、見出し（100。名前と字を読む）の前
-	md.Parser().AddOptions(parser.WithASTTransformers(util.Prioritized(shortcodeTransformer{}, 92)))
+	md.Parser().AddOptions(parser.WithASTTransformers(util.Prioritized(shortcodeTransformer(e), 92)))
 	md.Renderer().AddOptions(gmrenderer.WithNodeRenderers(util.Prioritized(shortcodeRenderer{}, 500)))
 }
 
@@ -111,18 +113,20 @@ func (shortcodeRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer
 }
 
 // shortcodeTransformer は、読み終えた構文木の文字の中のショートコードを、絵文字のノードに替える。
-type shortcodeTransformer struct{}
+type shortcodeTransformer struct {
+	plain parser.Parser
+}
 
-func (shortcodeTransformer) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
-	(&shortcoder{doc: doc, source: reader.Source()}).visit(doc)
+func (t shortcodeTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
+	(&shortcoder{source: reader.Source(), plain: t.plain, pc: pc}).visit(doc)
 }
 
 // shortcoder は構文木を文書の順に 1 回だけ辿る。
 type shortcoder struct {
-	doc    ast.Node
 	source []byte
+	plain  parser.Parser
+	pc     parser.Context
 	tags   skipTags // 段落の中に書いた生 HTML の <code> などの中か
-	open   []Span   // ブロックをまたぐ code と pre の範囲（openCodeSpans）。nil はまだ求めていない
 }
 
 // visit は n の子を辿り、続けて並ぶ文字のノードをまとめて replace に渡す。**続いた文字の区切りは、HTML にしたときの要素の区切り**
@@ -161,15 +165,11 @@ func (t *shortcoder) visit(n ast.Node) {
 	flush()
 }
 
-// inOpenCode は、本文の位置 at が、前のブロックで開いて後ろのブロックで閉じる code か pre の中かを返す（4.238.0。BUG-168）。
-//
-// **範囲は、替えるショートコードが初めて見つかったときに 1 度だけ求める。** 数式（findOpenCode）と違って木ができているので、文書を
-// もう一度読まなくてよい。
-func (t *shortcoder) inOpenCode(at int) bool {
-	if t.open == nil {
-		t.open = append([]Span{}, openCodeSpans(t.doc, t.source)...)
-	}
-	return withinSpans(t.open, at)
+// inOpenCode は、文字のノード n が、前のブロックから続く code か pre の中かを返す（4.238.0。BUG-168）。範囲は、替えるショートコードが
+// 初めて見つかったときに求め、数式と同じものを使う（findOpenCode）。
+func (t *shortcoder) inOpenCode(n *ast.Text) bool {
+	findOpenCode(n.Parent(), t.source, t.plain, t.pc)
+	return inOpenCode(n.Segment.Start, t.pc)
 }
 
 // replace は、続けて並ぶ文字のノード run の中のショートコードを絵文字のノードに替える。
@@ -179,7 +179,7 @@ func (t *shortcoder) replace(run []*ast.Text) {
 	}
 	r := newTextRun(run, t.source)
 	hits := findShortcodes(string(r.text))
-	if len(hits) == 0 || t.inOpenCode(run[0].Segment.Start) {
+	if len(hits) == 0 || t.inOpenCode(run[0]) {
 		return
 	}
 

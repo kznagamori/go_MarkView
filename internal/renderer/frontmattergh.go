@@ -52,7 +52,7 @@ func yamlHasAlias(body []byte) bool {
 // アンカーに入れない。本文の見出しの id と重ならない）、目印（IMP-120）と行の目印（IMP-129）を付けず、図と数式の
 // ブロックを作らない。生 HTML は本文と同じ描画器で書き出し、GFM の tagfilter を当てる（IMP-111）。安全性の担保は、
 // 本文と一緒に通るサニタイズ（IMP-116）である。
-func newBodyMarkdown() goldmark.Markdown {
+func newBodyMarkdown(plain parser.Parser) goldmark.Markdown {
 	return goldmark.New(
 		goldmark.WithParser(newParser()), // 拡張より前に置く（置き換わるため。IMP-111）
 		goldmark.WithExtensions(
@@ -60,7 +60,7 @@ func newBodyMarkdown() goldmark.Markdown {
 			extension.Strikethrough,
 			extension.TaskList,
 			bareLinkExtension{},
-			shortcodeExtension{},
+			shortcodeExtension{plain: plain},
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // サニタイズ（IMP-116）と対。器ごと本文と一緒にサニタイズを通る
