@@ -33,7 +33,7 @@ type mathInline struct {
 	code    bool           // $`...`$ か
 
 	display   mathDisplay  // 独立した行に描くか（4.206.0。BUG-145）
-	paragraph text.Segment // mathOwnLineAll のとき、段落の範囲（GitHub が中の記号で切るかを見る。IMP-146）
+	paragraph text.Segment // mathOwnLineAll のとき、GitHub が中の記号で切るかを見る範囲（段落か、数式そのもの。IMP-146）
 }
 
 // outer は、前後の区切りも含めた範囲を返す。
@@ -238,8 +238,8 @@ func startsWord(b []byte) bool {
 //     インラインパーサではなくここで段落ごと差し替える。
 //   - 言語指定が math のフェンス付きコードブロック。
 //
-// 段落が $$…$$ で始まって終わり、2 組以上あるものは、段落のまま、中の数式をどれも独立した行に描くものにする
-// （markDisplayAll。4.206.0。BUG-145）。
+// 段落が $$…$$ で始まって終わり、2 組以上あるもの・文字の無いタグと一緒のものは、段落のまま、中の数式をどれも独立した行に描くものに
+// する（markDisplayAll。4.206.0・4.243.0。BUG-145・BUG-172）。
 type mathTransformer struct{}
 
 func (mathTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
@@ -292,11 +292,8 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 
 	case *ast.Paragraph:
 		raw := bytes.TrimSpace(v.Lines().Value(source))
-		// 開きと閉じで 4 文字。$$ だけの段落や $$$$ は数式にしない。
-		if len(raw) < 5 || !bytes.HasPrefix(raw, []byte("$$")) || !bytes.HasSuffix(raw, []byte("$$")) {
-			return nil
-		}
-		if closeDouble(raw[2:]) != len(raw)-4 { // 次の $$ が段落の終わりでなければ、1 組ではない
+		// 開きと閉じで 4 文字。$$ だけの段落や $$$$ は数式にしない。次の $$ が段落の終わりでなければ、1 組ではない
+		if len(raw) < 5 || !bytes.HasPrefix(raw, []byte("$$")) || closeDouble(raw[2:]) != len(raw)-4 {
 			markDisplayAll(v, source)
 			return nil
 		}

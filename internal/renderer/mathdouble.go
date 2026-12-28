@@ -4,11 +4,13 @@ package renderer
 
 import (
 	"bytes"
+	"slices"
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"golang.org/x/net/html"
 )
 
 // mathDisplay は、インラインの数式を独立した行に描くか。値は data-display に書く文字（空なら書かない）。
@@ -169,15 +171,9 @@ func readMathLines(block text.Reader) *mathInline {
 //
 // GitHub が独立した行に描くのは、文書の一番外側か、引用の中の段落だけである。リストの中のものは、既定の表示でだけ独立した行にする。
 func markDisplayAll(n ast.Node, source []byte) {
-	if !isAllDouble(n, source) {
-		return
-	}
-	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-		switch c.(type) {
-		case *ast.Text, *mathInline:
-		default:
-			return
-		}
+	maths := mathsWithTags(n, source)
+	if len(maths) == 0 {
+		maths = mathsAlone(n, source)
 	}
 	display := mathOwnLineAll
 	for p := n.Parent(); p != nil; p = p.Parent() {
@@ -187,11 +183,81 @@ func markDisplayAll(n ast.Node, source []byte) {
 			display = mathOwnLine
 		}
 	}
+	for _, m := range maths {
+		m.display = display
+	}
+}
+
+// mathsAlone は、$$ で始まって $$ で終わる段落の中の $$…$$ を返す。間に文字があってもよい。
+func mathsAlone(n ast.Node, source []byte) []*mathInline {
+	if !isAllDouble(n, source) {
+		return nil
+	}
 	lines := n.Lines()
 	paragraph := text.NewSegment(lines.At(0).Start, lines.At(lines.Len()-1).Stop)
+	var maths []*mathInline
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-		if m, ok := c.(*mathInline); ok && m.mark == 2 {
-			m.display, m.paragraph = display, paragraph
+		switch v := c.(type) {
+		case *ast.Text:
+		case *mathInline:
+			if v.mark == 2 {
+				v.paragraph = paragraph
+				maths = append(maths, v)
+			}
+		default:
+			return nil
 		}
 	}
+	return maths
+}
+
+// mathsWithTags は、自分の行だけに書いた $$…$$ と、文字の無いタグ（leavesNoText）だけの段落の $$…$$ を返す（4.243.0。BUG-172）。
+// GitHub は、数式のほかに文字が無ければ、タグを消して独立した行に描く。
+//
+// 閉じの $$ と同じ行にタグがあるもの（`$$a$$ <br>`）は、既定の表示が独立した行にしていないので、ここでも変えない。
+func mathsWithTags(n ast.Node, source []byte) []*mathInline {
+	var maths []*mathInline
+	tags := false
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		switch v := c.(type) {
+		case *ast.Text:
+			if !util.IsBlank(v.Segment.Value(source)) {
+				return nil
+			}
+		case *mathInline:
+			if v.display != mathOwnLine {
+				return nil
+			}
+			v.paragraph = text.NewSegment(v.outer())
+			maths = append(maths, v)
+		case *ast.RawHTML:
+			if !leavesNoText(rawHTMLOf(v, source)) {
+				return nil
+			}
+			tags = true
+		default:
+			return nil
+		}
+	}
+	if !tags {
+		return nil
+	}
+	return maths
+}
+
+// leavesNoText は、生 HTML の 1 つのタグか注釈 raw を、GitHub が数式を探すときに無いものとして扱うかを返す。
+//
+// **公開ファイルで確かめたものだけにする**: 注釈と、サニタイズが落とす要素・br・img・span。`<a id="…">` のある段落は独立した行に
+// ならず（公開ファイル 6 個）、tagfilter に当たるもの（`<script>` など）は文字になる。
+func leavesNoText(raw []byte) bool {
+	if isFilteredTag(raw, 0) {
+		return false
+	}
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	switch z.Next() {
+	case html.StartTagToken, html.SelfClosingTagToken, html.EndTagToken:
+		tag := z.Token().Data
+		return tag == "br" || tag == "img" || tag == "span" || !slices.Contains(allowedElements, tag)
+	}
+	return true
 }

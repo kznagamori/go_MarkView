@@ -86,16 +86,15 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 			markGitHubTeX(b, key, run.gitHubTeX(2, true), b.value)
 		}
 	}
-	var paragraph text.Segment // 前に見た段落（同じ段落に並ぶ数式の数だけ、段落の全体を見直さない）
-	unbroken := false
+	var paragraph text.Segment // 前に見た範囲（同じ段落に並ぶ数式の数だけ、段落の全体を見直さない）
+	cut := false
 	for _, m := range maths {
 		if m.display == mathOwnLineAll {
 			if m.paragraph != paragraph {
 				paragraph = m.paragraph
-				run := findShown(source, texts, paragraph.Start, paragraph.Stop)
-				unbroken = !run.cut && !run.broken
+				cut = findShown(source, texts, paragraph.Start, paragraph.Stop).cut
 			}
-			if unbroken && !nested[m.Parent()] { // GitHub も独立した行に描く
+			if !cut && !nested[m.Parent()] { // GitHub も独立した行に描く
 				from, to := m.outer()
 				markGitHubTeX(m, key, findShown(source, texts, from, to).gitHubTeX(m.mark, true), m.tex(source))
 				continue
@@ -177,7 +176,6 @@ type shownRun struct {
 	tex        []byte // 〃。改行を残し、組になって消えた記号を戻したもの（mathtex.go。4.213.0）
 	whole      bool   // 範囲の全体が、1 つの文字の並びに収まるか（`_` や `*` の組・タグ・リンク・強制改行で切れていない）
 	cut        bool   // `_` や `*` の組と強制改行のほかの、タグ・リンク・コードで切れているか
-	broken     bool   // 強制改行で切れているか
 	kept       bool   // GitHub が中の数式を探さない要素の中か
 }
 
@@ -198,9 +196,7 @@ func findShown(source []byte, texts []plainText, from, to int) shownRun {
 		}
 		if start != at && !t.wrapped {
 			run.whole = false
-			if t.broken {
-				run.broken = true
-			} else {
+			if !t.broken {
 				gap := source[at:max(at, start)]
 				run.cut = run.cut || len(bytes.Trim(gap, "_*~")) > 0
 				run.tex = append(run.tex, gitHubMarks(gap)...)

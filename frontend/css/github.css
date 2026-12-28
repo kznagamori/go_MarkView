@@ -130,6 +130,11 @@
   display: block;
 }
 
+/* 独立した行の数式だけの段落では、GitHub は br を消す。残すと、数式の後ろに空の行ができる（IMP-146。4.243.0。BUG-172） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] ~ br {
+  display: none;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown .math-inline[data-as-text] {
   display: inline;
 }
