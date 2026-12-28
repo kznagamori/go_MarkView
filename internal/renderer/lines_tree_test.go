@@ -121,8 +121,8 @@ func testLinesKeepTree(t *testing.T) {
 	}
 
 	// showcase.md の一番外の Alert の数（入れ子の例は普通の引用になる）。人が書いたリテラル（UT-031）。
-	if n := len(withClass(byTag(scanElements(t, keyed.HTML), "div"), "markdown-alert")); n != 14 {
-		t.Errorf("鍵ありの出力の div.markdown-alert が %d 個, want 14", n)
+	if n := len(withClass(byTag(scanElements(t, keyed.HTML), "div"), "markdown-alert")); n != 17 {
+		t.Errorf("鍵ありの出力の div.markdown-alert が %d 個, want 17", n)
 	}
 
 	got, want := stripMarkers(t, keyed.HTML), stripMarkers(t, plain.HTML)
