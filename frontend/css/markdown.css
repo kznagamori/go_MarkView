@@ -396,14 +396,18 @@
   border-radius: var(--radius-block);
 }
 
-/* コードブロックの中の <code> には地も余白も持たせない。
+/* pre の中の <code> には地も余白も持たせず、文字も小さくしない。**すぐ中のものに限らない**——生 HTML の <pre><code> の中に
+   空行があると、その後ろは段落になり、ブラウザが pre > p > code の形に直す（GitHub と同じ。DSP-121。BUG-167）。
    ブロック自体の体裁は DSP-250 が定める（components.css）。 */
-.markdown-body pre > code {
+.markdown-body pre code {
   padding: 0;
   font-size: 100%;
-  white-space: pre;
   background-color: transparent;
   border-radius: 0;
+}
+
+.markdown-body pre > code {
+  white-space: pre;
 }
 
 /* 生 HTML の pre のうち、器（.code-block）に包まれていないもの（中が文字だけのもの。すぐ中が code だけのものは copy.js が包む。
