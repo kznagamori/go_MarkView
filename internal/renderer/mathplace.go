@@ -105,6 +105,40 @@ func isHTMLBlock(a atom.Atom) bool {
 	return false
 }
 
+// keptTags は、1 つの段落・見出し・セルなどの中で開いている、生 HTML の em・b・a（GitHub が、中の数式を文字のまま出す要素。BUG-164）。
+//
+// ブラウザは、行の中で開いたこれらの要素を、間でほかの要素が閉じても、同じ名前の閉じのタグまで開いたままにする。そのため、入れ子が
+// 食い違っていても、名前ごとに数えれば足りる（ブロックをまたぐときは、木を組まないと決まらない。readPlaces）。**閉じ忘れたものは、その
+// ブロックの終わりまでとする**——後ろの段落まで続くかは、確かめていない。
+type keptTags struct {
+	em, b int
+	a     bool
+}
+
+// open は、どれかが開いているかを返す。
+func (k keptTags) open() bool { return k.em > 0 || k.b > 0 || k.a }
+
+// read は、生 HTML の 1 つのタグ raw を読む。
+func (k *keptTags) read(raw []byte) {
+	step := 1
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	switch z.Next() {
+	case html.StartTagToken, html.SelfClosingTagToken: // `<b/>` も、ブラウザは開始タグとして読む
+	case html.EndTagToken:
+		step = -1
+	default:
+		return // 注釈など
+	}
+	switch tok := z.Token(); tok.DataAtom {
+	case atom.Em:
+		k.em = max(0, k.em+step)
+	case atom.B:
+		k.b = max(0, k.b+step)
+	case atom.A:
+		k.a = step > 0 && isGitHubLink(tok) // 開いている a は、次の a の前で閉じる
+	}
+}
+
 // nestedMaths は、段落の全体が $$…$$ のもの paragraphs（*mathBlock と段落のノード）のうち、外側にリストの項目・折りたたみ・表のセルなどが
 // あるものを返す。**GitHub は、それらを独立した行に描かない**（MD-060。4.220.0。BUG-159）。
 //

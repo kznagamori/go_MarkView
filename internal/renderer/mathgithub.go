@@ -42,7 +42,7 @@ type plainText struct {
 	broken  bool // 前の文字のノードとの間にあるのが、強制改行だけか
 	wraps   bool // 後ろで行が変わるか
 	raw     bool // エスケープと文字参照を解かない（コードの中）
-	kept    bool // GitHub が中の数式を探さない要素（斜体・リンク・脚注）の中か
+	kept    bool // GitHub が中の数式を探さない要素（斜体・リンク・脚注と、生 HTML の em・b・a）の中か
 }
 
 // markGitHubMath は、doc の数式のうち、GitHub が文字のまま出すものと、GitHub が書いたとおりには渡さないものに、目印を付ける
@@ -76,7 +76,7 @@ func (r *Renderer) markGitHubMath(doc ast.Node, source []byte, key string) {
 		return // 数式の無い文書は、もう一度読まない（NFR-010）
 	}
 
-	texts := plainTexts(r.unguarded.Parse(text.NewReader(source)))
+	texts := plainTexts(r.unguarded.Parse(text.NewReader(source)), source)
 	nested := nestedMaths(doc, source, paragraphs, key)
 	for _, b := range blocks {
 		run := findShown(source, texts, b.outer.Start, b.outer.Stop)
@@ -118,10 +118,14 @@ func markInText(n ast.Node, source []byte, texts []plainText, run shownRun, from
 }
 
 // plainTexts は、木の文字のノードを、ソースの位置の順に返す。
-func plainTexts(doc ast.Node) []plainText {
+func plainTexts(doc ast.Node, source []byte) []plainText {
 	var texts []plainText
 	kept := 0
+	var tags keptTags
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if n.Type() == ast.TypeBlock {
+			tags = keptTags{}
+		}
 		switch v := n.(type) {
 		case *ast.Text:
 			if entering {
@@ -133,15 +137,25 @@ func plainTexts(doc ast.Node) []plainText {
 					broken:  ok && prev.HardLineBreak(),
 					wraps:   v.SoftLineBreak() || v.HardLineBreak(),
 					raw:     v.IsRaw(),
-					kept:    kept > 0,
+					kept:    kept > 0 || tags.open(),
 				})
+			}
+			return ast.WalkContinue, nil
+		case *ast.RawHTML:
+			if entering {
+				tags.read(rawHTMLOf(v, source))
 			}
 			return ast.WalkContinue, nil
 		case *ast.Emphasis:
 			if v.Level != 1 {
 				return ast.WalkContinue, nil
 			}
-		case *ast.Link, *extast.Footnote:
+		case *ast.AutoLink:
+			tags.a = false
+			return ast.WalkContinue, nil
+		case *ast.Link:
+			tags.a = false // リンクの中にリンクは置けず、外の a はここで閉じる
+		case *extast.Footnote:
 		default:
 			return ast.WalkContinue, nil
 		}
