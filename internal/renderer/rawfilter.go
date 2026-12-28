@@ -8,6 +8,8 @@ package renderer
 
 import (
 	"bytes"
+	"crypto/rand"
+	"strings"
 
 	"github.com/yuin/goldmark/ast"
 	gmrenderer "github.com/yuin/goldmark/renderer"
@@ -17,12 +19,15 @@ import (
 // filteredTags は tagfilter が文字にする 9 つのタグ（GFM の仕様のとおり）。
 var filteredTags = []string{"title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"}
 
-// renamedNoscript は noscript のタグの読み替え先（IMP-111）。
+// noscriptMark は、noscript のタグの名前の前に付ける印（IMP-111）。付けた名前は、別の名前になる。
 //
 // **golang.org/x/net/html のトークナイザは、noscript の中身を（上の 9 つと同じく）文字として読む。** サニタイズが
 // タグだけを落としても、中の HTML がタグの文字として見え、閉じが無いと後ろの本文がすべて文字になる。中身を HTML と
 // して読ませるため、許可リストに無く、トークナイザが特別に扱わない名前に替える（サニタイズはタグを落とし、中を通す）。
-const renamedNoscript = "mv-noscript"
+//
+// 引用符を閉じ忘れた属性は、後ろのブロックのタグを値として飲み込むので、印が値の中に残る。書き手が書けない乱数にしておき、
+// サニタイズの後に取り除く（sanitizeAfter）。どこに現れてもエスケープされない文字だけで作る（imageMarkPrefix と同じ）。
+var noscriptMark = "mv-" + strings.ToLower(rand.Text()) + "-"
 
 // tagNameAt は b[i] の `<` から始まるタグ（`<name` か `</name`）の名前が name（大文字と小文字を区別しない）で、その
 // 後ろが空白・`>`・`/` なら、名前の直後の位置を返す。違えば -1。名前の後ろの文字を見ないと `<scripts>` まで文字にする。
@@ -69,13 +74,12 @@ func isFilteredTag(b []byte, i int) bool {
 	return false
 }
 
-// filterRawHTML は生 HTML の綴りに tagfilter を当て（`<` を `&lt;` に）、noscript のタグの名前を読み替える。変える
+// filterRawHTML は生 HTML の綴りに tagfilter を当て（`<` を `&lt;` に）、noscript のタグの名前に印を付ける。変える
 // ものが無ければ b をそのまま返す。
 //
 // **tagfilter はタグの中か外かを区別しない**（属性の値や注釈の中の `<script` も当てる。cmark-gfm と同じ。属性の値の
 // `&lt;` は `<` に戻るので、見える文字は変わらない）。**noscript の読み替えは、トークナイザがタグとして読む所だけ**
-// （noscriptTags。4.161.0。レビューの指摘 K31）——属性の値の中で読み替えると、ツールチップや代替テキストに
-// `<mv-noscript>` が出る。
+// （noscriptTags。4.161.0。レビューの指摘 K31）——属性の値の中は、書かれた文字である。
 func filterRawHTML(b []byte) []byte {
 	if bytes.IndexByte(b, '<') < 0 {
 		return b
@@ -97,8 +101,8 @@ func filterRawHTML(b []byte) []byte {
 			renames = renames[1:]
 			e := tagNameAt(b, i, "noscript")
 			out = append(out, b[last:e-len("noscript")]...)
-			out = append(out, renamedNoscript...)
-			last = e
+			out = append(out, noscriptMark...)
+			last = e - len("noscript")
 		}
 	}
 	if out == nil {

@@ -326,14 +326,15 @@ func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
 		out.WriteString(tok.String())
 	}
 
-	if images.mark == "" {
-		return out.Bytes()
-	}
 	// **印は、出力のどこにも残さない**（IMP-118。UT-210 のケース 18・33）。img の src だけでなく、文字の中と、ほかの属性の
 	// 値の中（引用符を閉じ忘れた `<p title='` は、後ろの画像の記法を HTML ごと値として飲み込む。BUG-155）にも現れるので、
-	// 場所を選ばずに最後に 1 回で取り除く。印は変換ごとの乱数で書き手は書けないため、取り除いて困る文字は無い。どこに
-	// 現れてもエスケープされない文字だけでできている（imageMarkPrefix）。
-	return bytes.ReplaceAll(out.Bytes(), []byte(images.mark), nil)
+	// 場所を選ばずに最後に 1 回で取り除く。印は乱数で書き手は書けないため、取り除いて困る文字は無い。どこに現れても
+	// エスケープされない文字だけでできている（imageMarkPrefix）。noscript の名前の印（IMP-111）も同じ。
+	result := bytes.ReplaceAll(out.Bytes(), []byte(noscriptMark), nil)
+	if images.mark != "" {
+		result = bytes.ReplaceAll(result, []byte(images.mark), nil)
+	}
+	return result
 }
 
 // isCheckboxInput は input のトークンが type="checkbox" を持つかを返す。
