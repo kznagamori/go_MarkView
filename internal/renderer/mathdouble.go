@@ -32,7 +32,7 @@ const attrDataDisplay = "data-display"
 // 段落の全体が 1 組の $$…$$ のものは、後で mathTransformer が段落ごとブロック数式に差し替える。
 func parseMathDouble(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
 	at, pos := block.Position()
-	if m := readMathDouble(parent, block); m != nil {
+	if m := readMathDouble(parent, block, pc); m != nil {
 		pc.Set(needsKaTeXKey, true)
 		return m
 	}
@@ -44,13 +44,13 @@ func parseMathDouble(parent ast.Node, block text.Reader, pc parser.Context) ast.
 // readMathDouble は $$…$$ を読む（MD-060 の表）。
 //
 //   - **見るのは次の $$ だけ**（$…$ と同じ。mathInlineParser を見よ）
-//   - 自分の行だけに書いたもの（開きの前と閉じの後ろに、その行の空白しか無いもの）は、独立した行に描く。閉じの後ろに句読点だけが
-//     あるもの（$$ だけの行で囲んだ後ろの `$$.`）は、句読点が次の行に落ちないように文の中に描く
+//   - 自分の行だけに書いたもの（開きの前に何も無く、閉じの後ろに、その行の空白と、文字の無いタグ・注釈しか無いもの）は、独立した行に
+//     描く。閉じの後ろに句読点だけがあるもの（$$ だけの行で囲んだ後ろの `$$.`）は、句読点が次の行に落ちないように文の中に描く
 //   - 文の途中のものは、開きの直後が空白なら数式にしない。シェルの `$$` や、`$$` という記号そのものの話を数式にしないためである。
 //     閉じの直前の空白は許す（$…$ と違う。GitHub と同じ）。$$ で始まって $$ で終わる段落の中では、開きの直後も問わない
 //   - 閉じの直後が ASCII の英数字・_・$ なら数式にしない
 //   - 中にバッククォートか、code・pre のタグがあれば数式にしない。コードの中の $$ を閉じと取り違えるため
-func readMathDouble(parent ast.Node, block text.Reader) *mathInline {
+func readMathDouble(parent ast.Node, block text.Reader, pc parser.Context) *mathInline {
 	line, open := block.PeekLine()
 	if len(line) < 3 || line[2] == '$' {
 		return nil
@@ -82,14 +82,57 @@ func readMathDouble(parent ast.Node, block text.Reader) *mathInline {
 		if hasCodeTag(m.written(block.Source())) || startsWord(rest) || bytes.HasPrefix(rest, []byte("$")) || len(m.tex(block.Source())) == 0 {
 			return nil
 		}
-		tail := bytes.Trim(rest, " \t\r\n")
+		block.Advance(stop + 2)
+		tail := rest
+		if own { // 行の頭のものだけ。並んだ数式の数だけ、行の残りを読み直さない
+			tail = tailWithoutTags(parent, block, pc)
+		}
 		if own && len(tail) == 0 {
 			m.display = mathOwnLine
 		} else if !all && !(own && len(bytes.Trim(tail, ".,;:!?。、，．；：！？")) == 0) && util.IsSpace(block.Source()[m.segment.Start]) {
 			return nil
 		}
-		block.Advance(stop + 2)
 		return m
+	}
+}
+
+// unclosedTag は、閉じの無い注釈などの始まり（open は `<!-` など）があった段落。同じ段落の後ろのものも閉じないので、終わりまで探し
+// 直さない（探すたびに段落の終わりまで読む。NFR-010）。
+type unclosedTag struct {
+	paragraph ast.Node
+	open      string
+}
+
+var unclosedTagKey = parser.NewContextKey()
+
+// tailWithoutTags は、block の位置から行の終わりまでの文字を、生 HTML のタグと注釈を除いて返す（両端の空白も除く。4.244.0。BUG-173）。
+// 読む位置は動かさない。
+//
+// 何をタグと読むかは、goldmark の生 HTML の解析器に任せる（行をまたぐものは、終わった行の残りを見る）。tagfilter に当たるもの
+// （`<script>` など）は文字になるので、除かない。
+func tailWithoutTags(parent ast.Node, block text.Reader, pc parser.Context) []byte {
+	at, pos := block.Position()
+	defer block.SetPosition(at, pos)
+
+	var tail []byte
+	for {
+		line, _ := block.PeekLine()
+		i := bytes.IndexByte(line, '<')
+		if i < 0 {
+			return bytes.TrimSpace(append(tail, line...))
+		}
+		tail = append(tail, line[:i]...)
+		block.Advance(i)
+		head := unclosedTag{parent, string(line[i:min(i+3, len(line))])}
+		if isFilteredTag(line, i) || pc.Get(unclosedTagKey) == head {
+			return append(tail, line[i:]...)
+		}
+		if parser.NewRawHTMLParser().Parse(parent, block, pc) == nil {
+			if len(line) > i+1 && (line[i+1] == '!' || line[i+1] == '?') {
+				pc.Set(unclosedTagKey, head)
+			}
+			return append(tail, line[i:]...)
+		}
 	}
 }
 
@@ -188,14 +231,19 @@ func markDisplayAll(n ast.Node, source []byte) {
 	}
 }
 
-// mathsAlone は、$$ で始まって $$ で終わる段落の中の $$…$$ を返す。間に文字があってもよい。
+// mathsAlone は、$$ で始まって $$ で終わる段落の中の $$…$$ を返す。間に、文字と、文字の無いタグ（leavesNoText）があってもよい。終わりの
+// $$ の後ろにタグがあってもよい（4.244.0。BUG-173）。
 func mathsAlone(n ast.Node, source []byte) []*mathInline {
-	if !isAllDouble(n, source) {
+	lines := n.Lines()
+	if lines.Len() == 0 {
 		return nil
 	}
-	lines := n.Lines()
 	paragraph := text.NewSegment(lines.At(0).Start, lines.At(lines.Len()-1).Stop)
+	if !bytes.HasPrefix(paragraph.Value(source), []byte("$$")) || !endsWithDouble(n, source) {
+		return nil
+	}
 	var maths []*mathInline
+	tags := false
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		switch v := c.(type) {
 		case *ast.Text:
@@ -204,17 +252,43 @@ func mathsAlone(n ast.Node, source []byte) []*mathInline {
 				v.paragraph = paragraph
 				maths = append(maths, v)
 			}
+		case *ast.RawHTML:
+			if !leavesNoText(rawHTMLOf(v, source)) {
+				return nil
+			}
+			tags = true
 		default:
 			return nil
+		}
+	}
+	if tags { // 段落の全体で見ると、タグで切れていることになる（markGitHubMath）
+		for _, m := range maths {
+			m.paragraph = text.NewSegment(m.outer())
 		}
 	}
 	return maths
 }
 
+// endsWithDouble は、段落の終わりが、タグと注釈を除いて $$ かを返す（タグの種類は、呼び出し側が段落の全体で見る）。
+func endsWithDouble(n ast.Node, source []byte) bool {
+	for c := n.LastChild(); c != nil; c = c.PreviousSibling() {
+		switch v := c.(type) {
+		case *ast.Text:
+			if !util.IsBlank(v.Segment.Value(source)) { // $ が別の節に分かれていることがあるので、元の文字で見る
+				return bytes.HasSuffix(bytes.TrimRight(source[:v.Segment.Stop], " \t\r\n"), []byte("$$"))
+			}
+		case *mathInline:
+			return v.mark == 2
+		case *ast.RawHTML:
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 // mathsWithTags は、自分の行だけに書いた $$…$$ と、文字の無いタグ（leavesNoText）だけの段落の $$…$$ を返す（4.243.0。BUG-172）。
 // GitHub は、数式のほかに文字が無ければ、タグを消して独立した行に描く。
-//
-// 閉じの $$ と同じ行にタグがあるもの（`$$a$$ <br>`）は、既定の表示が独立した行にしていないので、ここでも変えない。
 func mathsWithTags(n ast.Node, source []byte) []*mathInline {
 	var maths []*mathInline
 	tags := false
