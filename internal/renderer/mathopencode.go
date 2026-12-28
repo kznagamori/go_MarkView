@@ -1,7 +1,7 @@
 package renderer
 
 // このファイルは、前のブロックで開いた code と pre が、空行をまたいで後ろのブロックで閉じるとき、その間を求める（IMP-113, MD-060。
-// 4.236.0。BUG-166）。
+// 4.236.0。BUG-166）。求めた範囲は、絵文字のショートコード（shortcode.go。IMP-147）も使う（4.238.0。BUG-168）。
 //
 // HTML のブロックは空行で終わる。`<div><pre><code>` の中に空行があると、その後ろは Markdown の段落として読まれ、コードの中の `$b$` が
 // 数式になっていた。GitHub は、書いたとおりの文字で出す。
@@ -26,6 +26,11 @@ var openCodeKey = parser.NewContextKey()
 // inOpenCode は、本文の位置 at が、ブロックをまたぐ code か pre の中かを返す。まだ求めていなければ、いいえとする。
 func inOpenCode(at int, pc parser.Context) bool {
 	spans, _ := pc.Get(openCodeKey).([]Span)
+	return withinSpans(spans, at)
+}
+
+// withinSpans は、位置 at が、openCodeSpans の返した範囲 spans のどれかの中かを返す。
+func withinSpans(spans []Span, at int) bool {
 	i := sort.Search(len(spans), func(i int) bool { return spans[i].Stop > at })
 	return i < len(spans) && spans[i].Start < at
 }
