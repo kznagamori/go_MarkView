@@ -132,7 +132,7 @@ func (mathInlineParser) Trigger() []byte { return []byte{'$'} }
 
 func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
 	line, seg := block.PeekLine()
-	if len(line) < 2 {
+	if len(line) < 2 || inRawCode(parent, pc) { // <code>$a$</code> の中は、書いたとおりの文字（BUG-165）
 		return nil
 	}
 
@@ -162,7 +162,7 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 		}
 		return nil
 	}
-	if !closesMath(line, i) {
+	if !closesMath(line, i) || hasCodeTag(line[1:i]) {
 		return nil
 	}
 	block.Advance(i + 1)
@@ -290,6 +290,9 @@ func mathBlockFrom(n ast.Node, source []byte) *mathBlock {
 		if closeDouble(raw[2:]) != len(raw)-4 { // 次の $$ が段落の終わりでなければ、1 組ではない
 			markDisplayAll(v, source)
 			return nil
+		}
+		if hasCodeTag(raw) {
+			return nil // インラインの解析でも、文字にしている（BUG-165）
 		}
 		inner := bytes.TrimSpace(decodeReferences(raw[2 : len(raw)-2]))
 		if len(inner) == 0 {

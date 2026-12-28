@@ -20,7 +20,10 @@ type skipTags struct {
 func (s *skipTags) skip() bool { return s.link || s.kbd > 0 || s.verbatim() }
 
 // verbatim は、書かれたとおりに見せる文字（コードと数式の原文）の中かを返す（絵文字のショートコード。IMP-147）。
-func (s *skipTags) verbatim() bool { return s.math || s.pre+s.code > 0 }
+func (s *skipTags) verbatim() bool { return s.math || s.inCode() }
+
+// inCode は、コードの中かを返す。
+func (s *skipTags) inCode() bool { return s.pre+s.code > 0 }
 
 // read はタグ 1 つを数える。
 func (s *skipTags) read(tt html.TokenType, tok html.Token) {

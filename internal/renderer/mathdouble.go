@@ -47,7 +47,7 @@ func parseMathDouble(parent ast.Node, block text.Reader, pc parser.Context) ast.
 //   - 文の途中のものは、開きの直後が空白なら数式にしない。シェルの `$$` や、`$$` という記号そのものの話を数式にしないためである。
 //     閉じの直前の空白は許す（$…$ と違う。GitHub と同じ）。$$ で始まって $$ で終わる段落の中では、開きの直後も問わない
 //   - 閉じの直後が ASCII の英数字・_・$ なら数式にしない
-//   - 中にバッククォートがあれば数式にしない。コードの中の $$ を閉じと取り違えるため
+//   - 中にバッククォートか、code・pre のタグがあれば数式にしない。コードの中の $$ を閉じと取り違えるため
 func readMathDouble(parent ast.Node, block text.Reader) *mathInline {
 	line, open := block.PeekLine()
 	if len(line) < 3 || line[2] == '$' {
@@ -77,7 +77,7 @@ func readMathDouble(parent ast.Node, block text.Reader) *mathInline {
 
 		m.segment = text.NewSegment(open.Start+2, seg.Start+stop)
 		rest := line[stop+2:]
-		if startsWord(rest) || bytes.HasPrefix(rest, []byte("$")) || len(m.tex(block.Source())) == 0 {
+		if hasCodeTag(m.written(block.Source())) || startsWord(rest) || bytes.HasPrefix(rest, []byte("$")) || len(m.tex(block.Source())) == 0 {
 			return nil
 		}
 		tail := bytes.Trim(rest, " \t\r\n")
@@ -132,7 +132,8 @@ func startsOwnLine(parent ast.Node, block text.Reader) bool {
 // readMathLines は、同じ行に閉じの $ が無い $…$ を、次の行から先で閉じるところまで読む（IMP-113）。
 //
 // 見るのは、同じ段落の中の次の $ だけ。1 行のものの条件（closesMath）に加えて、離れた行の $ どうしを組にしないために、開きの直前が
-// ASCII の記号か英数字（`(` を除く）のもの（`sed 's/.$//'`）と、間にバッククォートがあるもの、閉じの後ろに $ が続くものを除く。
+// ASCII の記号か英数字（`(` を除く）のもの（`sed 's/.$//'`）と、間にバッククォートか、code・pre のタグがあるもの、閉じの後ろに $ が続く
+// ものを除く。
 func readMathLines(block text.Reader) *mathInline {
 	if c := block.PrecendingCharacter(); c < 0x80 && !util.IsSpace(byte(c)) && c != '(' {
 		return nil
@@ -154,7 +155,7 @@ func readMathLines(block text.Reader) *mathInline {
 			block.AdvanceLine()
 			continue
 		}
-		if !closesMath(line, stop) || bytes.HasPrefix(line[stop+1:], []byte("$")) {
+		if !closesMath(line, stop) || bytes.HasPrefix(line[stop+1:], []byte("$")) || hasCodeTag(m.written(block.Source())) {
 			return nil
 		}
 		m.segment = text.NewSegment(open.Start+1, seg.Start+stop)
