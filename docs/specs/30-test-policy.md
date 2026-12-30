@@ -374,7 +374,7 @@ Test<対象><_条件><_期待>
 | カバレッジの記録 | `go test -cover ./internal/...`（CI の記録と同じ。BR-052。`package main` と `desktop` は単体テストを持たず（UT-002）、率を並べても判断の材料にならない。4.105.0 で `./...` から実物に合わせた） |
 | ゴールデンの更新 | `go test ./internal/renderer -update` |
 
-CI では、Linux で `go test -race ./...`（`-tags webkit2_41`）、Windows で `go test ./...`（`-race` を付けない）を実行する（BR-052。4.120.0 で BR-052 に合わせた）。
+CI では、Linux で `go test -race -timeout 20m ./...`（`-tags webkit2_41`）、Windows で `go test ./...`（`-race` を付けない）を実行する（BR-052。4.120.0 で BR-052 に合わせた。`-timeout 20m` は 4.302.0）。
 
 ## 30.6 レビュー観点（UT-070）
 
