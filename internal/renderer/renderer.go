@@ -193,6 +193,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	if needs, _ := pc.Get(needsKaTeXKey).(bool); needs && refKey != "" {
 		r.markGitHubMath(doc, source, refKey) // GitHub が文字のまま出す数式の目印（IMP-146。BUG-143）
 	}
+	alertKey := markUnevenAlerts(doc, source) // 中の開きと閉じがそろわない Alert（alertbox.go。BUG-189）
 	if err := r.renderTree(&buf, source, doc); err != nil {
 		return Result{}, fmt.Errorf("cannot convert markdown: %w", err)
 	}
@@ -245,6 +246,12 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 		// HTML のブロックの文字の中の絵文字のショートコード（IMP-147。4.207.0。BUG-146）。リンクにした後に行う（URL の中を替えない）
 		marks, _ := pc.Get(headingMarksKey).(*headingMarks)
 		converted = expandHTMLShortcodes(converted, mark, marks)
+		// Alert の箱を、引用として木に組んでから作る（BUG-189）。HTML のブロックの印を取り除いた後に行う（印は、開きと閉じがそろわない）
+		if alertKey != "" {
+			if boxed := boxAlerts(converted, alertKey); boxed != nil {
+				converted = boxed
+			}
+		}
 	}
 	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
 		converted = append(container, converted...)

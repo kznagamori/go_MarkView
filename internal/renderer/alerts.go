@@ -51,6 +51,8 @@ type alert struct {
 
 	kind alertKind
 
+	// key は、箱を引用のタグで書いておくときの鍵（alertbox.go。空なら、初めから `<div>` で書く）
+	key string
 	// sameLine は、本文が種別の行と同じ行から始まるか（`> [!NOTE]<br>本文`）。最初の段落か数式に行番号の目印を付けない（IMP-129）。
 	sameLine bool
 }
@@ -153,15 +155,19 @@ func (alertRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer) {
 // 付与する（IMP-225, DSP-260）。サニタイズの許可リストに svg を足して
 // 解決してはならない。
 func renderAlert(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	tag, mark := "div", ""
+	if key := n.(*alert).key; key != "" {
+		tag, mark = "blockquote", " "+htmlRunAttr+`="`+key+`"` // 後で箱に替える（boxAlerts。BUG-189）
+	}
 	if !entering {
-		_, _ = w.WriteString("</div>\n")
+		_, _ = w.WriteString("</" + tag + ">\n")
 		return ast.WalkContinue, nil
 	}
 
 	k := alertKinds[n.(*alert).kind]
 
 	// class と label は上の表の定数であり、文書由来の文字列を含まない。
-	_, _ = fmt.Fprintf(w, "<div class=\"markdown-alert markdown-alert-%s\"", k.class)
+	_, _ = fmt.Fprintf(w, "<"+tag+mark+" class=\"markdown-alert markdown-alert-%s\"", k.class)
 	writeLineAttr(w, lineAttr(n)) // 行番号の目印（IMP-129）
 	_, _ = w.WriteString(">\n")
 	_, _ = fmt.Fprintf(w, "<p class=\"markdown-alert-title\">%s</p>\n", k.label)

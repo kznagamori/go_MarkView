@@ -37,18 +37,36 @@ func plainQuotes(doc ast.Node, source []byte, quotes []ast.Node) map[ast.Node]bo
 
 	plain := map[ast.Node]bool{}
 	for n := range root.Descendants() {
-		if n.DataAtom != atom.Blockquote || !keepsQuote(n) {
-			continue
+		if i := markedQuote(n, key); i >= 0 && i < len(quotes) && (keepsQuote(n) || insideMarkedQuote(n, key)) {
+			plain[quotes[i]] = true
 		}
+	}
+	return plain
+}
+
+// markedQuote は、n が骨組みの、鍵 key の付いた引用なら、その番号を返す。違えば -1。
+func markedQuote(n *html.Node, key string) int {
+	if n.DataAtom == atom.Blockquote {
 		for _, a := range n.Attr {
 			if v, ok := strings.CutPrefix(a.Val, key+":"); ok {
-				if i, err := strconv.Atoi(v); err == nil && i < len(quotes) {
-					plain[quotes[i]] = true
+				if i, err := strconv.Atoi(v); err == nil {
+					return i
 				}
 			}
 		}
 	}
-	return plain
+	return -1
+}
+
+// insideMarkedQuote は、n が、種別の行を持つ別の引用の中に入っているかを返す。1 つの表を引用ごとに分けて書くと
+// （`> <table><tr><td>` の次に別の引用）、後の引用は前の引用の表のセルの中に入り、GitHub はそれを Alert にしない（BUG-189）。
+func insideMarkedQuote(n *html.Node, key string) bool {
+	for p := n.Parent; p != nil; p = p.Parent {
+		if markedQuote(p, key) >= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // keepsQuote は、引用 n のすぐ外の要素が、GitHub が中の引用を Alert にしない要素かを返す。どの要素かは、公開ファイルで確かめた（MD-040 の表。例の

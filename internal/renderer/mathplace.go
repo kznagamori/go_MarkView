@@ -196,7 +196,7 @@ func insideItem(n ast.Node) bool {
 }
 
 // blockSkeleton は、文書を描いた HTML と**同じ並びのタグ**を書き出す。marked のうち、引用は blockquote のタグに鍵と番号を付け、段落の所には、
-// 鍵と番号を持つ wbr を置く。raw は、生 HTML があったか。
+// 鍵と番号を持つ wbr を置く。Alert は、鍵を名前にしたタグで書く。raw は、生 HTML があったか。
 //
 // 文字（どれも x にする）と改行も、描いた HTML と同じ所に書く。閉じ忘れた `<b>` や `<a>` は、次の文字の前で開き直され、その中に続きが入る。
 func blockSkeleton(doc ast.Node, source []byte, marked []ast.Node, key string) (skeleton *bytes.Buffer, raw bool) {
@@ -211,6 +211,9 @@ func blockSkeleton(doc ast.Node, source []byte, marked []ast.Node, key string) (
 		i, wanted := index[n]
 		if wanted && n.Kind() == ast.KindBlockquote { // 中の生 HTML も、続きに効く（閉じ忘れた `<b>` など）ので、飛ばさない
 			open, wanted = "<blockquote "+htmlRunAttr+`="`+key+":"+strconv.Itoa(i)+`">`+"\n", false
+		}
+		if wanted && n.Kind() == kindAlert { // 引用と箱の、どちらのタグにもできるように書く（alertbox.go）
+			open, end, wanted = "<"+key+">\n<p>x</p>\n", "</"+key+">\n", false
 		}
 		_, notes := n.(*extast.FootnoteList)
 		switch { // 中を飛ばしたノードも、出るときに 1 度呼ばれる
@@ -262,7 +265,7 @@ func skeletonTags(n ast.Node) (open, end string) {
 	case *ast.Blockquote:
 		return "<blockquote>\n", "</blockquote>\n"
 	case *alert:
-		return "<div>\n<p>x</p>\n", "</div>\n"
+		return "<blockquote>\n<p>x</p>\n", "</blockquote>\n" // 箱の終わりは、引用のタグで決まる（alertbox.go）
 	case *ast.List:
 		if v.IsOrdered() {
 			return "<ol>\n", "</ol>\n"
