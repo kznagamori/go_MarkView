@@ -173,6 +173,9 @@ export const S = {
   // 同じく、二重引用符の中に \' のある YAML（4.259.0。BUG-187）。行と桁は Go が数える（IMP-125）
   fmGitHubEscape: (line, column) =>
     `Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line ${line} column ${column}`,
+  // 同じく、YAML として読めないもの（4.282.0。BUG-207）。原因の語は YAML の読み手のもので、GitHub と同じ。**位置は出さない**（読み手が
+  // 桁を返さず、行も GitHub と違うことがある。MD-003）
+  fmGitHubProblem: (problem) => `Error in user YAML: ${problem}`,
 
   // コードブロック（DSP-251）
   copy: "Copy",

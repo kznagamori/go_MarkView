@@ -68,7 +68,7 @@ export function applyFrontMatter(root) {
   const failed = box.hasAttribute("data-error");
 
   // GitHub view の間は、GitHub と同じに見せる（4.160.0。MD-073。BUG-092）: TOML は本文の部分だけ（読めなくても）、GitHub が断る
-  // YAML（別名と、二重引用符の中の \'。4.259.0。BUG-187）は GitHub と同じ文言の理由の行と原文。
+  // YAML（別名と、二重引用符の中の \'。4.259.0。BUG-187。読めないもの。4.282.0。BUG-207）は GitHub の文言の理由の行と原文。
   // **表を組めない（data-error もある）別名も**（GitHub は最初の別名で拒む。4.161.0）
   const asBody = state.gitHubView && box.getAttribute("data-format") === "toml" && body !== null;
   const rejected = state.gitHubView && !asBody && isRejectedByGitHub(box);
@@ -127,7 +127,10 @@ export function syncFrontMatterButton() {
 
 // gitHubErrorText は、GitHub が断る YAML に GitHub が出す文言を作る（IMP-268, MD-073）。**両方あれば \' のほう**——GitHub の読み手は
 // 木を組み終えてから別名を断るので、読む途中の誤りが先になる（4.259.0。読み手の作りからの見込み。実物の例は無い）。
+// 読めない YAML（data-problem）には、位置を除いた文を出す（4.282.0。BUG-207。MD-003）。
 function gitHubErrorText(box) {
+  const problem = box.getAttribute("data-problem");
+  if (problem) return S.fmGitHubProblem(problem);
   const at = /^(\d+):(\d+)$/.exec(box.getAttribute("data-escape") || "");
   return at ? S.fmGitHubEscape(at[1], at[2]) : S.fmGitHubAlias;
 }

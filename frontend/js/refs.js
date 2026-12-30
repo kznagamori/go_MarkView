@@ -172,8 +172,8 @@ export function ownFrontMatter(root) {
 }
 
 // isRejectedByGitHub は、GitHub が表にせずエラーと原文で出す YAML の器かを返す（MD-073, IMP-268）: 別名を使ったもの（data-alias。
-// 4.160.0。BUG-092）と、二重引用符の中に \' のあるもの（data-escape。4.259.0。BUG-187）。**渡すのは ownFrontMatter が返した器だけ**
-// （どちらの属性も生 HTML で書ける）。
+// 4.160.0。BUG-092）、二重引用符の中に \' のあるもの（data-escape。4.259.0。BUG-187）、YAML として読めないもの（data-problem。4.282.0。
+// BUG-207）。**渡すのは ownFrontMatter が返した器だけ**（どの属性も生 HTML で書ける）。
 export function isRejectedByGitHub(box) {
-  return box.hasAttribute("data-alias") || box.hasAttribute("data-escape");
+  return ["data-alias", "data-escape", "data-problem"].some((name) => box.hasAttribute(name));
 }

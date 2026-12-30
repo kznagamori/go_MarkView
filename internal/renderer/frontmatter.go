@@ -3,6 +3,7 @@ package renderer
 import (
 	"bytes"
 	"fmt"
+	"html"
 
 	"github.com/alecthomas/chroma/v2"
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
@@ -125,8 +126,9 @@ func isFence(line []byte, fence string) bool {
 // **`GitHub view` のためのもの**（4.160.0。BUG-092）: 別名を使った YAML には器に data-alias="1" を付け（表を組めない
 // ものにも。data-error と並ぶ。4.161.0）、TOML には原文を
 // 本文として描いた div.front-matter-body を器の末尾に置く（frontmattergh.go）。二重引用符の中に `\'` のある YAML には、GitHub が
-// エラーに書く位置を data-escape で付ける（frontmatterescape.go。4.259.0。BUG-187）。GitHub がエラーと原文で出す YAML に
-// は、原文の後ろに足す空行の数を data-tail で付ける（tailLines。4.273.0。BUG-199）。見せるかはフロントエンドが決める。
+// エラーに書く位置を data-escape で付ける（frontmatterescape.go。4.259.0。BUG-187）。読めない YAML には、GitHub がエラーに書く原因の語を
+// data-problem で付ける（frontmatterproblem.go。4.282.0。BUG-207）。GitHub がエラーと原文で出す YAML（読めないものを含む）
+// には、原文の後ろに足す空行の数を data-tail で付ける（tailLines。4.273.0。BUG-199）。見せるかはフロントエンドが決める。
 func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) []byte {
 	if fm == nil || refKey == "" {
 		return nil
@@ -142,6 +144,10 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	fmt.Fprintf(&b, `<div class="front-matter" data-ref="%s:frontmatter" data-format="%s" data-line="%s:1"`, refKey, fm.Format, refKey)
 	if fe, ok := err.(*fmError); ok {
 		fmt.Fprintf(&b, ` data-error="%s"`, fe.line)
+		if fe.problem != "" {
+			fmt.Fprintf(&b, ` data-problem="%s"`, html.EscapeString(fe.problem))
+		}
+		alias = alias || fe.alias
 	}
 	// 表を組めない（上限で読めない）ものにも付ける（4.161.0。レビューの指摘 K33）——GitHub は最初の別名で拒むので、
 	// 表を組めるかに関わらず別名のエラーになる

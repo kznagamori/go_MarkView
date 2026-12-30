@@ -239,14 +239,14 @@
    含む）と、GitHub が断る YAML（別名と \'。4.259.0）の Front Matter の原文。
    **編集欄を開いているブロックは今の見た目のまま**（UI-055）。編集のボタン（UI-053）は今の位置（右から 40px）のまま。
    **既定の表示は枠付きで右上に重ねるまま**（components.css の .copy-btn） */
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) {
   display: flex;
   justify-content: space-between;
   border-radius: 0;
 }
 
 /* pre にもブロックと同じ地を塗る（GitHub と同じ形。角丸の pre が角の無いブロックに重なり、見た目は角の無いブロックになる） */
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > pre {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > pre {
   border-radius: var(--radius-block);
   background: var(--canvas-subtle);
 }
@@ -254,7 +254,7 @@
 /* 高さの下限 52px は、GitHub が色を付けるものだけ（GitHub の .highlight pre と同じ。BUG-193）: 色の付く言語（chroma のクラスを持つ pre）・
    PlantUML の原文・Front Matter の原文（YAML）。それ以外は中身の高さで、空でもボタンの列の 44px まで伸びる（flex の既定の stretch） */
 #app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid]):not(.is-code-editing) > :is(pre.chroma, pre.plantuml-source),
-#app[data-view="github"] .markdown-body.is-markdown .front-matter:is([data-alias], [data-escape]) > .front-matter-source > pre {
+#app[data-view="github"] .markdown-body.is-markdown .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source > pre {
   min-height: 52px;
 }
 
@@ -269,7 +269,7 @@
   margin-right: -8px;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > .copy-btn {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn {
   position: static;
   display: inline-flex;
   flex: none;
@@ -287,15 +287,15 @@
   margin-left: auto;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > .copy-btn > .icon {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn > .icon {
   margin-right: 4px;
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > .copy-btn:is(:hover, :focus-visible) {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn:is(:hover, :focus-visible) {
   background: var(--button-hover-bg);
 }
 
-#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > .copy-btn.copied {
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn.copied {
   color: var(--success-fg);
 }
 
@@ -308,7 +308,7 @@
 }
 
 /* --- Front Matter（DSP-024, DSP-131。4.160.0。BUG-092） ---
-   別名を使った YAML は、GitHub の flash-error と同じ見た目の理由の行と、コードブロックの見た目の原文（上のコピーボタン）。
+   GitHub が断る YAML（別名・\'・読めないもの）は、GitHub の flash-error と同じ見た目の理由の行と、コードブロックの見た目の原文（上のコピーボタン）。
    TOML は本文の部分（.front-matter-body）だけを見せる（frontmatter.js）。本文の部分は本文の段落と同じ体裁なので、足すものは無い */
 #app[data-view="github"] .markdown-body.is-markdown .front-matter-alias {
   margin: 0 0 var(--md-12);

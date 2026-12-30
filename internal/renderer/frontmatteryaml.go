@@ -28,8 +28,12 @@ const (
 var errFMLimit = errors.New("front matter exceeds the limits")
 
 // fmError は Front Matter を表にできないこと（読めない・上限を超えた）を表す。line は器の data-error の値
-// （ファイルの行。分からなければ空文字。IMP-125）。
-type fmError struct{ line string }
+// （ファイルの行。分からなければ空文字。IMP-125）。problem と alias は、読めない YAML に GitHub が書くもの（yamlProblem。4.282.0）。
+type fmError struct {
+	line    string
+	problem string // 原因の語。器の data-problem の値。無ければ空文字
+	alias   bool   // 錨の無い別名か。器に data-alias を付ける
+}
 
 func (e *fmError) Error() string { return "front matter cannot be read (line " + e.line + ")" }
 
@@ -70,7 +74,8 @@ func readYAML(body []byte) (root *yaml.Node, err error) {
 				line = strconv.Itoa(newYAMLLines(body).line(n) + 1)
 			}
 		}
-		return nil, &fmError{line: line}
+		problem, alias := yamlProblem(err)
+		return nil, &fmError{line: line, problem: problem, alias: alias}
 	}
 	if len(doc.Content) == 0 {
 		return nil, nil

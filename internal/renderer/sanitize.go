@@ -182,6 +182,8 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-alias").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
 	// GitHub の読み手だけが断るエスケープの位置（行:桁。IMP-125。4.259.0。BUG-187）。文言は frontmatter.js が作る。
 	p.AllowAttrs("data-escape").Matching(regexp.MustCompile(`^[1-9][0-9]*:[1-9][0-9]*$`)).OnElements("div")
+	// 読めない YAML に GitHub が書く原因の語（IMP-125。4.282.0。BUG-207）。鍵の合う器のものだけを、textContent で出す（IMP-268）。
+	p.AllowAttrs("data-problem").Matching(yamlProblemPattern).OnElements("div")
 	p.AllowAttrs("data-tail").Matching(regexp.MustCompile(`^[1-9][0-9]{0,3}$`)).OnElements("div")
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
