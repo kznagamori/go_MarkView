@@ -296,7 +296,7 @@ function headOf(mark, target) {
   return firstLine(target.tagName === "TABLE" ? target.querySelector("tr > :is(th, td)") || target : target);
 }
 
-// ownHead は自分の目印を持つ要素の先頭の位置を返す。原文は 1 行目、描いた図と数式は上端、水平線は中央、thead と tr は最初のセル、
+// ownHead は自分の目印を持つ要素の先頭の位置を返す。原文は 1 行目、描いた図と数式（と、それから始まる項目）は上端、水平線は中央、thead と tr は最初のセル、
 // それ以外は要素の先頭の行。**Front Matter の表の状態は表の行（tr の目印）が出すので、器は出さない。**
 function ownHead(element) {
   const source = isHolder(element) ? sourceLines(element) : null;
@@ -307,6 +307,12 @@ function ownHead(element) {
     return { top: element.getBoundingClientRect().top, height: 0, atTop: true };
   }
   if (element.tagName === "HR") return rectOf(element);
+  // 描いた図か数式から始まる項目は、その上端。項目の行（囲いの行）と中身の 1 行目の番号が同じ高さになり、小さいほうだけが出る（BUG-211）
+  if (element.tagName === "LI") {
+    const inner = leadingBlock(element);
+    const head = inner ? ownHead(inner) : null;
+    if (head && head.atTop) return head;
+  }
   let box = element;
   if (element.tagName === "THEAD") box = element.querySelector("tr > :is(th, td)") || element;
   else if (element.tagName === "TR") box = element.querySelector(":scope > :is(th, td)") || element;
