@@ -21,12 +21,12 @@ import (
 func markUnevenAlerts(doc ast.Node, source []byte) string {
 	var alerts []ast.Node
 	raw := false
-	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+	eachAlertPlace(doc, func(n ast.Node) { // リストの項目の中にもある（BUG-224）
 		if a, ok := n.(*alert); ok {
 			alerts = append(alerts, a)
 			raw = raw || hasRawHTML(a)
 		}
-	}
+	})
 	if !raw { // 中に生 HTML が無ければ、箱の閉じのタグは必ず箱に当たる
 		return ""
 	}

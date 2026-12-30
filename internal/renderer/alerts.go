@@ -82,28 +82,41 @@ type alertTransformer struct{}
 func (alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	source := reader.Source()
 
-	// **見るのは文書の直下の引用だけである**（IMP-112 の判定規則 1, MD-040。BUG-025）。
-	// リストの項目・引用・脚注の中の引用は、先頭行が `[!NOTE]` の形でも通常の引用として
-	// 残す（GitHub と同じ。公式文書も「Alerts cannot be nested within other elements.」）。
-	// v1.0.0 から v1.1.0 までは木全体を辿り、すべての引用を Alert にしていた。
+	// **見るのは、文書の直下の引用と、リストの項目の中の引用だけである**（IMP-112 の判定規則 1, MD-040。BUG-025）。
+	// 引用と脚注の中の引用は、先頭行が `[!NOTE]` の形でも通常の引用として残す（GitHub と同じ。公式文書も「Alerts
+	// cannot be nested within other elements.」）。リストの項目の中のものも、HTML の表のセルの中に書いたもの（BUG-224）の
+	// ほかは残す（plainQuotes）。v1.0.0 から v1.1.0 までは木全体を辿り、すべての引用を Alert にしていた。
 	//
 	// 走査しながら木を書き換えないよう、対象を集めてから差し替える。記法でない引用は集めず、通常の引用として
 	// 残す（MD-040）。
 	var quotes []ast.Node
 	markers := map[ast.Node]alertMarker{}
-	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+	eachAlertPlace(doc, func(n ast.Node) {
 		if q, ok := n.(*ast.Blockquote); ok {
 			if m, ok := markerOf(q, source); ok {
 				quotes, markers[q] = append(quotes, q), m
 			}
 		}
-	}
+	})
 
-	// 文書の直下にあっても、`<details>` や `<div>` の中に書かれたものは、通常の引用として残す（判定規則 6。BUG-175）。
+	// `<details>` や `<div>` の中に書かれたものなどは、通常の引用として残す（判定規則 6。BUG-175）。
 	plain := plainQuotes(doc, source, quotes)
 	for _, q := range quotes {
 		if !plain[q] {
 			convertAlert(q, markers[q])
+		}
+	}
+}
+
+// eachAlertPlace は、n（文書）の直下と、その中のリストの項目の直下（入れ子の項目も）にあるブロックを、書いた順に visit に渡す。Alert は、
+// この所にしかできない。
+func eachAlertPlace(n ast.Node, visit func(ast.Node)) {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		switch c.(type) {
+		case *ast.List, *ast.ListItem:
+			eachAlertPlace(c, visit)
+		default:
+			visit(c)
 		}
 	}
 }
