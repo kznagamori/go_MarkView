@@ -112,6 +112,9 @@ var lineBreakTag = regexp.MustCompile(`(?i)^<br[\s/>]`)
 // 名前が入る。行の改行（`<br>` を含む）は、plain では画面と同じく区切りとして半角空白 1 つ、slug では何も残さない
 // （4.201.0。BUG-140）。
 //
+// **文字で出すタグ（tagfilter の 9 つ。MD-072）は、画面に出るタグの文字を両方に入れる**（4.299.0。BUG-222）。生 HTML の
+// 見出し（rawheading.go）は出来上がった HTML から文字を集めるので、初めから入っている。
+//
 // 画像の代替テキストの中は、`alt` 属性に出る文字と同じにする。goldmark は、画像の記法の中の数式と生 HTML のタグを
 // `alt` に書かないので、どちらにも入れない。
 func headingText(n ast.Node, source []byte) (plain, slug string) {
@@ -171,9 +174,13 @@ func headingText(n ast.Node, source []byte) (plain, slug string) {
 			write(string(v.Value))
 		case *ast.RawHTML:
 			raw := v.Segments.Value(source)
-			if lineBreakTag.Match(raw) {
+			switch {
+			case lineBreakTag.Match(raw):
 				show(" ")
-			} else if images == 0 {
+			case images > 0: // 代替テキストには、生 HTML のタグを書かない
+			case isFilteredTag(raw, 0):
+				write(filteredTagText(raw))
+			default:
 				all.WriteString(rawImageAlt(raw))
 			}
 		case *ast.AutoLink:

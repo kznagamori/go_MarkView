@@ -14,6 +14,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	gmrenderer "github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/util"
+	"golang.org/x/net/html"
 )
 
 // filteredTags は tagfilter が文字にする 9 つのタグ（GFM の仕様のとおり）。
@@ -109,6 +110,19 @@ func filterRawHTML(b []byte) []byte {
 		return b
 	}
 	return append(out, b[last:]...)
+}
+
+// filteredTagText は、文字で出すタグ 1 つ（isFilteredTag）の、画面に出る文字を返す（IMP-117。4.299.0。BUG-222）。書き出す
+// 綴り（filterRawHTML）を HTML として読み、文字だけをつなぐ——属性の値の中に書いたタグは、本文では要素になる。
+func filteredTagText(raw []byte) string {
+	var b strings.Builder
+	z := html.NewTokenizer(bytes.NewReader(filterRawHTML(raw)))
+	for tt := z.Next(); tt != html.ErrorToken; tt = z.Next() {
+		if tt == html.TextToken {
+			b.WriteString(z.Token().Data)
+		}
+	}
+	return b.String()
 }
 
 // rawHTMLRenderer は行の中の生 HTML（ast.RawHTML）を、tagfilter を当てて書き出す（IMP-111。4.160.0）。goldmark の既定の
