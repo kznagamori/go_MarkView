@@ -484,14 +484,15 @@
   text-decoration: underline dotted;
 }
 
-/* キー表記。等幅・小さめで、押せる面のように縁と影を付ける */
+/* キー表記。等幅・小さめで、押せる面のように縁と影を付ける。
+   文字はどこに書いても 11px の普通の太さ（GitHub と同じ。DSP-121。4.271.0。BUG-198）。大きさを em にすると、見出しの中で
+   大きく、下付きの中で小さくなる。font でまとめて決め、太さ・斜体・表の数字の書式もまわりから引き継がない */
 .markdown-body kbd {
   display: inline-block;
   padding: var(--md-4);
 
-  font-family: var(--font-mono);
-  font-size: 0.6875em; /* 11px 相当 */
-  line-height: calc(var(--md-em) * 0.625); /* 10px（GitHub と同じ。枠の高さは余白で決まる。DSP-121。4.150.0） */
+  /* 11px / 10px（行の高さも GitHub と同じ。枠の高さは余白で決まる。4.150.0） */
+  font: normal 400 calc(var(--md-em) * 0.6875) / calc(var(--md-em) * 0.625) var(--font-mono);
   color: var(--color-fg-default);
   vertical-align: middle;
 
@@ -499,6 +500,20 @@
   border: 1px solid var(--border-muted);
   border-radius: var(--radius-block);
   box-shadow: inset 0 -1px 0 var(--border-muted);
+}
+
+/* 図のラベルの中のキー表記は、ラベルの文字に合わせる。図は倍率に追随しないため、--md-em で決めると、
+   倍率を上げたときに文字だけが大きくなって箱からはみ出す（MD-080, DSP-121。4.271.0） */
+.markdown-body .mermaid-rendered kbd {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  font-family: monospace;
+  color: inherit;
+  vertical-align: baseline;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--border-muted);
 }
 
 /* 打ち消し線の中のコードは、コード側の装飾で上書きしない */
