@@ -28,6 +28,7 @@ type frontMatter struct {
 	Format string // "yaml" | "toml"
 	Text   []byte // 開きの区切りの行から閉じの区切りの行まで（区切りの行を含む。閉じの行の後ろの改行は含めない）。原文に出す
 	Body   []byte // 区切りの間（開きの行の次の行の頭から、閉じの行の頭まで）。表を作るために解釈する。2 行目から始まる
+	Tail   int    // 閉じの区切りの行のすぐ後ろに続く空行の数。GitHub のエラーの原文に含まれる（data-tail。BUG-199）
 
 	// YAML だけが持つ、Body を読んだ結果（readYAML）。区間を決めるときに 1 度だけ読み、別名の判定と表の組み立てにも使う。
 	root    *yaml.Node // 一番外の対応表。読めなければ nil
@@ -86,6 +87,7 @@ func cutFrontMatter(source []byte, fence, format string) (fm *frontMatter, rest 
 				Format: format,
 				Text:   source[:offset+len(line)],
 				Body:   source[bodyStart:offset],
+				Tail:   countBlankLines(source[next:]),
 			}, source[next:], true
 		}
 		offset = next
@@ -123,7 +125,8 @@ func isFence(line []byte, fence string) bool {
 // **`GitHub view` のためのもの**（4.160.0。BUG-092）: 別名を使った YAML には器に data-alias="1" を付け（表を組めない
 // ものにも。data-error と並ぶ。4.161.0）、TOML には原文を
 // 本文として描いた div.front-matter-body を器の末尾に置く（frontmattergh.go）。二重引用符の中に `\'` のある YAML には、GitHub が
-// エラーに書く位置を data-escape で付ける（frontmatterescape.go。4.259.0。BUG-187）。見せるかはフロントエンドが決める。
+// エラーに書く位置を data-escape で付ける（frontmatterescape.go。4.259.0。BUG-187）。GitHub がエラーと原文で出す YAML に
+// は、原文の後ろに足す空行の数を data-tail で付ける（tailLines。4.273.0。BUG-199）。見せるかはフロントエンドが決める。
 func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) []byte {
 	if fm == nil || refKey == "" {
 		return nil
@@ -147,6 +150,9 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	}
 	if escape != "" {
 		fmt.Fprintf(&b, ` data-escape="%s"`, escape)
+	}
+	if n := tailLines(fm); n > 0 && (alias || escape != "" || err != nil) {
+		fmt.Fprintf(&b, ` data-tail="%d"`, n)
 	}
 	b.WriteString(">")
 	if err == nil && table != nil {

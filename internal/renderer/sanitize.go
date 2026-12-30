@@ -180,6 +180,7 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-alias").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
 	// GitHub の読み手だけが断るエスケープの位置（行:桁。IMP-125。4.259.0。BUG-187）。文言は frontmatter.js が作る。
 	p.AllowAttrs("data-escape").Matching(regexp.MustCompile(`^[1-9][0-9]*:[1-9][0-9]*$`)).OnElements("div")
+	p.AllowAttrs("data-tail").Matching(regexp.MustCompile(`^[1-9][0-9]{0,3}$`)).OnElements("div")
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
 	// align 属性で出力させている（IMP-111）。

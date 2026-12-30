@@ -1,6 +1,6 @@
 package renderer
 
-// このファイルは、Front Matter の器に入れる `GitHub view` のための 2 つ（IMP-125, MD-073。4.160.0。BUG-092）を持つ。
+// このファイルは、Front Matter の器に入れる `GitHub view` のための 3 つ（別名の印・TOML の本文・原文の後ろの空行の数。もう 1 つは frontmatterescape.go。IMP-125, MD-073。4.160.0。BUG-092）を持つ。
 //
 // GitHub は、別名を使った YAML を表にせずエラーと原文で出し、TOML は読まずに本文の Markdown として出す。MarkView の
 // 既定の表示は今までどおり表にし（利用者の判断）、`GitHub view` の間だけ GitHub と同じに見せる。**見せるかを決めるのは
@@ -108,4 +108,30 @@ func closeTags(fragment []byte) ([]byte, error) {
 		}
 	}
 	return out.Bytes(), nil
+}
+
+// maxTailLines は data-tail に書く空行の数の上限（IMP-125。4.273.0）。空行だけが何万行も続く文書で、箱を際限なく伸ばさない。
+const maxTailLines = 1000
+
+// tailLines は、GitHub がエラーと一緒に出す原文に足す空行の数を返す（MD-073, IMP-125。4.273.0。BUG-199）。足すものが無ければ 0。
+//
+// GitHub は閉じの区切りの後ろの空行も原文に含める。空行が 1 行なら、原文の終わりの改行 1 つになって見た目は変わらないので、
+// 2 行からとする。YAML だけ（TOML は、`GitHub view` では本文の文字として出す）。
+func tailLines(fm *frontMatter) int {
+	if fm.Format != "yaml" || fm.Tail < 2 {
+		return 0
+	}
+	return min(fm.Tail, maxTailLines)
+}
+
+// countBlankLines は、b の頭から続く空行（空白とタブだけの行を含む）の数を返す。改行で終わらない最後の行は数えない。
+func countBlankLines(b []byte) int {
+	n := 0
+	for {
+		line, rest, ok := bytes.Cut(b, []byte("\n"))
+		if !ok || len(bytes.Trim(line, " \t")) > 0 {
+			return n
+		}
+		n, b = n+1, rest
+	}
 }

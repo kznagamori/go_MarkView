@@ -99,6 +99,7 @@ export function applyFrontMatter(root) {
     [error, showError],
     [reason, rejected],
     [source, showSource],
+    [tailOf(box, source), state.gitHubView],
     [body, asBody],
   ].filter(([element]) => element !== null);
   const active = document.activeElement;
@@ -137,6 +138,24 @@ function errorText(box) {
   const value = box.getAttribute("data-error") || "";
   const line = /^[1-9][0-9]*$/.test(value) ? value : "";
   return box.getAttribute("data-format") === "toml" ? S.fmErrorToml(line) : S.fmErrorYaml(line);
+}
+
+// tailOf は、原文の終わりに足した空行（span.front-matter-tail）を返す。要るときに作り、無ければ null（IMP-268。4.273.0。BUG-199）。
+// GitHub は、エラーと一緒に出す原文に、閉じの区切りの後ろの空行も含める（数は Go が data-tail に書く。IMP-125）。見せるのは
+// GitHub view の間だけ。**span.line にしない**——行番号は、原文の行（span.line）だけを数える（IMP-267）。
+function tailOf(box, source) {
+  const count = Number(box.getAttribute("data-tail"));
+  const code = source && source.querySelector("pre code");
+  if (!code || !(count > 1)) return null;
+
+  let tail = code.querySelector(":scope > .front-matter-tail");
+  if (!tail) {
+    tail = document.createElement("span");
+    tail.className = "front-matter-tail";
+    tail.textContent = "\n".repeat(count);
+    code.append(tail);
+  }
+  return tail;
 }
 
 // part は器の直下の、クラス name を持つ要素を返す。無ければ null。
