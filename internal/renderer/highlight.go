@@ -1,6 +1,9 @@
 package renderer
 
 import (
+	"bufio"
+	"bytes"
+
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/yuin/goldmark"
@@ -10,6 +13,8 @@ import (
 	gmrenderer "github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+
+	"github.com/kznagamori/go_MarkView/internal/applog"
 )
 
 // attrCodeBlock は、すべてのフェンス付きのコードブロックに置くノードの属性（codeAttrTransformer）。
@@ -72,7 +77,8 @@ func highlightingOptions() []highlighting.Option {
 
 // fencedCodeRenderer はフェンス付きのコードブロックを描画する（IMP-114, IMP-115。4.116.0）。
 //
-// **ハイライトしないブロック（言語指定が無い・chroma の知らない言語・色付けに時間のかかりすぎるもの（slowToHighlight））の各行を、chroma と同じ形で包む**
+// **ハイライトしないブロック（言語指定が無い・chroma の知らない言語・色付けに時間のかかりすぎるもの（slowToHighlight）・
+// 色を付けない言語（uncoloredLexers）・色付けの部品が落ちたもの）の各行を、chroma と同じ形で包む**
 // （`span.line > span.cl`。中身の空行も 1 行。FR-028）——行番号（IMP-267）が各行の位置を要素から読むため。
 // goldmark-highlighting はハイライトしないブロックの行をラッパの 2 回の呼び出しの間にそのまま書き、ラッパからは
 // 包めない。そこで、ハイライトするか（言語名を lexers.Get で引けるか。goldmark-highlighting と同じ判定。
@@ -83,6 +89,7 @@ type fencedCodeRenderer struct {
 }
 
 func newFencedCodeRenderer() fencedCodeRenderer {
+	replaceEndlessLexers()
 	c := &funcCapture{}
 	highlighting.NewHTMLRenderer(highlightingOptions()...).RegisterFuncs(c)
 	return fencedCodeRenderer{highlighted: c.fenced}
@@ -98,14 +105,38 @@ func (r fencedCodeRenderer) render(w util.BufWriter, source []byte, node ast.Nod
 	}
 	n := node.(*ast.FencedCodeBlock)
 	lang := n.Language(source)
-	if lexer := lexers.Get(string(lang)); lang != nil && lexer != nil && r.highlighted != nil && !slowToHighlight(lexer, string(n.Lines().Value(source))) {
-		return r.highlighted(w, source, node, entering)
+	if lang != nil && r.highlighted != nil && r.renderHighlighted(w, source, n) {
+		return ast.WalkContinue, nil
 	}
 	ctx := plainCodeBlock{node: n, language: lang}
 	codeBlockWrapper(w, ctx, true)
 	writeSegmentLines(w, n.Lines(), source)
 	codeBlockWrapper(w, ctx, false)
 	return ast.WalkContinue, nil
+}
+
+// renderHighlighted は、色を付けて書けたか（false なら何も書いていない）を返す。
+//
+// **色付けの部品のパニックは、ここで recover する**（IMP-022。4.258.0。BUG-186）——1 つのブロックのために、文書の全体を
+// 状態画面にしない（FR-111。yang の、注釈の中の `/*` で起きた）。途中まで書いた分が残らないように、別の場所に書いてから写す。
+func (r fencedCodeRenderer) renderHighlighted(w util.BufWriter, source []byte, n *ast.FencedCodeBlock) (ok bool) {
+	defer func() {
+		if v := recover(); v != nil {
+			applog.Recovered("renderer.renderHighlighted", v)
+			ok = false
+		}
+	}()
+	lexer := lexers.Get(string(n.Language(source)))
+	if lexer == nil || uncoloredLexers[lexer.Config().Name] || slowToHighlight(lexer, string(n.Lines().Value(source))) {
+		return false
+	}
+	var b bytes.Buffer
+	bw := bufio.NewWriter(&b)
+	if _, err := r.highlighted(bw, source, n, true); err != nil || bw.Flush() != nil {
+		return false
+	}
+	_, _ = w.Write(b.Bytes())
+	return true
 }
 
 // funcCapture は goldmark-highlighting の描画の関数を受け取る（fencedCodeRenderer）。
