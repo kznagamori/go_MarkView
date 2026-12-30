@@ -179,7 +179,7 @@
 }
 
 /* 見出しの中のコード（と生 HTML の tt）は、見出しの文字サイズに合わせる */
-.markdown-body :is(h1, h2, h3, h4, h5, h6) :is(code, tt:not(:where(.mermaid-rendered tt))) {
+.markdown-body :is(h1, h2, h3, h4, h5, h6) :is(code, tt):not(:where(.mermaid-rendered *)) {
   padding: 0 0.2em;
   font-size: inherit;
 }
@@ -390,9 +390,10 @@
 
    生 HTML の tt も同じ見た目にする（GitHub と同じ。4.279.0。BUG-205）。違うのは 3 つだけで、どれも GitHub の計算後の値のとおり:
    pre の中でも 85 % のまま・タブの幅は決めない・del の中で装飾を引き継がない（下の 3 つの規則に tt を足さない）。
-   **図のラベルの tt には当てない**——ラベルの大きさは、この規則の当たらない所で測る（IMP-231）。詳細度を変えないよう :where で除く */
+   **図のラベルの中には当てない**（code は 4.293.0。BUG-218）——ラベルの大きさは、この規則の当たらない所で測る（IMP-231）。詳細度を
+   変えないよう :where で除く */
 
-.markdown-body :is(code, tt:not(:where(.mermaid-rendered tt))) {
+.markdown-body :is(code, tt):not(:where(.mermaid-rendered *)) {
   padding: 0.2em 0.4em;
   margin: 0;
   font-family: var(--font-mono);
@@ -518,6 +519,13 @@
   background-color: var(--color-canvas-subtle);
   border-radius: 3px;
   box-shadow: 0 0 0 1px var(--border-muted);
+}
+
+/* 図のラベルの中のコードも同じ（4.293.0。BUG-218）。書体と大きさは Mermaid が測ったときのまま（WebView の既定の等幅）にして、
+   場所を取らない地だけを敷く。tt には地を敷かない（BUG-205） */
+.markdown-body .mermaid-rendered code {
+  background-color: var(--neutral-muted);
+  border-radius: 3px;
 }
 
 /* 打ち消し線の中のコードは、コード側の装飾で上書きしない */
