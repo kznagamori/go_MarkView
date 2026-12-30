@@ -5,22 +5,27 @@ import (
 	"testing"
 )
 
-// UT-834: 表示スケールを変えたときの Mermaid のラベルの判定（BR-054, MD-080, UI-012, IMP-231。BUG-083・BUG-082）。
+// UT-834: 表示スケールを変えたときの Mermaid のラベルの判定（BR-054, MD-080, UI-012, IMP-231。BUG-083・BUG-082・BUG-218）。
 // 期待値は人が書いたリテラル（UT-031）。
 func TestCheckScaledLabels(t *testing.T) {
 	wrapped := scaledLabel{Width: 200, Height: 72, Text: 200, TextHeight: 72}
 	short := scaledLabel{Width: 20, Height: 24, Text: 20, TextHeight: 24}
 	word := scaledLabel{Width: 130, Height: 21, Text: 130, TextHeight: 21}
 
-	// 12 の図がすべて正しく描けた結果。ケースごとに作り直す（スライスを共有させない）。
+	keys := scaledLabel{Width: 120, Height: 84, Text: 118, TextHeight: 84}
+	code := scaledLabel{Width: 220, Height: 42, Text: 220, TextHeight: 42, Over: 0.2}
+
+	// 14 の図がすべて正しく描けた結果。ケースごとに作り直す（スライスを共有させない）。
 	ok := func() scaleReport {
-		return scaleReport{DPR: 1.75, Diagrams: []scaledResult{
+		r := scaleReport{DPR: 1.75, Diagrams: []scaledResult{
 			{SVG: 1, Scale: 1, Title: "Titled flowchart", Labels: []scaledLabel{wrapped, wrapped, short}},
 			{SVG: 1, Scale: 1, Title: "Titled states", Labels: []scaledLabel{wrapped, short}},
 			{SVG: 1, Scale: 1, Title: "Titled classes", Labels: []scaledLabel{short, wrapped}},
 			{SVG: 1, Scale: 1, Title: "Titled entities", Labels: []scaledLabel{wrapped}},
 			{SVG: 1, Scale: 1, Labels: []scaledLabel{short, wrapped}},
 			{SVG: 1, Scale: 1, Title: "Titled word", Labels: []scaledLabel{word, short}},
+			{SVG: 1, Scale: 1, Title: "Titled keys", Labels: []scaledLabel{keys, short, keys}, Keys: 8},
+			{SVG: 1, Scale: 1, Title: "Titled code", Labels: []scaledLabel{wrapped, code}, Codes: 7},
 			{SVG: 1, Scale: 0.3, Title: "Titled chain", Labels: []scaledLabel{short}},
 			{SVG: 1, Scale: 0.25, Title: "Titled chain", Labels: []scaledLabel{short}},
 			{SVG: 1, Scale: 0.2, Title: "Titled chain", Labels: []scaledLabel{short}},
@@ -28,6 +33,12 @@ func TestCheckScaledLabels(t *testing.T) {
 			{SVG: 1, Scale: 0.1, Title: "Titled chain", Labels: []scaledLabel{short}},
 			{SVG: 1, Scale: 0.05, Title: "Titled chain", Labels: []scaledLabel{short}},
 		}}
+
+		for i := range r.Diagrams { // 図は倍率に従わないので、200 % でも同じ大きさ
+			r.Diagrams[i].Zoomed = slices.Clone(r.Diagrams[i].Labels)
+		}
+
+		return r
 	}
 
 	cases := []struct {
@@ -43,8 +54,10 @@ func TestCheckScaledLabels(t *testing.T) {
 		}, 2},
 		{"4: 文字の幅が器より 2 px だけ広い（丸めの差）", func(r *scaleReport) { r.Diagrams[0].Labels[0].Text = 202 }, 0},
 		{"5: 文字の幅が器より 2 px を超えて広い", func(r *scaleReport) { r.Diagrams[0].Labels[0].Text = 202.5 }, 1},
-		{"6: 折り返したラベルが無い", func(r *scaleReport) { r.Diagrams[3].Labels = []scaledLabel{short} }, 1},
-		{"7: ラベルが 1 つも無い", func(r *scaleReport) { r.Diagrams[3].Labels = nil }, 1},
+		{"6: 折り返したラベルが無い", func(r *scaleReport) {
+			r.Diagrams[3].Labels, r.Diagrams[3].Zoomed = []scaledLabel{short}, []scaledLabel{short}
+		}, 1},
+		{"7: ラベルが 1 つも無い", func(r *scaleReport) { r.Diagrams[3].Labels, r.Diagrams[3].Zoomed = nil, nil }, 1},
 		{"8: 題のある正常な図が理由の表示に変わった（BUG-082）", func(r *scaleReport) {
 			r.Diagrams[0] = scaledResult{Error: "Parse error"}
 		}, 1},
@@ -53,13 +66,22 @@ func TestCheckScaledLabels(t *testing.T) {
 		{"11: 図の数が足りない", func(r *scaleReport) { r.Diagrams = r.Diagrams[:4] }, 1},
 		{"12: 何も集めていない", func(r *scaleReport) { *r = scaleReport{} }, 1},
 		{"13: 縮めた図が理由の表示に変わった", func(r *scaleReport) {
-			r.Diagrams[8] = scaledResult{Error: "Parse error"}
+			r.Diagrams[10] = scaledResult{Error: "Parse error"}
 		}, 1},
-		{"14: 縮めた図の縮尺がちょうど 0.5", func(r *scaleReport) { r.Diagrams[6].Scale = 0.5 }, 0},
-		{"15: 縮めた図が縮んでいない", func(r *scaleReport) { r.Diagrams[6].Scale = 0.51 }, 1},
+		{"14: 縮めた図の縮尺がちょうど 0.5", func(r *scaleReport) { r.Diagrams[8].Scale = 0.5 }, 0},
+		{"15: 縮めた図が縮んでいない", func(r *scaleReport) { r.Diagrams[8].Scale = 0.51 }, 1},
 		{"16: 切れ目の無い語が 2 行に割れ、下がはみ出した", func(r *scaleReport) { r.Diagrams[5].Labels[0].Text, r.Diagrams[5].Labels[0].TextHeight = 120, 42 }, 1},
 		{"17: 文字の高さが器より 2 px だけ高い（丸めの差）", func(r *scaleReport) { r.Diagrams[5].Labels[0].TextHeight = 23 }, 0},
 		{"18: 1 行の長い語が無い", func(r *scaleReport) { r.Diagrams[5].Labels = []scaledLabel{short, wrapped} }, 1},
+		{"30: 倍率 200 % で、キー表記の行が器より高い（BUG-206）", func(r *scaleReport) {
+			r.Diagrams[6].Zoomed[1] = scaledLabel{Width: 120, Height: 21, Text: 92, TextHeight: 38}
+		}, 1},
+		{"31: 倍率 200 % で測り直していない", func(r *scaleReport) { r.Diagrams[6].Zoomed = nil }, 1},
+		{"32: キー表記が無い", func(r *scaleReport) { r.Diagrams[6].Keys = 0 }, 1},
+		{"33: 器と同じ幅の文字が、右へ 24.5 px ずれて切れた（BUG-218）", func(r *scaleReport) { r.Diagrams[5].Labels[0].Over = 24.5 }, 1},
+		{"34: 横へのはみ出しがちょうど 2 px（丸めの差）", func(r *scaleReport) { r.Diagrams[5].Labels[0].Over = 2 }, 0},
+		{"35: コードの行が増えて、下がはみ出した（BUG-218）", func(r *scaleReport) { r.Diagrams[7].Labels[0].TextHeight = 93 }, 1},
+		{"36: コードが無い", func(r *scaleReport) { r.Diagrams[7].Codes = 0 }, 1},
 	}
 
 	for _, c := range cases {
@@ -91,6 +113,8 @@ func TestCheckScaledRecords(t *testing.T) {
 			{Shown: 2500, Sent: sent(2500)},
 			{Shown: 2600, Sent: sent(2600)},
 			{Shown: 2700, Sent: sent(2700)},
+			{Shown: 2800, Sent: sent(2800)},
+			{Shown: 2900, Sent: sent(2900)},
 		}}
 	}
 
@@ -116,7 +140,7 @@ func TestCheckScaledRecords(t *testing.T) {
 		{"27: Go が断ると、例外を投げる", func(r *scaleReport) { r.Refused = "cannot unmarshal" }, 1},
 		{"28: recordScroll を呼べない", func(r *scaleReport) { *r = scaleReport{RecordError: "navigate.js を読めない"} }, 1},
 		{"28: 記録はそろったが、その後で止まった", func(r *scaleReport) { r.RecordError = "boom" }, 1},
-		{"29: 記録の数が足りない・何も無い", func(r *scaleReport) { r.Records = slices.Clone(r.Records[:11]) }, 1},
+		{"29: 記録の数が足りない・何も無い", func(r *scaleReport) { r.Records = slices.Clone(r.Records[:13]) }, 1},
 	}
 
 	for _, c := range cases {

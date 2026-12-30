@@ -247,7 +247,7 @@ func TestCheckRefMatching(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Cells = r.Cells[:len(r.Cells)-1]
 			},
-			want: []string{"セルが 32 個（一覧は 33 個"},
+			want: []string{"セルが 37 個（一覧は 38 個"},
 		},
 		{
 			name: "9 一覧に 4 種類の由来のどれかが無ければ落ちる",
@@ -343,7 +343,7 @@ func TestCheckRefMatching(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Codes = r.Codes[:len(r.Codes)-1]
 			},
-			want: []string{"コードブロックが 4 個（一覧は 5 個"},
+			want: []string{"コードブロックが 8 個（一覧は 9 個"},
 		},
 		{
 			name: "9 修飾できるブロックの一覧に 4 種類の由来のどれかが無ければ落ちる",

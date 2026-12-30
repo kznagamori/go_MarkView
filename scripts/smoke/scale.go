@@ -47,9 +47,15 @@ type scaleDiagram struct {
 	Source string
 	Shrunk bool // 本文の幅よりずっと広く、縮めて出す図（長いラベルは持たない）
 	Word   bool // 切れ目の無い長い語を持つ図（折り返さずに 1 行で出る）
+	Keys   int  // ラベルに書いた <kbd> の数
+	Codes  int  // ラベルに書いた <code> の数
 }
 
 const scaleLabel = "This label is long enough to wrap onto several lines at the width that Mermaid allows"
+
+const scaleKeys = "Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to save, wait, then press <kbd>Enter</kbd>"
+
+const scaleCodes = "Use <code>GET</code>, <code>PUT</code>, <code>POST</code>, <code>HEAD</code>, <code>PATCH</code>, or <code>DELETE</code> here"
 
 // scaleDiagrams は、折り返しの決め方（上の「ちょうど等しい」）を通る図種別を 1 つずつ置く。
 var scaleDiagrams = []scaleDiagram{
@@ -62,6 +68,14 @@ var scaleDiagrams = []scaleDiagram{
 	// **切れ目の無い長い語は、箱をその幅に広げて 1 行で出る。** 本文の overflow-wrap を図が引き継ぐと、描いた後に 2 行へ
 	// 割れて、下の行が箱からはみ出す（MD-080, IMP-231。4.168.0）。
 	{Name: "切れ目の無い語", Title: "Titled word", Source: "flowchart LR\n  A[openFromLinkAndApplyState] --> B[ok]", Word: true},
+
+	// **ラベルの <kbd> に、余白や別の字の大きさを当てない。** 箱の大きさは、それの当たらない所で測るので、描いた後に広がって
+	// 切れる。倍率を上げると、余白だけがさらに大きくなった（BUG-206。4.281.0）。
+	{Name: "キー表記", Title: "Titled keys", Source: "flowchart LR\n  A[\"" + scaleKeys + "\"] -- \"<kbd>Enter</kbd>\" --> B[\"<kbd>Ctrl</kbd><br><kbd>Shift</kbd><br><kbd>S</kbd>\"]", Keys: 8},
+
+	// **ラベルの <code> にも、余白や別の字の大きさを当てない**（<kbd> と同じ）。短いコードが並ぶと、余白の分だけ行が増える。長い
+	// コードは、箱の折り返しの幅より広い（BUG-218。4.293.0）。
+	{Name: "コード", Title: "Titled code", Source: "flowchart LR\n  A[\"" + scaleCodes + "\"] --> B[\"Web Desktop<br/><code>localhost:8082/desktop/index.html</code>\"]", Codes: 7},
 
 	// 縮めて出す横長の図。4.158.0〜4.167.0 の、枠と中身を比べる確かめが、縮尺によって題のある正常な図を弾いたことが
 	// ある（BUG-082 の 5.3）。丸め方は縮尺で変わるので、縮尺の違う図をいくつか置く。
@@ -135,6 +149,10 @@ type scaledResult struct {
 	Title  string        `json:"title"`  // 図の題の文字
 	Scale  float64       `json:"scale"`  // 縮尺（表示の幅 / 図の枠の幅）
 	Labels []scaledLabel `json:"labels"` // 文字のある HTML のラベル（foreignObject）
+	Keys   int           `json:"keys"`   // ラベルの中の <kbd> の数
+	Codes  int           `json:"codes"`  // ラベルの中の <code> の数
+
+	Zoomed []scaledLabel `json:"zoomed"` // 描き直さずに、本文の倍率を 200 % にして測り直したラベル（BUG-206）
 }
 
 type scaledLabel struct {
@@ -143,6 +161,7 @@ type scaledLabel struct {
 	Text   float64 `json:"text"`   // 中の文字の幅
 
 	TextHeight float64 `json:"textHeight"` // 中の文字の高さ（図の座標）
+	Over       float64 `json:"over"`       // 文字が器の左右の端より外へ出た幅（図の座標。収まっていれば 0 以下）
 }
 
 // checkScale は scale 部の判定。
@@ -241,15 +260,23 @@ func checkScaled(want scaleDiagram, got scaledResult) string {
 		return fmt.Sprintf("題が %q（%q を期待）", got.Title, want.Title)
 	}
 
+	if got.Keys != want.Keys {
+		return fmt.Sprintf("ラベルの <kbd> が %d 個（%d 個を期待）", got.Keys, want.Keys)
+	}
+
+	if got.Codes != want.Codes {
+		return fmt.Sprintf("ラベルの <code> が %d 個（%d 個を期待）", got.Codes, want.Codes)
+	}
+
+	if len(got.Zoomed) != len(got.Labels) {
+		return fmt.Sprintf("倍率 200 %% で測り直したラベルが %d 個（%d 個を期待）", len(got.Zoomed), len(got.Labels))
+	}
+
 	wrapped, words := 0, 0
 
 	for _, label := range got.Labels {
-		if label.Text > label.Width+scaleSlack {
-			return fmt.Sprintf("ラベルの文字が切れている（器 %.0f px に文字 %.0f px。BUG-083）", label.Width, label.Text)
-		}
-
-		if label.TextHeight > label.Height+scaleSlack {
-			return fmt.Sprintf("ラベルの文字が下へはみ出している（器 %.0f px に文字 %.0f px。描いた後に折り返しが増えた。IMP-231）", label.Height, label.TextHeight)
+		if reason := clipped(label); reason != "" {
+			return reason
 		}
 
 		switch {
@@ -257,6 +284,12 @@ func checkScaled(want scaleDiagram, got scaledResult) string {
 			wrapped++
 		case label.Width > scaleNode:
 			words++
+		}
+	}
+
+	for _, label := range got.Zoomed {
+		if reason := clipped(label); reason != "" {
+			return "倍率 200 %: " + reason + "（図は倍率に従わない。BUG-206）"
 		}
 	}
 
@@ -278,6 +311,23 @@ func checkScaled(want scaleDiagram, got scaledResult) string {
 
 	if wrapped == 0 {
 		return "折り返したラベルが無い（折り返しを確かめられていない）"
+	}
+
+	return ""
+}
+
+// clipped は、ラベル 1 つの文字が器に収まらない理由を返す。収まっていれば空。
+func clipped(label scaledLabel) string {
+	if label.Text > label.Width+scaleSlack {
+		return fmt.Sprintf("ラベルの文字が切れている（器 %.0f px に文字 %.0f px。BUG-083）", label.Width, label.Text)
+	}
+
+	if label.Over > scaleSlack {
+		return fmt.Sprintf("ラベルの文字が横へずれて、器から %.0f px はみ出している（器 %.0f px に文字 %.0f px。BUG-218）", label.Over, label.Width, label.Text)
+	}
+
+	if label.TextHeight > label.Height+scaleSlack {
+		return fmt.Sprintf("ラベルの文字が下へはみ出している（器 %.0f px に文字 %.0f px。描いた後に折り返しが増えた。IMP-231）", label.Height, label.TextHeight)
 	}
 
 	return ""

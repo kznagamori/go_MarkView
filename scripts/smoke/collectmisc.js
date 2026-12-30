@@ -92,9 +92,40 @@ export async function collectSpeed(root, headings, report) {
 // TITLE は図の題（title:）の文字の要素（Mermaid 13。4.168.0）。
 const TITLE = ':scope > g[class$="TitleText"]';
 
+// overhang は、ラベル label の文字が、器（foreignObject）の左右の端より外へ出た幅を返す（図の座標。収まっていれば 0 以下）。
+// **大きさだけを比べても、ずれは分からない**——器と同じ幅の文字が右へずれて、終わりが切れていた（BUG-218）。
+function overhang(label) {
+  const box = label.getBoundingClientRect();
+  const scale = box.width / label.width.baseVal.value || 1;
+  const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  let over = -Infinity;
+  while (walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    for (const rect of range.getClientRects()) {
+      if (rect.width > 0) over = Math.max(over, rect.right - box.right, box.left - rect.left);
+    }
+  }
+  return Number.isFinite(over) ? over / scale : 0;
+}
+
+// labelSizes は、図 svg の文字のあるラベルの、器と文字の大きさと、横へのはみ出しを集める。
+function labelSizes(svg) {
+  return [...svg.querySelectorAll("foreignObject")]
+    .filter((label) => label.textContent.trim() !== "")
+    .map((label) => ({
+      width: label.width.baseVal.value,
+      height: label.height.baseVal.value,
+      text: label.firstElementChild ? label.firstElementChild.scrollWidth : 0,
+      textHeight: label.firstElementChild ? label.firstElementChild.offsetHeight : 0,
+      over: overhang(label),
+    }));
+}
+
 // collectScale は表示スケールを変えて描いた Mermaid の図の、題とラベルの事実を集める（UT-834。BUG-083・BUG-082）。
 // **ブラウザを 175 % で起動して呼ぶ**（scale.go）。文字の幅は、器（foreignObject）の中の要素の scrollWidth で測る——
-// 折り返されずに切れた文字も、その幅に含まれる。
+// 折り返されずに切れた文字も、その幅に含まれる。最後に、描き直さずに本文の倍率（--zoom。IMP-242）だけを 200 % にして、
+// ラベルを測り直す（BUG-206。図は倍率に従わない）。
 export async function collectScale(lazy, root, report) {
   await lazy.drawMermaid(root);
 
@@ -105,22 +136,23 @@ export async function collectScale(lazy, root, report) {
     const svgs = block.querySelectorAll(":scope > .mermaid-rendered > svg");
     const line = block.querySelector(":scope > .mermaid-error");
     const title = svgs.length > 0 ? svgs[0].querySelector(TITLE) : null;
-    const labels = svgs.length > 0 ? [...svgs[0].querySelectorAll("foreignObject")] : [];
     out.diagrams.push({
       svg: svgs.length,
       error: line ? line.textContent : "",
       title: title ? title.textContent : "",
       scale: svgs.length > 0 ? svgs[0].getBoundingClientRect().width / (svgs[0].viewBox.baseVal.width || 1) : 0,
-      labels: labels
-        .filter((label) => label.textContent.trim() !== "")
-        .map((label) => ({
-          width: label.width.baseVal.value,
-          height: label.height.baseVal.value,
-          text: label.firstElementChild ? label.firstElementChild.scrollWidth : 0,
-          textHeight: label.firstElementChild ? label.firstElementChild.offsetHeight : 0,
-        })),
+      labels: svgs.length > 0 ? labelSizes(svgs[0]) : [],
+      keys: svgs.length > 0 ? svgs[0].querySelectorAll("foreignObject kbd").length : 0,
+      codes: svgs.length > 0 ? svgs[0].querySelectorAll("foreignObject code").length : 0,
     });
   }
+
+  root.style.setProperty("--zoom", "2");
+  [...root.querySelectorAll(".code-block[data-mermaid]")].forEach((block, i) => {
+    const svg = block.querySelector(":scope > .mermaid-rendered > svg");
+    out.diagrams[i].zoomed = svg ? labelSizes(svg) : [];
+  });
+  root.style.removeProperty("--zoom");
 
   try {
     await collectRecords(root, out);

@@ -47,11 +47,17 @@ type githubStage struct {
 	Math      []mathView     `json:"math"`    // 数式
 	Mermaid   []diagramBlock `json:"mermaid"` // Mermaid の図（UT-816 の判定へ渡す）
 	Resources []string       `json:"resources"`
-	Links     []linkRange    `json:"links"`    // 裸の URL の広い範囲（4.163.0。BUG-093）
-	Texts     []mathText     `json:"texts"`    // GitHub が文字のまま出す数式（4.204.0。BUG-143）
-	OwnLines  []ownLineMath  `json:"ownLines"` // 独立した行に描く数式（4.206.0。BUG-145）
-	TeX       []mathTeX      `json:"tex"`      // GitHub が書いたとおりには渡さない数式（4.213.0。BUG-152）
-	Only      []mathOnly     `json:"only"`     // GitHub view の間だけ数式にする文字（4.219.0。BUG-158）
+	Links     []linkRange    `json:"links"`     // 裸の URL の広い範囲（4.163.0。BUG-093）
+	Texts     []mathText     `json:"texts"`     // GitHub が文字のまま出す数式（4.204.0。BUG-143）
+	OwnLines  []ownLineMath  `json:"ownLines"`  // 独立した行に描く数式（4.206.0。BUG-145）
+	TeX       []mathTeX      `json:"tex"`       // GitHub が書いたとおりには渡さない数式（4.213.0。BUG-152）
+	Only      []mathOnly     `json:"only"`      // GitHub view の間だけ数式にする文字（4.219.0。BUG-158）
+	NoLinks   []noLink       `json:"noLinks"`   // GitHub が文字だけで出すリンク（4.250.0。BUG-178）
+	Markers   []markerLine   `json:"markers"`   // リストの項目の中のコードの、印を置く行（4.264.0。BUG-192）
+	ItemMarks []itemMark     `json:"itemMarks"` // リストの項目の中の、行番号の目印（4.284.0。BUG-209）
+	ItemHeads itemHeads      `json:"itemHeads"` // リストの項目の頭の、印を置く行（4.294.0。BUG-219）
+	Empties   []emptyCode    `json:"empties"`   // 中身が空のコードブロックの高さ（4.265.0。BUG-193）
+	Headings  []headingMath  `json:"headings"`  // 数式のある見出しの高さ（4.266.0。BUG-194）
 
 	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜17。4.160.0。BUG-091）。githubmermaid.go が判定する。
 	Labels []string    `json:"labels"` // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
@@ -270,6 +276,13 @@ func checkGitHubStage(set *failureSet, layout refLayout, stage githubStage) {
 	checkOwnLineMaths(set, stage)
 	checkMathTeX(set, stage)
 	checkMathOnly(set, stage)
+	checkNoLinks(set, stage)
+	checkMarkerLines(set, stage)
+	checkItemMarks(set, stage)
+	checkItemHeads(set, stage)
+	checkItemDrops(set, stage)
+	checkEmptyCodes(set, stage)
+	checkHeadingMaths(set, stage)
 
 	if len(stage.Math) == 0 {
 		set.add("数式が 1 つも無い（何も見ないまま通らない）", 0)

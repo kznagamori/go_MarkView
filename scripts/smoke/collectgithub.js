@@ -20,10 +20,14 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
   let view = null;
   let links = null;
   let math = null;
+  let copy = null;
+  let decorate = null;
   try {
     view = await import("./js/githubview.js");
     links = await import("./js/githublinks.js");
     math = await import("./js/githubmath.js");
+    copy = await import("./js/copy.js");
+    decorate = await import("./js/decorate.js");
   } catch (error) {
     report.github.error = message(error);
     return;
@@ -55,6 +59,11 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
   // 裸の URL のリンクの範囲と、文字のまま出す数式（renderDocument の手順 1c。4.163.0・4.204.0。BUG-093, BUG-143）
   links.applyGitHubLinks(root);
   math.applyGitHubMath(root);
+  // コードの器（renderDocument の手順 3・5。生の pre を包むのは画面の側。4.264.0。BUG-192）
+  copy.attachCopyButtons(root);
+  decorate.wrapListPre(root);
+  decorate.markItemHeads(root); // 項目の頭の印（同じ手順 5。4.284.0・4.294.0。BUG-209, BUG-219）
+  decorate.initItemMarker(); // 印の行を足すかの測定（initViewer が起動時に呼ぶ）
 
   // 文書の描画と同じ順で起動する（IMP-220 の手順 8）。
   await Promise.all([lazy.drawDiagrams(root, true), lazy.drawMath(root)]);
@@ -102,6 +111,12 @@ async function collectStage(refs, state, root, blocks) {
     ownLines: collectOwnLineMaths(root),
     tex: collectMathTeX(refs, root),
     only: collectMathOnly(refs, root),
+    noLinks: collectNoLinks(refs, root),
+    markers: collectMarkerLines(root),
+    itemMarks: collectItemMarks(root),
+    itemHeads: { ...collectItemHeads(root), drops: await collectItemDrops(root) },
+    empties: collectEmptyCodes(root),
+    headings: collectHeadingMaths(root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
     links: collectLinkRanges(refs, root),
@@ -153,6 +168,111 @@ function collectMathOnly(refs, root) {
     const tex = element.querySelector(".katex annotation")?.textContent ?? "";
     return { own: refs.ownGitHubOnlyMath(element) !== null, tex, text: tex ? "" : element.textContent };
   });
+}
+
+// collectNoLinks は、GitHub が文字だけで出すリンクごとに、鍵が合うかと、いまの行き先と属性の順を返す（UT-826 のケース 45〜48。4.250.0。
+// BUG-178）。
+function collectNoLinks(refs, root) {
+  return [...root.querySelectorAll("a[data-no-link-github]")].map((a) => ({
+    own: refs.isOwnNoLink(a),
+    text: a.textContent,
+    href: a.getAttribute("href") ?? "",
+    target: refs.ownLinkTarget(a) ?? "",
+    attrs: a.getAttributeNames().join(" "),
+  }));
+}
+
+// collectMarkerLines は、リストの項目の中のコードごとに、項目の印を置く行（器の ::before）の計算後の値を返す（UT-826 のケース 49〜53。4.264.0。
+// BUG-192）。擬似要素の位置は測れないので、行の高さの半分（高さ 0 の器の頭から始まる行の真ん中）を、1 行目の文字の真ん中と比べる。
+function collectMarkerLines(root) {
+  return [...root.querySelectorAll("li pre")].map((pre) => {
+    const box = pre.parentElement;
+    const before = getComputedStyle(box, "::before");
+    const range = document.createRange();
+    range.selectNodeContents(document.createTreeWalker(pre, NodeFilter.SHOW_TEXT).nextNode());
+    const first = range.getBoundingClientRect();
+    return {
+      text: pre.textContent.trim(),
+      line: before.content === '"\u200b"' && before.display === "block" && before.height === "0px",
+      clips: getComputedStyle(box).overflowX !== "visible",
+      offset: (parseFloat(before.lineHeight) || 0) / 2 - (first.top + first.height / 2 - box.getBoundingClientRect().top),
+      indent: pre.getBoundingClientRect().left - box.getBoundingClientRect().left,
+    };
+  });
+}
+
+// collectItemMarks は、リストの項目の中の行番号の目印ごとに、項目の文字と、場所を取るかを返す（UT-826 のケース 63〜66。4.284.0。BUG-209）
+function collectItemMarks(root) {
+  return [...root.querySelectorAll("li .line-mark")].map((mark) => ({
+    text: mark.closest("li").textContent.trim().replace(/\s+/g, " "),
+    out: getComputedStyle(mark).position === "absolute",
+  }));
+}
+
+// collectItemHeads は、項目の頭の印（data-item-head）ごとに、項目の文字と、印を置く行が出るかを返す（UT-826 のケース 67〜72。4.294.0。BUG-219）。
+// 描画スモークのブラウザでは行を足さないのが正しいので、そのまま（idle）と、要るエンジンのつもりで #app に印を付けたとき（made）の両方を見る。
+function collectItemHeads(root) {
+  const app = document.getElementById("app");
+  const measured = app.dataset.itemMarker ?? "";
+  const line = (element) => {
+    const style = getComputedStyle(element.dataset.itemHead === "rule" ? element.querySelector("hr") : element, "::before");
+    return style.content !== "none" && style.display === "block" && style.height === "0px";
+  };
+  const heads = [...root.querySelectorAll("[data-item-head]")].map((element) => ({
+    text: element.closest("li").textContent.trim().replace(/\s+/g, " "),
+    kind: element.dataset.itemHead,
+    idle: line(element),
+  }));
+  app.dataset.itemMarker = "table text rule";
+  [...root.querySelectorAll("[data-item-head]")].forEach((element, i) => {
+    heads[i].made = line(element);
+  });
+  if (measured) app.dataset.itemMarker = measured;
+  else delete app.dataset.itemMarker;
+  return { measured, heads };
+}
+
+// collectItemDrops は、要るエンジンのつもりで表から始まる項目を描き、印の行を表の 1 行目に合わせて下げた長さ（px）を返す（UT-826 の
+// ケース 73〜75。4.300.0。BUG-223）。順に、1 行目が文字 1 行の表・2 行の表・水平線の後ろの、文字 1 行の表。見本は、その場で足して取り除く。
+async function collectItemDrops(root) {
+  const { markItemHeads } = await import("./js/decorate.js");
+  const app = document.getElementById("app");
+  const measured = app.dataset.itemMarker;
+  const box = document.createElement("div");
+  box.innerHTML = ["", "<br>b", "<hr>"].map((part) => `<ul><li>${part === "<hr>" ? part : ""}<table><tbody><tr><td>a${part === "<hr>" ? "" : part}</td></tr></tbody></table></li></ul>`).join("");
+  root.append(box);
+  app.dataset.itemMarker = "table text rule";
+  try {
+    markItemHeads(box);
+    for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve)); // ResizeObserver の知らせ
+    return [...box.querySelectorAll('[data-item-head="table"]')].map((head) => parseFloat(getComputedStyle(head, "::before").top) || 0);
+  } finally {
+    box.remove();
+    if (measured === undefined) delete app.dataset.itemMarker;
+    else app.dataset.itemMarker = measured;
+  }
+}
+
+// collectEmptyCodes は、中身が空のコードブロックごとに、高さと、コピーボタンの下の余りを返す（UT-826 のケース 54〜58。4.265.0。BUG-193）。
+// 図の原文と、リストの項目の中のものは数えない（見本に無い）。
+function collectEmptyCodes(root) {
+  return [...root.querySelectorAll(".code-block")].filter((box) => box.querySelector(":scope > pre > code:empty")).map((box) => {
+    const rect = box.getBoundingClientRect();
+    const button = box.querySelector(":scope > .copy-btn")?.getBoundingClientRect();
+    return {
+      name: box.classList.contains("raw-code") ? "raw" : box.dataset.lang ?? "",
+      height: rect.height,
+      below: button && button.height > 0 ? rect.bottom - button.bottom : null,
+    };
+  });
+}
+
+// collectHeadingMaths は、数式のある見出しごとに、高さを返す（UT-826 のケース 59〜62。4.266.0。BUG-194）
+function collectHeadingMaths(root) {
+  return [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((heading) => heading.querySelector(".math-inline .katex")).map((heading) => ({
+    level: Number(heading.tagName[1]),
+    height: heading.getBoundingClientRect().height,
+  }));
 }
 
 // collectOwnLineMaths は、独立した行に描く印（data-display）の付いた数式ごとに、描き方を返す（UT-826 のケース 27〜30。4.206.0。BUG-145）。

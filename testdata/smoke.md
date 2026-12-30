@@ -380,7 +380,7 @@ fmt.Println("smoke")
 
 インラインコード `a\*b&amp;c` と数式 $a+b$ を含む段落。
 
-脚注の参照[^v]と絵文字 :sparkles: と裸の www.example.com/q を含む段落。
+脚注の参照[^v]と、書き手が脚注と同じ `class` を書いた参照 <sup><a href="#fn9" class="footnote-ref">9</a></sup> と絵文字 :sparkles: と裸の www.example.com/q を含む段落。
 
 大きく出す絵文字 :warning: と ⚠️ と、そのままの大きさの ⚠ を含む段落（包みがあっても、見える文字の数え方は変わらない。MD-051）。
 
@@ -394,7 +394,7 @@ fmt.Println("smoke")
 - 生 HTML の前の項目の文字
   <div>項目の中の生 HTML</div>
 - *強調* を含む項目の文字
-  <div>もう 1 つの生 HTML</div>
+  <section>もう 1 つの生 HTML</section>
 
 ## WaveDrom（BR-054, UT-815, UT-825, UT-826）
 
@@ -512,3 +512,50 @@ Front Matter の値の数式（`math` の値。`GitHub view` でだけ数式で�
 $$k$$
 
 </details>
+
+GitHub が文字だけで出すリンク（行き先の最初の `/` より前に `:` がある。`GitHub view` でだけ文字にする。[BUG-178](../docs/bugs/2026-12-29-bug-178-colon-in-link-target.md)）: [図](#fig:a "題") と [式](dtw.html#eq:b) と <a id="smoke-no-link" href="#fig:c">生</a>。装ったもの（別の鍵。**どちらの表示でもリンクのまま**）: <a href="#fake" data-no-link-github="0123456789abcdef:1">偽</a>
+
+コードブロックから始まる項目（項目の印を、横に動く `pre` の外に置く。[BUG-192](../docs/bugs/2026-12-29-bug-192-list-marker-before-code-block.md)）:
+
+- ```
+  fenced
+  ```
+- 1. ```
+     nested
+     ```
+- <pre><code>raw code</code></pre>
+- <pre>raw text</pre>
+
+中身が空のコードブロック（高さは、コピーボタンの収まる 44px。`GitHub view` では、色の付く言語だけ 52px。[BUG-193](../docs/bugs/2026-12-29-bug-193-empty-code-block-height.md)）:
+
+```
+```
+
+```sh
+```
+
+<pre><code></code></pre>
+
+数式のある見出し（`GitHub view` では、数式の無い見出しと同じ高さにする。[BUG-194](../docs/bugs/2026-12-29-bug-194-github-view-heading-math-height.md)）:
+
+### 式 $x$ のある見出し
+
+##### 式 $n$ のある見出し
+
+題の無い折りたたみ（変換器が題を足す。見える文字には数えない。[BUG-200](../docs/bugs/2026-12-30-bug-200-details-without-summary.md)）:
+
+| 折りたたみのあるセル |
+| --- |
+| 前 <details>中</details> 後 |
+
+HTML の表から始まる項目（表の前の行番号の目印に、場所を取らせない。[BUG-209](../docs/bugs/2026-12-30-bug-209-list-item-html-table-gap.md)）:
+
+- <table><tr><td>table</td></tr></table>
+- - <div><table><tr><td>wrapped</td></tr></table></div>
+- <div>no table</div>
+- <table><caption>caption</caption><tr><td>text first</td></tr></table>
+
+中身の無い要素の後ろの文字と、水平線から始まる項目（表から始まる項目と一緒に、項目の印の行を足すかを見る。[BUG-219](../docs/bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md)）:
+
+- <a name="item-head"></a>after empty
+- ***

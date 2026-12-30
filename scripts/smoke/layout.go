@@ -21,6 +21,9 @@ var smokeRefLayout = refLayout{
 		originGFM, // 本体 2 行（ボタンが付く）
 		originGFM, // 本体 1 行（ボタンが付かない）
 		originWrongKey, originNoKey, originBadShape,
+		originGFM, // 題の無い折りたたみのあるセルの表（1 列。本体 1 行。4.274.0）
+		// リストの項目の中の生 HTML の表 3 つ（4.284.0。BUG-209）
+		originNoKey, originNoKey, originNoKey,
 	},
 	Cells: []string{
 		// 先頭の Front Matter の器の中のセル（4.118.0。文書の順）: title の th・td、tags の th・td と中の 1 行の表の
@@ -38,6 +41,10 @@ var smokeRefLayout = refLayout{
 		originWrongKey, originWrongKey, originWrongKey,
 		originNoKey, originNoKey, originNoKey,
 		originBadShape, originBadShape, originBadShape,
+		// 題の無い折りたたみのあるセルの表: 見出し 1 + 本体 1 行（4.274.0）
+		originGFM, originGFM,
+		// リストの項目の中の生 HTML の表 3 つ（1 セルずつ。4.284.0）
+		originNoKey, originNoKey, originNoKey,
 	},
 	Links: []linkSpec{
 		{originGFM, "../docs/bugs/2026-09-06-bug-008-broken-image-alt-webkitgtk.md"},
@@ -49,8 +56,9 @@ var smokeRefLayout = refLayout{
 		{Origin: originNoKey},
 		{Origin: originBadShape},
 		{originGFM, "../docs/bugs/2026-09-14-bug-014-diagram-marker-spoofing.md"},
-		// v1.2.0 の見える文字の照合の節（脚注の参照・裸の www・脚注の戻りリンク）
+		// v1.2.0 の見える文字の照合の節（脚注の参照・書き手が脚注のクラスを書いた参照（BUG-179）・裸の www・脚注の戻りリンク）
 		{Origin: originGFMNone},
+		{Origin: originNoKey},
 		{originGFM, "www.example.com/q"},
 		// 裸の URL の段落と、生 HTML で偽装した範囲（4.163.0。BUG-093）
 		{originGFM, "../docs/bugs/2026-12-19-bug-093-bare-url-autolink.md"},
@@ -68,6 +76,25 @@ var smokeRefLayout = refLayout{
 		{originGFM, "../docs/bugs/2026-12-27-bug-158-front-matter-math.md"},
 		// リストや折りたたみの中の $$…$$ の説明の段落（4.220.0。BUG-159）
 		{originGFM, "../docs/bugs/2026-12-27-bug-159-github-view-nested-display-math.md"},
+		// GitHub が文字だけで出すリンクの段落（4.250.0。BUG-178）。Markdown の 2 つと、生 HTML の 2 つ（後ろは印を装ったもの）
+		{originGFM, "../docs/bugs/2026-12-29-bug-178-colon-in-link-target.md"},
+		{originGFM, "#fig:a"},
+		{originGFM, "dtw.html#eq:b"},
+		{Origin: originNoKey},
+		{Origin: originNoKey},
+		// コードブロックから始まる項目の段落（4.264.0。BUG-192）
+		{originGFM, "../docs/bugs/2026-12-29-bug-192-list-marker-before-code-block.md"},
+		// 空のコードブロックの段落（4.265.0。BUG-193）
+		{originGFM, "../docs/bugs/2026-12-29-bug-193-empty-code-block-height.md"},
+		// 数式のある見出しの段落（4.266.0。BUG-194）
+		{originGFM, "../docs/bugs/2026-12-29-bug-194-github-view-heading-math-height.md"},
+		// 題の無い折りたたみの段落（4.274.0。BUG-200）
+		{originGFM, "../docs/bugs/2026-12-30-bug-200-details-without-summary.md"},
+		// HTML の表から始まる項目の段落（4.284.0。BUG-209）
+		{originGFM, "../docs/bugs/2026-12-30-bug-209-list-item-html-table-gap.md"},
+		// 中身の無い要素の後ろの文字と、水平線から始まる項目の段落（4.294.0。BUG-219）
+		{originGFM, "../docs/bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md"},
+		{Origin: originNoKey}, // 中身の無い <a name>
 		{Origin: originGFMNone},
 	},
 	Blocks: []blockSpec{
@@ -99,6 +126,8 @@ var smokeRefLayout = refLayout{
 		originGFM,     // ```go
 		originGFMNone, // 字下げ形式のコードブロック（目印を持たない）
 		originWrongKey, originNoKey, originBadShape,
+		originGFM, originGFM, // リストの項目の先頭の囲み 2 つ（4.264.0。生 HTML の <pre> は目印を持たず、数えない）
+		originGFM, originGFM, // 中身が空の囲み 2 つ（4.265.0。同じ）
 	},
 	Texts:        smokeTextLayout,
 	Lines:        smokeLineLayout,
@@ -111,7 +140,7 @@ var smokeRefLayout = refLayout{
 // UT-209 のケース 44）。
 var smokeFrontMatterLayout = []string{originGFM, originWrongKey, originNoKey, originBadShape}
 
-// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（123 個）。**testdata/smoke.md と一致させる。**
+// smokeTextLayout は testdata/smoke.md の p / h1〜h6 / li の並び（144 個）。**testdata/smoke.md と一致させる。**
 //
 // 見出しと Markdown の段落・詰まったリストの項目は gfm。Alerts の見出しの p と、広いリストと脚注の li は
 // gfm-none（目印は中の p に付く）。生 HTML のブロックの p（偽の目印の節）は目印を持たないので raw-no-key。
@@ -169,14 +198,29 @@ var smokeTextLayout = []string{
 	originGFM, originNoKey,
 	// 118〜120: リストや折りたたみの中の $$…$$ の節（段落と、広いリストの li と中の p。4.220.0）
 	originGFM, originGFMNone, originGFM,
-	// 121・122: 脚注（li は gfm-none、中の p は gfm）
+	// 121: GitHub が文字だけで出すリンクの段落（4.250.0）
+	originGFM,
+	// 122〜127: コードブロックから始まる項目の節（段落と、文字のブロックを持たない li 5 つ。li は修飾の目印を持たない。4.264.0）
+	originGFM, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
+	// 128: 空のコードブロックの段落（4.265.0）
+	originGFM,
+	// 129〜131: 数式のある見出しの節（段落と見出し 2 つ。4.266.0）
+	originGFM, originGFM, originGFM,
+	// 132: 題の無い折りたたみの段落（4.274.0）
+	originGFM,
+	// 133〜138: HTML の表から始まる項目の節（段落と、文字のブロックを持たない li 5 つ。4.284.0）
+	originGFM, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
+	// 139〜141: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・文字のブロックを持たない li。4.294.0）
+	originGFM, originGFM, originGFMNone,
+	// 142・143: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（179 個。4.118.0。WaveDrom の節の
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（212 個。4.118.0。WaveDrom の節の
 // 20 個は 4.133.0、裸の URL の 3 個は 4.163.0、大きく出す絵文字の 1 個は 4.187.0、文字のまま出す数式の 3 個は 4.204.0、
 // 段落の途中の $$…$$ の 2 個は 4.206.0、書いたとおりには渡さない数式の 3 個は 4.213.0、Front Matter の値の数式の 3 個（表の行 1 つと、
-// 装ったものの 2 個。**ここから後ろのコメントの番号は、1 つずつ小さい**）は 4.219.0、リストや折りたたみの中の $$…$$ の 8 個は 4.220.0。UT-815 の
+// 装ったものの 2 個。**ここから後ろのコメントの番号は、1 つずつ小さい**）は 4.219.0、リストや折りたたみの中の $$…$$ の 8 個は 4.220.0、文字だけで出すリンクの 1 個は 4.250.0、
+// コードブロックから始まる項目の 10 個は 4.264.0、空のコードブロックの節の 2 個は 4.265.0、数式のある見出しの節の 3 個は 4.266.0、題の無い折りたたみの節の 3 個は 4.274.0、HTML の表から始まる項目の節の 10 個は 4.284.0、水平線から始まる項目の節の 4 個は 4.294.0。UT-815 の
 // ケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
@@ -257,6 +301,25 @@ var smokeLineLayout = []string{
 	// 168〜175: リストや折りたたみの中の $$…$$ の節（段落・広いリストの li と中の p・数式のブロック 2 つ・折りたたみの開きの前の
 	// span.line-mark・数式のブロック・閉じの前の span.line-mark。4.220.0）
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 176: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 176: GitHub が文字だけで出すリンクの段落（4.250.0）
+	originGFM,
+	// 177〜186: コードブロックから始まる項目の節（段落・囲みの項目の li と器・入れ子の外の li と中の li と器・生 HTML の <pre> の
+	// 項目の li とその前の span.line-mark を 2 組。4.264.0）
+	originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM,
+	originGFM, originGFM, originGFM, originGFM,
+	// 187・188: 空のコードブロックの節（段落と、生 HTML の <pre> の前の span.line-mark。**囲みの器は、中身の行が無いので付かない**。
+	// IMP-129。4.265.0）
+	originGFM, originGFM,
+	// 189〜191: 数式のある見出しの節（段落と見出し 2 つ。4.266.0）
+	originGFM, originGFM, originGFM,
+	// 192〜194: 題の無い折りたたみの節（段落と、表の見出しの行・本文の行。4.274.0）
+	originGFM, originGFM, originGFM,
+	// 195〜204: HTML の表から始まる項目の節（段落と、li とその中の span.line-mark。2 つ目は入れ子で、li が 2 つ。4.284.0）
+	originGFM,
+	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 205〜208: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・水平線の li と hr。4.294.0）
+	originGFM, originGFM, originGFM, originGFM,
+	// 209: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }
