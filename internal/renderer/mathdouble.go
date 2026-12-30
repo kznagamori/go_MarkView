@@ -96,19 +96,10 @@ func readMathDouble(parent ast.Node, block text.Reader, pc parser.Context) *math
 	}
 }
 
-// unclosedTag は、閉じの無い注釈などの始まり（open は `<!-` など）があった段落。同じ段落の後ろのものも閉じないので、終わりまで探し
-// 直さない（探すたびに段落の終わりまで読む。NFR-010）。
-type unclosedTag struct {
-	paragraph ast.Node
-	open      string
-}
-
-var unclosedTagKey = parser.NewContextKey()
-
 // tailWithoutTags は、block の位置から行の終わりまでの文字を、生 HTML のタグと注釈を除いて返す（両端の空白も除く。4.244.0。BUG-173）。
 // 読む位置は動かさない。
 //
-// 何をタグと読むかは、goldmark の生 HTML の解析器に任せる（行をまたぐものは、終わった行の残りを見る）。tagfilter に当たるもの
+// 何をタグと読むかは、goldmark の生 HTML の解析器（rawHTMLParser）に任せる（行をまたぐものは、終わった行の残りを見る）。tagfilter に当たるもの
 // （`<script>` など）は文字になるので、除かない。
 func tailWithoutTags(parent ast.Node, block text.Reader, pc parser.Context) []byte {
 	at, pos := block.Position()
@@ -123,14 +114,7 @@ func tailWithoutTags(parent ast.Node, block text.Reader, pc parser.Context) []by
 		}
 		tail = append(tail, line[:i]...)
 		block.Advance(i)
-		head := unclosedTag{parent, string(line[i:min(i+3, len(line))])}
-		if isFilteredTag(line, i) || pc.Get(unclosedTagKey) == head {
-			return append(tail, line[i:]...)
-		}
-		if parser.NewRawHTMLParser().Parse(parent, block, pc) == nil {
-			if len(line) > i+1 && (line[i+1] == '!' || line[i+1] == '?') {
-				pc.Set(unclosedTagKey, head)
-			}
+		if isFilteredTag(line, i) || rawHTMLParser.Parse(parent, block, pc) == nil {
 			return append(tail, line[i:]...)
 		}
 	}
