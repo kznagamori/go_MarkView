@@ -18,6 +18,9 @@ package renderer
 //
 // 名前のすぐ後ろを `/>` で終えた `<pre/>`・`<script/>`・`<style/>`・`<textarea/>` を、goldmark は 1 つ目の形に数え、閉じのタグまで続ける。
 // 決まりの文でも cmark-gfm でも、1 つ目の形は名前の後ろが空白・`>`・行の終わりのときだけで、これは 7 つ目の形か、段落の中のタグになる。
+//
+// `</br/>` と `</ br>` は、どちらの決まりでもタグではない（閉じのタグは `</`・名前・空白・`>`）。goldmark はブロックの始まりを見るときだけ
+// タグに数え、次の空行までを生 HTML にする（段落の中では、goldmark も文字にする）。ここでは始めさせない（4.290.0。BUG-215）。
 
 import (
 	"regexp"
@@ -29,7 +32,7 @@ import (
 
 // lazyTagParser は、標準の HTML のブロックの構文解析器を包む。判断は標準のものに任せ、開いたままの段落が、この行の届いた入れ物 parent の
 // 直の子でないときと、表になるときだけ、段落が無いものとして読ませる。段落の外で標準のものが断った行は、rawTagLine の形なら始める。
-// rawSlashTag の行は、標準のものに渡さない。
+// rawSlashTag と spacedCloseTag の行は標準のものに渡さず、slashedCloseTag の行は、段落の途中にあるものとして読ませる。
 type lazyTagParser struct {
 	parser.BlockParser
 }
@@ -42,7 +45,10 @@ func (p lazyTagParser) Open(parent ast.Node, reader text.Reader, pc parser.Conte
 		inParagraph, pc = false, noOpenedBlock{Context: pc}
 	}
 	line, segment := reader.PeekLine()
-	if !rawSlashTag.Match(line) {
+	if slashedCloseTag.Match(line) {
+		pc = openedParagraph{Context: pc}
+	}
+	if !rawSlashTag.Match(line) && !spacedCloseTag.Match(line) {
 		if node, state := p.BlockParser.Open(parent, reader, pc); node != nil {
 			return node, state
 		}
@@ -64,6 +70,22 @@ var rawTagLine = regexp.MustCompile(`(?i)^ {0,3}<(?:/(?:script|style|pre)\s*|(?:
 // rawSlashTag は、goldmark が 1 つ目の形に数え、cmark-gfm が数えない行（html_block.go の htmlBlockType1OpenRegexp の `/>.*`。
 // goldmark v1.8.5）。
 var rawSlashTag = regexp.MustCompile(`(?i)^ {0,3}<(?:script|pre|style|textarea)/>`)
+
+// spacedCloseTag は、斜線の後ろに空白のある閉じのタグで始まる行。goldmark は 6 つ目と 7 つ目の形に数える（htmlBlockType6Regexp と
+// htmlBlockType7Regexp の `/[ ]*`。goldmark v1.8.5）。
+var spacedCloseTag = regexp.MustCompile(`^ {0,3}</ +[a-zA-Z]`)
+
+// slashedCloseTag は、`/>` で終えた閉じのタグだけの行。`div` などの決まった名前なら 6 つ目の形として始まるので、段落を切れない 7 つ目の形
+// だけを断らせる（openedParagraph）。
+var slashedCloseTag = regexp.MustCompile(`^ {0,3}</[a-zA-Z][a-zA-Z0-9-]* */>\s*$`)
+
+// openedParagraph は、段落が開いていると答える文脈。noOpenedBlock と逆に使う。
+type openedParagraph struct {
+	parser.Context
+}
+
+// LastOpenedBlock は、開いている段落を返す。
+func (openedParagraph) LastOpenedBlock() parser.Block { return parser.Block{Node: ast.NewParagraph()} }
 
 // noOpenedBlock は、開いているブロックが無いと答える文脈。標準の Open が LastOpenedBlock を使うのは、段落の続きかを見るためだけである
 // （goldmark v1.8.5 の html_block.go）。
