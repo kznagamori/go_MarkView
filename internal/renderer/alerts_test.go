@@ -283,14 +283,15 @@ func TestRender_AlertMarkerLine(t *testing.T) {
 		{"18 <br> が 2 つ", "> [!NOTE]<br><br>body", head + "<p><br>body</p>\n</div>\n"},
 		{"18 \\ の次の行の <br>", "> [!NOTE]\\\n> <br>body", head + "<p><br>body</p>\n</div>\n"},
 		{"18 <br> の後ろの \\", "> [!NOTE]<br>\\\n> body", head + "<p><br>\nbody</p>\n</div>\n"},
-		// 段落を終わらせるタグ
-		{"19 <hr>", "> [!NOTE]<hr>body", head + "<p><hr>body</p>\n</div>\n"},
-		{"19 <h4>", "> [!NOTE]<h4>body</h4>", head + "<p><h4 id=\"user-content-body\">body</h4></p>\n</div>\n"},
-		{"19 <div>", "> [!NOTE]<div align=\"center\">body</div>", head + "<p><div align=\"center\">body</div></p>\n</div>\n"},
+		// 段落を終わらせるタグ。前の <p> は書かない（空の段落になる。BUG-226）。後ろの </p> は残す——ブラウザが空の段落を補い、GitHub の
+		// 木と同じになる
+		{"19 <hr>", "> [!NOTE]<hr>body", head + "<hr>body</p>\n</div>\n"},
+		{"19 <h4>", "> [!NOTE]<h4>body</h4>", head + "<h4 id=\"user-content-body\">body</h4></p>\n</div>\n"},
+		{"19 <div>", "> [!NOTE]<div align=\"center\">body</div>", head + "<div align=\"center\">body</div></p>\n</div>\n"},
 		// サニタイズで消えるタグでも、段落は終わる（<article>。GitHub と同じ）。<section> は 4.270.0 で残すようにした（BUG-197。
 		// 公開ファイルの Alert でも GitHub に残る）
-		{"19 <article>", "> [!NOTE]<article>body</article>", body},
-		{"19 <section> と <h4>", "> [!NOTE]<section><h4>body</h4></section>", head + "<p><section><h4 id=\"user-content-body\">body</h4></section></p>\n</div>\n"},
+		{"19 <article>", "> [!NOTE]<article>body</article>", head + "body</p>\n</div>\n"},
+		{"19 <section> と <h4>", "> [!NOTE]<section><h4>body</h4></section>", head + "<section><h4 id=\"user-content-body\">body</h4></section></p>\n</div>\n"},
 		// 本文がほかのブロック（空の段落を残さない）
 		{"20 <br> の次がリスト", "> [!NOTE]<br>\n> - body", head + "<ul>\n<li>body</li>\n</ul>\n</div>\n"},
 		{"20 注釈の次がリスト", "> [!NOTE]<!-- x -->\n> - body", head + "<ul>\n<li>body</li>\n</ul>\n</div>\n"},

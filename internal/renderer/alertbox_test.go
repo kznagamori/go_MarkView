@@ -21,7 +21,7 @@ func TestRender_AlertBox(t *testing.T) {
 		// ケース 46: 閉じ忘れた div は、箱の終わりで閉じる
 		{"46 閉じ忘れた div（公開）", "> [!TIP]\n> <div align=\"justify\">\n>\n> a\n\n## b\n\nc",
 			"Tip{div{p{a}}} h2{b} p{c}"},
-		{"46 種別と同じ行（公開）", "> [!NOTE]<div>\n\n## b", "Note{p{} div{p{}}} h2{b}"},
+		{"46 種別と同じ行（公開）", "> [!NOTE]<div>\n\n## b", "Note{div{p{}}} h2{b}"},
 		{"46 2 つ重ねて閉じ忘れる", "> [!NOTE]\n> <div><div>\n>\n> a\n\nb", "Note{div{div{p{a}}}} p{b}"},
 		{"46 2 つの Alert で閉じ忘れる", "> [!NOTE]\n> <div>\n>\n> a\n\nb\n\n> [!TIP]\n> <div>\n>\n> c\n\nd",
 			"Note{div{p{a}}} p{b} Tip{div{p{c}}} p{d}"},
