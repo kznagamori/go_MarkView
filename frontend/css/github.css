@@ -125,6 +125,12 @@
   vertical-align: bottom;
 }
 
+/* 箱の行の高さは、周りの文字のもの（GitHub は、箱のすぐ中に math を置く）。包み（.katex）を normal のままにすると、字の大きい見出しでは
+   normal のほうが見出しの行の高さより大きく、数式のある見出しだけが 1〜3px 高くなる（BUG-194） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline > .katex {
+  line-height: inherit;
+}
+
 /* 独立した行に描くものは上下の余白を取らない。GitHub が文字のまま出すものは、周りの文字と同じに折り返す */
 #app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] {
   display: block;
