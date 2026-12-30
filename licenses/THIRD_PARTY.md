@@ -48,7 +48,7 @@ the bundled assets are the JavaScript, CSS, font and icon files shipped inside t
 | venn.js | bundled in Mermaid | MIT |
 | fmin | bundled in Mermaid | BSD-3-Clause |
 | ZenUML Core | bundled in Mermaid | MIT |
-| KaTeX | 0.19.1 | MIT |
+| KaTeX | 0.19.5 | MIT |
 | PlantUML | 1.2026.10 | MIT |
 | Viz.js | 3.24.0 | MIT |
 | Graphviz | bundled in PlantUML | EPL-2.0 |
@@ -1704,7 +1704,7 @@ The copyright notice and the full license text are included under "@braintree/sa
 
 The copyright notice and the full license text are included under "@braintree/sanitize-url, bundled in Mermaid" above.
 
-### KaTeX 0.19.1 (MIT)
+### KaTeX 0.19.5 (MIT)
 
 The MIT License (MIT)
 
