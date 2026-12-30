@@ -87,3 +87,23 @@ flowchart LR
   A["注文を受け付けて、在庫の台帳と突き合わせてから、倉庫へ出荷を指示する"] -- "在庫が足りないときは、入荷の予定日を調べてから、お客様へ知らせる" --> B["Check the stock of every item and reserve it before the order is accepted"]
   B --> C[("在庫の台帳")]
 ```
+
+## 7. キー表記のあるラベル
+
+ラベルに書いた `<kbd>` です。**倍率を上げても、文字が切れません**。2 つ目の箱は「…`Enter` を押す」まで、3 つ目の箱は 3 行とも読めます。
+
+```mermaid
+flowchart TD
+  A["押す <kbd>F5</kbd> キー"] -- "<kbd>Enter</kbd>" --> B["保存は <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> を押してから、しばらく待って <kbd>Enter</kbd> を押す"]
+  B --> C["<kbd>Ctrl</kbd><br><kbd>Shift</kbd><br><kbd>S</kbd>"]
+```
+
+## 8. 長い語とコードのあるラベル
+
+折り返せない長い語と、ラベルに書いた `<code>` です。**どの箱の文字も最後まで読めます**。1 つ目の箱は `…index.html` まで、2 つ目の箱は `…/desktop` まで、3 つ目の箱は `DELETE` の後ろの `here` まで出ます。
+
+```mermaid
+flowchart TB
+  A["localhost:8082/desktop/index.html"] --> B["Web Desktop<br/><code>localhost:8082/desktop</code>"]
+  A --> C["Use <code>GET</code>, <code>PUT</code>, <code>POST</code>, <code>HEAD</code>, <code>PATCH</code>, or <code>DELETE</code> here"]
+```

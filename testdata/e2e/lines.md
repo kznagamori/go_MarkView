@@ -48,6 +48,33 @@ Setext の見出し
 - [ ] まだのタスク
 - [x] 済んだタスク
 
+見出しや表から始まる項目:
+
+- ### 項目の中の見出し
+- | Key | Note |
+  | --- | --- |
+  | k | 表から始まる項目 |
+- <pre>生の pre から始まる項目</pre>
+- <table><tr><td>HTML の表から始まる項目</td></tr></table>
+
+続きのある表の項目:
+
+- | Key | Note<br>2 行目 |
+  | --- | --- |
+  | k | 続きのある表 |
+
+  表の後ろの段落 a
+
+- <hr><table><tr><td>続きのある HTML の表</td></tr></table>
+
+  表の後ろの段落 b
+
+目印の後ろの文字から始まる項目と、水平線だけの項目:
+
+- <a name="lines-anchor"></a>目印の後ろの文字
+  - 内側の項目 g
+- ***
+
 ## 3. 引用と Alert
 
 > 引用の段落です。
@@ -119,6 +146,17 @@ $$
 ] }
 ```
 
+数式と図から始まる項目です。番号は項目の行に一つだけ出ます。
+
+- $$
+  y = x
+  $$
+
+- ```mermaid
+  flowchart LR
+    D[項目] --> E[図]
+  ```
+
 ## 7. 生 HTML
 
 <div>生 HTML の div です。</div>
@@ -147,6 +185,42 @@ $$
 
 <tr><td>生 HTML の表の二行目</td></tr>
 </table>
+
+生 HTML の pre です。番号はコードの一行目に出ます。
+
+<pre lang="go">fmt.Println("pre lang")</pre>
+
+<div><pre lang="sh">echo "div pre lang"</pre></div>
+
+<div><pre>div の中の pre</pre></div>
+
+包んだ表です。番号は表の 1 行目の文字と同じ高さに 1 つだけ出て、`<div>` や `<a>` の行の番号です。
+
+<div><table><tr><td>div の中の表</td></tr></table></div>
+
+<div align="center">
+
+| 空行をはさんだ表 |
+| --- |
+| 空行をはさんだ表の 2 行目 |
+
+</div>
+
+<a name="lines-table"></a>
+<table><tr><td>目印の後ろの表</td></tr></table>
+
+包んだ見出しと、`<a>` の後ろの見出しと Alert です。番号は 1 行目の文字と同じ高さに 1 つだけ出て、`<div>` や `<a>` の行の番号です。
+
+<div align="center"><h1>div の中の見出し</h1></div>
+
+<a name="lines-heading"></a>
+
+### 目印の後ろの見出し
+
+<a name="lines-alert"></a>
+
+> [!NOTE]
+> 目印の後ろの Alert です。
 
 <script>console.log("lines")</script>
 script の直後の段落です。番号はこの段落の行に出ます。

@@ -34,7 +34,7 @@
 | `plantuml-limits.md` | PlantUML の描けないものと、対照の描ける図 3 つ（E2E-240） |
 | `plantuml-theme.md` | PlantUML の組み込みのテーマ（`!theme`）と、読めないテーマ（E2E-455） |
 | `diagram-style.md` | 図の見た目の設定（G25。E2E-451〜E2E-454）。入れ物のある図（BUG-127, BUG-131）も入れてある |
-| `mermaid.md` | Mermaid 図と、`click` を定義したノード、題と長いラベルのある図（E2E-234） |
+| `mermaid.md` | Mermaid 図と、`click` を定義したノード、題と長いラベルのある図、キー表記（`<kbd>`）のあるラベル（E2E-234） |
 | `wavedrom.md` | WaveDrom 図と、描けない原文（G23。E2E-431, E2E-433） |
 | `media.md` | 図と画像の原寸表示と拡大画面（G15。E2E-351〜E2E-354） |
 | `tables.md` | 表の並べ替え（G16。E2E-361, E2E-362） |

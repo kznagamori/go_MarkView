@@ -12,6 +12,7 @@ tags: [markdown, viewer]
 author:
   name: Alice
   mail: alice@example.com
+nested: { outer: { inner: 入れ子の表の中の表 } }
 note: |
   1 行目の文
   2 行目の文
