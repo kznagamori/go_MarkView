@@ -93,8 +93,10 @@ const PROPS = [
   "vertical-align", "text-align", "box-shadow", "font-variant-numeric", "tab-size",
 ];
 const WORD_PROPS = ["color", "font-size", "font-weight", "font-style"]; // 大きさは BUG-167
-const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary figure figcaption " +
-  "a strong em b i u small samp var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
+const TAGS = new Set(("h1 h2 h3 h4 h5 h6 p ul ol li blockquote table thead tbody tr th td hr dl dt dd details summary section figure figcaption " +
+  "a strong em b i u small samp tt var q cite ins mark kbd ruby rt abbr time del s strike sub sup img input code").split(" "));
+// GitHub の脚注の器（section.footnotes）は、section でも集めない（MarkView の器は div。線と間隔は footnoteRule が集める）
+const isTag = (el) => TAGS.has(el.tagName.toLowerCase()) && !el.matches("section.footnotes");
 // 比べないもの（図と数式の中身・アイコン・行の目印。**GitHub が数式にせず文字で出すもの（data-as-text。BUG-143）は比べる**）。
 // **MarkView の脚注の区切りの hr も**——GitHub は同じ線を脚注の器の上の枠で描く（MarkView は goldmark の hr。DSP-121）。器はどちらも比べず、**線そのものは footnoteRule が集める**
 const SKIP = "svg, button, script, style, template, iframe, .mermaid-rendered, section.js-render-needs-enrichment, " +
@@ -118,7 +120,11 @@ const styleOf = (el, props) => {
   const cs = getComputedStyle(el);
   return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)]));
 };
-const squash = (text) => text.replace(/\s+/g, " ").trim().slice(0, 40);
+// 読めない Front Matter のエラーは、原因の語まで見比べるので切らない（classify.go の isYAMLErrorPlace。4.282.0。BUG-207）
+const squash = (text) => {
+  const one = text.replace(/\s+/g, " ").trim();
+  return one.startsWith("Error in user YAML: ") ? one.slice(0, 300) : one.slice(0, 40);
+};
 
 // part は部品の種類（element.go の part…）。部品でなければ ""。
 function partOf(el) {
@@ -139,8 +145,8 @@ function partOf(el) {
 
 // codeBox は、コードブロックの箱になる要素なら、その中の見えている pre を返す。
 function codeBox(el) {
-  // GitHub view の、別名を使った Front Matter の原文も、GitHub と同じくコードブロックの箱として集める（4.160.0。BUG-092）
-  if (gh ? el.matches("div.highlight, div.snippet-clipboard-content") : el.matches(".code-block, .front-matter[data-alias] > .front-matter-source")) {
+  // GitHub view の、GitHub が断る YAML（別名と \'）の Front Matter の原文も、GitHub と同じくコードブロックの箱として集める（4.160.0。BUG-092）
+  if (gh ? el.matches("div.highlight, div.snippet-clipboard-content") : el.matches(".code-block, .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source")) {
     return [...el.querySelectorAll("pre")].find((pre) => !pre.closest("[hidden]") && pre.getClientRects().length > 0) || null;
   }
   return el.matches("pre") ? el : null;
@@ -375,7 +381,7 @@ function visit(parent, ins, bare) {
 
     // 要素そのものには、表と Front Matter の印を付け（その中にある）、行内のタグの印は付けない（中にあるのは子孫）
     if (el.matches(NESTED_MATH)) emit(el, inner, "", { tag: "p" });
-    else if (TAGS.has(el.tagName.toLowerCase()) || el.matches("div.markdown-alert") || hasBareText(el)) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
+    else if (isTag(el) || el.matches("div.markdown-alert") || hasBareText(el)) emit(el, inner.filter((c) => c !== "inline-html" || ins.includes(c)), "", alignedImage(el));
     visit(el, inner, false);
   }
 }

@@ -33,9 +33,9 @@ func TestReport_Unseen(t *testing.T) {
 		return rows
 	}
 
-	// 起きた違いは「コードの色」だけ。ほかの 5 行は、どれも名前で出る
+	// 起きた違いは「コードの色」だけ。ほかの 6 行は、どれも名前で出る
 	got := after(run(styled(codeWord, "color", "rgb(207, 34, 46)", "rgb(31, 35, 40)")))
-	want := []string{"PlantUML の原文の色", "読めない画像", "Mermaid の図の操作のボタンと、描けなかった図の表示", "Front Matter の値の書き方", "数式の中の _ や * が作る斜体"}
+	want := []string{"PlantUML の原文の色", "読めない画像", "Mermaid の図の操作のボタンと、描けなかった図の表示", "Front Matter の値の書き方", "読めない Front Matter のエラーの位置", "数式の中の _ や * が作る斜体"}
 	if !slices.Equal(got, want) {
 		t.Errorf("起きなかった行 = %q\nwant %q", got, want)
 	}

@@ -181,6 +181,13 @@ func TestClassify_NearMiss(t *testing.T) {
 		{"Front Matter の時差の無い日時が、GitHub でも時差なしで出て値が違う", between(textDiffers, withText(fmTD, "2018-11-10 16:00:00"), withText(fmTD, "2018-11-11 00:00:00"))},
 		{"Front Matter の日付だけの値が違う", between(textDiffers, withText(fmTD, "2020-01-14 00:00:00 +0000"), withText(fmTD, "2020-01-14"))},
 		{"Front Matter の外の表の、数の書き方", between(textDiffers, withText(plainTD, "31"), withText(plainTD, "0x1F"))},
+		// 読めない Front Matter のエラー（4.282.0。BUG-207）。受け入れるのは、GitHub の文から位置を除くと MarkView の文になるものだけ
+		{"Front Matter のエラーの原因が違う", between(textDiffers, yamlError("(<unknown>): mapping values are not allowed in this context at line 2 column 19"), yamlError("mapping keys are not allowed in this context"))},
+		{"Front Matter のエラーの原因の途中まで同じ", between(textDiffers, yamlError("(<unknown>): did not find expected ',' or ']' while parsing a flow sequence at line 2 column 7"), yamlError("did not find expected"))},
+		{"Front Matter のエラーの位置が、位置を出すもので違う（BUG-187）", between(textDiffers, yamlError("(<unknown>): found unknown escape character while parsing a quoted scalar at line 7 column 32"), yamlError("(<unknown>): found unknown escape character while parsing a quoted scalar at line 7 column 31"))},
+		{"Front Matter のエラーが MarkView では別名", between(textDiffers, yamlError("(<unknown>): did not find expected key while parsing a block mapping at line 1 column 1"), yamlError("Alias parsing is not enabled."))},
+		{"Front Matter のエラーが MarkView の理由の文", between(textDiffers, yamlError("(<unknown>): did not find expected key while parsing a block mapping at line 1 column 1"), element{Tag: "p", Text: "Cannot read the front matter as YAML (ne"})},
+		{"Front Matter のエラーが GitHub だけ", gitHubOnly(yamlError("(<unknown>): could not find expected ':' while scanning a simple key at line 8 column 1"))},
 		{"Front Matter のセルの余白", styled(fmTD, "padding-left", "13px", "6px")},
 	}
 
@@ -192,6 +199,9 @@ func TestClassify_NearMiss(t *testing.T) {
 		})
 	}
 }
+
+// yamlError は、読めない Front Matter のエラーの行を返す。
+func yamlError(text string) element { return element{Tag: "div", Text: "Error in user YAML: " + text} }
 
 // acceptedExamples は、MD-003 の 2 つ目の表の行のうち要素の違いとして現れるものと、その行に当たる違い
 // （UT-831 の classify のケース 3・5〜8）。
@@ -213,6 +223,8 @@ var acceptedExamples = []struct {
 	{"ケース 8: Front Matter の 16 進の数", between(textDiffers, withText(fmTD, "31"), withText(fmTD, "0x1F")), "Front Matter の値の書き方"},
 	{"ケース 8: Front Matter の 8 進の数", between(textDiffers, withText(fmTD, "8"), withText(fmTD, "010")), "Front Matter の値の書き方"},
 	{"ケース 8: Front Matter の区切りのある数", between(textDiffers, withText(fmTD, "1000"), withText(fmTD, "1,000")), "Front Matter の値の書き方"},
+	{"ケース 8: 読めない Front Matter のエラーの位置", between(textDiffers, yamlError("(<unknown>): mapping values are not allowed in this context at line 2 column 19"), yamlError("mapping values are not allowed in this context")), "読めない Front Matter のエラーの位置"},
+	{"ケース 8: 読めない Front Matter のエラーの位置（何を読んでいたかも付く）", between(textDiffers, yamlError("(<unknown>): could not find expected ':' while scanning a simple key at line 8 column 1"), yamlError("could not find expected ':'")), "読めない Front Matter のエラーの位置"},
 	{"ケース 8: 数式の中の _ が作る斜体", gitHubOnly(element{Tag: "em", Text: "{F}$ と $\\Sigma"}), "数式の中の _ や * が作る斜体"},
 	{"ケース 8: 数式の中の ~~ が作る取り消し線", gitHubOnly(element{Tag: "del", Text: "y$ と $z"}), "数式の中の _ や * が作る斜体"},
 	{"ケース 8: Front Matter の 60 進の数", between(textDiffers, withText(fmTD, "90"), withText(fmTD, "1:30")), "Front Matter の値の書き方"},
@@ -236,7 +248,7 @@ func TestClassify_Accepted(t *testing.T) {
 // **表に行を足したら、ここと道具の一覧を同じ変更で直す。** 見出しのアンカーは MD-003 の行ではないため、
 // 一覧に入れない（pair のケース 2）。
 func TestRows(t *testing.T) {
-	want := []string{ // MD-003 の 2 つ目の表の「違い」の列（4.134.0。4.147.0 で 1 行足し、4.160.0 で 6 行を外して 4 行を足し、4.161.0・4.163.0・4.168.0・4.183.0・4.189.0・4.204.0・4.231.0 で足した）。強調の記号と末尾のかっこ書きを除く
+	want := []string{ // MD-003 の 2 つ目の表の「違い」の列（4.134.0。4.147.0 で 1 行足し、4.160.0 で 6 行を外して 4 行を足し、4.161.0・4.163.0・4.168.0・4.183.0・4.189.0・4.204.0・4.231.0・4.272.0・4.280.0・4.282.0・4.297.0 で足した）。強調の記号と末尾のかっこ書きを除く
 		"コードの色",
 		"日本語の書体",
 		"読めない画像",
@@ -248,14 +260,17 @@ func TestRows(t *testing.T) {
 		"Front Matter の値の書き方",
 		"<video>・<details name>",
 		"GitHub に上げた動画へのリンクだけの段落",
+		"geojson・topojson・stl のコードブロック",
 		"段落と見出しの dir=\"auto\"",
 		"画像を押したとき",
 		"生 HTML のブロックの中の <script/x> の形",
 		"裸の URL が飲み込む範囲の中の Markdown の記号",
 		"xmpp: の付いたアドレス",
 		"ブロック数式だけの段落に書いた、画像と空のタグ",
-		"リストの項目や引用のすぐ次の行に、タグだけを書いたもの",
 		"閉じていない <!-- のある文書の、脚注の一覧",
+		"閉じていない <select> の後ろの書式",
+		"表の中の | だけの行",
+		"読めない Front Matter のエラーの位置",
 		"数式の中の _ や * が作る斜体",
 	}
 

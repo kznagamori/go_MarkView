@@ -60,6 +60,7 @@ var acceptedRules = []rule{
 	{"読めない画像", isBrokenImage},
 	{"Mermaid の図の操作のボタンと、描けなかった図の表示", func(d difference) bool { return d.bothAre(partDiagramError) }},
 	{"Front Matter の値の書き方", isFrontMatter},
+	{"読めない Front Matter のエラーの位置", isYAMLErrorPlace},
 	{"数式の中の _ や * が作る斜体", isMathEmphasis},
 }
 
@@ -88,6 +89,8 @@ var notCompared = []omission{
 	{row: "<video>・<details name>"},
 	// 見本に入れていない書き方（公開ファイルで確かめた。4.231.0 に表へ記録した）。入れると、直さない違いが毎回出る
 	{row: "GitHub に上げた動画へのリンクだけの段落"},
+	// 同じ（公開ファイルと、公開ページの画面で確かめた。4.272.0 に表へ記録した）
+	{row: "geojson・topojson・stl のコードブロック"},
 	{row: "段落と見出しの dir=\"auto\""},
 	{row: "画像を押したとき"},
 	// 見本に入れられない書き方（GitHub は後ろの本文を消す。4.161.0 に表へ記録した）
@@ -97,9 +100,11 @@ var notCompared = []omission{
 	{row: "xmpp: の付いたアドレス"},
 	// 見本に入れると、直さない違いが毎回出る（公開ファイルで確かめた。4.243.0。BUG-172）
 	{row: "ブロック数式だけの段落に書いた、画像と空のタグ"},
-	// 見本に入れていない書き方（<img> のものを公開ファイルで確かめた。4.183.0）。入れると、直さない違いが毎回出る
-	{row: "リストの項目や引用のすぐ次の行に、タグだけを書いたもの"},
 	{row: "閉じていない <!-- のある文書の、脚注の一覧"}, // 見本に入れると、後ろの見本が消える（4.189.0 に表へ記録した）
+	// 見本に入れると、後ろの見本の書式がすべて消える（公開ファイルで確かめた。4.280.0 に表へ記録した）
+	{row: "閉じていない <select> の後ろの書式"},
+	// 見本に入れると、直さない違いが毎回出る（公開ファイルで確かめた。4.297.0 に表へ記録した）
+	{row: "表の中の | だけの行"},
 }
 
 // classify は、違いが受け入れたものなら MD-003 の 2 つ目の表の行の名前を返す。**空なら「確かめるもの」。**
@@ -161,6 +166,19 @@ func isBrokenImage(d difference) bool {
 func isMathEmphasis(d difference) bool {
 	return d.kind == onlyGitHub && slices.Contains([]string{"em", "strong", "del"}, d.github.Tag) &&
 		(d.inMathText || strings.Contains(d.github.Text, "$"))
+}
+
+// gitHubYAMLError は、GitHub が読めない Front Matter に書く文。原因の後ろに、何を読んでいたか（ある場合だけ）と位置が付く。
+var gitHubYAMLError = regexp.MustCompile(`^Error in user YAML: \(<unknown>\): (.+?)(?: while [a-z ]+)? at line \d+ column \d+$`)
+
+// isYAMLErrorPlace は、読めない Front Matter のエラーの、位置を出すかどうかだけの違いかを返す（MD-073。4.282.0。BUG-207）。
+// **原因の語は同じでなければならない**——違えば、YAML の読み手のどちらかが変わっている。
+func isYAMLErrorPlace(d difference) bool {
+	if d.kind != textDiffers {
+		return false
+	}
+	m := gitHubYAMLError.FindStringSubmatch(d.github.Text)
+	return m != nil && d.markview.Text == "Error in user YAML: "+m[1]
 }
 
 // Front Matter の値の書き方のうち、違いを受け入れるもの（MD-073 の「値の書き方」の表）。左が MarkView
