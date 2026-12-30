@@ -159,6 +159,13 @@
   display: block;
 }
 
+/* リストの項目の中の ```math は、GitHub と同じくブロックで置く（DSP-024。4.309.0。BUG-228）。行の中の箱（DSP-271）のままだと、項目の印と
+   そろえるために式を下げる量が変わり、式から始まる項目が 0.5〜2px 低くなる。**印の行を足すエンジン（data-item-marker。decorate.js の
+   initItemMarker）では、箱のままにする**——ブロックにすると、印の行と式の行が分かれる（BUG-174） */
+#app[data-view="github"]:not([data-item-marker]) .markdown-body.is-markdown li .math-block[data-fence] > .katex-display {
+  display: block;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown :is(.math-block:not([data-display]), .math-inline[data-display="block"]) math {
   padding-top: var(--md-6);
   padding-bottom: var(--md-6);
