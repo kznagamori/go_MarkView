@@ -61,6 +61,8 @@ type githubStage struct {
 	Spaces    []mathSpace    `json:"spaces"`    // 空きを書いた数式（4.305.0。BUG-225）
 	Loose     []string       `json:"loose"`     // MathML に、要素の外の文字が残っている数式の TeX（4.305.0。BUG-225）
 
+	MathItems []mathItem `json:"mathItems"` // 式から始まるリストの項目の高さ（4.309.0。BUG-228）
+
 	// GitHub の図のページに合わせたもの（UT-816 のケース 15〜17。4.160.0。BUG-091）。githubmermaid.go が判定する。
 	Labels []string    `json:"labels"` // GFM の Mermaid の図のラベル（foreignObject の中）の要素の名前（重複を除く）
 	Frames []frameSize `json:"frames"` // GFM の Mermaid の図の器と SVG の高さ
@@ -286,6 +288,7 @@ func checkGitHubStage(set *failureSet, layout refLayout, stage githubStage) {
 	checkEmptyCodes(set, stage)
 	checkHeadingMaths(set, stage)
 	checkMathSpaces(set, stage)
+	checkMathItems(set, stage)
 
 	if len(stage.Math) == 0 {
 		set.add("数式が 1 つも無い（何も見ないまま通らない）", 0)

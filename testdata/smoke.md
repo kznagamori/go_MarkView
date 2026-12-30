@@ -548,6 +548,15 @@ GitHub が文字だけで出すリンク（行き先の最初の `/` より前�
 p\,q\;q
 ```
 
+式から始まる項目（`GitHub view` では、項目の高さが GitHub と同じになる。[BUG-228](../docs/bugs/2026-12-30-bug-228-github-view-math-item-height.md)）:
+
+- ```math
+  m_3 = 3
+  ```
+- ```math
+  x
+  ```
+
 題の無い折りたたみ（変換器が題を足す。見える文字には数えない。[BUG-200](../docs/bugs/2026-12-30-bug-200-details-without-summary.md)）:
 
 | 折りたたみのあるセル |

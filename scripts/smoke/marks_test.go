@@ -65,14 +65,14 @@ func TestCheckRefMatching_Marks(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Lines = r.Lines[:len(r.Lines)-1]
 			},
-			want: []string{"行の目印（data-line を持つ要素）が 213 個（一覧は 214 個"},
+			want: []string{"行の目印（data-line を持つ要素）が 218 個（一覧は 219 個"},
 		},
 		{
 			name: "9 行の目印が 1 つも無ければ落ちる（v1.2.0-rc.4 までの実装）",
 			mutate: func(t *testing.T, r *refReport) {
 				r.Lines = nil
 			},
-			want: []string{"行の目印（data-line を持つ要素）が 0 個（一覧は 214 個"},
+			want: []string{"行の目印（data-line を持つ要素）が 0 個（一覧は 219 個"},
 		},
 		{
 			name: "9 行の目印の一覧に raw-wrong-key が無ければ落ちる",
@@ -269,8 +269,8 @@ func TestSmokeMarksLayout(t *testing.T) {
 	}{
 		{"表", smokeRefLayout.Tables, 12},
 		{"セル", smokeRefLayout.Cells, 38},
-		{"修飾できるブロック", smokeRefLayout.Texts, 145},
-		{"行の目印", smokeRefLayout.Lines, 214},
+		{"修飾できるブロック", smokeRefLayout.Texts, 148},
+		{"行の目印", smokeRefLayout.Lines, 219},
 		{"Front Matter の器", smokeRefLayout.FrontMatters, 4},
 	} {
 		if len(tt.origins) != tt.want {

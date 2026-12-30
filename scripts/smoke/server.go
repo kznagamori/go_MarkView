@@ -183,6 +183,12 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 
+	case "/_smoke_items.js":
+		// リストの項目の印と項目の高さ（UT-826 のケース 63〜75・81〜84。4.309.0 で分けた）。
+		s.serveAsset(w, "collectitems.js")
+
+		return
+
 	case "/_smoke_measure.js":
 		// Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
 		s.serveAsset(w, "collectmeasure.js")

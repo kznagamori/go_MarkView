@@ -7,6 +7,7 @@
 
 import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
+import { collectItemDrops, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -118,6 +119,7 @@ async function collectStage(refs, state, root, blocks) {
     empties: collectEmptyCodes(root),
     headings: collectHeadingMaths(root),
     ...collectMathSpaces(root),
+    mathItems: collectMathItems(root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
     links: collectLinkRanges(refs, root),
@@ -200,58 +202,6 @@ function collectMarkerLines(root) {
       indent: pre.getBoundingClientRect().left - box.getBoundingClientRect().left,
     };
   });
-}
-
-// collectItemMarks は、リストの項目の中の行番号の目印ごとに、項目の文字と、場所を取るかを返す（UT-826 のケース 63〜66。4.284.0。BUG-209）
-function collectItemMarks(root) {
-  return [...root.querySelectorAll("li .line-mark")].map((mark) => ({
-    text: mark.closest("li").textContent.trim().replace(/\s+/g, " "),
-    out: getComputedStyle(mark).position === "absolute",
-  }));
-}
-
-// collectItemHeads は、項目の頭の印（data-item-head）ごとに、項目の文字と、印を置く行が出るかを返す（UT-826 のケース 67〜72。4.294.0。BUG-219）。
-// 描画スモークのブラウザでは行を足さないのが正しいので、そのまま（idle）と、要るエンジンのつもりで #app に印を付けたとき（made）の両方を見る。
-function collectItemHeads(root) {
-  const app = document.getElementById("app");
-  const measured = app.dataset.itemMarker ?? "";
-  const line = (element) => {
-    const style = getComputedStyle(element.dataset.itemHead === "rule" ? element.querySelector("hr") : element, "::before");
-    return style.content !== "none" && style.display === "block" && style.height === "0px";
-  };
-  const heads = [...root.querySelectorAll("[data-item-head]")].map((element) => ({
-    text: element.closest("li").textContent.trim().replace(/\s+/g, " "),
-    kind: element.dataset.itemHead,
-    idle: line(element),
-  }));
-  app.dataset.itemMarker = "table text rule";
-  [...root.querySelectorAll("[data-item-head]")].forEach((element, i) => {
-    heads[i].made = line(element);
-  });
-  if (measured) app.dataset.itemMarker = measured;
-  else delete app.dataset.itemMarker;
-  return { measured, heads };
-}
-
-// collectItemDrops は、要るエンジンのつもりで表から始まる項目を描き、印の行を表の 1 行目に合わせて下げた長さ（px）を返す（UT-826 の
-// ケース 73〜75。4.300.0。BUG-223）。順に、1 行目が文字 1 行の表・2 行の表・水平線の後ろの、文字 1 行の表。見本は、その場で足して取り除く。
-async function collectItemDrops(root) {
-  const { markItemHeads } = await import("./js/decorate.js");
-  const app = document.getElementById("app");
-  const measured = app.dataset.itemMarker;
-  const box = document.createElement("div");
-  box.innerHTML = ["", "<br>b", "<hr>"].map((part) => `<ul><li>${part === "<hr>" ? part : ""}<table><tbody><tr><td>a${part === "<hr>" ? "" : part}</td></tr></tbody></table></li></ul>`).join("");
-  root.append(box);
-  app.dataset.itemMarker = "table text rule";
-  try {
-    markItemHeads(box);
-    for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve)); // ResizeObserver の知らせ
-    return [...box.querySelectorAll('[data-item-head="table"]')].map((head) => parseFloat(getComputedStyle(head, "::before").top) || 0);
-  } finally {
-    box.remove();
-    if (measured === undefined) delete app.dataset.itemMarker;
-    else app.dataset.itemMarker = measured;
-  }
 }
 
 // collectEmptyCodes は、中身が空のコードブロックごとに、高さと、コピーボタンの下の余りを返す（UT-826 のケース 54〜58。4.265.0。BUG-193）。

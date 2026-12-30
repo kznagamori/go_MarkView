@@ -90,6 +90,8 @@ var smokeRefLayout = refLayout{
 		{originGFM, "../docs/bugs/2026-12-29-bug-194-github-view-heading-math-height.md"},
 		// 数式の中の空きの段落（4.305.0。BUG-225）
 		{originGFM, "../docs/bugs/2026-12-30-bug-225-math-space-lost.md"},
+		// 式から始まる項目の段落（4.309.0。BUG-228）
+		{originGFM, "../docs/bugs/2026-12-30-bug-228-github-view-math-item-height.md"},
 		// 題の無い折りたたみの段落（4.274.0。BUG-200）
 		{originGFM, "../docs/bugs/2026-12-30-bug-200-details-without-summary.md"},
 		// HTML の表から始まる項目の段落（4.284.0。BUG-209）
@@ -210,21 +212,23 @@ var smokeTextLayout = []string{
 	originGFM, originGFM, originGFM,
 	// 132: 数式の中の空きの段落（4.305.0）
 	originGFM,
-	// 133: 題の無い折りたたみの段落（4.274.0）
+	// 133〜135: 式から始まる項目の節（段落と、文字のブロックを持たない li 2 つ。4.309.0）
+	originGFM, originGFMNone, originGFMNone,
+	// 136: 題の無い折りたたみの段落（4.274.0）
 	originGFM,
-	// 134〜139: HTML の表から始まる項目の節（段落と、文字のブロックを持たない li 5 つ。4.284.0）
+	// 137〜142: HTML の表から始まる項目の節（段落と、文字のブロックを持たない li 5 つ。4.284.0）
 	originGFM, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
-	// 140〜142: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・文字のブロックを持たない li。4.294.0）
+	// 143〜145: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・文字のブロックを持たない li。4.294.0）
 	originGFM, originGFM, originGFMNone,
-	// 143・144: 脚注（li は gfm-none、中の p は gfm）
+	// 146・147: 脚注（li は gfm-none、中の p は gfm）
 	originGFMNone, originGFM,
 }
 
-// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（214 個。4.118.0。WaveDrom の節の
+// smokeLineLayout は testdata/smoke.md の data-line を持つ要素の並び（219 個。4.118.0。WaveDrom の節の
 // 20 個は 4.133.0、裸の URL の 3 個は 4.163.0、大きく出す絵文字の 1 個は 4.187.0、文字のまま出す数式の 3 個は 4.204.0、
 // 段落の途中の $$…$$ の 2 個は 4.206.0、書いたとおりには渡さない数式の 3 個は 4.213.0、Front Matter の値の数式の 3 個（表の行 1 つと、
 // 装ったものの 2 個。**ここから後ろのコメントの番号は、1 つずつ小さい**）は 4.219.0、リストや折りたたみの中の $$…$$ の 8 個は 4.220.0、文字だけで出すリンクの 1 個は 4.250.0、
-// コードブロックから始まる項目の 10 個は 4.264.0、空のコードブロックの節の 2 個は 4.265.0、数式のある見出しの節の 3 個は 4.266.0、数式の中の空きの 2 個は 4.305.0、題の無い折りたたみの節の 3 個は 4.274.0、HTML の表から始まる項目の節の 10 個は 4.284.0、水平線から始まる項目の節の 4 個は 4.294.0。UT-815 の
+// コードブロックから始まる項目の 10 個は 4.264.0、空のコードブロックの節の 2 個は 4.265.0、数式のある見出しの節の 3 個は 4.266.0、数式の中の空きの 2 個は 4.305.0、式から始まる項目の 5 個は 4.309.0、題の無い折りたたみの節の 3 個は 4.274.0、HTML の表から始まる項目の節の 10 個は 4.284.0、水平線から始まる項目の節の 4 個は 4.294.0。UT-815 の
 // ケース 26〜28）。
 // **testdata/smoke.md と一致させる。**
 //
@@ -319,13 +323,15 @@ var smokeLineLayout = []string{
 	originGFM, originGFM, originGFM,
 	// 192・193: 数式の中の空きの節（段落と、数式のブロック。4.305.0）
 	originGFM, originGFM,
-	// 194〜196: 題の無い折りたたみの節（段落と、表の見出しの行・本文の行。4.274.0）
+	// 194〜198: 式から始まる項目の節（段落と、li とその中の数式のブロックが 2 組。4.309.0）
+	originGFM, originGFM, originGFM, originGFM, originGFM,
+	// 199〜201: 題の無い折りたたみの節（段落と、表の見出しの行・本文の行。4.274.0）
 	originGFM, originGFM, originGFM,
-	// 197〜206: HTML の表から始まる項目の節（段落と、li とその中の span.line-mark。2 つ目は入れ子で、li が 2 つ。4.284.0）
+	// 202〜211: HTML の表から始まる項目の節（段落と、li とその中の span.line-mark。2 つ目は入れ子で、li が 2 つ。4.284.0）
 	originGFM,
 	originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM, originGFM,
-	// 207〜210: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・水平線の li と hr。4.294.0）
+	// 212〜215: 中身の無い要素の後ろの文字と、水平線から始まる項目の節（段落・文字の li・水平線の li と hr。4.294.0）
 	originGFM, originGFM, originGFM, originGFM,
-	// 211: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
+	// 216: 脚注の中の p（定義の行。脚注は文書の末尾に描かれる。定義の li には付かない）
 	originGFM,
 }

@@ -49,7 +49,7 @@ func githubStageOK(on bool, resources ...string) githubStage {
 	if on {
 		ranges[0].Links = []rangeLink{{wide, "https://example.com/a%E3%81%A8https://example.com/b%E3%82%92%E8%A6%8B%E3%82%8B", wide}}
 		return githubStage{
-			On: true, Settled: true, ItemMarks: itemMarksOK(), ItemHeads: itemHeadsOK(true), Resources: resources, Links: ranges, Texts: githubTextsOK(true), OwnLines: ownLinesOK(true), TeX: mathTeXOK(true), Only: mathOnlyOK(true), NoLinks: noLinksOK(true), Markers: markerLinesOK(), Empties: emptyCodesOK(true), Headings: headingMathsOK(true), Spaces: mathSpacesOK(true),
+			On: true, Settled: true, ItemMarks: itemMarksOK(), ItemHeads: itemHeadsOK(true), Resources: resources, Links: ranges, Texts: githubTextsOK(true), OwnLines: ownLinesOK(true), TeX: mathTeXOK(true), Only: mathOnlyOK(true), NoLinks: noLinksOK(true), Markers: markerLinesOK(), Empties: emptyCodesOK(true), Headings: headingMathsOK(true), Spaces: mathSpacesOK(true), MathItems: mathItemsOK(true),
 			Blocks: []sourceView{
 				{Block: 1, Kind: "plantuml", Sources: 1},
 				{Block: 2, Kind: "plantuml", Sources: 1},
@@ -65,7 +65,7 @@ func githubStageOK(on bool, resources ...string) githubStage {
 	}
 
 	return githubStage{
-		Settled: true, ItemMarks: itemMarksOK(), ItemHeads: itemHeadsOK(false), Resources: resources, Links: ranges, Texts: githubTextsOK(false), OwnLines: ownLinesOK(false), TeX: mathTeXOK(false), Only: mathOnlyOK(false), NoLinks: noLinksOK(false), Markers: markerLinesOK(), Empties: emptyCodesOK(false), Headings: headingMathsOK(false), Spaces: mathSpacesOK(false),
+		Settled: true, ItemMarks: itemMarksOK(), ItemHeads: itemHeadsOK(false), Resources: resources, Links: ranges, Texts: githubTextsOK(false), OwnLines: ownLinesOK(false), TeX: mathTeXOK(false), Only: mathOnlyOK(false), NoLinks: noLinksOK(false), Markers: markerLinesOK(), Empties: emptyCodesOK(false), Headings: headingMathsOK(false), Spaces: mathSpacesOK(false), MathItems: mathItemsOK(false),
 		Blocks: []sourceView{
 			{Block: 1, Kind: "plantuml", Figures: 1},
 			{Block: 2, Kind: "plantuml", Sources: 1, Reason: true},
