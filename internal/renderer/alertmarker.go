@@ -25,31 +25,34 @@ type alertMarker struct {
 
 // readAlertMarker は、段落 p の 1 行目の文字が `[!種別]` だけかを調べる（IMP-112 の判定規則 3・4）。**本文が
 // あるかは見ない**（判定規則 7。hasAlertBody）。
+//
+// 種別の後ろの空白は、行の終わりか、段落を終わらせるタグの前なら、無いものとみなす。**`[!NOTE] <br>` の空白は落とさない**（GitHub でも
+// 引用。BUG-227）——GitHub は、種別だけの段落なら前後の空白を除いて比べ、後ろに改行が続くときは、種別のすぐ後ろの改行だけを探すと見られる。
 func readAlertMarker(p *ast.Paragraph, source []byte) (alertMarker, bool) {
 	n, line, ended := readAlertText(p.FirstChild(), source)
-	if ended {
-		// 行の終わりの空白は出ない（goldmark は、タブを含む 2 つ以上の空白を 1 つ残す）。`[!NOTE] <br>` の空白は落とさない
-		line = strings.TrimRight(line, blankChars)
-	}
-	kind, ok := alertKindOf(line)
+	mark := strings.TrimRight(line, blankChars)
+	kind, ok := alertKindOf(mark)
 	if !ok {
 		return alertMarker{}, false
 	}
-	if n == nil { // 段落に種別しか無い（後ろにタグも無い）
-		return alertMarker{kind: kind, stop: p.Lines().At(p.Lines().Len() - 1).Stop}, true
-	}
-	if ended {
+	if ended { // 行の終わりの空白は出ない（goldmark は、タブを含む 2 つ以上の空白を 1 つ残す）
 		return alertMarker{kind: kind, rest: n.NextSibling(), stop: lineStop(p, n)}, true
 	}
+	spaced := mark != line // 種別と同じ行に、画面に出る空白があるか
 
 	// 種別のすぐ後ろが文字でないもの。注釈は飛ばし、改行の役をするもの 1 つまでを種別の行とする
-	for ; n != nil; n = n.NextSibling() {
+	for n != nil {
 		if _, ok := n.(*ast.Text); ok {
 			last, blank, ended := readAlertText(n, source)
-			if !ended || strings.Trim(blank, blankChars) != "" {
+			if strings.Trim(blank, blankChars) != "" || ended && spaced {
 				return alertMarker{}, false
 			}
-			return alertMarker{kind: kind, rest: last.NextSibling(), stop: lineStop(p, last)}, true
+			if ended {
+				return alertMarker{kind: kind, rest: last.NextSibling(), stop: lineStop(p, last)}, true
+			}
+			spaced = spaced || blank != ""
+			n = last
+			continue
 		}
 		raw, ok := n.(*ast.RawHTML)
 		if !ok {
@@ -57,8 +60,12 @@ func readAlertMarker(p *ast.Paragraph, source []byte) (alertMarker, bool) {
 		}
 		switch role := alertTagRole(raw.Segments.Value(source)); role {
 		case tagComment:
+			n = n.NextSibling()
 			continue
 		case tagBreak:
+			if spaced {
+				return alertMarker{}, false
+			}
 			m := afterBreakTag(p, raw, source)
 			m.kind = kind
 			return m, true
@@ -69,7 +76,8 @@ func readAlertMarker(p *ast.Paragraph, source []byte) (alertMarker, bool) {
 			return alertMarker{}, false
 		}
 	}
-	return alertMarker{kind: kind, stop: p.Lines().At(p.Lines().Len() - 1).Stop}, true
+	// 段落に種別しか無い（あっても注釈だけ）。**空白が残るものは、GitHub の実物で確かめていないので、引用のままにする**
+	return alertMarker{kind: kind, stop: p.Lines().At(p.Lines().Len() - 1).Stop}, !spaced
 }
 
 // readAlertText は、段落の頭から続く文字を、行の終わりか、文字でないノードまで読む。返す n は、行を終わらせた文字のノード
