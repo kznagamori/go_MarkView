@@ -28,7 +28,7 @@ const PART_CLASSES = ["math-inline", "img-broken"];
 // LI_BLOCK_TAGS はリストの項目の中で数えるのをやめるブロック要素（IMP-266 の li の行。IMP-123 の
 // 「最初の子の TextBlock の中だけ」）。サニタイズ（IMP-116）が通すブロック要素を並べた。
 const LI_BLOCK_TAGS = new Set([
-  "P", "DIV", "BLOCKQUOTE", "PRE", "UL", "OL", "DL", "TABLE", "HR", "DETAILS", "FIGURE",
+  "P", "DIV", "BLOCKQUOTE", "PRE", "UL", "OL", "DL", "TABLE", "HR", "DETAILS", "SECTION", "FIGURE",
   "H1", "H2", "H3", "H4", "H5", "H6",
 ]);
 

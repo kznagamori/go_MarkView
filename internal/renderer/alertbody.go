@@ -66,8 +66,8 @@ func rawHTMLRemains(raw []byte) bool {
 		case html.StartTagToken, html.SelfClosingTagToken:
 			tok := z.Token()
 			readImageAlias(&tok)
-			// section と tt は、GitHub の画面に残る（allowedElements には無い。keepsQuote と同じ）
-			if slices.Contains(allowedElements, tok.Data) || tok.Data == "section" || tok.Data == "tt" {
+			// tt は、GitHub の画面に残る（allowedElements には無い。keepsQuote と同じ）
+			if slices.Contains(allowedElements, tok.Data) || tok.Data == "tt" {
 				return true
 			}
 		}
