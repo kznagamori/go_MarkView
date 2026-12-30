@@ -309,7 +309,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 | [BUG-227](bugs/2026-12-30-bug-227-alert-space-before-block-tag.md) | 種別の後ろに空白をはさんで `<div>` などを書いた `> [!TIP] <div>` が、GitHub と違って Alert にならない | MD-040 | 4.308.0 |
 | [BUG-228](bugs/2026-12-30-bug-228-github-view-math-item-height.md) | `GitHub view` で、` ```math ` から始まるリストの項目が、GitHub より 0.5〜2px 低い | MD-003, MD-060, FR-072 | 4.309.0 |
 
-**`v1.2.0-rc.9` で直した不具合**: [BUG-229](bugs/2026-12-31-bug-229-exe-version-property.md)（`MarkView.exe` のプロパティの版が、どのリリースでも `1.0.0` のまま。`v1.1.0` から。BR-030。仕様 4.312.0。リリース CI での確かめは次の rc）。
+**`v1.2.0-rc.9` で直した不具合**: [BUG-229](bugs/2026-12-31-bug-229-exe-version-property.md)（`MarkView.exe` のプロパティの版が、どのリリースでも `1.0.0` のまま。`v1.1.0` から。BR-030。仕様 4.312.0。リリース CI での確かめは次の rc）、[BUG-230](bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)（L1 で、影の付いた Mermaid の図を拡大画面でドラッグすると遅い。`v1.2.0-rc.8` から。BUG-118 の直しの副作用。NFR-012, MD-080。仕様 4.314.0。`GitHub view` では遅さが残る。実際の画面での確かめは次の rc の手動テスト）。
 
 ### まとめ
 
