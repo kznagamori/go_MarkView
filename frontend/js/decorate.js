@@ -64,6 +64,32 @@ export function wrapListPre(root) {
   }
 }
 
+// markLeadingTables は、リストの項目が HTML の表から始まるとき、表の前にある行の目印（span.line-mark。IMP-129）に data-before-table を
+// 付ける（IMP-220 の手順 5。4.284.0。BUG-209）。CSS がその目印に場所を取らせない（DSP-121）。
+//
+// WebKitGTK は、目印が空でも、そこに項目の印（黒丸と番号）の行を作り、表を 1 行分下へ押す。**選ぶのは、項目の先頭からたどって、文字にも
+// 空の要素にも当たらずに表へ着くものだけ**——div などで包んだ表と、入れ子の項目も含む。後ろが文字の目印は、行番号の高さをその
+// 位置で測る（linerows.js の markTarget）ので、場所を取らせておく。**hidden にしない**——見えない目印の番号は出ない（同じ所）。
+export function markLeadingTables(root) {
+  const items = new Set(Array.from(root.querySelectorAll("li .line-mark"), (mark) => mark.closest("li")));
+  for (const item of items) {
+    const marks = [];
+    let node = item.firstChild;
+    while (node && node.nodeName !== "TABLE") {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.data.trim() !== "") break;
+        node = node.nextSibling;
+      } else if (node.classList.contains("line-mark")) {
+        marks.push(node);
+        node = node.nextSibling;
+      } else {
+        node = node.firstChild; // 包んでいる要素の中へ。空の要素なら、ここで終わる
+      }
+    }
+    if (node && node.nodeName === "TABLE") for (const mark of marks) mark.dataset.beforeTable = "";
+  }
+}
+
 // markTails は、本文・引用・Alerts の、それぞれの末尾の要素に印（is-tail）を付ける（下の余白を取らない。DSP-121）。**行の目印
 // （span.line-mark。IMP-129）は数えない**——後ろの生 HTML がサニタイズで丸ごと落ちると、目印だけが末尾に残る。
 //

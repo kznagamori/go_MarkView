@@ -243,6 +243,13 @@
   margin-top: 0.25em;
 }
 
+/* HTML の表から始まる項目の、表の前の行の目印に、場所を取らせない（DSP-121。4.284.0。BUG-209）。WebKitGTK は、目印が空でも、そこに項目の
+   印（黒丸と番号）の行を作り、表を 1 行分下へ押す。**display を block にしない**——入れ子の項目（- - <table>）では、それでも行が
+   できる。印を付けるのは decorate.js の markLeadingTables */
+.markdown-body .line-mark[data-before-table] {
+  position: absolute;
+}
+
 /* 深さでマーカーを変える。**生 HTML で type を書いたリストは、その書き方を使う**（GitHub の今の CSS と同じ規則。DSP-121。
    4.160.0。BUG-085）。4.159.0 までは `ol ol` などで深さだけを見ており、type を書いても深さの書き方が勝った（そもそも
    type を落としていた）。:where で詳細度を下げ、ol[type] の規則と、エンジンの既定の読み替え（ul の type）を勝たせる */

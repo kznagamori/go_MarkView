@@ -28,7 +28,7 @@ import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
 import { captureRedraw, noteDetails, ownTaskCheckboxes, restoreDetails } from "./redraw.js";
 import { closeSearch } from "./search.js";
-import { decorateAlerts, decorateHeadings, initFoldTriangle, markBrokenImages, markTails, wrapListPre } from "./decorate.js";
+import { decorateAlerts, decorateHeadings, initFoldTriangle, markBrokenImages, markLeadingTables, markTails, wrapListPre } from "./decorate.js";
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
@@ -253,6 +253,8 @@ export function renderDocument(doc) {
   //     （DSP-121。BUG-123）。**3 の後に行う**——すぐ中が <code> だけのものは、3 がコードブロックの器で包む。
   wrapListPre(markdown);
   markTails(markdown);
+  //     HTML の表から始まる項目の、表の前の行の目印に、場所を取らせない印を付ける（同じく項目の印のため。BUG-209）
+  markLeadingTables(markdown);
 
   // 5a. 画像と図に番号を振る（IMP-228）。**6 より前**——6 で読み込みに失敗した画像が置き換わると数えられない。
   numberImages(markdown);
