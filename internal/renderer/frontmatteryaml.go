@@ -36,12 +36,19 @@ func (e *fmError) Error() string { return "front matter cannot be read (line " +
 // yamlLinePattern は go.yaml.in/yaml/v3 の誤りの文言から行を取る（"yaml: line 2: …"）。
 var yamlLinePattern = regexp.MustCompile(`\bline ([0-9]+)\b`)
 
+// yamlEndPattern は YAML の終わりの印（`...`）の行の頭。**行の頭にあり、後ろが空白・タブ・行の終わりのものだけ**である——字下げした
+// `...` は値の一部、`...x` は普通の文字（yaml.v3 と同じ見分け方）。
+var yamlEndPattern = regexp.MustCompile(`(?m)^\.\.\.(?:[ \t]|$)`)
+
 // readYAML は YAML の Front Matter の中身を読み、一番外のノードを返す（IMP-125）。空白と注釈だけなら nil。
 //
 // **go.yaml.in/yaml/v3 の yaml.Unmarshal(Body, &node) だけで読む**（AR-032。v3 で読めなければ読めないとする）。
 // 値の型・引用符の有無・キーの行を Node から取る。読めないときの行は、v3 の誤りの line（区切りの間の 1 起点）に
 // 開きの区切りの 1 行を足したファイルの行（v3 は崩れた行の手前を報告しうる。フロントエンドが near を付ける）。
 // **v3 の行（誤りの line とキーの Node.Line）は LF の行に直してから使う**（yamlLines。4.123.0）。
+//
+// **終わりの印（`...`）より後ろは、yaml.v3 に渡さない**（4.255.0。BUG-183）。v3 は 1 つ目の文書だけを返すが、印の先まで読み進めて、
+// そこでの誤りを返す。印の後ろは YAML とは限らない（pandoc の文書では本文になる）ので、読める Front Matter まで読めないとしていた。
 //
 // パニックは読めないとして返す（FR-111。区間を決める所から呼ぶので、文書ごと状態画面にしない）。
 func readYAML(body []byte) (root *yaml.Node, err error) {
@@ -52,6 +59,9 @@ func readYAML(body []byte) (root *yaml.Node, err error) {
 		}
 	}()
 
+	if m := yamlEndPattern.FindIndex(body); m != nil {
+		body = body[:m[0]]
+	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(body, &doc); err != nil {
 		line := ""
