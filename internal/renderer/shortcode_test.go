@@ -64,6 +64,12 @@ func TestRender_Shortcodes(t *testing.T) {
 		{"7 すぐ前", ":tada:https://example.com/", p(`🎉<a href="https://example.com/">https://example.com/</a>`)},
 		{"7 GitHub の範囲の後ろ", "https://example.com/あ\n:tada:", p("<a href=\"https://example.com/\">https://example.com/</a>あ\n🎉")},
 		{"7 注釈の中身がタグの名前", "x <!--code-->:tada:", p("x 🎉")},
+
+		// ケース 14: <tt> の中は、<code> と同じく替えない。<samp> の中は替える（4.279.0。BUG-205。どちらも公開ファイルで確かめた）
+		{"14 tt", "<tt>:tada:</tt> :tada: <samp>:tada:</samp>", p("<tt>:tada:</tt> 🎉 <samp>🎉</samp>")},
+		{"14 tt の中の太字", "<tt>**:tada:** a</tt>", p("<tt><strong>:tada:</strong> a</tt>")},
+		{"14 空行をまたぐ tt", "<div><tt>\n\n:tada: a\n\n</tt>\n</div>\n\n:tada: b", "<div><tt>\n" + p(":tada: a") + "\n</tt>\n</div>\n" + p("🎉 b")},
+		{"14 閉じ忘れた tt は、次の段落に及ぶ（未確認）", "a <tt>:tada:</b>\n\n:tada: b\n\n# :tada:", p("a <tt>:tada:</b>") + "\n" + p(":tada: b") + "\n<h1 id=\"user-content-tada\">🎉</h1>"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got, want := emojiHTML(t, tt.in+"\n"), tt.want+"\n"; got != want {
@@ -155,6 +161,7 @@ func TestRender_Shortcodes_FrontMatter(t *testing.T) {
 func TestRender_Shortcodes_Long(t *testing.T) {
 	for name, unit := range map[string]string{
 		"ショートコード": ":tada: ", "名前の途中": ":a", "コロン": "::", "知らない名前": ":foo:", "要素": "**:tada:** ", "エスケープ": `:partly\_sunny: `, "行": ":tada:\n",
+		"文字で出すタグ": "<title> :tada:", "文字で出すタグだけ": "<title>", "文字で出すタグと文字": "a<title>:tada:",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := renderWithin(t, strings.Repeat(unit, 256*1024/len(unit))+"\n", Options{}, renderLimit()); err != nil {

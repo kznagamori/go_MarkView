@@ -60,6 +60,7 @@ func TestRender_MathRawCode(t *testing.T) {
 		{"閉じ忘れたセルの次（未確認）", "|x|y|\n|-|-|\n|<code>$a$|$b$|", "", []string{"b"}},
 		{"開いていないものを閉じる（未確認）", "文</code> $a$ <code>$b$</code> $c$", "", []string{"a", "c"}},
 		{"ほかの要素（未確認）", "<kbd>$a$</kbd> <samp>$b$</samp> <var>$c$</var>", "", []string{"a", "b", "c"}},
+		{"tt は code と違う（4.279.0。BUG-205）", "a <tt>$a$</tt>\n\n<div><tt>\n\n$b$\n\n</tt></div>", "", []string{"a", "b"}},
 		{"名前の頭が同じタグ（未確認）", "<codex>$a$</codex> <prefix>$b$</prefix>", "", []string{"a", "b"}},
 		{"注釈・コード・エスケープ・属性の値の中のタグ", "文 <!-- <code> --> $a$ `<code>` $b$ \\<code> $c$ <span title=\"<code>\">$d$</span>", "", []string{"a", "b", "c", "d"}},
 		{"不等号", "文 $a<b$ と $c <code$", "", []string{"a&lt;b", "c &lt;code"}},

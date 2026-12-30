@@ -51,7 +51,7 @@ func TestRender_AlertWithoutBody(t *testing.T) {
 		// ケース 44: 文字の無い本文でも、画面に残るものがあれば Alert（過検出の検査）
 		{"44 <br> が 2 つ（公開）", "> [!NOTE]<br><br>", "<br>"},
 		{"44 <br> と \\ と、見えないもの", "> [!NOTE]<br>\\\n> <font></font>", "<br>"},
-		{"44 GitHub の画面に残る section", "> [!NOTE]\n> <section></section>", ""},
+		{"44 GitHub の画面に残る section", "> [!NOTE]\n> <section></section>", "<section>"},
 		{"44 GitHub の画面に残る tt", "> [!NOTE]\n> <tt></tt>", ""},
 		{"44 <hr>（公開）", "> [!NOTE]\n> <hr />", "<hr"},
 		{"44 空の見出し（公開）", "> [!NOTE]<h6></h6>", "<h6"},

@@ -195,6 +195,8 @@ func TestRender_BareLinksInHTML(t *testing.T) {
 		{"24 summary と details", "<details><summary>https://example.com/s</summary>https://example.com/a</details>",
 			[]string{"https://example.com/s", "https://example.com/a"}, nil},
 		{"24 段落の中の samp", "x <samp>www.example.com/a</samp> x", www, nil},
+		{"24 段落の中の tt（4.279.0。BUG-205）", "x <tt>www.example.com/a</tt> x", www, nil},
+		{"24 HTML のブロックの中の tt", "<div><tt>www.example.com/a</tt></div>", www, nil},
 		{"25 pre", "<pre>https://example.com/a x</pre>", nil, nil},
 		{"25 code と kbd", "<div><code>https://example.com/a</code> <kbd>https://example.com/a</kbd></div>", nil, nil},
 		{"25 段落の中の code と kbd の www.", "x <code>：www.example.com/a</code> <kbd>[https://example.com/a]</kbd> x", nil, nil},

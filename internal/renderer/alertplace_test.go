@@ -60,6 +60,8 @@ func TestRender_AlertInHTML(t *testing.T) {
 		// ケース 41: コードの中は引用のまま（公開ファイルは、同じ作者の 2 個だけ）。samp の中は Alert（3 個）
 		{"41 details の中の pre と code", "<details><pre><code>\ntext\n\n" + quote + "\n</code></pre></details>", 0, 1},
 		{"41 samp", "<samp>\n\n" + quote + "\n</samp>", 1, 0},
+		{"41 tt", "<tt>\n\n" + quote + "\n</tt>", 1, 0},
+		{"41 div の中の tt", "<div><tt>\n\n" + quote + "\n</tt></div>", 1, 0},
 
 		// ケース 34: 閉じた後ろは、一番外側に戻る
 		{"34 閉じた後ろ", "<details>\n\n" + quote + "\n</details>\n\n" + quote, 1, 1},

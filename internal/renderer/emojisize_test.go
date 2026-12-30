@@ -70,12 +70,13 @@ func TestRender_LargeEmoji(t *testing.T) {
 func TestRender_LargeEmoji_Places(t *testing.T) {
 	// 包まない所。**同じ文書の段落の絵文字は包まれる**（1 つも包まない実装を通さない）
 	for name, source := range map[string]string{
-		"4: インラインコード":             "`" + warn + "`",
-		"4: コードブロック":              "```go\n// " + warn + "\n```",
-		"4: Mermaid の図":           "```mermaid\ngraph TD\nA[" + warn + "]\n```",
-		"4: 字下げのコード":              "    " + warn,
-		"4: <pre>":                "<pre>\n" + warn + "\n</pre>",
-		"4: <kbd> と <samp>":       "<kbd>" + warn + "</kbd> <samp>" + warn + "</samp>",
+		"4: インラインコード":       "`" + warn + "`",
+		"4: コードブロック":        "```go\n// " + warn + "\n```",
+		"4: Mermaid の図":     "```mermaid\ngraph TD\nA[" + warn + "]\n```",
+		"4: 字下げのコード":        "    " + warn,
+		"4: <pre>":          "<pre>\n" + warn + "\n</pre>",
+		"4: <kbd> と <samp>": "<kbd>" + warn + "</kbd> <samp>" + warn + "</samp>",
+		"4: <tt>":           "<tt>" + warn + "</tt> <tt><b>" + warn + "</b></tt>", // 未確認。ショートコードと同じ扱いにする（4.279.0。BUG-205）
 		"4: 入れ子の <kbd> の、内側を閉じた後": "<kbd><kbd>Ctrl</kbd> " + warn + "</kbd>", // 4.188.0
 		"4: 行の中の数式":               "$" + warn + "$",
 		"4: ブロックの数式":              "$$\n" + warn + "\n$$",
@@ -100,6 +101,7 @@ func TestRender_LargeEmoji_Places(t *testing.T) {
 	for name, source := range map[string]string{
 		"14: 閉じ忘れた <kbd> の中":      "<kbd>Ctrl " + warn,
 		"14: 閉じ忘れた <code> の後ろの段落": "<code>a\n\n後ろ " + warn,
+		"14: 閉じ忘れた <tt> の後ろの段落":   "<tt>a\n\n後ろ " + warn,
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := emojiHTML(t, warn+" 初め\n\n"+source+"\n")

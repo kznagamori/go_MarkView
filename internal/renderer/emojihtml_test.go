@@ -22,6 +22,9 @@ func TestRender_ShortcodesInHTML(t *testing.T) {
 			"<details><summary>🎉 S</summary><p align=\"center\">🎉</p></details>"},
 		{"1 中の要素", "<div><b>:tada:</b><kbd>:tada:</kbd><samp>:tada:</samp><a href=\"https://example.com\">:tada:</a></div>",
 			"<div><b>🎉</b><kbd>🎉</kbd><samp>🎉</samp><a href=\"https://example.com\">🎉</a></div>"},
+
+		// ケース 15: <tt> の中は、<code> と同じく替えない（4.279.0。BUG-205。公開ファイルで確かめた）
+		{"15 tt", "<div><tt>:tada:</tt> :tada: <tt><b>:tada:</b></tt></div>", "<div><tt>:tada:</tt> 🎉 <tt><b>:tada:</b></tt></div>"},
 		{"1 大きく出す絵文字", "<div>:warning: a</div>", "<div>" + lg(warn) + " a</div>"},
 
 		// ケース 2: 最初の :名前: の前
@@ -174,6 +177,11 @@ func TestRender_HTMLText_OpenCode(t *testing.T) {
 		{"code を閉じ忘れた後ろの見出し", "<div><code>a</div>\n\n<h3>:tada: $a$</h3>\n\n<p>:tada: $x$</p>", 1, []string{"a"}},
 		{"見出しの中の code", "<h3><code>:tada: $x$</code> $a$ と</h3>\n\n<p>:tada:</p>", 1, []string{"a"}},
 		{"閉じたもの", "<p><code>:tada: $x$</code><b>:tada:</b> $a$</p>\n<pre>:tada: $y$</pre>\n<p>:tada:</p>", 2, []string{"a"}},
+
+		// ケース 16: tt の中は、絵文字だけ替えず、数式は数式にする。閉じ忘れは code と同じく続く（続くものは未確認。4.279.0。BUG-205）
+		{"tt の中", "<p><tt>:tada: $a$</tt> :tada: $b$</p>", 1, []string{"a", "b"}},
+		{"閉じ忘れた tt の後ろ", "<div><tt>x</div>\n\n<p>:tada: $a$</p>\n\n<h3>:tada:</h3>", 1, []string{"a"}},
+		{"セルの中で閉じ忘れた tt", "<table>\n<tr><td><tt>:tada:</td><td>:tada: $a$</td></tr>\n</table>", 1, []string{"a"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -194,8 +202,8 @@ func TestRender_HTMLText_OpenCode(t *testing.T) {
 // TestRender_HTMLText_TooDeep は、入れ子が深すぎて木にできない文書では、絵文字はタグの数で決めて替え、数式は文字のまま出すことを
 // 検証する（UT-237 のケース 14。根拠: IMP-147 / IMP-148）。
 func TestRender_HTMLText_TooDeep(t *testing.T) {
-	got := emojiHTML(t, strings.Repeat("<div>", 600)+"<code>:tada:</code><p>:tada: $x$</p>"+strings.Repeat("</div>", 600))
-	if !strings.Contains(got, "<code>:tada:</code><p>🎉 $x$</p>") {
+	got := emojiHTML(t, strings.Repeat("<div>", 600)+"<code>:tada:</code><tt>:tada:</tt><p>:tada: $x$</p>"+strings.Repeat("</div>", 600))
+	if !strings.Contains(got, "<code>:tada:</code><tt>:tada:</tt><p>🎉 $x$</p>") {
 		t.Errorf("HTML の中ほど = %q", got[len(got)/2-80:len(got)/2+80])
 	}
 }
