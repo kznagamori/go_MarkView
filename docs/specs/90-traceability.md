@@ -228,7 +228,7 @@ flowchart LR
 | MD-023 | 引用 | IMP-111 | DSP-121 |
 | MD-024 | 表 | IMP-111, IMP-229, IMP-262, IMP-116 | DSP-122, DSP-121, DSP-125, DSP-131 |
 | MD-025 | 水平線・段落・改行 | IMP-111 | DSP-121 |
-| MD-026 | 折りたたみ | IMP-116, IMP-223, IMP-224, IMP-241, IMP-111, IMP-220 | DSP-121, DSP-022, DSP-023 |
+| MD-026 | 折りたたみ | IMP-116, IMP-223, IMP-224, IMP-241, IMP-111, IMP-220, IMP-266 | DSP-121, DSP-022, DSP-023 |
 | MD-030 | シンタックスハイライト | IMP-114 | DSP-013 |
 | MD-031 | 対応言語 | IMP-114 | DSP-013 |
 | MD-032 | コードブロックの体裁 | IMP-115, IMP-114 | DSP-250, DSP-121 |
@@ -242,7 +242,7 @@ flowchart LR
 | MD-071 | 画像 | IMP-118, IMP-228, IMP-312, IMP-128, IMP-226, IMP-116 | DSP-123, DSP-124 |
 | MD-072 | 生 HTML の扱い（サニタイズ） | IMP-116, IMP-225, IMP-120, IMP-118, IMP-226, IMP-228, IMP-111 | DSP-121, DSP-122, DSP-024, DSP-124 |
 | MD-073 | Front Matter | IMP-111, IMP-125, IMP-268, IMP-121, IMP-269, IMP-138, IMP-148 | DSP-131, DSP-024 |
-| MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269, IMP-235 | DSP-270, DSP-124, DSP-024, DSP-352, DSP-381, DSP-275 |
+| MD-080 | Mermaid の描画対象 | IMP-115, IMP-231, IMP-228, IMP-220, IMP-250, IMP-253, IMP-269, IMP-235 | DSP-270, DSP-124, DSP-024, DSP-352, DSP-381, DSP-275, DSP-121 |
 | MD-081 | Mermaid のセキュリティ設定 | IMP-231, IMP-223 | DSP-173 |
 | MD-082 | Mermaid の遅延読み込み | IMP-230, IMP-120, IMP-260 | — |
 | MD-083 | PlantUML の描画対象 | IMP-119, IMP-233, IMP-228, IMP-269, IMP-236 | DSP-272, DSP-124, DSP-275 |
@@ -490,7 +490,7 @@ flowchart LR
 | IMP-263 | 取り消し・やり直し | FR-144, UI-090, FR-161, FR-162 |
 | IMP-264 | 編集欄（共通の部品とコードブロック） | FR-014, FR-015, FR-051, FR-110, FR-120, FR-140, FR-141, FR-142, FR-145, UI-053, UI-055, UI-090, NFR-012, FR-143, FR-028, UI-058, FR-123, FR-072, FR-150, FR-144, NFR-061, FR-073, FR-161, FR-162, FR-124 |
 | IMP-265 | 選んだ文字の修飾 | FR-063, FR-146, FR-147, UI-021, UI-085, NFR-012, UI-020, UI-090, FR-072, NFR-061 |
-| IMP-266 | 見える文字の数え方 | FR-146, FR-147, BR-054, NFR-061 |
+| IMP-266 | 見える文字の数え方 | FR-146, FR-147, BR-054, NFR-061, MD-026 |
 | IMP-267 | 行番号の列 | FR-028, UI-056, UI-021, UI-110, NFR-012, NFR-030, FR-081, NFR-061, UI-020, UI-115, FR-072, FR-073, FR-160, FR-124 |
 | IMP-268 | Front Matter の切り替え | FR-029, UI-057, MD-073, FR-080, UI-021, UI-024, UI-110, NFR-030, FR-060, UI-020, UI-115, FR-072, MD-003, FR-110 |
 | IMP-269 | `GitHub view` の切り替え | FR-072, UI-027, MD-003, FR-023, FR-024, FR-029, FR-070, FR-080, FR-130, FR-140, FR-147, MD-070, UI-020, UI-021, UI-053, UI-054, UI-057, UI-090, UI-110, UI-115, MD-060, MD-073, MD-080, MD-083, NFR-012, FR-073, UI-028, FR-124 |
@@ -573,7 +573,7 @@ flowchart LR
 | DSP-116 | ファイルツリーの並べ替えの枚 | UI-034, UI-030, UI-024, FR-038, UI-105 |
 | DSP-117 | 「上へ」のボタン | FR-039, UI-035, UI-024, UI-030 |
 | DSP-120 | 本文ペインの領域 | UI-050, UI-056, FR-160 |
-| DSP-121 | 本文要素 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-070, FR-020, NFR-061, FR-147, MD-072, MD-020, FR-146, FR-028, FR-029, MD-002, MD-032, MD-010, MD-051 |
+| DSP-121 | 本文要素 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-070, FR-020, NFR-061, FR-147, MD-072, MD-020, FR-146, FR-028, FR-029, MD-002, MD-032, MD-010, MD-051, MD-080 |
 | DSP-122 | 表 | MD-024, UI-050, UI-057, MD-003, MD-072, FR-126 |
 | DSP-123 | 画像 | FR-022, MD-071, NFR-061, FR-027, FR-110 |
 | DSP-124 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, UI-050, UI-053, MD-080, MD-083, FR-027, FR-145, FR-123, FR-072, FR-150, UI-027, MD-088, MD-072, MD-071, FR-124 |
@@ -795,7 +795,7 @@ flowchart LR
 > | [BUG-175](../bugs/2026-12-29-bug-175-alert-inside-html-element.md)（`<details>` や `<div>` の中の `> [!NOTE]` が、GitHub と違って Alert になる。`v1.0.0` から。両方の表示。4.247.0 で足した） | UT-204 のケース 31〜41、UT-230 のケース 19。UT-214 のゴールデンは見本を足した分 | E2E-233 の手順 7 と確認内容 12〜14。`testdata/showcase.md` の「GitHub Alerts」の節 | `internal/renderer` の `alertplace.go`・`alerts.go`・`mathplace.go` | コードも済（4.247.0） |
 > | [BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)（本文の無い `> [!NOTE]` が、GitHub と違って、見出しだけの Alert になる。`v1.0.0` から。両方の表示。4.248.0 で足した） | UT-204 のケース 5・42〜45、UT-230 のケース 8・19。UT-214 のゴールデンは見本を足した分 | E2E-233 の手順 8 と確認内容 15・16。`testdata/showcase.md` の「GitHub Alerts」の節 | `internal/renderer` の `alertbody.go`・`alerts.go`・`alertmarker.go` | コードも済（4.248.0） |
 > | [BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)（リストの項目か引用のすぐ次の行にタグだけを書いた行が、GitHub と違って、項目や引用の続きになる。`v1.0.0` から。両方の表示。4.249.0 で足した） | UT-209 のケース 118〜122、UT-218 のケース 20、UT-831 の `classify` のケース 9。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 8 と確認内容 80〜82。`testdata/showcase.md` の「生 HTML」の節の終わり | `internal/renderer` の `lazytag.go`・`linkend.go`、`scripts/ghcompare/classify.go` | コードも済（4.249.0） |
-> | [BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)（`GitHub view` で、GitHub が文字だけで出すリンク（`[図](#fig:one)` など）が、リンクのまま出る。`v1.2.0-rc.6` から。`GitHub view` だけ。4.250.0 で足した） | UT-217 のケース 35〜39、UT-209 のケース 123、UT-227 のケース 31、UT-826 のケース 45〜48。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 9 と確認内容 83〜85。`testdata/showcase.md` の「リンク」の節 | `internal/renderer` の `nolink.go`・`editref.go`・`colorstyle.go`・`sanitize.go`、`frontend/js/` の `githublinks.js`・`refs.js` | コードも済（4.250.0） |
+> | [BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)（`GitHub view` で、GitHub が文字だけで出すリンク（`[図](#fig:one)` など）が、リンクのまま出る。`v1.2.0-rc.6` から。`GitHub view` だけ。4.250.0 で足した） | UT-217 のケース 35〜39、UT-209 のケース 123、UT-227 のケース 31、UT-826 のケース 45〜48。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 12 と確認内容 83〜85。`testdata/showcase.md` の「リンク」の節 | `internal/renderer` の `nolink.go`・`editref.go`・`colorstyle.go`・`sanitize.go`、`frontend/js/` の `githublinks.js`・`refs.js` | コードも済（4.250.0） |
 > | [BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md)（書き手が HTML に `class="footnotes"` と書いた一覧が、MarkView の脚注の体裁で出る。`v1.0.0` から。両方の表示。4.251.0 で足した） | UT-209 のケース 124〜128。UT-817 の照合の文書（`testdata/smoke.md`）と、UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 8 と確認内容 86。`testdata/showcase.md` の「生 HTML」の節の終わり | `internal/renderer` の `footnoteclass.go`・`renderer.go`・`sanitize.go` | コードも済（4.251.0） |
 > | [BUG-180](../bugs/2026-12-29-bug-180-front-matter-nested-table-margin.md)（Front Matter の表で、入れ子の表の中の表の下に、GitHub にある 16px の余白が無い。`v1.2.0-rc.5` から。両方の表示。4.252.0 で足した） | 対象外（CSS だけで決まる）。UT-214 のゴールデンは見本を足した分 | E2E-413 の手順 3・11 と確認内容 22。`testdata/showcase.md` と `testdata/e2e/frontmatter/yaml.md` の `nested` | `frontend/css/components.css` | コードも済（4.252.0） |
 > | [BUG-181](../bugs/2026-12-29-bug-181-br-inside-code.md)（`<code>` の中に書いた `<br>` で、GitHub に無い改行や空行が出る。`v1.0.0` から。両方の表示。4.253.0 で足した） | 対象外（CSS だけで決まる）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 8 と確認内容 87。`testdata/showcase.md` の「生 HTML」の節の終わり | `frontend/css/markdown.css` | コードも済（4.253.0） |
@@ -817,6 +817,15 @@ flowchart LR
 > | [BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)（`<section>` のタグを落とすので、節へのリンクが移れず、文書の終わりの余白が GitHub と違う。`v1.0.0` から。両方の表示。BUG-180 の公開ページの見比べで見つけた。4.270.0 で足した） | UT-209 のケース 141〜143（新しい `sectiontag_test.go`）、UT-817（`testdata/smoke.md`）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 9 と確認内容 90・91。`testdata/showcase.md` の「生 HTML」の節 | `internal/renderer` の `sanitize.go`（IMP-116）・`alertbody.go`・`alertplace.go`（IMP-112）、`frontend/js/visible.js`（IMP-266）、`scripts/ghcompare`（BR-055） | コードも済（4.270.0） |
 > | [BUG-198](../bugs/2026-12-30-bug-198-kbd-size.md)（見出しや太字の中の `<kbd>` が、GitHub より大きく太い。`v1.0.0` から。両方の表示。公開ページの見比べで見つけた。4.271.0 で足した） | 対象外（CSS。UT-002）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 10 と確認内容 92。`testdata/showcase.md` の「生 HTML」の節 | `frontend/css/markdown.css`（DSP-121） | コードも済（4.271.0） |
 > | [BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)（`GitHub view` で、Front Matter のエラーと一緒に出す原文に、閉じの `---` の後ろの空行が入らない。`GitHub view` だけ。公開ページの見比べで見つけた。4.273.0 で足した） | UT-227 のケース 37〜39、UT-209 のケース 144・145 | E2E-413 の手順 11 と確認内容 25。`testdata/e2e/frontmatter/alias.md` | `internal/renderer/` の `frontmattergh.go`・`frontmatter.go`・`sanitize.go`、`frontend/js/frontmatter.js`（MD-073, IMP-116, IMP-125, IMP-268） | コードも済（4.273.0） |
+> | [BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md)（題の無い折りたたみの見出しが、W1 では「詳細」、L1 では `Details` になり、検索でも見つからない。`v1.0.0` から。公開ページの見比べで見つけた。4.274.0 で足した） | UT-209 のケース 146〜149、UT-214、UT-817 | E2E-231 の手順 11 と確認内容 93・94 | `internal/renderer/` の `detailstitle.go`・`rootimage.go`・`lines.go`・`renderer.go`、`frontend/js/visible.js`（MD-026, IMP-116, IMP-266） | コードも済（4.274.0） |
+> | [BUG-201](../bugs/2026-12-30-bug-201-duplicate-line-number.md)（見出しや表から始まるリストの項目で、同じ行番号が 2 つ重なって読めない。`v1.2.0-rc.5` から。BUG-192 の確かめで見つけた。4.275.0 で足した） | 対象外（UT-002） | E2E-412 の手順 1・13 と確認内容 18・19、E2E-232 の確認内容 13 | `frontend/js/linerows.js`（UI-056, IMP-267, DSP-130） | コードも済（4.275.0） |
+> | [BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md)（見出しの列が区切りの行より少ない表を、GitHub と違って表として出す。`v1.0.0` から。両方の表示。公開ファイルの見比べで見つけた。4.276.0 で足した） | UT-201 のケース 7〜12、UT-218 のケース 23（新しい `tablecolumns_test.go`）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 2 と確認内容 95。`testdata/showcase.md` の「表」の節 | `internal/renderer` の `tablecolumns.go` ほか（MD-024, IMP-111） | コードも済（4.276.0） |
+> | [BUG-203](../bugs/2026-12-30-bug-203-block-after-table.md)（表のすぐ次の行の、番号の項目と字下げの行を、GitHub と違って表の行にする。`v1.0.0` から。両方の表示。BUG-195 の調べで見つけた。4.277.0 で足した） | UT-201 のケース 13〜19、UT-218 のケース 24（新しい `tableend_test.go`）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 2 と確認内容 96。`testdata/showcase.md` の「表」の節 | `internal/renderer` の `tableend.go`（MD-024, IMP-111） | コードも済（4.277.0） |
+> | [BUG-204](../bugs/2026-12-30-bug-204-self-closed-raw-tag.md)（`<pre/>` だけの行から後ろが、GitHub と違って、閉じのタグまで文字のまま出る。`v1.0.0` から。両方の表示。BUG-196 の調べで見つけた。4.278.0 で足した） | UT-209 のケース 150〜153、UT-218 のケース 25（新しい `lazytag_slash_test.go`）。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 8 と確認内容 97。`testdata/showcase.md` の「生 HTML」の節 | `internal/renderer` の `lazytag.go`（MD-072, IMP-111） | コードも済（4.278.0） |
+> | [BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)（`<tt>` の文字が、GitHub と違って、普通の文字で出る。`v1.0.0` から。両方の表示。BUG-204 の公開ファイルの調べで気づいた。4.279.0 で足した） | UT-204 のケース 41、UT-205 のケース 86、UT-209 のケース 154・155（新しい `ttelement_test.go`）、UT-235 のケース 24、UT-236 のケース 4・14、UT-237 のケース 14〜16、UT-238 のケース 14。UT-214 のゴールデンは見本を足した分 | E2E-231 の手順 10 と確認内容 98。`testdata/showcase.md` の「生 HTML」の節 | `internal/renderer`（MD-072, MD-051, IMP-116, IMP-145, IMP-147）、`frontend/css/markdown.css`（DSP-121）、`scripts/ghcompare` の `collect.js`（BR-055） | コードも済（4.279.0） |
+> | [BUG-206](../bugs/2026-12-30-bug-206-mermaid-label-kbd.md)（Mermaid の図のラベルに書いた `<kbd>` で、ラベルの文字が切れる。倍率 200 % では下の行が消え、W1 では 100 % でも長いラベルの終わりが切れる。既定の表示だけ。BUG-198 の画面の検査で気づいた。4.281.0 で足した） | UT-834 のケース 30〜32（描画スモークの scale 部） | E2E-234 の手順 16 と確認内容 24・25。`testdata/e2e/mermaid.md` の 7 節 | `frontend/css/markdown.css`（MD-080, DSP-121, DSP-270, IMP-231）、`scripts/smoke`（BR-054） | コードも済（4.281.0） |
+> | [BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)（`GitHub view` で、YAML として読めない Front Matter のエラーと原文の見た目が GitHub と違う。`GitHub view` だけ。BUG-199 の公開ページの見比べで気づいた。4.282.0 で足した） | UT-227 のケース 40〜43、UT-209 のケース 156・157、UT-831 のケース 8 | E2E-413 の手順 14 と確認内容 26。`testdata/e2e/frontmatter/broken-yaml.md` | `internal/renderer/frontmatterproblem.go`・`frontmatter.go`・`frontmatteryaml.go`・`sanitize.go`、`frontend/js/refs.js`・`frontmatter.js`・`strings.js`、`frontend/css/github.css`（MD-073, MD-003, UI-057, IMP-125, IMP-268）、`scripts/ghcompare`（BR-055） | コードも済（4.282.0） |
+> | [BUG-208](../bugs/2026-12-30-bug-208-nested-strong.md)（太字のすぐ内側の太字を、GitHub と違って入れ子のまま出す。見た目は同じ。`v1.0.0` から。両方の表示。BUG-200 の公開ページの見比べで気づいた。4.283.0 で足した） | UT-201 のケース 20〜22、UT-214 | 対象外（見た目が変わらない。`scripts/ghcompare` で `testdata/showcase.md` を見る） | `internal/renderer/strong.go`・`renderer.go`・`frontmattergh.go`（MD-025, MD-073, IMP-111） | コードも済（4.283.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

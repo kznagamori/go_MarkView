@@ -1045,9 +1045,8 @@ goldmark.New(
     goldmark.WithExtensions(
         // GFM の内訳を個別に登録する。表の桁揃えを style 属性ではなく align 属性で
         // 出させ、出力から style を一掃するため（MD-024, MD-072, IMP-116）。
-        extension.NewTable(
-            extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute),
-        ),
+        // 列の数が合わない段落を表にしない（tablecolumns.go。4.276.0。それまでは extension.NewTable）。
+        tableExtension{},
         extension.Strikethrough, // 打消し線（MD-024）
         extension.TaskList,      // タスクリスト（MD-022）
         footnoteExtension{},    // 脚注（MD-050）。goldmark の NewFootnote に、戻りリンクの記号と id の接頭辞と、印の付いたクラスを渡す（4.251.0）
@@ -1080,6 +1079,7 @@ goldmark.New(
         gmrenderer.WithNodeRenderers( // goldmark の renderer パッケージ
             util.Prioritized(codeBlockRenderer{}, 500),
             util.Prioritized(htmlBlockRenderer{}, 500), // 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）
+            util.Prioritized(strongRenderer{}, 500),    // 太字のすぐ内側の太字のタグを出さない（4.283.0）
         ),
     ),
 )
@@ -1113,12 +1113,18 @@ goldmark.New(
   - **HTML のブロック（行の頭の宣言）は変えない。** cmark-gfm も空白を見ない。
   - **構文木を作る前に決める**ので、見出しの文字とアンカー（IMP-117）・見える文字（IMP-123）・書き換えの位置（IMP-121）は、手を入れずにそろう。書き出すときに文字へ戻す方法（tagfilter の形）は採らない——それぞれの所で同じ判断が要る。
   - **TOML の本文の goldmark（IMP-125）と、数式を守らない構文解析器（IMP-146）も、同じ `newParser()` を使う。**
+- **太字のすぐ内側の太字は、タグを出さない**（MD-025。4.283.0。[BUG-208](../bugs/2026-12-30-bug-208-nested-strong.md)。`internal/renderer/strong.go` の `strongRenderer`）。goldmark の強調の描画器を優先度 500 で上書きし、親が太字の `ast.Emphasis` のときだけ、開きも閉じも書かない。**構文木は変えない**ので、書き換えの位置（IMP-121）と見える文字（IMP-123）はそのままである。本文と、TOML の本文（IMP-125）の両方に登録する。
+- **見出しと区切りの列の数が違う段落は、表にしない**（MD-024。4.276.0。[BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md)。`internal/renderer/tablecolumns.go`）。goldmark は、見出しの足りないセルを空で補ってから数を比べるので、見出しのほうが少ないものも表にする。
+  - 標準の表の拡張のうち、段落を表に替える所だけを包む（`tableTransformer`）。一番上の区切りの行と、そのすぐ上の行の列の数を `tableColumns` で数え、違えば何もしない。同じなら標準の変換に渡す。構文木の変換と描画器は標準のもので、優先度も同じ。
+  - **表を登録する所は、どれも `tableExtension` を使う**——本文・TOML の本文（IMP-125）・数式を守らない構文解析器（IMP-146）。`extension.Table` と `extension.NewTable` を直に使わない。下の `lazytag.go` の「表になるか」も `tableTransformer` を使う。判定が分かれると、表でない段落をタグだけの行が切ったり、GitHub が数式にするかを取り違えたりする。
+  - **goldmark を上げるときは、`extension/table.go` を読み直す**（区切りの行の形は `lazytag.go` の `tableDelimiter`。goldmark v1.8.5）。
 - **リストの項目か引用のすぐ次の、タグだけの行は、cmark-gfm と同じ所で切る**（MD-072。4.249.0。[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)。配置は `internal/renderer/lazytag.go`）。HTML のブロックの 7 つ目の形（1 つの完全なタグだけの行）は段落を切れない。goldmark は「開いている一番内側のブロックが段落か」で、cmark-gfm は「その行が届いた入れ物が段落か」で決めるので、字下げも `>` も無い行で分かれる。
   - 標準の HTML のブロックの構文解析器を包み、**開いている段落の親が、`Open` に渡された `parent`（その行が届いた入れ物）でないときだけ**、開いているブロックが無いと答える文脈を渡す。ほかの判断（タグの形・終わりの決まり・段落を切れる 1〜6 つ目の形）は標準のものに任せる。標準の `Open` が `LastOpenedBlock` を使うのは、段落の続きかを見るためだけである（goldmark v1.8.5）。**goldmark を上げるときは、ここを読み直す。**
   - **表のすぐ次のタグだけの行も、同じ所で切る**（4.268.0。[BUG-195](../bugs/2026-12-29-bug-195-tag-line-after-table.md)）。cmark-gfm は区切りの行を読んだ所で段落を表に替えるが、goldmark は段落を閉じるときに替えるので、それまでは段落の続きとして読む。**開いている段落が表になると分かったときも**、開いているブロックが無いと答える。
-    - 表になるかは、一番上の区切りの行と、その上の行で決める（goldmark と同じ）。列の数の数え方と、上から取り除くリンクの定義（`[文字]: URL`）は、goldmark の 2 つの変換（`LinkReferenceParagraphTransformer`・`NewTableParagraphTransformer`）に、写した段落を渡して任せる。文脈（`parser.Context`）は新しいものを渡し、参照とセルの控えを本物に混ぜない。
+    - 表になるかは、一番上の区切りの行と、その上の行で決める（goldmark と同じ）。列の数の数え方と、上から取り除くリンクの定義（`[文字]: URL`）は、本物と同じ 2 つの変換（goldmark の `LinkReferenceParagraphTransformer` と、上の `tableTransformer`）に、写した段落を渡して任せる。文脈（`parser.Context`）は新しいものを渡し、参照とセルの控えを本物に混ぜない。
     - **段落のどこまで見たかを文脈に覚え、行のたびに初めから探さない**（NFR-011）。タグだけの行が何万行も続く段落で、時間が行の数の 2 乗に伸びる。
   - **段落の外の `</script>`・`</style>`・`</pre>` だけの行も、7 つ目の形として始める**（4.269.0。[BUG-196](../bugs/2026-12-29-bug-196-raw-close-tag-line.md)）。CommonMark の決まりの文は、7 つ目の形からこの 3 つの名前を除いていて、goldmark はそのとおりに作られているが、cmark-gfm の実装（`scanners.re` の `html_block_start_7`）は除いていない。標準の `Open` が断った後に、段落の外（上の 2 つで段落が無いとみなしたものを含む）で、この形の行なら自分でブロックを作る。終わりの決まり（空行）は標準の `Continue` に任せる。開きのほうは 1 つ目の形なので、手を入れない。
+  - **`<pre/>`・`<script/>`・`<style/>`・`<textarea/>` で始まる行は、標準の `Open` に渡さない**（4.278.0。[BUG-204](../bugs/2026-12-30-bug-204-self-closed-raw-tag.md)）。標準のものは `/>` も 1 つ目の形（閉じのタグまで）に数えるが、cmark-gfm も CommonMark の決まりの文も数えない。タグだけの行で段落の外なら 7 つ目の形として自分で始め、ほかは断る（段落の文字になる）。標準のものは 7 つ目の形からも `script`・`style`・`pre` を除いているので、1 つ目の形から外すだけだと、タグだけの行まで段落になる。
   - **標準のものと並べて登録せず、置き換えて包む**（`newParser()`）。TOML の本文（IMP-125）・数式を守らない構文解析器（IMP-146）・書き換えの位置（IMP-121）も同じ `newParser()` を使うので、手を入れずにそろう。
 
 ### IMP-112: GitHub Alerts 拡張 **MUST**
@@ -1164,7 +1170,7 @@ func (t *alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc p
    - `alignTextElements`（IMP-116。GitHub の画面にも残る要素）に無い要素は、`tt` を除いて、飛ばして外側を見る（`section` は 4.270.0 で一覧に入れた。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)）。GitHub はサニタイズの後に見分けるためである。
    - 種別の行を持つ引用か、生 HTML が無ければ、木を組まない。木にできなければ（入れ子が深すぎる文書など）、4.246.0 までと同じく Alert にする。
 7. **種別の行のほかに、画面に残るものがあること**（MD-040 の表。4.248.0。[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)。配置は `internal/renderer/alertbody.go`）。種別の段落の残りと、後ろのブロックを順に見て、1 つでも残るものがあれば Alert とする。
-   - **残らないもの**: 空白だけの文字（文字参照を解いた後で見る。全角の空白と NBSP は空白とみなさない）・注釈・リンクの定義・脚注の一覧（後で文書の終わりへ移る）と、`allowedElements` に無い要素のタグ（`tt` は GitHub の画面に残るので、残るものに数える）。
+   - **残らないもの**: 空白だけの文字（文字参照を解いた後で見る。全角の空白と NBSP は空白とみなさない）・注釈・リンクの定義・脚注の一覧（後で文書の終わりへ移る）と、`allowedElements` に無い要素のタグ。
    - 生 HTML は、tagfilter（`filterRawHTML`）を当ててからトークナイザで読む。文字として出るタグ（`<script>` など）は残る。`src` のある `<image>` は `<img>` と読む。閉じのタグは、`</p>` と `</br>` だけを残るものとする（HTML の決まりで、開きのタグが補われる）。
    - 段落の途中の、段落を終わらせるタグ（`[!NOTE]<main>`）は、消える要素でも残るものとする。段落が 2 つに分かれ、GitHub では空の段落が残る。
    - 上のどれでもないノード（画像・コード・リスト・表・数式など）は、中身を見ずに、残るものとする。
@@ -1363,7 +1369,7 @@ func Policy() *bluemonday.Policy
   - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）/ `front-matter-body`（TOML の原文を本文として描いたもの。`div`。IMP-125。4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）
   - chroma のクラス（`chroma` とトークンクラス。下記）。**行を包む `line` / `cl` も chroma のクラスとして通る**（`chroma.StandardTypes` の `Line` / `CodeLine`）。言語の無いコードブロックと図の原文を包むのにも同じ語を使う（IMP-115。4.116.0）
   - **文字色のクラス（`md-color-red` など）は入れない**（下の `style` の後処理だけが付ける）
-- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****4.160.0 で、別名を使った YAML の印 `data-alias`（値は `1` だけ。IMP-125。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）を足した。****4.259.0 で、GitHub がエラーに書く位置 `data-escape`（値は `^[1-9][0-9]*:[1-9][0-9]*$`。IMP-125。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)）を足した。****4.273.0 で、原文の後ろの空行の数 `data-tail`（値は `^[1-9][0-9]{0,3}$`。IMP-125。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
+- `div` の `data-lang` / `data-mermaid` / **`data-plantuml`** / **`data-puml-error`** / `data-wavedrom`（4.131.0） / `data-source` / `data-ref`（コードブロックと図のブロックの目印。下記）/ **`data-locked`**（値は `1` だけ。IMP-115）/ **`data-fence`**（` ```math ` のブロック数式の印。値は `1` だけ。IMP-113。4.146.0）を許可する。**4.116.0 で、Front Matter の器（IMP-125）の `data-format`（値は `^(?:yaml|toml)$`）と `data-error`（値は `^[0-9]*$`。空文字を含む）を足した。****4.160.0 で、別名を使った YAML の印 `data-alias`（値は `1` だけ。IMP-125。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）を足した。****4.259.0 で、GitHub がエラーに書く位置 `data-escape`（値は `^[1-9][0-9]*:[1-9][0-9]*$`。IMP-125。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)）を足した。****4.273.0 で、原文の後ろの空行の数 `data-tail`（値は `^[1-9][0-9]{0,3}$`。IMP-125。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)）を足した。****4.282.0 で、読めない YAML の原因の語 `data-problem`（値は `^[A-Za-z][ -~]{0,99}$`。IMP-125。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)）を足した。****PlantUML の 2 つを落とすと、描画対象と拒んだブロックがフロントエンドから見えなくなる**（IMP-119, IMP-233）。
 - **`id`（値は `^\S+$`）は許すすべての要素に、`name`（同じ形）は `a` に許可する**（4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)。4.159.0 までは `id` を `h1`〜`h6` / `li` / `sup` / `div` だけに許し、`<a name="x">` と `<span id="x">` は残らなかった）。どちらもサニタイズの後の走査で `user-content-` を付ける（下の `id` の項）。**許可する要素を変えるときは、MD-072 と本項を同時に直す。**
 - **許さない要素のうち、bluemonday が中身ごと飛ばす要素（v1.0.27 の `addDefaultSkipElementContent`）は、`frame`・`frameset`・`noscript`・`nostyle`・`object` について中身を残す**（`AllowElementsContent`。MD-072。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）。残りの 6 つ（`iframe`・`noembed`・`noframes`・`script`・`style`・`title`）は tagfilter（IMP-111）でタグにならず届かないが、飛ばす扱いを残す（万一届いても中身を出さない）。**4.159.0 までは 11 個とも中身ごと飛ばし、閉じのタグが無いと文書の終わりまで飛ばしていた。**
 - **`open` は `details` に限って許可する**（MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）。値は縛らない（HTML では書いてあれば開く。GitHub も見ない）。イベントの属性（`ontoggle` ほか）はどの要素にも許可していないので、`open` を許しても落ちる（UT-209 のケース 60）。
@@ -1403,6 +1409,7 @@ func Policy() *bluemonday.Policy
 - **`align` は値を `(?i)^(?:left|center|right)$` に限って、`th` / `td` / `p` / `div` / `h1`〜`h6` / `img` / `table` と、`tr` / `thead` / `tbody` / `tfoot`（後の 4 つは 4.131.0）に許可する**（**大文字と小文字を区別しない**。`v1.2.0-rc.5` までは小文字だけで、`align="CENTER"` が落ちていた。MD-072）（4.105.0。[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。rc.3 で直した——rc.2 までは `th` / `td` だけで、GitHub の README でよく使う `<p align="center">` の中央寄せが効かなかった）。表の桁揃えは、goldmark に align 属性で出力させることで、`style` 属性を許可せずに MD-024 を満たす（IMP-111）。**`style` を許すのと違い、値を 3 つの語に絞るため、配置や大きさを変えて画面の要素に重ねる（チェックボックスやセルのクリックを横取りする。MD-072）ことには使えない。****4.160.0 で値を足した**（MD-072。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)）: `p`・`div`・`h1`〜`h6`・`th`・`td`・`tr`・`thead`・`tbody`・`tfoot` は `(?i)^(?:left|center|right|justify)$`、`img` は `(?i)^(?:left|center|right|top|middle|bottom|baseline|texttop|absmiddle|abscenter|absbottom)$`、`table` は今どおり 3 つ。
   - **4.212.0 で、文字を持つほかの要素と、値の `middle` を足した**（MD-072。[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)）: 要素の一覧は `sanitize.go` の `alignTextElements`、値は `alignTextPattern`（`(?i)^(?:left|center|middle|right|justify)$`）。1 つの要素に規則を 2 つ書かない（どちらかに合えば通るため、値の縛りが緩む）。
   - **4.270.0 で、`section` を `allowedElements` と `alignTextElements` の両方に足した**（MD-072。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)）。**片方だけに足さない**——bluemonday は、属性を許した要素を、要素の一覧に無くても通す。一覧（`allowedElements`）は Alert の本文（IMP-112）と数式（IMP-146）の見分けも読むので、通る要素と食い違う。
+  - **4.279.0 で、`tt` も両方に足した**（[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)）。Alert の見分けにあった `tt` だけの例外は、要らなくなったので外した。中の文字の扱いは IMP-138・IMP-147。
   - **すぐ中が `<code>` の `<pre>` の `align` は、サニタイズの前の走査で落とす**（`colorstyle.go` の `preAlign`。上の `style` と同じ走査）。`<pre>` を読んだ時点では中が分からないので、出力の上の区間を控えておき、空白だけをはさんで `<code>` の開始タグが来たら、`align` を除いた綴りに書き直す。
 - **`style` 属性は、`span` の `color` だけを、値が文字色の一覧（`TextColors`。FR-147）の Light の値であるときに限って通す**（MD-072。4.75.0）。値の大文字と小文字、コロンの後の空白の有無の違いは許す（bluemonday は `color:#D1242F` を `color: #D1242F` に整える。実現性検討の付録 A.3）。一覧に無い値・`color` 以外の指定・`span` 以外の要素の `style` は落とす。
   - **`color` 以外の指定を含む `style` は、`color` の指定も含めて落とす**（4.77.0。利用者の判断。MD-072）。**bluemonday は宣言ごとに絞り、許可した宣言だけを残す**（v1.0.27 の `sanitizeStyles`）ため、そのままでは `color: #d1242f; font-weight: bold` が赤で描かれ、Go が色と読むもの（IMP-123 と IMP-124 の「MarkView の形」）と食い違う——画面は赤いのに、`Default` を選んでも色が外れない。**生 HTML がある文書では、サニタイズの前に 1 回走査し、`style` が「一覧の色の `color` の宣言 1 つだけ」でない `span` の `style` を取り除く。** 末尾の `;` は許し、`!important` は含めない。**判定は IMP-123 と同じ関数で行う。**
@@ -1420,6 +1427,7 @@ func Policy() *bluemonday.Policy
   5. 候補が 1 つも残らなければ、`source` のタグごと取り除く。属性を増やさない（AR-031）
   6. **`media` か `type` が書いてあって、形（下の表）に合わない `source` は、要素ごと落とす。** 属性だけが落ちると条件の無い `source` になり、いつも選ばれてしまう。書いてあったかはサニタイズの後では分からないので、サニタイズの前の走査（上の `style` と同じ走査）で見て、その `source` の `srcset` を消しておく
 - **一番外側に直にある生 HTML の `img` を、1 枚ずつ `<p>` で包む**（MD-071。4.181.0。[BUG-113](../bugs/2026-12-20-bug-113-image-only-line.md)。`rootimage.go` の `wrapRootImages`）。サニタイズの後の走査がすべて終わった出力に対して行う（走査を省く文書では行わない——生 HTML が無ければ、画像は必ず段落などの中にある）。
+- **題から始まらない `details` の開始タグのすぐ後ろに、`<summary class="details-title">Details</summary>` を足す**（MD-026。4.274.0。[BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md)。`detailstitle.go` の `addDetailsTitles`）。上の画像の包みのすぐ後に行う。`wrapRootImages` と同じ骨組み（`numberedSkeleton`）を木に組んで、初めの子の要素と、題を足した `details` の中かを見る。**行の目印（`span.line-mark`。IMP-129）は書き手の要素に数えない**（空行の後ろに書いた題の前に入る）。木にできなければ足さない。クラスは画面の側が見分けるためのもので、書き手が書いた同じクラスはサニタイズで落ちている
   - **一番外側かは、`golang.org/x/net/html` の `ParseFragment`（器は `div`）で木を組み、根に直にあるかで決める。** 開いたタグを数えるだけの実装にしない——閉じ忘れた `<p>` は次の段落の始まりで閉じ、閉じ忘れた `<b>` は段落を出ても続くので、数えると取り違える（UT-209 のケース 99）
   - 木にするのは、タグの名前だけを写した骨組みである（文字と属性は写さない。`img` には通し番号を付ける）。出力には `<p>` と `</p>` を差し込むだけで、ほかのバイトは変えない
   - **`src` が `https://github.com/user-attachments/assets/` で始まる `img` は包まない**（先頭の一致で見る）
@@ -1773,7 +1781,7 @@ func (r *Renderer) VisibleTexts(source []byte) (map[string]string, error)
 | 脚注の戻りリンク | **2 文字（U+00A0 と `↩`（U+21A9））**（変換器が前に `&#160;` を 1 つ書く。構文木には無い）。**部品**とし、`Source` はどちらも長さ 0（段落の終わり）。**選択にかかったら選択から外す**（IMP-124 の 3。4.78.0。利用者の判断） |
 | 絵文字のショートコード（`shortcode`） | 絵文字の符号位置。部品。ソースの位置は、エスケープの記号を含めた綴りの全体（`:partly\_sunny:`。4.208.0） |
 | 自動リンク（`<https://…>`、`www.…` などの裸の URL） | 中の文字。部品（中にタグを入れるとリンクの範囲が変わる）。**裸の URL の中は、文字参照もエスケープも解かない**（GitHub と同じに綴りのまま見える。2 段目で見つけたものは解く。IMP-138。4.163.0）。GitHub だけが飲み込む後ろの日本語は、部品に入れない |
-| 生 HTML のタグ | 0（中の文字は数える） |
+| 生 HTML のタグ | 0（中の文字は数える）。変換器が折りたたみに足した題（IMP-116。[BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md)）は、構文木に無いので数えない |
 | タスクのチェックボックス | 0 |
 | 入れ子のブロックを持つリストの項目 | 文字の後ろの改行を数えない（変換器が書く。構文木には無い） |
 
@@ -1895,7 +1903,11 @@ TOML（`frontmattertoml.go`）:
 - **二重引用符の中に `\'` のある YAML**（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)。`internal/renderer/frontmatterescape.go` の `yamlQuoteEscape`）: 器に `data-escape="<行>:<桁>"` を付ける。`go.yaml.in/yaml/v3` は `\'` を `'` と読むので、読めた木からは分からない——木を書かれた順にたどり、二重引用符の値とキーごとに、もとの文字を見る（カーソルは前へだけ動かす。初めの 1 つで止まる）
   - **位置は GitHub がエラーに書くものと同じ**: 開きの引用符の位置で、行は区切りの間の 1 起点、桁は 1 起点の文字数。`Node` の位置は錨（`&name`）や型（`!!str`）の頭なので、そこから引用符まで飛ばす。**行は LF の行に直さない**（`yamlLines` を通さない。GitHub の読み手も U+0085・U+2028・U+2029 を改行と数える）
   - 確かめ: GitHub が使う読み手（libyaml 0.2.5）と、でたらめに組み立てた 4 万件で突き合わせた。`\'` で断られた 14,604 件の位置がすべて同じで、付けすぎも見落としも無かった（2026-12-29）
-  - 別名もあれば `data-alias` と両方付く。YAML として読めないもの（`data-error`）には付けない（今どおり、読めない理由と原文を出す）
+  - 別名もあれば `data-alias` と両方付く。YAML として読めないもの（`data-error`）には付けない（次の `data-problem` を付ける）
+- **YAML として読めないもの**（4.282.0。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)。`internal/renderer/frontmatterproblem.go` の `yamlProblem`）: `data-error` と並べて、器に `data-problem="<原因の語>"` を付ける。値は `go.yaml.in/yaml/v3` の誤りの文から頭（`yaml: ` と、あれば `line N: `）を除いたもので、GitHub が使う読み手（libyaml）の原因の語と同じである（yaml.v3 は libyaml を移したもの）
+  - `unknown anchor …`（錨の無い別名）は libyaml の誤りではないので、`data-problem` ではなく `data-alias="1"` を付ける
+  - `exceeded max depth …`（yaml.v3 だけの上限）と、MarkView の上限（`errFMLimit`）・パニック・TOML には付けない
+  - **誤りが 2 つ以上あると、GitHub と違う語になりうる**（yaml.v3 は 1 つ先まで読む）。確かめ: libyaml 0.2.5 と、変わった所を 1 つだけ入れた対応表 4 万件で突き合わせ、違ったのは 1,273 件。950 件は錨の無い別名と `\'`（どちらも別に扱う）、残る 323 件（0.8 %）は、後ろの行にも引っかかる所がある形など（2026-12-30）
 - **原文の後ろの空行**（4.273.0。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)。`frontmattergh.go` の `tailLines`）: GitHub がエラーと原文で出す YAML（`data-alias`・`data-escape`・`data-error` のどれかがある）で、閉じの区切りのすぐ後ろに空行（空白とタブだけの行を含む）が 2 行以上続けば、器に `data-tail="<空行の数>"` を付ける。数えるのは前処理（`cutFrontMatter`）で、**原文（`Text`）と本文のずれ（`shift`）は変えない**——行番号・書き換えの位置・既定の表示の原文は今までどおりである。1,000 を超えたら 1,000 とする（空行だけが続く文書で箱を際限なく伸ばさない）。TOML には付けない（`GitHub view` では本文の文字として出す）
 - **別名を使った YAML**（読めた YAML の木に別名のノード（`*name`。`<<: *name` を含む）が 1 つでもある）: 器に `data-alias="1"` を付ける。**表を組めない（上限を超えて `data-error` が付く）ものにも付ける**（4.161.0。レビューの指摘。GitHub は最初の別名で拒むので、表を組めるかに関わらず別名のエラーになる。木は別名の先を広げずに読むので、上限を超える入力でも止まらない）。錨（`&name`）だけで別名が無いものには付けない（GitHub が拒むのは別名を読むとき）。エラーの文言は Go が書かない（IMP-290）
 - **TOML**: 区切りの行を含めた原文を、**GFM の拡張だけを入れた別の goldmark**（表・取り消し線・タスクリスト・自動リンク（IMP-138 の拡張。4.163.0）・絵文字のショートコード（IMP-147 の拡張。4.208.0）。生 HTML は本文と同じ描画器で tagfilter を当てる。IMP-111）で描き、器の末尾に `div.front-matter-body` として置く。**見出しに `id` を付けず、目印（IMP-120）と行の目印（IMP-129）を付けず、図と数式のブロックを作らない**——アウトライン（`Headings`）にも入れない（文書を読み直さずに見せ方だけを替えるため。本文の見出しの `id` と重ならない）。読めない TOML でも描く（GitHub は TOML を読まない）。器ごと本文と一緒にサニタイズを通り、画像は生 HTML の画像と同じ規則で書き換える（IMP-118）。**このため、TOML の Front Matter があれば、本文に生 HTML が無くても走査し、本文の画像の記法の URL に印を付ける**（IMP-116, IMP-118。4.171.0。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)）。**裸の URL は、はじめから GitHub の範囲（IMP-138 の表の `GitHub view` の側。空白か `<` まで）で 1 つのリンクにする**（4.171.0。[BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)）——この部分は `GitHub view` の間しか見せないので、既定の表示の範囲に分けて `span` で囲む必要が無い。目印（`data-link` も）は付けない。**描いた結果は、開きと閉じをこの部分の中でそろえてから器に入れる**（`golang.org/x/net/html` で断片を木に組み直して書き出す `closeTags`。4.175.0。[BUG-111](../bugs/2026-12-20-bug-111-toml-body-unclosed-html.md)）——書き手の生 HTML を含むので、そろわないまま本文の前に置くと、閉じていない注釈が本文を飲み込み、閉じていない `div` が本文を隠れた器の中に入れる。組み直せなければ（入れ子が深すぎる）この部分を出さない
@@ -2062,7 +2074,7 @@ MD-070 / MD-003 / MD-073 / FR-063 / FR-146 / NFR-011 を実装する（4.163.0�
 
 | | 1 段目（Markdown を読むとき。cmark-gfm の autolink） | 2 段目（変換した HTML の文字。Rinku） |
 | --- | --- | --- |
-| 見る所 | Markdown の文字。**閉じていない `[` の後ろは見ない** | 1 段目で残った文字のすべて。`a`・`pre`・`code`・`kbd` の中は見ない（`samp` は見る） |
+| 見る所 | Markdown の文字。**閉じていない `[` の後ろは見ない** | 1 段目で残った文字のすべて。`a`・`pre`・`code`・`kbd` の中は見ない（`samp` と `tt` は見る。`tt` は公開ファイル 60 個の 195 か所で確かめた） |
 | `http://` / `https://` | `:` の前に並ぶ英字の全体が `http` / `https`（大文字も）。ホストの 1 文字目は空白でも約物でもない文字 | 同じ。ホストの 1 文字目は ASCII の英数字で、**点が要る** |
 | `www.` | 小文字だけ。行の頭・空白・`* _ ~ (` の後ろ | 大文字も。文字のノードの頭・空白・約物（全角を含む）の後ろ |
 | メールアドレス | `@` の前後の並び（読み終えた文字に対して探す） | **見ない** |
@@ -2103,7 +2115,7 @@ MD-051 を実装する（4.186.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emo
 - **`Render` の最後（サニタイズと、その後の走査（IMP-116）がすべて済んだ HTML）に、1 度だけ当てる。** 文字のトークンの中で、MD-051 の 26 種の字のすぐ後ろに U+FE0F が続く所を、`<span class="emoji-lg">…</span>` で包む。包むのは字と U+FE0F の 2 つだけとし、ほかのトークンは元のバイト列のまま書き出す。生 HTML の中の文字（`<td>⚠️</td>` など）も、同じ 1 か所で済む。
 - **HTML に U+FE0F が無ければ何もしない**（NFR-011）。
 - **IMP-116 の走査には混ぜない。** そちらの走査をするかどうかは、画像の記法の URL に印を付けるかと一緒に、描く前に決める（`walksAround`。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)）。U+FE0F があるかは描いた後でないと分からない（ショートコードが絵文字に替わる）ため、条件に足すと、印の無い画像の URL を 2 度書き換えることになる。
-- `pre`・`code`・`kbd`・`samp`・数式の器（`math-inline` / `math-block`）の中は包まない。**Front Matter の表の中も包まない**（GitHub の実物で確かめていない。確かめたら決める）。
+- `pre`・`code`・`kbd`・`samp`・`tt`・数式の器（`math-inline` / `math-block`）の中は包まない（`tt` は 4.279.0。公開ファイルに例が無く、ショートコードと同じ扱いとした。**未確認**）。**Front Matter の表の中も包まない**（GitHub の実物で確かめていない。確かめたら決める）。
 - **「中か」は、ブラウザと同じ決まりで木を組んで確かめる**（4.196.0。`wrapRootImages`（IMP-116）と同じ形の骨組みを `html.ParseFragment` に通す）。開きと閉じのタグを数えるだけだと、閉じ忘れた `<kbd>`（段落の終わりで閉じる）の後ろを、文書の終わりまでコードの中とみなし、絵文字が小さいままになる。閉じ忘れた `<code>` のように、ブラウザが次の段落へ引き継ぐものは、引き継いだ先も中とみなす。**木にできない文書（入れ子が深すぎるなど）では、どれも包まない**（大きさのために、文書を開けなくしない）。970 KB の文書に絵文字が 42,000 個あるとき、0.13 秒かかった（変換の全体は 1.2 秒）。
 - `class="emoji-lg"` はサニタイズの許可リストに足さない（書き手が同じクラスを書いて、文字を大きくできないようにする。NFR-030）。
 - 見えている文字は変わらないので、`VisibleTexts`（IMP-123）と `visible.js`（IMP-266）の数え方、修飾の書き換えの確かめ（IMP-124。ソースから作る並びを比べる）は変えない。
@@ -2166,6 +2178,7 @@ MD-051 を実装する。配置は `internal/renderer` の `shortcode.go`（決�
 - AST 変換の優先度は 92 とする。裸の URL（88。リンクの前後で文字が分かれる）と Alerts（75。4.259.0 までは 90。印の行が除かれ、題が別の要素になる）の後、見出し（100。IMP-117）の前である。
 - 続いた文字は、文字でないノード・行の中の生 HTML（タグと注釈）・強制改行で分ける。改行 1 つ（`SoftLineBreak`）は `\n` として中に残す。画像・コード・裸の URL の中へは入らない。行の中の生 HTML の `<code>`・`<pre>` の中かは、IMP-138 と同じ `skipTags` で数え、**ブロックごとに数え直す**（前のブロックから続くものは、次の項で決める）。
 - **前のブロックから続く `code`・`pre` の中は替えない**（`inOpenCode`。4.238.0。[BUG-168](../bugs/2026-12-29-bug-168-shortcode-in-code-across-blank-line.md)）。範囲は、数式と同じ 1 つのもの（IMP-113 の `findOpenCode`）を使い、替えるショートコードが初めて見つかったときに、まだ求めていなければ求める（4.239.0。[BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md)）。TOML の Front Matter の本文（IMP-125）でも同じ。
+- **`tt` の中も替えない**（4.279.0。[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)。MD-051）。**`code` と 1 つにまとめない**——数式（IMP-113, IMP-148）と裸の URL（IMP-138）は、`tt` の中でも普通の文字と同じに扱う。`skipTags` の `keepsShortcode`、`htmlPlace` の `tt`、`openCode` の `tt` の 3 か所で分けて持ち、読むのは絵文字だけとする。見出しに入ると外側を忘れるのは、`code` と同じ。
 - `shortcode` は、名前（アンカー。IMP-117）・絵文字（本文と見出しの文字）・ソースの範囲（IMP-123）を持つ。
 
 **HTML のブロックの文字**（`expandHTMLShortcodes`。4.207.0）

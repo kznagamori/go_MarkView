@@ -138,6 +138,8 @@ go_MarkView/
 │   │   ├── drivelink.go        リンクのドライブ文字で始まる宛先（IMP-118, IMP-120。4.141.0）
 │   │   ├── emptylink.go        行き先が空か `#` だけのリンク（IMP-116。4.175.0）
 │   │   ├── footnoteclass.go    脚注の体裁のクラスを、脚注の記法から作った要素にだけ残す（IMP-111, IMP-116。4.251.0）
+│   │   ├── strong.go           太字のすぐ内側の太字のタグを出さない（MD-025, IMP-111。4.283.0）
+│   │   ├── frontmatterproblem.go 読めない YAML の原因の語（IMP-125。4.282.0）
 │   │   ├── nolink.go           GitHub が文字だけで出すリンクの目印（IMP-120。4.250.0）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
 │   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）

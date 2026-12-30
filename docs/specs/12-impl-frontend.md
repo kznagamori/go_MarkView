@@ -693,7 +693,7 @@ export function attachCopyButtons(root) // root は #markdown
   - **器には目印（`data-ref`）が無い**ので、編集のボタン（IMP-264）と図の描画（IMP-230）の対象にはならない。行番号とコメントは、器の前の `span.line-mark` で今までどおり数え、位置は中の `<pre>` で測る（IMP-267, IMP-281。位置は 4.264.0）。
   - 末尾の余白の印（IMP-220 の手順 5 の `markTails`）は、包んだ後に付ける（同じ手順の `wrapListPre` の後でもある。4.264.0）。**`<pre><code>` はコードブロックとして 16px を残し、包まない `<pre>` は 0 になる**（DSP-121, DSP-122, DSP-260）。
 
-**GitHub が断る YAML（MD-073）の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）のうち、`refs.js` の `isRejectedByGitHub`（`data-alias` か `data-escape` がある。4.259.0）が真のものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
+**GitHub が断る YAML（MD-073）の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）のうち、`refs.js` の `isRejectedByGitHub`（`data-alias`・`data-escape`（4.259.0）・`data-problem`（4.282.0）のどれかがある）が真のものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
 
 ### IMP-222: スクロール連動 **MUST**
 
@@ -1188,7 +1188,7 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
   - **配置は画面の要素を使わずに計算する。** 測るのは、ラベルごとに新しく作る HTML の要素の幅（`getBoundingClientRect` と `scrollWidth` の大きいほうを切り上げる）と、canvas の文字の幅だけで、81 個の図を描く間に `getBBox` は 1 度も呼ばれなかった（2026-12-20。W1）。
   - 幅は切り上げて使い、等しいかどうかでは比べない。表示スケール 175 % でも、長いラベルは 100 % と同じ所で折り返した（同日）。
   - 描いた後の確かめは、「枠の余白が上下左右でそろう」ことを正しい図の条件にしていた。13 では ER 図と状態遷移図の正しい図でもそろわず、残すと弾いてしまう。
-  - **前提が崩れたら描画スモークが止める**（UT-833 が `getBBox` の回数を、UT-834 が 175 % のラベルを見る）。
+  - **前提が崩れたら描画スモークが止める**（UT-833 が `getBBox` の回数を、UT-834 が 175 % のラベルと、本文の倍率を 200 % にしたときのラベルを見る）。
 - **通る所は 1 つにする**（`lazy.js` の `renderOnce`）。本文の図・テーマと `GitHub view` の描き直し・Mermaid ファイル・PNG 保存の描き直しのすべてが、ここで `mermaid.render` を呼ぶ。
 - `startOnLoad: false` とし、描画対象を明示的に指定する。
 - 描画対象は `.code-block[data-mermaid] pre.mermaid-source` のうち、**ブロックが鍵の合う目印を持つもの**（IMP-230）。`mermaid.render` に渡す id は `mermaid-svg-<n>` とする（IMP-233 の 2 と同じ連番。`user-content-` で始めない。AR-053）。13 は、この id を SVG の中のほかの id の頭にも付ける。
@@ -2911,7 +2911,7 @@ export function clearUntil(block, root, node, offset)  // block の後ろから 
 | 脚注の参照（`a.footnote-ref` を含む `sup`） | 1 文字（U+FFFC）（中の番号を数えない） |
 | 脚注の戻りリンク（`a.footnote-backref`） | 中の文字（`↩`。U+21A9）。直前の `&#160;`（U+00A0）も文字として数える（合わせて 2 文字。IMP-123） |
 | タスクのチェックボックス（`input`） | 0。**直後のテキストノードの先頭の半角空白 1 つも数えない**（変換器が書く。構文木には無い。IMP-120。4.76.0） |
-| **UI が足した要素**（見出しのアンカー、並べ替えのボタン、`.media-actions`、`.copy-btn`） | **要素ごと数えない** |
+| **UI が足した要素**（見出しのアンカー、並べ替えのボタン、`.media-actions`、`.copy-btn`）と、**変換器が折りたたみに足した題**（`.details-title`。IMP-116, MD-026。4.274.0。[BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md)） | **要素ごと数えない** |
 | **包むだけの要素**（検索の `<mark>`、修飾の仮の `span.fmt-pending-*`、`.cell-pending`） | 要素そのものは数えず、中の文字を数える |
 | リストの項目（`li`） | **最初のブロック要素（`p` / `ul` / `ol` / `pre` / `div` / `blockquote` / `table` / `details` / `section`（4.270.0。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)）など）の手前まで**。**その手前の空白だけのテキストと、文字の後ろの改行 1 つは数えない**（変換器が書く。IMP-123 の「入れ子のブロックを持つリストの項目」。4.76.0） |
 
@@ -2969,7 +2969,7 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 
 **`rowOfLine(line)`**（FR-160。4.171.0。Claude の案）: 目印には番号を出さないもの（後ろに何も無い閉じのタグだけのブロックや、後ろの要素が自分の目印を持つもの。下の表）と、見えないもの（閉じた折りたたみ・`hidden`・編集欄）がある。
 
-1. **その行そのものが目印を持ち（コードブロックと原文では中身の行も）、番号を出すものなら**、見えていればそれを返し、見えなければ `null` を返す。
+1. **その行そのものが目印を持ち（コードブロックと原文では中身の行も）、番号を出すものなら**、見えていればそれを返し、見えなければ `null` を返す。**同じ行の目印が 2 つ以上あれば、見えているもののうち、いちばん内側のもの**（番号と同じ高さになる。4.275.0。[BUG-201](../bugs/2026-12-30-bug-201-duplicate-line-number.md)）。
 2. そうでなければ（空行・段落の 2 行目以降・注釈の行・閉じのタグだけの行など）、**その前で最も近い、番号を出していて見えている目印**を返す。無ければ、見えている最初の目印を返す。
 
 2 で見えないものを飛ばすのは、閉じた折りたたみや隠した Front Matter のすぐ後ろの空行を指すコメントまで消さないためである。閉じた折りたたみの中の段落の 2 行目以降を指すものも前の見えている行に出るが、黙って消えるよりよい。
@@ -3000,7 +3000,8 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 - **`IntersectionObserver`**（root は `#viewer`、`rootMargin` は上下に 1 画面ずつ（`100% 0px`））で目印の要素を見張り、見えている範囲に入っている要素の集合を持つ。コードブロックと図の器は器そのものを見張り、置くときにその中の `span.line` のうち見えている範囲の行だけを読む（行は上から順に並ぶので、範囲の端は二分探索で求めてよい）。生 HTML の目印は、すぐ後ろの要素を見張る。
 - **置く処理は `requestAnimationFrame` で 1 フレームに 1 回にまとめ**、位置をまとめて読んでから（`getBoundingClientRect`）番号の要素へまとめて書く（読みと書きを交互にしない）。番号の要素（`#linenumbers` の子。`textContent` で番号を入れる）は、足りなければ作り、余れば `hidden` にして残す。
 - **縦の位置**: `#viewer` の内容の座標（要素の `getBoundingClientRect().top` − `#viewer` の上端 ＋ `scrollTop`）で、**番号の行箱の中央を、本文の行の行箱の中央にそろえる**（UI-056）。文字を持つ要素は「要素の上端 ＋ 上の枠と余白 ＋ 行の高さ（`getComputedStyle` の `line-height`。`normal` なら文字の大きさの 1.2 倍）の半分」を中央とする（`tr` と `thead` は最初のセルで測る）。`span.line` はその矩形の中央とする。描いた図と数式のブロックは要素の上端に番号の上端をそろえ、水平線は要素の中央にそろえる（Claude の案）。位置は CSS カスタムプロパティ（`--line-top`）で渡す（`style.top` を書かない。DSP-130）。
-- **同じ高さ（1px 以内）に 2 つ来たら、小さいほうを出す**（UI-056。リストの項目とその中の段落など）。
+- **1 つの行に 2 つ以上の位置があれば、いちばん内側のブロック（文書の順で最も後ろ）のものだけを残す**（UI-056。4.275.0。[BUG-201](../bugs/2026-12-30-bug-201-duplicate-line-number.md)。`linerows.js` の `innermost`。行番号とコメントペインの両方に効く）。`- # 見出し` では、`li` と `h1` が同じ行の目印を持ち、1 行目の高さが違う。**高さで選ばない**——水平線から始まる項目は、内側（線）のほうが上にある。
+- **同じ高さ（1px 以内）に 2 つ来たら、小さいほうを出す**（UI-056。リストの項目とその中の別の行のブロックなど）。
 - **置き直す契機**（FR-028）: 本文の大きさの変化（`#markdown` の `ResizeObserver`。図の描き終わり・画像の読み込み・折りたたみの開閉・ウィンドウとペインの幅・表示倍率）、目印が見えている範囲に出入りしたとき（`IntersectionObserver`）、そして**大きさが変わらずに中が動くもの**——表の並べ替え（IMP-229）・テーマの切り替えでの図の描き直し（IMP-243）・Front Matter の切り替え（IMP-268）・編集欄の開閉（IMP-264）・`GitHub view` の切り替え（IMP-269。4.131.0）——は、それぞれの終わりに `requestLineNumbers()` を呼ぶ。**本文のスクロールでは、原則として測り直さない**（番号は `#viewer` の中にあり本文と一緒に動く。新しく見えた目印は `IntersectionObserver` で受ける）。
 - **例外: 見えている範囲（上下の 1 画面を含む）からはみ出す原文（コードブロック・図の原文・Front Matter の原文）が範囲にかかっている間は、スクロールでも置き直す**（`#viewer` の `scroll` で `requestLineNumbers()`。置くときに、範囲にかかる器の原文の先頭の行か末尾の行が範囲の外にあれば、この状態にする。4.125.0。P42 の独立したレビュー）。器そのものは範囲に入ったままなので `IntersectionObserver` は知らせず、置いた時点の範囲の行にしか番号が無い——数画面より長いコードブロックの中を 1 画面ずつ下げると、4 画面目から見えている行すべてに番号が無かった。原文の各行を見張る案は、見張る要素が数万に増えるため採らなかった。置き直し 1 回は、5,000 行のコードブロックの中のスクロールで最大 2.6 ms（W1 の Edge 158 のヘッドレス。P42）。
 - **`prepareLineNumbers(doc)`**（IMP-220 の手順 0c。4.125.0）: 前の見張りを外し、列を出すかを決めて列と `has-line-numbers` を切り替え、桁を入れ直し、桁か倍率が変わっていれば列の幅を測る。**本文を差し替える前に呼ぶ**（IMP-220 の手順 0c の理由）。
@@ -3054,12 +3055,12 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 **器**（Go の出力。IMP-125）
 
 ```html
-<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-alias="1" data-escape="<行>:<桁>" data-tail="<空行の数>">
+<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-problem="<原因の語>" data-alias="1" data-escape="<行>:<桁>" data-tail="<空行の数>">
   <div class="front-matter-table">…一番外の縦の表…</div>                      <!-- 読めないとき・中身が無いときは無い -->
   <div class="front-matter-source"><pre class="chroma"><code>…</code></pre></div>
   <div class="front-matter-body">…原文を本文として描いたもの…</div>          <!-- TOML だけ（4.160.0） -->
 </div>
-<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-alias は別名を使った YAML だけ（4.160.0）。data-escape は二重引用符の中に \' のある YAML だけ（4.259.0）。data-tail は GitHub がエラーと原文で出す YAML で、後ろの空行が 2 行以上のものだけ（4.273.0） -->
+<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-problem は YAML として読めないものだけ（4.282.0）。data-alias は別名を使った YAML だけ（4.160.0）。data-escape は二重引用符の中に \' のある YAML だけ（4.259.0）。data-tail は GitHub がエラーと原文で出す YAML で、後ろの空行が 2 行以上のものだけ（4.273.0） -->
 ```
 
 - **切り替えるのは `refs.js` の `ownFrontMatter(root)` が返す器（鍵の合うもの）だけ**（FR-029, NFR-030）。生 HTML で同じ形を書いても、鍵が合わないので触らない（書き手が書いたとおりに見える）。
@@ -3083,7 +3084,7 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 - アウトライン（IMP-224）には出ない（Go の見出しの一覧に入らない。FR-029）。
 - 多重起動: 自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
 
-**`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。**`data-escape` があるときも同じに扱う**（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)。2 つをまとめて `isRejectedByGitHub` で見る）——違うのは文言だけで、`fmGitHubEscape(行, 桁)`（`Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line … column …`）を使う。両方あれば、こちらを出す。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
+**`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。**`data-escape` があるときも同じに扱う**（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)。2 つをまとめて `isRejectedByGitHub` で見る）——違うのは文言だけで、`fmGitHubEscape(行, 桁)`（`Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line … column …`）を使う。両方あれば、こちらを出す。**`data-problem`（読めない YAML。4.282.0。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)）も同じに扱い**、文は `fmGitHubProblem(原因の語)`（`Error in user YAML: ` と原因の語）とする。`data-problem` の無い `data-error`（MarkView の上限）は、`GitHub view` でも `p.front-matter-error` のまま出す。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
 
 **原文の後ろの空行**（4.273.0。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)。MD-073）: 器に `data-tail` があれば、その数だけの改行を入れた `span.front-matter-tail` を、原文の `pre code` の末尾に 1 度だけ作り、**`GitHub view` の間だけ見せる**（`hidden` を付け外しする 7 つ目の要素）。末尾の改行 1 つは画面に出ないので、見える空の行は「数 − 1」行になる（GitHub と同じ）。**`span.line` にしない**——行番号（IMP-267）とコメントの●は `span.line` を原文の行として数えるので、同じ番号が本文の側と重なる。コピーする文字は `pre code` の文字から取るので（IMP-221）、手を入れなくても空行が入る。
 
@@ -3813,6 +3814,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 - Go 側が返すエラーメッセージも英語だが、UI に出す最終的な文言はこのファイルの定義を用いる（IMP-315。例外は、`render-error` の状態画面の副テキストに出す変換エラーの内容（IMP-250）と、知らない種別のフォールバックだけである）。
 
 - **`fmGitHubAlias`**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）: `Error in user YAML: Alias parsing is not enabled.`——**GitHub が出す文言をそのまま写す**（`GitHub view` で GitHub と同じに見せるため。UI-024 の英語の決まりにも合う）。
+- **`fmGitHubProblem`**（4.282.0。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)）: `Error in user YAML: <原因の語>`。原因の語は YAML の読み手のもの（Go の `data-problem`）で、`strings.js` に書くのは前の部分だけである
 
 **4.186.0 で足した文言**
 
