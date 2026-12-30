@@ -32,11 +32,11 @@ func (tableExtension) Extend(m goldmark.Markdown) {
 	)))
 }
 
-// tableTransformer は、列の数が合う段落だけを、標準の変換に渡す。
+// tableTransformer は、列の数が合い、区切りの行が入れ物に届いている段落だけを、標準の変換に渡す。
 type tableTransformer struct{}
 
 // Transform は、一番上の区切りの行と、そのすぐ上の行を比べる。**合わなければ、下に合う区切りの行があっても表にしない**（標準のものも
-// cmark-gfm も、初めの 1 つだけを見る）。
+// cmark-gfm も、初めの 1 つだけを見る）。区切りの行が入れ物に届いていないときも、表にしない（lazytable.go。BUG-212）。
 func (tableTransformer) Transform(node *ast.Paragraph, reader text.Reader, pc parser.Context) {
 	lines, source := node.Lines(), reader.Source()
 	for i := 1; i < lines.Len(); i++ {
@@ -46,7 +46,7 @@ func (tableTransformer) Transform(node *ast.Paragraph, reader text.Reader, pc pa
 			continue
 		}
 		above := lines.At(i - 1)
-		if tableColumns(above.Value(source)) != tableColumns(delimiter) {
+		if isLazyLine(node, line, pc) || tableColumns(above.Value(source)) != tableColumns(delimiter) {
 			return
 		}
 		break

@@ -67,10 +67,13 @@ type tableCodeParser struct {
 // CanInterruptParagraph は、段落の続きの行でも Open を呼ばせる（切ってよいかは Open が決める）。
 func (tableCodeParser) CanInterruptParagraph() bool { return true }
 
-// Open は、表にならない段落の続きなら断り、ほかは標準の Open を呼ぶ。
+// Open は、表にならない段落の続きなら断り、ほかは標準の Open を呼ぶ。続きの行が入れ物に届いていなければ、ここで控える（lazytable.go）。
 func (p tableCodeParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
-	if last := pc.LastOpenedBlock().Node; last != nil && ast.IsParagraph(last) && !becomesTable(last, reader, pc) {
-		return nil, parser.NoChildren
+	if last := pc.LastOpenedBlock().Node; last != nil && ast.IsParagraph(last) {
+		noteLazyLine(last, parent, reader, pc)
+		if !becomesTable(last, reader, pc) {
+			return nil, parser.NoChildren
+		}
 	}
 	return p.BlockParser.Open(parent, reader, pc)
 }

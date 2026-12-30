@@ -97,7 +97,7 @@ func becomesTable(paragraph ast.Node, reader text.Reader, pc parser.Context) boo
 	}
 	for lines := paragraph.Lines(); !s.found && s.next < lines.Len(); s.next++ {
 		if line := lines.At(s.next); tableDelimiter.Match(line.Value(reader.Source())) {
-			s.found, s.table = true, isTable(lines, s.next, reader)
+			s.found, s.table = true, !isLazyLine(paragraph, line, pc) && isTable(lines, s.next, reader)
 		}
 	}
 	return s.table
