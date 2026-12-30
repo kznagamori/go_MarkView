@@ -48,7 +48,7 @@ func linkMarksOf(pc parser.Context) linkMarks {
 
 // newParser は goldmark の既定の構文解析器（goldmark.DefaultParser と同じ構成）を、リンクの構文解析器を
 // linkRecorder で、生 HTML の構文解析器を unclosedParser（BUG-191）と declarationParser（BUG-157）と rawCodeRecorder（BUG-165）で、HTML のブロックの構文解析器を
-// lazyTagParser（BUG-177）で包んで作る。Render・Locate・Visible と、TOML の本文（IMP-125）と、数式を守らずに読む構文解析器（IMP-146）は、どれもこれを使う。
+// lazyTagParser（BUG-177）で、表のすぐ次の行に関わる 3 つを endTables（BUG-203）で包んで作る。Render・Locate・Visible と、TOML の本文（IMP-125）と、数式を守らずに読む構文解析器（IMP-146）は、どれもこれを使う。
 func newParser() parser.Parser {
 	inlines := parser.DefaultInlineParsers()
 	linkType := reflect.TypeOf(parser.NewLinkParser())
@@ -73,6 +73,7 @@ func newParser() parser.Parser {
 			blocks[i] = util.Prioritized(lazyTagParser{BlockParser: bp}, v.Priority)
 		}
 	}
+	blocks = endTables(blocks)
 
 	return parser.NewParser(
 		parser.WithBlockParsers(blocks...),
