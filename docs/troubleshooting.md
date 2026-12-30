@@ -277,7 +277,7 @@ WaveDrom の図かどうかを拡張子で決められないため開きませ�
 ### リストや引用の中の `> [!NOTE]` が Alert にならない
 
 仕様どおりです。**Alert になるのは文書の一番外側の引用だけ**で、GitHub と同じです
-（[対応する Markdown 記法](./markdown.md#github-alerts)）。v1.1.0 までは入れ子でも Alert として描いていました。
+（HTML の表のセルの中に書いたものは別です。[対応する Markdown 記法](./markdown.md#github-alerts)）。v1.1.0 までは入れ子でも Alert として描いていました。
 
 ### GitHub で文字色が付かない
 
