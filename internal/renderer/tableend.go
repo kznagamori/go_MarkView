@@ -8,6 +8,8 @@ package renderer
 // 開いている段落が表になるか（becomesTable。lazytag.go）を見て、そのときだけ、段落が無いものとして読ませる。
 //
 // `===` と `--` だけの行は逆に、goldmark が Setext の見出しの線と読んで表を閉じ、線だけの段落を残す。GitHub は表の行にする。
+//
+// 引用や項目の中の表のすぐ次の、`>` や字下げの足りない行も、段落の続きではないので、入れ物の外の段落になる（4.288.0。BUG-213）。
 
 import (
 	"reflect"
@@ -18,7 +20,11 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// endTables は、標準のブロックの構文解析器のうち、表のすぐ次の行で判断が分かれる 3 つを包んで返す。
+// rowOutPriority は、rowOutParser の優先度（標準の段落は 1000）。行の頭の文字で選ばれる構文解析器（見出し・項目・タグなど）は、優先度に
+// 関わらず、文字を選ばないこれより先に呼ばれる（goldmark v1.8.5 の parser.go）ので、ほかのブロックを始める行を横取りしない。
+const rowOutPriority = 950
+
+// endTables は、標準のブロックの構文解析器のうち、表のすぐ次の行で判断が分かれる 3 つを包み、rowOutParser を足して返す。
 func endTables(blocks []util.PrioritizedValue) []util.PrioritizedValue {
 	list, code, setext := reflect.TypeOf(parser.NewListParser()), reflect.TypeOf(parser.NewCodeBlockParser()), reflect.TypeOf(parser.NewSetextHeadingParser())
 	for i, v := range blocks {
@@ -36,7 +42,7 @@ func endTables(blocks []util.PrioritizedValue) []util.PrioritizedValue {
 		}
 	}
 
-	return blocks
+	return append(blocks, util.Prioritized(rowOutParser{BlockParser: parser.NewParagraphParser()}, rowOutPriority))
 }
 
 // inTable は、開いている一番内側のブロックが、表になる段落か。
@@ -86,6 +92,23 @@ type tableSetextParser struct {
 // Open は、表のすぐ次の行なら断り、ほかは標準の Open を呼ぶ。`---` の水平線と `-` の項目は、後ろの構文解析器が読む。
 func (p tableSetextParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
 	if inTable(reader, pc) {
+		return nil, parser.NoChildren
+	}
+	return p.BlockParser.Open(parent, reader, pc)
+}
+
+// rowOutParser は、入れ物の中の表のすぐ次に来た、その入れ物に届いていない行から、届いた入れ物の中で新しい段落を始める。
+// 標準の段落の構文解析器を包み、始めた後の続きと閉じ方は標準のものに任せる。
+type rowOutParser struct {
+	parser.BlockParser
+}
+
+// CanInterruptParagraph は、段落の続きの行でも Open を呼ばせる（切ってよいかは Open が決める）。
+func (rowOutParser) CanInterruptParagraph() bool { return true }
+
+// Open は、開いている段落が表になり、行がその段落の入れ物に届いていないときだけ、段落を始める。parent は、行の届いた入れ物。
+func (p rowOutParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
+	if !inTable(reader, pc) || pc.LastOpenedBlock().Node.Parent() == parent {
 		return nil, parser.NoChildren
 	}
 	return p.BlockParser.Open(parent, reader, pc)
