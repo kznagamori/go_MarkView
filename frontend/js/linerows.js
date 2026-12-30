@@ -287,9 +287,9 @@ function headOf(mark, target) {
 
   // 生 HTML のブロックの前の目印。後ろが文字なら目印そのものの位置
   if (target === mark) return rectOf(mark);
-  // 後ろの要素の先頭が自分の目印を持つブロック（div で包んだ見出し・コードなど）なら、そのブロックの先頭（同じ高さになり、
-  // 小さいほう＝生 HTML の行が出る。UI-056。4.125.0。要素の 1 行目で測ると 2 つの番号が重なった）
-  const inner = leadingMarked(target);
+  // 後ろの要素の先頭が、自分の目印を持つブロック（div で包んだ見出し・コードなど）かコードなら、そのブロックの先頭（同じ高さに
+  // なり、小さいほう＝生 HTML の行が出る。UI-056。4.125.0。要素の 1 行目で測ると 2 つの番号が重なった）
+  const inner = leadingBlock(target);
   const box = inner ? ownHead(inner) : null;
   if (box) return box;
   // それ以外は要素の先頭の行。表は最初のセル
@@ -313,10 +313,13 @@ function ownHead(element) {
   return firstLine(box);
 }
 
-// leadingMarked は要素の先頭にある、自分の目印（鍵の合う data-line）を持つ見えている子孫を返す。無ければ null。
+// leadingBlock は要素の先頭にある、自分の目印（鍵の合う data-line）を持つ見えている子孫か、コード（生 HTML の <pre lang> の器と、
+// 生の <pre>。要素そのものも含む）を返す。無ければ null。**コードの器は自分の行の目印を持たない**ので、器や包みの上端で測ると、番号と
+// コメントの●が、余白の分だけ 1 行目より上に出る（BUG-210）。画面の側が生の <pre> を包んだ器（.raw-code・.raw-pre）は、中の <pre> まで進む。
 // 最初の子を、空白だけの文字とほかの span.line-mark を飛ばしてたどり、先頭が文字ならやめる（1 行目はその文字の行）。
-function leadingMarked(element) {
+function leadingBlock(element) {
   for (let node = element; ;) {
+    if (node.matches(".code-block:not(.raw-code), pre")) return isShownInBody(node) ? node : null;
     let child = node.firstChild;
     while (child && (isLineMark(child) || isBlankText(child))) child = child.nextSibling;
     if (!child || child.nodeType !== Node.ELEMENT_NODE) return null;
