@@ -55,6 +55,8 @@ type alert struct {
 	key string
 	// sameLine は、本文が種別の行と同じ行から始まるか（`> [!NOTE]<br>本文`）。最初の段落か数式に行番号の目印を付けない（IMP-129）。
 	sameLine bool
+	// noOpen は、最初の段落の開きのタグを書かないか（段落を終わらせるタグから始まる `> [!NOTE]<div>`。BUG-226）。
+	noOpen bool
 }
 
 func (n *alert) Kind() ast.NodeKind { return kindAlert }
@@ -103,7 +105,7 @@ func (alertTransformer) Transform(doc *ast.Document, reader text.Reader, pc pars
 	plain := plainQuotes(doc, source, quotes)
 	for _, q := range quotes {
 		if !plain[q] {
-			convertAlert(q, markers[q])
+			convertAlert(q, markers[q], source)
 		}
 	}
 }
@@ -132,16 +134,19 @@ func markerOf(q *ast.Blockquote, source []byte) (alertMarker, bool) {
 }
 
 // convertAlert は、種別の行が m の引用 q を、alert ノードに差し替える。
-func convertAlert(q ast.Node, m alertMarker) {
+func convertAlert(q ast.Node, m alertMarker, source []byte) {
 	p := q.FirstChild().(*ast.Paragraph)
 	stripAlertMarker(p, m)
 
-	// マーカーだけの引用では段落が空になる。空の <p> を残さない。
-	if p.FirstChild() == nil {
-		q.RemoveChild(q, p)
-	}
-
 	a := &alert{kind: m.kind, sameLine: m.same}
+	// 空の <p> を残さない（BUG-226）。残りが無ければ段落ごと外し、段落を終わらせるタグから始まるなら、開きのタグだけを書かない
+	switch headOf(p, source) {
+	case headNone:
+		q.RemoveChild(q, p)
+		a.sameLine = false // 後ろのブロックは、次の行から始まる
+	case headCloser:
+		a.noOpen = true
+	}
 	// 引用の位置を写す（行番号の目印は `> [!NOTE]` の行。Alert の見出しの位置に出る。IMP-111, IMP-112, IMP-129。
 	// 4.116.0）。**目印のノードを差し込まない**——判定 2（引用の最初の子が段落か）が外れる。
 	a.SetPos(q.Pos())
@@ -159,6 +164,7 @@ type alertRenderer struct{}
 
 func (alertRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegisterer) {
 	reg.Register(kindAlert, renderAlert)
+	reg.Register(ast.KindParagraph, renderParagraph)
 }
 
 // renderAlert は IMP-112 が固定した HTML 構造を出力する。
