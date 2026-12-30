@@ -287,8 +287,9 @@ func endsWithDouble(n ast.Node, source []byte) bool {
 	return false
 }
 
-// mathsWithTags は、自分の行だけに書いた $$…$$ と、文字の無いタグ（leavesNoText）だけの段落の $$…$$ を返す（4.243.0。BUG-172）。
-// GitHub は、数式のほかに文字が無ければ、タグを消して独立した行に描く。
+// mathsWithTags は、自分の行だけに書いた $$…$$ と、文字の無いタグ（leavesNoText）か画像だけの段落の $$…$$ を返す（4.243.0。BUG-172）。
+// GitHub は、数式のほかに文字が無ければ、タグを消して独立した行に描く。Markdown の画像も <img> と同じ（4.262.0。BUG-190）。1 行に
+// 並べた $$…$$（mathsAlone）には、画像を当てない——既定の表示も変わる。
 func mathsWithTags(n ast.Node, source []byte) []*mathInline {
 	var maths []*mathInline
 	tags := false
@@ -308,6 +309,8 @@ func mathsWithTags(n ast.Node, source []byte) []*mathInline {
 			if !leavesNoText(rawHTMLOf(v, source)) {
 				return nil
 			}
+			tags = true
+		case *ast.Image:
 			tags = true
 		default:
 			return nil
