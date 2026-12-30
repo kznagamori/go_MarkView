@@ -396,6 +396,12 @@
   border-radius: var(--radius-block);
 }
 
+/* code の中の <br> は見せない（GitHub と同じ。DSP-121。4.253.0。BUG-181）。<pre><code> の行の終わりの <br> で、余分な空行が出ない。
+   code の無い pre では見せる。**Mermaid のラベルには及ぼさない**——ラベルの幅と高さは、この規則の当たらない所で測る（IMP-231） */
+.markdown-body code br:not(.mermaid-rendered br) {
+  display: none;
+}
+
 /* pre の中の <code> には地も余白も持たせず、文字も小さくしない。**すぐ中のものに限らない**——生 HTML の <pre><code> の中に
    空行があると、その後ろは段落になり、ブラウザが pre > p > code の形に直す（GitHub と同じ。DSP-121。BUG-167）。
    ブロック自体の体裁は DSP-250 が定める（components.css）。 */
