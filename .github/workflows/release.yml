@@ -199,6 +199,15 @@ jobs:
       - name: Install Wails CLI
         run: go install ${{ env.WAILS_PACKAGE }}
 
+      # 実行ファイルのプロパティに出る版（BR-030。BUG-229）。-ldflags の版とは別の仕組みで、Wails が
+      # wails.json から作る。**置き換わらなければ grep で止まる。**
+      - name: Set the version shown in the file properties
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed -i "s/\"productVersion\": \"0\.0\.0-dev\"/\"productVersion\": \"${version}\"/" wails.json
+          grep -F "\"productVersion\": \"${version}\"" wails.json
+
       # amd64 と arm64 のどちらも cgo を要さない（BR-011）。
       - name: Build and pack
         shell: bash
