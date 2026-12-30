@@ -321,7 +321,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | NFR-010 | 起動時間 | IMP-193, IMP-211 | DSP-390, DSP-391 |
 | NFR-011 | 変換・描画性能 | IMP-110, IMP-111, IMP-114, IMP-220, IMP-233, IMP-129, IMP-138, IMP-145, IMP-147, IMP-148 | — |
-| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233, IMP-136, IMP-254, IMP-255, IMP-267, IMP-234, IMP-269, IMP-273, IMP-261, IMP-262, IMP-256, IMP-280, IMP-281, IMP-258, IMP-259, IMP-242, IMP-246 | DSP-050, DSP-311, DSP-321 |
+| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233, IMP-136, IMP-254, IMP-255, IMP-267, IMP-234, IMP-269, IMP-273, IMP-261, IMP-262, IMP-256, IMP-280, IMP-281, IMP-258, IMP-259, IMP-242, IMP-246, IMP-231 | DSP-050, DSP-311, DSP-321 |
 | NFR-013 | 遅延ロードの徹底 | IMP-119, IMP-230, IMP-120, IMP-260, IMP-234, IMP-302, IMP-236, IMP-125 | — |
 | NFR-020 | メモリ使用量 | IMP-024, IMP-131, IMP-140, IMP-108, IMP-122, IMP-185, IMP-197 | — |
 | NFR-021 | ファイルサイズ | IMP-030, IMP-114 | — |
@@ -458,7 +458,7 @@ flowchart LR
 | IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061, FR-123, FR-150, MD-088, MD-072, FR-124 |
 | IMP-229 | 表の表示上の並べ替え | FR-080, FR-130, UI-054, MD-024, NFR-012, FR-028, FR-072, MD-003, FR-126 |
 | IMP-230 | Mermaid・KaTeX・PlantUML・WaveDrom の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026, NFR-012, FR-123, FR-072, FR-150, FR-151, MD-089, MD-090, FR-073, FR-124 |
-| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061, UI-012, FR-073, MD-092 |
+| IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061, UI-012, FR-073, MD-092, NFR-012 |
 | IMP-232 | KaTeX の初期化 | MD-060, NFR-030, FR-072, MD-003, FR-110, AR-053 |
 | IMP-233 | PlantUML の初期化と描画 | FR-024, MD-083, MD-084, AR-032, NFR-011, AR-053, FR-023, FR-061, NFR-030, FR-025, FR-070, NFR-012, FR-123, FR-110, FR-073, MD-092 |
 | IMP-234 | WaveDrom の読み取りと描画 | FR-150, FR-151, MD-088, MD-089, MD-090, MD-091, FR-070, FR-110, FR-123, AR-021, AR-031, AR-032, BR-043, BR-054, NFR-012, NFR-013, NFR-030, NFR-032, FR-073, MD-092, NFR-061, BR-042 |
@@ -852,6 +852,7 @@ flowchart LR
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
 > | [BUG-229](../bugs/2026-12-31-bug-229-exe-version-property.md)（`MarkView.exe` のプロパティの版が、どのリリースでも `1.0.0` のままになる。`v1.1.0` から。著作権の仮の文は `v1.0.0` から） | 対象外（組み立ての設定） | **E2E-102 のケース 5・6**（自動。`scripts/e2e`） | `wails.json`・`build/windows/info.json`・`.github/workflows/release.yml` | コードも済（4.312.0）。**リリース CI での確かめは未**（次の rc） |
+> | [BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)（L1 で、影の付いた Mermaid の図を拡大画面でドラッグすると遅い。`v1.2.0-rc.8` から。BUG-118 の直しの副作用。4.314.0 で足した） | UT-816 のケース 27〜31（描画スモーク） | E2E-353 の確認内容 19 | `frontend/js/diagramfix.js`・`lazy.js`、`scripts/smoke`、`testdata/smoke.md` | コードも済（4.314.0）。**L1 の実際の画面での確かめは未**（次の rc の手動テスト） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
@@ -870,7 +871,7 @@ flowchart LR
 > | Linux の書体の並びを短くしても、画面が 1 画素も変わらない | L1 の仮想の画面で、前後の画面を比べる（既定の表示と `GitHub view`、Light と Dark） | MD-010, DSP-020 |
 > | L1 の Dark のチェックの無い部品の色と大きさ（DSP-011 の値）が、チェックのあるものと並べて不自然でない | L1 の仮想の画面で確かめた（4.191.0）。実際の画面は手動テスト | DSP-011 |
 > | 脚注の余白と絵文字の大きさが GitHub の実物と一致する | push した後の `scripts/ghcompare`（BR-055）で一致した（2026-12-30。4.307.0） | DSP-121, MD-002 |
-> | L1 の実際の画面で、影の付いた大きな図を拡大画面でドラッグして、気になるほど遅くない（仮想の画面では、大きいほど遅かった。4.190.0。IMP-231 に測った値がある） | 手動テスト。遅ければ、影の描き方を見直す | MD-080, IMP-231, NFR-061 |
+> | L1 の実際の画面で、影の付いた大きな図を拡大画面でドラッグして、気になるほど遅くない（仮想の画面では、大きいほど遅かった。4.190.0。IMP-231 に測った値がある） | **実際の画面で測り、遅いと分かった**（2026-12-31。1 秒に 4〜23 回。4.314.0。[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)）。影の描き方を改め、画面を持たない GNOME では、影の無い図と変わらない速さになった。実際の画面では E2E-353 の確認内容 19 で見る | MD-080, IMP-231, NFR-012, NFR-061 |
 > | Octicons の `code`（`icon-code`）が、16px で読み取れる | `scripts/copyicons` で取り込んで見た（4.195.0。読み取れる） | IMP-203 |
 
 > [!IMPORTANT]

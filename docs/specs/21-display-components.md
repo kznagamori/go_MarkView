@@ -1041,7 +1041,7 @@ MD-080 を実装する。
 
 **4.186.0 で変えたもの**
 
-- **影は SVG の `<filter>` で描く**（MD-080, IMP-231。[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)）。ずれ・ぼかし・色は、同梱の Mermaid のテーマの値のまま。
+- **影は、ぼかしが無ければ図形の写しで、あれば SVG の `<filter>` で描く**（MD-080, IMP-231。[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)・[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)。4.314.0）。ずれ・ぼかし・色は、同梱の Mermaid のテーマの値のまま。
 - **コードの表示の間**（FR-124。`.code-block.is-code-shown`）は、背景・角丸・余白をコードブロック（DSP-250）と同じにし、図の器は `hidden` にする。PlantUML（DSP-272）と WaveDrom（DSP-274）も同じ。
 - **描画失敗時の理由の行の右の余白**は DSP-128 の決まりに従う（[BUG-126](../bugs/2026-12-26-bug-126-diagram-error-behind-buttons.md)）。
 
