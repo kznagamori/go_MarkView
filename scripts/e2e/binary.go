@@ -87,6 +87,7 @@ func runBinary(args []string) (*report, error) {
 
 	if native {
 		checkVersionOutput(result, *exe, *version, *timeout)
+		checkExeProps(result, *exe, *version)
 		checkHelpOutput(result, *exe, *timeout)
 		checkStartup(result, *exe, absData, *alive)
 		checkBadArguments(result, *exe, absData, *alive, *timeout)
@@ -135,6 +136,8 @@ func skipRunChecks(result *report, why string) {
 		{"E2E-102", 2, "--version の内容"},
 		{"E2E-102", 3, "バージョンがタグと一致"},
 		{"E2E-102", 4, "-v が同じ出力"},
+		{"E2E-102", 5, "プロパティの版"},
+		{"E2E-102", 6, "プロパティの会社名・製品名・著作権"},
 		{"E2E-103", 1, "--help の終了"},
 		{"E2E-103", 2, "--help の内容"},
 		{"E2E-103", 3, "--help が英語"},
