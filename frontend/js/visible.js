@@ -18,8 +18,9 @@
 const PART = "\uFFFC";
 
 // SKIP_CLASSES は画面が足した要素（要素ごと数えない。IMP-266）。見出しのアンカー（IMP-227）・
-// 並べ替えのボタン（IMP-229）・図と画像のボタン（IMP-228）・コピーボタン（IMP-221）。
-const SKIP_CLASSES = ["heading-anchor", "sort-btn", "media-actions", "copy-btn"];
+// 並べ替えのボタン（IMP-229）・図と画像のボタン（IMP-228）・コピーボタン（IMP-221）と、Go が題の無い折りたたみに足した題
+// （detailstitle.go。BUG-200。ソースに無い文字）。
+const SKIP_CLASSES = ["heading-anchor", "sort-btn", "media-actions", "copy-btn", "details-title"];
 
 // PART_CLASSES は要素全体で 1 文字と数える部品のクラス。数式（KaTeX が描いた中身を含む）と、
 // 読み込みに失敗した画像（中の代替テキストを数えない。IMP-226）。

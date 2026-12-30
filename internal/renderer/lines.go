@@ -176,6 +176,9 @@ func writeTextLines(w blockWriter, text []byte) {
 	}
 }
 
+// lineMarkOpen は、行の目印の開始タグの頭。サニタイズの後でも同じ形で残る（detailstitle.go が見分けに使う）。
+const lineMarkOpen = `<span class="line-mark"`
+
 // htmlBlockRenderer は生 HTML のブロックを描画する（IMP-111, IMP-129。4.116.0）。
 //
 // **書き手の要素に属性を足さず、直前に中身の無い `<span class="line-mark" data-line="…"></span>` を置く**
@@ -198,7 +201,7 @@ func renderHTMLBlock(w util.BufWriter, source []byte, node ast.Node, entering bo
 	if entering {
 		raw := htmlBlockSource(n, source)
 		if v := lineAttr(n); v != "" && !onlyComments(raw) {
-			_, _ = w.WriteString(`<span class="line-mark"`)
+			_, _ = w.WriteString(lineMarkOpen)
 			writeLineAttr(w, v)
 			_, _ = w.WriteString(`></span>`)
 		}
