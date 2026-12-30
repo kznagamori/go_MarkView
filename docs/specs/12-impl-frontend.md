@@ -2913,7 +2913,7 @@ export function clearUntil(block, root, node, offset)  // block の後ろから 
 | タスクのチェックボックス（`input`） | 0。**直後のテキストノードの先頭の半角空白 1 つも数えない**（変換器が書く。構文木には無い。IMP-120。4.76.0） |
 | **UI が足した要素**（見出しのアンカー、並べ替えのボタン、`.media-actions`、`.copy-btn`） | **要素ごと数えない** |
 | **包むだけの要素**（検索の `<mark>`、修飾の仮の `span.fmt-pending-*`、`.cell-pending`） | 要素そのものは数えず、中の文字を数える |
-| リストの項目（`li`） | **最初のブロック要素（`p` / `ul` / `ol` / `pre` / `div` / `blockquote` / `table` / `details` など）の手前まで**。**その手前の空白だけのテキストと、文字の後ろの改行 1 つは数えない**（変換器が書く。IMP-123 の「入れ子のブロックを持つリストの項目」。4.76.0） |
+| リストの項目（`li`） | **最初のブロック要素（`p` / `ul` / `ol` / `pre` / `div` / `blockquote` / `table` / `details` / `section`（4.270.0。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)）など）の手前まで**。**その手前の空白だけのテキストと、文字の後ろの改行 1 つは数えない**（変換器が書く。IMP-123 の「入れ子のブロックを持つリストの項目」。4.76.0） |
 
 - 対象のブロックは IMP-265 が決める（`text` / `cell` の目印を持つ要素）。
 - **行番号の目印（生 HTML のブロックの前に Go が置く中身の無い `span.line-mark`。IMP-129）は 0 文字とし、リストの項目でブロック要素の手前の改行を除くときも、その間の `span.line-mark` を飛ばして見る**（4.123.0。P40 の独立したレビュー）。飛ばさないと、詰まったリストの項目の中の生 HTML（`- a`・`  <div>x</div>`）で、`div` のすぐ前が `span.line-mark` になって手前の改行を数え（`"a\n"`）、Go 側（`"a"`）と食い違ってその項目を修飾できない（IMP-124 の 2。行番号の目印による退行。`v1.2.0-rc.4` までは目印が無く一致していた）。**この形は描画スモークの入力（`testdata/smoke.md` の「見える文字の照合」の節。詰まったリストの項目 2 つ）で見る**（4.125.0。利用者の判断。直す前の `visible.js` では 2 件の食い違いで落ちる。UT-817）。
@@ -3054,12 +3054,12 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 **器**（Go の出力。IMP-125）
 
 ```html
-<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-alias="1" data-escape="<行>:<桁>">
+<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-alias="1" data-escape="<行>:<桁>" data-tail="<空行の数>">
   <div class="front-matter-table">…一番外の縦の表…</div>                      <!-- 読めないとき・中身が無いときは無い -->
   <div class="front-matter-source"><pre class="chroma"><code>…</code></pre></div>
   <div class="front-matter-body">…原文を本文として描いたもの…</div>          <!-- TOML だけ（4.160.0） -->
 </div>
-<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-alias は別名を使った YAML だけ（4.160.0）。data-escape は二重引用符の中に \' のある YAML だけ（4.259.0） -->
+<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-alias は別名を使った YAML だけ（4.160.0）。data-escape は二重引用符の中に \' のある YAML だけ（4.259.0）。data-tail は GitHub がエラーと原文で出す YAML で、後ろの空行が 2 行以上のものだけ（4.273.0） -->
 ```
 
 - **切り替えるのは `refs.js` の `ownFrontMatter(root)` が返す器（鍵の合うもの）だけ**（FR-029, NFR-030）。生 HTML で同じ形を書いても、鍵が合わないので触らない（書き手が書いたとおりに見える）。
@@ -3084,6 +3084,8 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 - 多重起動: 自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
 
 **`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。**`data-escape` があるときも同じに扱う**（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)。2 つをまとめて `isRejectedByGitHub` で見る）——違うのは文言だけで、`fmGitHubEscape(行, 桁)`（`Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line … column …`）を使う。両方あれば、こちらを出す。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
+
+**原文の後ろの空行**（4.273.0。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)。MD-073）: 器に `data-tail` があれば、その数だけの改行を入れた `span.front-matter-tail` を、原文の `pre code` の末尾に 1 度だけ作り、**`GitHub view` の間だけ見せる**（`hidden` を付け外しする 7 つ目の要素）。末尾の改行 1 つは画面に出ないので、見える空の行は「数 − 1」行になる（GitHub と同じ）。**`span.line` にしない**——行番号（IMP-267）とコメントの●は `span.line` を原文の行として数えるので、同じ番号が本文の側と重なる。コピーする文字は `pre code` の文字から取るので（IMP-221）、手を入れなくても空行が入る。
 
 ### IMP-269: `GitHub view` の切り替え **MUST**
 
