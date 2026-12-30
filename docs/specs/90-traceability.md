@@ -847,6 +847,12 @@ flowchart LR
 > | [BUG-227](../bugs/2026-12-30-bug-227-alert-space-before-block-tag.md)（種別の後ろに空白をはさんで `<div>` などを書いた引用が、Alert にならない。`v1.0.0` から。4.308.0 で足した） | UT-204 のケース 62〜64 | E2E-233 の確認内容 19 | `internal/renderer` の `alertmarker.go` | コードも済（4.308.0）。公開ファイルと、見本が GitHub の実物と一致した |
 > | [BUG-228](../bugs/2026-12-30-bug-228-github-view-math-item-height.md)（`GitHub view` で、` ```math ` から始まるリストの項目が、GitHub より 0.5〜2px 低い。BUG-174 の直しから。配布物には入っていない。4.309.0 で足した） | UT-826 のケース 81〜84 | 対象外（目では気づきにくい。`scripts/ghcompare`） | `frontend/css/github.css`、`scripts/smoke` | コードも済（4.309.0）。直した画面と、GitHub の実物の違いは 0 件。L1 は直す前と 1 画素も違わない |
 >
+> **`v1.2.0-rc.9` で直す不具合**（4.312.0）:
+>
+> | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
+> | --- | --- | --- | --- | --- |
+> | [BUG-229](../bugs/2026-12-31-bug-229-exe-version-property.md)（`MarkView.exe` のプロパティの版が、どのリリースでも `1.0.0` のままになる。`v1.1.0` から。著作権の仮の文は `v1.0.0` から） | 対象外（組み立ての設定） | **E2E-102 のケース 5・6**（自動。`scripts/e2e`） | `wails.json`・`build/windows/info.json`・`.github/workflows/release.yml` | コードも済（4.312.0）。**リリース CI での確かめは未**（次の rc） |
+>
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
 > **実装の時点で確かめる・決めるもの**（仕様に書いた前提が成り立つかを先に見る。**rc の手動テストでも同じことを見る**）:

@@ -3001,6 +3001,8 @@ var (
 )
 ```
 
+Windows の実行ファイルのプロパティの版は、ここではなく `wails.json` の `info` と `build/windows/info.json` から Wails が作る（BR-030。4.312.0）。Go のコードは関わらない。
+
 ### IMP-181: 同梱資産の情報 **MUST**
 
 BR-042 / UI-100 の `Bundled` 行を実装する。
