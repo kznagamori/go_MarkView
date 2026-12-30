@@ -8,7 +8,7 @@ import (
 )
 
 // TestRender_MathWithTags は、$$…$$ の段落に、文字の無いタグが一緒にあるとき、GitHub view でも独立した行に描く印（block）を付けることを
-// 検証する（UT-205 ケース 95〜97。根拠: MD-060, MD-003 / IMP-113, IMP-146。4.243.0・4.244.0。BUG-172・BUG-173）。
+// 検証する（UT-205 ケース 95〜97・110・111。根拠: MD-060, MD-003 / IMP-113, IMP-146。4.243.0・4.244.0・4.262.0。BUG-172・BUG-173・BUG-190）。
 //
 // 既定の表示は、block と default のどちらも独立した行に描く（変わらない）。「未確認」と書いたほかは、公開ファイルで見た形である。
 func TestRender_MathWithTags(t *testing.T) {
@@ -35,6 +35,15 @@ func TestRender_MathWithTags(t *testing.T) {
 		{"引用の中", "> $$x$$\n> <br>", []drawnMath{{"x", both, ""}}},                            // 未確認
 		{"後ろに段落が続く", "$$x$$\n<br>\n\n文", []drawnMath{{"x", both, ""}}},
 
+		// ケース 110: Markdown の画像も、<img> と同じ（4.261.0 までは own だった。BUG-190）
+		{"Markdown の画像", "$$x$$\n![](a.png)", []drawnMath{{"x", both, ""}}},
+		{"Markdown の画像が前。3 行。br もある", "![図](a.png#c)     \n$$\nx\n$$\n<br>", []drawnMath{{"x", both, ""}}},
+		{"Markdown の画像と注釈", "$$x$$\n![](a.png) <!-- c -->", []drawnMath{{"x", both, ""}}},
+		{"Markdown の画像。3 行", "$$\nx\n$$\n![a *b*](a.png \"t\")", []drawnMath{{"x", both, ""}}},               // 未確認
+		{"Markdown の画像の参照の形", "$$x$$\n![a][i]\n\n[i]: a.png", []drawnMath{{"x", both, ""}}},                  // 未確認
+		{"Markdown の画像をはさんで 2 つ", "$$x$$\n![](a.png)\n$$y$$", []drawnMath{{"x", both, ""}, {"y", both, ""}}}, // 未確認
+		{"引用の中の Markdown の画像", "> $$x$$\n> ![](a.png)", []drawnMath{{"x", both, ""}}},                        // 未確認
+
 		// ケース 96: 今までどおり（GitHub は文の中に描くか、文字のまま出す）
 		{"前に a の目印", "<a id=\"eq\"></a>\n$$x$$", []drawnMath{{"x", own, ""}}},
 		{"前に a の目印。3 行", "<a id=\"eq\"></a>\n$$\nx\n$$", []drawnMath{{"x", own, "$$ x $$"}}},
@@ -48,8 +57,14 @@ func TestRender_MathWithTags(t *testing.T) {
 		{"後ろに文字", "$$x$$\n<br>\n文", []drawnMath{{"x", own, ""}}},
 		{"前に文字", "文\n$$x$$\n<br>", []drawnMath{{"x", own, ""}}},
 		{"$…$ もある", "$$x$$\n<br> $y$", []drawnMath{{"x", own, ""}, {"y", "", ""}}},
-		{"Markdown の画像", "$$x$$\n![](a.png)", []drawnMath{{"x", own, ""}}},
-		{"開きの後ろが強制改行と a", "$$x$$  \n<a id=\"eq\"></a>", []drawnMath{{"x", own, ""}}}, // 未確認
+		// ケース 111: 画像があっても、今までどおり
+		{"リンクの中の画像", "$$x$$\n[![](a.png)](b.md)", []drawnMath{{"x", own, ""}}}, // 未確認
+		{"画像と文字", "$$x$$\n![](a.png) 文", []drawnMath{{"x", own, ""}}},
+		{"画像にならない書き方", "$$x$$\n![[a.png]]", []drawnMath{{"x", own, ""}}},
+		{"リストの中の画像", "- $$x$$\n  ![](a.png)", []drawnMath{{"x", own, ""}}},
+		{"折りたたみの中の画像", "<details>\n\n$$x$$\n![](a.png)\n\n</details>", []drawnMath{{"x", own, ""}}},
+		{"1 行に並べた式と画像", "$$x$$ $$y$$\n![](a.png)", []drawnMath{{"x", "", ""}, {"y", "", ""}}}, // 未確認（既定の表示も変わるので、当てない）
+		{"開きの後ろが強制改行と a", "$$x$$  \n<a id=\"eq\"></a>", []drawnMath{{"x", own, ""}}},          // 未確認
 		{"リストの中", "- $$x$$\n  <br>", []drawnMath{{"x", own, ""}}},
 		{"折りたたみの中", "<details>\n\n$$x$$\n<br>\n\n</details>", []drawnMath{{"x", own, ""}}},
 
@@ -100,6 +115,7 @@ func TestRender_MathWithTagsLong(t *testing.T) {
 	for unit, want := range map[string]int{
 		"$$a$$\n<br>\n":             n,
 		"$$a$$\n<Eq/>\n":            n,
+		"$$a$$\n![](b)\n":           n, // BUG-190
 		"$$a$$\n<a id=\"x\"></a>\n": 0,
 	} {
 		t.Run(fmt.Sprintf("%q", unit), func(t *testing.T) {
@@ -115,7 +131,7 @@ func TestRender_MathWithTagsLong(t *testing.T) {
 }
 
 // TestRender_MathTagOnSameLine は、閉じの $$ と同じ行にタグか注釈だけが続くものを、何も続かないものと同じに読むことを検証する（UT-205
-// ケース 100〜102。根拠: MD-060, MD-003 / IMP-113, IMP-146。4.244.0。BUG-173）。
+// ケース 100〜102・112。根拠: MD-060, MD-003 / IMP-113, IMP-146。4.244.0・4.263.0。BUG-173・BUG-191）。
 //
 // 4.243.0 までは、`$$` だけの行で囲んだもの・内側に空白のあるものが、既定の表示でも `$$ x $$ ` という文字のまま出ていた。「未確認」と
 // 書いたほかは、GitHub の出し方を公開ファイルで見た形である。
@@ -177,6 +193,11 @@ func TestRender_MathTagOnSameLine(t *testing.T) {
 		{"終わりに a の目印", "$$x$$ 文 $$y$$ <a id=\"eq\"></a>", []drawnMath{{"x", "", ""}, {"y", "", ""}}}, // 未確認
 		{"始まりが文字", "文 $$x$$ 文 $$y$$<br>", []drawnMath{{"x", "", ""}, {"y", "", ""}}},
 		{"途中に a の目印", "$$x$$ <a id=\"eq\"></a>\n文 $$y$$", []drawnMath{{"x", own, ""}, {"y", "", ""}}}, // 未確認
+
+		// ケース 112: 注釈などの始まりに似た文字の、次の行の注釈（4.262.0 までは、y が文の中だった。BUG-191）
+		{"<!- の次の行の注釈", "文\n$$x$$ <!-a\n$$y$$ <!-- c -->", []drawnMath{{"x", "", ""}, {"y", own, ""}}},
+		{"<!- の次の行の注釈。3 行", "文\n$$x$$ <!-a\n$$\ny\n$$ <!-- c -->", []drawnMath{{"x", "", ""}, {"y", own, "$$ y $$"}}},
+		{"<![ の次の行の CDATA", "文\n$$x$$ <![a\n$$y$$ <![CDATA[c]]>", []drawnMath{{"x", "", ""}, {"y", own, ""}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
