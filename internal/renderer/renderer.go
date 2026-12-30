@@ -90,17 +90,8 @@ func New() *Renderer {
 				),
 				extension.Strikethrough, // 打消し線（MD-024）
 				extension.TaskList,      // タスクリスト（MD-022）
-				// 脚注（MD-050）。戻りリンクの記号は goldmark 既定の
-				// U+21A9 + U+FE0E（異体字セレクタ付き）ではなく、GitHub と
-				// 同じ U+21A9 単独にする。セレクタが付くと白黒の記号として
-				// 描かれ、GitHub の色付きの矢印と見た目が変わる（MD-002）。
-				//
-				// id には文書の接頭辞を付ける（MD-050, AR-053）。goldmark はこの値を
-				// id 属性と相互リンクの href（#user-content-fn:1）の両方に付ける。
-				extension.NewFootnote(
-					extension.WithFootnoteBacklinkHTML("&#x21a9;"),
-					extension.WithFootnoteIDPrefix(DocumentIDPrefix),
-				),
+				// 脚注（MD-050）。体裁のクラスに印を付ける（IMP-111。footnoteclass.go。BUG-179）
+				footnoteExtension{},
 				shortcodeExtension{plain: unguarded}, // 絵文字のショートコード（IMP-147, MD-051。4.208.0。BUG-147）
 				// Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（preprocess。IMP-125）。
 				// 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）

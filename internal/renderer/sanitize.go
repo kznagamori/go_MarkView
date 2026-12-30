@@ -61,10 +61,11 @@ var ownClasses = []string{
 	"plantuml-source",
 	"wavedrom-source",
 
-	// goldmark の脚注拡張が出すクラス（MD-050）。
-	"footnotes",
-	"footnote-ref",
-	"footnote-backref",
+	// 脚注の体裁のクラス（MD-050）。**印の付いた名前だけを通す**——書き手が書いた footnotes などは落とす
+	// （footnoteclass.go。4.251.0。BUG-179）。
+	footnoteMark + "footnotes",
+	footnoteMark + "footnote-ref",
+	footnoteMark + "footnote-backref",
 
 	// 画像ファイルの表示（IMP-128。4.75.0）。
 	"image-file",
@@ -274,7 +275,7 @@ func Policy() *bluemonday.Policy {
 // 生 HTML の img もそのときは現れず、画像の記法の URL に印は付いていない（imageTransformer が同じ関数で決める）。
 func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
 	if !walk {
-		return sanitized
+		return dropFootnoteMark(sanitized)
 	}
 
 	var out bytes.Buffer
@@ -329,8 +330,8 @@ func sanitizeAfter(sanitized []byte, walk bool, images rawImages) []byte {
 	// **印は、出力のどこにも残さない**（IMP-118。UT-210 のケース 18・33）。img の src だけでなく、文字の中と、ほかの属性の
 	// 値の中（引用符を閉じ忘れた `<p title='` は、後ろの画像の記法を HTML ごと値として飲み込む。BUG-155）にも現れるので、
 	// 場所を選ばずに最後に 1 回で取り除く。印は乱数で書き手は書けないため、取り除いて困る文字は無い。どこに現れても
-	// エスケープされない文字だけでできている（imageMarkPrefix）。noscript の名前の印（IMP-111）も同じ。
-	result := bytes.ReplaceAll(out.Bytes(), []byte(noscriptMark), nil)
+	// エスケープされない文字だけでできている（imageMarkPrefix）。noscript の名前の印（IMP-111）と脚注のクラスの印も同じ。
+	result := dropFootnoteMark(bytes.ReplaceAll(out.Bytes(), []byte(noscriptMark), nil))
 	if images.mark != "" {
 		result = bytes.ReplaceAll(result, []byte(images.mark), nil)
 	}
