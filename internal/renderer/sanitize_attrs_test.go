@@ -1,6 +1,7 @@
 package renderer
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -151,8 +152,8 @@ func TestRender_Sanitize_IDAndName(t *testing.T) {
 	}, Options{})
 }
 
-// TestRender_Sanitize_NewMarkers は、4.160.0 で足した目印の属性の形を検証する（UT-209 のケース 74・75。根拠:
-// NFR-030 / IMP-116, IMP-115, IMP-120, IMP-125。BUG-088・BUG-092）。生 HTML で書いても形は通る——偽装を
+// TestRender_Sanitize_NewMarkers は、4.160.0 で足した目印の属性の形を検証する（UT-209 のケース 74・75・129・130・144・145。根拠:
+// NFR-030 / IMP-116, IMP-115, IMP-120, IMP-125。BUG-088・BUG-092・BUG-187・BUG-199）。生 HTML で書いても形は通る——偽装を
 // 防ぐのは鍵である（IMP-120）。
 func TestRender_Sanitize_NewMarkers(t *testing.T) {
 	checkAttrCases(t, []attrCase{
@@ -160,6 +161,22 @@ func TestRender_Sanitize_NewMarkers(t *testing.T) {
 		{"74 mermaid の h", `<div data-ref="0123456789abcdef:mermaid:h12">x</div>`, "div", "data-ref", "0123456789abcdef:mermaid:h12", false},
 		{"74 data-alias", `<div data-alias="1">x</div>`, "div", "data-alias", "1", false},
 		{"74 front-matter-body", `<div class="front-matter-body">x</div>`, "div", "class", "front-matter-body", false},
+		{"129 data-escape", `<div data-escape="7:32">x</div>`, "div", "data-escape", "7:32", false},
+		{"130 data-escape の数だけ", `<div data-escape="7">x</div>`, "div", "data-escape", "", true},
+		{"130 data-escape の 0", `<div data-escape="0:1">x</div>`, "div", "data-escape", "", true},
+		{"130 data-escape の後ろの文字", `<div data-escape="7:32 x">x</div>`, "div", "data-escape", "", true},
+		{"130 span の data-escape", `<p><span data-escape="7:32">x</span></p>`, "span", "data-escape", "", true},
+		{"156 data-problem", `<div data-problem="did not find expected ',' or ']'">x</div>`, "div", "data-problem", "did not find expected ',' or ']'", false},
+		{"156 data-problem の記号", `<div data-problem="did not find expected &lt;document start&gt;">x</div>`, "div", "data-problem", "did not find expected <document start>", false},
+		{"157 data-problem の空", `<div data-problem="">x</div>`, "div", "data-problem", "", true},
+		{"157 data-problem の日本語", `<div data-problem="読めない">x</div>`, "div", "data-problem", "", true},
+		{"157 data-problem の長い文", `<div data-problem="` + strings.Repeat("a", 101) + `">x</div>`, "div", "data-problem", "", true},
+		{"157 span の data-problem", `<p><span data-problem="a">x</span></p>`, "span", "data-problem", "", true},
+		{"144 data-tail", `<div data-tail="12">x</div>`, "div", "data-tail", "12", false},
+		{"145 data-tail の 0", `<div data-tail="0">x</div>`, "div", "data-tail", "", true},
+		{"145 data-tail の 5 桁", `<div data-tail="10000">x</div>`, "div", "data-tail", "", true},
+		{"145 data-tail の後ろの文字", `<div data-tail="2 x">x</div>`, "div", "data-tail", "", true},
+		{"145 span の data-tail", `<p><span data-tail="2">x</span></p>`, "span", "data-tail", "", true},
 		{"75 h だけ", `<div data-ref="0123456789abcdef:code:h">x</div>`, "div", "data-ref", "", true},
 		{"75 text の h", `<div data-ref="0123456789abcdef:text:h0">x</div>`, "div", "data-ref", "", true},
 		{"75 hh", `<div data-ref="0123456789abcdef:code:hh0">x</div>`, "div", "data-ref", "", true},

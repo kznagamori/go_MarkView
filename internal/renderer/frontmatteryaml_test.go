@@ -12,7 +12,7 @@ import (
 func yamlFM(body string) string { return "---\n" + body + "\n---\n" }
 
 // TestRender_FrontMatterYAML は YAML の Front Matter の表を検証する
-// （UT-228 のケース 1〜17。根拠: MD-073, FR-029, UI-057, FR-111 / IMP-125。4.118.0）。
+// （UT-228 のケース 1〜17。ケース 19 は TestRender_FrontMatterYAMLEnd。根拠: MD-073, FR-029, UI-057, FR-111 / IMP-125。4.118.0）。
 //
 // **期待の表は MD-073 の表（いまの GitHub の描き方）による。** 表の形は fmtable_test.go の短い書き方で
 // 比べる。ケース 9 と 10・13 は両方向である——9 だけなら「日時らしいものをすべて書き直す」実装が、
@@ -187,6 +187,53 @@ func TestRender_FrontMatterYAML(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRender_FrontMatterYAMLEnd は、YAML の終わりの印（行の頭の `...`）より後ろを読まないことを検証する
+// （UT-228 のケース 19。根拠: MD-073 / IMP-125。4.255.0。BUG-183。GitHub は公開ファイル 4 個とも、印の手前までを表にする）。
+//
+// yaml.v3 は、1 つ目の文書だけを返すのに、印の先まで読み進めて、そこでの誤りを返す。後ろが普通の文章だと、読める
+// Front Matter まで読めないとされる。
+func TestRender_FrontMatterYAMLEnd(t *testing.T) {
+	for _, tt := range []struct {
+		name, body, want string
+	}{
+		{"後ろに : が 2 つある文章", "title: T\n...\n\n本文の題\n=====\n\n値: x: y", "V{title=T}"},
+		{"後ろがコードで始まる", "title: T\nn: 1\n... \n`x` と y", "V{title=T;n=1}"},
+		{"後ろが斜体で始まる", "title: T\n...\t\n*x* y", "V{title=T}"},
+		{"後ろが無い", "title: T\n...", "V{title=T}"},
+		// 印ではないもの。切ると、後ろのキーが消える
+		{"字下げした ... は値の一部", "a: |\n  x\n  ...\nb: 2", "V{a=x\n...\n;b=2}"},
+		{"すぐ後ろに文字が続く ...", "a: 1\n...x: 2\nb: 3", "V{a=1;...x=2;b=3}"},
+		{"値の終わりの ...", "a: 続く...\nb: ...", "V{a=続く...;b=...}"},
+	} {
+		t.Run("19 "+tt.name, func(t *testing.T) {
+			res, table := fmTopTable(t, yamlFM(tt.body))
+			if got := describeTable(table); got != tt.want {
+				t.Errorf("表 = %q, want %q\n出力: %s", got, tt.want, res.HTML)
+			}
+		})
+	}
+
+	// 印の後ろは、表にも本文にも出ない。原文には、閉じの区切りまで書かれたとおりに出る。
+	t.Run("19 後ろの文字は原文にだけ出る", func(t *testing.T) {
+		res, table := fmTopTable(t, yamlFM("title: T\n...\n\n値: x: y")+"# 後\n")
+		if got := domText(table); strings.Contains(got, "値") {
+			t.Errorf("表に印の後ろの文字が出た: %q", got)
+		}
+		src := domByClass(parseDOM(t, res.HTML), "div", "front-matter-source")
+		if len(src) != 1 || !strings.Contains(domText(src[0]), "...\n\n値: x: y\n---") {
+			t.Errorf("原文に印の後ろの行が無い\n出力: %s", res.HTML)
+		}
+		if n := strings.Count(stripTags(res.HTML), "値: x: y"); n != 1 {
+			t.Errorf("印の後ろの文字が %d 回出た, want 1（原文だけ）\n出力: %s", n, res.HTML)
+		}
+	})
+
+	// 印の手前が読めなければ、今までどおり読めない。
+	t.Run("19 印の手前が読めない", func(t *testing.T) {
+		fmUnreadable(t, yamlFM("a: [1, 2\n...\nb: 2"))
+	})
 }
 
 // aliasBomb は、10 個の x のリストの別名を、10 個ずつ levels 段に重ねた YAML を返す
