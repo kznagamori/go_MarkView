@@ -48,6 +48,7 @@ frontend/
 │   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）と、文字だけで出すリンク（4.250.0）
 │   ├── githubmath.js       GitHub view の間、GitHub が数式にしない $…$ を文字で出す（IMP-269。4.204.0）
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
+│   ├── linehead.js         目印の先頭の行の位置（どの要素のどの行の高さで測るか。IMP-267。4.295.0 で linerows.js から分けた）
 │   ├── comments.js         コメントの画面の入口。ペインの出し入れと、ペインを押したときの振り分け（IMP-280。4.169.0。4.179.0 で下の 6 つに分けた）
 │   ├── commentview.js      コメントの画面の状態と、●・ハイライト・読む吹き出しの出し方（IMP-280。4.179.0）
 │   ├── commentedit.js      コメントを付ける・直す・消す・まとめ直す・すべて消す流れと、色と完了の変え方、結果の写し方（IMP-280, IMP-282。4.179.0）
@@ -154,7 +155,7 @@ frontend/
   - **`diagramcolors.js`・`mermaidstyle.js`・`pumlstyle.js` は、`state.js` も DOM も読まない。** `mermaidstyle.js` と `pumlstyle.js` が import してよいのは `diagramcolors.js` だけとする。描画スモーク（BR-054）が直接読んで、設定の値を確かめるためである。呼び出し側（`lazy.js` / `puml.js` / `wave.js`）が `state` の値を引数で渡す。
   - **`diagramstyle.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`sheets.js`・`diagramcolors.js`・`lazy.js`・`readpos.js`・`linenumbers.js` だけを import する。** 本文ペインへのフォーカスは `deps` で受ける（4.177.0 で、保存の枚を閉じることと保存の途中かを外した。IMP-256）。**import するのは `main.js`・`closetop.js`・`viewer.js`（IMP-220 の手順 11）だけとする。**
   - **`closetop.js`（4.177.0。`main.js` が 400 行に近いため分けた）は `Esc` の振り分け（IMP-244）だけを持つ。** 閉じる側のモジュール（`blockedit.js`・`contextmenu.js`・`diagramstyle.js`・`expand.js`・`overlay.js`・`pngpanel.js`・`search.js`・`treefilter.js`・`treesort.js`）と `util.js` を import し、**import するのは `main.js` だけとする**。
-  - **`linerows.js` は、自前のモジュールのうち `refs.js` と `util.js` だけを import する。** `linenumbers.js` と、コメントのモジュール（`commentplace.js`・`commentedit.js`。4.179.0）が使う。**中身は IMP-267 の「見えているか」「置き方」のままで、変えるのは置き場所だけである。**
+  - **`linerows.js` は、自前のモジュールのうち `linehead.js`（4.295.0）・`refs.js`・`util.js` だけを import する。`linehead.js` は `refs.js` だけを import し、`linerows.js` からだけ使う**（`isShownInBody` は `linerows.js` が出し直すので、ほかのモジュールの import は変わらない）。 `linenumbers.js` と、コメントのモジュール（`commentplace.js`・`commentedit.js`。4.179.0）が使う。**中身は IMP-267 の「見えているか」「置き方」のままで、変えるのは置き場所だけである。**
   - **`picturetheme.js`（4.171.0。IMP-226）は自前の他のモジュールを import しない。** `viewer.js`（手順 1d）と `decorate.js`（`switchPictures`）が使う（4.175.0 で実物に合わせた。`theme.js` は `decorate.js` の `switchPictures` を呼ぶ）。
 - **4.175.0 で分けたモジュールの import の制約**（`v1.2.0-rc.7` の不具合の修正。どれも 400 行の目安（IMP-011）を守るためで、中身は元の節のまま）:
   - **`imageframe.js` は、自前のモジュールのうち `util.js` だけを import し、状態を持たない**（`media.js` が使う）。
@@ -581,7 +582,10 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
 - **4.** GitHub Alerts のアイコンを付与する（IMP-225）。
-- **5.** 見出しにアンカーを付与する（IMP-227）。**リストの項目の中の生 HTML の `<pre>` のうち、コードブロックの器に入っていないものを `<div class="raw-pre">` で包む**（`decorate.js` の `wrapListPre(#markdown)`。4.264.0。[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)）——項目の印を置く行（DSP-250 の `::before`）を、横に動く `pre` の外に置くため。コピーボタンは付けない（`.code-block` にしない。FR-060）。すぐ中が `<code>` だけのものは手順 3 が包んでいる。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。**表のセル（`td`）は、行の目印で終わるものにだけ付ける**（DSP-122。4.226.0。[BUG-161](../bugs/2026-12-28-bug-161-table-cell-tail-margin.md)）——目印で終わらないセルは CSS の `:last-child` で足り、セルの多い表で全部のセルを見て回らずに済む。
+- **5.** 見出しにアンカーを付与する（IMP-227）。**リストの項目の中の生 HTML の `<pre>` のうち、コードブロックの器に入っていないものを `<div class="raw-pre">` で包む**（`decorate.js` の `wrapListPre(#markdown)`。4.264.0。[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)）——項目の印を置く行（DSP-250 の `::before`）を、横に動く `pre` の外に置くため。コピーボタンは付けない（`.code-block` にしない。FR-060）。すぐ中が `<code>` だけのものは手順 3 が包んでいる。**あわせて、本文・引用・Alerts の、それぞれの末尾の要素に `is-tail` の印を付ける**（`decorate.js` の `markTails(#markdown)`。下の余白を取らない。DSP-121。4.192.0）。**表のセル（`td`）は、行の目印で終わるものにだけ付ける**（DSP-122。4.226.0。[BUG-161](../bugs/2026-12-28-bug-161-table-cell-tail-margin.md)）——目印で終わらないセルは CSS の `:last-child` で足り、セルの多い表で全部のセルを見て回らずに済む。**続けて、リストの項目の頭にあるものを見て、項目の印（黒丸と番号）のための印を付ける**（`decorate.js` の `markItemHeads(#markdown)`。4.294.0 で名前と役目を広げた。それまでは `markLeadingTables`）。1 つ目は、**HTML の表から始まる項目の、表の前にある行の目印（`span.line-mark`）の `data-before-table`**（4.284.0。[BUG-209](../bugs/2026-12-30-bug-209-list-item-html-table-gap.md)。CSS が場所を取らせない。DSP-121）。選ぶのは、項目の先頭からたどって、文字にも空の要素にも当たらずに `<table>` へ着く目印だけとする——`div` などで包んだ表と入れ子の項目を含み、**後ろが文字の目印は含めない**（番号の高さをその目印の位置で測る。IMP-267）。`hidden` にはしない（見えない目印の番号は出ない。IMP-267）。2 つ目は、**項目の印を置く行が要る所の `data-item-head`**（4.294.0。[BUG-219](../bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md)。CSS が高さ 0 の行を置く。DSP-121）。
+  - 項目を先頭からたどり、行を作らないもの（空白だけの文字・行の目印・水平線・中身の無い `a` / `div` / `span`・ほかの器）を飛ばして、文字か表か、それ以外の中身の無いもの（画像・チェックボックスなど）に着いたら終わる。見出しのアンカー（IMP-227）は数えない。
+  - **`table`**: 表に着いたら、表のすぐ外の要素に付ける。途中に行の無い `p` があれば、それに `blank` を付ける（余白を取らせない）。**`text`**: 文字などに着き、その器の中で前に中身の無い文の中の要素があれば、その器に付ける。**`rule`**: 水平線だけの項目と、水平線の後ろに表のある項目に付ける。水平線の後ろに文字があるときは付けない。
+  - どのエンジンでも付ける。**行を置くかは、起動時の測定（下の「リストの項目の印を置く行を、こちらで足すかを決める」）で決める。**
 - **5a.** 画像に番号（`data-media-index`）を振る（IMP-228 の `numberImages`）。**6 より前に行う**——6 で読み込みに失敗した画像が置き換わると、順番が数えられなくなる（FR-120）。 **図のブロックにも番号を控える**（IMP-228 の `numberDiagrams`。4.196.0）。
 - **6.** 画像の読み込み失敗を捉える配線を行う（IMP-226）。
 - **6a.** 0a で控えた `<details>` を、同じ順番のものについて、控えた開閉に戻す（FR-014。**閉じたものも戻す**。控えの無いものは文書のとおりのままにする。4.157.0）。**9 より前に行う**——開閉で高さが変わり、先にスクロール位置を合わせると位置がずれる。
@@ -649,6 +653,16 @@ export function focusViewer()   // #viewer へ focus({ preventScroll: true })。
 - L1 の WebKitGTK は、項目の頭に書いた折りたたみ（`- <details>…`）で、項目の記号（黒丸や番号）を三角と同じ所に置く。記号が三角に重なって読めず、三角を押しても項目に当たって開かない。
 - **起動時に 1 回だけ、`decorate.js` の `initFoldTriangle` が見分ける**（`initViewer` が呼ぶ。最初の `renderDocument` より前）。見えない試しの項目を画面に置き、三角の所を `document.elementFromPoint` で指して、項目（`li`）が返れば重なっている。**エンジンの名前では決めない。** 試しの要素は、その場で取り除く。
 - 重なるときだけ `#app` に `data-fold-triangle="own"` を付ける。三角は CSS が描く（DSP-121）。**重ならないエンジンでは、何も変えない**——W1 の三角は書体も幅も違うので、同じ字で描くと題の位置がずれる（実測で 2〜4px）。
+
+**リストの項目の印を置く行を、こちらで足すかを決める**（MD-022, DSP-121, NFR-061。4.294.0。[BUG-219](../bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md)）
+
+- L1 の WebKitGTK は、項目の印を置く器を探すとき、表の中の行・行の無い水平線・文字の前に中身の無い文の中の要素がある器を飛ばす。印は続きの段落か子の項目の行に付くか、出ない。
+- **起動時に 1 回だけ、`decorate.js` の `initItemMarker` が見分ける**（`initViewer` が `initFoldTriangle` の次に呼ぶ）。印の位置は DOM から読めないので、**見えない試しの項目の印を大きな字（40px）にし、続きの段落（10px）の高さが伸びるかを見る**——伸びれば、印がそこに付いている。表・中身の無い要素の後ろの文字の 2 つをこの方法で、中身の無い項目に 1 行分の高さがあるかを、項目の高さで見る。**エンジンの名前では決めない。** 試しの要素は `createElement` で組み、その場で取り除く。
+- 要るものだけを、`#app` の `data-item-marker` に空白区切りで付ける（`table`・`text`・`rule`）。**要らないエンジンでは、何も変えない**——W1 に同じ行を足すと、1 行目の高い表（2 行の見出し・画像のあるセルなど）で、印の高さが変わる（実測で 26〜102px 上がる）。
+- **表から始まる項目では、印の行を、表の 1 行目に合わせてずらす**（要るエンジンだけ。4.300.0。[BUG-223](../bugs/2026-12-30-bug-223-list-marker-tall-first-row.md)）。Chromium は、印の下端を「1 行目の下端から、セルの下の余白と枠を引いた所」に置く（`valign="baseline"` のセルがあれば、その 1 行目の文字に合わせる）。
+  - `markItemHeads` が、1 行目（`table.rows[0]`）と、行を置く要素（表のすぐ外の要素。前に水平線があれば、その水平線。どちらにも `data-item-head="table"` が付く）の対を控え、1 行目を `ResizeObserver` で見張る。画像の読み込み・折り返し・倍率・`GitHub view`・折りたたみの開閉は、どれも 1 行目の高さが変わることで届く。**本文を差し替えるたびに、前の見張りをやめる。**
+  - `lowerItemMarkers` が、文字 1 行の行との差を測り、`--item-head-drop`（px。切り上げ）と、差があるときだけ `data-item-low` を付ける。**先にすべて読み、後でまとめて書く。値が変わらなければ書かない**（IMP-246）。本文から外れた表（状態画面）と、拡大画面へ移している表（IMP-259）は何もしない。
+  - **1 行目の高さは、そのエンジンが組んだ表のものを使う。** `rowspan` のセルの高さの配り方はエンジンで違うので、その表では、黒丸の高さも W1 と違う。
 
 **スクロール位置を、図と数式を描き終えるまで保つ**（FR-014, DSP-350。4.186.0。[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)）
 
@@ -1182,7 +1196,9 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
   - **合わせられない所は MD-003 の 2 つ目の表に挙げる**。シーケンス図の行の間隔は、12 では測った文字の高さから決まり、GitHub は書体の違いで 44px になっていた。13 は行の高さから計算して 53px になり、行の間隔だけを変える設定が無い（`boxMargin` を減らすと行は 44px になるが、注記と枠の余白まで詰まり、図全体の高さが GitHub から離れる。2026-12-20 に並べて確かめた）。
   - **GitHub が 13 へ上げたら見直す**。そのときは、この設定の多くが要らなくなる。
 - **描いた後に `bindFunctions(器)` を必ず呼ぶ**（4.168.0）。13 の SVG の文字列には、HTML のラベルの中身が入っていない（置き場所だけがある）。**`innerHTML` に入れた後にこの関数を呼ぶと、無害化したラベルが差し込まれる。** 呼ばないと、ラベルの無い図になる。**差し込みに失敗したら、文字の無い図を残さず、原文に戻して理由を添える**（FR-023）。
-- **図のラベルに、本文の文字の決まりを及ぼさない**（MD-080。4.168.0）。13 はラベルの幅を `body` の直下の見えない要素で測る。本文の `overflow-wrap: break-word` などを引き継ぐと、描いた後に折り返しが増え、文字が箱からはみ出して切れた（4 か所で起きた）。`components.css` の `.mermaid-rendered foreignObject` で `overflow-wrap`・`word-break`・`line-break`・`letter-spacing`・`text-indent` を初めの値に戻す。
+- **図のラベルに、本文の文字の決まりを及ぼさない**（MD-080。4.168.0）。13 はラベルの幅を `body` の直下の見えない要素で測る。本文の `overflow-wrap: break-word` などを引き継ぐと、描いた後に折り返しが増え、文字が箱からはみ出して切れた（4 か所で起きた）。`components.css` の `.mermaid-rendered foreignObject` で `overflow-wrap`・`word-break`・`line-break`・`letter-spacing`・`text-align`・`text-indent` を初めの値に戻す。
+  - **`text-align` も戻す**（4.293.0。[BUG-218](../bugs/2026-12-30-bug-218-mermaid-label-shifted.md)）。図を本文の中央に置く `.mermaid-rendered` の `center` が箱の中まで引き継がれると、折り返しの幅（120px）の要素が箱の中央に置かれ、それより長い語が右へあふれて切れる。**`left` と書かない**——`dir="rtl"` の中では、あふれる向きが逆になる。ラベルの行の中央寄せは、Mermaid が中の要素に付けている
+  - **要素ごとの体裁も、大きさの変わるものは当てない**（`markdown.css`）。`code`（4.293.0。BUG-218）と `tt`（4.279.0）の体裁、`kbd` の体裁（4.281.0。[BUG-206](../bugs/2026-12-30-bug-206-mermaid-label-kbd.md)）は、選択子の `:not(:where(.mermaid-rendered …))` でラベルを除く。ラベルの `kbd` には、別の規則で、場所を取らないもの（文字の色・地・角丸・`box-shadow` の枠）だけを与える。`code` には地と角丸だけを与える（4.293.0）。**`border`・`padding`・`font` を足さない**——箱の大きさは、足す前の大きさで決まっている。
 - **ラベルの `id` と `name` は、13 の無害化が必ず落とす**（AR-053。13.0.0 で実測）。4.43.0〜4.167.0 は `dompurifyConfig: { SANITIZE_NAMED_PROPS: true }` で `user-content-` を付けさせていたが、13 でこの設定は無くなった。**資産を更新したら、描画スモーク（BR-054。UT-813）で、接頭辞の無い `id` が残っていないことを確かめる。**
 - **描く途中の測定を守る対策（`js/freshmeasure.js` と、描いた後の確かめ）は外した**（4.168.0。利用者の判断。MD-080）。4.158.0・4.159.0 で入れた 2 つは、Mermaid 12 が描く途中の SVG を `getBBox` で測り、ラベルの幅を `===` で比べていたためのものである（[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)・[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)）。13 では原因に当たる所が無い:
   - **配置は画面の要素を使わずに計算する。** 測るのは、ラベルごとに新しく作る HTML の要素の幅（`getBoundingClientRect` と `scrollWidth` の大きいほうを切り上げる）と、canvas の文字の幅だけで、81 個の図を描く間に `getBBox` は 1 度も呼ばれなかった（2026-12-20。W1）。
@@ -2939,14 +2955,19 @@ export function clearLineNumbers()           // IMP-250 の leaveDocument。列�
 export function requestLineNumbers()         // 置き直しを頼む。linerows.js の requestRows() を呼ぶだけとし、列を隠していても止めない（4.171.0。下記）
 export function remeasureLineColumn()        // 列を出していて、前に測った倍率と違えば、列の幅をその場で測り直す（IMP-242。4.132.0）
 
-// js/linerows.js（4.169.0）— 自前のモジュールのうち refs.js・util.js だけを import する
+// js/linerows.js（4.169.0）— 自前のモジュールのうち linehead.js（4.295.0）・refs.js・util.js だけを import する
 export function watchLines(root, client)     // client: { name, onRows(rows, scrolled) }。root の鍵の合う目印を集めて見張る。使う側（'numbers' / 'comments'）ごとに登録し、誰もいなければ見張らない
 export function unwatchLines(name)
 export function requestRows(scrolled)        // 次のフレームで 1 回だけ位置を求め、登録した全員の onRows(rows, scrolled) を呼ぶ。scrolled は、頼まれたのがスクロールのためだけなら真（4.179.0）
                                              // rows: [{ line, top, height, atTop, element }]（見えている範囲だけ。座標は #viewer の内容。top と height は行箱。描いた図と数式は atTop が真で height が 0——上端にそろえる。4.179.0）
 export function rowOfLine(line)              // 見えている範囲に関わらず、その行を含むまとまりの目印の要素と位置・行を返す（4.171.0。下記）
 
-export function isShownInBody(element)      // 本文の要素が見えているか（下の「見えているか」。コメントのハイライトも使う。4.179.0）
+export function isShownInBody(element)      // 本文の要素が見えているか（下の「見えているか」。コメントのハイライトも使う。4.179.0。中身は 4.295.0 で linehead.js へ移し、ここから出し直す）
+
+// js/linehead.js（4.295.0。BUG-220 で linerows.js から分けた。1 ファイル 400 行の目安。IMP-011）— 自前のモジュールのうち refs.js だけを import する
+export function markTarget(mark)             // 生 HTML のブロックの前の目印の、位置を測る要素（下の表）
+export function headOf(mark, target)         // 目印の先頭の行の位置 { top, height, atTop }。出さなければ null（下の表）
+export function rememberShown(run)           // run の間だけ、isShownInBody の答えを控えて使い回す
 
 // js/readpos.js（4.142.0）
 export function keepReadingPosition(change, options)  // options: { proportional }（表示倍率だけが真を渡す。下記。4.132.0）。change() の前後で、見ていた本文の位置を保つ（IMP-268, IMP-269 と、IMP-242 の倍率（4.132.0）も使う）。change が Promise を返せば、それが終わるまで保つ（4.131.0）
@@ -2978,9 +2999,9 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 
 | 目印の要素 | 番号を置く位置 |
 | --- | --- |
-| 段落・見出し・リストの項目・Alert・水平線（鍵の合う `data-line` を持つ要素） | その要素の先頭の行（下の「縦の位置」）。**Alert は見出し（アイコンと `Note` の行）の高さに `> [!NOTE]` の行**（FR-028 の表に 4.117.0 で書き足した。利用者の判断） |
+| 段落・見出し・リストの項目・Alert・水平線（鍵の合う `data-line` を持つ要素） | その要素の先頭の行（下の「縦の位置」）。**見えるものの無い段落（`<a name="x"></a>` だけの行）は、すぐ後ろのブロックの先頭の行**（間に別の行の目印があってもよい。リストの項目の先頭がその形のときも同じ。表と生 HTML のコードは 4.295.0。[BUG-220](../bugs/2026-12-30-bug-220-wrapped-table-line-number.md)。見出し・Alert・水平線・リスト・図・数式などは 4.296.0。[BUG-221](../bugs/2026-12-30-bug-221-heading-line-number-after-anchor.md)。下の行の「中身の無い `a`・`span`・`p`」と同じ関数で決める。その場所で測ると、後ろのブロックの番号と 8〜11px ずれて重なる）。**各行に番号の出る器（囲みのコードと、原文の見えている図）だけは除く**——同じ高さにすると、1 行目の番号が隠れる。**Alert は見出し（アイコンと `Note` の行）の高さに `> [!NOTE]` の行**（FR-028 の表に 4.117.0 で書き足した。利用者の判断）。**リストの項目（`li`）の先頭が、描いた図か数式のブロックなら、その上端**（4.286.0。[BUG-211](../bugs/2026-12-30-bug-211-list-item-math-diagram-line-number.md)。先頭は、下の行の「最初の子をたどる」のと同じ関数で探す。入れ子の項目・引用・`div` の中も含む。項目の 1 行目で測ると、中身の 1 行目の番号と約 3px の差で重なって読めなかった。脚注の定義も同じ） |
 | 表の見出しの行（**`thead` に付く**）と本文の各行（`tr`） | 見出しは `thead` の中の `tr` の 1 行目、本文はその `tr` の 1 行目（Front Matter の表の一番外の行も `tr`）。**Go は見出しの行の目印を `thead` に付ける**（goldmark v1.8.5 の見出しの行の描画器が `tr` に属性を書かない。IMP-129。4.116.0） |
-| 生 HTML のブロックの前の `span.line-mark` | **すぐ後ろの要素の先頭**（**中身が注釈だけのブロックには、Go が目印を付けない**。IMP-129。4.171.0）。ただし、後ろの要素が鍵の合う自分の目印を持つなら番号を出さない（その要素の番号を使う）、後ろが文字（テキストノード）なら目印そのものの位置に置く、後ろに何も無ければ出さない（IMP-129 と同じ規則。4.116.0）。**後ろの最初のノードを探すとき、ほかの `span.line-mark` と空白だけの文字は飛ばす**（生 HTML の表の中の目印は、ブラウザの HTML パーサで `<table>` の前へ移されうる。IMP-129。空白は 4.125.0 で書き足した——HTML のブロックの間の改行が文字のノードとして残る）。後ろの要素が表（`<table>`）なら最初のセルの 1 行目で測る（4.125.0。表の上の枠と余白の分だけ番号が上にずれた）。**後ろの要素が、画面の側が生 HTML の `<pre>` を包んだ器（`.raw-code`・`.raw-pre`。IMP-221, IMP-220 の手順 5）なら、中の `<pre>` で測る**（4.264.0。[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)。器の上端で測ると、番号とコメントの●が、上の余白の分（約 13px）だけコードの 1 行目より上に出る。`.raw-code` は 4.230.0 からそうなっていた。配布物には入っていない）。**後ろの要素の先頭が、鍵の合う自分の目印を持つブロック（見出し・コードブロック・表の見出しの行など）なら、そのブロックの先頭の番号の位置で測る**——最初の子を、空白だけの文字とほかの `span.line-mark` を飛ばしてたどり、先頭が文字になったら（要素の 1 行目がその文字の行）たどるのをやめる。同じ高さになり、小さいほう（生 HTML の行）だけが出る（UI-056。4.125.0。P42 の独立したレビュー。`<div align="center">` で包んだ `# Title` は、`div` の 1 行目の高さで測ると見出しの行の高さと 7px ずれ、2 つの番号が重なって読めなかった。README によくある形） |
+| 生 HTML のブロックの前の `span.line-mark` | **すぐ後ろの要素の先頭**（**中身が注釈だけのブロックには、Go が目印を付けない**。IMP-129。4.171.0）。ただし、後ろの要素が鍵の合う自分の目印を持つなら番号を出さない（その要素の番号を使う）、後ろが文字（テキストノード）なら目印そのものの位置に置く、後ろに何も無ければ出さない（IMP-129 と同じ規則。4.116.0）。**後ろの最初のノードを探すとき、ほかの `span.line-mark` と空白だけの文字は飛ばす**（生 HTML の表の中の目印は、ブラウザの HTML パーサで `<table>` の前へ移されうる。IMP-129。空白は 4.125.0 で書き足した——HTML のブロックの間の改行が文字のノードとして残る）。後ろの要素が表（`<table>`）なら最初のセルの 1 行目で測る（4.125.0。表の上の枠と余白の分だけ番号が上にずれた）。**後ろの要素が、画面の側が生 HTML の `<pre>` を包んだ器（`.raw-code`・`.raw-pre`。IMP-221, IMP-220 の手順 5）なら、中の `<pre>` で測る**（4.264.0。[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)。器の上端で測ると、番号とコメントの●が、上の余白の分（約 13px）だけコードの 1 行目より上に出る。`.raw-code` は 4.230.0 からそうなっていた。配布物には入っていない）。**後ろの要素の先頭が、鍵の合う自分の目印を持つブロック（見出し・コードブロック・表の見出しの行など）なら、そのブロックの先頭の番号の位置で測る**（**先頭がコード——生 HTML の `<pre lang>` の器（`.code-block`）か生の `<pre>`——でも、HTML で書いた見出し（`h1`〜`h6`。4.296.0。[BUG-221](../bugs/2026-12-30-bug-221-heading-line-number-after-anchor.md)。自分の行の目印を持たないので、包みの 1 行目で測ると、行の高さと上の余白の違いの分だけずれる）でも同じ**。後ろの要素そのものがコードのときも含む。4.285.0。[BUG-210](../bugs/2026-12-30-bug-210-pre-lang-line-number.md)。`<pre lang>` の器は、鍵は合うが行の目印を持たないので、器や包みの上端で測ると、番号とコメントの●が、余白の分（12〜16px）だけ 1 行目より上に出る。画面の側が付ける器は中の `<pre>` まで進む。描いた図は図の上端、原文の行の無い空のコードは今までどおり）——最初の子を、空白だけの文字とほかの `span.line-mark` を飛ばしてたどり、先頭が文字になったら（要素の 1 行目がその文字の行）たどるのをやめる。**たどる途中で表に着いたら、その表の最初のセルの中もたどり、何も無ければ最初のセルの 1 行目で測る**（4.295.0。[BUG-220](../bugs/2026-12-30-bug-220-wrapped-table-line-number.md)。HTML で書いた表は自分の行の目印を持たないので、包みの上端で測ると、セルの余白の分（約 7px）だけ上に出て、包みの後に空行を置いた形では 2 つの番号が重なった）。**中身の無い `a`・`span`・`p`（空白だけのものも。`<p><table>` からブラウザが作る空の `p` を含む）は飛ばし、すぐ後ろのブロックの 1 行目で測る**（同じ版で表と生 HTML のコードを、4.296.0 でほかのブロックを。各行に番号の出る器が後ろのときだけは、今までどおり、その要素の位置）。**読み込みに失敗した画像の枠（`span.img-broken`。IMP-226）は、空でも中身に数える**（4.296.0。数えないと、代替テキストの無い画像の行の番号が、後ろの見出しへ移る）。同じ高さになり、小さいほう（生 HTML の行）だけが出る（UI-056。4.125.0。P42 の独立したレビュー。`<div align="center">` で包んだ `# Title` は、`div` の 1 行目の高さで測ると見出しの行の高さと 7px ずれ、2 つの番号が重なって読めなかった。README によくある形） |
 | コードブロックの器（`.code-block`） | 中の `pre` の `span.line` の i 番目（0 起点）に「器の行 ＋ i」（各行。囲いの行は画面に無い）。**中の空行にも出す**（FR-028。4.116.0。利用者の判断。空行も `span.line` 1 つに包まれている） |
 | 図の器（`.code-block`。Mermaid・PlantUML・WaveDrom） | **描いた図が見えている間は、図の上端に器の行（中身の 1 行目）だけ**。原文が見えている間（描き終えるまで出している原文・描けなかった図・描かなかった図・**`GitHub view` でコードのまま見せている PlantUML と WaveDrom**（4.131.0））は、原文の `span.line` で各行（コードブロックと同じ） |
 | 数式のブロック（`.math-block`） | 要素の上端に 1 つ（中身の 1 行目）。**`GitHub view` で文字のまま出している間（`data-as-text`）は、段落と同じく、文字の 1 行目の高さに置く**（4.220.0。BUG-159） |
