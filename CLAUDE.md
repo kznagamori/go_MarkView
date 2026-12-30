@@ -27,7 +27,11 @@ MarkView — Markdown の**閲覧に特化した**軽量デスクトップアプ
 >
 > **rc.6 を実装した**（2026-12-14〜17。P48〜P57。フェーズと現在地は進捗ファイル）。v1.1.0 / v1.2.0 と同じく、要求・実装・表示・テストの仕様を先に書き（4.130.0〜4.134.0）、**単体テストと自動 E2E（描画スモーク・`scripts/jscheck`・`scripts/e2e`）と検証用データを先に書いてから**（`bc10d26`。4.135.0）、**依存の向きの順に下の層から実装した**（`internal` → 同梱資産 → `desktop` → フロントエンド）。**実装の途中で、前からある不具合を 7 件見つけて直した**（BUG-070〜BUG-076。どれも利用者の判断で rc.6 に入れた）。**rc.6 を打つ前に `develop/work` を push した CI で、[BUG-077](docs/bugs/2026-12-17-bug-077-watcher-switch-deadlock.md)（監視の切り替えで `Watch` が戻らず、文書の操作がすべて止まる。`v1.0.0` から。Windows）を見つけ、単体テストを先に書いてから直した**（仕様 4.154.0。利用者の判断で rc.6 に入れた。時間に頼るテストのゆれと見ていた失敗だった）。**同じく打つ前の `scripts/ghcompare` で、[BUG-078](docs/bugs/2026-12-17-bug-078-aligned-image-gap.md)（生 HTML で左右に寄せた画像と文字の間に、GitHub の 20px の余白が無い。`v1.2.0-rc.3` から）を見つけて直した**（仕様 4.155.0。利用者の判断で rc.6 に入れた）。**その確かめの途中で見つけた、開発用の道具の不具合 2 件（[BUG-079](docs/bugs/2026-12-18-bug-079-ghcompare-bare-text.md)・[BUG-080](docs/bugs/2026-12-18-bug-080-smoke-page-load-failure.md)。配布物には関わらない）も直した**（仕様 4.156.0）。**GitHub の実物と比べていて見つけた [BUG-081](docs/bugs/2026-12-18-bug-081-details-open.md)（`<details open>` が閉じて出る。`v1.0.0` から）も直した**（仕様 4.157.0。利用者の判断で rc.6 に入れた）。**利用者が別の PC で見つけた [BUG-082](docs/bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)（その PC の WebView2 だけで Mermaid の図が崩れる）と、その調査で見つけた [BUG-083](docs/bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)（Windows の表示スケール 175 % などで、Mermaid の長いラベルが途中で切れる。`v1.0.0` から）も直した**（仕様 4.158.0・4.159.0。利用者の判断で rc.6 に入れた。BUG-082 の仮の対応のブランチ `fix/bug-078-mermaid-unmeasured-labels` は、番号が BUG-078 のままで、マージせずに残してある）。**打つ前の MD-003 の 2 つ目の表（`GitHub view` でも GitHub と一致しないもの）の実現性検討で、GitHub と同じに出せるものと表に無い違いを見つけ、9 件（[BUG-084](docs/bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)〜[BUG-092](docs/bugs/2026-12-19-bug-092-github-view-front-matter.md)）を直した**（仕様 4.160.0。利用者の判断で rc.6 に入れた。両方の表示に効く 5 件——`<title>` などをタグごと文字で出す tagfilter・見た目の変わる属性と `ol` の `start`・`id` と `<a name>`・空白を含むパス・`<pre lang>`——と、`GitHub view` だけの 3 件——コピーボタン・Mermaid の図のページ・Front Matter の別名と TOML。**残る 1 件（タグの直後の `www.`。BUG-089）は、誤った前提による起票で、取り下げた**）。**その差分の独立したレビューで見つけた 5 件も直した**（仕様 4.161.0。利用者の判断。`<script/x>` の形の tagfilter・属性の値の中の `noscript`・守りの役目を失ったテスト 3 本・表を組めない別名・`GitHub view` を切るときのフォーカス）。**push した後の `scripts/ghcompare` で、[BUG-089](docs/bugs/2026-12-19-bug-089-github-view-www-autolink.md) の前提が誤りだと分かり、取り下げた**（仕様 4.162.0。GitHub の振る舞いを、コメントの描き方（Markdown API の `gfm`）で確かめていた。同じ確かめ方で得たほかの根拠も確かめ直し、**確かめ方の決まりと道具を変えた**——下の「フロントエンド」の「GitHub はこうする」）。**その確かめ直しで見つけた [BUG-093](docs/bugs/2026-12-19-bug-093-bare-url-autolink.md)（裸の URL が、全角の記号の直後・生 HTML の中・Front Matter の値などでリンクにならない。`v1.0.0` から）も、両方の表示で直した**（仕様 4.163.0。利用者の指示。後ろに続く日本語までリンクに入れるかは表示ごとに分けた）。**同じ `ghcompare` で見つけた [BUG-094](docs/bugs/2026-12-19-bug-094-anchor-without-href-color.md)（行き先の無い `<a>` の文字がリンクの色で出る）も直した**（仕様 4.164.0。利用者の指示）。**道具の取りこぼし（[BUG-095](docs/bugs/2026-12-19-bug-095-ghcompare-table-caption.md)。表の題の文字）も直した**（仕様 4.165.0）。**BUG-085 の直しで入った [BUG-096](docs/bugs/2026-12-19-bug-096-inline-image-vertical-position.md)（`align="middle"` などの小さな画像が、文字より下にずれる）も直した**（仕様 4.166.0。利用者の指示）。**push した後の `ghcompare` で、BUG-089・BUG-093・BUG-094・BUG-096 のために足した見本が、どれも GitHub の実物と一致した**（仕様 4.167.0）。**`v1.2.0-rc.6` を打ったが（2026-12-20。`develop/work` の `ad2ba94`）、リリース CI が取り込んだ Mermaid 13.0.0（全面的な書き直し）の描画スモークで止まり、プレリリースは無い**（タグは動いていない）。**以後は `v1.2.0-rc.7` として進める**（利用者の判断）: Mermaid を 13 に替え、既定の表示の図を Mermaid の既定の見た目に改め、BUG-082・BUG-083 の対策を外した（仕様 4.168.0。下の「フロントエンド」）。`internal`・`desktop`・フロントエンド（2 本）の差分は独立したレビューに 1 本ずつ通し、見つけたものを利用者の判断で仕様へ戻した（4.137.0〜4.152.0）。**利用者向け文書は、変わった画面のキャプチャ 41 枚を撮り直し、新しい画面の 6 枚を足した**（50 枚。NFR-073）。**rc.6 で足した規約**（見た目の基準が 2 つ・`GitHub view`・WaveDrom・表の属性・「上へ」・入力欄の取り消し・`Tab` の判定）は「破ってはいけない規約」にある。
 >
-> **rc.7 を実装した**（2026-12-20。P60〜P67。フェーズと現在地は進捗ファイル）。rc.6 の後に利用者が求めた追加要望 3 つ——**配布の大きさの目標**（NFR-021）・**図の見た目の設定**（FR-073, UI-028, MD-092）・**コメント**（FR-160〜FR-162, UI-059, MD-093）——と、**不具合 18 件（BUG-097〜BUG-114）の修正**である。これまでと同じく、仕様を先に書き（4.169.0〜4.172.0。要求・実装・表示の仕様は横断でレビューした）、**単体テスト・描画スモーク・検証用データを先に書いて宣言だけのスタブを置き**（`281c346`。4.173.0）、**依存の向きの順に下の層から実装した**（4.174.0〜4.180.0）。差分は独立したレビュー 4 本（不具合の修正・図の見た目・コメントの Go・コメントの画面）に通し、見つけたものを利用者の判断で直した。**コメントの Go の側は、決めた例では見えない誤りを、でたらめに組み立てた文書に 5 つの操作を 12 万回あてて見つけた**（4.178.0）。push した後の `scripts/ghcompare` で、足した見本はどれも GitHub の実物と一致し、「確かめるもの」は 0 件になった（4.181.0〜4.184.0）。**利用者向け文書は、画面キャプチャ 39 枚を差し替え、新しい画面の 7 枚を足した**（57 枚。NFR-073）。**残るのは、rc.7 を打つことと、その成果物での手動テスト 128 件と、それと一緒に見る実機の前提と BUG-043〜BUG-113 の修正後の振る舞い**（進捗ファイルの「実機で確かめるもの」）である。**rc.7 で足した規約**（図の見た目の設定・PlantUML のテーマ・コメント・画像の大きさと `<picture>`・文書を開く操作の戻り値）は「破ってはいけない規約」にある。
+> **rc.7 を実装した**（2026-12-20。P60〜P67。フェーズと現在地は進捗ファイル）。rc.6 の後に利用者が求めた追加要望 3 つ——**配布の大きさの目標**（NFR-021）・**図の見た目の設定**（FR-073, UI-028, MD-092）・**コメント**（FR-160〜FR-162, UI-059, MD-093）——と、**不具合 18 件（BUG-097〜BUG-114）の修正**である。これまでと同じく、仕様を先に書き（4.169.0〜4.172.0。要求・実装・表示の仕様は横断でレビューした）、**単体テスト・描画スモーク・検証用データを先に書いて宣言だけのスタブを置き**（`281c346`。4.173.0）、**依存の向きの順に下の層から実装した**（4.174.0〜4.180.0）。差分は独立したレビュー 4 本（不具合の修正・図の見た目・コメントの Go・コメントの画面）に通し、見つけたものを利用者の判断で直した。**コメントの Go の側は、決めた例では見えない誤りを、でたらめに組み立てた文書に 5 つの操作を 12 万回あてて見つけた**（4.178.0）。push した後の `scripts/ghcompare` で、足した見本はどれも GitHub の実物と一致し、「確かめるもの」は 0 件になった（4.181.0〜4.184.0）。**利用者向け文書は、画面キャプチャ 39 枚を差し替え、新しい画面の 7 枚を足した**（57 枚。NFR-073）。**rc.7 で足した規約**（図の見た目の設定・PlantUML のテーマ・コメント・画像の大きさと `<picture>`・文書を開く操作の戻り値）は「破ってはいけない規約」にある。
+>
+> **`v1.2.0-rc.7` を打ち、手動テスト 128 件を行った**（2026-12-20 に `develop/work` の `fa9d72a` へ。資産はどれも最新で、タグは動いていない）。**OK 114 / NG 11 / 未実施 2 / 対象外 1**（記録は `docs/tests/results/MarkView_手動テスト結果_v1.2.0-rc.7.xlsx`）。NG とその調査で見つけたものを BUG-115〜BUG-130 として起票した。**以後は `v1.2.0-rc.8` として進める**（2026-12-26 から）。
+>
+> **rc.8 を実装した**（2026-12-26〜30。P69〜P76。フェーズと現在地は進捗ファイル。**まだ打っていない**）。rc.7 の後に利用者が求めた追加要望 4 つ——**コメントの色と完了**（FR-163, FR-164）・**図とコードの切り替えと図のコードへのコメント**（FR-124）・**新しいウィンドウで開く**（FR-054）・**重ねる横スクロールバーと表の拡大画面**（FR-125, FR-126, UI-104）——と、**不具合 109 件（BUG-115〜BUG-223）の修正**である。これまでと同じく、仕様（4.186.0）とテスト（4.187.0）を先に書いてから、依存の向きの順に下の層から実装した（4.188.0〜4.196.0）。差分の独立したレビューと、GitHub の公開ファイルとの突き合わせで、前からある不具合が次々に見つかり、**1 件ずつ利用者の判断で直すか、記録だけにした**（4.197.0〜4.300.0）。**直さずに、違いを仕様と利用者向け文書に書いたもの**は MD-003 の 2 つ目の表と調査報告にある。**利用者向け文書は、変わった画面のキャプチャ 25 枚を撮り直し、新しい画面の 5 枚を足した**（P76。62 枚。NFR-073）。**残るのは、rc.8 を打つことと、その成果物での手動テスト 140 件**（41 章を改めたので全件やり直す。E2E-201）と、push した後の `scripts/ghcompare` で、GitHub の実物では未確認の見本（BUG-214・BUG-215 など）を見ることである。**rc.8 で足した規約**は、「破ってはいけない規約」の「GitHub の描き方に合わせた変換」「体裁と位置」「図とコード・大きな表・新しいウィンドウ」と「コメント」にある。
 >
 > **Linux のビルド、Linux でだけ走る単体テスト、`-race` は CI でしか走らない**（この開発ホストには cgo も、Linux の Go も無い。`GOOS=linux` の `go vet`・`go test -c`・`govulncheck` は手元で回せる）。**rc.6 の実装からは、Linux PC（L1）の仮想の画面（broadway）で実物の WebKitGTK を動かして確かめた**（利用者の判断。実際の画面を使うときは、そのたびに伺う）。**仮想の画面では GNOME の振る舞い（窓の最大化など）は見えない**——rc の手動テストで見る。
 
@@ -171,13 +175,127 @@ MarkView — Markdown の**閲覧に特化した**軽量デスクトップアプ
 | [BUG-113](docs/bugs/2026-12-20-bug-113-image-only-line.md) | **画像だけを書いた行（`<img …>`）が横に並び、次の段落との間の余白も無い**（**`v1.0.0` から**。README でよく使われる書き方。push した後の `ghcompare` で見つけた） | E2E-231 | `internal/renderer/rootimage.go` の `wrapRootImages`（一番外側に直にある `img` を 1 枚ずつ `<p>` で包む）。MD-071, IMP-116 | **済**（`2e87eaa`。仕様 4.181.0。公開ファイル 250 件と 1 枚ずつ突き合わせ、`ghcompare` で見本が実物と一致した） |
 | [BUG-114](docs/bugs/2026-12-20-bug-114-ghcompare-remade-article.md) | （**開発用の道具**）`scripts/ghcompare` が、まれに「本文の要素が 1 つも無い」で止まる。受け入れた違いの 1 つが毎回「確かめるもの」に出る | 対象外（道具） | `scripts/ghcompare`（GitHub はページを読み込んだ後に本文の要素を作り直すことがある。同じ要素が 1.5 秒続いてから集める）。BR-055, MD-003 | **済**（`973250b`。仕様 4.182.0。UT-831） |
 
-BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テストで見る**（「ケース」の列）。
+BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テストで見た**（「ケース」の列）。
+
+**BUG-115〜BUG-223（rc.8 で直した 109 件）は、短い表にする。** 原因・いつからか・直した場所・確かめ方は、それぞれの調査報告にある。**どれも済み**（修正後の振る舞いは rc.8 の手動テストで見る）。BUG-182 は開発用の道具の不具合。
+
+| 番号 | 症状 | 主な要求 | 仕様の版 |
+| --- | --- | --- | --- |
+| [BUG-115](docs/bugs/2026-12-26-bug-115-text-emoji-size.md) | ⚠️ や ✈️ などの一部の絵文字が、GitHub より小さく出る | MD-003, MD-051, DSP-121 | 4.188.0 |
+| [BUG-116](docs/bugs/2026-12-26-bug-116-footnote-rule-margin.md) | 脚注の区切り線の上下の余白が、GitHub より 8px ずつ広い | MD-050, DSP-121, BR-055 | 4.191.0 |
+| [BUG-117](docs/bugs/2026-12-26-bug-117-github-view-actor-shadow.md) | `GitHub view` で、シーケンス図の登場人物の箱と、リンクを付けたノードに、GitHub には無い影が付く | FR-072, FR-073, MD-003 | 4.190.0 |
+| [BUG-118](docs/bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md) | L1 で、Mermaid の図のノードの影が出ない | MD-080, MD-092, FR-073 | 4.190.0 |
+| [BUG-119](docs/bugs/2026-12-26-bug-119-min-window-width-gtk.md) | L1 で、ウィンドウを最小の幅にすると、ツールバーの右端の `?` が切れる | UI-011, UI-021, UI-113 | 4.188.0, 4.191.0 |
+| [BUG-120](docs/bugs/2026-12-26-bug-120-checkbox-hover-webkitgtk.md) | L1 で、編集モードのチェックボックスにマウスを乗せても、淡い帯が出ない | UI-055, DSP-126, DSP-321 | 4.191.0 |
+| [BUG-121](docs/bugs/2026-12-26-bug-121-first-resize-style-recalc.md) | 約 1 MB の文書で、最初にウィンドウの幅を変えたときだけ、L1 で 2 秒以上止まる | NFR-012, UI-114, IMP-202 | 4.192.0 |
+| [BUG-122](docs/bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md) | L1 で、`Shift+F10` のメニューが、フォーカスのあるものと別のものに出る | FR-036, FR-063, FR-161 | 4.191.0 |
+| [BUG-123](docs/bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md) | L1 で、表示倍率を変えるたびに長く止まる | FR-081, NFR-011, NFR-012 | 4.192.0 |
+| [BUG-124](docs/bugs/2026-12-26-bug-124-scroll-position-diagrams.md) | 図のある文書を開き直すと、決めた位置からずれる | FR-014, FR-015, FR-041 | 4.192.0 |
+| [BUG-125](docs/bugs/2026-12-26-bug-125-format-triple-click.md) | 3 回クリックで選んだ段落に、取り消し線と文字色を使えない | FR-146, FR-147, FR-063 | 4.191.0 |
+| [BUG-126](docs/bugs/2026-12-26-bug-126-diagram-error-behind-buttons.md) | 描けなかった図の理由の文が、右上のボタンと重なる | FR-023, FR-024, FR-150 | 4.190.0 |
+| [BUG-127](docs/bugs/2026-12-26-bug-127-mono-subgraph-tint.md) | 図の見た目の `Mono`（白黒）で、入れ物の地に紫みが残る | FR-073, MD-092, DSP-275 | 4.190.0 |
+| [BUG-128](docs/bugs/2026-12-26-bug-128-unchecked-control-fill-webkitgtk.md) | L1 の Dark で、チェックの無いチェックボックスとラジオボタンの中が白く塗られる | MD-022, UI-055, UI-033 | 4.191.0 |
+| [BUG-129](docs/bugs/2026-12-26-bug-129-expand-diagram-link-color.md) | 拡大画面で、図の中のリンクの色が本文と違う | FR-120, MD-081, UI-104 | 4.190.0 |
+| [BUG-130](docs/bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md) | L1 で、WaveDrom の `-~>` の矢じりが線の向きに沿わない | FR-150, FR-151, MD-088 | 4.190.0 |
+| [BUG-131](docs/bugs/2026-12-26-bug-131-nested-state-tint.md) | 図の見た目で色を選んでも、状態遷移図の「入れ子の中の入れ子」の地だけ元の色が残る | FR-073, MD-092, DSP-275 | 4.190.0 |
+| [BUG-132](docs/bugs/2026-12-26-bug-132-comment-refused-list-code.md) | リストの中の閉じていないコードや、閉じていない注釈のある文書で、書けるはずのコメントが断られる | FR-161, FR-162, MD-050 | 4.189.0 |
+| [BUG-133](docs/bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md) | 閉じていない注釈のある文書で、コメントを消すと、後ろの行の行番号が 1 つ出なくなる | FR-028, FR-161, FR-162 | 4.189.0 |
+| [BUG-134](docs/bugs/2026-12-27-bug-134-watcher-double-close.md) | 監視中のフォルダでファイルが書かれている間に別のフォルダの文書へ移ると、ごくまれに MarkView が突然終わる | FR-014, FR-111, AR-070 | 4.193.0 |
+| [BUG-135](docs/bugs/2026-12-27-bug-135-watch-lost-on-recreated-dir.md) | 表示中の文書のフォルダが消えて作り直されると、`F5` を押しても自動更新が戻らない | FR-014, FR-015, AR-070 | 4.194.0 |
+| [BUG-136](docs/bugs/2026-12-27-bug-136-open-blocked-display-scale.md) | 表示スケールが 125 % などのとき、見出しへ移った後に、文書を開く操作が効かなくなる | FR-051, FR-015, FR-033 | 4.197.0 |
+| [BUG-137](docs/bugs/2026-12-27-bug-137-search-case-folding.md) | `İ` や `Σ` を含む本文で、検索のハイライトがずれるか、検索が止まる | FR-080, IMP-241, UT-840 | 4.198.0 |
+| [BUG-138](docs/bugs/2026-12-27-bug-138-heading-anchor-rules.md) | 見出しのアンカーが GitHub と違い、GitHub 用のリンクで移れないことがある | MD-021, FR-050, IMP-117 | 4.199.0 |
+| [BUG-139](docs/bugs/2026-12-27-bug-139-raw-html-heading-anchor.md) | 生 HTML で書いた見出しに、アンカーが付かず、アウトラインにも出ない | MD-020, MD-021, FR-040 | 4.200.0 |
+| [BUG-140](docs/bugs/2026-12-27-bug-140-outline-emoji-math.md) | 見出しに書いた絵文字と数式が、アウトラインに出ない | FR-040, MD-051, MD-060 | 4.201.0 |
+| [BUG-141](docs/bugs/2026-12-27-bug-141-summary-heading.md) | 折りたたみの題に書いた見出しが、三角の下の行に落ちる | MD-026, MD-020 | 4.202.0 |
+| [BUG-142](docs/bugs/2026-12-27-bug-142-dollar-not-math.md) | 変数の名前や金額の `$` が、数式として描かれる | MD-060, MD-061, FR-040 | 4.203.0 |
+| [BUG-143](docs/bugs/2026-12-27-bug-143-github-view-math-text.md) | `GitHub view` で、GitHub が文字のまま出す数式を数式で描く | MD-060, MD-003, FR-072 | 4.204.0 |
+| [BUG-144](docs/bugs/2026-12-27-bug-144-math-in-backticks.md) | `` $`…`$ `` と書いた数式に、バッククォートが記号として付く | MD-060, FR-040 | 4.205.0 |
+| [BUG-145](docs/bugs/2026-12-27-bug-145-math-in-paragraph.md) | 段落の途中の `$$…$$` と、行をまたぐ `$…$` が、数式にならない | MD-060, MD-003, FR-072 | 4.206.0 |
+| [BUG-146](docs/bugs/2026-12-27-bug-146-html-emoji-shortcode.md) | HTML の中に書いた絵文字のショートコードが、文字のまま出る | MD-051, MD-021, FR-040 | 4.207.0 |
+| [BUG-147](docs/bugs/2026-12-27-bug-147-markdown-shortcode-rule.md) | Markdown に書いた絵文字のショートコードの替え方が、GitHub と違う | MD-051, FR-040, FR-146 | 4.208.0 |
+| [BUG-148](docs/bugs/2026-12-27-bug-148-image-size-trailing-text.md) | 大きさの後ろに余分な文字が付いた画像が、元の大きさで出る | MD-072, FR-022 | 4.209.0 |
+| [BUG-149](docs/bugs/2026-12-27-bug-149-table-cell-size.md) | 生 HTML の表のセルに書いた `14.28%` や `300px` の幅が効かない | MD-072 | 4.210.0 |
+| [BUG-150](docs/bugs/2026-12-27-bug-150-image-alias.md) | 生 HTML の `<image src="…">` で書いた画像が出ない | MD-072, FR-146 | 4.211.0 |
+| [BUG-151](docs/bugs/2026-12-27-bug-151-align-elements.md) | 段落と表のほかの要素に書いた `align` と、値の `middle` が効かない | MD-072 | 4.212.0 |
+| [BUG-152](docs/bugs/2026-12-27-bug-152-github-view-math-backslash.md) | `GitHub view` で、GitHub が `\` を落とす数式を、書いたとおりに描く | MD-060, MD-003, FR-072 | 4.213.0 |
+| [BUG-153](docs/bugs/2026-12-27-bug-153-html-math.md) | HTML の中に書いた数式が、`$` も含めて文字のまま出る | MD-060, MD-003 | 4.214.0 |
+| [BUG-154](docs/bugs/2026-12-27-bug-154-outline-image-alt.md) | HTML の画像だけを書いた `#` の見出しが、アウトラインで空の行になる | FR-040 | 4.215.0 |
+| [BUG-155](docs/bugs/2026-12-27-bug-155-image-mark-in-attribute.md) | 引用符を閉じ忘れたタグが画像を飲み込むと、内部の印が属性の値に残る | FR-022, MD-072, FR-161 | 4.216.0 |
+| [BUG-156](docs/bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md) | Linux で、リストの項目の頭に書いた折りたたみの三角に、黒丸や番号が重なる | MD-026 | 4.217.0 |
+| [BUG-157](docs/bugs/2026-12-27-bug-157-doctype-text.md) | 文の途中に `<!DOCTYPE>` と書くと、その文字だけが消える | MD-072, MD-021, IMP-111 | 4.218.0 |
+| [BUG-158](docs/bugs/2026-12-27-bug-158-front-matter-math.md) | `GitHub view` で、Front Matter の値の中の数式が、文字のまま出る | MD-073, MD-060, MD-003 | 4.219.0 |
+| [BUG-159](docs/bugs/2026-12-27-bug-159-github-view-nested-display-math.md) | `GitHub view` で、リストや折りたたみの中のブロック数式が、GitHub と違って独立した行に大きく出る | MD-060, MD-003, FR-072 | 4.220.0 |
+| [BUG-160](docs/bugs/2026-12-28-bug-160-alert-marker-line-end.md) | `> [!NOTE]\` や `> [!NOTE]<br>` のように、種別の行の終わりに改行の記号を付けた Alert が、普通の引用で出る | MD-040, FR-028 | 4.221.0 |
+| [BUG-161](docs/bugs/2026-12-28-bug-161-table-cell-tail-margin.md) | 表のセルの中に空行をはさんで書いた段落やリストの下に、16px の余分な余白が出る | MD-024, MD-072, FR-028 | 4.226.0 |
+| [BUG-162](docs/bugs/2026-12-28-bug-162-list-item-gap.md) | 空行をはさんで書いた `<li>` の間の 4px の余白が無くなる | MD-022, MD-072, FR-028 | 4.229.0 |
+| [BUG-163](docs/bugs/2026-12-28-bug-163-math-character-reference.md) | 数式の中の文字参照（`$a &lt; b$`）を文字に戻さず、数式にならない | MD-060, MD-021 | 4.233.0 |
+| [BUG-164](docs/bugs/2026-12-28-bug-164-github-view-math-in-raw-tags.md) | `GitHub view` で、文の中に HTML のタグで書いた `<b>`・`<em>`・`<a>` の中の数式を、GitHub と違って数式で描く | MD-003, MD-060 | 4.234.0 |
+| [BUG-165](docs/bugs/2026-12-28-bug-165-math-in-raw-code.md) | 文の中に HTML のタグで書いた `<code>` の中の `$a$` を、数式にする | MD-060 | 4.235.0 |
+| [BUG-166](docs/bugs/2026-12-29-bug-166-math-in-code-across-blank-line.md) | HTML のブロックで開いた `<pre><code>` の中に空行があると、その後ろの `$a$` を数式にする | MD-060 | 4.236.0 |
+| [BUG-167](docs/bugs/2026-12-29-bug-167-code-inside-pre.md) | `<pre><code>` の中の空行の後ろのコードだけに、灰色の地が付き、文字が小さくなる | MD-033, MD-072 | 4.237.0 |
+| [BUG-168](docs/bugs/2026-12-29-bug-168-shortcode-in-code-across-blank-line.md) | HTML のブロックで開いた `<pre><code>` の中に空行があると、その後ろの `:tada:` を絵文字にする | MD-051 | 4.238.0 |
+| [BUG-169](docs/bugs/2026-12-29-bug-169-unclosed-code.md) | `<code>` か `<pre>` を閉じ忘れた文書で、後ろの `$…$` と `:tada:` を、数式と絵文字にする | MD-051, MD-060 | 4.239.0 |
+| [BUG-170](docs/bugs/2026-12-29-bug-170-html-text-after-unclosed-pre.md) | 表のセルの中などで `<pre>` を閉じ忘れると、後ろの HTML の中の `:memo:` と `$…$` が、文字のまま残る | MD-051, MD-060 | 4.240.0 |
+| [BUG-171](docs/bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md) | `---` で始まる文書の題や段落が、Front Matter とみなされて消える | MD-073, FR-029 | 4.242.0 |
+| [BUG-172](docs/bugs/2026-12-29-bug-172-github-view-math-with-tags.md) | `GitHub view` で、`<br>` などと一緒に書いたブロック数式が、文字のまま出るか、小さく出る | MD-060, MD-003, FR-072 | 4.243.0 |
+| [BUG-173](docs/bugs/2026-12-29-bug-173-math-followed-by-tag-on-same-line.md) | 閉じの `$$` と同じ行に注釈や `<br>` があるブロック数式が、文字のまま出るか、小さく出る | MD-060, FR-072 | 4.244.0 |
+| [BUG-174](docs/bugs/2026-12-29-bug-174-list-marker-before-display-math.md) | Linux で、式から始まるリストの項目の黒丸や番号が出ず、式が 1 行分下がることがある | MD-060, FR-125 | 4.245.0 |
+| [BUG-175](docs/bugs/2026-12-29-bug-175-alert-inside-html-element.md) | `<details>` や `<div>` の中の `> [!NOTE]` が、GitHub と違って Alert になる | MD-040 | 4.247.0 |
+| [BUG-176](docs/bugs/2026-12-29-bug-176-alert-without-body.md) | 本文の無い `> [!NOTE]` が、GitHub と違って、見出しだけの Alert になる | MD-040 | 4.248.0 |
+| [BUG-177](docs/bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md) | リストの項目か引用のすぐ次の行にタグだけを書くと、GitHub と違って、項目や引用の続きになる | MD-072, MD-071, MD-003 | 4.249.0 |
+| [BUG-178](docs/bugs/2026-12-29-bug-178-colon-in-link-target.md) | `GitHub view` で、GitHub が文字だけで出すリンク（`[図](#fig:one)` など）が、リンクのまま出る | MD-070, MD-003, FR-050 | 4.250.0 |
+| [BUG-179](docs/bugs/2026-12-29-bug-179-author-footnote-class.md) | 書き手が HTML に `class="footnotes"` と書いた一覧が、MarkView の脚注の体裁で出る | MD-050, MD-072 | 4.251.0 |
+| [BUG-180](docs/bugs/2026-12-29-bug-180-front-matter-nested-table-margin.md) | Front Matter の表で、入れ子の表の中の表の下に、GitHub にある 16px の余白が無い | MD-073, FR-029, FR-072 | 4.252.0 |
+| [BUG-181](docs/bugs/2026-12-29-bug-181-br-inside-code.md) | `<code>` の中に書いた `<br>` で、GitHub に無い改行や空行が出る | MD-072 | 4.253.0 |
+| [BUG-182](docs/bugs/2026-12-29-bug-182-ghcompare-gradient-ground.md) | （開発用の道具）`scripts/ghcompare` が、グラデーションで塗った地を透明と読む | BR-055 | 4.254.0 |
+| [BUG-183](docs/bugs/2026-12-29-bug-183-yaml-end-marker.md) | YAML の終わりの印（`...`）の後ろに文章があると、Front Matter を読めないとする | MD-073, FR-029, FR-072 | 4.255.0 |
+| [BUG-184](docs/bugs/2026-12-29-bug-184-long-yaml-line-highlight.md) | YAML の 1 行が長いと、色付けに長さの 2 乗の時間がかかり、文書が開かない | MD-030, MD-073, NFR-011 | 4.256.0 |
+| [BUG-185](docs/bugs/2026-12-29-bug-185-long-line-highlight-other-languages.md) | YAML のほかの言語でも、1 行が長いと色付けに長さの 2 乗の時間がかかる | MD-030, NFR-011 | 4.257.0 |
+| [BUG-186](docs/bugs/2026-12-29-bug-186-endless-highlight.md) | 言語によって、コードブロックの色付けが終わらず、文書が開かない | MD-030, FR-111, NFR-011 | 4.258.0 |
+| [BUG-187](docs/bugs/2026-12-29-bug-187-yaml-quote-escape.md) | `GitHub view` で、二重引用符の中に `\'` のある Front Matter を表にする | MD-073, MD-003, FR-072 | 4.259.0 |
+| [BUG-188](docs/bugs/2026-12-29-bug-188-display-math-in-alert.md) | Alert の種別の行の後ろにブロック数式だけを書くと、独立した行に描かれない | MD-060, MD-040, MD-003 | 4.260.0 |
+| [BUG-189](docs/bugs/2026-12-29-bug-189-alert-box-end.md) | Alert の中で `<div>` を閉じ忘れると、後ろの本文がすべて Alert の箱の中に入る | MD-040, MD-060, MD-072 | 4.261.0 |
+| [BUG-190](docs/bugs/2026-12-29-bug-190-github-view-math-with-image.md) | `GitHub view` で、画像と一緒に書いたブロック数式が、文字のまま出るか、小さく出る | MD-060, MD-003, FR-072 | 4.262.0 |
+| [BUG-191](docs/bugs/2026-12-29-bug-191-unclosed-comment-slow.md) | 閉じていない `<!--` を含む行が何千行も続くと、文書を開くのがとても遅い | NFR-011, MD-060, MD-072 | 4.263.0 |
+| [BUG-192](docs/bugs/2026-12-29-bug-192-list-marker-before-code-block.md) | Linux で、コードブロックから始まるリストの項目の黒丸や番号が出ない | MD-022, MD-032 | 4.264.0 |
+| [BUG-193](docs/bugs/2026-12-29-bug-193-empty-code-block-height.md) | 中身が空のコードブロックが低く、コピーボタンがはみ出す | MD-032, FR-060, MD-003 | 4.265.0 |
+| [BUG-194](docs/bugs/2026-12-29-bug-194-github-view-heading-math-height.md) | `GitHub view` で、数式のある見出しが GitHub より 1〜3px 高い | MD-003, MD-060, FR-072 | 4.266.0 |
+| [BUG-195](docs/bugs/2026-12-29-bug-195-tag-line-after-table.md) | 表のすぐ次の行にタグだけを書くと、GitHub と違って、表の行が 1 つ増える | MD-024, MD-072, FR-142 | 4.268.0 |
+| [BUG-196](docs/bugs/2026-12-29-bug-196-raw-close-tag-line.md) | 段落の外の `</style>` だけの行が、GitHub と違って段落になる | MD-072, FR-142 | 4.269.0 |
+| [BUG-197](docs/bugs/2026-12-30-bug-197-section-tag.md) | `<section>` のタグを落とすので、節へのリンクが移れず、文書の終わりの余白が GitHub と違う | MD-072, FR-050 | 4.270.0 |
+| [BUG-198](docs/bugs/2026-12-30-bug-198-kbd-size.md) | 見出しや太字の中の `<kbd>` が、GitHub より大きく太い | MD-072, DSP-121 | 4.271.0 |
+| [BUG-199](docs/bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md) | `GitHub view` で、Front Matter のエラーと一緒に出す原文に、後ろの空行が入らない | MD-003, MD-073 | 4.273.0 |
+| [BUG-200](docs/bugs/2026-12-30-bug-200-details-without-summary.md) | 題の無い折りたたみの見出しが、環境によって違う言葉で出る | MD-026, MD-072, FR-080 | 4.274.0 |
+| [BUG-201](docs/bugs/2026-12-30-bug-201-duplicate-line-number.md) | 見出しや表から始まるリストの項目で、同じ行番号が 2 つ重なる | UI-056, UI-059 | 4.275.0 |
+| [BUG-202](docs/bugs/2026-12-30-bug-202-table-column-count.md) | 見出しの列が区切りの行より少ない表を、GitHub と違って表として出す | MD-024 | 4.276.0 |
+| [BUG-203](docs/bugs/2026-12-30-bug-203-block-after-table.md) | 表のすぐ次の行の、番号の項目と字下げの行を、GitHub と違って表の行にする | MD-024 | 4.277.0 |
+| [BUG-204](docs/bugs/2026-12-30-bug-204-self-closed-raw-tag.md) | `<pre/>` だけの行から後ろが、GitHub と違って、閉じのタグまで文字のまま出る | MD-072 | 4.278.0 |
+| [BUG-205](docs/bugs/2026-12-30-bug-205-tt-tag.md) | `<tt>` の文字が、GitHub と違って、普通の文字で出る | MD-072, MD-051, MD-060 | 4.279.0 |
+| [BUG-206](docs/bugs/2026-12-30-bug-206-mermaid-label-kbd.md) | Mermaid の図のラベルに書いた `<kbd>` で、ラベルの文字が切れる | MD-080, DSP-021, DSP-121 | 4.281.0 |
+| [BUG-207](docs/bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md) | `GitHub view` で、読めない Front Matter のエラーの見た目が GitHub と違う | MD-003, MD-073, UI-057 | 4.282.0 |
+| [BUG-208](docs/bugs/2026-12-30-bug-208-nested-strong.md) | 太字のすぐ内側の太字を、GitHub と違って入れ子のまま出す | MD-025, MD-073, IMP-111 | 4.283.0 |
+| [BUG-209](docs/bugs/2026-12-30-bug-209-list-item-html-table-gap.md) | Linux で、HTML の表から始まるリストの項目の、表の上に 1 行分の空きができる | MD-022, FR-028 | 4.284.0 |
+| [BUG-210](docs/bugs/2026-12-30-bug-210-pre-lang-line-number.md) | 生 HTML で書いたコードの行番号が、コードの 1 行目より上に出る | UI-056, UI-059, FR-028 | 4.285.0 |
+| [BUG-211](docs/bugs/2026-12-30-bug-211-list-item-math-diagram-line-number.md) | 数式や図から始まるリストの項目で、2 つの行番号が重なって読めない | UI-056, FR-028 | 4.286.0 |
+| [BUG-212](docs/bugs/2026-12-30-bug-212-lazy-table-delimiter.md) | リストの項目のすぐ次の行に、空行も字下げも無しで書いた表を、GitHub と違って項目の中の表にする | MD-024 | 4.287.0 |
+| [BUG-213](docs/bugs/2026-12-30-bug-213-row-outside-container.md) | 引用や項目の中の表のすぐ次の、`>` や字下げの足りない行を、GitHub と違って中の表の行にする | MD-024 | 4.288.0 |
+| [BUG-214](docs/bugs/2026-12-30-bug-214-list-spacing-bare-table.md) | 見出しの行だけの表のある項目の後ろに項目を続けたリストの行間が、cmark-gfm と違って詰まる | MD-022, MD-024 | 4.289.0 |
+| [BUG-215](docs/bugs/2026-12-30-bug-215-not-a-close-tag-line.md) | `</br/>` や `</ br>` だけの行を生 HTML として扱い、次の行の Markdown が効かない | MD-072 | 4.290.0 |
+| [BUG-216](docs/bugs/2026-12-30-bug-216-math-across-tags.md) | タグの切れ目をはさむ `$…$` が、既定の表示でタグの文字ごと数式になる | MD-060 | 4.291.0 |
+| [BUG-217](docs/bugs/2026-12-30-bug-217-shortcode-in-escaped-tag.md) | 文字で出すタグのすぐ後ろのショートコードが、GitHub と違って絵文字になる | MD-051, MD-072 | 4.292.0 |
+| [BUG-218](docs/bugs/2026-12-30-bug-218-mermaid-label-shifted.md) | Mermaid の図の箱で、折り返せない長い語と `<code>` の文字が右へずれて切れる | MD-080, DSP-121, DSP-270 | 4.293.0 |
+| [BUG-219](docs/bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md) | Linux で、表・水平線・中身の無い要素から始まるリストの項目の黒丸が、続きの行に付くか、出ない | MD-022 | 4.294.0 |
+| [BUG-220](docs/bugs/2026-12-30-bug-220-wrapped-table-line-number.md) | 包んだ表の行番号が、表の 1 行目より上に出て、2 つ重なることがある | UI-056, UI-059, FR-028 | 4.295.0 |
+| [BUG-221](docs/bugs/2026-12-30-bug-221-heading-line-number-after-anchor.md) | 空の `<a>` の後ろの見出しで行番号が 2 つ重なり、包んだ見出しで番号がずれる | UI-056, UI-059, FR-028 | 4.296.0 |
+| [BUG-222](docs/bugs/2026-12-30-bug-222-heading-filtered-tag-text.md) | 見出しに書いた `<title>` などのタグの文字が、アンカーとアウトラインに入らない | MD-021, FR-040, MD-072 | 4.299.0 |
+| [BUG-223](docs/bugs/2026-12-30-bug-223-list-marker-tall-first-row.md) | Linux で、1 行目の高い表と、水平線のすぐ後ろの表から始まるリストの項目の黒丸が、Windows と違う高さに出る | MD-022 | 4.300.0 |
 
 | 区分 | 内容 |
 | --- | --- |
-| **ある** | `main.go`（ルート。CLI・埋め込み・Wails の起動）と `desktop/`（Wails との境界。`App` とバインドメソッド）、`internal/` 14 パッケージ、`frontend/`（HTML / CSS / JS / アイコン / **同梱資産は Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の 5 つ**。PlantUML にはテーマの定義 `themes.js` も入る）、`go.mod`、`wails.json`、`scripts/`（`copyicons`・`genchroma`・`genlicenses`・`smoke`・`gentestdata`・`e2e`・`pack`・`vendorupdate`・**`domids`**・**`jscheck`**・**`ghcompare`**）、`licenses/THIRD_PARTY.md`、`testdata/`（`showcase.md`・`smoke.md`・`images/`・`e2e/`）、`docs/`（利用者向け 5 文書と索引 + `img/` の画面キャプチャ 57 枚（と showcase の見本の画像 3 枚）+ 仕様 20 文書 + `bugs/` の調査報告 115 件（番号の無い 1 件を含む） + `tests/`（記録用 Excel の生成スクリプトと実施記録））、`assets/`、`.github/workflows/`（`ci.yml`・`release.yml`）、ルート `README.md` |
-| **未修正** | **無し。** **rc.7 の仕様の横断レビューと実装の途中で見つけた BUG-097〜BUG-114 は、rc.7 の実装（P60〜P65 と、push した後の確かめ）で直した**（BUG-109・BUG-114 は開発用の道具。**`v1.0.0` から残っていたもの**は BUG-100〜BUG-104・BUG-106・BUG-108・BUG-113 と、BUG-107（そう見られる））。 **`v1.2.0-rc.5` の手動テストとその前後で見つけた 27 件（BUG-043〜BUG-069）と、rc.6 の実装の途中で見つけた 7 件（BUG-070〜BUG-076）は、rc.6 の実装（P48〜P57）で直した**（rc.6 を打つ前に見つけた BUG-077〜BUG-096 も、P59 で直した（BUG-089 は誤った前提による起票で、取り下げた）。BUG-079・BUG-080・BUG-095 は開発用の道具の不具合。BUG-084〜BUG-092 は MD-003 の実現性検討で見つけた）（BUG-051・BUG-055 はアプリのコードを変えず、利用者向け文書に書いた。BUG-056 は検証用データの誤り）。**修正後の振る舞いは rc.7 の手動テストで見る。** **v1.2.0 の追加要望の実装仕様（4.116.0）を書くときに見つけた [BUG-042](docs/bugs/2026-12-06-bug-042-front-matter-delimiters.md)（v1.0.0 から）は、追加要望の実装（P40）で直した。** **`v1.2.0-rc.2` の後の E2E 仕様と全仕様書の横断レビューで見つけた 10 件（BUG-032〜BUG-041。どれも rc.2 までの配布物に入っている。BUG-032 / 033 / 035 / 041 は v1.0.0 から）は、rc.3 の実装で直した**（P32〜P34。2026-11-30）。**BUG-032 / 033 / 041 は直す前に rc.2 の W1 で症状を確かめた。BUG-034 は、見立てた症状が rc.2 の W1 では起きなかった**（判定をそろえる直しとして残した。2026-12-03）。**v1.2.0 の実現性検討（2026-11-07〜08）で見つけた 5 件（BUG-023〜BUG-027）と、実装の途中で見つけた 2 件（BUG-028 / BUG-029）は、v1.2.0 で直した**。**`v1.2.0-rc.1` の後に利用者が実際の利用で気づいた BUG-030 と BUG-031 も直した**（4.96.0 / 4.97.0。BUG-031 は v1.0.0 から）（どれも v1.1.0 の配布物に入っている。**BUG-023 / 024 / 027 は、直す前に v1.1.0 の W1 で利用者が症状を確かめた**。2026-11-08）。**修正後の振る舞いは v1.2.0 の rc の手動テストで見る。** **それより前の BUG-001〜BUG-022 はすべて片づいた**（v1.0.0 までの 10 件は 4.23.0〜4.38.0、v1.1.0 の 7 件は 4.43.0〜4.69.0、**`v1.1.0-rc.1` の手動テストで出た 3 件（BUG-018〜020）は 4.70.0**、**`v1.1.0-rc.2` の手動テストで出た 1 件（BUG-021）は 4.71.0**、**`v1.1.0-rc.3` の手動テストで出た 1 件（BUG-022）は 4.72.0**）。**BUG-011〜BUG-022 の修正後の振る舞いは実機で OK だった**（BUG-011〜017 は rc.1 と rc.2、BUG-018〜020 は rc.2、**BUG-021 / BUG-022 は rc.4**）。**`E2E-332`（Linux のアイコン）は不具合にせず、要求を見直した**——Linux では実行ファイル単体でアイコンを出せないため、**E2E-332 は W1 のみ**になった（UI-025 / DSP-017。4.70.0） |
-| **未実施** | **v1.2.0 の手動テスト 128 件**は、v1.2.0 の **rc.7** の成果物で全件行う（rc.6 はリリース CI が Mermaid 13 で止まり、プレリリースが無い。BR-080, E2E-201。**rc.5 では 109 件を全件行い、OK 93 / NG 15 / 対象外 1 だった**（記録は `docs/tests/results/MarkView_手動テスト結果_v1.2.0-rc.5.xlsx`）。その後の不具合の修正と、rc.6・rc.7 の追加要望のために 41 章を改訂したので、全件やり直す。**rc.1 は手動テストの前に BUG-030 と BUG-031 が見つかり、rc.2 は利用者の指示による FR-036 の改訂と BUG-032〜BUG-041 の起票で、どちらも 41 章を改訂したため使わない。rc.3 はリリース CI が E2E-104 で止まり、プレリリースを作らなかった（4.113.0）。rc.4 はプレリリースを作ったが、追加要望 4 つを v1.2.0 に入れて 41 章を改訂したため、手動テストを行わなかった（4.114.0）**）。**90.6.5 の「実装の時点で実機で確かめる前提」と、BUG-043〜BUG-113 の修正後の振る舞いも、そこで一緒に見る**（利用者の判断。一覧は進捗ファイルの「実機で確かめるもの」）。**v1.1.0 は `v1.1.0-rc.4` で 86 件を全件実施した**（2026-10-04。OK 85 / NG 0 / 対象外 1）。それまでの rc: **rc.3 は 12 件で打ち切った**（2026-10-04。OK 11 / NG 1 / 未実施 74。**NG の E2E-231 は GitHub の側の変更による BUG-022**）、**rc.2 は OK 83 / NG 2 / 対象外 1**（2026-09-27〜28。**NG 2 件は同じ原因の BUG-021**）、**rc.1 は OK 80 / NG 5 / 対象外 1**（2026-09-20〜21。**NG 5 件はすべて L1 だけ**）。v1.0.0 は rc.4 で 67 件を全件実施した（OK 66 / NG 0 / 対象外 1）|
+| **ある** | `main.go`（ルート。CLI・埋め込み・Wails の起動）と `desktop/`（Wails との境界。`App` とバインドメソッド）、`internal/` 14 パッケージ、`frontend/`（HTML / CSS / JS / アイコン / **同梱資産は Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の 5 つ**。PlantUML にはテーマの定義 `themes.js` も入る）、`go.mod`、`wails.json`、`scripts/`（`copyicons`・`genchroma`・`genlicenses`・`smoke`・`gentestdata`・`e2e`・`pack`・`vendorupdate`・**`domids`**・**`jscheck`**・**`ghcompare`**）、`licenses/THIRD_PARTY.md`、`testdata/`（`showcase.md`・`smoke.md`・`images/`・`e2e/`）、`docs/`（利用者向け 5 文書と索引 + `img/` の画面キャプチャ 62 枚（と showcase の見本の画像 3 枚）+ 仕様 20 文書 + `bugs/` の調査報告 224 件（番号の無い 1 件を含む） + `tests/`（記録用 Excel の生成スクリプトと実施記録））、`assets/`、`.github/workflows/`（`ci.yml`・`release.yml`）、ルート `README.md` |
+| **未修正** | **無し。** **rc.7 の手動テストと rc.8 の実装の途中で見つけた BUG-115〜BUG-223 は、rc.8 の実装で直した**（上の短い表。配布物に入っているものが多い。修正後の振る舞いは rc.8 の手動テストで見る）。**rc.7 の仕様の横断レビューと実装の途中で見つけた BUG-097〜BUG-114 は、rc.7 の実装（P60〜P65 と、push した後の確かめ）で直した**（BUG-109・BUG-114 は開発用の道具。**`v1.0.0` から残っていたもの**は BUG-100〜BUG-104・BUG-106・BUG-108・BUG-113 と、BUG-107（そう見られる））。 **`v1.2.0-rc.5` の手動テストとその前後で見つけた 27 件（BUG-043〜BUG-069）と、rc.6 の実装の途中で見つけた 7 件（BUG-070〜BUG-076）は、rc.6 の実装（P48〜P57）で直した**（rc.6 を打つ前に見つけた BUG-077〜BUG-096 も、P59 で直した（BUG-089 は誤った前提による起票で、取り下げた）。BUG-079・BUG-080・BUG-095 は開発用の道具の不具合。BUG-084〜BUG-092 は MD-003 の実現性検討で見つけた）（BUG-051・BUG-055 はアプリのコードを変えず、利用者向け文書に書いた。BUG-056 は検証用データの誤り）。**v1.2.0 の追加要望の実装仕様（4.116.0）を書くときに見つけた [BUG-042](docs/bugs/2026-12-06-bug-042-front-matter-delimiters.md)（v1.0.0 から）は、追加要望の実装（P40）で直した。** **`v1.2.0-rc.2` の後の E2E 仕様と全仕様書の横断レビューで見つけた 10 件（BUG-032〜BUG-041。どれも rc.2 までの配布物に入っている。BUG-032 / 033 / 035 / 041 は v1.0.0 から）は、rc.3 の実装で直した**（P32〜P34。2026-11-30）。**BUG-032 / 033 / 041 は直す前に rc.2 の W1 で症状を確かめた。BUG-034 は、見立てた症状が rc.2 の W1 では起きなかった**（判定をそろえる直しとして残した。2026-12-03）。**v1.2.0 の実現性検討（2026-11-07〜08）で見つけた 5 件（BUG-023〜BUG-027）と、実装の途中で見つけた 2 件（BUG-028 / BUG-029）は、v1.2.0 で直した**。**`v1.2.0-rc.1` の後に利用者が実際の利用で気づいた BUG-030 と BUG-031 も直した**（4.96.0 / 4.97.0。BUG-031 は v1.0.0 から）（どれも v1.1.0 の配布物に入っている。**BUG-023 / 024 / 027 は、直す前に v1.1.0 の W1 で利用者が症状を確かめた**。2026-11-08）。**修正後の振る舞いは v1.2.0 の rc の手動テストで見る。** **それより前の BUG-001〜BUG-022 はすべて片づいた**（v1.0.0 までの 10 件は 4.23.0〜4.38.0、v1.1.0 の 7 件は 4.43.0〜4.69.0、**`v1.1.0-rc.1` の手動テストで出た 3 件（BUG-018〜020）は 4.70.0**、**`v1.1.0-rc.2` の手動テストで出た 1 件（BUG-021）は 4.71.0**、**`v1.1.0-rc.3` の手動テストで出た 1 件（BUG-022）は 4.72.0**）。**BUG-011〜BUG-022 の修正後の振る舞いは実機で OK だった**（BUG-011〜017 は rc.1 と rc.2、BUG-018〜020 は rc.2、**BUG-021 / BUG-022 は rc.4**）。**`E2E-332`（Linux のアイコン）は不具合にせず、要求を見直した**——Linux では実行ファイル単体でアイコンを出せないため、**E2E-332 は W1 のみ**になった（UI-025 / DSP-017。4.70.0） |
+| **未実施** | **v1.2.0 の手動テスト 140 件**は、v1.2.0 の **rc.8** の成果物で全件行う（**rc.7 では 128 件を行い、OK 114 / NG 11 / 未実施 2 / 対象外 1 だった**。rc.6 はリリース CI が Mermaid 13 で止まり、プレリリースが無い。BR-080, E2E-201。**rc.5 では 109 件を全件行い、OK 93 / NG 15 / 対象外 1 だった**（記録は `docs/tests/results/MarkView_手動テスト結果_v1.2.0-rc.5.xlsx`）。その後の不具合の修正と、rc.6〜rc.8 の追加要望のために 41 章を改訂したので、全件やり直す。**rc.1 は手動テストの前に BUG-030 と BUG-031 が見つかり、rc.2 は利用者の指示による FR-036 の改訂と BUG-032〜BUG-041 の起票で、どちらも 41 章を改訂したため使わない。rc.3 はリリース CI が E2E-104 で止まり、プレリリースを作らなかった（4.113.0）。rc.4 はプレリリースを作ったが、追加要望 4 つを v1.2.0 に入れて 41 章を改訂したため、手動テストを行わなかった（4.114.0）**）。**90.6.5 の「実装の時点で実機で確かめる前提」と、BUG-115〜BUG-223 の修正後の振る舞いも、そこで一緒に見る**（利用者の判断。一覧は進捗ファイルの「実機で確かめるもの」）。**v1.1.0 は `v1.1.0-rc.4` で 86 件を全件実施した**（2026-10-04。OK 85 / NG 0 / 対象外 1）。それまでの rc: **rc.3 は 12 件で打ち切った**（2026-10-04。OK 11 / NG 1 / 未実施 74。**NG の E2E-231 は GitHub の側の変更による BUG-022**）、**rc.2 は OK 83 / NG 2 / 対象外 1**（2026-09-27〜28。**NG 2 件は同じ原因の BUG-021**）、**rc.1 は OK 80 / NG 5 / 対象外 1**（2026-09-20〜21。**NG 5 件はすべて L1 だけ**）。v1.0.0 は rc.4 で 67 件を全件実施した（OK 66 / NG 0 / 対象外 1）|
 
 > [!NOTE]
 > **41 章の「確認内容」は番号付きになった**（E2E-200, E2E-204）。**不具合の指摘は「E2E-223 の確認内容 2 が NG」と番号で行う。** 記録用 Excel にも同じ番号で出る。同じ原因の NG には同じ不具合番号（`BUG-nnn`）を付ける。
@@ -195,7 +313,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 > - **画面の見た目と操作は、MarkView の画面キャプチャで説明する**（NFR-073。4.100.0）。対象は `usage.md`・`settings.md`・`troubleshooting.md`・`markdown.md`。PNG を `docs/img/` に置いて相対パスで参照し、**文章と表は残して、キャプチャに写したものを文章でも説明する**（代替テキストには何が写っているかを書く）。部品の多い画面は番号と枠を書き込み、本文の表で番号ごとに説明する。**ルートの `README.md`・索引の `docs/README.md`・`docs/showcase.md` には載せない**（README は配布アーカイブに同梱されるが、アーカイブは階層を持たず画像を同梱できない。BR-021）。Windows・Light・倍率 100 % で撮り、写すのは MarkView 自身の `docs/` と検証用データ（書き換える画面は写しで）。**個人を特定しうる情報（利用者名・コンピュータ名と、それらを含む絶対パス）を写さない。** **画面を変えたら、その画面のキャプチャも撮り直す**（rc を打つ前に。BR-080）。rc.3・追加要望（P45）・rc.6（P57）・rc.7（P66）で撮った道具は `workspace/tmp/_capture/`（コミットしない。**rc.7 からは、見えないデスクトップで撮る**——利用者の画面に何も出ない。変わっていない画面の 10 枚が、rc.6 の画像と 1 バイトも違わないことを確かめた。ドラッグ中の案内の 1 枚だけは利用者が撮る。利用者のマウスとキーボードに触れずに、UI Automation と WebView の窓へのメッセージで操作する。分けた TMP / TEMP で起動する。**ツリーの行のツールチップは WebView のネイティブの窓で、窓へのメッセージでは出ず PrintWindow にも写らないため、利用者の許可を得て本物のマウスで出し、画面から写した**）
 > - **アスキーアートの画面図は置かない**（NFR-073。同じ画面を 2 つの形で持つと、画面を変えたときに片方が古いまま残る）。画面ではない図（ファイルの中身の例など）をアスキーアートで書くときは、組み立ててから桁を検証し、枠内は ASCII のみにする（日本語の全角幅で崩れるため）
 
-仕様は `specs-4.2.0` タグの時点で一度完成しており、その後の改訂は `docs/specs/README.md` の改訂履歴に記録する（現在 **4.185.0**）。実装時は**仕様を正とし、迷ったら実装ではなく仕様を読む**。仕様と違う判断をしたときは、同じ変更で仕様書を直し、**改訂履歴に 1 行足して版を上げる**（NFR-071）。
+仕様は `specs-4.2.0` タグの時点で一度完成しており、その後の改訂は `docs/specs/README.md` の改訂履歴に記録する（現在 **4.300.0**）。実装時は**仕様を正とし、迷ったら実装ではなく仕様を読む**。仕様と違う判断をしたときは、同じ変更で仕様書を直し、**改訂履歴に 1 行足して版を上げる**（NFR-071）。
 
 > [!IMPORTANT]
 > **進捗の唯一の状態は `workspace/plans/implementation-progress.md`**（現在地・タスク一覧・検証ログ・決定と逸脱の記録・未解決の課題）。作業を始める前に読む。手順は同じディレクトリの `implementation-prompt.md`。
@@ -207,11 +325,11 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 
 | 層 | 文書 | ID | 内容 |
 | --- | --- | --- | --- |
-| 要求 | 01〜07 | `FR` `UI` `MD` `AR` `BR` `NFR` | 何を満たすか（231 件。v1.2.0 の 12 件も、実装・表示・テストの仕様まで書いた。4.79.0。4.100.0 で NFR-073 を、4.114.0 で rc.4 の後の追加要望の 8 件を、4.131.0 で rc.5 の後の追加要望の 12 件を、4.169.0・4.170.0 で rc.6 の後の追加要望の 8 件を足した） |
-| 実装 | 10〜13 | `IMP` | どう作るか（174 件） |
-| 表示 | 20〜22 | `DSP` | どう見えるか（95 件） |
-| 単体テスト | 30〜31 | `UT` | 部品が正しいか（174 件） |
-| E2E テスト | 40〜41 | `E2E` | 配布物が動くか（155 件。うち手動テストのケース 128 件） |
+| 要求 | 01〜07 | `FR` `UI` `MD` `AR` `BR` `NFR` | 何を満たすか（237 件。v1.2.0 の 12 件も、実装・表示・テストの仕様まで書いた。4.79.0。4.100.0 で NFR-073 を、4.114.0 で rc.4 の後の追加要望の 8 件を、4.131.0 で rc.5 の後の追加要望の 12 件を、4.169.0・4.170.0 で rc.6 の後の追加要望の 8 件を、4.186.0 で rc.7 の後の追加要望の 6 件を足した） |
+| 実装 | 10〜13 | `IMP` | どう作るか（183 件） |
+| 表示 | 20〜22 | `DSP` | どう見えるか（98 件） |
+| 単体テスト | 30〜31 | `UT` | 部品が正しいか（183 件） |
+| E2E テスト | 40〜41 | `E2E` | 配布物が動くか（167 件。うち手動テストのケース 140 件） |
 | 横断 | 90 | — | 要求 ↔ 実装 ↔ 表示 の対応表 |
 
 実装に着手するときは `docs/specs/90-traceability.md` で要求 ID から `IMP` / `DSP` を引く。必須度は RFC 2119（MUST / SHOULD / MAY）。
@@ -224,7 +342,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 
 - **`internal/` は Wails に依存しない。** Wails の API を呼んでよいのは `main.go`（`package main`）と `desktop/`（`package desktop`）だけ（IMP-012）。これが崩れると単体テストに GUI 依存が付いてくる（UT-002）。**ルートに Go のファイルを足さない**——ルートは `main.go` と `console_*.go` だけにする（IMP-011。4.60.0。利用者の判断）。`App` のメソッドを持つファイルは `App` と同じ `desktop/` にしか置けない（Go は 1 ディレクトリ 1 パッケージ）。
 - **`App` の公開メソッドはすべてフロントエンドから呼べる**（Wails の `Bind`。IMP-300）。公開メソッドは IMP-310 の一覧に限る。**ライフサイクルの関数（`onStartup` ほか）を公開メソッドにしない**——Wails は起動オプションに渡された関数を関数名で照合して外すだけであり、`main.go` で包んで渡すと JavaScript から呼べるようになる。`desktop.LifecycleOf` で取り出す。
-- **判断を伴うロジックを `app.go` に置かない。** 履歴・起動時の対象解決・表示用パスの算出（**ツリーの相対パスのコピーも同じ `session.DisplayPath`**。FR-036）・**同じファイルの判定（`session.SameFile`）**・**起動したウィンドウを画面に収める大きさ（`session.FitWindow`。UI-011。[BUG-035](docs/bugs/2026-11-30-bug-035-window-fit-screen.md)）**は `internal/session` へ、編集モードの判断と、コメントの読み取り・書く形・書き換えの組み立て（IMP-139）は `internal/document` へ、**ツリーの操作の検査（`filetree.Check`）は `internal/filetree` へ**、**図の PNG の確かめと保存の名前・書き込み方の判断（`pngsave.Check` / `Plan`）は `internal/pngsave` へ**、**ファイルのダイアログの初めのフォルダ（`session.DialogDir`。IMP-198。[BUG-067](docs/bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）と、外から入るパスを実物の綴りに直すこと（`session.ActualPath`。IMP-025。[BUG-075](docs/bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）は `internal/session` へ**、**ツリールートを移す前に、移る先を読めるかの確かめ（`filetree.CanRead`。FR-039）は `internal/filetree` へ**（IMP-012, IMP-191, IMP-193, IMP-109, IMP-131, IMP-135, IMP-185, IMP-186）。
+- **判断を伴うロジックを `app.go` に置かない。** 履歴・起動時の対象解決・表示用パスの算出（**ツリーの相対パスのコピーも同じ `session.DisplayPath`**。FR-036）・**同じファイルの判定（`session.SameFile`）**・**起動したウィンドウを画面に収める大きさ（`session.FitWindow`。UI-011。[BUG-035](docs/bugs/2026-11-30-bug-035-window-fit-screen.md)）**は `internal/session` へ、編集モードの判断と、コメントの読み取り・書く形・書き換えの組み立て（IMP-139）は `internal/document` へ、**ツリーの操作の検査（`filetree.Check`）は `internal/filetree` へ**、**図の PNG の確かめと保存の名前・書き込み方の判断（`pngsave.Check` / `Plan`）は `internal/pngsave` へ**、**ファイルのダイアログの初めのフォルダ（`session.DialogDir`。IMP-198。[BUG-067](docs/bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）と、外から入るパスを実物の綴りに直すこと（`session.ActualPath`。IMP-025。[BUG-075](docs/bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）は `internal/session` へ**、**ツリールートを移す前に、移る先を読めるかの確かめ（`filetree.CanRead`。FR-039）は `internal/filetree` へ**（IMP-012, IMP-191, IMP-193, IMP-109, IMP-131, IMP-135, IMP-185, IMP-186）。**新しいウィンドウをずらす段数（`session.ParseCascade`・`CascadeShift`）と、起動のオプションで渡されたツリールートの扱いも `internal/session` へ置く**（FR-012, FR-054）。
 - **`internal/` 同士の依存は 2 系統のみ**（IMP-012）。`document → renderer` と、任意のパッケージ → **葉パッケージ**（`mdfile` / `localurl` / `applog`）。葉は標準ライブラリしか使わず、**葉に依存を追加してはならない**。それ以外の共通処理は `app.go` で組み合わせる。**`mdfile` は名前に反して Markdown だけでなく、開けるファイルの 3 種類（Markdown・図・画像）の拡張子と種類を決める**（IMP-105。v1.2.0）。拡張子の表を 2 か所に書かない（FR-010, FR-022）。**文書と画像を「ファイルとして扱えるか」も `mdfile.NotFile` の 1 つで決める**——`Mode().IsRegular()` で判定しない。Windows の再解析ポイントは Go で `ModeIrregular` になり（`IsRegular` が偽）、場所ごとに判定が違うと「開けるのに書き込めない・画像が出ない」が起きる（IMP-105。[BUG-034](docs/bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。OneDrive のクラウドのファイルで起きると見立てたが、rc.2 の W1 では起きなかった）。**エディタの実行ファイルの検査だけは `IsRegular` のまま**（IMP-172）。
 - **`internal/pngsave`（図の PNG の確かめと保存の名前。FR-123）は標準ライブラリだけを使い、`desktop` からだけ使う**——`internal/` のどのパッケージからも import しない（葉の例外ではない。ほかのパッケージが使うなら IMP-012 を改めてから）。**書き込みは `document` の `Replace`（上書き）と `Create`（新しいファイル）を `desktop`（`png.go`）で呼び、書き込みの手順を `pngsave` に複製しない**（読み取り専用・リンク・一時ファイル・権限の判定が 2 か所で食い違う。BUG-034 と同じ形。IMP-012, IMP-107）。
 - フロントエンドから任意のパスを開く汎用 API を作らない。開く経路は 6 つに限る（IMP-300, IMP-192）。**ファイルツリーの操作（開く・展開・エディタで開く・ファイルマネージャで開く・ツリールートにする・絶対パスと相対パスのコピー）はフロントエンドからパスを受け取るが、すべて `filetree.Check` を通し、いまのツリーに出ているものだけを受け付ける**（IMP-135, IMP-196, NFR-030）。形が正しくても信じない。**`Set parent as tree root` はパスを受け取らない**（親は Go 側で求める）。**パスのコピーは `Copy absolute path`（`CopyTreePath`）と `Copy relative path`（`CopyTreeRelativePath`）の 2 つ**（FR-036。rc.2 までは `Copy path` の 1 つ）——相対パスの起点はツリールート（表示中の文書ではない）、区切り文字は OS のもの、末尾に区切り文字を付けない。ツリールートの名前の行は `Copy absolute path` だけ。**展開（`ReadDir`）で `ErrNotInTree` が返ったら、空の一覧と `nil` を返す**（通知しない。下の枝とまとめると nil の参照で落ちる。IMP-196。[BUG-040](docs/bugs/2026-11-30-bug-040-readdir-not-in-tree.md)）。**ツリールートを 1 つ上へ移す操作（「上へ」・`Alt+↑`・`Set parent as tree root`）は、移る先を `filetree.CanRead` で読めると確かめてから `App.treeRoot` を変える**（FR-039, IMP-196, IMP-273。rc.6）。**ツリールートを変えたら ①ツリールート → ②表示用パス → ③ツリーの順に当てる**——表示用パスより先にツリーを読み直すと、表示中の文書の強調と経路が出ない（IMP-319, IMP-320。[BUG-068](docs/bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）。**ファイル選択ダイアログと保存ダイアログには、`session.DialogDir` を通したディレクトリだけを渡す**（文書のフォルダが無くなっても、リンクのフォルダでも出す。出せなければ `dialog-failed`。[BUG-067](docs/bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）。
@@ -236,7 +354,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 - **`html.WithUnsafe()`（IMP-111）と bluemonday サニタイズ（IMP-116）は対で意味を持つ。** 片方だけ変更しない。
 - **生 HTML（インラインと HTML ブロック）を書き出すときに GFM の tagfilter を当てる**（`rawfilter.go`。MD-072, IMP-111。[BUG-084](docs/bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）——`title` `textarea` `style` `xmp` `iframe` `noembed` `noframes` `script` `plaintext` はタグごと文字で出す。**名前の後ろが `/` なら、`>` が続かなくても当てる**（`<script/x>`。GFM は `/>` だけだが、トークナイザは名前を `/` で切る。4.161.0）。**`noscript` はタグの名前を読み替える**（`golang.org/x/net/html` のトークナイザは中身を文字として読む）——**トークナイザがタグとして読む所だけ**（属性の値・注釈の中は読み替えない。区切りは `rawscan.go` がトークナイザに合わせる。HTML ブロックは行をつないで 1 回だけ当てる。4.161.0）。ほかの許さない要素は `AllowElementsContent` でタグだけを落とし、中を残す——**bluemonday の既定（中身ごと飛ばす）に戻さない**（閉じが無いと後ろの本文がすべて消えた）。文字にしたタグは見える文字に数える（IMP-123）。
 - **サニタイズの許可リストに `svg` を追加しない。** Alerts のアイコンは Go 側で出さず、フロントが後処理で付与する（IMP-112, IMP-225）。**Alert にするのは文書の一番外側の引用だけ**（MD-040。リスト・引用・脚注の中は普通の引用。[BUG-025](docs/bugs/2026-11-08-bug-025-nested-alerts.md)）。
-- **`style` を許すのは `span` の `color` で、値が文字色の一覧（FR-147）にあるものだけ**（MD-072, IMP-116）。サニタイズの後の走査で `style` を外して `md-color-<名前>` のクラスに置き換え、色は CSS が与える（Dark では Dark の色）。**`md-color-*` を `class` の許可リストに入れない**——入れると、書き手が「画面では色が付くのに Go が色と読まない `span`」を作れ、修飾の書き換え（IMP-124）と画面が食い違う。配置・大きさ・重なりの指定は許さない（生 HTML をチェックボックスやセルの上に重ねさせない）。**`align` は値が `left` / `center` / `right` のものに限り、`p`・`div`・`h1`〜`h6`・`img`・`table` と表のセルに許す**（MD-072, IMP-116。rc.2 までは表のセルだけで、`<p align="center">` が効かなかった。[BUG-041](docs/bugs/2026-11-30-bug-041-raw-html-align.md)）。`img` の `left` / `right` はフロントエンドが画像の器へ写す（IMP-228）。**回り込む器は文字の側に外側の余白（倍率 100 % で 20px。倍率に追随）を取り、中の画像をブロックにする**——GitHub は `img[align]` そのものに 20px の `padding` を付ける。器の内側の余白（`padding`）にしない（器の右上のボタンが、左に寄せた画像で画像の外へずれる。DSP-121。[BUG-078](docs/bugs/2026-12-17-bug-078-aligned-image-gap.md)）。**余白は本文の幅から引かない**（器は `width: 100%`・`max-width: max-content`）——引くと、本文より広い画像が GitHub より 20px 小さくなる。余白は本文の左右の余白に収まり、本文ペインは横にはみ出さない。**`width: max-content` と書かない**（表のセルの中で列を押し広げる）。**文字との縦の位置（`middle`・`absmiddle` など）を写した器も、中の画像をブロックにする**（器が 1 行分の高さを持つと、小さい画像ほど下にずれる。[BUG-096](docs/bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）。**画像の器に手を入れたら、器を外した同じ `img` と位置・大きさ・まわりの高さを比べる。** **表の属性（`colspan` / `rowspan` / `valign` / `width` / `height` と、`tr`・`thead` などの `align`）も、値を正規表現で縛って GitHub と同じ範囲だけ許す**（MD-072, IMP-116。rc.6）。**`align` と `valign` の値は大文字と小文字を区別しない**（`CENTER` も効く）。**値を縛らずに許可を広げない。** 表の外の属性（`start`・`value`・`type`・`dir`・`lang`・`title`・`hspace`・`hr` の `width`・`clear`・`nowrap`・`frame`・`rules`）と `id`（どの要素にも）・`a` の `name` も 4.160.0 で足した（[BUG-085](docs/bugs/2026-12-19-bug-085-raw-html-attributes.md)・[BUG-086](docs/bugs/2026-12-19-bug-086-raw-html-id-anchor.md)）。`caption` は許可要素から外した。 **`open` は `details` にだけ許し、値は見ない**（`ontoggle` は通さない。[BUG-081](docs/bugs/2026-12-18-bug-081-details-open.md)）。
+- **`style` を許すのは `span` の `color` で、値が文字色の一覧（FR-147）にあるものだけ**（MD-072, IMP-116）。サニタイズの後の走査で `style` を外して `md-color-<名前>` のクラスに置き換え、色は CSS が与える（Dark では Dark の色）。**`md-color-*` を `class` の許可リストに入れない**——入れると、書き手が「画面では色が付くのに Go が色と読まない `span`」を作れ、修飾の書き換え（IMP-124）と画面が食い違う。配置・大きさ・重なりの指定は許さない（生 HTML をチェックボックスやセルの上に重ねさせない）。**`align` は値が `left` / `center` / `middle` / `right` のものに限り、文字を持つ要素のどれにも（`alignTextElements`）・`img`・`table` と表のセルに許す**（MD-072, IMP-116。[BUG-041](docs/bugs/2026-11-30-bug-041-raw-html-align.md)・[BUG-151](docs/bugs/2026-12-27-bug-151-align-elements.md)）。すぐ中が `<code>` の `<pre>` だけは落とす（`preAlign`）。**ブロックの要素を許可に足すときは、`allowedElements`・`alignTextElements`・`visible.js` の `LI_BLOCK_TAGS` の 3 つをそろえる**（`section`。[BUG-197](docs/bugs/2026-12-30-bug-197-section-tag.md)）。`img` の `left` / `right` はフロントエンドが画像の器へ写す（IMP-228）。**回り込む器は文字の側に外側の余白（倍率 100 % で 20px。倍率に追随）を取り、中の画像をブロックにする**——GitHub は `img[align]` そのものに 20px の `padding` を付ける。器の内側の余白（`padding`）にしない（器の右上のボタンが、左に寄せた画像で画像の外へずれる。DSP-121。[BUG-078](docs/bugs/2026-12-17-bug-078-aligned-image-gap.md)）。**余白は本文の幅から引かない**（器は `width: 100%`・`max-width: max-content`）——引くと、本文より広い画像が GitHub より 20px 小さくなる。余白は本文の左右の余白に収まり、本文ペインは横にはみ出さない。**`width: max-content` と書かない**（表のセルの中で列を押し広げる）。**文字との縦の位置（`middle`・`absmiddle` など）を写した器も、中の画像をブロックにする**（器が 1 行分の高さを持つと、小さい画像ほど下にずれる。[BUG-096](docs/bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）。**画像の器に手を入れたら、器を外した同じ `img` と位置・大きさ・まわりの高さを比べる。** **表の属性（`colspan` / `rowspan` / `valign` / `width` / `height` と、`tr`・`thead` などの `align`）も、値を正規表現で縛って GitHub と同じ範囲だけ許す**（MD-072, IMP-116。rc.6）。**`align` と `valign` の値は大文字と小文字を区別しない**（`CENTER` も効く）。**値を縛らずに許可を広げない**——ただし、`img` の `width` / `height` で縛るのは**頭の数の大きさ**であり、後ろに付いた余分な文字は通す（`sizePattern` の 1 か所で決め、`imageframe.js` の `writePercent` とそろえる。[BUG-148](docs/bugs/2026-12-27-bug-148-image-size-trailing-text.md)）。表の外の属性（`start`・`value`・`type`・`dir`・`lang`・`title`・`hspace`・`hr` の `width`・`clear`・`nowrap`・`frame`・`rules`）と `id`（どの要素にも）・`a` の `name` も 4.160.0 で足した（[BUG-085](docs/bugs/2026-12-19-bug-085-raw-html-attributes.md)・[BUG-086](docs/bugs/2026-12-19-bug-086-raw-html-id-anchor.md)）。`caption` は許可要素から外した。 **`open` は `details` にだけ許し、値は見ない**（`ontoggle` は通さない。[BUG-081](docs/bugs/2026-12-18-bug-081-details-open.md)）。
 - **裸の URL は `bareLinkExtension`（IMP-138）で読み、goldmark の `extension.Linkify` を戻さない**（4.163.0。[BUG-093](docs/bugs/2026-12-19-bug-093-bare-url-autolink.md)）。**GitHub は 2 段でリンクにし、決まりが違う**——1 段目は Markdown の文字（終わりは ASCII の空白か `<`）、2 段目は変換した HTML の文字（生 HTML・Front Matter の表・角括弧の中。全角の空白でも終わり、対の無い全角の閉じの括弧も落とす。`a` `pre` `code` `kbd` の中は見ない）。1 つにまとめない。**終わりは既定の表示と `GitHub view` で違う**（MD-003。利用者の判断）: 既定は ASCII でない文字の手前、`GitHub view` は GitHub と同じく空白まで。Go は範囲の違う所だけを `span[data-link-github]`（鍵付き）で囲み、`githublinks.js` が範囲を替える。**空白の無い長い 1 行で、URL ごとに行の終わりまで見直す書き方にしない**（時間が 2 乗に伸びる。UT-235 のケース 37）。
 - **生 HTML の `<img>` の `src` も、画像の記法と同じ規則（IMP-118 の `rewriteImageURL`）で書き換える**——サニタイズの後の走査で、**どの画像も 1 回だけ**（IMP-116。rc.2 までは画像の記法だけを書き換え、生 HTML の相対パスの画像は壊れた画像になっていた。[BUG-033](docs/bugs/2026-11-30-bug-033-raw-html-img-relative.md)）。**画像の記法の書き換えをサニタイズの後へ移さない**（`![](C:/img/a.png)` が `c:` のスキームとして先に落ちる）。走査では Go が書き換えた URL と書き手の URL を形で見分けられないため、画像の記法の URL に**変換ごとの乱数の印**を付けて走査で外す（書き手の `/__local/…` も 1 回書き換える。UT-210 のケース 15・16）。**印を出力のどこにも残さない**（文字として読む要素の中も。ケース 18）。生 HTML の `<img>` で、ドライブ文字で始まるパスは表示しない（制限。MD-072。GitHub も表示しない）。**空白を含む `<img src>` と `<a href>` は、サニタイズの前の走査（`beforeSanitize`）で空白を `%20` に置き換える**（[BUG-087](docs/bugs/2026-12-19-bug-087-raw-html-url-space.md)）。**リンクのドライブ文字で始まる絶対パス（`[a](C:/docs/a.md)`）は、サニタイズの許可を広げずに `href` を `/C:/…` の形で出し、開くときに戻す**（FR-050, IMP-118, IMP-120, IMP-312。[BUG-074](docs/bugs/2026-12-14-bug-074-drive-letter-link.md)）。生 HTML の `<a href="C:/…">` は文字だけになる（制限）。
 - **サニタイズの前後の走査をするかと、画像の記法の URL に印を付けるかは、`walksAround`（`sanitize.go`）の 1 か所で決める**（IMP-116, IMP-118。[BUG-097](docs/bugs/2026-12-20-bug-097-toml-front-matter-image.md)）。走査するのは、生 HTML があるときと、**TOML の Front Matter があるとき**（別の goldmark で描くので、構文木からは中が分からない）。別々に判定すると、画像の URL を 2 回書き換えて壊す。
@@ -251,6 +369,48 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 - **Front Matter は前処理（`internal/renderer/frontmatter.go` の `preprocess`）が区間を決め、YAML も TOML も本文から除いて goldmark に渡さない。`goldmark-meta` を戻さない**（MD-073, IMP-111, IMP-125。4.116.0）。`goldmark-meta` は前後の空白を除いて `-` だけでできた行をすべて区切りとみなし、YAML を読めないと Front Matter の行を本文に残した（[BUG-042](docs/bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。**区切りは 1 行目の `---` / `+++` だけの行**（後ろの空白とタブは許し、行頭の空白・`----`・`...` は区切りとしない）、**閉じが無ければ本文**、**読めなくても本文に出さない**。**区間は前処理の 1 か所で求め、器・書き換えの位置（`Locate`）・行の目印・見える文字（`Visible`）が同じずれ（`shift`）を使う**（IMP-121, IMP-123, IMP-129）。器（`div.front-matter`。鍵付きの `data-ref`）は構文木に入れず、`Render` が goldmark の出力の前に置いて、まとめてサニタイズに通す。原文は `div.code-block` で包まない（コピーと編集のボタンの対象にしない。UI-057）。
 - **YAML は `go.yaml.in/yaml/v3`、TOML は `github.com/pelletier/go-toml/v2` の `unstable`**（AR-032, IMP-010, IMP-125）。`gopkg.in/yaml.v3` は 2025-04 にアーカイブされたため使わない。**`unstable` は互換を約束しない API であり、`go.mod` で版（いまは v2.4.3）を固定し、自動で上げない**——上げるときは IMP-125 の前提（値のノードの生のバイト列とキーの位置）をソースで読み直す。TOML のキーの行は `Parser.Shape` ではなく `Raw.Offset` から行の索引で引く（`Shape` は呼ぶたびに入力の先頭から数え、キー 20,000 個で 4.6 秒かかった。4.123.0）。
 - **行番号の目印（`data-line="<鍵>:<行>"`）は Go が常に付け、構文木の子の並びを変えない**——目印のノードを差し込まず、属性で付ける（IMP-129。行番号を出していなくても付ける）。差し込むと Alerts の判定（引用の最初の子が段落か）が外れ、脚注の一覧で goldmark が落ちた（実現性検討の試作）。生 HTML のブロックの前だけ `span.line-mark` を書く。**中身が注釈だけのブロックには付けない**（4.171.0。[BUG-098](docs/bugs/2026-12-20-bug-098-comment-line-number.md)。末尾のコメントを足しても引いても HTML が変わらないこと——本文を描き直さない根拠——も、これに乗っている。FR-161）。**目印と器を除けば、付けても付けなくても同じ HTML になる**ことを UT-230 のケース 19 が見る。行はファイルの物理行（Front Matter の行も数える）。サニタイズは `data-line` を決めた要素に限り、値が `^[0-9a-f]{16}:[1-9][0-9]*$` の形のものだけを通す（IMP-116）。
+
+### GitHub の描き方に合わせた変換
+
+rc.8 で、GitHub の公開ファイルと突き合わせて足した決まり（IMP-111, IMP-112, IMP-117, IMP-125, IMP-145〜IMP-148）。**どれも「GitHub の実物で確かめた形」だけを変えており、未確認の形は仕様か調査報告に「未確認」と書いてある。**
+
+**共通**
+
+- **「どの要素の中か」は、開いたタグの数ではなく、組み立てた木で決める**（`mathplace.go`・`mathopencode.go`・`alertplace.go`・`mathhtml.go`）。閉じ忘れがあると、数では取り違える。
+- **文字の全体を、場所ごとに探し直さない。** 長い 1 行や、閉じていない `<!--` が続く文書で、時間が 2 乗に伸びた（BUG-142・BUG-191）。閉じが無いと分かった始まりは、同じブロックの後ろでは探さない（`rawunclosed.go`）。
+- **途中で付ける印は、変換ごとの乱数を含めて作り、最後に出力の全体から取り除く**（場所ごとに取り除かない。BUG-155・BUG-179）。サニタイズは、印の付いた名前だけを通す（脚注のクラス。`footnoteclass.go`）。
+- goldmark はどれも `newParser()` で組み立てる（本文・TOML の本文・数式を守らない解析器）。**goldmark を上げるときは、振る舞いを写した部分を読み直す**——`lazytag.go`・`lazytable.go`・`tablecolumns.go`・`tableend.go`・`tableloose.go`・`rawdecl.go`。
+- `testdata/showcase.md` の行を増減したら、中のコメント 3 つの行番号も直す。`testdata/smoke.md` に足したら、`scripts/smoke` の `layout.go` の一覧と、`marks_test.go`・`refs_test.go`（scale 部の図なら `scale_test.go`）の数も直す。
+
+**表とタグだけの行**
+
+- **見出しの行と区切りの行の列の数が違えば、表にしない**（`tableExtension`。`extension.Table` を直に使わない。BUG-202）。区切りの行が、見出しの行と同じ入れ物（引用・項目）に届いていなければ、これも表にしない（BUG-212）。
+- **表は、リスト・字下げのコード・下線の見出しの始まりで終わる**（`tableend.go`。BUG-203）。入れ物に届いていない行は、外の段落になる（BUG-213）。見出しの行だけの表の後ろに項目が続くリストは、広いリストにする（BUG-214。**GitHub の実物では未確認。違えば取り下げる**）。
+- **リストの項目・引用・表のすぐ次の、タグだけの行は、続きにせずそこで切る**（`lazytag.go`。[BUG-177](docs/bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)・BUG-195）。`</style>` などの閉じだけの行、`<pre/>`、`</br/>` の扱いも同じファイルにまとめてある（BUG-196・BUG-204・BUG-215）。
+- **合わせないと決めたもの**（MD-003 の 2 つ目の表）: 閉じていない `<select>`、表の中の `|` だけの行。`<video>` は、中の文字を出したままにする。
+
+**Alert**（MD-040, IMP-112）
+
+- 種別の行は、書かれたままの行ではなく**見える文字**で決める（`alertmarker.go`。行の終わりの `\`・`<br>`・注釈は種別の行に含める。BUG-160）。**本文が無ければ、普通の引用のまま**（`alertbody.go`。BUG-176）。`<details>` や `<div>` の中の引用は Alert にしない（`alertplace.go`。[BUG-175](docs/bugs/2026-12-29-bug-175-alert-inside-html-element.md)）。
+- **引用のまま木に組んでから、箱に替える**（`alertbox.go`。BUG-189）。中で閉じ忘れた `<div>` が、後ろの本文を飲み込まない。**Alert の変換（優先度 75）は、数式の変換（80）より先**（BUG-188）。
+
+**数式**（MD-060, IMP-146, IMP-148）
+
+- **`$` は、次の `$` だけを見て決め、先の `$` まで探さない**（BUG-142）。閉じの直後が ASCII の英数字か `_`、閉じが `\$` なら文字。変数の名前と金額を数式にしない。
+- **独立した行に描くかは、Go の印 `data-display` だけで決める**（BUG-145）。`$$…$$` のほかに文字の無いタグ・画像・注釈しか無い段落も、独立した行に描く（`mathdouble.go`。BUG-172・BUG-173・BUG-190）。リストの項目・折りたたみ・セルの中では、`GitHub view` だけ独立した行にしない（BUG-159）。
+- **既定の表示の範囲は変えず、`GitHub view` だけを GitHub の範囲にする**（`data-math-github` / `data-tex-github` / `data-math-only-github`。入れ替えは `githubmath.js` だけ。[BUG-143](docs/bugs/2026-12-27-bug-143-github-view-math-text.md)・[BUG-152](docs/bugs/2026-12-27-bug-152-github-view-math-backslash.md)・BUG-158・BUG-164）。
+- **コードの中の `$` は数式にしない**——生 HTML の `<code>`・`<pre>`、間に空行のあるもの、閉じ忘れも（`rawCodeRecorder`・`openCodeSpans`。BUG-165〜BUG-170）。タグの切れ目をはさむ `$…$` も（`mathtagcut.go`。[BUG-216](docs/bugs/2026-12-30-bug-216-math-across-tags.md)）。
+- HTML のブロックの中の数式は、変換した HTML から作る（`mathhtml.go`。[BUG-153](docs/bugs/2026-12-27-bug-153-html-math.md)）。`GitHub view` の `math` の `text-align: start` を外さない（L1 で、寄せた式がばらける）。
+
+**絵文字・見出し・コード・Front Matter**
+
+- **ショートコードは `findShortcodes` の 1 か所で決める**（IMP-147。`goldmark-emoji` の構文解析器に戻さない。BUG-146・BUG-147）。文字で出すタグ（tagfilter の 9 種）は、要素ではなく文字として扱い、続いた文字を分けない（[BUG-217](docs/bugs/2026-12-30-bug-217-shortcode-in-escaped-tag.md)）。大きく出す絵文字は `emojisize.go` が包む（IMP-145。BUG-115）。
+- **見出しの文字（アウトライン）と、アンカーの元は、別に組み立てる**（IMP-117。BUG-138〜BUG-140・BUG-154・[BUG-222](docs/bugs/2026-12-30-bug-222-heading-filtered-tag-text.md)）。アンカーの決まりは、GitHub の実物と突き合わせてから変える。生 HTML の見出しのアンカーは、HTML が出来上がってから木にして付ける（`rawheading.go`）。
+- **コードの太さは `genchroma` の `boldFamilies` で、GitHub の系統ごとに決める。** `ghcompare` が受け入れる太さの違いは、Markdown の水平線だけ。
+- **1 行が長いコードは、手間を数えて、上限（400 万）を超えたら色を付けない**（`highlightcost.go`。対象は `slowLexers`。[BUG-184](docs/bugs/2026-12-29-bug-184-long-yaml-line-highlight.md)・BUG-185）。**終わらない言語は `highlightlexers.go` で差し替えてある**（BUG-186。chroma を上げるときは、その 3 言語を見直す）。色付けのパニックは、ブロックごとに受け止める。
+- **Front Matter は、YAML の一番外が対応表のものだけ**（`---` で始まる文章を消さない。BUG-171）。YAML は行の頭の `...` で終わる（BUG-183）。GitHub が断る YAML のエラーの見た目は、`GitHub view` の間だけ合わせる（`data-escape`・`data-problem`・`data-tail`。BUG-187・BUG-199・BUG-207）。
+- `src` のある `<image>` は、サニタイズの前に `<img>` へ替える（許可リストに `image` を足さない。BUG-150）。題の無い `<details>` には、`Details` を足す（`detailstitle.go`。既定の題は環境で言葉が違う。BUG-200）。太字のすぐ内側の太字のタグは出さない（`strong.go`。BUG-208）。`data-no-link-github` のリンクは、`GitHub view` では文字だけにする（BUG-178）。
+- **MD-003 の 2 つ目の表に行を足したら、`scripts/ghcompare` の `classify.go` と `classify_test.go` も直す。** 作業用に保存した MarkView の出力を、GitHub の描画と取り違えない（`data-line=` があれば MarkView、`markdown-heading` があれば GitHub）。
 
 ### フロントエンド
 
@@ -303,6 +463,29 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 - **倍率が変えるのは文字の大きさと `em` で定めた余白だけ**（DSP-021）。**画像・Mermaid 図・PlantUML 図・WaveDrom 図は倍率に追随しない**——固有の px を持ち、**本文幅そのものが 1076 論理ピクセルの固定値**（UI-050。文字の並ぶ幅は 1012px。4.150.0 で GitHub に合わせた。それまでは 980 / 916）であるため上限も動かない。**倍率を変えても、読んでいた所を保つ**（FR-081, IMP-267。rc.6。段落の途中は折り返しが変わるため 1〜3 行前後する——受け入れた。4.152.0）。**「本文幅に従う」ことは「倍率に追随する」ことにならない。**
 - **大きさを持たない画像（`width` / `height` の無い SVG）を `naturalWidth` だけで見分けない**——Chromium（W1）は 0 ではなく 300 × 150 を返す。**`naturalWidth` が 0 か、画像の器の中で幅 0 に縮んだものを `is-fluid` とし**（本文の幅いっぱいに描く。IMP-228。[BUG-029](docs/bugs/2026-11-09-bug-029-svg-no-size-collapsed.md)）、**拡大画面の本来の大きさ（`media.js` の `naturalSize`）も同じ判定にする**（IMP-253。判定が 2 か所で食い違い、W1 の `1:1` が 300 × 150 になった。[BUG-038](docs/bugs/2026-11-30-bug-038-expand-nosize-svg.md)）。
 
+### 体裁と位置
+
+rc.8 で足した決まり（IMP-203, IMP-220, IMP-242, IMP-246, IMP-267, DSP-121）。**L1（WebKitGTK）だけの違いは、エンジンの名前ではなく、起動時に測って見分ける**（NFR-061）。
+
+- **CSS の変数は、使う要素にだけ書く**（NFR-012。[BUG-121](docs/bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。本文の祖先に書くと、書くたびに本文の全体を計算し直す。**書く所を足したら、理由と一緒に `scripts/jscheck/cssvars.go` に登録する**（登録が無いと CI が止まる）。
+- **倍率の変更は、続けて届いた分を 1 回にまとめる**（`flushZoom`。[BUG-123](docs/bugs/2026-12-26-bug-123-zoom-slow-webkitgtk.md)）。本文の中のアイコンに `<use>` を使わない。すべての要素の `::before` / `::after` に当たる規則を足さない（どれも L1 で、1 MB の文書の 1 段が数百 ms 延びる）。Linux の書体の並びの `Helvetica` と `Arial` は外さない（記号の絵が変わる）。
+- **決めた位置は、図と数式を描き終えるまで保つ**（`readpos.js` の `moveTo`・`holdUntil`。[BUG-124](docs/bugs/2026-12-26-bug-124-scroll-position-diagrams.md)）。途中で離れるときは、画面の位置ではなく、当て直すつもりの値を履歴に記録する。
+- **行番号の高さは `linehead.js` が決める**（先頭のコード・表・見出しは、その 1 行目で測る。読み込めなかった画像は中身に数え、`.table-actions` は飛ばす。[BUG-220](docs/bugs/2026-12-30-bug-220-wrapped-table-line-number.md)・BUG-210・BUG-211・BUG-221）。**1 つの行に位置が 2 つあれば、「下」ではなく「いちばん内側」を選ぶ**（`linerows.js` の `innermost`。[BUG-201](docs/bugs/2026-12-30-bug-201-duplicate-line-number.md)）。行の目印が間に入っても、余白の規則が崩れないようにする（`li + .line-mark + li`・`.is-tail`）。
+- **リストの項目の頭が、表・コード・数式・水平線・中身の無い要素なら、L1 だけ、項目の印を置く高さ 0 の行を足す**（`decorate.js` の `markItemHeads`・`initItemMarker`・`lowerItemMarkers`。[BUG-192](docs/bugs/2026-12-29-bug-192-list-marker-before-code-block.md)・[BUG-219](docs/bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md)・[BUG-223](docs/bugs/2026-12-30-bug-223-list-marker-tall-first-row.md)）。`lh` 単位を使わない。W1 には何も足さない。**横に動かす役は、式の外の器ではなく中の `.katex-display` に持たせる**（外の器が動くと、印が切り取られる。[BUG-174](docs/bugs/2026-12-29-bug-174-list-marker-before-display-math.md)）。折りたたみの三角も、記号が重なるエンジンでだけ CSS が描く（`initFoldTriangle`。[BUG-156](docs/bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md)）。
+- **図のラベルに及ぼさない本文の決まりに、`text-align` と、`<code>`・`<kbd>` の場所を取る体裁（余白・枠・字の大きさ）も入れる**（[BUG-206](docs/bugs/2026-12-30-bug-206-mermaid-label-kbd.md)・[BUG-218](docs/bugs/2026-12-30-bug-218-mermaid-label-shifted.md)）。Mermaid は、本文の外で測った大きさで箱を決めるため、及ぶと文字が切れる。`code` の中の `<br>` を見せない規則も、図のラベルには当てない（BUG-181）。
+- 見た目を `pre > code` で選ばない（`pre code`。間に要素が入ると、後ろのコードだけが別の体裁になった。[BUG-167](docs/bugs/2026-12-29-bug-167-code-inside-pre.md)）。空のコードブロックは高さ 44px を下限にする（BUG-193）。題の見出しは三角の横に並べ、アンカーのアイコンの基準にしない（[BUG-141](docs/bugs/2026-12-27-bug-141-summary-heading.md)）。
+- **検索の比べ方は `searchmark.js` の `fold` の 1 か所**（文字の数を変えない。`İ` や `Σ` でハイライトがずれた。BUG-137）。
+- **WebKitGTK は、キーで開いたメニューでも `event.button` に 2 を入れる**（[BUG-122](docs/bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)）。キーで開いたかを、これで見分けない。
+
+### 図とコード・大きな表・新しいウィンドウ
+
+rc.8 の追加要望（FR-124〜FR-126, FR-054, UI-104, IMP-174, IMP-257〜IMP-259）。
+
+- **図とコードの切り替え**（`codeview.js`）: 図は描き直さず、隠して残す。コードは `drawing.js` の `sourcePre` で、Go と同じ形に作る。**隠した `pre` を本文に残さない**（検索とコメントが、隠れた文字を二重に数える）。鍵の合わないブロック（生 HTML の偽の図）は切り替えない。設定に保存しない。
+- **重ねる横スクロールバー**（`hscroll.js`）: WebView のスクロールバーを借りない（L1 では薄れて消える）。**スクロールの 1 コマごとに対象を選び直さず、候補を `IntersectionObserver` で見張らない**（表が 1,000 個ある文書で、1 コマが 7〜18 ms 延びた）。新しい「横に動く器」を作ったら、対象の候補に足す（IMP-258）。
+- **表の拡大画面**（`tableexpand.js`・`tablebutton.js`）: 表の要素そのものを舞台へ移し、閉じたら戻す。**本文の表を包まない**（余白の規則・検索・行の目印の並びが変わる）。開いている間は、コメントの位置・行番号・横スクロールバーを求め直さない（`is-table-expanded`）。同じ文書の描き直しの前に、表を本文へ返す（`lendTable`）——描き直しの手順は、どれも本文の中だけを見る。セルの書き換えとコメントは、本文の表でだけ行う。
+- **新しいウィンドウ**（`desktop/newwindow.go`・`opener.OpenNewWindow`）: **起動するのは `os.Executable()` だけ**で、引数は `--tree-root` / `--anchor` / `--cascade` とファイルのパスに限る（`NewWindow` に項目を足さない。NFR-035）。値は `=` でつないだ 1 つの引数にする。パスは、いまのウィンドウで開くときと同じ確かめ（`filetree.Check`・リンクの解決）を通す。**利用者が項目を選んだときだけ呼び、いまのウィンドウの状態は変えない**（編集欄を開いていても断らない）。
+
 ### PlantUML
 
 **Mermaid に似ているが、同じやり方では書けない**。同梱するのは PlantUML 本体ではなく、TeaVM で JavaScript へ移植された `@plantuml/core` である。
@@ -329,14 +512,14 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 
 **この製品で唯一「任意の実行ファイルを起動する」機能**である。いずれも NFR-035 に根拠がある。
 
-- **外部プログラムを起動する経路は 4 つだけ**（NFR-035, IMP-170。v1.2.0 で 3 つから 4 つになった）。既定ブラウザ（`http` / `https` / `mailto` のリンク。FR-050）・既定アプリ（**開けないファイル**へのリンク。FR-050。**画像へのリンクは v1.2.0 から MarkView で開き、ここを通らない**。FR-053）・**既定のファイルマネージャ（ツリーの右クリックメニュー。ディレクトリだけ。FR-036, IMP-173）**・利用者が選んだエディタ（FR-090, FR-036）。5 つ目を作らない。**OS の設定の問い合わせ（Linux の `gsettings`。IMP-175）は数に入れない**——コマンドも引数も固定で、文書や利用者の入力で変わらないためであり（NFR-035 の例外）、この条件を満たさない起動を足すときは NFR-035 を改める。
+- **外部プログラムを起動する経路は 5 つだけ**（NFR-035, IMP-170。rc.8 で、もう 1 つの MarkView の起動（FR-054, IMP-174）を足した）。既定ブラウザ（`http` / `https` / `mailto` のリンク。FR-050）・既定アプリ（**開けないファイル**へのリンク。FR-050。**画像へのリンクは v1.2.0 から MarkView で開き、ここを通らない**。FR-053）・**既定のファイルマネージャ（ツリーの右クリックメニュー。ディレクトリだけ。FR-036, IMP-173）**・利用者が選んだエディタ（FR-090, FR-036）・**いま動いている MarkView 自身（`opener.OpenNewWindow`。FR-054。下の「図とコード・大きな表・新しいウィンドウ」）**。6 つ目を作らない。**OS の設定の問い合わせ（Linux の `gsettings`。IMP-175）は数に入れない**——コマンドも引数も固定で、文書や利用者の入力で変わらないためであり（NFR-035 の例外）、この条件を満たさない起動を足すときは NFR-035 を改める。
 - **ファイルマネージャへはディレクトリだけを渡す**（`opener.OpenDir`。IMP-173, NFR-035）。経路は既定アプリと同じであり、**ファイルを渡すと実行ファイルなら実行される。** 呼び出し側の `filetree.Check` に加えて、**起動の直前にもう一度ディレクトリであることを確かめる。** ファイルを選んだ状態で開く手段（`explorer.exe /select,` など）を足さない。
 - **起動処理は `internal/opener` に置く**（IMP-171, IMP-172）。**`internal/editor` を作らない。** `internal/` 同士の依存は 2 系統に限られており（IMP-012）、新パッケージからは `opener` を呼べず、プロセス起動が 2 か所に複製される。
 - **エディタに渡すのは、エディタ選択ウィンドウを開いた時点で控えた `App.editorTarget` であり、`current`（表示中の文書）ではない**（IMP-190, FR-091）。ツールバーと `Ctrl+E` から開いたなら `App.target`（画面がいま対象にしているファイル。ウィンドウタイトルと常に一致する）、ツリーの `Open in editor...` から開いたなら `filetree.Check` で確かめたファイルを控える。状態画面を出している間 `current` は**前に開いていた文書のまま残る**ため、渡すと利用者が見ているのと違うファイルが静かに開く。**`OpenInEditor` でフロントエンドからパスを受け取らない。** ウィンドウを開いている間にドロップで文書が切り替わっても、控えたファイル（ウィンドウに名前が出ているもの）を開く。**画像ファイルはエディタで開かない**（FR-090。ボタンを淡色にする）。
 - **エディタに渡す引数は、その絶対パス 1 つだけ。** コマンドテンプレート・起動オプション・行番号のいずれも足さない。**一度足すと外せない。**
 - **`EditorDTO` に実行ファイルのパスを載せない**（IMP-309）。フロントエンドを通るのはプリセットの ID と `custom` だけで、パスは Go の中で生まれて Go の中で消費される（IMP-300 の 3）。
 - **`config.Editor` は絶対パス以外を保持しない**（IMP-153）。`Normalize` で捨てる。相対パスやコマンド名を残すと `$PATH` の内容で起動対象が変わる。
-- **MarkView 自身を起動しない**（IMP-171）。`os.Executable()` と `EvalSymlinks` で解決して比較する。押すたびにウィンドウが増える。
+- **エディタとして MarkView 自身を起動しない**（IMP-171）。`os.Executable()` と `EvalSymlinks` で解決して比較する。押すたびにウィンドウが増える。**この検査を `OpenNewWindow` と 1 つの関数にまとめない**——まとめると、エディタの経路の守りを外す引数ができる（IMP-174）。
 - **エディタ選択ウィンドウに項目を追加しない**（UI-103）。決められるのは「どのエディタか」の 1 つだけ。引数や関連付けを足した時点で**設定画面**になり、「MarkView に設定画面はありません」が崩れる。
 - **押すたびに選択ウィンドウを出す**（FR-091, UI-103）。保存値で直接起動するようにすると、変更手段が画面から消え、設定画面を作る以外に手がなくなる。
 - **`%TEMP%\MarkView` の権限（Linux は `0700` / `0600`）を緩めない**（UI-112）。設定ファイルにエディタのパスが入った以上、これは閲覧の秘匿だけでなく**任意コード実行の防止**にも効いている。
@@ -361,7 +544,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 
 ### コメント
 
-**読みながら、文書のファイルに HTML の注釈としてコメントを書く**機能である（FR-160〜FR-162, UI-059, MD-093。rc.7）。**本文は変えず、編集モードでなくても書ける。** 読み取り・書く形・書き換えはすべて Go（`internal/document` の `comment*.go` と、注釈の位置を集める `internal/renderer/commentblocks.go`）が行い、画面は一覧を本文の上に置くだけである（AR-031）。
+**読みながら、文書のファイルに HTML の注釈としてコメントを書く**機能である（FR-160〜FR-164, UI-059, MD-093。rc.7。色と完了は rc.8）。**本文は変えず、編集モードでなくても書ける。** 読み取り・書く形・書き換えはすべて Go（`internal/document` の `comment*.go` と、注釈の位置を集める `internal/renderer/commentblocks.go`）が行い、画面は一覧を本文の上に置くだけである（AR-031）。
 
 - **書き込むのは、利用者がコメントペインを出している間の操作だけ**（FR-161, NFR-031）。ペインを出すことが、書き込みを始める意思表示になる。例外は 2 つ——編集モードの間の取り消し・やり直しと、コードブロックの書き換えに伴う行番号の直し。**文書の中身を契機に書き込む経路を作らない**（NFR-030）。画面が送るのは、行番号・控える文字・コメントの文・どのコメントか、だけで、パスは受け取らない。
 - **新しいコメントはいつもファイルの末尾に足し、読むのは文書のどこにあっても読む**（文書の一番外側に単独で置かれたものだけ。MD-093）。形に合わない注釈は飛ばし、触らない。
@@ -374,6 +557,10 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 - **ハイライトは、見えている文字にだけ塗る**（DSP-132）——WebKitGTK は、閉じた折りたたみの中の範囲を、後ろの別の文字に塗る。
 - **L1 では、本文に重なるスクロールバーが、見えていない間も右端の 21px の押下を受け取る**（UI-059, IMP-280）。幅は起動時に測り（`util.js` の `overlayScrollbarWidth`）、コメントペインをその分だけ左へ寄せる。**エンジンの名前で決めない。**
 - **見えないだけで、ファイルの中には残る**（原文・差分・複製では誰でも読める）。利用者向け文書に書いてある。**書いた人の名前と日時は書かない**（NFR-042）。
+- **色と完了**（FR-163, IMP-139, IMP-282。rc.8）: 印（`[red, done]` など）は行番号のすぐ後ろにだけ書き、**黄で未完了なら書かない**（印の無い rc.7 までのコメントと同じ形）。知らない語のある印は、コメントとして読まない。色と名前は 1 対 1 で、名前を変えられるようにしない。**`Hide done` は画面だけの状態で、保存しない**（位置は隠したものも求める。まとめ直しに要る）。ツールバーの点は、未完了のものがあるときだけ付ける。
+- **コメントを消した後は、フォーカスを吹き出しに置き、`Delete` のボタンへ戻さない**（番号が詰まり、`Enter` を続けて押すと次のコメントまで消える。IMP-282）。
+- **図のコードに付けたコメントは、図の表示の間は図の上端の●にまとめ、コードの表示ではその行に出す**（FR-124, FR-160）。行番号を押して移るときは、図をコードの表示にしてから移る（`showCode`）。
+- **末尾に足すときは、空行ありとなしの両方を試し、確かめでは行番号の目印も比べる**（IMP-139。BUG-132・BUG-133）。閉じていない注釈と要素は、脚注の一覧の前で閉じる（`unclosed.go`）。
 - **`docs/showcase.md` の末尾に、本物のコメントが 1 つある。** 行番号（`L720`）が本文の説明とそろっているので、それより前の行を増減したら、両方を直す。
 
 ### 図の PNG 保存
@@ -405,6 +592,8 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 
 - `panic` を使わない。番兵エラーを返し、呼び出し側は `errors.Is` で判定する（IMP-021）。
 - **モーダルダイアログを使わない。** 通知先はステータス領域・本文中・本文ペインの状態画面の 3 か所（FR-110, UI-052）。
+- **監視を外すときは `Remove` を使わず、監視ごと閉じて作り直す**（IMP-140。[BUG-134](docs/bugs/2026-12-27-bug-134-watcher-double-close.md)。fsnotify の Windows の実装がハンドルを 2 回閉じ、まれに MarkView ごと終わった）。閉じ終わりは 0.5 秒まで待つ（待たないと、Linux で inotify の数の上限に達する）。**フォルダの名前が同じことを、監視が続いていることとみなさない**——作り直されていれば、`F5` で監視し直す（BUG-135）。
+- **Go が整数で受けるものには、画面の寸法と位置を丸めて渡す**（IMP-311。[BUG-136](docs/bugs/2026-12-27-bug-136-open-blocked-display-scale.md)。表示スケール 125 % で、文書を開く操作が止まった）。位置の記録に失敗しても、開く操作は止めない。
 - **ファイルの監視（`internal/watcher`）は、監視のゴルーチンが取る錠（`mu`）を持ったまま、fsnotify の `Add` / `Remove` を呼ばない**（IMP-140。[BUG-077](docs/bugs/2026-12-17-bug-077-watcher-switch-deadlock.md)）。fsnotify の Windows の実装は `Add` / `Remove` を読み取りのゴルーチンに頼んで返事を待ち、その間に監視のゴルーチンがイベントの照合で錠を待つと、3 つが互いを待つ（対象以外のファイルのイベントも照合を通る）。文書を開く処理は `ioMu` を持ったまま `Watch` を呼ぶため、止まると文書の操作がすべて止まる。`Watch` / `Unwatch` どうしは `opMu` で 1 つずつにし、監視対象は fsnotify を呼ぶ前に差し替える。**CI でだけ落ちるテストを、時間に頼るテストのゆれと決めつけない**——UT-405 のケース 4 は遅いランナーでだけこの筋を捕まえ、2 度ゆれと見誤った。
 - どの異常系でも異常終了しない。`desktop` の各バインドメソッドの入口（`desktop/recover.go`）と `renderer` の変換で `recover` する（FR-111, IMP-022）。
 
@@ -413,7 +602,7 @@ BUG-097〜BUG-113 のうち画面で見えるものは、**rc.7 の手動テス�
 - **Linux ビルドは `-tags webkit2_41` を必ず指定する**（AR-003, BR-010）。忘れると 4.0 系にリンクされ Ubuntu 24.04 で起動しない。
 - **CI とリリースがビルドに使う Go の版は `go.mod` の `toolchain` が決める**（現在 `go1.26.12`。BR-001, IMP-010）。`go` の行（1.26.0）は下限であり、`toolchain` が無いと `setup-go` は `go` の行の版をそのまま入れる——**v1.0.0 までは修正版の出る前の標準ライブラリでビルドしていた**（`govulncheck` で 33 件）。**CI の `govulncheck` が失敗したら、依存か `toolchain` を上げる**（NFR-034, BR-052。Linux と Windows の両方で走る）。`toolchain` を消さない。**下限が 1.26 なのは `golang.org/x/net` の修正版の要求である**（4.82.0。それまでは Wails の要求で 1.25）。**v1.1.0 のリリースの後に、新しく公開された脆弱性で CI が止まった**（2026-11-08。`go1.26.8` の標準ライブラリに 13 件。**2026-11-12 にも、BUG-031 の push の CI で `go1.26.10` の `net/http` に 1 件**（GO-2026-6859）。4.98.0 で `go1.26.11` にした。**2026-12-13 にも、rc.6 の実装の前の確かめで `go1.26.11` の `net/http` に 3 件**（GO-2026-7049・7051・7052）。4.136.0 で `go1.26.12` にした）——コードを変えていなくても、検査は日々の公開で落ちる。
 - **UPX 等の実行ファイル圧縮を使わない**（BR-010, NFR-052）。ウイルス対策ソフトの誤検知を招く。
-- **大きさの目標は、実行ファイルが 36 MiB、配布アーカイブが 15 MiB**（1.3.2, NFR-021, BR-060。超えても止めない——CI が警告し、リリース CI の E2E-107 が見る）。4.169.0 で、Mermaid 13 と PlantUML のテーマのために 32 MB と 12 MB から引き上げた（利用者の判断）。**v1.2.0 の追加要望で Windows の実行ファイルが 30 MB を超え（`x/text/collate` の照合の表が 1.26 MB）、4.125.0 で 30 MB から引き上げた**（利用者の判断）。依存や埋め込み資産を足すときは、大きさへの寄与を測ってから決める。rc.6 の手元のビルド（WaveDrom と JSON5 を足した）は 30.87 MiB（32,374,272 バイト）、rc.7 は 32.16 MiB（33,721,856 バイト。アーカイブは 12.2 MiB）。
+- **大きさの目標は、実行ファイルが 36 MiB、配布アーカイブが 15 MiB**（1.3.2, NFR-021, BR-060。超えても止めない——CI が警告し、リリース CI の E2E-107 が見る）。4.169.0 で、Mermaid 13 と PlantUML のテーマのために 32 MB と 12 MB から引き上げた（利用者の判断）。**v1.2.0 の追加要望で Windows の実行ファイルが 30 MB を超え（`x/text/collate` の照合の表が 1.26 MB）、4.125.0 で 30 MB から引き上げた**（利用者の判断）。依存や埋め込み資産を足すときは、大きさへの寄与を測ってから決める。rc.6 の手元のビルド（WaveDrom と JSON5 を足した）は 30.87 MiB（32,374,272 バイト）、rc.7 は 32.16 MiB（33,721,856 バイト。アーカイブは 12.2 MiB）、rc.8 の実装の終わりは 32.64 MiB（34,230,272 バイト）。
 - アイコンの原本は `assets/` が唯一の正。ビルド前に `build/` へ複製する（BR-013）。`assets/icon.ico` を `go:embed` しない（IMP-032）。
 - 既定ではログを出さない。`MARKVIEW_DEBUG=1` のときだけ標準エラーへ（IMP-023, NFR-041）。**環境変数を読むのは `internal/applog` だけ**にする。`grep -rn '"MARKVIEW_DEBUG"' --include=*.go .`（**引用符ごと**探す）が `internal/applog` の 1 ファイルしか返さないこと——引用符を付けないと、語に触れているコメント（`main.go` / `internal/watcher`）まで返る。判定が散ると、そのうち 1 か所が漏れて配布物が出力を始める。
 
@@ -466,7 +655,8 @@ go run ./scripts/genlicenses          # licenses/THIRD_PARTY.md（BR-040, FR-101
 go run ./scripts/domids               # CI が毎回実行する。判定の単体テストは UT-810
 
 # フロントエンドの決まり（BR-052）。strings.js の使われていない UI 文言（BUG-044）と、Tab の判定が
-#   util.js の isTabKey の 1 か所だけで、event.code も見ていること（BUG-052）
+#   util.js の isTabKey の 1 か所だけで、event.code も見ていること（BUG-052）と、CSS の変数を書く所が
+#   cssvars.go の一覧にあること（BUG-121。足したら、本文の全体を計算し直させない理由と一緒に登録する）
 go run ./scripts/jscheck              # CI が毎回実行する。判定の単体テストは UT-830
 
 # GitHub と GitHub view の見た目の突き合わせ（BR-055）。**rc を打つ前に人が動かす**（E2E-205 の手順 1）。CI には入れない
@@ -484,9 +674,10 @@ go run ./scripts/ghcompare -probe <見本.md>  # push していない書き方�
 #   種類に左右されないこと。UT-827）・
 #   github（GitHub view に入れて描き、切り替える。UT-826）・headings（見出しの探索の速さ。BUG-043。UT-829）・
 #   scale（表示スケール 175 % で描いた Mermaid の長いラベルと切れ目の無い語が切れないことと、題のある図が出ること。
-#   BUG-083・BUG-082。UT-834）・style（図の見た目の設定。33 個の図を、見た目・色・明暗の 22 段で描き、色と、文字と地の
+#   BUG-083・BUG-082。UT-834。ラベルの <kbd> と <code>（BUG-206・BUG-218）も）・style（図の見た目の設定。33 個の図を、見た目・色・明暗の 22 段で描き、色と、文字と地の
 #   コントラスト比を見る。UT-835）・comments（コメントの位置の求め方。控える文字・見つけ方・ハイライト。Go の書く形と
-#   突き合わせる。UT-836）。assets 部は、Mermaid が描く間に SVG を測らないことも数える（BUG-082。UT-833。4.168.0）。
+#   突き合わせる。色とまとめ方・図のコードの行も。UT-836）。github 部は、図とコードの切り替え・数式とリンクの
+#   範囲・行番号・項目の印の行も見る（rc.8）。assets 部は、Mermaid が描く間に SVG を測らないことも数える（BUG-082。UT-833。4.168.0）。
 #   WaveDrom の大きさの見積もり（MD-088）は 30 の入力で見る（UT-825）。Mermaid の図の枠のはみ出し（BUG-057）は UT-828
 #   判定には単体テストがある（UT-811, UT-812。同梱資産の描画と JavaScript のエラーの判定は UT-819。4.105.0）
 #   画像は 5 枚: 読める画像 3 枚（うち 1 枚は生 HTML の <img> に相対パスで書いたもの）と壊れた画像 2 個。
@@ -515,10 +706,10 @@ go run ./scripts/gentestdata          # testdata/e2e/generated/ に作る（slow
                                       #   sort/ と many/ は E2E-249 のツリーの並べ替え。sort/ は作成日時を分けるため 7 秒ほどかかる。
                                       #   comments-400.md は E2E-468 のコメント 400 個）
 go run ./scripts/gentestdata -clean   # 消す
-go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22・G26 の各ケースと、ファイルを書き換える手順の前に実行する）
+go run ./scripts/gentestdata -edit    # generated/edit/ の中身だけを作り直す（G18・G20・G22〜G24・G26 の各ケースと、ファイルを書き換える手順の前に実行する）
 #   -edit が作り直すのは、編集モードの検証用（G18 の E2E-381〜388、G20 の E2E-401〜405）と、図の PNG 保存の
 #   検証用（G22 の E2E-421〜425。上限の近くの図の png-large.md と、保存先の png/）と、コメントの検証用（G26 の
-#   E2E-461〜467。comments*.md）と、ファイルを書き換える
+#   E2E-461〜467 と、色と完了・図のコードの E2E-469〜472。comments*.md）と、ファイルを書き換える
 #   ほかの手順（E2E-236・E2E-262・E2E-391・E2E-394 ほか）のデータ。work/ にはコミットされたファイルの写し
 #   （media.md・docs/img/・images/alpha.png・tables.md・png.md）を毎回写し直す。大きなファイルは作り直さない
 #   generated/edit/ 自体は消さない（MarkView が監視していても作り直せる）。expected/ は人が書いたリテラル
@@ -577,7 +768,7 @@ comm -3 /tmp/def.txt /tmp/ref.txt   # 何も出なければ、定義と参照が
 
 1. **打つ前に `scripts/ghcompare` を 1 回動かし、`GitHub view` が GitHub の「いまの」表示と合っているかを確かめる**（E2E-205 の手順 1。BR-055）。**作業ブランチ（`develop/work`）の先端に** `v<version>-rc.<n>` を打つ → CI が Mermaid / KaTeX / PlantUML / WaveDrom / JSON5 を最新版へ更新（BR-043）し、自動 E2E テストを通してプレリリースを作る
 2. **CI がタグを付け替えたか確かめる。** 資産が更新されると**新しいコミットへタグが移る**。`git fetch --tags --force` して、**そのコミットを作業ブランチへ fast-forward で取り込む**（`main` の先端とタグが違うため、資産の更新はどのブランチにも push されない）
-3. **プレリリースの成果物**に対して手動テスト（v1.0.0 は 67 件、v1.1.0 は 86 件、**v1.2.0 は 128 件**（rc.4 までは 99 件、rc.5 は 109 件、rc.6 は 115 件。追加要望で足した。4.119.0・4.133.0・4.172.0））を実施し、結果を `docs/tests/results/` にコミット。**ローカルのビルドでは代わりにならない**（E2E-011。BR-043 の資産更新が反映されない）
+3. **プレリリースの成果物**に対して手動テスト（v1.0.0 は 67 件、v1.1.0 は 86 件、**v1.2.0 は 140 件**（rc.4 までは 99 件、rc.5 は 109 件、rc.6 は 115 件、rc.7 は 128 件。追加要望で足した。4.119.0・4.133.0・4.172.0・4.187.0））を実施し、結果を `docs/tests/results/` にコミット。**ローカルのビルドでは代わりにならない**（E2E-011。BR-043 の資産更新が反映されない）
 4. 全て OK なら、**作業ブランチを `main` へ PR でマージし、マージしたコミットに本タグ `v<version>` を打つ**。**本タグでは資産を更新しない**ため、rc で検証した内容がそのまま配布される
 5. **rc と本リリースの情報ダイアログの `Bundled` 行が一致することを確認する**（E2E-205 の手順 7）。**実行ファイルのハッシュは版番号とビルド日時が違うため一致しない**——ハッシュでは確認できない
 
@@ -606,6 +797,7 @@ comm -3 /tmp/def.txt /tmp/ref.txt   # 何も出なければ、定義と参照が
 | `v1.2.0-rc.4` | **プレリリースを作ったが、手動テストを行わずに rc.5 へ進む**（2026-12-03 に `develop/work` の `804a7a6` へ打った。利用者の指示で Claude が打って push した）。**リリース CI は 6 ジョブとも通った**——Windows の自動 E2E の E2E-104 のケース 2 は、起動から 9.4 秒で窓が見えてから終了要求を出し、0.4 秒で終わった（4.113.0 の直しが効いた）。**資産はどれも最新で、タグは動いていない**（`804a7a6` のまま）。**その後、利用者が追加要望 4 つ（FR-028・FR-029・FR-038・FR-123）を求め、v1.2.0 に入れて 41 章を改訂したため、rc.4 の手動テストは行わない**（4.114.0。E2E-201）。記録用 Excel は未記入のまま消した（4.115.0） |
 | `v1.2.0-rc.5` | **手動テスト 109 件を全件実施。OK 93 / NG 15 / 対象外 1**（記録は 2026-12-13）。2026-12-07 に `develop/work` の `9bef8ab` へ打った（利用者の指示で Claude が打って push した）。**リリース CI は 6 ジョブとも通り、資産はどれも最新で（Mermaid 12.4.1・KaTeX 0.19.1・PlantUML 1.2026.10）、タグは動いていない。** NG を同じ原因ごとにまとめたものと手動テストの間に気づいたものなどを BUG-043〜BUG-069 として起票し、利用者が求めた追加要望 4 つ（表の属性・WaveDrom・「上へ」・`GitHub view`）と一緒に rc.6 で直す（41 章を改訂したため、rc.6 で全件やり直す。E2E-201） |
 | `v1.2.0-rc.6` | **リリース CI が止まり、プレリリースを作らずに rc.7 へ進む**（2026-12-20 に `develop/work` の `ad2ba94` へ打った。利用者の許可で Claude が打って push した）。**CI が取り込んだ Mermaid 13.0.0（2026-12-16 公開の全面的な書き直し）で、描画スモークの 36 件が落ちた。** タグは動いていない。利用者の判断で、Mermaid 13 への対応を rc.7 に入れる（仕様 4.168.0） |
+| `v1.2.0-rc.7` | **手動テスト 128 件を実施。OK 114 / NG 11 / 未実施 2 / 対象外 1**（2026-12-20 に `develop/work` の `fa9d72a` へ打った。資産はどれも最新（Mermaid 13・KaTeX・PlantUML・WaveDrom・JSON5）で、タグは動いていない）。NG と、その調査で見つけたものを BUG-115〜BUG-130 として起票し、追加要望 4 つと一緒に rc.8 に入れる（41 章を改訂したので、rc.8 で全件やり直す。E2E-201） |
 
 > [!IMPORTANT]
 > **rc タグは作業ブランチ（`develop/work`）に打ち、すべて OK なら `main` へ PR でマージして本タグを打つ**（利用者の手順。E2E-205。4.96.0 で仕様を合わせた。それまで本ファイルと仕様は「rc タグは `main` の先端に打つ」としていた）。リリース CI が資産更新をブランチへ push するのは**既定ブランチ（`main`）の先端がタグのコミットと一致するときだけ**であり（BR-043）、**作業ブランチに打った rc では、資産の更新は必ずタグの側にだけ残る。取り込みを忘れると、どのブランチにも載らない。**
