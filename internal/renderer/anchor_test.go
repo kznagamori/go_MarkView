@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -187,6 +188,12 @@ func TestRender_HeadingID(t *testing.T) {
 
 		// UT-202 ケース 27: 脚注の参照は、画面に出る番号を数える（MD-021 の 1。4.199.0。BUG-138）。番号は参照の順
 		{"脚注の参照", "本文[^b]\n\n## Usage[^a][^b]\n\n[^a]: x\n[^b]: y", []string{`<h2 id="user-content-usage21">`}},
+
+		// UT-202 ケース 28: 文字で出すタグ（tagfilter の 9 つ。MD-072）は、タグの文字も数える（MD-021 の 1。4.299.0。BUG-222）
+		{"文字で出すタグ", "## The <title> element", []string{`<h2 id="user-content-the-title-element">The &lt;title&gt; element</h2>`}},
+		{"文字で出すタグだけ", "# <script></script>", []string{`<h1 id="user-content-scriptscript">`}},
+		{"属性のある、文字で出すタグ", "## x <script src=\"a.js\"></script> y", []string{`<h2 id="user-content-x-script-srcajsscript-y">`}},
+		{"大文字の閉じのタグ", "## a </STYLE > b", []string{`<h2 id="user-content-a-style--b">`}},
 	}
 
 	for _, tt := range tests {
@@ -371,6 +378,29 @@ func TestRender_Headings(t *testing.T) {
 			want: []Heading{{Level: 2}, {Level: 2}, {Level: 2}, {Level: 2}, {Level: 2, Text: "a b"}},
 		},
 		{
+			// UT-203 ケース 32: 文字で出すタグ（tagfilter の 9 つ。MD-072）は、画面に出る文字を入れる（FR-040, MD-021 の 1。
+			// 4.299.0。BUG-222）。画面に出ない所（代替テキスト・ほかのタグの属性・注釈）のものは入れない
+			name: "文字で出すタグのある見出し",
+			in: "## The <title> element\n\n" +
+				"# <script></script>\n\n" +
+				"## `<title>` と <title x=\"&amp;\\*\">:rocket:</title>\n\n" +
+				"a <title\nx>b</title>\n---\n\n" +
+				"## <title x=\"<b>\">c\n\n" +
+				"## ![a <title> b](a.png)\n\n" +
+				"## <span title=\"<title>\">d</span><!-- <title> -->\n\n" +
+				"## <img src=\"a.png\" alt=\"<title>\">",
+			want: []Heading{
+				{Level: 2, Text: "The <title> element", ID: "user-content-the-title-element"},
+				{Level: 1, Text: "<script></script>", ID: "user-content-scriptscript"},
+				{Level: 2, Text: `<title> と <title x="&\*">:rocket:</title>`, ID: "user-content-title-と-title-xrockettitle"},
+				{Level: 2, Text: "a <title x>b</title>", ID: "user-content-a-titlexbtitle"},
+				{Level: 2, Text: `<title x="">c`, ID: "user-content-title-xc"},
+				{Level: 2, Text: "a b", ID: ""},
+				{Level: 2, Text: "d", ID: "user-content-d"},
+				{Level: 2, Text: "<title>", ID: ""}, // 画像だけの見出しの代替テキスト（ケース 27）。アンカーには入らない
+			},
+		},
+		{
 			name: "レベル 6 の見出し",
 			in:   "###### F",
 			want: []Heading{{Level: 6, Text: "F", ID: "user-content-f"}},
@@ -442,5 +472,23 @@ func TestRender_Headings(t *testing.T) {
 				t.Errorf("Headings = %+v, want %+v", res.Headings, tt.want)
 			}
 		})
+	}
+}
+
+// TestRender_HeadingFilteredTags は、文字で出すタグのある見出しの文字とアンカーが、Markdown で書いても HTML で書いても同じになる
+// ことを、9 つのタグで見る（UT-203 ケース 33。根拠: FR-040, MD-021 / IMP-117。4.299.0。BUG-222）。
+func TestRender_HeadingFilteredTags(t *testing.T) {
+	for _, tag := range []string{"title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"} {
+		in := "a <" + tag + ` src="b.c"> d </` + tag + "> e"
+		text, slug := in, "user-content-a-"+tag+"-srcbc-d-"+tag+"-e"
+		want := []Heading{{Level: 2, Text: text, ID: slug}, {Level: 2, Text: text, ID: slug + "-1"}}
+
+		res, err := New().Render([]byte("## "+in+"\n\n<h2>"+in+"</h2>\n"), Options{})
+		if err != nil {
+			t.Fatalf("%s: Render がエラーを返した: %v", tag, err)
+		}
+		if !slices.Equal(res.Headings, want) {
+			t.Errorf("%s:\n got %+v\nwant %+v", tag, res.Headings, want)
+		}
 	}
 }
