@@ -8,6 +8,7 @@
 import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
 import { collectItemDrops, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
+import { collectOverlay } from "./_smoke_overlay.js";
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -84,6 +85,9 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     return lazy.redrawDiagrams(root);
   };
   await collectCodeTurns({ refs, root, redraw, toggle: view.toggleGitHubView, settle: () => settle(refs, state, root), look: diagramLook }, report.codeView);
+
+  // 本文に重ねるボタンの非表示（UT-841。4.318.0）。**ボタンと表と画像を足すので、必ず最後に行う**
+  await collectOverlay({ state, root }, report.overlay);
 }
 
 async function collectStage(refs, state, root, blocks) {

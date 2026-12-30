@@ -9,8 +9,12 @@
 // 直後に走らせる BR-043 の手順で成り立たない。
 //
 // **設定の保存だけは受ける。** GitHub view の切り替え（githubview.js。IMP-269 の手順 8）が saveConfig() を呼び、
-// UpdateConfig が無いと例外になって「JavaScript のエラー」に数えられる（UT-826）。何も保存しない。
-export function UpdateConfig() {
+// UpdateConfig が無いと例外になって「JavaScript のエラー」に数えられる（UT-826）。何も保存せず、渡された値だけを控える
+// （collectoverlay.js。UT-841。4.318.0）。
+export const configs = [];
+
+export function UpdateConfig(patch) {
+  configs.push(patch);
   return Promise.resolve();
 }
 

@@ -40,6 +40,7 @@ type report struct {
 
 	Comments commentsReport `json:"comments"` // comments 部（4.172.0）
 	CodeView codeViewReport `json:"codeView"` // assets 部と github 部（codeview.go。4.187.0）
+	Overlay  overlayReport  `json:"overlay"`  // github 部（overlay.go。4.318.0）
 
 	Search searchReport `json:"search"` // assets 部（search.go。4.198.0）
 

@@ -200,6 +200,11 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		s.serveAsset(w, "collectcodeview.js")
 		return
 
+	case "/_smoke_overlay.js":
+		// 本文に重ねるボタンの非表示（UT-841。4.318.0）。
+		s.serveAsset(w, "collectoverlay.js")
+		return
+
 	case "/_smoke_comments.js":
 		// コメントの位置と控え（UT-836。4.172.0）。
 		s.serveAsset(w, "collectcomments.js")

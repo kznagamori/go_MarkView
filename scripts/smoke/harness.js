@@ -185,6 +185,7 @@ async function main() {
     style: { imported: false, error: "", stages: [] },
     codeView: { imported: false, error: "", blocks: [], turns: [] }, // 4.187.0（assets 部と github 部）
     search: { imported: false, error: "", results: [] }, // 4.198.0（assets 部。BUG-137）
+    overlay: { imported: false, error: "", placed: 0, images: 0, views: [], focus: [], panel: [], saved: [] }, // 4.318.0（github 部。UT-841）
     comments: {
       imported: false,
       error: "",
