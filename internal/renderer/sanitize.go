@@ -175,6 +175,8 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-error").Matching(regexp.MustCompile(`^[0-9]*$`)).OnElements("div")
 	// 別名を使った YAML の Front Matter の印（IMP-125。4.160.0。BUG-092）。GitHub view の見せ方を決めるのはフロントエンド。
 	p.AllowAttrs("data-alias").Matching(regexp.MustCompile(`^1$`)).OnElements("div")
+	// GitHub の読み手だけが断るエスケープの位置（行:桁。IMP-125。4.259.0。BUG-187）。文言は frontmatter.js が作る。
+	p.AllowAttrs("data-escape").Matching(regexp.MustCompile(`^[1-9][0-9]*:[1-9][0-9]*$`)).OnElements("div")
 
 	// 表の桁揃え（MD-024）。style 属性を許可せずに済ませるため、goldmark には
 	// align 属性で出力させている（IMP-111）。

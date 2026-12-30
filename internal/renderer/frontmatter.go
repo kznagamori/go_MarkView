@@ -120,9 +120,10 @@ func isFence(line []byte, fence string) bool {
 // **組み立ての中で起きたパニックは、ここで recover し、読めないとして器を出す**（Front Matter が壊れている
 // だけで本文まで状態画面にしない。FR-111）。
 //
-// **`GitHub view` のための 2 つ**（4.160.0。BUG-092）: 別名を使った YAML には器に data-alias="1" を付け（表を組めない
+// **`GitHub view` のためのもの**（4.160.0。BUG-092）: 別名を使った YAML には器に data-alias="1" を付け（表を組めない
 // ものにも。data-error と並ぶ。4.161.0）、TOML には原文を
-// 本文として描いた div.front-matter-body を器の末尾に置く（frontmattergh.go）。見せるかはフロントエンドが決める。
+// 本文として描いた div.front-matter-body を器の末尾に置く（frontmattergh.go）。二重引用符の中に `\'` のある YAML には、GitHub が
+// エラーに書く位置を data-escape で付ける（frontmatterescape.go。4.259.0。BUG-187）。見せるかはフロントエンドが決める。
 func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) []byte {
 	if fm == nil || refKey == "" {
 		return nil
@@ -130,7 +131,9 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 
 	// 別名の判定は木を広げずに読むので、上限を超える入力でも止まらない
 	alias := yamlHasAlias(fm.root)
-	table, err := frontMatterTable(fm, refKey, alias)
+	// GitHub の読み手だけが断るエスケープ（4.259.0。BUG-187）。YAML だけ（TOML の root は無い）
+	escape := yamlQuoteEscape(fm.Body, fm.root)
+	table, err := frontMatterTable(fm, refKey, alias || escape != "")
 
 	var b bytes.Buffer
 	fmt.Fprintf(&b, `<div class="front-matter" data-ref="%s:frontmatter" data-format="%s" data-line="%s:1"`, refKey, fm.Format, refKey)
@@ -141,6 +144,9 @@ func renderFrontMatter(fm *frontMatter, refKey string, body goldmark.Markdown) [
 	// 表を組めるかに関わらず別名のエラーになる
 	if alias {
 		b.WriteString(` data-alias="1"`)
+	}
+	if escape != "" {
+		fmt.Fprintf(&b, ` data-escape="%s"`, escape)
 	}
 	b.WriteString(">")
 	if err == nil && table != nil {
@@ -170,8 +176,8 @@ func frontMatterBody(md goldmark.Markdown, fm *frontMatter, refKey string) (out 
 // frontMatterTable は表を組み立てる。パニックは読めないとして返す（FR-111）。
 //
 // 値の裸の URL はリンクにする（GitHub と同じ。IMP-138）。数式にするのは `GitHub view` の間だけなので、目印を付けるのは、その間に見せる
-// 表だけとする（TOML は本文の部分、別名のあるもの（alias）は原文を見せる。BUG-158）。
-func frontMatterTable(fm *frontMatter, refKey string, alias bool) (table []byte, err error) {
+// 表だけとする（TOML は本文の部分、GitHub が断るもの（rejected。別名と `\'`）は原文を見せる。BUG-158, BUG-187）。
+func frontMatterTable(fm *frontMatter, refKey string, rejected bool) (table []byte, err error) {
 	defer func() {
 		if v := recover(); v != nil {
 			applog.Recovered("renderer.frontMatterTable", v)
@@ -187,7 +193,7 @@ func frontMatterTable(fm *frontMatter, refKey string, alias bool) (table []byte,
 		return nil, err
 	}
 	table = linkHTMLText(table, refKey)
-	if fm.Format == "yaml" && !alias {
+	if fm.Format == "yaml" && !rejected {
 		table = markGitHubOnlyMath(table, refKey)
 	}
 	return table, nil

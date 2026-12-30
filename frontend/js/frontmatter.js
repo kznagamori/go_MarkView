@@ -8,7 +8,7 @@
 // （IMP-200）。検索を閉じる処理と本文ペインへのフォーカスは deps で受ける（IMP-229 と同じ）。
 
 import { saveConfig, state } from "./state.js";
-import { ownFrontMatter } from "./refs.js";
+import { isRejectedByGitHub, ownFrontMatter } from "./refs.js";
 import { S } from "./strings.js";
 import { $ } from "./util.js";
 import { requestLineNumbers } from "./linenumbers.js";
@@ -67,15 +67,15 @@ export function applyFrontMatter(root) {
   const body = part(box, "front-matter-body");
   const failed = box.hasAttribute("data-error");
 
-  // GitHub view の間は、GitHub と同じに見せる（4.160.0。MD-073。BUG-092）: TOML は本文の部分だけ（読めなくても）、別名を使った
-  // YAML は GitHub と同じ文言の理由の行と原文。**表を組めない（data-error もある）別名も**（GitHub は最初の別名で拒む。4.161.0。
-  // レビューの指摘 K33）
+  // GitHub view の間は、GitHub と同じに見せる（4.160.0。MD-073。BUG-092）: TOML は本文の部分だけ（読めなくても）、GitHub が断る
+  // YAML（別名と、二重引用符の中の \'。4.259.0。BUG-187）は GitHub と同じ文言の理由の行と原文。
+  // **表を組めない（data-error もある）別名も**（GitHub は最初の別名で拒む。4.161.0）
   const asBody = state.gitHubView && box.getAttribute("data-format") === "toml" && body !== null;
-  const asAlias = state.gitHubView && !asBody && box.hasAttribute("data-alias");
+  const rejected = state.gitHubView && !asBody && isRejectedByGitHub(box);
 
-  const showError = !asBody && !asAlias && mode === "table" && failed;
-  const showTable = !asBody && !asAlias && mode === "table" && !failed && table !== null;
-  const showSource = !asBody && (mode === "source" || showError || asAlias);
+  const showError = !asBody && !rejected && mode === "table" && failed;
+  const showTable = !asBody && !rejected && mode === "table" && !failed && table !== null;
+  const showSource = !asBody && (mode === "source" || showError || rejected);
   const showBox = showTable || showSource || asBody;
 
   let error = part(box, "front-matter-error");
@@ -85,19 +85,19 @@ export function applyFrontMatter(root) {
     error.textContent = errorText(box);
     box.insertBefore(error, source);
   }
-  let alias = part(box, "front-matter-alias");
-  if (asAlias && !alias && source) {
-    alias = document.createElement("div");
-    alias.className = "front-matter-alias";
-    alias.textContent = S.fmGitHubAlias;
-    box.insertBefore(alias, source);
+  let reason = part(box, "front-matter-alias");
+  if (rejected && !reason && source) {
+    reason = document.createElement("div");
+    reason.className = "front-matter-alias";
+    reason.textContent = gitHubErrorText(box);
+    box.insertBefore(reason, source);
   }
 
   const wanted = [
     [box, showBox],
     [table, showTable],
     [error, showError],
-    [alias, asAlias],
+    [reason, rejected],
     [source, showSource],
     [body, asBody],
   ].filter(([element]) => element !== null);
@@ -122,6 +122,13 @@ export function syncFrontMatterButton() {
   button.setAttribute("aria-pressed", String(!state.gitHubView && (mode === "table" || mode === "source")));
   const tips = { table: S.tipFrontMatterTable, source: S.tipFrontMatterSource };
   setTip(button, tips[mode] || S.tipFrontMatterHidden, "frontMatter");
+}
+
+// gitHubErrorText は、GitHub が断る YAML に GitHub が出す文言を作る（IMP-268, MD-073）。**両方あれば \' のほう**——GitHub の読み手は
+// 木を組み終えてから別名を断るので、読む途中の誤りが先になる（4.259.0。読み手の作りからの見込み。実物の例は無い）。
+function gitHubErrorText(box) {
+  const at = /^(\d+):(\d+)$/.exec(box.getAttribute("data-escape") || "");
+  return at ? S.fmGitHubEscape(at[1], at[2]) : S.fmGitHubAlias;
 }
 
 // errorText は読めない理由の文言を作る（UI-057。**文言は Go が書かない**。IMP-125, IMP-290）。data-error は行

@@ -170,6 +170,9 @@ export const S = {
   fmErrorToml: (line) => (line ? `Cannot read the front matter as TOML (line ${line}).` : "Cannot read the front matter as TOML."),
   // GitHub view の間の、別名を使った YAML の理由の行。**GitHub が出す文言をそのまま写す**（IMP-268, IMP-290。4.160.0。BUG-092）
   fmGitHubAlias: "Error in user YAML: Alias parsing is not enabled.",
+  // 同じく、二重引用符の中に \' のある YAML（4.259.0。BUG-187）。行と桁は Go が数える（IMP-125）
+  fmGitHubEscape: (line, column) =>
+    `Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line ${line} column ${column}`,
 
   // コードブロック（DSP-251）
   copy: "Copy",

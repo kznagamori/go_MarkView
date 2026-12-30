@@ -4,7 +4,7 @@
 // navigator.clipboard は権限や実行文脈によって失敗しうるため、既定経路にしない。
 
 import * as api from "./api.js";
-import { ownFrontMatter, ownSource } from "./refs.js";
+import { isRejectedByGitHub, ownFrontMatter, ownSource } from "./refs.js";
 import { S } from "./strings.js";
 import { notifyError } from "./status.js";
 import { drawIcon, iconSvg } from "./util.js";
@@ -24,10 +24,11 @@ export function attachCopyButtons(root) {
     block.appendChild(createButton(block));
   }
 
-  // 別名を使った YAML の Front Matter の原文にも付ける（IMP-221。4.160.0。BUG-092）。**見せるのは GitHub view の間だけ**
-  // （GitHub はその原文をコピーボタン付きのコードブロックで出す）。既定の表示では CSS が出さない（UI-057）。鍵の合う器だけ
+  // GitHub が断る YAML（別名と \'。refs.js）の Front Matter の原文にも付ける（IMP-221。4.160.0。BUG-092, BUG-187）。
+  // **見せるのは GitHub view の間だけ**（GitHub はその原文をコピーボタン付きのコードブロックで出す）。既定の表示では CSS が出さない
+  // （UI-057）。鍵の合う器だけ
   const box = ownFrontMatter(root);
-  const source = box && box.hasAttribute("data-alias") ? box.querySelector(":scope > .front-matter-source") : null;
+  const source = box && isRejectedByGitHub(box) ? box.querySelector(":scope > .front-matter-source") : null;
   if (source) source.appendChild(createButton(source));
 }
 
