@@ -77,8 +77,7 @@ func TestRender_AlertInHTML(t *testing.T) {
 		{"35 閉じ忘れた td の後ろの、表の外", "<table>\n<tr>\n<td>\ntext\n</table>\n\n" + quote, 1, 0},
 		{"35 引用の中の閉じ忘れは、引用の外へ出ない", "> <div>\n\n" + quote, 1, 0},
 
-		// ケース 36: Markdown の入れ子は、HTML の要素に関わらず引用のまま（ケース 8〜10 と同じ）
-		{"36 リストの項目の中の表のセル（未確認）", "- text\n\n  <table><tr><td>\n\n  > [!NOTE]\n  > body\n\n  </td></tr></table>", 0, 1},
+		// ケース 36: Markdown の引用の中は、HTML の要素に関わらず引用のまま（ケース 9 と同じ。リストの中はケース 54・55）
 		{"36 Alert の中の表のセル", "> [!TIP]\n> <table><tr><td>\n>\n> > [!NOTE]\n> > body\n>\n> </td></tr></table>", 1, 1},
 
 		// ケース 37: 脚注の中身は文書の終わりに出るので、途中の要素を閉じない
