@@ -123,8 +123,8 @@ func TestRender_FrontMatterTOML(t *testing.T) {
 	// （50,000 個でそれぞれ 28 秒・4.2 秒。IMP-125。4.123.0。P40 の独立したレビューとその確かめ）。
 	t.Run("14 キー100000個", func(t *testing.T) {
 		var b strings.Builder
-		for i := 1; i <= 100000; i++ {
-			b.WriteString("k" + strconv.Itoa(i) + " = 1\n")
+		for i := range longCount(100000) { // `-race` の 12,500 個でも、セルは 10,000 を超える
+			b.WriteString("k" + strconv.Itoa(i+1) + " = 1\n")
 		}
 		var (
 			res Result

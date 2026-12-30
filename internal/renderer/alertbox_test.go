@@ -89,13 +89,14 @@ func TestRender_AlertBoxPipeline(t *testing.T) {
 
 // ケース 51: 直す所が多くても、時間が 2 乗に伸びない。木にできないほど深い入れ子でも落ちない。
 func TestRender_AlertBoxLarge(t *testing.T) {
+	n := longCount(5000)
 	start := time.Now()
-	res := mustRender(t, strings.Repeat("> [!NOTE]\n> <div>\n>\n> a\n\nb\n\n", 5000)).HTML
-	if d := time.Since(start); d > 10*time.Second {
-		t.Errorf("5,000 個で %v かかった", d)
+	res := mustRender(t, strings.Repeat("> [!NOTE]\n> <div>\n>\n> a\n\nb\n\n", n)).HTML
+	if d := time.Since(start); d > longLimit(10*time.Second) {
+		t.Errorf("%d 個で %v かかった", n, d)
 	}
-	if n := strings.Count(outline(parseDOM(t, res)), "Note{div{p{a}}} p{b}"); n != 5000 {
-		t.Errorf("箱の外の段落が %d 個, want 5000", n)
+	if got := strings.Count(outline(parseDOM(t, res)), "Note{div{p{a}}} p{b}"); got != n {
+		t.Errorf("箱の外の段落が %d 個, want %d", got, n)
 	}
 	if deep := mustRender(t, strings.Repeat("<section>\n\n", 600)+"> [!NOTE]\n> <div>\n>\n> a\n").HTML; !strings.Contains(deep, `<div class="markdown-alert markdown-alert-note">`) {
 		t.Errorf("深い入れ子の後ろの Alert が無い: %.300s", deep[max(0, len(deep)-300):])

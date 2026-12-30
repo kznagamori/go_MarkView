@@ -145,7 +145,7 @@ func TestRender_ShortcodesInHTML_NoMarks(t *testing.T) {
 func TestRender_ShortcodesInHTML_Long(t *testing.T) {
 	for name, unit := range map[string]string{"ショートコード": ":tada: ", "名前の途中": ":a", "コロン": "::", "知らない名前": ":foo:", "要素": "<b>:tada:</b>"} {
 		t.Run(name, func(t *testing.T) {
-			in := "<div>" + strings.Repeat(unit, 512*1024/len(unit)) + ":tada:</div>\n"
+			in := "<div>" + strings.Repeat(unit, longCount(512*1024/len(unit))) + ":tada:</div>\n"
 			if _, err := renderWithin(t, in, Options{}, renderLimit()); err != nil {
 				t.Error(err)
 			}

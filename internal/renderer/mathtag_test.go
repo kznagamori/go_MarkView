@@ -111,7 +111,7 @@ func TestRender_MathWithTagsTeX(t *testing.T) {
 // TestRender_MathWithTagsLong は、タグをはさんで $$…$$ の並んだ長い段落でも、時間が長さの 2 乗に伸びないことを検証する（UT-205
 // ケース 99。根拠: IMP-113, IMP-146, NFR-010。4.243.0。BUG-172）。
 func TestRender_MathWithTagsLong(t *testing.T) {
-	const n = 40_000
+	n := longCount(40_000)
 	for unit, want := range map[string]int{
 		"$$a$$\n<br>\n":             n,
 		"$$a$$\n<Eq/>\n":            n,
@@ -231,10 +231,10 @@ func TestRender_MathTagOnSameLineLong(t *testing.T) {
 		name, head, unit string
 		n, block         int
 	}{
-		{"タグの付いた行", "", "$$a$$ <br>\n", 40_000, 40_000},
-		{"1 行にタグが並ぶ", "", "$$a$$ <br> ", 40_000, 40_000},
-		{"数式 1 つとタグの列", "$$a$$ ", "<br> ", 40_000, 1},
-		{"行をまたぐ注釈", "", "$$a$$ <!-- c\n-->\n", 20_000, 20_000},
+		{"タグの付いた行", "", "$$a$$ <br>\n", longCount(40_000), longCount(40_000)},
+		{"1 行にタグが並ぶ", "", "$$a$$ <br> ", longCount(40_000), longCount(40_000)},
+		{"数式 1 つとタグの列", "$$a$$ ", "<br> ", longCount(40_000), 1},
+		{"行をまたぐ注釈", "", "$$a$$ <!-- c\n-->\n", longCount(20_000), longCount(20_000)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			res, err := New().Render([]byte(tt.head+strings.Repeat(tt.unit, tt.n)), Options{RefKey: mathKey})

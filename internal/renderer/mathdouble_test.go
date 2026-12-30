@@ -255,7 +255,7 @@ func TestRender_MathDisplayMark(t *testing.T) {
 // TestRender_MathDoubleLong は、$$ や $ の並んだ長い段落でも、時間が長さの 2 乗に伸びないことを検証する（UT-205 ケース 49。
 // 根拠: IMP-113, IMP-146, NFR-010。BUG-145）。
 func TestRender_MathDoubleLong(t *testing.T) {
-	const n = 100_000
+	n := longCount(100_000)
 	for _, tt := range []struct {
 		unit string
 		math int

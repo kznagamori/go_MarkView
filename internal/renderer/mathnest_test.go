@@ -166,7 +166,7 @@ func TestRender_MathNestedMark(t *testing.T) {
 // TestRender_MathNestedLinear は、数式の多い文書と深い入れ子で、時間が 2 乗に伸びないことを検証する（UT-205 ケース 74。根拠: NFR-010 /
 // IMP-146。BUG-159）。
 func TestRender_MathNestedLinear(t *testing.T) {
-	const n = 20000
+	n := longCount(20000)
 	for _, tt := range []struct {
 		name, in string
 		want     int // data-display="default" の数。-1 は問わない
@@ -183,7 +183,7 @@ func TestRender_MathNestedLinear(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(res.HTML, `data-display="default"`); tt.want >= 0 && got != tt.want {

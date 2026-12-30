@@ -84,7 +84,7 @@ func TestRender_MathCodeHeading(t *testing.T) {
 // TestRender_MathCodeLongLine は、$ とバッククォートの並んだ長い 1 行でも、時間が長さの 2 乗に伸びないことを検証する
 // （UT-205 ケース 37。根拠: IMP-113, NFR-010。BUG-144）。
 func TestRender_MathCodeLongLine(t *testing.T) {
-	const n = 100_000
+	n := longCount(100_000)
 	for _, tt := range []struct {
 		name, in string
 		math     int

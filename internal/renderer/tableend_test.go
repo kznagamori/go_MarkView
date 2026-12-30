@@ -97,7 +97,7 @@ func TestRender_BlockAfterParagraph(t *testing.T) {
 // TestRender_BlockLinesLong は、番号や字下げの行が何万行も続く段落でも、変換が行の数に比例した時間で終わることを検証する
 // （UT-201 のケース 19。根拠: NFR-011 / IMP-111。BUG-203）。行のたびに段落を初めから読み直すと、2 乗で伸びる。
 func TestRender_BlockLinesLong(t *testing.T) {
-	const n = 20_000
+	n := longCount(20_000)
 	for _, tt := range []struct{ name, head, unit string }{
 		{"番号の行", "a\n", "2. c\n"},
 		{"字下げの行", "a\n", "    c\n"},
@@ -107,7 +107,7 @@ func TestRender_BlockLinesLong(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			out := render(t, tt.head+strings.Repeat(tt.unit, n))
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(out, "c"); got < n {

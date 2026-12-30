@@ -85,7 +85,7 @@ func TestRender_MathGitHubRawTagDisplay(t *testing.T) {
 // TestRender_MathGitHubRawTagLong は、要素と数式を多く並べても、時間が 2 乗に伸びないことを検証する（UT-205 ケース 83。根拠: NFR-010 /
 // IMP-146）。
 func TestRender_MathGitHubRawTagLong(t *testing.T) {
-	const n = 40000
+	n := longCount(40000)
 	tests := []struct {
 		name, in string
 		want     int // 目印の数
@@ -101,7 +101,7 @@ func TestRender_MathGitHubRawTagLong(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Render がエラーを返した: %v", err)
 			}
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(res.HTML, attrDataMathGitHub+`="`); got != tt.want {

@@ -99,7 +99,7 @@ func TestRender_MathOpenCode(t *testing.T) {
 // TestRender_MathOpenCodeLong は、ブロックをまたぐ code を多く並べても、時間が 2 乗に伸びないことを検証する（UT-205 ケース 92。
 // 根拠: NFR-010 / IMP-113）。
 func TestRender_MathOpenCodeLong(t *testing.T) {
-	const n = 10000
+	n := longCount(10000)
 	tests := []struct {
 		name, in string
 		want     int // 数式の数
@@ -117,7 +117,7 @@ func TestRender_MathOpenCodeLong(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Render がエラーを返した: %v", err)
 			}
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := len(mathTeX(res.HTML)); got != tt.want {

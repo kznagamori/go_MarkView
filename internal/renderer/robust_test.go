@@ -39,10 +39,28 @@ func renderWithin(t *testing.T, source string, opts Options, limit time.Duration
 // 変換時間は入力量におおむね比例し、二乗で増える箇所はない。予算はその
 // 数倍を取り、CI の負荷で揺れても落ちないようにする（UT-019）。
 func renderLimit() time.Duration {
+	return longLimit(10 * time.Second)
+}
+
+// longLimit は、時間の上限 d を返す。`-race` では、どれも 90 秒にする（UT-213 の「時間を見るケースの決まり」）。
+//
+// 上限を直に書かず、必ずこれを通す。`-race` は 6〜15 倍の時間がかかり、直に書いた 16 か所のうち 6 つのテストが、Linux の CI で落ちた（4.301.0）。
+func longLimit(d time.Duration) time.Duration {
 	if raceEnabled {
 		return 90 * time.Second
 	}
-	return 10 * time.Second
+	return d
+}
+
+// longCount は、長い入力を作る繰り返しの数 n を返す。`-race` では 8 分の 1 にする（UT-213 の「時間を見るケースの決まり」）。
+//
+// 時間が 2 乗に伸びないことは、n のまま動かす通常の実行（Windows の CI と手元）で見る。`-race` で見るのは競合であり、
+// 量を減らしても見えるものは変わらない。量そのものが条件のもの（上限の両側・入れ子の深さ）には使わない。
+func longCount(n int) int {
+	if raceEnabled {
+		return n / 8
+	}
+	return n
 }
 
 // TestRender_DoesNotCrash は異常な入力で落ちないことを検証する

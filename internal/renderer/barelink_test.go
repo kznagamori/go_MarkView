@@ -272,7 +272,7 @@ func TestRender_BareLinkShape(t *testing.T) {
 	for _, unit := range []string{"https://a.bあ", "(www.a.bあ", "、https://あ"} {
 		for _, wrap := range []string{"", "<div>"} {
 			t.Run("37 長い 1 行 "+wrap+unit, func(t *testing.T) {
-				if _, err := renderWithin(t, wrap+strings.Repeat(unit, 1<<19/len(unit)), Options{RefKey: k}, renderLimit()); err != nil {
+				if _, err := renderWithin(t, wrap+strings.Repeat(unit, longCount(1<<19/len(unit))), Options{RefKey: k}, renderLimit()); err != nil {
 					t.Error(err)
 				}
 			})

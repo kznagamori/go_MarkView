@@ -81,7 +81,7 @@ func TestRender_ReachedDelimiter(t *testing.T) {
 // TestRender_LazyDelimiterTime は、届いていない行が長く続く段落でも、時間が行の数の 2 乗に伸びないことを検証する
 // （UT-201 のケース 26。根拠: NFR-011 / IMP-111。BUG-212）。
 func TestRender_LazyDelimiterTime(t *testing.T) {
-	const n = 20000
+	n := longCount(20000)
 	for _, tt := range []struct{ name, in string }{
 		{"26 続く区切りの行", "> | a |\n" + strings.Repeat("| - |\n", n)},
 		{"26 続く文字の後ろの区切り", "> a\n" + strings.Repeat("b\n", n) + "| - |\n" + strings.Repeat("2. c\n", 10)},
@@ -90,7 +90,7 @@ func TestRender_LazyDelimiterTime(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			render(t, tt.in)
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった。want 5 秒以内", d)
 			}
 		})

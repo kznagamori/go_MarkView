@@ -14,7 +14,7 @@ import (
 // TestRender_UnclosedRawHTMLLong は、閉じの無い始まりを含む行が並んでも、時間が行の数の 2 乗に伸びないことを検証する
 // （UT-209 のケース 131。根拠: NFR-011 / IMP-111。BUG-191）。
 func TestRender_UnclosedRawHTMLLong(t *testing.T) {
-	const n = 20_000
+	n := longCount(20_000)
 	for _, tt := range []struct {
 		name, unit, text string
 	}{
@@ -28,7 +28,7 @@ func TestRender_UnclosedRawHTMLLong(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			out := render(t, strings.Repeat(tt.unit, n))
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(out, tt.text); got != n {

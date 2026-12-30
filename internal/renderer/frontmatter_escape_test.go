@@ -72,7 +72,7 @@ func TestRender_FrontMatterEscape(t *testing.T) {
 		src := yamlFM("a:\n" + strings.Repeat("  - \"あいう\"\n", 9000) + "b: \"c\\'\"")
 		start := time.Now()
 		res, _, fm := oneFrontMatter(t, src)
-		if d := time.Since(start); d > 10*time.Second {
+		if d := time.Since(start); d > longLimit(10*time.Second) {
 			t.Errorf("%v かかった", d)
 		}
 		wantDomAttr(t, "data-escape", fm, "data-escape", "9002:4", res.HTML[:200])

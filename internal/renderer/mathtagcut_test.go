@@ -72,7 +72,7 @@ func TestRender_MathNotTagCut(t *testing.T) {
 // TestRender_MathTagCutLong は、タグをはさむ $…$ と、閉じの無い山括弧のある数式が並んでも、時間が長さの 2 乗に伸びないことを検証する
 // （UT-205 のケース 117。根拠: NFR-011, IMP-113。BUG-216）。
 func TestRender_MathTagCutLong(t *testing.T) {
-	const n = 20000
+	n := longCount(20000)
 	var ticks strings.Builder // 長さがどれも違うので、どれも閉じられない
 	for i := 1; i <= 300; i++ {
 		ticks.WriteString(strings.Repeat("`", i) + " ")
@@ -90,7 +90,7 @@ func TestRender_MathTagCutLong(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			got := render(t, tt.in+"\n")
-			if d := time.Since(start); d > 10*time.Second {
+			if d := time.Since(start); d > longLimit(10*time.Second) {
 				t.Errorf("%v かかった。2 乗に伸びていないか", d)
 			}
 			if c := strings.Count(got, `class="math-inline"`); c != tt.maths {

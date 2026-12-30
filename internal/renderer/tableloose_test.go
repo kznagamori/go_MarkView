@@ -76,14 +76,14 @@ func TestRender_ListLoosenedTime(t *testing.T) {
 		nest.WriteString(strings.Repeat("  ", i) + "- x\n")
 	}
 	for _, tt := range []struct{ name, in string }{
-		{"34 本文の行のある表の項目が続く", strings.Repeat("- | a |\n  | - |\n  | 1 |\n", 10000)},
-		{"34 最後だけが見出しの行だけの表", strings.Repeat("- x\n", 20000) + "- | a |\n  | - |\n"},
+		{"34 本文の行のある表の項目が続く", strings.Repeat("- | a |\n  | - |\n  | 1 |\n", longCount(10000))},
+		{"34 最後だけが見出しの行だけの表", strings.Repeat("- x\n", longCount(20000)) + "- | a |\n  | - |\n"},
 		{"34 深い入れ子の組", strings.Repeat(nest.String(), 5)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			render(t, tt.in)
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった。want 5 秒以内", d)
 			}
 		})

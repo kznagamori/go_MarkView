@@ -72,12 +72,13 @@ func TestRender_DetailsTitle(t *testing.T) {
 		}
 	})
 	t.Run("149 多い", func(t *testing.T) {
+		n := longCount(20000)
 		start := time.Now()
-		got := render(t, strings.Repeat("<details>\n\na\n\n</details>\n\n", 20000))
-		if n := strings.Count(got, title); n != 20000 {
-			t.Errorf("題が %d 個, want 20000", n)
+		got := render(t, strings.Repeat("<details>\n\na\n\n</details>\n\n", n))
+		if c := strings.Count(got, title); c != n {
+			t.Errorf("題が %d 個, want %d", c, n)
 		}
-		if d := time.Since(start); d > 10*time.Second {
+		if d := time.Since(start); d > longLimit(10*time.Second) {
 			t.Errorf("%v かかった", d)
 		}
 	})

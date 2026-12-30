@@ -72,7 +72,7 @@ func rowOf(a, b string) string {
 // TestRender_TagLinesLong は、タグだけの行が何万行も続く段落でも、変換が行の数に比例した時間で終わることを検証する
 // （UT-209 のケース 137。根拠: NFR-011 / IMP-111。BUG-195）。行のたびに段落を初めから読み直すと、2 乗で伸びる。
 func TestRender_TagLinesLong(t *testing.T) {
-	const n = 20_000
+	n := longCount(20_000)
 	for _, tt := range []struct{ name, head, unit string }{
 		{"区切りの行の無い段落", "a\n", "<br>\n"},
 		{"区切りの行に見えて、そうでない行", "a\n", "-:-\n<br>\n"},
@@ -82,7 +82,7 @@ func TestRender_TagLinesLong(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			out := render(t, tt.head+strings.Repeat(tt.unit, n))
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(out, "<br>"); got != n {

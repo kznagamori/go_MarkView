@@ -108,7 +108,7 @@ func TestRender_MathDollarHeading(t *testing.T) {
 //
 // 1 つの $ ごとに行の終わりまで見に行く書き方だと、20 万個で 200 億回になり、テストの時間の上限を超える。
 func TestRender_MathDollarLongLine(t *testing.T) {
-	const n = 200_000
+	n := longCount(200_000)
 	for _, unit := range []string{"$a ", "$a,"} {
 		t.Run(fmt.Sprintf("%q", unit), func(t *testing.T) {
 			res, err := New().Render([]byte(strings.Repeat(unit, n)), Options{})

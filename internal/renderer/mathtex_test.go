@@ -133,7 +133,7 @@ func TestRender_MathGitHubTeX(t *testing.T) {
 // TestRender_MathGitHubTeX_Linear は、目印を付ける時間が、数式の数に比例することを検証する（UT-205 ケース 57。根拠: NFR-010 /
 // IMP-146。BUG-152）。数式ごとに文書や段落の全体を見直す書き方では、go test の時間の上限を超える。
 func TestRender_MathGitHubTeX_Linear(t *testing.T) {
-	const n = 40_000
+	n := longCount(40_000)
 	for name, in := range map[string]string{
 		"ブロックを並べる":       strings.Repeat("$$\\{a\\}$$\n\n", n),
 		"1 つの段落に並べる":     strings.Repeat("$$\\{a\\}$$\n", n),

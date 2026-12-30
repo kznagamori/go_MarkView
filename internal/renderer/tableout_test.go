@@ -74,7 +74,7 @@ func TestRender_RowInsideContainer(t *testing.T) {
 // TestRender_RowOutsideTime は、入れ物の中の表と外の行が長く続いても、時間が行の数の 2 乗に伸びないことを検証する
 // （UT-201 のケース 30。根拠: NFR-011 / IMP-111。BUG-213）。
 func TestRender_RowOutsideTime(t *testing.T) {
-	const n = 20000
+	n := longCount(20000)
 	for _, tt := range []struct{ name, in string }{
 		{"30 外に出た行が続く", "> | a |\n> | - |\n" + strings.Repeat("x\n", n)},
 		{"30 長い表の後ろ", "> | a |\n> | - |\n" + strings.Repeat("> | 1 |\n", n) + "x\n"},
@@ -83,7 +83,7 @@ func TestRender_RowOutsideTime(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			render(t, tt.in)
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった。want 5 秒以内", d)
 			}
 		})

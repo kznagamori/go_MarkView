@@ -164,7 +164,7 @@ func TestRender_Shortcodes_Long(t *testing.T) {
 		"文字で出すタグ": "<title> :tada:", "文字で出すタグだけ": "<title>", "文字で出すタグと文字": "a<title>:tada:",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := renderWithin(t, strings.Repeat(unit, 256*1024/len(unit))+"\n", Options{}, renderLimit()); err != nil {
+			if _, err := renderWithin(t, strings.Repeat(unit, longCount(256*1024/len(unit)))+"\n", Options{}, renderLimit()); err != nil {
 				t.Error(err)
 			}
 		})

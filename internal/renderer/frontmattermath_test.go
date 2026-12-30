@@ -209,7 +209,7 @@ func TestRender_FrontMatterMathForged(t *testing.T) {
 // TestRender_FrontMatterMathLinear は、大きな Front Matter で、時間が 2 乗に伸びないことを検証する（UT-227 のケース 30。根拠:
 // NFR-010 / IMP-125）。
 func TestRender_FrontMatterMathLinear(t *testing.T) {
-	const n = 40000
+	n, items := longCount(40000), longCount(5000)
 	for name, tt := range map[string]struct {
 		in   string
 		want int
@@ -217,7 +217,7 @@ func TestRender_FrontMatterMathLinear(t *testing.T) {
 		"1 つの値に並べた数式":  {yamlFM("a: " + strings.Repeat("$a$ ", n)), n},
 		"閉じられない $":     {yamlFM("a: x " + strings.Repeat("$a ", n)), 0},
 		"エスケープした $":    {yamlFM("a: x " + strings.Repeat(`\$`, n)), 0},
-		"リストの項目":       {yamlFM("a:\n" + strings.TrimSuffix(strings.Repeat("  - x $a$\n", 5000), "\n")), 5000},
+		"リストの項目":       {yamlFM("a:\n" + strings.TrimSuffix(strings.Repeat("  - x $a$\n", items), "\n")), items},
 		"TOML の本文":     {tomlFM(`a = "x ` + strings.Repeat("$a$ ", n) + `"`), n},
 		"TOML の、並んだ段落": {tomlFM("a = '''\n" + strings.Repeat("$a$\n\n", n) + "'''"), n},
 	} {
@@ -226,7 +226,7 @@ func TestRender_FrontMatterMathLinear(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d := time.Since(start); d > 5*time.Second {
+		if d := time.Since(start); d > longLimit(5*time.Second) {
 			t.Errorf("%s: %v かかった", name, d)
 		}
 		if got := strings.Count(res.HTML, " data-math-only-github="); got != tt.want {

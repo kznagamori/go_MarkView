@@ -169,7 +169,7 @@ func TestRender_MathInHTMLAround(t *testing.T) {
 // TestRender_MathInHTMLLinear は、長い文と深い入れ子で、時間が 2 乗に伸びないことを検証する（UT-205 ケース 66。根拠: NFR-010 /
 // IMP-148。BUG-153）。
 func TestRender_MathInHTMLLinear(t *testing.T) {
-	const n = 40000
+	n := longCount(40000)
 	for _, tt := range []struct {
 		name, in string
 		want     int // 数式の数。-1 は問わない
@@ -190,7 +190,7 @@ func TestRender_MathInHTMLLinear(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > longLimit(5*time.Second) {
 				t.Errorf("%v かかった", d)
 			}
 			if got := strings.Count(res.HTML, "math-inline"); tt.want >= 0 && got != tt.want {
