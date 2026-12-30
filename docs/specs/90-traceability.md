@@ -854,6 +854,7 @@ flowchart LR
 > | [BUG-229](../bugs/2026-12-31-bug-229-exe-version-property.md)（`MarkView.exe` のプロパティの版が、どのリリースでも `1.0.0` のままになる。`v1.1.0` から。著作権の仮の文は `v1.0.0` から） | 対象外（組み立ての設定） | **E2E-102 のケース 5・6**（自動。`scripts/e2e`） | `wails.json`・`build/windows/info.json`・`.github/workflows/release.yml` | コードも済（4.312.0）。**リリース CI での確かめは未**（次の rc） |
 > | [BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)（L1 で、影の付いた Mermaid の図を拡大画面でドラッグすると遅い。`v1.2.0-rc.8` から。BUG-118 の直しの副作用。4.314.0 で足した） | UT-816 のケース 27〜31（描画スモーク） | E2E-353 の確認内容 19 | `frontend/js/diagramfix.js`・`lazy.js`、`scripts/smoke`、`testdata/smoke.md` | コードも済（4.314.0）。**L1 の実際の画面での確かめは未**（次の rc の手動テスト） |
 > | [BUG-231](../bugs/2026-12-31-bug-231-line-number-before-code.md)（コードブロックから始まるリストの項目と、中身の無い `<a>` だけの行の後ろのコードブロックで、2 つの行番号が 12〜13px の間隔で詰まって出る。`<div>` などで包んだコードブロックで、1 行目に `<div>` の行の番号が出る。両方の表示。4.315.0 で足した） | 対象外（UT-002） | E2E-412 の手順 2 と確認内容 2・29。`testdata/e2e/lines.md` の 5 節と 7 節 | `frontend/js/linehead.js`・`linerows.js`（FR-028, FR-160, UI-056, IMP-267, DSP-130） | コードも済（4.315.0） |
+> | [BUG-232](../bugs/2026-12-31-bug-232-copy-button-over-code.md)（コピーボタンが、コードの 1 行目の終わりの文字に重なり、動かしても読めない。`v1.0.0` からとみられる。`GitHub view` では、編集モードの鉛筆と、Mermaid の図のコードの表示。4.316.0 で足した） | 対象外（CSS） | E2E-291 の手順 4〜9 と確認内容 6〜11。`testdata/e2e/long-line.md` | `frontend/css/components.css`・`github.css`（FR-060, MD-003, DSP-250, DSP-251, DSP-024, DSP-031） | コードも済（4.316.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >
