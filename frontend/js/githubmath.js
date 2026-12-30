@@ -15,7 +15,9 @@
 // 逆に、Front Matter の値の中の数式（data-math-only-github）は、既定の表示では書かれたとおりの文字で出し、GitHub view の間だけ数式で描く
 // （4.219.0。BUG-158）。
 //
-// **自前のモジュールのうち state.js・refs.js だけを import する**（IMP-200。viewer.js と githubview.js が使う）。
+// KaTeX の MathML の空き（`\,` など）を、WebView の描ける要素に直すのもここ（spaceMathML。IMP-232。4.305.0。BUG-225）。
+//
+// **自前のモジュールのうち state.js・refs.js だけを import する**（IMP-200。viewer.js・githubview.js・lazy.js が使う）。
 
 import { state } from "./state.js";
 import { ownGitHubMath, ownGitHubOnlyMath, ownGitHubTeX } from "./refs.js";
@@ -30,6 +32,37 @@ const kept = new WeakMap();
 
 // written は、GitHub が渡す TeX で出している数式の、書いたとおりの TeX の控え（要素 → 文字列）。
 const written = new WeakMap();
+
+// SPACES は、KaTeX が MathML に文字のまま置く空きと、GitHub の MathML が同じ空きに使う幅。後ろに U+2063 の付くものは、負の空き。
+const SPACES = new Map([
+  ["\u200a", "0.056em"],
+  ["\u2009", "0.167em"], // \,
+  ["\u2005", "0.222em"], // \:
+  ["\u2005\u200a", "0.278em"], // \;
+  ["\u200a\u2063", "-0.056em"],
+  ["\u2009\u2063", "-0.167em"], // \!
+  ["\u205f\u2063", "-0.222em"],
+  ["\u2005\u2063", "-0.278em"],
+]);
+
+// spaceMathML は、描いた数式の MathML の空きを、文字から要素（mspace）に置き換える（IMP-232。BUG-225）。
+//
+// KaTeX は、狭い空きを mrow などの中に文字のまま置く（`\quad` のような広いものは mspace にする）。MathML を描く WebView は、文字を
+// 持てない要素の中の文字を無視するので、GitHub view で空きが消えていた。
+export function spaceMathML(element) {
+  // 隣の annotation は TeX ソースなので触らない。解釈できなかった数式には、MathML が無い（DSP-271）
+  const root = element.querySelector(".katex-mathml semantics > :first-child");
+  if (!root) return;
+
+  const texts = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) if (SPACES.has(walker.currentNode.data)) texts.push(walker.currentNode);
+  for (const text of texts) {
+    const space = document.createElementNS(root.namespaceURI, "mspace");
+    space.setAttribute("width", SPACES.get(text.data));
+    text.replaceWith(space);
+  }
+}
 
 // texOf は、数式の要素が出している TeX を返す。KaTeX は、描いたものにソースを残している（まだ描いていないものと、描けなかったものは、
 // ソースの文字のまま）。

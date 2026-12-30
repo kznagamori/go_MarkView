@@ -25,6 +25,7 @@ import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
 import { githubLinks, shadowFilters } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
+import { spaceMathML } from "./githubmath.js"; // MathML の空き（IMP-232。4.305.0）
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
 import { themeColor } from "./util.js";
@@ -303,6 +304,7 @@ export function drawMath(root) {
         errorColor: "var(--danger-fg)",
         trust: false, // NFR-030
       });
+      spaceMathML(element);
     }
 
     // **数式の要素の中身は描画結果へ置き換わる**（IMP-232）。描く前に包んだハイライトは
