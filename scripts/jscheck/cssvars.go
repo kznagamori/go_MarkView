@@ -37,6 +37,7 @@ var cssVars = []cssVar{
 	{"commentfloat.js", "--float-left", "選択のそばに出すボタンだけに書く"},
 	{"commentfloat.js", "--float-top", "選択のそばに出すボタンだけに書く"},
 	{"comments.js", "--overlay-scrollbar-width", "起動のときに 1 回だけ書く"},
+	{"decorate.js", "--item-head-drop", "表から始まるリストの項目の、表の器か水平線 1 つだけに書き、値が変わらなければ書かない（IMP-220。L1 だけ）"},
 	{"diagramstyle.js", "--ds-*-box", "図の見た目の枚の、色の見本だけに書く"},
 	{"diagramstyle.js", "--ds-*-border", "図の見た目の枚の、色の見本だけに書く"},
 	{"drawing.js", "--diagram-height", "図のブロック 1 つだけに書く"},

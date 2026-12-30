@@ -268,6 +268,15 @@
   line-height: calc(var(--md-em) * var(--line-height-body) + 4 * var(--md-6) + 2px);
 }
 
+/* 1 行目が文字 1 行より高い表と、水平線の後ろの表では、その差（decorate.js の lowerItemMarkers が測る）だけ、印の行をずらす（DSP-121。
+   4.300.0。BUG-223）。**行の高さで下げない**——行が表より下まで伸び、文書の末尾に余分なスクロールができる。ずらした行は表の上に重なるので、
+   押下と選択を受けさせない。文字 1 行の高さより上には出さない（空のセルだけの行） */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"][data-item-low]::before {
+  position: relative;
+  top: max(-2 * var(--md-6) - 1px, var(--item-head-drop));
+  pointer-events: none;
+}
+
 /* 表の前の、行の無い p の余白。足した行のために、項目の外の余白とまとまらなくなる */
 #app[data-item-marker~="table"] .markdown-body p[data-item-head="blank"] {
   margin-block: 0;

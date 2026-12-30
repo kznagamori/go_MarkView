@@ -72,11 +72,12 @@ export function wrapListPre(root) {
 // 出ない。付けるのは次の 4 つ。**印の行を足すのは CSS で、要るエンジンのときだけ効く**（initItemMarker）。
 //   表の器（表のすぐ外の要素）             data-item-head="table"（その前の、行の無い p は "blank"。余白を取らせない）
 //   文字の器（文字の前に、中身の無い要素） data-item-head="text"
-//   水平線だけ（と、その後ろに表）の項目   data-item-head="rule"
+//   水平線だけ（と、その後ろに表）の項目   data-item-head="rule"（表が続くなら、水平線にも "table"。印は表の 1 行目の横。BUG-223）
 //   表の前の行の目印                       data-before-table（場所を取らせない。BUG-209。どのエンジンでも同じ）
 // 文字の前の目印には付けない——行番号の高さを、その位置で測る（linerows.js の markTarget）。**hidden にしない**——見えない目印の番号は
 // 出ない（同じ所）。
 export function markItemHeads(root) {
+  rowWatcher.disconnect();
   const items = new Set();
   for (const head of root.querySelectorAll("li :is(table, hr, .line-mark, a:empty, span:empty)")) {
     for (let item = head.closest("li"); item && !items.has(item); item = item.parentElement.closest("li")) items.add(item);
@@ -112,8 +113,12 @@ function markItemHead(item) {
     if (node === null || table) rule.closest("li").dataset.itemHead = "rule";
   } else if (table) {
     for (const blank of blanks) blank.dataset.itemHead = "blank";
-    node.parentElement.dataset.itemHead = "table";
-  } else if (node !== null) {
+  }
+  if (table) {
+    const head = rule || node.parentElement;
+    head.dataset.itemHead = "table";
+    watchFirstRow(head, node.rows[0]);
+  } else if (node !== null && !rule) {
     // 文字（か画像など）のある器の中で、その前に、中身の無い文の中の要素があるか。前にあるものは、どれも行を作らないと分かっている
     const block = node.parentElement.closest(ITEM_BLOCKS);
     let part = node;
@@ -121,6 +126,46 @@ function markItemHead(item) {
     let before = part.previousElementSibling;
     while (before && before.matches(ITEM_BLOCKS + ", .heading-anchor")) before = before.previousElementSibling;
     if (before) block.dataset.itemHead = "text";
+  }
+}
+
+// firstRows は、表の 1 行目から、印の行を置く要素（表の器か、前の水平線）を引く。rowWatcher は、1 行目の高さが変わるたび（初めの 1 回・画像の
+// 読み込み・折り返し・倍率・GitHub view）に、印の行を置き直す。
+const firstRows = new WeakMap();
+const rowWatcher = new ResizeObserver((entries) => lowerItemMarkers(entries.map((entry) => entry.target)));
+
+// watchFirstRow は、印の行を足すエンジンのときだけ、1 行目の高さを見張る（initItemMarker）。
+function watchFirstRow(head, row) {
+  if (!row || !(document.getElementById("app").dataset.itemMarker || "").includes("table")) return;
+  firstRows.set(row, head);
+  rowWatcher.observe(row);
+}
+
+// lowerItemMarkers は、印の行を、表の 1 行目に合わせてずらす長さ（--item-head-drop）を書く（IMP-220, DSP-121。4.300.0。BUG-223）。
+//
+// Chromium は、印の下端を「1 行目の下端から、セルの下の余白と枠を引いた所」に置く（上下の真ん中にそろえたセルだけの行。valign="baseline" の
+// セルがあれば、その 1 行目の文字）。CSS の行の高さは、文字 1 行の行が表の器の頭にあるときの値なので、それとの差だけを書く。
+// **先にすべて読み、後でまとめて書く**——1 つずつ読み書きすると、表の数だけ組み直しになる。
+function lowerItemMarkers(rows) {
+  const drops = rows.map((row) => {
+    const head = firstRows.get(row);
+    // 本文から外れた後の知らせ（状態画面）と、表を拡大画面へ移している間（IMP-259）は、何もしない
+    if (!row.isConnected || !head.closest("li").contains(row)) return null;
+    if (row.cells.length === 0) return [head, 0];
+    const cell = getComputedStyle(row.cells[0]);
+    const pad = parseFloat(cell.paddingBottom);
+    const line = parseFloat(getComputedStyle(head.closest(".markdown-body")).lineHeight);
+    const box = row.getBoundingClientRect();
+    const top = box.top - head.getBoundingClientRect().top;
+    const baseline = Array.from(row.cells).some((each) => getComputedStyle(each).verticalAlign === "baseline");
+    // 切り上げる: WebKitGTK は文字の行の高さを整数に切り捨てるので、文字 1 行の行では 0 をわずかに下回る
+    return [head, Math.ceil(baseline ? top - pad : top + box.height - (parseFloat(cell.paddingTop) + line + pad + 1))];
+  });
+  for (const drop of drops) {
+    // 値が変わらなければ書かない——書くと、項目の中の体裁がすべて計算し直される（IMP-246）
+    if (!drop || drop[0].style.getPropertyValue("--item-head-drop") === `${drop[1]}px`) continue;
+    drop[0].style.setProperty("--item-head-drop", `${drop[1]}px`);
+    drop[0].toggleAttribute("data-item-low", drop[1] !== 0); // 文字 1 行の表は、描画の層を増やさない
   }
 }
 
