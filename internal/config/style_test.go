@@ -12,7 +12,7 @@ type normalizeCase struct {
 	want Config
 }
 
-// checkStyleDefaults は、6 項目と、Done にしたら灰に変えるかが既定（UT-502 のケース 10・11 の値）かを見る。期待はリテラルで書く（UT-031）。
+// checkStyleDefaults は、6 項目と、Done にしたら灰に変えるかと、本文に重ねるボタンを出すかが既定（UT-502 のケース 10〜12 の値）かを見る。期待はリテラルで書く（UT-031）。
 func checkStyleDefaults(t *testing.T, c Config) {
 	t.Helper()
 
@@ -23,6 +23,9 @@ func checkStyleDefaults(t *testing.T, c Config) {
 	}
 	if !c.CommentGrayDone {
 		t.Error("CommentGrayDone = false, want 既定の true（FR-163）")
+	}
+	if !c.OverlayButtons {
+		t.Error("OverlayButtons = false, want 既定の true（FR-127）")
 	}
 }
 

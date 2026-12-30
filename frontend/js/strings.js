@@ -35,6 +35,7 @@ export const S = {
   tipComments: "Comments / コメント", // UI-024, FR-160（4.169.0）。状態で変えない
   tipCommentsMarked: "Comments / コメント (this document has open comments)", // 黄色い点を出している間の aria-label（UI-021）
   tipGitHubView: "GitHub view / GitHub の表示", // UI-024, FR-072（4.131.0）。状態で変えない
+  tipOverlayButtons: "Overlay buttons / 本文に重ねるボタン", // UI-024, FR-127（4.318.0）。状態で変えない
   tipDiagramStyle: "Diagram style / 図の見た目", // UI-024, FR-073（4.169.0）。状態で変えない。ショートカットを持たない
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）。

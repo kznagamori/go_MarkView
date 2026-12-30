@@ -287,6 +287,7 @@ func (a *App) UpdateConfig(patch ConfigDTO) {
 	a.cfg.WaveDromTheme = patch.WaveDromTheme
 	a.cfg.CommentsVisible = patch.CommentsVisible
 	a.cfg.CommentGrayDone = patch.CommentGrayDone // FR-163（4.317.0）。Done の後の色を決めるのは画面（IMP-282）
+	a.cfg.OverlayButtons = patch.OverlayButtons   // FR-127（4.318.0）。隠すのは画面（IMP-274）
 
 	// 受け取った値も範囲外なら既定値へ戻す（IMP-153。知らない frontMatter は hidden、1〜4 の外の pngScale は 2、
 	// 知らない treeSortKey は name、知らない図の見た目は default）。フロントエンドを信頼できる入力元として扱わない。

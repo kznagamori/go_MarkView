@@ -55,6 +55,7 @@ export const state = {
   wavedromTheme: "default", // "default" | "mono"
   commentsVisible: false, // コメントペインを出す設定か（FR-160）
   commentGrayDone: true, // コメントを Done にしたら灰に変えるか（FR-163。4.317.0。既定は変える）
+  overlayButtons: true, // 本文に重ねるボタンを出すか（FR-127。4.318.0。既定は出す）
   // 表示中の文書のコメントの写し（CommentDTO の並び）と、その版（IMP-302, IMP-324。4.169.0）。**版が手元より小さいものは写さない**
   // （コメントの書き込みの応答と document:changed の到着順は決まっていない。IMP-280）。configPatch には含めない
   comments: [],
@@ -66,6 +67,7 @@ export const state = {
 const SAVED_KEYS = [
   "treeShowDiagrams", "treeShowImages", "lineNumbers", "frontMatter", "pngScale", "pngTransparent", "treeSortKey", "treeSortDesc", "gitHubView",
   "mermaidTheme", "mermaidColor", "plantumlTheme", "plantumlColor", "wavedromTheme", "commentsVisible", "commentGrayDone",
+  "overlayButtons",
 ];
 
 // copySavedConfig は起動時に init.config の保存する設定を state へ写す（IMP-211）。**写さないと、最初の saveConfig が
@@ -90,7 +92,7 @@ export function copySavedConfig(config) {
 // **state.zoom は含めない。** 倍率は保存しないため Go 側に対応するフィールドが
 // なく、ConfigDTO にも無い（UI-111, UI-115, IMP-150, IMP-303）。
 //
-// **4.116.0 の 6 項目と gitHubView と、4.169.0 の 6 項目と、commentGrayDone（4.317.0）も送る**（UI-110, IMP-303）。Go は受け取った値をそのまま写す（往路と復路で同じ意味）ため、
+// **4.116.0 の 6 項目と gitHubView と、4.169.0 の 6 項目と、commentGrayDone（4.317.0）と、overlayButtons（4.318.0）も送る**（UI-110, IMP-303）。Go は受け取った値をそのまま写す（往路と復路で同じ意味）ため、
 // 送らなければ JSON に無い項目がゼロ値になり、Normalize で既定値へ戻る（P41 の申し送り。課題 A20）。
 export function configPatch() {
   const patch = {

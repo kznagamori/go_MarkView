@@ -184,6 +184,10 @@
       <symbol id="icon-more" viewBox="0 0 16 16">
         <path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
       </symbol>
+      <!-- 4.318.0 で足した 1 つ（IMP-203）。@primer/octicons 19.33.0 の stack（本文に重ねるボタン）。原本は frontend/icons/ に置いた -->
+      <symbol id="icon-overlaybuttons" viewBox="0 0 16 16">
+        <path d="M7.122.392a1.75 1.75 0 0 1 1.756 0l5.003 2.902c.83.481.83 1.68 0 2.162L8.878 8.358a1.75 1.75 0 0 1-1.756 0L2.119 5.456a1.251 1.251 0 0 1 0-2.162ZM8.125 1.69a.248.248 0 0 0-.25 0l-4.63 2.685 4.63 2.685a.248.248 0 0 0 .25 0l4.63-2.685ZM1.601 7.789a.75.75 0 0 1 1.025-.273l5.249 3.044a.248.248 0 0 0 .25 0l5.249-3.044a.75.75 0 0 1 .752 1.298l-5.248 3.044a1.75 1.75 0 0 1-1.756 0L1.874 8.814A.75.75 0 0 1 1.6 7.789Zm0 3.5a.75.75 0 0 1 1.025-.273l5.249 3.044a.248.248 0 0 0 .25 0l5.249-3.044a.75.75 0 0 1 .752 1.298l-5.248 3.044a1.75 1.75 0 0 1-1.756 0l-5.248-3.044a.75.75 0 0 1-.273-1.025Z" />
+      </symbol>
     </svg>
 
     <!--
@@ -216,7 +220,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-reload" /></svg>
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
-        <!-- 表示（UI-020 の左 5〜10）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
+        <!-- 表示（UI-020 の左 5〜13）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
         <button id="btn-filetree" class="tb-btn tb-toggle" type="button" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-filetree" /></svg>
         </button>
@@ -235,7 +239,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-frontmatter" /></svg>
         </button>
         <!--
-          コメント（UI-020 の左 9, FR-160。4.169.0）。Front Matter と GitHub view の間。**disabled で読み込む**——Markdown の文書を表示して
+          コメント（UI-020 の左 9, FR-160。4.169.0）。Front Matter と本文に重ねるボタンの間。**disabled で読み込む**——Markdown の文書を表示して
           いる間だけ押せる（UI-021。comments.js の syncButton）。ペインを隠していて文書にコメントがある間は data-has-comments を付け、
           右上に黄色い点を出す（DSP-101）
         -->
@@ -243,7 +247,14 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-comments" /></svg>
         </button>
         <!--
-          GitHub view（UI-020 の左 10, FR-072。4.131.0）。コメントと図の見た目の間。**disabled を付けずに読み込み、淡色に
+          本文に重ねるボタン（UI-020 の左 10, FR-127。4.318.0）。コメントと GitHub view の間。**disabled を付けずに読み込み、淡色に
+          しない**（UI-021）。aria-pressed は表示しているか（既定は表示）。initOverlayButtons が state に合わせる（IMP-274）
+        -->
+        <button id="btn-overlaybuttons" class="tb-btn tb-toggle" type="button" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#icon-overlaybuttons" /></svg>
+        </button>
+        <!--
+          GitHub view（UI-020 の左 11, FR-072。4.131.0）。本文に重ねるボタンと図の見た目の間。**disabled を付けずに読み込み、淡色に
           しない**（UI-021）。aria-pressed と data-view は initGitHubView が state に合わせる（IMP-269）。入れている間は
           #btn-frontmatter を disabled にする
         -->
@@ -251,7 +262,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-githubview" /></svg>
         </button>
         <!--
-          図の見た目（UI-020 の左 11, FR-073。4.169.0）。GitHub view とテーマの間。枚（#diagramstyle）を開くボタン。**disabled を付けずに
+          図の見た目（UI-020 の左 12, FR-073。4.169.0）。GitHub view とテーマの間。枚（#diagramstyle）を開くボタン。**disabled を付けずに
           読み込み、GitHub view を入れている間だけ淡色にする**（UI-021。diagramstyle.js の syncDiagramStyleButton）。絵はファイルツリー
           の図のファイルと同じ（icon-diagram を共用する。IMP-203）
         -->
@@ -263,7 +274,7 @@
         </button>
         <span class="tb-sep" aria-hidden="true"></span>
         <!--
-          エディタで開く（UI-020 の左 13, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
+          エディタで開く（UI-020 の左 14, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
           初期値は disabled とする。文書を表示するか状態画面を出した時点で
           toolbar.js が活性を決める（UI-021）。**確定するまで押せない側に倒す。**
         -->
@@ -271,7 +282,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg>
         </button>
         <!--
-          編集モード（UI-020 の左 14, FR-140）。**disabled で読み込む**——起動時は unavailable であり
+          編集モード（UI-020 の左 15, FR-140）。**disabled で読み込む**——起動時は unavailable であり
           （DSP-320）、押せるかどうかは届いた DocumentDTO.editable から決める（UI-021, IMP-260）。
           id の edit は「エディタで開く」を指すため、こちらは editmode とする（IMP-202）。
         -->
@@ -279,7 +290,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-editmode" /></svg>
         </button>
         <!--
-          修飾（UI-020 の左 15・16, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
+          修飾（UI-020 の左 16・17, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
           （hidden。IMP-202, DSP-103）。押せるかは IMP-265 の canFormat() で決める
         -->
         <span id="tb-format" class="tb-group" hidden>

@@ -31,7 +31,7 @@ import (
 // **v1.2.0-rc.7 の追加要望の 6 つ（図の見た目の 5 つと CommentsVisible。4.169.0）も同じ意味である。** 図の見た目は、描く
 // 設定を画面が組み立てる（IMP-235, IMP-236）ので、Go 側は保存するだけである。CommentsVisible は、コメントの書き込みを
 // 受け付けるかの判断にも使う（IMP-109 の CanComment）。**CommentGrayDone（FR-163。4.317.0）も同じ意味で、Go 側は保存するだけ
-// である**——Done の後の色を決めるのは画面（IMP-282）。
+// である**——Done の後の色を決めるのは画面（IMP-282）。**OverlayButtons（FR-127。4.318.0）も同じ**——隠すのは画面（IMP-274）。
 type ConfigDTO struct {
 	Theme           string `json:"theme"` // "light" | "dark"（解決済み。FR-071）
 	OutlineVisible  bool   `json:"outlineVisible"`
@@ -59,6 +59,7 @@ type ConfigDTO struct {
 	WaveDromTheme   string `json:"wavedromTheme"`   // "default" | "mono"
 	CommentsVisible bool   `json:"commentsVisible"` // コメントペインを出すか（FR-160）
 	CommentGrayDone bool   `json:"commentGrayDone"` // コメントを Done にしたら灰に変えるか（FR-163。4.317.0）
+	OverlayButtons  bool   `json:"overlayButtons"`  // 本文に重ねるボタンを出すか（FR-127。4.318.0）
 }
 
 // ExtensionsDTO は開けるファイルの拡張子の並び（mdfile の定義。IMP-105, IMP-303）。
@@ -130,6 +131,7 @@ func newConfigDTO(cfg config.Config, theme string) ConfigDTO {
 		WaveDromTheme:   cfg.WaveDromTheme,
 		CommentsVisible: cfg.CommentsVisible,
 		CommentGrayDone: cfg.CommentGrayDone,
+		OverlayButtons:  cfg.OverlayButtons,
 	}
 }
 

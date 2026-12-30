@@ -60,6 +60,7 @@ import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { initGitHubView, toggleGitHubView } from "./githubview.js"; // ほかのモジュールは import しない（IMP-200）
+import { initOverlayButtons, toggleOverlayButtons } from "./overlaybuttons.js";
 import { $ } from "./util.js";
 
 // PASS_IN_DIALOG はダイアログの表示中も通す割り当て（UI-090, IMP-251）。Esc と、アプリケーションの終了（Ctrl+Q。4.132.0）と、
@@ -108,6 +109,7 @@ const SHORTCUT_HANDLERS = guardAll({
   frontMatter: toggleFront,
   gitHubView: toggleGitHub, // 4.131.0。編集欄が開いていれば拒む（toggleGitHubView の入口。IMP-244）
   comments: toggleCommentPane, // 4.169.0。コメントの入力欄が開いていれば拒む（toggleComments の入口。IMP-244）
+  overlayButtons: () => toggleOverlayButtons(), // 4.318.0。編集欄が開いていても拒まない（IMP-274）
   nextOpenComment: () => comments.moveToOpenComment(false), // 4.186.0。ペインを出していなければ false（IMP-244）
   prevOpenComment: () => comments.moveToOpenComment(true),
   selectAll, // 4.130.0。ダイアログの表示中も通す（guardAll）
@@ -204,6 +206,7 @@ async function boot() {
     onLineNumbers: toggleLines,
     onFrontMatter: toggleFront,
     onComments: toggleCommentPane,
+    onOverlayButtons: () => toggleOverlayButtons(),
     onGitHubView: toggleGitHub,
     onEdit: showEditorDialog,
     onEditMode: () => toggleEditMode(),
@@ -226,6 +229,7 @@ async function boot() {
   initFrontMatter({ closeSearch, focusViewer });
   // GitHub view（IMP-269。4.131.0）。#app の data-view を、最初の renderDocument より前に当てる
   initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton });
+  initOverlayButtons({ closePngPanel, isPngSaving, focusViewer }); // 本文に重ねるボタン（IMP-274。4.318.0）。最初の renderDocument より前
   initDiagramStyle({ focusViewer }); // 図の見た目の枚（IMP-256。4.169.0）
   initZoom({ isExpandOpen, onApplied: andPlace(() => {}) });
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）

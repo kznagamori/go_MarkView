@@ -101,6 +101,9 @@ type Config struct {
 
 	// コメントを Done にしたら灰に変えるか（FR-163。IMP-150。4.317.0）。変えるのは画面で、Go 側は保存するだけ
 	CommentGrayDone bool `json:"commentGrayDone"` // 既定 true
+
+	// 本文に重ねるボタンを出すか（FR-127。IMP-150。4.318.0）。隠すのは画面で、Go 側は保存するだけ
+	OverlayButtons bool `json:"overlayButtons"` // 既定 true
 }
 
 // Default は UI-110 の既定値を返す（IMP-151）。
@@ -145,6 +148,9 @@ func Default() Config {
 
 		// コメントを Done にしたら、灰に変える（FR-163）
 		CommentGrayDone: true,
+
+		// 本文に重ねるボタンは出す（FR-127）
+		OverlayButtons: true,
 	}
 }
 

@@ -1087,6 +1087,23 @@
   z-index: calc(var(--z-copy) + 1);
 }
 
+/* 本文に重ねるボタンを消している間（FR-127, DSP-136, IMP-274。4.318.0）。GitHub view にも同じに効く。**display: none にしない**
+   ——画像のボタンの置き場所（is-outside）を、ボタンの並びの幅から決めるためである。**器ごと消す**のは、見えない器が下の文字の
+   選択と押下を受け取らないため。編集のボタンだけは見せ、コピーボタンの場所（右から 8px）へ詰める。コードの右の余白は変えない */
+#app.is-overlay-hidden .markdown-body :is(.copy-btn, .media-actions, .table-actions > .media-btn) {
+  visibility: hidden;
+}
+
+#app.is-overlay-hidden .markdown-body .media-btn-edit {
+  visibility: visible;
+}
+
+#app.is-overlay-hidden .markdown-body .code-block > .media-actions > .media-btn-edit {
+  position: absolute;
+  top: 0;
+  right: -32px; /* 器の右端は、コピーボタンの幅（28）と間隔（4）だけ左にある（DSP-124） */
+}
+
 /* 画像を包む器。**包む前と位置と大きさを変えない**（段落の中の流れを崩さない。DSP-124） */
 .markdown-body .media-image {
   display: inline-block;

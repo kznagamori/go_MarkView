@@ -334,12 +334,13 @@ function focusBack(source) {
   if (!source.fromExpand) deps.focusViewer();
 }
 
-// focusFirst は候補のうち最初の見えている要素へ focus({ preventScroll: true }) する。移したら true。
+// focusFirst は候補を順に focus({ preventScroll: true }) し、**実際に受け取った**所で止める。移したら true。見えているかを先に調べない
+// ——本文に重ねるボタンを消している間（FR-127）のボタンは visibility: hidden で、checkVisibility() は引数なしでは見ない（4.318.0）。
 function focusFirst(candidates) {
-  const target = candidates.find((el) => el && el.isConnected && !el.closest("[hidden]") && (!el.checkVisibility || el.checkVisibility()));
-  if (!target) return false;
-  target.focus({ preventScroll: true });
-  return true;
+  return candidates.some((el) => {
+    el?.focus({ preventScroll: true });
+    return el && document.activeElement === el;
+  });
 }
 
 function expandBarButton() {

@@ -107,7 +107,7 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	// UI-110 に追加したときだけである。** editor は 4.6.0 で加わった
 	// （UI-116。実行ファイルの絶対パスであり、閲覧の痕跡ではない。NFR-042）。
 	//
-	// UT-505 ケース 8: キーの集合が次の 24 個と一致する（4.118.0。gitHubView は 4.133.0、図の見た目とコメントペインの 6 つは 4.172.0、commentGrayDone は 4.317.0）。**図の PNG 保存の色・保存した
+	// UT-505 ケース 8: キーの集合が次の 25 個と一致する（4.118.0。gitHubView は 4.133.0、図の見た目とコメントペインの 6 つは 4.172.0、commentGrayDone は 4.317.0、overlayButtons は 4.318.0）。**図の PNG 保存の色・保存した
 	// ディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**（FR-123, FR-038, UI-111, NFR-042。IMP-150）。
 	want := map[string]bool{
 		"theme":          true,
@@ -129,9 +129,11 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 		"wavedromTheme": true, "commentsVisible": true,
 		// コメントを Done にしたら灰に変えるか（FR-163。4.317.0）
 		"commentGrayDone": true,
+		// 本文に重ねるボタンを出すか（FR-127。4.318.0）
+		"overlayButtons": true,
 	}
-	if len(want) != 24 {
-		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 24 個", len(want))
+	if len(want) != 25 {
+		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 25 個", len(want))
 	}
 
 	for k := range m {
@@ -498,6 +500,27 @@ func TestLoad_Partial(t *testing.T) {
 			},
 		},
 		{
+			// UT-503 ケース 14: v1.2.0-rc.8 の設定ファイル（overlayButtons のキーが無い。FR-127。4.318.0）
+			name:    "overlayButtons の無い設定",
+			content: `{"theme":"dark","commentsVisible":true}`,
+			check: func(t *testing.T, c Config) {
+				if !c.OverlayButtons || c.Theme != "dark" || !c.CommentsVisible {
+					t.Errorf("(OverlayButtons, Theme, CommentsVisible) = (%v, %q, %v), want (true, dark, true)",
+						c.OverlayButtons, c.Theme, c.CommentsVisible)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 14: 消した設定（既定の真に戻さない）
+			name:    "overlayButtons が false",
+			content: `{"overlayButtons":false}`,
+			check: func(t *testing.T, c Config) {
+				if c.OverlayButtons {
+					t.Error("OverlayButtons = true, want false")
+				}
+			},
+		},
+		{
 			// UT-503 ケース 6: 図を隠した設定（既定の真に戻さない）
 			name:    "treeShowDiagrams が false",
 			content: `{"treeShowDiagrams":false}`,
@@ -648,6 +671,7 @@ func TestNormalize(t *testing.T) {
 		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })},                   // 4.133.0
 		{"CommentsVisible が true", with(d, func(c *Config) { c.CommentsVisible = true }), with(d, func(c *Config) { c.CommentsVisible = true })},    // 4.172.0
 		{"CommentGrayDone が false", with(d, func(c *Config) { c.CommentGrayDone = false }), with(d, func(c *Config) { c.CommentGrayDone = false })}, // 4.317.0
+		{"OverlayButtons が false", with(d, func(c *Config) { c.OverlayButtons = false }), with(d, func(c *Config) { c.OverlayButtons = false })},    // 4.318.0
 	}
 	tests = append(tests, styleCases(d)...) // ケース 22〜26
 
@@ -671,6 +695,7 @@ func zeroNormalized() Config {
 	c.OutlineVisible = false
 	c.TreeShowDiagrams = false // 既定が真の真偽値もゼロ値のまま残る（UT-504 ケース 14）
 	c.CommentGrayDone = false  // 同じ（4.317.0）
+	c.OverlayButtons = false   // 同じ（4.318.0）
 	return c
 }
 
