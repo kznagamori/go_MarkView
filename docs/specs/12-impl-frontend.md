@@ -45,7 +45,7 @@ frontend/
 │   ├── picturetheme.js     生 HTML の <picture> の明暗の条件を、アプリのテーマに合わせる（IMP-226。4.171.0）
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
-│   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）
+│   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）と、文字だけで出すリンク（4.250.0）
 │   ├── githubmath.js       GitHub view の間、GitHub が数式にしない $…$ を文字で出す（IMP-269。4.204.0）
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
 │   ├── comments.js         コメントの画面の入口。ペインの出し入れと、ペインを押したときの振り分け（IMP-280。4.169.0。4.179.0 で下の 6 つに分けた）
@@ -576,7 +576,7 @@ export function renderDocument(doc) // doc: DocumentDTO
 - **1.** `#markdown.innerHTML = doc.html` で**一度に**挿入する（AR-052）。分割挿入や逐次追加を行わない。**挿入した直後に、開いている `<details>`（`open` を書いたもの）を控える**（読み手が開閉を変えたかを、次の 0a で見分けるため。4.157.0）。
 - **1a.** **文書の種類を本文の器に写す**（4.75.0）。`#markdown` に、画像ファイル（`doc.kind === 'image'`）なら `is-image-file` のクラスを付け、それ以外では外す（市松模様と中央への配置。DSP-129）。**Markdown（`doc.kind === 'markdown'`）なら `is-markdown` を付け、それ以外では外す**（`GitHub view` の体裁を当てる相手。IMP-269, DSP-024。4.131.0）。**図のファイルで `doc.noDiagrams` が真なら、本文の先頭に `<p class="no-diagrams">` を差し込み、`textContent` で `S.noDiagrams` を入れる**（FR-025, FR-026）。**判断は `doc.kind` と `doc.noDiagrams` で行い、HTML の `class` を見ない**（IMP-302）。
 - **1b.** **Front Matter の見せ方を当てる**（IMP-268 の `applyFrontMatter(#markdown)`。FR-029。4.116.0）。**1 と同じタスクの中で、描かせる前に行う**——Go は表と原文の両方を `hidden` を付けずに出す（IMP-125）ため、遅らせると両方が一瞬見える。
-- **1c.** **`GitHub view` の間なら、裸の URL のリンクを GitHub の範囲にする**（IMP-269 の `applyGitHubLinks(#markdown)`。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。検索・ボタン・行番号が本文を読む前に行う。**続けて `applyGitHubMath(#markdown)` を呼び、GitHub が数式にしないものを文字にする**（IMP-269。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）。手順 8 の描画より前に行うので、文字で出すものは描かれず、それしか無ければ KaTeX も読み込まない（MD-061）。**逆に、Front Matter の値の数式（`data-math-only-github`）は、ここで数式にする**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。返り値（描いていない数式ができたか）を手順 8 に渡す。
+- **1c.** **`GitHub view` の間なら、裸の URL のリンクを GitHub の範囲にし、GitHub が文字だけで出すリンクを文字にする**（IMP-269 の `applyGitHubLinks(#markdown)`。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)。後のものは 4.250.0）。検索・ボタン・行番号が本文を読む前に行う。**続けて `applyGitHubMath(#markdown)` を呼び、GitHub が数式にしないものを文字にする**（IMP-269。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）。手順 8 の描画より前に行うので、文字で出すものは描かれず、それしか無ければ KaTeX も読み込まない（MD-061）。**逆に、Front Matter の値の数式（`data-math-only-github`）は、ここで数式にする**（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）。返り値（描いていない数式ができたか）を手順 8 に渡す。
 - **1d.** **`<picture>` の明暗の条件を、アプリのテーマに合わせる**（IMP-226 の `applyPictureTheme(#markdown, state.theme)`。FR-022。4.171.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。**1 と同じタスクの中で行う**——画像を選んで読み始めるのは、いまのタスクが終わってからなので、間に合わせれば選ばれない画像を読みに行かない。
 - **2.** `#state-screen` を隠す。
 - **3.** コピーボタンを付与する（IMP-221）。
@@ -2604,12 +2604,13 @@ export function ownRef(element, kind)    // isOwnRef が真なら data-ref の�
 export function lineOf(element)          // data-line（<鍵>:<行>。IMP-129）の鍵が合えば行（1 以上の整数）、合わなければ 0（IMP-267。4.116.0）
 export function ownFrontMatter(root)     // root の直下の、鍵の合う Front Matter の器（.front-matter。data-ref が <鍵>:frontmatter。IMP-125）。無ければ null（IMP-268。4.116.0）
 export function ownGitHubLink(box)       // data-link-github（IMP-120）の鍵が合えば { written, mark }、合わなければ null（IMP-269。4.163.0）
+export function isOwnNoLink(anchor)      // data-no-link-github（IMP-120）の鍵が合えば真（IMP-269。4.250.0）
 export function ownGitHubMath(element)   // data-math-github（IMP-120）の鍵が合えば GitHub が出す文字、合わなければ null（IMP-269。4.204.0）
 export function ownGitHubTeX(element)    // data-tex-github（IMP-120）の鍵が合えば GitHub が渡す TeX、合わなければ null（IMP-269。4.213.0）
 export function ownGitHubOnlyMath(element) // data-math-only-github（IMP-120）の鍵が合えばその TeX、合わなければ null（IMP-269。4.219.0）
 ```
 
-- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` / `ownGitHubMath` / `ownGitHubTeX` / `ownGitHubOnlyMath` の 10 関数（後の 6 つは 4.116.0・4.163.0・4.204.0・4.213.0・4.219.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
+- **目印の照合は `refs.js` の `isOwnRef` / `ownLinkTarget` / `ownSource` / `ownRef` / `lineOf` / `ownFrontMatter` / `ownGitHubLink` / `ownGitHubMath` / `ownGitHubTeX` / `ownGitHubOnlyMath` / `isOwnNoLink` の 11 関数（後の 7 つは 4.116.0・4.163.0・4.204.0・4.213.0・4.219.0・4.250.0）に閉じ込め、鍵を読むのはこのモジュールだけとする。** **行番号の目印（`data-line`。IMP-129）も、読むのは `refs.js` の `lineOf` だけとする**（生 HTML で書いた `data-line` で偽の番号を出させない。NFR-030。4.116.0）。 **`data-ref` の値を Go へ渡す箇所（チェックボックス・セル・コードブロックと図・修飾するブロック）も、`getAttribute('data-ref')` を自分で読まずに `ownRef` を通す**——照合を通ったものだけが渡り、`data-ref` を読む箇所が `refs.js` だけに保たれる（`grep` で確かめられる）。 並べ替え（IMP-229）、右クリックメニュー（IMP-249）、リンク捕捉（IMP-223 の `isEditableCell` 経由）、チェックボックスとセル（IMP-261, IMP-262）、コードブロックと図の編集欄（IMP-264）、修飾（IMP-265）、図の描画（IMP-230）、コピー（IMP-221）、図と画像のボタン（IMP-228）、**行番号の列（IMP-267）、Front Matter の切り替え（IMP-268）**（4.116.0）もこれを使う。**鍵を読む箇所を増やさない**——1 か所でも照合を忘れると、生 HTML の要素が編集・並べ替え・描画・コピーの対象になる（FR-141, FR-130, NFR-030, [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。
 - **照合を `editmode.js` ではなく葉のモジュール（`refs.js`）に置くのは、`lazy.js` / `copy.js` / `media.js` からも使うためである。** これらが `editmode.js` を import すると、`editmode.js` の依存を通じて循環しうる（`viewer.js` → `lazy.js` → `editmode.js` → …）。**`refs.js` は `state.js` 以外を import しない。**
 - `data-ref` の値は `<鍵>:<種類>:<番号…>` とし、種類と番号の形は IMP-120 の表のとおりとする。**鍵と種類の両方が合うときだけ真とする。** `ownSource` は `data-mermaid` / `data-plantuml` / `data-wavedrom` の有無ではなく、鍵の合う `mermaid` / `plantuml` / `wavedrom` の目印で判断する。
 - `toggleEditMode()` は、`state.editable` が偽なら何もせず `false` を返す（UI-021 のボタンは淡色）。**編集欄が開いていれば、終える側でも始める側でも IMP-264 の `refuseIfEditing()` で拒む**（FR-140。始める側で開いているのは、コメントの入力欄だけである。4.169.0。4.168.0 までは終える側だけを書いていた）。真なら `api.setEditMode(!state.editMode)` を呼び、返った `EditModeDTO.on` を `state.editMode` へ入れて画面へ写す。**呼んだら応答を待たずに `true` を返す**（IMP-244 は戻り値が `false` でなければ既定の動作を止める。`Promise` を返すと、開始できない状態の `false` と区別できない）。**呼ぶ前に見た目を変えない**——開始できなかった場合に戻す処理が要り、得るものが無い。
@@ -2917,7 +2918,7 @@ export function clearUntil(block, root, node, offset)  // block の後ろから 
 - 対象のブロックは IMP-265 が決める（`text` / `cell` の目印を持つ要素）。
 - **行番号の目印（生 HTML のブロックの前に Go が置く中身の無い `span.line-mark`。IMP-129）は 0 文字とし、リストの項目でブロック要素の手前の改行を除くときも、その間の `span.line-mark` を飛ばして見る**（4.123.0。P40 の独立したレビュー）。飛ばさないと、詰まったリストの項目の中の生 HTML（`- a`・`  <div>x</div>`）で、`div` のすぐ前が `span.line-mark` になって手前の改行を数え（`"a\n"`）、Go 側（`"a"`）と食い違ってその項目を修飾できない（IMP-124 の 2。行番号の目印による退行。`v1.2.0-rc.4` までは目印が無く一致していた）。**この形は描画スモークの入力（`testdata/smoke.md` の「見える文字の照合」の節。詰まったリストの項目 2 つ）で見る**（4.125.0。利用者の判断。直す前の `visible.js` では 2 件の食い違いで落ちる。UT-817）。
 - **1 文字と数える部品（数式・画像・壊れた画像・脚注の参照）の中の位置は、`edge` が `start` なら部品の手前、`end` なら部品の後ろとする**——どちらの端でも部品を選択に含める（4.92.0。利用者の判断）。部品には中の位置に当たる符号位置が無い。**IMP-124 の 3 の「部品の一部にかかっていたら全体へ広げる」と同じ向き**であり、選択の終わりが数式の描画の中にあっても、その数式は選んだ範囲に入る。部品の直前・直後（要素の位置）はどちらの端でも同じ値になる。判定は `visible.js` の 1 か所に置く（呼び出し側で部品を見分けない）。4.91.0 までは端の向きが無く、実装（T27-2）は「部品の手前」としていたため、終わりの端が部品の中にあると部品が範囲から外れた。
-- **生 HTML で、上の表の対象と同じ形を作ったもの**（行の中の `<input type="checkbox">`、`a.footnote-ref` を含む `sup` など）も表のとおりに数える。**`visible.js` は鍵を照合しない**ため、Go 側（IMP-123）と食い違い、そのブロックが修飾できないだけで済む（設計どおり。4.78.0）。
+- **生 HTML で、上の表の対象と同じ形を作ったもの**（行の中の `<input type="checkbox">` など。`a.footnote-ref` を含む `sup` は、4.251.0 から、書き手のものに `class` が残らない。IMP-116）も表のとおりに数える。**`visible.js` は鍵を照合しない**ため、Go 側（IMP-123）と食い違い、そのブロックが修飾できないだけで済む（設計どおり。4.78.0）。
 - **脚注の戻りリンクにかかった選択は、そのまま Go へ送る。** 選択から外すのは Go 側である（IMP-124 の 3。4.78.0。利用者の判断）。
 - **1 文字と数える部品は U+FFFC で表す**（4.77.0。利用者の判断。IMP-123 と同じ文字）。見える文字は Go 側と文字列として照合する（IMP-124 の 2、BR-054）ため、**数だけでなく文字もそろえる。** 4.76.0 までは「1 文字」とだけ書いており、どの文字かが決まっていなかった。
 - **4.75.0 の表は、`br` を 1 つと数え、チェックボックスの後ろの空白と `li` の入れ子の手前の改行を数えていた**（4.76.0 で直した）。Go 側（IMP-123）はどれも数えず、タスクの項目・ハード改行を含む段落・入れ子を持つリストの項目で、修飾が黙って効かなくなる（IMP-124 の 2 の `Stale`）。実現性検討の試作はこの 3 つを扱っていた。
@@ -3131,6 +3132,13 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 - `href` は、`www.` に `http://` を足し、ASCII でない文字を `%` で書く（GitHub と同じ）。`Copy link address`（FR-063）は書かれたとおりの文字列を渡す。
 - **鍵の合う `span` だけを触る**（`refs.js` の `ownGitHubLink`。NFR-030）。
 - **範囲の中にフォーカスがあれば、切り替えの前に本文ペインへ移す**（手順 2）。要素を動かすとフォーカスが外れるためである（IMP-202）。
+
+**文字だけで出すリンク**（同じ `applyGitHubLinks(root)`。MD-070, MD-003, IMP-120。4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)）
+
+- **鍵の合う `a[data-no-link-github]`（`refs.js` の `isOwnNoLink`）を、入れるときに文字だけにする**: 属性をすべて控え、`href` と `data-link` を外す。`id` も `name` も無ければ `title` も外す（GitHub は `a` ごと外す）。**要素は残す**——中の画像の配線・見える文字の数え方（IMP-266）・コメントの控え（IMP-281）が、どちらの表示でも変わらない。
+- 見た目は、行き先の無い `a` の体裁（DSP-121）がそのまま当たる。クリック（IMP-223）と右クリックメニュー（IMP-249）も、行き先の無い `a` として何もしない。
+- **切るときは、控えた属性を、書かれていた順ですべて付け直す。** 切った後の HTML は、入れる前と 1 文字も違わない。
+- **そのリンクにフォーカスがあれば、切り替えの前に本文ペインへ移す**（手順 2。`inGitHubLink`）。`href` を外すとフォーカスが外れるためである（IMP-202）。
 
 **文字のまま出す数式**（`js/githubmath.js` の `applyGitHubMath(root)`。MD-060, MD-003, IMP-146。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）
 

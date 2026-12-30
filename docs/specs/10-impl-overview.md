@@ -137,6 +137,8 @@ go_MarkView/
 │   │   ├── rawheading.go       生 HTML の見出しのアンカーと一覧、生 HTML の有無の印（IMP-116, IMP-117。4.200.0）
 │   │   ├── drivelink.go        リンクのドライブ文字で始まる宛先（IMP-118, IMP-120。4.141.0）
 │   │   ├── emptylink.go        行き先が空か `#` だけのリンク（IMP-116。4.175.0）
+│   │   ├── footnoteclass.go    脚注の体裁のクラスを、脚注の記法から作った要素にだけ残す（IMP-111, IMP-116。4.251.0）
+│   │   ├── nolink.go           GitHub が文字だけで出すリンクの目印（IMP-120。4.250.0）
 │   │   ├── editref.go          編集・並べ替え・リンクの目印と、番号の数え方 walkRefs（IMP-120）
 │   │   ├── barelink.go         裸の URL の自動リンク（ノード・行内の構文解析器・描画器。IMP-138。4.163.0）
 │   │   ├── barelinkscan.go     その始まりと終わりの決まり（文字の並びだけを見る）
@@ -144,6 +146,7 @@ go_MarkView/
 │   │   ├── barelinkhtml.go     生 HTML と Front Matter の表の中の裸の URL
 │   │   ├── fence.go            フェンスの囲いの行の記録と FenceLocation・前置きの組み立て（IMP-111, IMP-121, IMP-122）
 │   │   ├── locate.go           書き換え位置の特定（Locate。IMP-121）
+│   │   ├── lazytag.go          リストや引用のすぐ次の、タグだけの行を GitHub と同じ所で切る（IMP-111。4.249.0）
 │   │   ├── linkend.go          構文解析器の組み立てと、リンクと画像の閉じの位置の記録（IMP-111, IMP-123）
 │   │   ├── visible.go          修飾するブロックの見える文字の対応付け、文字色の一覧（IMP-123）
 │   │   ├── visiblebuild.go     見える文字の走査（IMP-123）

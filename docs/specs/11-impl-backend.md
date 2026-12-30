@@ -1050,10 +1050,7 @@ goldmark.New(
         ),
         extension.Strikethrough, // 打消し線（MD-024）
         extension.TaskList,      // タスクリスト（MD-022）
-        extension.NewFootnote(  // 脚注（MD-050）。戻りリンクの記号を指定する
-            extension.WithFootnoteBacklinkHTML("&#x21a9;"),
-            extension.WithFootnoteIDPrefix("user-content-"), // AR-053
-        ),
+        footnoteExtension{},    // 脚注（MD-050）。goldmark の NewFootnote に、戻りリンクの記号と id の接頭辞と、印の付いたクラスを渡す（4.251.0）
         shortcodeExtension{},   // 絵文字のショートコード（MD-051, IMP-147。4.208.0。それまでは goldmark-emoji の拡張）
         // Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（IMP-125）。
         // 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）
@@ -1101,6 +1098,9 @@ goldmark.New(
 - **見出し ID は goldmark の `WithAutoHeadingID` を使わない。** GitHub 互換のスラッグ規則（MD-021）と生成結果が異なるため、独自の AST 変換で付与する（IMP-117）。上のコードブロックが `parser.WithASTTransformers` を渡しているのはこのためであり、`WithAutoHeadingID` を併用してはならない（後から付与される ID に上書きされる）。
 - **脚注の id には `extension.WithFootnoteIDPrefix("user-content-")` で接頭辞を付ける**（MD-050, AR-053）。goldmark はこの値を `id` 属性とリンクの `href`（`#user-content-fn:1`）の両方に付ける。フロントエンドは接頭辞付きのフラグメントもそのまま探せる（IMP-223）。
 - **脚注の戻りリンクは `extension.NewFootnote(extension.WithFootnoteBacklinkHTML("&#x21a9;"))` で指定する。** goldmark の既定は `&#x21a9;&#xfe0e;` で、異体字セレクタにより白黒の記号として描かれる。GitHub はセレクタを付けないため見た目が変わる（MD-050, MD-002）。
+- **脚注の体裁のクラス（`footnotes`・`footnote-ref`・`footnote-backref`）には、名前の前に印を付けて出す**（MD-050, IMP-116。4.251.0。[BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md)。配置は `internal/renderer/footnoteclass.go`）。書き手は goldmark の出力と同じ綴り（`<div class="footnotes" role="doc-endnotes">`）も書けるので、綴りでは見分けられない。
+  - 印は、起動のたびに作る乱数（`noscript` の印と同じ作り方。エスケープされない文字だけでできている）。
+  - 参照と戻るリンクのクラスは goldmark の設定（`WithFootnoteLinkClass`・`WithFootnoteBacklinkClass`）で渡す。**一覧の器のクラスは設定で変えられない**ので、器だけの描画器を goldmark の既定（優先度 500）より小さい値で登録し、クラスのほかは同じものを書く。
 - **Front Matter は、YAML（`---`）も TOML（`+++`）も、`Render` の前段（前処理 `preprocess`）で文字列として取り除き、goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。区切りの規則は IMP-125 の「区間」（MD-073）。Front Matter とみなすのは、開きの区切りが 1 行目にあり、閉じの区切りがあるとき（YAML は、さらに一番外が対応表か、読めないとき。4.242.0）だけであり、**閉じが無ければ本文として描く**（MD-073, UT-211 のケース 1）。**`v1.2.0-rc.4` までは YAML を goldmark の拡張 `goldmark-meta` が読み飛ばしていた**——goldmark-meta は `-` だけでできた行をすべて区切りとみなし（`----` の 1 行目も、中の `-` だけの行も）、YAML を読めないと行を本文に残した（BUG-042）。前処理は、1 行目が `---` ちょうどで閉じの無いときに先頭へ空行を 1 つ足して goldmark-meta に読ませないようにしていたが、**goldmark-meta を外したので、その処理も要らない**（IMP-125）。前処理と、それによる位置のずれは `Render` と `Locate` と `Visible` が同じ関数を使う（IMP-121, IMP-123。4.105.0 で本項にも書いた。それまでは IMP-121 にだけあった）。**前処理は、Front Matter の種類（YAML / TOML）と区間（区切りの行を含む）も返す**（4.116.0。IMP-125 の器と原文は、この区間の文字から作る。行番号（IMP-129）は、前処理が返すずれを足してからファイルの行に直す）。
 - **MarkView が構文木のノードを差し替えるとき（Alerts の IMP-112、数式の IMP-113、Mermaid と WaveDrom の IMP-115、PlantUML の IMP-119）は、元のノードの位置（`SetPos(元のノードの Pos())`）と中身の行（`Lines()`）を写す**（4.116.0。IMP-129）。`v1.2.0-rc.4` までは写しておらず、差し替えたノードは位置を持たなかった（`Pos()` が -1。実現性検討の付録 A.1）。今の機能では使っていなかったため不具合ではないが、行番号（FR-028）には要る。**差し替えのほかに、構文木へノードを差し込まない**（IMP-129。目印は属性で付ける）。
 - **目印の変換（`refTransformer`）は、すべての AST 変換の後に走らせる**（優先度 1000。4.75.0。IMP-120, [BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）。goldmark は AST 変換を優先度の**小さい**順に走らせ、脚注の変換（999）は定義を文書の末尾へ移し、参照されていない定義を除き、参照の順に並べ替える。**v1.1.0 は目印を 80 で付けており、移す前の木で番号を振っていた。**
@@ -1110,6 +1110,9 @@ goldmark.New(
   - **HTML のブロック（行の頭の宣言）は変えない。** cmark-gfm も空白を見ない。
   - **構文木を作る前に決める**ので、見出しの文字とアンカー（IMP-117）・見える文字（IMP-123）・書き換えの位置（IMP-121）は、手を入れずにそろう。書き出すときに文字へ戻す方法（tagfilter の形）は採らない——それぞれの所で同じ判断が要る。
   - **TOML の本文の goldmark（IMP-125）と、数式を守らない構文解析器（IMP-146）も、同じ `newParser()` を使う。**
+- **リストの項目か引用のすぐ次の、タグだけの行は、cmark-gfm と同じ所で切る**（MD-072。4.249.0。[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)。配置は `internal/renderer/lazytag.go`）。HTML のブロックの 7 つ目の形（1 つの完全なタグだけの行）は段落を切れない。goldmark は「開いている一番内側のブロックが段落か」で、cmark-gfm は「その行が届いた入れ物が段落か」で決めるので、字下げも `>` も無い行で分かれる。
+  - 標準の HTML のブロックの構文解析器を包み、**開いている段落の親が、`Open` に渡された `parent`（その行が届いた入れ物）でないときだけ**、開いているブロックが無いと答える文脈を渡す。ほかの判断（タグの形・終わりの決まり・段落を切れる 1〜6 つ目の形）は標準のものに任せる。標準の `Open` が `LastOpenedBlock` を使うのは、段落の続きかを見るためだけである（goldmark v1.8.5）。**goldmark を上げるときは、ここを読み直す。**
+  - **標準のものと並べて登録せず、置き換えて包む**（`newParser()`）。TOML の本文（IMP-125）・数式を守らない構文解析器（IMP-146）・書き換えの位置（IMP-121）も同じ `newParser()` を使うので、手を入れずにそろう。
 
 ### IMP-112: GitHub Alerts 拡張 **MUST**
 
@@ -1324,7 +1327,7 @@ func Policy() *bluemonday.Policy
   - `code-block` / `mermaid-source` / `plantuml-source` / `wavedrom-source`（IMP-115, IMP-119。最後の 1 つは 4.131.0）
   - `markdown-alert` / `markdown-alert-title` / `markdown-alert-note` / `markdown-alert-tip` / `markdown-alert-important` / `markdown-alert-warning` / `markdown-alert-caution`（IMP-112）
   - `math-inline` / `math-block`（IMP-113）
-  - `footnotes` / `footnote-ref` / `footnote-backref`（goldmark の脚注。MD-050）
+  - `footnotes` / `footnote-ref` / `footnote-backref`（脚注。MD-050）。**印の付いた名前（`<印>footnotes` など。IMP-111）だけを通し、書き手が書いた印の無い名前は落とす**（4.251.0。[BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md)。`class` にほかの語が並んでいても、値ごと落ちる）。印は、サニタイズの後に出力のすべての場所から取り除く（生 HTML が無くて走査を省く文書でも）
   - `image-file`（画像ファイルの表示。IMP-128。4.75.0）
   - `line-mark`（生 HTML のブロックの前に置く行番号の目印。`span`。IMP-129。4.116.0）
   - `front-matter` / `front-matter-table` / `front-matter-source`（Front Matter の器。`div`。IMP-125。4.116.0）/ `front-matter-body`（TOML の原文を本文として描いたもの。`div`。IMP-125。4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）
@@ -1401,6 +1404,7 @@ func Policy() *bluemonday.Policy
 - **目印の属性（IMP-120）を、値の形を正規表現で縛って許可する。** `data-ref` は `input` / `table` / `th` / `td` に限り `^[0-9a-f]{16}:(task:[0-9]+|table:[0-9]+|cell:[0-9]+:[0-9]+:[0-9]+)$`、`div` に限り `^[0-9a-f]{16}:(?:(?:code|mermaid|plantuml|wavedrom):h?[0-9]+|frontmatter)$`（`wavedrom` は 4.131.0）（`frontmatter` は 4.116.0。IMP-125）（**番号の前の `h` は、生 HTML の `<pre lang>` から作ったブロック。IMP-115。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)**）、**`p` / `h1`〜`h6` / `li` に限り `^[0-9a-f]{16}:text:[0-9]+$`**（4.75.0）、`data-link` は `a` に限り `^[0-9a-f]{16}:` で始まる値だけを通す。**形を縛っても偽装は防げない**（書き手は同じ形を書ける）。**防ぐのは鍵である**——鍵は変換のたびに作られ、書き手は知りようがない（IMP-120）。形を縛るのは、それ以外の用途で属性を通さないためである。
 - **`data-link-github` と `data-math-only-github`（IMP-125。4.219.0）は `span` にだけ、`data-math-github`（IMP-146。4.204.0）は `span` と `div` にだけ（`div` は 4.220.0）、値の頭が鍵の形（`^[0-9a-f]{16}:`）のものを許す**（IMP-138。4.163.0）。書き手も同じ形を書けるが、鍵が合わなければフロントエンドが触らない（IMP-260）。
 - **`data-tex-github`（IMP-146。4.213.0）は `span` と `div` に、同じ形の値だけを許す。**
+- **`data-no-link-github`（IMP-120。4.250.0）は `a` にだけ、`data-link` と同じ形の値だけを許す。**
 - **`data-display`（IMP-113。4.206.0）は `span` と `div` にだけ（`div` は 4.220.0）、値が `block` か `default` のものを許す。**
 - **行番号の目印 `data-line`（IMP-129。4.116.0）は、`p` / `h1`〜`h6` / `li` / `hr` / `thead` / `tr` / `div` / `span` に限り、値が `^[0-9a-f]{16}:[1-9][0-9]*$` のものだけを通す。** 偽装を防ぐのは鍵であり、形を縛る理由は `data-ref` と同じである。
 - **`hidden` 属性は許可リストに足さない**（4.116.0）。Front Matter の表と原文を隠すのはフロントエンドであり（IMP-268）、Go の出力には付けない（IMP-125）。許すと、書き手が生 HTML で本文の一部を隠せるようになる（検索に当たるのに見えない文字を作れる）。
@@ -1559,6 +1563,7 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / **FR-029** / MD-0
 | `Table`（GFM の表） | `table` の `data-ref` | `<鍵>:table:<t>`。t は文書の中で何番目の GFM の表か |
 | `TableCell`（**ソース上に存在するセル**） | `th` / `td` の `data-ref` | `<鍵>:cell:<t>:<r>:<c>`。r は 0 が見出し行、c は列 |
 | `Link` / `AutoLink` / `bareLink`（IMP-138） | `a` の `data-link` | `<鍵>:<書かれたとおりのリンク先>` |
+| GitHub が文字だけで出すリンク（MD-070。4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)） | `a` の `data-no-link-github` | `<鍵>:1` |
 | GitHub のほうが広い、裸の URL の範囲（IMP-138 の `linkRange`。4.163.0） | `span` の `data-link-github` | `<鍵>:<GitHub のリンクの文字>` |
 | GitHub が文字のまま出す数式（IMP-146。4.204.0。ブロックは 4.220.0） | `span.math-inline` / `div.math-block` の `data-math-github` | `<鍵>:<GitHub が出す文字>`（両端の `$` を含む） |
 | GitHub が書いたとおりには渡さない数式（IMP-146。4.213.0） | `span.math-inline` / `div.math-block` の `data-tex-github` | `<鍵>:<GitHub が渡す TeX>`（両端の `$` を含まない。改行はそのまま） |
@@ -1582,6 +1587,11 @@ FR-061 / FR-063 / FR-130 / FR-141 / FR-142 / FR-145〜FR-147 / **FR-029** / MD-0
 - **`AutoLink` は `Label(source)` の値とする。** `URL(source)` は `www.` で始まる裸の URL（MD-070）に `http://` を足すため、書かれた形ではない（`www.example.com/p` が `http://www.example.com/p` になる）。メールアドレスの `mailto:` は `href` にだけ付き、どちらにも入らない。
 - **裸の URL とメールアドレス（IMP-138 の `bareLink`）の `data-link` は、リンクの見える文字とする**（4.163.0）。`www.` に足した `http://` と、メールアドレスの `mailto:` は入らない（`mailto:` を書いたものは入る）。
 - **GitHub のほうが広い範囲をリンクにする所は、その範囲を `span` で囲み、`data-link-github` に `<鍵>:<GitHub のリンクの文字>` を書く**（IMP-138, IMP-269。4.163.0）。既定の表示のリンクは、その中の `a` である。**入れ子にしない。** 鍵が空なら囲まない。
+- **GitHub が文字だけで出すリンク（行き先の最初の `/` より前に `:` があるもの。MD-070）には、`a` に `data-no-link-github` を付ける**（`nolink.go`。IMP-269。4.250.0）。`href` は変えない。
+  - Markdown のリンクには構文木で、生 HTML の `<a>` にはサニタイズの前の走査（IMP-116 の `beforeSanitize`）で付ける。Markdown のリンクの行き先は、書かれたとおりの値と、文字参照と `\` を解いた値の両方で見る（`C:\docs\a.md` は解く前、`#a&#58;b` は解いた後の形で分かる）。
+  - **付けるのは、既定の表示でリンクになるものだけである**——`:` の前に `#` か `?` があるものと、ドライブ文字（IMP-118）。知らないスキームは、サニタイズが `href` ごと落とす。
+  - **脚注のリンクには付けない。** 行き先（`#user-content-fn:1`）に `:` を含むので、生 HTML の走査では `role`（`doc-noteref`・`doc-backlink`）で見分ける。**フロントエンドが行き先の形から見分けないのも、このためである。**
+  - 書き手が書いた印は取り除いて付け直す。鍵が空なら付けない。
 - **生 HTML の `<a>` には付かないため、フロントエンドは `href` を使う**（FR-063）。
 - 属性値は HTML 属性としてエスケープする（IMP-115 の `data-source` と同じ扱い）。
 - **行番号の目印（`data-line`）は IMP-129 で定める**（4.116.0）。属性を `data-ref` と分けるのは、1 つの要素が両方を持つためである（コードブロックの器は `code:<n>` と行の両方を持つ）。鍵は同じ `refKey` を使い、**鍵を読むのは `refs.js` だけとする**（IMP-260）。行の目印は番号を持たず、**`walkRefs` の数え方を変えない**。
@@ -1740,7 +1750,7 @@ func (r *Renderer) VisibleTexts(source []byte) (map[string]string, error)
 - **対象のブロック**は IMP-120 の修飾できるブロックと、表のセルである。リストの項目は、**最初の子の `TextBlock`** の中だけを数える（入れ子のリストやコードブロックと、2 つ目以降の `TextBlock` を含まない。IMP-120。4.78.0）。
 - 生 HTML のタグの対（`<del>…</del>`・`<span style="color: …">…</span>` など）は、**同じブロックの中で開きと閉じがそろっているものだけ**を `Inlines` に入れる。そろわないタグは対として扱わない（0 文字のまま）。`color` は、`style` が `color` だけで、値が `TextColors` の Light の値（大文字と小文字・コロンの後の空白の揺れを許す）であるものに限る（IMP-116 が通すものと同じ。IMP-124）。**末尾の `;` は許し、`!important` は含めない。判定は IMP-116 のサニタイズの前の走査と同じ関数で行う**（4.77.0。そろわないと、画面で色が付くものと Go が色と読むものが食い違う）。
 - **画面と数え方が食い違うブロックは、食い違いとして検出され、修飾できないだけで済む**（IMP-124 の 2。FR-146）。**数え方を合わせるために、サニタイズの結果を解き直さない。**（4.159.0 までは `<script>…</script>` がこれに当たった。4.160.0 からはタグごと文字として出るので、見える文字として数える。下の最後の項。4.171.0 で書き直した）
-- **生 HTML で、画面側の数え方の対象と同じ形を作ったもの**（行の中の `<input type="checkbox">`、`a.footnote-ref` を含む `sup` など）も、Go 側はタグを 0 文字・中身と後ろの文字をそのまま数えるため、画面側（IMP-266）と食い違う（`visible.js` は鍵を照合しない）。**設計どおりの食い違い**であり、そのブロックが修飾できないだけで済む（4.78.0。UT-220 のケース 18）。
+- **生 HTML で、画面側の数え方の対象と同じ形を作ったもの**（行の中の `<input type="checkbox">` など。`a.footnote-ref` を含む `sup` は、4.251.0 から、書き手のものに `class` が残らないので食い違わない）も、Go 側はタグを 0 文字・中身と後ろの文字をそのまま数えるため、画面側（IMP-266）と食い違う（`visible.js` は鍵を照合しない）。**設計どおりの食い違い**であり、そのブロックが修飾できないだけで済む（4.78.0。UT-220 のケース 18）。
 - **`Inlines` の `Open` / `Close` は、子の要素のソース上の範囲から下から順に求める**（4.86.0。独立したレビューの指摘。UT-220 のケース 15・26・27）。強調と取り消し線の記号は、中身の範囲（子の要素の記号・タグを含む）のすぐ外に並ぶ（goldmark は開きの記号の並びの**後ろ**と、閉じの並びの**前**を使う）。記号の数は、強調なら段、取り消し線なら前後に並ぶ `~` の数（どちらも 2 つ以上なら 2、そうでなければ 1）。リンクと画像の開きは goldmark の `Pos()`、閉じは IMP-111 の記録（`]` から構文の終わりまで）、インラインコードは開きのバッククォートの並びと、その後ろで最初に現れる同じ長さの並びとする。**中身の最初の文字の直前の記号を数える方法では、中身の端がリンク・コード・生 HTML のタグ・別の強調のときに別の記号を指す**（`~~**a**~~` の取り消し線が `**` を指し、手書きの取り消し線を外すと太字の記号が消える。IMP-124 の 4・5 がこの区間を使う）。**`Inlines` は入れ子の外側から並べ、中身が同じなら、記号・タグがソースで先に出る方を外側とする**（`***a***` の斜体は太字の外、`<del>**a**</del>` の `del` は太字の外）。
 - **閉じの記号の残りの文字は、使われた記号の後ろに置く**（4.86.0。UT-220 のケース 28）。goldmark は閉じの記号の並び（`*a**` の `**`）の前を強調に使い、残りを文字のノードにするが、その区間を並びの頭に置いたままにする（開きの残りは正しい）。そのままでは残りの文字の `Source` が強調の閉じの記号と重なり、そこへの差し込みが記号を壊す。
 - **前処理（Front Matter の扱い）は `Render` と `Locate` と同じ関数を使い、`Source` はずれを戻したソース上の位置とする**（IMP-121。4.78.0 で明記した。UT-220 のケース 24）。違えると、Front Matter（YAML も TOML も。4.116.0 から同じに除く）のある文書で `text:` の番号か位置がずれ、修飾が働かない。
