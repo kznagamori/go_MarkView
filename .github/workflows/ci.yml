@@ -82,8 +82,10 @@ jobs:
       - name: go vet
         run: go vet -tags webkit2_41 ./...
 
+      # **打ち切りを 20 分にする**（go test の既定は 10 分。BR-052）。`-race` の internal/renderer は、
+      # 遅いランナーでは 579 秒かかった。既定のままだと、コードを変えていなくても落ちることがある。
       - name: Unit tests
-        run: go test -race -tags webkit2_41 ./...
+        run: go test -race -timeout 20m -tags webkit2_41 ./...
 
       # 依存と標準ライブラリの既知の脆弱性（NFR-034, BR-052）。**見つかったら失敗にする**（利用者の判断）。
       #
