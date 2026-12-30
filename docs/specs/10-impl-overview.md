@@ -146,6 +146,8 @@ go_MarkView/
 │   │   ├── barelinkhtml.go     生 HTML と Front Matter の表の中の裸の URL
 │   │   ├── fence.go            フェンスの囲いの行の記録と FenceLocation・前置きの組み立て（IMP-111, IMP-121, IMP-122）
 │   │   ├── locate.go           書き換え位置の特定（Locate。IMP-121）
+│   │   ├── highlightcost.go    色付けに時間のかかりすぎるコードの見分け（IMP-114。4.256.0）
+│   │   ├── highlightlexers.go  色付けの終わらない言語の差し替え（IMP-114。4.258.0）
 │   │   ├── lazytag.go          リストや引用のすぐ次の、タグだけの行を GitHub と同じ所で切る（IMP-111。4.249.0）
 │   │   ├── linkend.go          構文解析器の組み立てと、リンクと画像の閉じの位置の記録（IMP-111, IMP-123）
 │   │   ├── visible.go          修飾するブロックの見える文字の対応付け、文字色の一覧（IMP-123）
@@ -161,6 +163,7 @@ go_MarkView/
 │   │   ├── frontmatteryaml.go  YAML の Front Matter の表と値の書き直し（go.yaml.in/yaml/v3。IMP-125。4.116.0）
 │   │   ├── frontmattertoml.go  TOML の Front Matter の表とキーの行（go-toml/v2 の unstable。IMP-125。4.116.0）
 │   │   ├── frontmattergh.go    GitHub view のための Front Matter（別名の印・TOML の本文。IMP-125。4.160.0）
+│   │   ├── frontmatterescape.go GitHub だけが断る、二重引用符の中の \' を見つける（IMP-125。4.259.0）
 │   │   ├── frontmattermath.go  GitHub view の間だけ数式にする所の目印（IMP-125。4.219.0）
 │   │   ├── emojisize.go        大きく出す絵文字の包み（IMP-145。4.186.0）
 │   │   ├── emojihtml.go        HTML の中の絵文字のショートコード（IMP-147。4.207.0）
@@ -384,7 +387,7 @@ var (
 
 ### IMP-022: パニックの遮断 **MUST**
 
-FR-111（異常終了の回避）を実装レベルで保証するため、以下の 2 点で `recover` を行う（ほかに、扱いの違う 2 か所が自分の中で回復する。下記。4.117.0）。
+FR-111（異常終了の回避）を実装レベルで保証するため、以下の 2 点で `recover` を行う（ほかに、扱いの違う 3 か所が自分の中で回復する。下記。4.117.0・4.258.0）。
 
 1. `desktop` の各バインドメソッドの入口（バインドメソッドを持つファイル。いまは `bind.go` / `clipboard.go` / `editor.go` / `editmode.go` / `tree.go` / `history.go` / `png.go`（`png.go` は 4.116.0。4.117.0 で書き足した）/ `comment.go`（4.169.0）。回復の関数は `recover.go`。IMP-011）。**扱いは IMP-310 に従う**（IMP-310 が正。4.76.0。4.105.0 で IMP-310 にそろえた——それまで `ReadDir` を通知しないものに含めて読め、`NoteWindowSize` が無く、`link.go` を入口に挙げていた（`FollowLink` の入口は `bind.go`））。
    - 文書を開くもの: 状態画面（UI-052）の `render-error`
@@ -397,7 +400,7 @@ FR-111（異常終了の回避）を実装レベルで保証するため、以�
    **すべてを状態画面にしない。** ステータス領域に出る操作で本文が消えると、利用者は何が失敗したのか分からない。
 2. `renderer` の変換処理。goldmark 拡張や chroma の想定外の入力で発生したパニックを、変換エラーとして返す。
 
-**自分の中で回復する 2 か所**（変換エラーにも通知にもしない。4.117.0 で書き足した）: Front Matter の組み立て（IMP-125。読めないとして器を出し、文書の変換は続ける）と、ウィンドウの状態の取り込み（IMP-194 の `captureWindowState`。取りこぼしても保存を続ける）。
+**自分の中で回復する 3 か所**（変換エラーにも通知にもしない。4.117.0 で書き足した）: コードブロックの色付け（IMP-114。そのブロックだけを色なしで出し、文書の変換は続ける。4.258.0。[BUG-186](../bugs/2026-12-29-bug-186-endless-highlight.md)）と、Front Matter の組み立て（IMP-125。読めないとして器を出し、文書の変換は続ける）と、ウィンドウの状態の取り込み（IMP-194 の `captureWindowState`。取りこぼしても保存を続ける）。
 
 `recover` した内容は、開発モード（IMP-023）でのみ標準エラー出力へスタックトレースを出力する。
 

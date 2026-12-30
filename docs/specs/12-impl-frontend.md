@@ -693,7 +693,7 @@ export function attachCopyButtons(root) // root は #markdown
   - **器には目印（`data-ref`）が無い**ので、編集のボタン（IMP-264）と図の描画（IMP-230）の対象にはならない。行番号とコメントは、器の前の `span.line-mark` で今までどおり数える（IMP-267, IMP-281）。
   - 末尾の余白の印（IMP-220 の手順 5 の `markTails`）は、包んだ後に付ける。**`<pre><code>` はコードブロックとして 16px を残し、包まない `<pre>` は 0 になる**（DSP-121, DSP-122, DSP-260）。
 
-**別名を使った YAML の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）の `data-alias` のあるものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
+**GitHub が断る YAML（MD-073）の Front Matter の原文（IMP-268）にもコピーボタンを付ける**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。`GitHub view` の間だけ見せ（GitHub はその原文をコピーボタン付きのコードブロックで出す）、既定の表示では `display: none` で出さない（UI-057。原文はコピーと編集の対象にしない）。付けるのは鍵の合う器（`ownFrontMatter`）のうち、`refs.js` の `isRejectedByGitHub`（`data-alias` か `data-escape` がある。4.259.0）が真のものだけで、コピーする文字は見えている `pre code` の文字（区切りの行を含む）。
 
 ### IMP-222: スクロール連動 **MUST**
 
@@ -3054,12 +3054,12 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 **器**（Go の出力。IMP-125）
 
 ```html
-<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-alias="1">
+<div class="front-matter" data-ref="<鍵>:frontmatter" data-format="yaml|toml" data-line="<鍵>:1" data-error="<行>" data-alias="1" data-escape="<行>:<桁>">
   <div class="front-matter-table">…一番外の縦の表…</div>                      <!-- 読めないとき・中身が無いときは無い -->
   <div class="front-matter-source"><pre class="chroma"><code>…</code></pre></div>
   <div class="front-matter-body">…原文を本文として描いたもの…</div>          <!-- TOML だけ（4.160.0） -->
 </div>
-<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-alias は別名を使った YAML だけ（4.160.0） -->
+<!-- data-error は読めないときだけ付く。行が分からなければ空文字。data-alias は別名を使った YAML だけ（4.160.0）。data-escape は二重引用符の中に \' のある YAML だけ（4.259.0） -->
 ```
 
 - **切り替えるのは `refs.js` の `ownFrontMatter(root)` が返す器（鍵の合うもの）だけ**（FR-029, NFR-030）。生 HTML で同じ形を書いても、鍵が合わないので触らない（書き手が書いたとおりに見える）。
@@ -3073,9 +3073,9 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 | `table`（中身が無い TOML と空の対応表。表も `data-error` も無い） | `hidden`（MD-073 の「表の状態でも何も出さない」） | — | — | — |
 | `source` | 見せる | `hidden` | `hidden` | 見せる |
 
-  - **`state.gitHubView` が真の間は、`state.frontMatter` の値に関わらず `table` の行を当てる**（FR-029, FR-072。4.131.0。**別名を使った YAML と TOML を除く。下の「`GitHub view` の間の 2 つ」**。4.160.0）。当てる値は 1 つの関数（`effectiveFrontMatter()`）で決め、`applyFrontMatter` だけが使う。`state.frontMatter` は書き換えない。
+  - **`state.gitHubView` が真の間は、`state.frontMatter` の値に関わらず `table` の行を当てる**（FR-029, FR-072。4.131.0。**GitHub が断る YAML と TOML を除く。下の「`GitHub view` の間の 2 つ」**。4.160.0）。当てる値は 1 つの関数（`effectiveFrontMatter()`）で決め、`applyFrontMatter` だけが使う。`state.frontMatter` は書き換えない。
   - **理由の行**（`p.front-matter-error`）は、要るときにこのモジュールが作って原文の前に置き、`textContent` に `S.fmErrorYaml(行)` / `S.fmErrorToml(行)` を入れる（`data-format` で選ぶ。`data-error` が空なら行を付けない文言。UI-057）。**文言は Go が書かない**（IMP-290 の一元定義。IMP-125）。
-  - `hidden` を付け外しするのは、器・表・理由の行・別名の理由の行・原文・**TOML の本文の部分**の 6 つだけとし（後の 2 つを足したのは 4.160.0。本項へは 4.171.0 で書いた）、中の要素に触れない。**TOML の本文の部分（`div.front-matter-body`）は、`GitHub view` の間だけ見せ、既定の表示ではどの状態でも隠す**——Go は `hidden` を付けずに出すので、隠し忘れると表と一緒に見える。**非表示では器そのものに `hidden` を付ける**（中の表と原文だけでなく。DSP-131 が、隠した器を本文の先頭の余白の判定から除く）。
+  - `hidden` を付け外しするのは、器・表・理由の行・GitHub の文言の理由の行（`div.front-matter-alias`）・原文・**TOML の本文の部分**の 6 つだけとし（後の 2 つを足したのは 4.160.0。本項へは 4.171.0 で書いた）、中の要素に触れない。**TOML の本文の部分（`div.front-matter-body`）は、`GitHub view` の間だけ見せ、既定の表示ではどの状態でも隠す**——Go は `hidden` を付けずに出すので、隠し忘れると表と一緒に見える。**非表示では器そのものに `hidden` を付ける**（中の表と原文だけでなく。DSP-131 が、隠した器を本文の先頭の余白の判定から除く）。
   - **隠す部分の中にフォーカスがあれば、隠す前に `deps.focusViewer()` で本文ペインへ移す**（隠した要素にフォーカスが残ると `body` へ落ち、`Tab` の起点と `PageUp` / `PageDown` が失われる。IMP-202。4.116.0）。
 - **切り替え**（`toggleFrontMatter()`）: `state.frontMatter` を次へ進め、`#btn-frontmatter` の `aria-pressed`（`hidden` 以外で真）とツールチップ（`S.tipFrontMatterHidden` / `S.tipFrontMatterTable` / `S.tipFrontMatterSource`。`toolbar.js` の `setTip`。IMP-247）を書き換え、`saveConfig()`（IMP-210）を呼ぶ。表示中の文書に鍵の合う Front Matter の器（`ownFrontMatter($('markdown'))`）があれば、`deps.closeSearch()`（**検索の状態のリセット**。FR-029, FR-080）の後に `keepReadingPosition(() => applyFrontMatter($('markdown')))`（IMP-267）で当て直し、`requestLineNumbers()` を呼ぶ。**器が無ければ検索を閉じない**（本文の文字は変わらない。4.125.0。P42 の独立したレビュー——4.116.0 は「表示中の文書があれば」閉じると書いており、FR-029 の「設定だけが切り替わる」と食い違っていた）。**本文を挿し直さない**（文書の切り替えでも同じ文書の再描画でもない。FR-029）——編集モード・開いている編集欄・表の並べ替え・原寸表示・開いた折りたたみは、触らないので保たれる。**文書が無いとき・Markdown 以外のとき・Front Matter が無いときも押せ、設定だけが切り替わる**（FR-029）。いつも `true` を返す。
 - **編集と並べ替えの対象にならない**（FR-029, FR-130, FR-142, FR-145, FR-146）: 表には `table` / `cell` の目印が無く（IMP-125）、原文は `.code-block` ではなく、どちらにも `text` の目印が無い。並べ替え（IMP-229）・セルの編集欄（IMP-262）・コードブロックの編集欄とコピー（IMP-264, IMP-221）・修飾（IMP-265）のどれも拾わない。**このモジュールで改めて除く処理は持たない**——拾われないことは目印の照合（IMP-260）による。
@@ -3083,7 +3083,7 @@ export function applyFrontMatter(root)   // IMP-220 の手順 1b。root の Fron
 - アウトライン（IMP-224）には出ない（Go の見出しの一覧に入らない。FR-029）。
 - 多重起動: 自分のウィンドウだけに効く（設定は後勝ち。UI-115）。
 
-**`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
+**`GitHub view` の間の 2 つ**（4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)。MD-073）: 器に `data-alias` があれば（別名を使った YAML。**`data-error` があっても**——表を組めない別名。4.161.0）、表と読めない理由の行の代わりに、GitHub と同じ文言の理由の行（`div.front-matter-alias`。文言は `strings.js` の `fmGitHubAlias`。`Error in user YAML: Alias parsing is not enabled.`）と原文（コピーボタン付き。IMP-221）を見せる。`data-format` が `toml` なら、表と原文の代わりに本文の部分（`div.front-matter-body`。IMP-125）だけを見せる。**読めない TOML でも本文の部分を見せる**（GitHub は TOML を読まない）。別名の理由の行は検索の対象にしない（IMP-241 の除外。理由の行と同じ扱い）。**`data-escape` があるときも同じに扱う**（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)。2 つをまとめて `isRejectedByGitHub` で見る）——違うのは文言だけで、`fmGitHubEscape(行, 桁)`（`Error in user YAML: (<unknown>): found unknown escape character while parsing a quoted scalar at line … column …`）を使う。両方あれば、こちらを出す。既定の表示（設定による 3 つの見せ方）は変えない。**原文のコピーボタンは、既定の表示では CSS が隠す**（`components.css`）ため、`GitHub view` を切るときに中のフォーカスを移すのは IMP-269 の手順 2 である（4.161.0）。
 
 ### IMP-269: `GitHub view` の切り替え **MUST**
 
