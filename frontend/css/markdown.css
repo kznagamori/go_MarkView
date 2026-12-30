@@ -245,9 +245,41 @@
 
 /* HTML の表から始まる項目の、表の前の行の目印に、場所を取らせない（DSP-121。4.284.0。BUG-209）。WebKitGTK は、目印が空でも、そこに項目の
    印（黒丸と番号）の行を作り、表を 1 行分下へ押す。**display を block にしない**——入れ子の項目（- - <table>）では、それでも行が
-   できる。印を付けるのは decorate.js の markLeadingTables */
+   できる。印を付けるのは decorate.js の markItemHeads */
 .markdown-body .line-mark[data-before-table] {
   position: absolute;
+}
+
+/* 項目の印（黒丸と番号）を置く、高さ 0 の行を足す（DSP-121。4.294.0。BUG-219）。WebKitGTK は、項目の頭の表・水平線・中身の
+   無い要素（<a name="x"></a> など）の後ろの文字を飛ばして、続きの段落や子の項目の行に印を置くか、どこにも出さない。**要るエンジンのときだけ効く**——#app の印は decorate.js の
+   initItemMarker が測って付け、項目の印は同じ markItemHeads が付ける。Chromium では、1 行目の高い表（2 行の見出し・画像）の印が
+   動いてしまうので、当てない */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"]::before,
+#app[data-item-marker~="text"] .markdown-body [data-item-head="text"]::before,
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] hr::before {
+  content: "\200b";
+  display: block;
+  height: 0;
+}
+
+/* 表では、印を 1 行目の文字の高さへ下げる。Chromium の印は、セルの上の余白と枠の 2 倍だけ下に付く（実測）ので、行の真ん中がその高さに
+   なる行の高さにする。**余白（padding）で下げない**——箱が高さを持つと、表の左右の余白から文字を選び始められなくなる */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"]::before {
+  line-height: calc(var(--md-em) * var(--line-height-body) + 4 * var(--md-6) + 2px);
+}
+
+/* 表の前の、行の無い p の余白。足した行のために、項目の外の余白とまとまらなくなる */
+#app[data-item-marker~="table"] .markdown-body p[data-item-head="blank"] {
+  margin-block: 0;
+}
+
+/* 水平線だけの項目は、印の行の高さを保つ。行は水平線の中に置く（外に置くと、水平線の余白が項目の中へ入る） */
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] {
+  min-height: calc(1em * var(--line-height-body));
+}
+
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] hr {
+  overflow: visible;
 }
 
 /* 深さでマーカーを変える。**生 HTML で type を書いたリストは、その書き方を使う**（GitHub の今の CSS と同じ規則。DSP-121。

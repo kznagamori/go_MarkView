@@ -64,30 +64,96 @@ export function wrapListPre(root) {
   }
 }
 
-// markLeadingTables は、リストの項目が HTML の表から始まるとき、表の前にある行の目印（span.line-mark。IMP-129）に data-before-table を
-// 付ける（IMP-220 の手順 5。4.284.0。BUG-209）。CSS がその目印に場所を取らせない（DSP-121）。
+// markItemHeads は、リストの項目の頭にあるものを見て、項目の印（黒丸と番号）のための印を付ける（IMP-220 の手順 5。DSP-121。4.294.0。
+// BUG-219。HTML の表の前の目印は 4.284.0。BUG-209）。
 //
-// WebKitGTK は、目印が空でも、そこに項目の印（黒丸と番号）の行を作り、表を 1 行分下へ押す。**選ぶのは、項目の先頭からたどって、文字にも
-// 空の要素にも当たらずに表へ着くものだけ**——div などで包んだ表と、入れ子の項目も含む。後ろが文字の目印は、行番号の高さをその
-// 位置で測る（linerows.js の markTarget）ので、場所を取らせておく。**hidden にしない**——見えない目印の番号は出ない（同じ所）。
-export function markLeadingTables(root) {
-  const items = new Set(Array.from(root.querySelectorAll("li .line-mark"), (mark) => mark.closest("li")));
-  for (const item of items) {
-    const marks = [];
-    let node = item.firstChild;
-    while (node && node.nodeName !== "TABLE") {
-      if (node.nodeType === Node.TEXT_NODE) {
-        if (node.data.trim() !== "") break;
-        node = node.nextSibling;
-      } else if (node.classList.contains("line-mark")) {
-        marks.push(node);
-        node = node.nextSibling;
-      } else {
-        node = node.firstChild; // 包んでいる要素の中へ。空の要素なら、ここで終わる
-      }
-    }
-    if (node && node.nodeName === "TABLE") for (const mark of marks) mark.dataset.beforeTable = "";
+// WebKitGTK は、項目の印を、項目の中の**最初の行のある器**に置く。表の中の行は数えず、行の無い水平線は飛ばし、文字の前に中身の無い文の中の
+// 要素（<a name="x"></a> や行の目印 span.line-mark）があれば、その器ごと飛ばす。そのため、印が続きの段落や子の項目の行に付くか、どこにも
+// 出ない。付けるのは次の 4 つ。**印の行を足すのは CSS で、要るエンジンのときだけ効く**（initItemMarker）。
+//   表の器（表のすぐ外の要素）             data-item-head="table"（その前の、行の無い p は "blank"。余白を取らせない）
+//   文字の器（文字の前に、中身の無い要素） data-item-head="text"
+//   水平線だけ（と、その後ろに表）の項目   data-item-head="rule"
+//   表の前の行の目印                       data-before-table（場所を取らせない。BUG-209。どのエンジンでも同じ）
+// 文字の前の目印には付けない——行番号の高さを、その位置で測る（linerows.js の markTarget）。**hidden にしない**——見えない目印の番号は
+// 出ない（同じ所）。
+export function markItemHeads(root) {
+  const items = new Set();
+  for (const head of root.querySelectorAll("li :is(table, hr, .line-mark, a:empty, span:empty)")) {
+    for (let item = head.closest("li"); item && !items.has(item); item = item.parentElement.closest("li")) items.add(item);
   }
+  for (const item of items) markItemHead(item);
+}
+
+// ITEM_BLOCKS は、項目の中の、行を持つ器になる要素。見出しのアンカー（decorateHeadings。場所を取らない）は数えない。
+const ITEM_BLOCKS = "li, p, div, section, blockquote, h1, h2, h3, h4, h5, h6, dl, dt, dd, ul, ol, details, summary, figure, figcaption, pre, hr";
+const skipAnchor = (node) => (node.nodeType === Node.ELEMENT_NODE && node.classList.contains("heading-anchor") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+
+// markItemHead は 1 つの項目を、先頭から順にたどる。行を作らないもの（空白だけの文字・目印・水平線・中身の無い a などと器）は飛ばし、文字か
+// 表か、それ以外の中身の無いもの（画像・チェックボックスなど）に着いたら終わる。
+function markItemHead(item) {
+  const walker = document.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, skipAnchor);
+  const marks = [];
+  const blanks = [];
+  let rule = null;
+  let node = walker.nextNode();
+  for (; node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (/[^ \t\r\n\f]/.test(node.data)) break;
+    } else if (node.nodeName === "TABLE") break;
+    else if (node.classList.contains("line-mark")) marks.push(node);
+    else if (node.nodeName === "HR") rule = rule || node;
+    else if (node.nodeName === "P") blanks.push(node);
+    else if (!node.firstChild && !node.matches("a, div, span")) break;
+  }
+
+  const table = node !== null && node.nodeName === "TABLE";
+  if (table) for (const mark of marks) mark.dataset.beforeTable = "";
+  if (rule) {
+    if (node === null || table) rule.closest("li").dataset.itemHead = "rule";
+  } else if (table) {
+    for (const blank of blanks) blank.dataset.itemHead = "blank";
+    node.parentElement.dataset.itemHead = "table";
+  } else if (node !== null) {
+    // 文字（か画像など）のある器の中で、その前に、中身の無い文の中の要素があるか。前にあるものは、どれも行を作らないと分かっている
+    const block = node.parentElement.closest(ITEM_BLOCKS);
+    let part = node;
+    while (part.parentElement !== block) part = part.parentElement;
+    let before = part.previousElementSibling;
+    while (before && before.matches(ITEM_BLOCKS + ", .heading-anchor")) before = before.previousElementSibling;
+    if (before) block.dataset.itemHead = "text";
+  }
+}
+
+// initItemMarker は、項目の印を置く行を、こちらで足すかを決める（IMP-220, DSP-121, NFR-061。4.294.0。BUG-219）。起動時に 1 回だけ呼ぶ。
+//
+// 印の位置は DOM から読めない。**見えない試しの項目の印を大きな字にして、続きの段落の高さが伸びるか（印がそこに付いたか）を見る**——エンジンの
+// 名前で決めない（NFR-061）。Chromium は表の 1 行目・文字の行・印だけの行に置く（GitHub と同じ）ので、何も変えない。1 行目の高い表では、
+// 足した行のほうが印の位置を変えてしまう。
+export function initItemMarker() {
+  const make = (name, css, ...children) => {
+    const element = document.createElement(name);
+    element.style.cssText = css;
+    element.append(...children);
+    return element;
+  };
+  const small = "margin:0;border-spacing:0;font-size:10px;line-height:10px";
+  const heads = {
+    table: make("table", "display:block;" + small, make("tbody", "", make("tr", "", make("td", "padding:0", "0")))),
+    text: make("div", small, make("span", ""), "0"),
+  };
+  const item = make("li", "");
+  const list = make("ul", "position:fixed;left:0;top:0;margin:0;padding:0 0 0 40px;font-size:40px;line-height:1.5;visibility:hidden", item);
+  document.body.appendChild(list);
+  const found = [];
+  for (const [name, head] of Object.entries(heads)) {
+    const rest = make("p", small, "0");
+    item.replaceChildren(head, rest);
+    if (rest.getBoundingClientRect().height > 20) found.push(name);
+  }
+  item.replaceChildren(make("div", "height:1px"));
+  if (item.getBoundingClientRect().height < 20) found.push("rule");
+  list.remove();
+  if (found.length > 0) document.getElementById("app").dataset.itemMarker = found.join(" ");
 }
 
 // markTails は、本文・引用・Alerts の、それぞれの末尾の要素に印（is-tail）を付ける（下の余白を取らない。DSP-121）。**行の目印

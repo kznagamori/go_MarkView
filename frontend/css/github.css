@@ -23,6 +23,11 @@
   line-height: 1.5;
 }
 
+/* 水平線だけの項目の高さ（markdown.css の data-item-head="rule"。BUG-219）も、行の高さに合わせる */
+#app[data-view="github"][data-item-marker~="rule"] .markdown-body.is-markdown li[data-item-head="rule"] {
+  min-height: 1.5em;
+}
+
 /* --- 表（DSP-122） ---
    見出しのセルに地を敷かない。並べ替えのボタン（DSP-125）は出さず、ボタンのために足していた
    見出しのセルの右の余白も 13px に戻す。行は tablesort.js の suspendSort が元の順に戻す（IMP-229） */
