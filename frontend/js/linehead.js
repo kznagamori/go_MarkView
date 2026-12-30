@@ -55,13 +55,17 @@ export function isHolder(mark) {
 }
 
 // headOf は目印の先頭の行の位置（画面の座標の { top, height }。出さなければ null）を返す（IMP-267 の表）。
+//
+// **codeLine があれば、その行には番号を出さない**（後ろのコードの各行に番号が出る。位置はコードの 1 行目、codeLine はその行の番号。
+// UI-056。BUG-231）。null にしないのは、その行に付けたコメントの●の置き場所が要るため（linerows.js の rowOfLine）。
 export function headOf(mark, target) {
   if (!isLineMark(mark)) return ownHead(mark);
 
   // 生 HTML のブロックの前の目印。後ろが文字なら目印そのものの位置
   if (target === mark) return rectOf(mark);
-  // 後ろの要素の先頭が、自分の目印を持つブロック（div で包んだ見出し・コードなど）・見出し・表・コードなら、そのブロックの先頭（同じ高さに
-  // なり、小さいほう＝生 HTML の行が出る。UI-056。4.125.0。要素の 1 行目で測ると 2 つの番号が重なった）
+  // 後ろの要素の先頭が、自分の目印を持つブロック（div で包んだ見出しなど）・見出し・表・コードなら、そのブロックの先頭（同じ高さに
+  // なり、小さいほう＝生 HTML の行が出る。UI-056。4.125.0。要素の 1 行目で測ると 2 つの番号が重なった）。囲みのコードなら、生 HTML の
+  // 行の番号は出さない（codeLine。BUG-231）
   const inner = isHollow(target) ? behindHollow(target) : leadingBlock(target);
   const box = inner ? ownHead(inner) : null;
   // それ以外は要素の先頭の行
@@ -72,7 +76,7 @@ export function headOf(mark, target) {
 // それ以外は要素の先頭の行。**Front Matter の表の状態は表の行（tr の目印）が出すので、器は出さない。**
 function ownHead(element) {
   const source = isHolder(element) ? sourceLines(element) : null;
-  if (source) return rectOf(source[0]);
+  if (source) return { ...rectOf(source[0]), codeLine: lineOf(element) }; // <pre lang> の器は行の目印が無く、0（番号は 1 つだけ）
   if (element.classList.contains("front-matter")) return null;
   if (element.classList.contains("code-block") && !["mermaid", "plantuml", "wavedrom"].some((kind) => isOwnRef(element, kind))) return null;
   if (element.matches(".code-block, .math-block:not([data-as-text])")) { // 文字で出している数式（IMP-269）は、段落と同じ
@@ -84,7 +88,7 @@ function ownHead(element) {
   if (element.tagName === "LI") {
     const inner = leadingBlock(element);
     const head = inner ? ownHead(inner) : null;
-    if (head && (head.atTop || startsRow(inner, element))) return head;
+    if (head && (head.atTop || head.codeLine || startsRow(inner, element))) return head;
   }
   // 見えるものの無い段落（<a name="x"></a> だけの行）は、すぐ後ろのブロックの先頭の行（BUG-220・BUG-221）
   if (isHollow(element)) {
@@ -129,15 +133,13 @@ function leadingBlock(element) {
 // behindHollow は、見えるものの無い要素 hollow のすぐ後ろのブロックのうち、位置を測る要素を返す。無ければ null。
 //
 // hollow は高さが無く、その場所で測ると、後ろのブロックの番号と少しずれて重なる（見出しで 8〜11px。BUG-221）。後ろで測れば同じ高さに
-// なり、小さいほう（hollow の行）だけが出る（UI-056）。**囲みのコード（自分の目印を持ち、各行に番号の出るもの）は返さない**——同じ
-// 高さにすると、1 行目の番号が隠れる。描いた図は 1 つの番号なので返す。
+// なり、小さいほう（hollow の行）だけが出る（UI-056）。囲みのコードなら、hollow の行の番号は出さない（headOf の codeLine。BUG-231）。
 function behindHollow(hollow) {
   let node = hollow;
   while (node && isHollow(node)) node = skipUnseen(node.nextSibling);
   if (!node || node.nodeType !== Node.ELEMENT_NODE) return null;
   const inner = lineOf(node) > 0 ? node : leadingBlock(node);
-  if (!inner || !isShownInBody(inner)) return null;
-  return lineOf(inner) > 0 && isHolder(inner) && sourceLines(inner) ? null : inner;
+  return inner && isShownInBody(inner) ? inner : null;
 }
 
 // startsRow は、項目 root の先頭の inner（leadingBlock の答え）が、見出しか、コードか、表の最初のセル（か、その中のブロック）か。

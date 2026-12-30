@@ -76,7 +76,8 @@ export function requestRows(scrolled = false) {
 //  2. 目印の無い行（空行・段落の 2 行目以降・注釈の行・描いた図の中の行など）なら、**その前で最も近い、見えている目印**。無ければ、
 //     見えている最初の目印。1 つも無ければ null
 //
-// 2 で見えないものを飛ばすのは、閉じた折りたたみのすぐ後ろの空行を指すものまで消さないため。
+// 2 で見えないものを飛ばすのは、閉じた折りたたみのすぐ後ろの空行を指すものまで消さないため。**見つけた目印が、後ろのコードのために番号を
+// 出さないもの（headOf の codeLine）なら、行もコードの 1 行目になる**（●の出る所と、書く行番号をそろえる。FR-162。BUG-231）。
 export function rowOfLine(line) {
   const last = indexAtOrBefore(marks, line);
   const owners = [];
@@ -91,7 +92,7 @@ export function rowOfLine(line) {
       continue;
     }
     const box = boxOfLine(owner, line);
-    if (box) return rowFrom(box, line, owner.target);
+    if (box) return rowFrom(box, box.codeLine || line, owner.target);
   }
   if (hidden) return null;
 
@@ -180,7 +181,7 @@ function visibleRows() {
     const line = lineOf(mark);
     const source = isHolder(mark) ? sourceLines(mark) : null;
     const found = source ? codeRows(source, line, range) : [{ line, box: headOf(mark, target) }];
-    for (const { line: at, box } of found) if (box) rows.push(rowFrom(box, at, target, origin));
+    for (const { line: at, box } of found) if (box && !box.codeLine) rows.push(rowFrom(box, at, target, origin));
   }
   return innermost(rows);
 }
@@ -219,7 +220,7 @@ function nearestIn(entry, line) {
   const source = isHolder(entry.mark) ? sourceLines(entry.mark) : null;
   const at = source ? entry.line + Math.min(source.length - 1, Math.max(0, line - entry.line)) : entry.line;
   const box = boxOfLine(entry, at);
-  return box ? rowFrom(box, at, entry.target) : null;
+  return box ? rowFrom(box, box.codeLine || at, entry.target) : null;
 }
 
 // codeRows は原文の行のうち、範囲に入る行の位置を返す。i 番目は「器の行 ＋ i」。行は上から順に並ぶので、範囲の端は
