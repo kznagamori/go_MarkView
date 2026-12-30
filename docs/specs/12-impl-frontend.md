@@ -99,6 +99,7 @@ frontend/
 │   ├── tableexpand.js      表の拡大画面（IMP-259。4.186.0）
 │   ├── codeview.js         図とコードの切り替え（IMP-257。4.186.0）
 │   ├── hscroll.js          重ねて出す横スクロールバー（IMP-258。4.186.0）
+│   ├── overlaybuttons.js   本文に重ねるボタンの表示・非表示（IMP-274。4.318.0）
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
 │   ├── menuparts.js        右クリックメニューの項目の組み立てと置き場所（IMP-249。4.93.0）
@@ -169,6 +170,7 @@ frontend/
     - **`commentview.js` は `commentedit.js` を import しない**（`commentedit.js` が `commentview.js` を import する）。吹き出しのボタンの処理は、`comments.js` が `deps` に入れる。
     - **`commentmenu.js` を import してよいのは `comments.js` だけ、`commentnav.js` は `comments.js` と `commentmenu.js` だけとする**（4.191.0。`commentview.js` と `commentedit.js` からは呼ばない——循環する）。
     - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）、`commentnav.js` だけは `zoom.js`（`flushZoom`。IMP-242。4.192.0）と `codeview.js`（`showCode`。IMP-257。4.195.0）とする。
+- **`overlaybuttons.js` は、自前のモジュールのうち `state.js`・`util.js` だけを import する**（4.318.0。IMP-274）。図の保存の枚と本文ペインへのフォーカスは `deps` で受ける。依存するのは `main.js` だけとする——ボタンを作る側（`viewer.js` / `mediabuttons.js` / `tablebutton.js`）は、消しているかを知らないまま作る（見せるかは CSS だけが決める）。
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`viewer.js`・`docswitch.js`・`commentnav.js` は `codeview.js` を import してよい（4.195.0 で実装に合わせた）。**ブロックがコードの表示かを見る `isCodeShown` と、原文と図の入れ替え（`takeDown` / `putUp`）は `drawing.js` に置き**、図を描く側（`lazy.js`・`puml.js`・`wave.js`）は `codeview.js` を import しない（循環する）。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
@@ -216,6 +218,7 @@ export function initToolbar(deps) { /* … */ }
     <button id="btn-linenumbers" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
     <button id="btn-frontmatter" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
     <button id="btn-comments" class="tb-btn tb-toggle" type="button" aria-pressed="false" disabled></button>
+    <button id="btn-overlaybuttons" class="tb-btn tb-toggle" type="button" aria-pressed="true"></button>
     <button id="btn-githubview" class="tb-btn tb-toggle" type="button" aria-pressed="false"></button>
     <button id="btn-diagramstyle" class="tb-btn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
     <button id="btn-theme"    class="tb-btn" type="button"></button>
@@ -296,6 +299,7 @@ export function initToolbar(deps) { /* … */ }
 - **ツールバーのボタンは、群（移動・ファイル・表示・編集・修飾）の順に並べ、群の間に区切り（`.tb-sep`）を置く**（UI-020。4.75.0）。**ボタンの id は変えない**——`panes.js` は `btn-${name}` で id を組み立て、`overlay.js` / `theme.js` も id を直接参照している。並びは `index.html` の順序だけで変わる。**`role="toolbar"` は付けない**（付けると矢印キーでボタン間を移る作法が求められ、`Tab` で移る今の操作（UI-021）と変わる）。
   - **修飾の群（`#tb-format`）は、手前の区切りと一緒に `hidden` で出し入れする**（編集モードの間だけ。UI-020）。**隠すとき、その中のボタンにフォーカスがあれば `#btn-editmode` へ移す**（`hidden` の要素にフォーカスが残ると `Tab` の起点が失われる）。**`#btn-editmode` が `disabled` なら（ファイルの削除・状態画面で終えたとき）、本文ペインへ移す**（`focusViewer()`。4.76.0）。
   - **`GitHub view`（`#btn-githubview`）のボタンは、Front Matter とテーマの間に置く**（UI-020。4.131.0）。`tb-toggle` とし、`aria-pressed` は入れているか。**`disabled` を付けずに読み込み、淡色にしない。** **入れている間は `#btn-frontmatter` を `disabled` にし、`aria-pressed` を偽にする**（UI-021。IMP-269）。
+  - **本文に重ねるボタン（`#btn-overlaybuttons`）のボタンは、コメントと `GitHub view` の間に置く**（UI-020。4.318.0）。`tb-toggle` とし、`aria-pressed` は表示しているか。**`disabled` を付けずに読み込み、淡色にしない**（UI-021）。
   - **`#tree-root-name` は、ツリールートの名前の行（`.tree-root-row`）の中の文字の部分とする**（4.131.0。4.130.0 までは行そのものだった）。行は `#btn-treeup`（「上へ」。UI-035）と名前の 2 つを横に並べる。右クリックメニューの場所の判定（IMP-249 の表の 5）は `#tree-root-name` のままとし、ボタンの上では出さない。
   - **v1.1.0 の `#btn-outline` の `margin-left` は消す**（4.75.0。群の間隔は区切りが受け持つ。DSP-032, DSP-103）。
   - **行番号（`#btn-linenumbers`）と Front Matter（`#btn-frontmatter`）のボタンは、表示の群のアウトラインの右・テーマの左に置く**（UI-020。4.116.0）。どちらも `tb-toggle` とし、`aria-pressed` は、行番号なら出しているか、Front Matter なら見せ方が非表示以外（表・原文）か（UI-021）。**`disabled` を付けずに読み込み、淡色にしない**（`GitHub view` の間の Front Matter を除く。上の `GitHub view` の項目）——文書の有無と種類に関わらず押せ、設定だけが切り替わる（FR-028, FR-029, UI-021）。押したときの処理は IMP-267 / IMP-268 にあり、`toolbar.js` が配線する。
@@ -312,7 +316,7 @@ export function initToolbar(deps) { /* … */ }
 - **コメント（`#btn-comments`）は `disabled` を持った状態で読み込む**（Markdown の文書を表示するまで押せない側に倒す。UI-021。4.169.0）。**図の見た目（`#btn-diagramstyle`）は `disabled` を付けずに読み込み、`GitHub view` を入れている間だけ `disabled` にする。**
 - **図の保存の枚（`#pngpanel`）は 1 つだけ置き、開くときに置き場所へ移す**（IMP-254。4.116.0）——本文から開いたら `#viewer` の中（開いたボタンに付いて本文と一緒にスクロールする。UI-058）、拡大画面から開いたら `#expand-view` の中（拡大画面の上。UI-058）。閉じたら `#app` の直下（上の骨格の位置）へ戻す。**どちらでも `#markdown` の中には置かない**（同じ文書の再描画で消えないように。検索と全選択の対象にしないように）。
 - **`#expand-view` と `#contextmenu` を `#overlay` の中に入れない。** `#overlay` は情報ダイアログとエディタ選択ダイアログの暗幕であり、全面を覆う（IMP-251）。拡大画面はステータス領域を覆わず（UI-104）、右クリックメニューは情報ダイアログの**上に**出る（ライセンス欄。FR-063）。重なり順は DSP-015 が定める。
-- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`、4.169.0 で `btn-comments` / `btn-diagramstyle` / `commentpane` / `commentbtn` / `commentbubble` / `diagramstyle`、4.170.0 で `btn-commentmenu`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
+- **新しい id（`viewer-frame` / `editmode-badge` / `expand-view` / `contextmenu`。4.75.0 で `btn-back` / `btn-forward` / `tb-format` / `btn-strike` / `btn-color` / `btn-treefilter` / `contextsubmenu` / `treefilter`、4.116.0 で `btn-linenumbers` / `btn-frontmatter` / `btn-treesort` / `treesort` / `pngpanel` / `linenumbers`、4.131.0 で `btn-githubview` / `btn-treeup`、4.169.0 で `btn-comments` / `btn-diagramstyle` / `commentpane` / `commentbtn` / `commentbubble` / `diagramstyle`、4.170.0 で `btn-commentmenu`、4.318.0 で `btn-overlaybuttons`）も、同梱資産が決め打ちする id と重ならないことを `scripts/domids` で確かめる**（BR-043, 下記の IMPORTANT）。
 - **`scripts/domids` が読むのは `index.html` だけであり、JavaScript で作る id は検査されない。** v1.1.0 で足したモジュール（IMP-228, IMP-229, IMP-249, IMP-253, IMP-260〜IMP-263）と v1.2.0 で足したモジュール（IMP-264〜IMP-266, IMP-270, IMP-271。4.116.0 の IMP-254, IMP-255, IMP-267, IMP-268, IMP-272 と、4.131.0 の IMP-234, IMP-269, IMP-273 と、4.169.0 の IMP-235, IMP-236, IMP-256, IMP-280, IMP-281 も）は JavaScript で `id` を作らず、要素はクラスで探す（PlantUML の保存のための描き直しが描かせる器の id は、IMP-233 の 2 の連番を使う。WaveDrom の SVG は多くの `id` を持つが、`<img>` の中にあり画面の DOM に出ない。IMP-234）。
 - **画面の id（`index.html` と JavaScript が作る要素）は `user-content-` で始めない**（AR-053）。この接頭辞は文書から生まれる id のためのものである（IMP-117）。**`$(id)`（`util.js`）で画面の要素を探してよいのは、この規則があるからである**——文書から生まれる id（12 までの Mermaid のラベルの id を含む。13 は落とす。IMP-231）は接頭辞で始まり、画面の id と同じ値にならない（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。**CSS の id セレクタ（`#app` など）も、同じ id を持つすべての要素に効く**ため、この規則が要る。
 - **`#btn-edit` と `#btn-editmode` は `disabled` を持った状態で読み込む。** 押せるかどうかは起動後の状態から決める（UI-021。`#btn-edit` は `welcome` では押せず、`#btn-editmode` は起動時に `unavailable`。DSP-320）。**確定するまで押せない側に倒す。**
@@ -397,6 +401,7 @@ UI-022 を実装する。
 | `icon-expand` | 図と画像と**表（FR-126。4.186.0）**の「拡大画面」ボタン（UI-053, DSP-124） | `screen-full` |
 | `icon-comments` | ツールバー「コメント」（UI-020, FR-160。4.169.0）と、文字を選ぶと浮かぶ `Comment` のボタン（DSP-133） | `comment` |
 | `icon-more` | コメントペインの上端のボタン（UI-059, FR-162。4.170.0） | `kebab-horizontal` |
+| `icon-overlaybuttons` | ツールバー「本文に重ねるボタン」（UI-020, FR-127。4.318.0。利用者の判断） | `stack` |
 | `icon-diagramstyle` | ツールバー「図の見た目」（UI-020, FR-073。4.169.0）。**`icon-diagram` を参照で共用する**（同じ絵柄。上の「シンボルは 1 つだけ定義して共用する」） | `workflow` |
 | `icon-githubview` | ツールバー「`GitHub view`」（UI-020, FR-072。4.131.0。利用者の判断。**GitHub のマーク（`mark-github`）は使わない**——UI-020） | `repo` |
 | `icon-treeup` | ファイルツリーの「上へ」（UI-035, FR-039。4.131.0） | `arrow-up` |
@@ -475,6 +480,7 @@ export const state = {
   wavedromTheme: 'default',
   commentsVisible: false,  // コメントペインを出す設定か（FR-160。ConfigDTO。4.169.0）
   commentGrayDone: true,   // コメントを Done にしたら灰に変えるか（FR-163。ConfigDTO。4.317.0）
+  overlayButtons: true,    // 本文に重ねるボタンを出すか（FR-127。ConfigDTO。4.318.0）
   comments: [],            // 表示中の文書のコメント（CommentDTO の並び。IMP-324。4.169.0）
   commentRev: 0,           // その版（IMP-302, IMP-324）
 };
@@ -492,6 +498,7 @@ export const state = {
 - **`gitHubView` も保存する設定であり、`configPatch` に含める**（UI-110。4.131.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も `frontMatter` は利用者が選んだ値のまま持ち、書き換えない**（FR-029, FR-072）。
 - **`mermaidTheme` / `mermaidColor` / `plantumlTheme` / `plantumlColor` / `wavedromTheme` / `commentsVisible` も保存する設定であり、`configPatch` に含める**（UI-110。4.169.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も、図の見た目の値は利用者が選んだまま持つ**（FR-073）。
 - **`commentGrayDone` も同じ**（UI-110, FR-163。4.317.0。`SAVED_KEYS` に足す）。**既定が真なので、`configPatch` に入れ忘れると、ほかの設定を変えただけで偽が Go へ渡り、黙って無効になる。** `state` の初めの値も真とする（起動の応答がゼロ値のときに、無効で始まらないように）。
+- **`overlayButtons` も同じ**（UI-110, FR-127。4.318.0。`SAVED_KEYS` に足し、`state` の初めの値も真とする）。送り忘れると、ほかの設定を変えただけで、次の起動からボタンが黙って消える。
 - **`comments` と `commentRev` は Go 側の一覧の写しであり、`configPatch` には含めない**（4.169.0）。**`commentRev` が手元より小さいものは写さない**（コメントの書き込みの応答と `document:changed` の到着順は決まっていない。IMP-280）。
 - **`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc` も保存する設定であり、`configPatch` に含める**（UI-110。4.116.0）。起動時に `init.config` の値を写す（IMP-211。写さない場合に起きることはツリーのフィルターと同じ）。**保存しない次の値は `state` に置かない**（上の規則）: 図の保存の途中か（`pngpanel.js` のモジュール変数。IMP-254）、保存の枚の色（`Colors`。開くたびに `state.theme` から決める。FR-123）、PNG の上限（`InitialStateDTO` の値を `initPngPanel` に渡す。IMP-211）。**文書の版は `state.doc.docSeq`（`DocumentDTO` の写し。IMP-302）を読み、別に持たない**（4.116.0）。
 
@@ -503,10 +510,10 @@ export function configPatch()   // ConfigDTO（IMP-303）を組み立てる
 export function saveConfig()    // 現在の状態を Go 側へ通知する
 export function disableConfigSave() // このウィンドウでの保存を止める（IMP-211 のゼロ値。戻す手段は持たない。4.111.0 で書いた）
 export function diagramLook()   // 図の見え方を決める設定（テーマと図の見た目の 5 つ）を 1 つの文字列にする（IMP-264, IMP-269。4.177.0）
-export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 16 項目。4.317.0 で 1 つ増えた）を state へ写す（IMP-211。4.125.0）
+export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 17 項目。4.318.0 で 1 つ増えた）を state へ写す（IMP-211。4.125.0）
 ```
 
-- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 16**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView` と、4.169.0 の 6 項目と、4.317.0 の `commentGrayDone`）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
+- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 17**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView` と、4.169.0 の 6 項目と、4.317.0 の `commentGrayDone` と、4.318.0 の `overlayButtons`）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
 
 - **`api.updateConfig` を直接呼ばない。** バインドメソッドの呼び出しは Wails がメッセージごとに処理するため、立て続けに 2 つ投げると**到着順が入れ替わりうる**。実際に、ペインの開閉と別の設定変更を続けて行うと先に投げたほうが後に処理され、新しい値が古い値で上書きされた。`saveConfig` は前の応答を待ってから次を送ることで順序を保つ。
 - 送信待ちが既にあるときは新たに積まない。`ConfigDTO` は差分ではなく状態の全体であり、待っている 1 つが送信時点の最新を読めば足りる。
@@ -533,6 +540,7 @@ async function boot() {
   initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton }); // 4.131.0（IMP-269。後の 2 つは 4.169.0）。#app の data-view を、最初の renderDocument より前に当てる
   initTreeUp({ api, notify: notifyError, applyTreeAction, focusTree, isBlocked });                     // 4.131.0（IMP-273）
   initPngPanel({ maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide }, { api, notify: notifyError, focusViewer, isDialogOpen: () => isAboutOpen() || isEditorsOpen(), isExpandOpen }); // 4.116.0（IMP-254）。後の 2 つは 4.117.0
+  initOverlayButtons({ closePngPanel, isPngSaving, focusViewer });                                      // 4.318.0（IMP-274）。#app の is-overlay-hidden を、最初の renderDocument より前に当てる
   initDiagramStyle({ focusViewer });                                                                   // 4.169.0（IMP-256）
   initComments({ api, notify: notifyError, focusViewer, openButtonMenu, isEditModeStarting });         // 4.169.0（IMP-280。openButtonMenu は 4.170.0、isEditModeStarting は 4.171.0）。重なる形のスクロールバーの幅もここで測る（4.179.0）
   applyHistory(init.history);                                         // toolbar.js。戻る・進むの淡色（IMP-323）
@@ -551,7 +559,7 @@ async function boot() {
 - **`initSearch` は最初の `renderDocument` より前に呼ぶ。** `renderDocument` は検索を閉じる処理を含む（IMP-220）ため、検索バーが未構築だと参照できない。
 - **文書は `navigate.js` の `showDocument` で出す**（`renderDocument` とツリーの強調・展開の追随を 1 か所にまとめた入口。DSP-331）。**ツリーの経路を開くのは、`doc.sameDocument` が偽のとき（表示する文書が替わったとき）だけとし、真なら強調の合わせ直し（`filetree.js` の `markSelected()`。公開する）だけを行う**（利用者が閉じたディレクトリを開き直さず、ツリーをスクロールしない。FR-014, FR-032。4.171.0。利用者の判断。[BUG-101](../bugs/2026-12-20-bug-101-tree-reopens-on-update.md)）。`F5` では、ツリーを読み直す側（IMP-240）が経路を開く。**開けなかった理由は `status.js` の `notifyError` で出す**——色を呼び出し側で決めない（警告の種別は警告の色。IMP-315）。（4.105.0 で実物に合わせた。それまでは `renderDocument` と `showMessage(errorText(...), 'error')` を直接呼ぶ形で書いていた。）
 - **`GetInitialState` がパニックを回復してゼロ値を返したとき**（IMP-022, IMP-310。4.105.0）: `config.theme` は空文字、表示の真偽値はすべて偽、幅は 0、`extensions` の並びは `null`、`document` / `error` は `null`、`stateKind` は空文字で届く。**壊れはしない**（4.105.0 に実物で確かめた）——`applyTheme('')` は Light に倒れ、`clampWidth` が幅を最小の 160 にし、`initTreeFilter` は `null` の並びを空として扱い、`stateKind` が空なので `welcome` の操作案内が出る。**ただしゼロ値をそのまま写すと、アウトラインもファイルツリーも隠れ、ツリーのフィルターの `Diagrams` も外れた画面になり、最初の `saveConfig` がそれを送る**（Go 側は幅だけを既定値へ戻す。IMP-153）。**往路の `config.theme` は必ず `light` / `dark` である**（解決済み。IMP-303）ため、**空文字ならゼロ値とみなし、`applyPanes` には `init.config` ではなく `state` の初期値（UI-110 の既定値と同じ）を渡し、ツリーのフィルターは写さない**（`applyPanes` を飛ばすと、幅の CSS 変数とボタンの `aria-pressed` が書き出されない。4.111.0 で実物に合わせた。それまでは「`applyPanes` とツリーのフィルターの写しを行わず」としていた）。**そのウィンドウでは設定を保存しない**——`boot` が `state.js` の `disableConfigSave()`（IMP-210）を 1 度だけ呼び、以後 `saveConfig` は `UpdateConfig` を送らずに解決した `Promise` を返す。初期値で進めても、送れば保存してある設定が既定値で上書きされる（`config.SaveChanges` は起動時に読んだ値と違う項目を書く。IMP-151）ためである（利用者の判断）。このため、そのウィンドウではツリーのフィルターの切り替えも Go へ届かず、ツリーの中身には効かない（Go 側は `UpdateConfig` で受け取った値で絞る。IMP-271, IMP-303）。**ウィンドウの大きさを控える `NoteWindowSize`（IMP-194, IMP-246）は止めない**——値を渡さず、ディスクへも書かず、大きさは Go 側が Wails のランタイムから読むため、ゼロ値を持ち込まない（閉じるときに大きさを読んで書くのは Go 側の手順で、`NoteWindowSize` を呼ぶかどうかでは変わらない。4.111.0）。
-- **行番号・Front Matter・PNG の倍率と背景・ツリーの並び順（4.116.0 の 6 項目）と `GitHub view`（4.131.0）と、図の見た目の 5 項目と `commentsVisible`（4.169.0）と、`commentGrayDone`（4.317.0）も、`init.config` から `state` へ写す**（IMP-210）。写さないと、ボタンの押下状態・ツールチップ・枚の初めの値が既定値になり、最初の `saveConfig` が既定値を送って保存値を上書きする（ツリーのフィルターと同じ理由。4.76.0）。**上のゼロ値のときは、ツリーのフィルターと同じく写さない**（`state` の初期値＝UI-110 の既定値のまま）。**`InitialStateDTO` の PNG の上限（`pngMaxPixels` / `pngMaxSide`。IMP-303）は `state` に置かず、`initPngPanel` に渡す**（保存しない値。IMP-210）。ゼロ値なら上限が 0 になり、図の保存はどの倍率も選べない（保存できない側に倒す。Claude の案）。
+- **行番号・Front Matter・PNG の倍率と背景・ツリーの並び順（4.116.0 の 6 項目）と `GitHub view`（4.131.0）と、図の見た目の 5 項目と `commentsVisible`（4.169.0）と、`commentGrayDone`（4.317.0）と、`overlayButtons`（4.318.0）も、`init.config` から `state` へ写す**（IMP-210）。写さないと、ボタンの押下状態・ツールチップ・枚の初めの値が既定値になり、最初の `saveConfig` が既定値を送って保存値を上書きする（ツリーのフィルターと同じ理由。4.76.0）。**上のゼロ値のときは、ツリーのフィルターと同じく写さない**（`state` の初期値＝UI-110 の既定値のまま）。**`InitialStateDTO` の PNG の上限（`pngMaxPixels` / `pngMaxSide`。IMP-303）は `state` に置かず、`initPngPanel` に渡す**（保存しない値。IMP-210）。ゼロ値なら上限が 0 になり、図の保存はどの倍率も選べない（保存できない側に倒す。Claude の案）。
 - **`index.html` は `#app` に `data-theme="light"` を持って読み込まれる**（IMP-202）。`applyTheme` までの間は Light で描かれうるため、`<head>` 内のインラインスクリプトで暫定的に `prefers-color-scheme` を反映してよい（**MAY**。いまは入れていない）。（4.105.0 で骨格と実物に合わせた。それまでは「`data-theme` を持たない状態で読み込まれる」「してもよい（SHOULD）」としていた。）
 
 - **`InitialStateDTO.platform`（IMP-303）を、`#app` の `data-platform` に入れる**（4.186.0）。使うのは、DSP-011（L1 の Dark の、チェックの無い部品）と DSP-020（Linux の書体の並び）だけとする。**最初の文書を描く前に入れる**（後で入れると、書体の探し直しがもう 1 度起きる）。描画スモークと `ghcompare` のページには付かず、Windows と同じ指定で描かれる。
@@ -1880,6 +1888,15 @@ export function initShortcuts(handlers)  // id をキーとする処理の表
 - **`Esc` の拡大画面の段は、表の拡大画面（IMP-259）でも同じに閉じる。** 拡大画面を開いている間のキーは、`pngwire.js` が、図と画像なら `handleExpandKey`、表なら `handleTableExpandKey` へ渡す。
 - `Ctrl` + `+` / `-` / `0` と `Ctrl` + ホイールは、表の拡大画面の間は、表の文字の大きさを変える（IMP-242 の「本文の倍率を変えない」と同じ見分け方）。
 
+**4.318.0 で足す割り当て**（UI-090）
+
+| id | キー | 処理 | 返り値 |
+| --- | --- | --- | --- |
+| `overlayButtons` | `Ctrl+Shift+B` | IMP-274 の `toggleOverlayButtons()`。**ツールバーのボタンと同じ入口を通す** | なし（文書が無くても設定を切り替えるため、いつも既定の動作を止める。FR-127） |
+
+- 入力欄の中でも働き、編集欄が開いていても拒まない（本文も入力も変わらない。FR-127）。拡大画面・ダイアログ・右クリックメニューの表示中は、ほかの割り当てと同じく働かせない（UI-090）。
+- W1（WebView2）と L1（WebKitGTK）のどちらでも、画面に届くことを実現性検討で確かめた（W1 は本物の実行ファイル、L1 は仮想の画面）。ツールチップのキー表記は `Ctrl+Shift+B` とする。
+
 ### IMP-245: ドラッグ＆ドロップ **MUST**
 
 FR-011 / UI-070 を実装する。
@@ -3201,7 +3218,7 @@ export function applySourceView(root)     // 描いた PlantUML と WaveDrom の
 
 **4.186.0**: 切り替えの前に `suspendCodeViews()`（IMP-257）を呼び、終えた後に当て直す。`Show code` のボタンは、`GitHub view` の間は Mermaid の図にだけ出す（IMP-228）。重ねる横スクロールバー（IMP-258）と表の拡大画面（IMP-259）は `GitHub view` でも働く。
 
-## 12.8 ファイルツリーの操作（IMP-270 系）
+## 12.8 ファイルツリーの操作と、本文に重ねるボタンの切り替え（IMP-270 系）
 
 FR-036 / FR-037 / UI-032 / UI-033 のフロントエンド側（4.75.0）と、FR-038 / UI-034 の並べ替え（4.116.0）。**パスの検査は Go 側が行う**（IMP-135, IMP-196）。ここは、メニューと枚を出し、押された操作を Go へ渡し、結果を画面へ写すことだけを行う。
 
@@ -3328,6 +3345,29 @@ export function openPaths()                        // 開いている項目の d
 - `await api.canSetTreeRootUp()`（IMP-310）の結果で `#btn-treeup` の `disabled` を決める。**根かどうかをパスから判断しない**（IMP-300 の 2）。呼ぶのは `loadTreeRoot` が終わった後（起動時・ツリールートが変わるすべての契機がここを通る）。**`filetree.js` の `loadTreeRoot` の終わりの 1 か所で、`initFileTree` の `deps` で受けた関数（`main.js` が `refreshTreeUp` をつなぐ）を呼ぶ**——`loadTreeRoot` を呼ぶ側ごとに足すと、1 か所忘れただけで淡色が古いまま残る（4.132.0 で担当を書いた）。**一覧を読めなかったときも呼ぶ**（`finally`）——根かどうかは一覧の成否と関係が無く、呼ばないと、起動時のツリールートを一覧できないときにボタンが淡色のままになり、上へ移る手段が無くなる（`goUp()` の手順 1）。`filetree.js` は `treeup.js` を import しない。応答を待つ間にツリールートがまた変わっていたら、結果を捨てる。
 - **`disabled` にする前にボタンにフォーカスがあれば、`deps.focusTree()` でツリーの `tabindex="0"` の項目（IMP-248）へ移す**（UI-035）。
 - ツールチップは `S.tipTreeUp` にキー `Alt+↑` を足す（IMP-247）。
+
+### IMP-274: 本文に重ねるボタンの表示・非表示 **MUST**
+
+FR-127 / UI-020 / UI-053 / DSP-136 を実装する（4.318.0）。配置は `js/overlaybuttons.js`。**ボタンを作る側（IMP-221, IMP-228, IMP-257, IMP-259, IMP-264）は変えない**——いつもどおりに作り、見せるかどうかは `#app` のクラスと CSS だけで決める。
+
+```js
+// js/overlaybuttons.js — 自前のモジュールのうち state.js・util.js だけを import する（IMP-200）
+export function initOverlayButtons(deps)   // { closePngPanel, isPngSaving, focusViewer }。#app の is-overlay-hidden と #btn-overlaybuttons の aria-pressed を state.overlayButtons に合わせる（IMP-211。最初の renderDocument より前）
+export function toggleOverlayButtons()     // ツールバーのボタンと Ctrl+Shift+B の共通の入口（IMP-244）。いつも true
+```
+
+**切り替え**（`toggleOverlayButtons()`）
+
+1. 保存の途中でなければ、図の保存の枚を閉じる（`deps.closePngPanel(false)`。IMP-254）。開いたままだと、開いたボタンが消えて枚だけが残る（実現性検討の試作で確かめた）。
+2. **これから消すときは、消すボタンの中にフォーカスがあれば `deps.focusViewer()` で本文ペインへ移す。** 消した後では、フォーカスが `body` へ落ちて `PageDown` が効かない（同。W1 と L1 の両方で起きた。IMP-202 の「隠す前に移す」と同じ形）。編集のボタンと並べ替えのボタンは消さないので、フォーカスを動かさない。
+3. `state.overlayButtons` を反転し、`#app` の `is-overlay-hidden` と `aria-pressed` を合わせる。
+4. `saveConfig()` を呼ぶ（UI-110）。
+
+- **`display: none` と `hidden` で消さない。`visibility: hidden` で消す**（DSP-136）。画像のボタンの置き場所（IMP-228 の `is-outside`）は、ボタンの並びの幅を測って決めており、幅が 0 だと「まだ決めない」と判断する。`display: none` では、消したまま開いた文書で後からボタンを出すと、置き場所が決まっていない（実現性検討の試作で、W1 と L1 の両方で確かめた）。`visibility: hidden` は、場所を保ったまま、描かず・押せず・`Tab` で止まらず・読み上げられない。
+- **器（`.media-actions`）ごと消し、編集のボタンだけを `visibility: visible` で見せる。** 器を残すと、見えない器が下の文字の選択と押下を受け取る。
+- **文書を読み直さず、図も描き直さない。** `keepReadingPosition`（IMP-267）も要らない——本文の寸法が 1 つも変わらない。行番号とコメントの位置（IMP-280 の見張りは `#markdown` の中だけを見る）も求め直さない。
+- **ボタンへフォーカスを戻す所は、戻したボタンが実際にフォーカスを受け取ったかを確かめる**（IMP-254 の `focusBack`）。保存の途中にボタンを消すと、保存を終えて枚を閉じるときの戻し先が、DOM にはあるのに見えない。`checkVisibility()` は、引数なしでは `visibility` を見ない。受け取らなければ次の候補へ、無ければ本文ペインへ移す。
+- 拡大画面を開いている間はキーが届かず（IMP-244）、ツールバーは拡大画面の下に隠れるので、閉じたときの戻し先が消えていることは無い。
 
 ## 12.9 コメント（IMP-280 系）
 
@@ -3584,6 +3624,7 @@ export const S = {
   tipGitHubView:        'GitHub view / GitHub の表示',                     // UI-024, FR-072（4.131.0）。状態で変えない
   tipComments:          'Comments / コメント',                              // UI-024, FR-160（4.169.0）。状態で変えない
   tipCommentsMarked:    'Comments / コメント (this document has open comments)', // 黄色い点を出している間の aria-label（UI-021。4.169.0）
+  tipOverlayButtons:    'Overlay buttons / 本文に重ねるボタン',             // UI-024, FR-127（4.318.0）。状態で変えない
   tipDiagramStyle:      'Diagram style / 図の見た目',                       // UI-024, FR-073（4.169.0）。ショートカットを持たない
 
   // ファイルツリーペインの見出しのボタンとフィルターの選択肢も英日併記（UI-024。4.75.0）
@@ -3924,6 +3965,10 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
   - **4.169.0 で足した部品**（規定はそれぞれの ID が持つ）: 図の見た目のボタン（`#btn-diagramstyle`）は `aria-haspopup="dialog"` と `aria-expanded`、枚（`#diagramstyle`）は `role="dialog"` と `aria-label`（`S.styleTitle`）、見た目と色の組は見出しを名前に持つ `role="radiogroup"`、**色の見本は色の名前を `aria-label` に持つ**（IMP-256）。コメントのボタン（`#btn-comments`）は `aria-pressed` と、黄色い点を出している間だけ変わる `aria-label`、●は `aria-label`（数と行）と `aria-expanded`、吹き出しは `role="dialog"` と `aria-label`（`S.commentLine(行)`）（IMP-280）。**上端のボタン（`#btn-commentmenu`。4.170.0）は `aria-label`（`S.commentMenu`）・`aria-haspopup="menu"`・開閉に合わせた `aria-expanded`、`#commentbtn` は文言そのものを名前に持つ**（4.171.0 で書き足した）
   - WaveDrom の図の `<img>` の `alt` は空でない文字列（`S.waveAlt`。`WaveDrom diagram`）とする（原文の `<pre>` は `hidden` で読み上げられないため。IMP-234）
 
+**4.318.0 で足したもの**
+
+- 「本文に重ねるボタン」のボタン（`#btn-overlaybuttons`）は、`aria-pressed`（表示しているか）と、ツールチップと同じ文字列の `aria-label` を持つ。消したボタンは `visibility: hidden` なので、支援技術にも出ない（IMP-274）。
+
 **4.186.0 で足したもの**
 
 - 図とコードの切り替えのボタンは、押下状態（`aria-pressed`）を持たず、`aria-label` を押すと出るほうの名前に替える（UI-053）。
@@ -3992,6 +4037,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 | IMP-271 | ファイルツリーのフィルター | MUST |
 | IMP-272 | ファイルツリーの並べ替えの枚 | MUST |
 | IMP-273 | ツリールートを 1 つ上へ移す | MUST |
+| IMP-274 | 本文に重ねるボタンの表示・非表示 | MUST |
 | IMP-280 | コメントペインと吹き出し | MUST |
 | IMP-281 | コメントの位置とハイライト | MUST |
 | IMP-282 | コメントの色と完了・未完了の移動 | MUST |

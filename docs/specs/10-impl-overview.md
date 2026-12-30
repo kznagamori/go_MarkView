@@ -261,6 +261,7 @@ go_MarkView/
 ```
 
 - `internal/` 配下は外部から import されないことを保証する目的で使用する。
+- **4.318.0 で足すもの**（`v1.2.0-rc.9`）: `frontend/js/` の `overlaybuttons.js`（IMP-274）。
 - **4.186.0 で足すもの**（`v1.2.0-rc.8`）: `document` の `commentmark.go`（IMP-139）、`renderer` の `emojisize.go`（IMP-145）と `mathgithub.go`（IMP-146。4.204.0）と `mathtex.go`（同。4.213.0）と `mathhtml.go`（IMP-148。4.214.0）と `mathrawcode.go`（IMP-113。4.235.0）と `mathopencode.go`（同。4.236.0）と `mathplace.go`（IMP-146, IMP-148。4.220.0）と `alertmarker.go`（IMP-112。4.221.0）と `emojihtml.go`（IMP-147。4.207.0）と `shortcode.go`（同。4.208.0）、`opener` の `newwindow.go`（IMP-174）、`session` の `cascade.go`（IMP-193）、`desktop` の `newwindow.go` と `cascade_*.go`、`frontend/js/` の `codeview.js`・`hscroll.js`・`tableexpand.js`・`tablebutton.js`・`commentstate.js`（IMP-200）、4.191.0・4.195.0 で分けた `commentmenu.js`・`commentnav.js`・`menuplace.js`・`errortext.js`・`commentindex.js`、4.204.0 で足した `githubmath.js`。**新しいパッケージは作らない。**
 - **4.169.0 で足すもの**（`v1.2.0-rc.7` の追加要望）: `document` の `comment*.go`（IMP-139）、`renderer` の `commentblocks.go`（IMP-139）、`desktop` の `comment.go` と `dto_comment.go`（IMP-199, IMP-324）、`frontend/js/` の図の見た目とコメントのモジュール（IMP-200）、`frontend/vendor/plantuml/themes.js`（IMP-236）。**新しいパッケージは作らない。**
 - **4.116.0 で足したもの**: `internal/pngsave`（図の PNG 保存。IMP-185 系。利用者の判断）、`renderer` の `frontmatter*.go`（IMP-125）と `lines.go`（IMP-129）、`filetree` の `sort.go`（IMP-137）と `times_*.go`（IMP-136）、`desktop` の `png.go` と `dto_png.go`（IMP-197, IMP-318）。どれも 400 行の目安で分ける（`renderer` の Front Matter は 3 つに分けておく）。あわせて、rc.3 の実装で足した `session/window.go` を一覧に足した。

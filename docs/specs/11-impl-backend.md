@@ -2595,6 +2595,9 @@ type Config struct {
 
     // v1.2.0-rc.9 の追加要望（FR-163。4.317.0）
     CommentGrayDone bool `json:"commentGrayDone"` // コメントを Done にしたら灰に変えるか。既定 true
+
+    // 本文に重ねるボタンを出すか（FR-127。4.318.0）
+    OverlayButtons bool `json:"overlayButtons"` // 既定 true
 }
 ```
 
@@ -2625,7 +2628,7 @@ type Config struct {
 // TreeSortKey は "name"、TreeSortDesc は false（FR-028, FR-029, FR-123, FR-038。4.116.0）。
 // GitHubView は false（FR-072。4.131.0）。
 // MermaidTheme・PlantUMLTheme・WaveDromTheme は "default"、色の 2 つは空文字、CommentsVisible は false（FR-073, FR-160。4.169.0）。
-// CommentGrayDone は true（FR-163。4.317.0）。
+// CommentGrayDone は true（FR-163。4.317.0）。OverlayButtons は true（FR-127。4.318.0）。
 func Default() Config
 
 // Load は設定を読み込む。**エラーを返さない。**
@@ -2656,7 +2659,7 @@ func ThemeFromPatch(current, patch string) string
 ```
 
 - `Save` は同一ディレクトリの一時ファイルへ書き出し、`os.Rename` で置き換える（UI-112）。
-- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。**`v1.2.0-rc.4` までの設定ファイルには 4.116.0 の 6 項目（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）が、`v1.2.0-rc.5` までの設定ファイルには `gitHubView`（4.131.0）が、`v1.2.0-rc.6` までの設定ファイルには 4.169.0 の 6 項目（図の見た目の 5 つと `commentsVisible`）が、`v1.2.0-rc.8` までの設定ファイルには `commentGrayDone`（4.317.0）が無く、既定値で始まる**（UI-113）。**`commentGrayDone` の既定は真なので、ここでゼロ値になると、黙って無効になる**（真偽値は `Normalize` では直せない）。
+- `Load` は JSON の部分的な欠落を許容する。`Default()` を初期値とした構造体へ `json.Unmarshal` することで、未指定項目に既定値が残る。**v1.1.0 までの設定ファイルにはツリーのフィルターの項目が無く、既定値（図は表示、画像は非表示）で始まる**（UI-113。4.75.0）。**`v1.2.0-rc.4` までの設定ファイルには 4.116.0 の 6 項目（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）が、`v1.2.0-rc.5` までの設定ファイルには `gitHubView`（4.131.0）が、`v1.2.0-rc.6` までの設定ファイルには 4.169.0 の 6 項目（図の見た目の 5 つと `commentsVisible`）が、`v1.2.0-rc.8` までの設定ファイルには `commentGrayDone`（4.317.0）と `overlayButtons`（4.318.0）が無く、既定値で始まる**（UI-113）。**この 2 つの既定は真なので、ここでゼロ値になると、黙って無効になる・ボタンが黙って消える**（真偽値は `Normalize` では直せない）。
 - **保存は `SaveChanges` で行う**（UI-115。4.97.0）。保存の直前に `Read` でファイルを読み直し、**このインスタンスが変えた項目だけを書き、変えていない項目は他のインスタンスが書いた値を残す。** 呼び出し側（`App.persistConfig`。IMP-194）は、成功したら `base`（`App.savedCfg`。IMP-190）を `cur` に置き換え、失敗したら残して次の保存で書き直す。**読み直した値を `App.cfg` へ反映しない**（実行中に他のインスタンスへ追従しない。UI-115）。`v1.2.0-rc.1` までは `Save(App.cfg)` で構造体全体を書いており、テーマに触れていないインスタンスが起動時のテーマを書き戻した（[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）。
 - **`Read` は、土台にできないときにエラーを返す。** `Load` のように既定値を返すと、ファイルが消えていたときに、このインスタンスが変えていない項目を既定値で書き潰す。エラーなら `SaveChanges` は `cur` をそのまま書く（それまでの `Save` と同じ）。
 - **`Merge` は項目をリフレクションで並べる**（`Config` の項目はすべて比較できる型。4.116.0 と 4.169.0 の 6 項目ずつも同じ）。`Config` に項目を足したときに、書き足しを忘れて「その項目だけ保存されない」状態を作らないためである。UT-507 が項目の数を固定する。
