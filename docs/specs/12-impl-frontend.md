@@ -46,7 +46,7 @@ frontend/
 │   ├── frontmatter.js      Front Matter の見せ方の切り替え（IMP-268。4.116.0）
 │   ├── githubview.js       GitHub view の切り替え（IMP-269。4.131.0）
 │   ├── githublinks.js      GitHub view の間の、裸の URL のリンクの範囲（IMP-269。4.163.0）と、文字だけで出すリンク（4.250.0）
-│   ├── githubmath.js       GitHub view の間、GitHub が数式にしない $…$ を文字で出す（IMP-269。4.204.0）
+│   ├── githubmath.js       GitHub view の間、GitHub が数式にしない $…$ を文字で出す（IMP-269。4.204.0）。MathML の空きの置き換え（IMP-232。4.305.0）
 │   ├── linerows.js         行の目印の見張りと、見えている行の位置（IMP-267 と IMP-280 が使う。4.169.0 で linenumbers.js から分ける）
 │   ├── linehead.js         目印の先頭の行の位置（どの要素のどの行の高さで測るか。IMP-267。4.295.0 で linerows.js から分けた）
 │   ├── comments.js         コメントの画面の入口。ペインの出し入れと、ペインを押したときの振り分け（IMP-280。4.169.0。4.179.0 で下の 6 つに分けた）
@@ -139,7 +139,7 @@ frontend/
 - **4.131.0 で足したモジュールの import の制約**（どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`wave.js` は `puml.js` と同じ側に置く**——自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`drawing.js`・`media.js`（`onDiagramSettled`）・`search.js`（`syncHits`）・`waveskin.js` だけを import し、`lazy.js` を import しない。**`waveskin.js` は自前の他のモジュールを import しない**（描画スモークが直接読めるように）。
   - **`githubview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`toolbar.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`lazy.js`・`tablesort.js`・`frontmatter.js`・`githublinks.js`（4.163.0）・`githubmath.js`（4.204.0）・`codeview.js`（4.186.0）だけを import する**（IMP-269）。検索を閉じる・保存の枚を閉じる・保存の途中か・編集欄が開いていれば拒む（`refuseIfEditing`）・修飾のボタンの淡色・本文ペインへのフォーカス・**図の見た目の枚を閉じることとボタンの淡色（4.169.0）**は `deps` で受ける。トランジションを止める処理は、`theme.js` の中から `util.js` の `withoutTransitions(fn)` へ出して、両方から使う。**`githubview.js` に依存するのは `main.js` だけとし、ほかのモジュールは `state.gitHubView` を読む**（4.132.0 で `viewer.js` を外した——`renderDocument` からは呼ばない。IMP-269。`lazy.js`・`tablesort.js`・`frontmatter.js`・`format.js` が `githubview.js` を import すると循環する）。
-  - **`githublinks.js` と `githubmath.js`（4.204.0）は、自前のモジュールのうち `state.js`・`refs.js` だけを import する**（4.163.0）。`viewer.js` と `githubview.js` が使う。
+  - **`githublinks.js` と `githubmath.js`（4.204.0）は、自前のモジュールのうち `state.js`・`refs.js` だけを import する**（4.163.0）。`viewer.js` と `githubview.js` が使う。`githubmath.js` は `lazy.js` も使う（`spaceMathML`。IMP-232。4.305.0）。
   - **`treeup.js` は、自前のモジュールのうち `state.js`・`strings.js`・`util.js`・`toolbar.js` だけを import する**（IMP-273）。Go の呼び出しとツリーの組み直しは `deps` で受ける。
 - **4.142.0 で、400 行の目安（IMP-011）を超えるため分けた 3 つの import の制約**（rc.6 の実装。どれも中身は元の節のまま）:
   - **`treeroot.js` は、自前のモジュールのうち `state.js`・`status.js`・`filetree.js`・`util.js` だけを import する**。`tree:root-changed` の受け方（IMP-319）・`applyTreeAction`（IMP-270, IMP-273）・控えた再描画の表示用パスの差し替え（IMP-264）を持ち、**購読と配線は `main.js` のまま**とする。
@@ -1244,6 +1244,7 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
       errorColor:   'var(--danger-fg)',   // 既定の #cc0000 を使わせない（下記）
       trust:        false,                // NFR-030
     });
+    spaceMathML(el);                      // MathML の空き（下記。4.305.0）
   });
 ```
 
@@ -1254,6 +1255,11 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
 - 失敗時は `throwOnError: false` により元のソースが赤字で出力される。DSP-271 の「元のソースを `--danger-fg` の等幅テキストで表示」と一致する。
 - **`errorColor` を必ず渡す。** 省略すると KaTeX が既定の `#cc0000` を**インラインスタイル**として書き込み、CSS からは `!important` なしに上書きできない。テーマにも追従しなくなる。トークンを参照する式（`var(--danger-fg)`）をそのまま渡せば、解決は要素の位置で起きるため Light / Dark の双方に追従する。
 - **`GitHub view`（FR-072）でも描き直さない**（4.131.0）。KaTeX は、見える HTML（`.katex-html`）と、読み上げのための MathML（`.katex-mathml`）の両方を出している（`output` の既定の `htmlAndMathml`。**変えない**）。`GitHub view` では CSS が MathML の側を見せて HTML の側を隠す（DSP-024）——描き直した場合と寸法が同じになることを試作で確かめた。
+- **描いた直後に、MathML の空きを、文字から要素に置き換える**（`githubmath.js` の `spaceMathML(element)`。4.305.0。[BUG-225](../bugs/2026-12-30-bug-225-math-space-lost.md)）。KaTeX は、狭い空き（`\,`・`\:`・`\;`・`\!` と、同じ幅の `\mkern`）を `mrow` などの中に空白の文字のまま置く。MathML を描く WebView は、文字を持てない要素の中の文字を無視するので、`GitHub view` で空きが消える。
+  - KaTeX が空きに使う 8 通りの文字を、GitHub と同じ幅の `mspace` に替える: 1/18em・3/18em・4/18em・5/18em を小数 3 桁に丸めたもの（0.056・0.167・0.222・0.278em）と、その負の値。`\,`・`\:`・`\;`・`\!` の幅は公開ページで確かめた。残りは同じ丸め方で書いた（GitHub の実物では未確認）
+  - **見せている側にかかわらず、描くたびに行う。** 切り替えでは描き直さないためである。既定の表示では MathML は隠れているので、見た目は変わらない
+  - `annotation`（TeX ソース）は触らない。`githubmath.js` が、数式を元に戻すときに読む
+  - **KaTeX を更新して空きの文字が変わると、この置き換えは効かなくなる。** 描画スモークが、要素の外に残った文字と、空きの幅を見張る（UT-826 のケース 76〜80）
 - テーマ切り替えでの再描画は不要とする。KaTeX の出力は文字色を継承させる（DSP-271）ため、CSS の切り替えだけで追随する。この点が Mermaid（再描画が必要。IMP-231）と異なる。
 
 ### IMP-233: PlantUML の初期化と描画 **MUST**
