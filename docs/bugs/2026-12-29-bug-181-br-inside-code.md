@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-072, MD-002 |
 | 分類 | **手本の規則の拾い漏らし。** GitHub の CSS にある規則が、MarkView に無かった |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.253.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.253.0）。見本は GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`） |
 
 ---
 
@@ -73,4 +73,4 @@ MarkView の CSS には、この規則が無かった。
 
 ## 6. 残ること
 
-見本（`testdata/showcase.md` の「生 HTML」の節の終わりの、`<code>` と `<br>` の段落と、その下の枠）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる。
+見本（`testdata/showcase.md` の「生 HTML」の節の終わりの、`<code>` と `<br>` の段落と、その下の枠）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。

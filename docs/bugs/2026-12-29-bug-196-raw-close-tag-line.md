@@ -62,4 +62,4 @@ BUG-177 と BUG-195 で足した判定（`internal/renderer/lazytag.go`）に、
 ## 5. 残ること
 
 - `<style/>`・`<script/>`・`<pre/>` のように、開きのタグを `/>` で終えた行は、ブロックの終わり方が cmark-gfm と違う（cmark-gfm は次の空行まで、MarkView は閉じのタグまで）。突き合わせで見えたもので、公開ファイルに例が無く、直していない
-- 見本（`testdata/showcase.md` の「生 HTML」の節の、`段落の外に` で始まる段落の下）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる
+- 見本（`testdata/showcase.md` の「生 HTML」の節の、`段落の外に` で始まる段落の下）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）

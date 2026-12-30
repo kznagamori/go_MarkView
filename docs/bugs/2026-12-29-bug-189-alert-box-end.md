@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-040, MD-060, MD-072 |
 | 分類 | **仕様の不足。** Alert の箱がどこで終わるかを、中の HTML の開きと閉じがそろわない場合について、どこにも書いていなかった |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.261.0）。検証用データを GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.261.0）。見本は GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`） |
 
 ---
 
@@ -80,5 +80,5 @@ GitHub と同じ順にした（`internal/renderer/alertbox.go`）。
 
 ## 6. 残ること
 
-- 検証用データ（`testdata/e2e/alert-box.md`）は、push した後に `scripts/ghcompare -url` で GitHub の実物と比べる。
+- 検証用データ（`testdata/e2e/alert-box.md`）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。
 - 次の書き方は、GitHub の実物で確かめていない（公開ファイルに例が無い）: 余分な `</blockquote>`（箱がそこで終わる）、`<blockquote>` の閉じ忘れと、最後まで閉じない表のセル（後ろの本文が箱の中に入る）。どれも、引用のまま木に組んだときの出方にしている。

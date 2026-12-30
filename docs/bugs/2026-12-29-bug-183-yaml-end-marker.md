@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-073, FR-029, FR-072 |
 | 分類 | **前提の誤り。** YAML を読む部品は、終わりの印で読むのを止めると考えていた |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.255.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.255.0）。見本は GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`） |
 
 ---
 
@@ -78,4 +78,4 @@ YAML を読む部品（`go.yaml.in/yaml/v3`）は、1 つ目の文書だけを�
 
 ## 6. 残ること
 
-見本（`testdata/e2e/frontmatter/dots.md`）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる。
+見本（`testdata/e2e/frontmatter/dots.md`）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。

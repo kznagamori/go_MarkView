@@ -67,4 +67,4 @@ GitHub は `<section>` を残す。MarkView はタグを属性ごと落とし、
 - GitHub は `<tt>` も残し、MarkView は落とす。公開ファイルで見たのは 1 個の文書の 77 か所で、直していない
 - 閉じていない `<select>` がある文書では、GitHub はそこから後ろのタグをすべて消し、文字だけを出す。公開ファイル 1 個で見た。MarkView はタグを残すので、`section` も残る。直していない
 - 段落の中に `$$…$$` と `<section>` を続けて書いたときの数式の出し方は、公開ファイルに例が無く、GitHub の実物では未確認である
-- 見本（`testdata/showcase.md` の「生 HTML」の節の、`<section>` で始まる段落の下）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる
+- 見本（`testdata/showcase.md` の「生 HTML」の節の、`<section>` で始まる段落の下）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）

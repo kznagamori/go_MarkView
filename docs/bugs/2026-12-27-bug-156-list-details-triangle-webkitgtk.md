@@ -75,7 +75,7 @@ W1 の Chromium は、黒丸を三角の左の外に置く。**L1 の WebKitGTK 
 ## 5. 残るもの
 
 - **題を書いていない折りたたみ**（`<details>` の中に `<summary>` が無いもの）が項目の頭にあると、L1 では今も黒丸が三角に重なる。この場合の題（`Details`）は WebView が自分で作るもので、CSS が届かない
-- `testdata/showcase.md` に足した見本を GitHub の実物と比べるのは、push した後に行う（`scripts/ghcompare`）
+- `testdata/showcase.md` に足した見本は、要素の位置と大きさが GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`。三角の絵は比べない）
 
 ---
 

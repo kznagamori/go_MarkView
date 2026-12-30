@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方。Go の側だけで決まる |
 | 関連要求 | MD-040, MD-002 |
 | 分類 | **仕様の不足。** 「文書の一番外側の引用だけを Alert にする」と決めていたが、HTML の要素の中を、一番外側と区別していなかった |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.247.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.247.0）。見本を GitHub の実物と比べ、5 つのうち 4 つが一致した（2026-12-30）。残る 1 つは [BUG-224](./2026-12-30-bug-224-alert-in-list-item-table-cell.md) で直した |
 
 ---
 
@@ -61,7 +61,7 @@ GitHub は、変換してサニタイズした後の HTML で見分ける。そ�
 
 - HTML の `<blockquote>` のすぐ中: 例が無い。Markdown の引用の中と同じく、引用にした
 - `<strong>`・`<sub>`・`<summary>`・`<pre>` などのすぐ中: 例が無い。直す前と同じく Alert のままにした
-- Markdown のリストの項目の中に書いた、表のセルの中: 例が無い。直す前と同じく引用のままにし、`testdata/showcase.md` に見本を置いた
+- Markdown のリストの項目の中に書いた、表のセルの中: 例が無い。直す前と同じく引用のままにし、`testdata/showcase.md` に見本を置いた。**その後、GitHub は Alert にすると分かり、[BUG-224](./2026-12-30-bug-224-alert-in-list-item-table-cell.md) で直した**
 
 ---
 
@@ -89,4 +89,4 @@ GitHub は、変換してサニタイズした後の HTML で見分ける。そ�
 ## 6. 残ること
 
 - **同じ表に `$` の数式があると、GitHub は、表のセルの中の `> [!NOTE]` も引用で出す**（2 個の文書の 24 か所）。数式の無い別のセルに書いたものでも起きる。細かい条件が分からないので合わせておらず、MarkView は Alert で出す。**その後、条件が分かった**（`$` で書いた数式があるとき。` ```math ` だけなら Alert）。直さずに残すと決め、MD-040 に書いた（仕様 4.267.0。利用者の判断）
-- 見本（`testdata/showcase.md` の「GitHub Alerts」の節の終わりの 5 つ）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる
+- 見本（`testdata/showcase.md` の「GitHub Alerts」の節の終わりの 5 つ）を、push した後に `scripts/ghcompare` で GitHub の実物と比べた（2026-12-30）。違ったのは、リストの項目の中の表のセルの 1 つだけだった（[BUG-224](./2026-12-30-bug-224-alert-in-list-item-table-cell.md)）

@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-030, MD-073, NFR-011 |
 | 分類 | **仕様の不足。** 色付けにかかる時間の上限を決めていなかった |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.256.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.256.0）。見本を GitHub の実物と比べた（2026-12-30。`scripts/ghcompare`）。違いは、受け入れるもの（コードの色と、色を付けない Markdown の見出しの太さ。MD-003）だけだった |
 
 ---
 
@@ -73,6 +73,6 @@ MarkView は、遅くない長い行にも色を付け、遅いものはブロ�
 
 ## 6. 残ること
 
-- 見本（`testdata/e2e/long-line.md`）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる
+- 見本（`testdata/e2e/long-line.md`）を、GitHub の実物と比べた（2026-12-30。`scripts/ghcompare`）。違いは、受け入れるもの（コードの色と、色を付けない Markdown の見出しの太さ。MD-003）だけだった
 - **ほかの言語にも同じ形の遅さがある**（Makefile・Java・TypeScript・PowerShell と、Markdown のコードブロックの中に書いた YAML）。[BUG-185](2026-12-29-bug-185-long-line-highlight-other-languages.md) で直した
 - 200 字以下の行は数えないので、そうした行が何千本も並び、どれも数や記号だけの YAML は、今までどおり時間がかかる（200 字の行で 1 本あたり約 3 ミリ秒）

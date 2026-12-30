@@ -83,7 +83,7 @@ $$
 - 画面: W1 と L1 で、上の書き方の式の置き方と `<br>` の消え方、既定の表示が変わらないことを見た（23 項目。直す前の W1 では 11 項目が落ちた）
 - 描画スモークの 8 部が通った
 
-見本（`testdata/showcase.md`）は、push した後に GitHub の実物と比べる。
+見本（`testdata/showcase.md`）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。
 
 ---
 

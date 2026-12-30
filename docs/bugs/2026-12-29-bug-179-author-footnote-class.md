@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-050, MD-072, MD-002 |
 | 分類 | **仕様の不足。** 書き手も MarkView のクラスの名前を書けることを、害が無いとだけ見て、GitHub と見た目が違ってしまうことを考えていなかった |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.251.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.251.0）。見本は GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`） |
 
 ---
 
@@ -69,6 +69,6 @@ MarkView の脚注の体裁は、`footnotes`・`footnote-ref` というクラス
 
 ## 6. 残ること
 
-見本（`testdata/showcase.md` の「生 HTML」の節の終わりの、`書き手が、MarkView の脚注と同じ` で始まる段落の下）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる。
+見本（`testdata/showcase.md` の「生 HTML」の節の終わりの、`書き手が、MarkView の脚注と同じ` で始まる段落の下）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。
 
 ほかの自分のクラス（`markdown-alert`・`code-block` など）も、書き手が書けば体裁が当たる。公開ファイルに例が無く、この直しには含めていない。

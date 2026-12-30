@@ -68,7 +68,7 @@
 - 貢献者一覧のある公開ページと `scripts/ghcompare` で比べ、一覧の表の大きさの違いが無くなった。
 - W1 と L1 の画面で、器に入れた画像と、器を外した画像の位置と大きさが、48 通りとも同じだった。
 
-**push した後に、足した見本を GitHub の実物と比べるのは、まだである。** 見本は `testdata/showcase.md` の生 HTML の画像の節にある。
+**push した後の `scripts/ghcompare` で、足した見本は GitHub の実物と一致した**（2026-12-30）。見本は `testdata/showcase.md` の生 HTML の画像の節にある。
 
 ---
 

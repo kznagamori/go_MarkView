@@ -82,7 +82,7 @@ HTML の中でコロンを文字参照で書いたもの（`<div>&#58;tada:</div
 - でたらめに組み立てた文書 21 万個で、「変換した HTML の文字に決まりを当てた結果」と一致した。修飾に使う見える文字とも一致した。
 - 画面の側の変更は無い。
 
-**push した後の `scripts/ghcompare` は、まだ動かしていない。** 見本は `testdata/showcase.md` の「絵文字」の節にある。
+**push した後の `scripts/ghcompare` で、足した見本は GitHub の実物と一致した**（2026-12-30）。見本は `testdata/showcase.md` の「絵文字」の節にある。
 
 ---
 

@@ -64,4 +64,4 @@ BUG-177 で足した判定（`internal/renderer/lazytag.go`）に、「読んで
 
 - **見出しの列が区切りの行より少ないもの**（`| a |` の下に `| --- | --- |`）を、GitHub は表にせず文字のまま出す。MarkView は足りないセルを空で補って表にする（公開ファイルの描画で 2 か所）
 - **表のすぐ次の、`1.` 以外の番号の項目**（`6. 文字`）を、GitHub はリストにする。MarkView は表の行にする（公開ファイルの描画で 1 か所）。4 つの字下げの行も、cmark-gfm はコードブロックにし、MarkView は表の行にする（GitHub の実物では未確認）
-- 見本（`testdata/showcase.md` の「生 HTML」の節の、`表のすぐ次の行に、` で始まる段落の下）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる
+- 見本（`testdata/showcase.md` の「生 HTML」の節の、`表のすぐ次の行に、` で始まる段落の下）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）

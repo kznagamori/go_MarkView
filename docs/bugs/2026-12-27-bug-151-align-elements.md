@@ -66,4 +66,4 @@ GitHub のコード検索では、`<summary align=` が約 25,000 件、`<p alig
 
 **GitHub の実物で確かめていないもの**: `s`・`del`・`strike`・`ins`・`mark`・`var`・`ruby`・`rt`・`rp` の `align`（実例を見つけていない。ほかの要素と同じ扱いにした）。
 
-**push した後に、足した見本を GitHub の実物と比べるのは、まだである。** 見本は `testdata/showcase.md` の生 HTML の節にある。
+**push した後の `scripts/ghcompare` で、足した見本は GitHub の実物と一致した**（2026-12-30）。見本は `testdata/showcase.md` の生 HTML の節にある。

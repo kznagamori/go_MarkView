@@ -9,7 +9,7 @@
 | 環境 | Windows（W1）と Linux（L1）の両方 |
 | 関連要求 | MD-073, MD-002, FR-029, FR-072 |
 | 分類 | **仕様の不足。** セルの中の最後の要素の余白を 0 にする決まり（DSP-122）が、GitHub でも入れ子の深さによらず当たると見ていた |
-| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.252.0）。見本を GitHub の実物と比べるのは、push した後に行う |
+| 状態 | **直した**（2026-12-29。`v1.2.0-rc.8` の実装。仕様 4.252.0）。見本は GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`） |
 
 ---
 
@@ -67,4 +67,4 @@ GitHub は、この 2 段目からの表の下に 16px の余白を残す。Mark
 
 ## 6. 残ること
 
-見本（`testdata/showcase.md` の Front Matter の `nested`）は、push した後に `scripts/ghcompare` で GitHub の実物と比べる。
+見本（`testdata/showcase.md` の Front Matter の `nested`）は、GitHub の実物と一致した（2026-12-30。`scripts/ghcompare`）。

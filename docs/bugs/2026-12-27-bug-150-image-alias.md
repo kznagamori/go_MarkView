@@ -57,7 +57,7 @@ MarkView は、許す要素の一覧（MD-072）に無いタグを取り除く�
 - そのファイルの GitHub のページと `scripts/ghcompare` で比べ、確かめるべき違いが 0 件だった。
 - W1 と L1 の画面で、既定の表示でも `GitHub view` でも、画像が指定の大きさで出ること、読めない画像では代わりの文字が出ること、説明の文の `<image>` は今までどおりであることを見た。
 
-**push した後に、足した見本を GitHub の実物と比べるのは、まだである。** 見本は `testdata/showcase.md` の生 HTML の画像の節にある。
+**push した後の `scripts/ghcompare` で、足した見本は GitHub の実物と一致した**（2026-12-30）。見本は `testdata/showcase.md` の生 HTML の画像の節にある。
 
 ---
 

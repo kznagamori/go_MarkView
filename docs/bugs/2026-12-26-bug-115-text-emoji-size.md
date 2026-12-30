@@ -72,4 +72,4 @@ MarkView は、絵文字をまわりの文字と同じ大きさのまま出す�
 
 1. 単体テスト: 包むもの・包まないもの（U+FE0F の無い字・コードの中・ほかの絵文字・操縦士）
 2. 描画スモークの、見える文字の照合（UT-817）に、包んだ絵文字を足す
-3. `testdata/showcase.md` に見本を足し、push した後に `scripts/ghcompare` で見る
+3. `testdata/showcase.md` に見本を足し、push した後に `scripts/ghcompare` で見る（2026-12-30 に見た。大きさは GitHub の実物と一致した）
