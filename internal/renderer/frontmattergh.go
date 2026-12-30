@@ -63,6 +63,7 @@ func newBodyMarkdown(plain parser.Parser) goldmark.Markdown {
 			gmrenderer.WithNodeRenderers(
 				util.Prioritized(htmlBlockRenderer{}, 500),
 				util.Prioritized(rawHTMLRenderer{}, 500),
+				util.Prioritized(strongRenderer{}, 500),
 			),
 		),
 	)

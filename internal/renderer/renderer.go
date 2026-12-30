@@ -142,6 +142,7 @@ func New() *Renderer {
 					// GFM の tagfilter を当てる（IMP-111。4.160.0。BUG-084）
 					util.Prioritized(htmlBlockRenderer{}, 500),
 					util.Prioritized(rawHTMLRenderer{}, 500),
+					util.Prioritized(strongRenderer{}, 500), // 太字のすぐ内側の太字を 1 つにする（IMP-111。4.283.0。BUG-208）
 					// ハイライトしないフェンス付きのコードブロックの各行を包む（IMP-115。4.116.0）。
 					// goldmark-highlighting（優先度 200）より小さい値で先に受け、ハイライトするものはそちらへ渡す
 					util.Prioritized(newFencedCodeRenderer(), 100),
