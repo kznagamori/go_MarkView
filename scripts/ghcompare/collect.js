@@ -84,7 +84,8 @@ if (!root) {
 
 // --- 集める ---
 const PROPS = [
-  "font-family", "font-size", "font-weight", "font-style", "line-height", "color", "background-color",
+  "font-family", "font-size", "font-weight", "font-style", "line-height", "color",
+  "background-color", "background-image", "background-size", // 画像で塗った地は diff.go の withGround が読み替える（BUG-182）
   "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left",
   "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
   "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "border-top-left-radius",
