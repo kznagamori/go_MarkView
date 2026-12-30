@@ -22,10 +22,12 @@ import (
 //
 // section は 4.270.0 で加えた（BUG-197）。GitHub が残すので、落とすと、id へのリンクが移れず、文書の終わりの余白と画像の包み
 // （wrapRootImages）が GitHub と違う。header・footer・nav・article・aside・main・center などは、GitHub も落とすので加えない。
+//
+// tt は 4.279.0 で加えた（BUG-205）。GitHub が残し、code と同じ見た目で出す。中の文字の扱いは code と違う（skipTags）。
 var allowedElements = []string{
 	"a", "b", "i", "strong", "em", "u", "s", "del", "strike", "ins", "mark", "small",
 	"sub", "sup", "br", "hr", "p", "div", "span", "blockquote", "pre", "code",
-	"kbd", "samp", "var",
+	"kbd", "samp", "tt", "var",
 	"h1", "h2", "h3", "h4", "h5", "h6",
 	"ul", "ol", "li", "dl", "dt", "dd",
 	// caption は 4.160.0 で外した（GitHub と同じくタグを落とし、中の文字はブラウザが表の前へ出す。MD-072。BUG-085）
@@ -45,7 +47,7 @@ var allowedElements = []string{
 // 落とす u・small・cite・abbr・time・figure・figcaption。
 var alignTextElements = []string{
 	"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "tr", "thead", "tbody", "tfoot",
-	"a", "b", "i", "strong", "em", "s", "del", "strike", "ins", "mark", "sub", "sup", "span", "code", "kbd", "samp", "var", "q",
+	"a", "b", "i", "strong", "em", "s", "del", "strike", "ins", "mark", "sub", "sup", "span", "code", "kbd", "samp", "tt", "var", "q",
 	"ruby", "rt", "rp", "blockquote", "pre", "ul", "ol", "li", "dl", "dt", "dd", "details", "summary", "section",
 }
 

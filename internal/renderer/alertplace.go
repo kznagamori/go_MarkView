@@ -79,8 +79,6 @@ func keepsQuote(n *html.Node) bool {
 		switch p.DataAtom {
 		case atom.Details, atom.Div, atom.Li, atom.Blockquote, atom.Code, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
 			return true
-		case atom.Tt: // 画面に残る要素のうち、alignTextElements に無いもの
-			return false
 		}
 		if slices.Contains(alignTextElements, p.Data) { // GitHub の画面にも残る要素
 			return false

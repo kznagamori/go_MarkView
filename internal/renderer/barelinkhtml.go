@@ -11,16 +11,19 @@ import (
 
 // skipTags は、2 段目がリンクにしない要素の中かを数える（GitHub と同じ: a・pre・code・kbd）。**samp は入れない**
 // （GitHub はリンクにする）。MarkView が出す数式の器も飛ばす（中は KaTeX が読む原文）。
+//
+// **tt は、絵文字のショートコードを替えないだけで、中の URL はリンクに、数式は数式にする**（GitHub と同じ。公開ファイルで確かめた。
+// 4.279.0。BUG-205）。code と 1 つにまとめない。
 type skipTags struct {
 	link, math bool // a は入れ子にならない（次の <a> が前のものを閉じる）。数式の器の中にタグは無い
 	pre, code  int
-	kbd        int
+	kbd, tt    int
 }
 
-func (s *skipTags) skip() bool { return s.link || s.kbd > 0 || s.verbatim() }
+func (s *skipTags) skip() bool { return s.link || s.kbd > 0 || s.math || s.inCode() }
 
-// verbatim は、書かれたとおりに見せる文字（コードと数式の原文）の中かを返す（絵文字のショートコード。IMP-147）。
-func (s *skipTags) verbatim() bool { return s.math || s.inCode() }
+// keepsShortcode は、絵文字のショートコードを替えない所（コード・tt・数式の原文）の中かを返す（IMP-147）。
+func (s *skipTags) keepsShortcode() bool { return s.math || s.tt > 0 || s.inCode() }
 
 // inCode は、コードの中かを返す。
 func (s *skipTags) inCode() bool { return s.pre+s.code > 0 }
@@ -41,6 +44,8 @@ func (s *skipTags) read(tt html.TokenType, tok html.Token) {
 		depth = &s.code
 	case "kbd":
 		depth = &s.kbd
+	case "tt":
+		depth = &s.tt
 	case "span", "div":
 		s.math = false
 		for _, a := range tok.Attr {

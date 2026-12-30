@@ -107,7 +107,7 @@ func findHTMLTexts(converted []byte, mark htmlMark, wanted func(raw []byte, prog
 			code := inProgram(raw, &program)
 			if inside && !tags.math && wanted(raw, code) {
 				skeleton.WriteString("<wbr " + htmlRunAttr + `="` + strconv.Itoa(len(runs)) + `">`)
-				runs = append(runs, htmlTextRun{span: Span{Start: start, Stop: at}, place: htmlPlace{code: tags.inCode()}})
+				runs = append(runs, htmlTextRun{span: Span{Start: start, Stop: at}, place: htmlPlace{code: tags.inCode(), tt: tags.tt > 0}})
 			} else if len(bytes.TrimSpace(raw)) > 0 {
 				skeleton.WriteString("<wbr>")
 			}

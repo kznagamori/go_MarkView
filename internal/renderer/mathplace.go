@@ -19,6 +19,7 @@ type htmlPlace struct {
 	searched bool // GitHub が数式を探す要素の中か
 	kept     bool // GitHub が文字のまま出す要素（斜体・太字・リンク）の中か
 	code     bool // code か pre の中か（見出しに入ると、外側を忘れる）
+	tt       bool // tt の中か（同じ。中の絵文字だけを替えない。4.279.0。BUG-205）
 	nested   bool // すぐ外の、GitHub が数式を探す要素の外側にも、そのような要素があるか
 
 	// 次の 5 つは、すぐ外のブロックの要素（span などの、行の中の要素は飛ばす）について
@@ -74,8 +75,10 @@ func (p htmlPlace) enter(n *html.Node) htmlPlace {
 	switch n.DataAtom {
 	case atom.Code, atom.Pre:
 		p.code = true
+	case atom.Tt:
+		p.tt = true
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6: // GitHub は、見出しの中を、外側の要素に関わらず数式と絵文字にする
-		p.code = false
+		p.code, p.tt = false, false
 	}
 	switch n.DataAtom {
 	case atom.P, atom.Li, atom.Details:

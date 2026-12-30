@@ -165,16 +165,16 @@ func (t *shortcoder) visit(n ast.Node) {
 	flush()
 }
 
-// inOpenCode は、文字のノード n が、前のブロックから続く code か pre の中かを返す（4.238.0。BUG-168）。範囲は、替えるショートコードが
-// 初めて見つかったときに求め、数式と同じものを使う（findOpenCode）。
+// inOpenCode は、文字のノード n が、前のブロックから続く code・pre・tt の中かを返す（4.238.0。BUG-168。tt は 4.279.0）。範囲は、替える
+// ショートコードが初めて見つかったときに求め、数式と同じ所で求めたものを使う（findOpenCode）。
 func (t *shortcoder) inOpenCode(n *ast.Text) bool {
 	findOpenCode(n.Parent(), t.source, t.plain, t.pc)
-	return inOpenCode(n.Segment.Start, t.pc)
+	return inOpenCode(n.Segment.Start, t.pc) || inOpenTT(n.Segment.Start, t.pc)
 }
 
 // replace は、続けて並ぶ文字のノード run の中のショートコードを絵文字のノードに替える。
 func (t *shortcoder) replace(run []*ast.Text) {
-	if t.tags.verbatim() || !slices.ContainsFunc(run, t.mayHaveShortcode) {
+	if t.tags.keepsShortcode() || !slices.ContainsFunc(run, t.mayHaveShortcode) {
 		return
 	}
 	r := newTextRun(run, t.source)

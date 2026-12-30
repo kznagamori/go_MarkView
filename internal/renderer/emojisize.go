@@ -131,7 +131,7 @@ func emojiTexts(skeleton string) map[int]bool {
 // 器（中は KaTeX が読む原文）と、Front Matter の器（GitHub の実物で確かめていない）。
 func keepsEmojiSize(name string, z *html.Tokenizer, more bool) bool {
 	switch name {
-	case "pre", "code", "kbd", "samp":
+	case "pre", "code", "tt", "kbd", "samp":
 		return true
 	case "span", "div":
 		for more {

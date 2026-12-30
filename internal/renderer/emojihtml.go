@@ -63,7 +63,7 @@ func expandShortcodes(text string, write func(name, emoji string) string) (strin
 }
 
 // expandHTMLShortcodes は converted（サニタイズの前の HTML）の、印 mark で囲んだ所——HTML のブロック——の文字の中のショートコードを
-// 絵文字に替え、印を取り除く。pre・code・数式の器の中は替えない。替えない所は、元のバイト列をそのまま書く。
+// 絵文字に替え、印を取り除く。pre・code・tt・数式の器の中は替えない。替えない所は、元のバイト列をそのまま書く。
 //
 // **裸の URL をリンクにした後に行う**（IMP-138）——リンクの文字は別の続いた文字になり、中の `:tada:` を替えない。headings が nil で
 // なければ（生 HTML の見出しがある）、アンカーを名前で作れるように、名前も控える（headingMarks.emoji。IMP-117）。
@@ -80,7 +80,7 @@ func expandHTMLShortcodes(converted []byte, mark htmlMark, headings *headingMark
 	out.Grow(len(converted))
 	done := 0
 	for _, r := range findHTMLTexts(converted, mark, func(raw []byte, _ bool) bool { return hasShortcode(raw) }) {
-		if r.place.code {
+		if r.place.code || r.place.tt {
 			continue
 		}
 		raw := string(converted[r.span.Start:r.span.Stop])
