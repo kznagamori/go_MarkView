@@ -156,7 +156,7 @@ flowchart LR
 | FR-160 | コメントの表示 | IMP-280, IMP-281, IMP-139, IMP-100, IMP-102, IMP-110, IMP-121, IMP-129, IMP-150, IMP-151, IMP-200, IMP-202, IMP-203, IMP-210, IMP-211, IMP-220, IMP-241, IMP-244, IMP-249, IMP-250, IMP-267, IMP-290, IMP-302, IMP-303, IMP-324, IMP-247, IMP-282 | DSP-132, DSP-133, DSP-010, DSP-101, DSP-120, DSP-301, DSP-311, DSP-350, DSP-352, DSP-361, DSP-380, DSP-050, DSP-134 |
 | FR-161 | コメントの追加・編集・削除 | IMP-199, IMP-139, IMP-280, IMP-281, IMP-324, IMP-334, IMP-111, IMP-106, IMP-107, IMP-108, IMP-109, IMP-122, IMP-190, IMP-192, IMP-195, IMP-244, IMP-249, IMP-263, IMP-264, IMP-302, IMP-303, IMP-310, IMP-315, IMP-316, IMP-021, IMP-290, IMP-260, IMP-247, IMP-282 | DSP-133, DSP-132, DSP-321, DSP-320, DSP-350, DSP-352, DSP-140, DSP-151, DSP-134 |
 | FR-162 | コメントのまとめ直しとすべて削除 | IMP-139, IMP-199, IMP-280, IMP-281, IMP-324, IMP-334, IMP-106, IMP-107, IMP-108, IMP-109, IMP-121, IMP-190, IMP-192, IMP-195, IMP-202, IMP-203, IMP-244, IMP-249, IMP-263, IMP-264, IMP-290, IMP-295, IMP-310, IMP-315, IMP-282 | DSP-132, DSP-141, DSP-151, DSP-321, DSP-350, DSP-361 |
-| FR-163 | コメントの色と完了 | IMP-282, IMP-139, IMP-109, IMP-199, IMP-324, IMP-310, IMP-280, IMP-281, IMP-200, IMP-249, IMP-290, IMP-295 | DSP-134, DSP-010, DSP-132, DSP-133, DSP-140, DSP-141, DSP-101, DSP-352 |
+| FR-163 | コメントの色と完了 | IMP-282, IMP-139, IMP-109, IMP-199, IMP-324, IMP-310, IMP-280, IMP-281, IMP-200, IMP-249, IMP-290, IMP-295, IMP-150, IMP-151, IMP-210, IMP-303 | DSP-134, DSP-010, DSP-132, DSP-133, DSP-140, DSP-141, DSP-101, DSP-352 |
 | FR-164 | 未完了のコメントの移動と数 | IMP-282, IMP-244, IMP-280, IMP-249, IMP-290 | DSP-141, DSP-134, DSP-350 |
 
 ### 90.3.2 画面・操作要求（UI）
@@ -205,7 +205,7 @@ flowchart LR
 | UI-103 | エディタ選択ウィンドウ | IMP-172, IMP-252, IMP-309, IMP-190, IMP-310, IMP-244 | DSP-172, DSP-182, DSP-030 |
 | UI-104 | 拡大画面 | IMP-253, IMP-247, IMP-203, IMP-290, IMP-202, IMP-242, IMP-244, IMP-295, IMP-223, IMP-254, IMP-259, IMP-249 | DSP-173, DSP-030, DSP-050, DSP-101, DSP-176 |
 | UI-105 | テーマ配色の基準 | IMP-243 | DSP-010, DSP-011, DSP-012, DSP-370, DSP-040, DSP-050, DSP-350, DSP-130, DSP-174, DSP-131, DSP-116, DSP-132, DSP-133, DSP-175, DSP-134, DSP-135 |
-| UI-110 | 設定として保存する項目 | IMP-150, IMP-303, IMP-310, IMP-151, IMP-193, IMP-194, IMP-246, IMP-210, IMP-211, IMP-254, IMP-267, IMP-268, IMP-272, IMP-153, IMP-269, IMP-256, IMP-280 | DSP-310 |
+| UI-110 | 設定として保存する項目 | IMP-150, IMP-303, IMP-310, IMP-151, IMP-193, IMP-194, IMP-246, IMP-210, IMP-211, IMP-254, IMP-267, IMP-268, IMP-272, IMP-153, IMP-269, IMP-256, IMP-280, IMP-282 | DSP-310 |
 | UI-111 | 設定として保存しない項目 | IMP-150, IMP-190, IMP-193, IMP-194, IMP-210, IMP-242, IMP-303, IMP-310, IMP-280, IMP-282 | — |
 | UI-112 | 設定の保存先 | IMP-152, IMP-193 | — |
 | UI-113 | 設定が存在しない・破損している場合 | IMP-151, IMP-153, IMP-303 | — |
@@ -414,8 +414,8 @@ flowchart LR
 | IMP-146 | GitHub が文字のまま出す数式の目印 | MD-060, MD-003, FR-072, NFR-030 |
 | IMP-147 | 絵文字のショートコード | MD-051, MD-021, FR-040, FR-146, NFR-011 |
 | IMP-148 | HTML の中の数式 | MD-060, MD-003, MD-021, NFR-011, MD-073 |
-| IMP-150 | config 型定義 | UI-110, UI-111, UI-115, UI-116, NFR-042, FR-140, FR-037, FR-028, FR-029, FR-123, FR-038, FR-072, FR-073, FR-160 |
-| IMP-151 | 読み書き | UI-113, FR-071, NFR-050, UI-116, FR-037, UI-110, UI-115, FR-070, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
+| IMP-150 | config 型定義 | UI-110, UI-111, UI-115, UI-116, NFR-042, FR-140, FR-037, FR-028, FR-029, FR-123, FR-038, FR-072, FR-073, FR-160, FR-163 |
+| IMP-151 | 読み書き | UI-113, FR-071, NFR-050, UI-116, FR-037, UI-110, UI-115, FR-070, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163 |
 | IMP-152 | 保存先の解決 | UI-112, UI-115, NFR-033 |
 | IMP-153 | 値の範囲 | UI-113, UI-116, NFR-035, UI-011, UI-030, UI-040, UI-110, FR-029, FR-038, FR-123, FR-072, FR-073 |
 | IMP-160 | アセットサーバのハンドラ | FR-022, UI-025, AR-040, NFR-032, FR-027, AR-041 |
@@ -445,7 +445,7 @@ flowchart LR
 | IMP-201 | モジュール方式 | AR-050 |
 | IMP-202 | DOM の骨格 | UI-010, UI-020, UI-041, FR-140, UI-055, FR-122, UI-104, AR-053, BR-043, FR-063, UI-085, FR-027, FR-051, FR-090, FR-146, FR-147, UI-021, UI-030, UI-033, UI-034, UI-056, UI-058, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, UI-027, UI-035, UI-050, BR-054, FR-073, FR-160, UI-028, UI-059, FR-162, FR-125, FR-126 |
 | IMP-203 | アイコン | UI-020, UI-022, UI-053, UI-054, UI-104, FR-051, UI-030, FR-140, FR-145, FR-146, FR-147, UI-033, UI-034, FR-039, FR-072, FR-151, UI-027, UI-035, FR-028, FR-029, FR-123, FR-073, FR-160, UI-028, FR-162, UI-059, FR-124, FR-126 |
-| IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 |
+| IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163 |
 | IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-014, FR-032, FR-050, MD-010, NFR-061 |
 | IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061, MD-026, MD-022 |
 | IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053, FR-072, MD-003 |
@@ -500,13 +500,13 @@ flowchart LR
 | IMP-273 | ツリールートを 1 つ上へ移す | FR-039, UI-035, FR-030, FR-035, FR-036, UI-021, UI-024, UI-030, UI-090, NFR-012 |
 | IMP-280 | コメントペインと吹き出し | FR-160, FR-161, UI-059, FR-063, FR-110, FR-140, FR-144, UI-020, UI-021, UI-024, UI-050, UI-051, UI-055, UI-060, UI-085, UI-090, UI-110, UI-111, UI-114, UI-115, NFR-012, NFR-030, NFR-042, FR-162, FR-143, FR-124, FR-163, FR-164, MD-093 |
 | IMP-281 | コメントの位置とハイライト | FR-160, FR-161, UI-059, MD-093, AR-031, BR-054, NFR-012, NFR-061, FR-162, FR-124, FR-163, NFR-030 |
-| IMP-282 | コメントの色と完了・未完了の移動 | FR-163, FR-164, FR-160, FR-161, FR-162, UI-059, UI-090, UI-021, UI-024, UI-020, UI-111, MD-093 |
+| IMP-282 | コメントの色と完了・未完了の移動 | FR-163, FR-164, FR-160, FR-161, FR-162, UI-059, UI-090, UI-021, UI-024, UI-020, UI-110, UI-111, MD-093 |
 | IMP-290 | UI 文言の一元定義 | UI-024, AR-050, NFR-062, UI-053, UI-085, UI-104, UI-054, UI-055, FR-050, FR-053, FR-110, FR-010, UI-032, UI-033, UI-052, UI-070, UI-034, UI-057, UI-058, UI-060, FR-039, FR-072, FR-150, UI-027, UI-035, MD-088, BR-052, FR-073, FR-160, FR-161, UI-028, UI-059, FR-162, FR-054, FR-124, FR-126, FR-163, FR-164, UI-021 |
 | IMP-295 | アクセシビリティ | UI-021, UI-031, UI-085, UI-054, UI-053, UI-104, UI-020, UI-051, FR-028, UI-034, UI-058, FR-072, UI-027, UI-035, UI-028, UI-059, FR-162, FR-124, FR-125, FR-126, FR-163 |
 | IMP-300 | 設計原則 | AR-061, FR-123, NFR-030 |
 | IMP-301 | 命名と型 | AR-061, FR-038 |
 | IMP-302 | DocumentDTO | UI-013, UI-060, FR-052, AR-021, FR-140, FR-014, AR-053, FR-121, FR-122, FR-130, FR-025, FR-026, FR-027, MD-085, FR-146, FR-147, FR-123, FR-028, FR-029, UI-056, FR-072, FR-150, FR-151, MD-090, NFR-013, FR-016, FR-160, FR-161 |
-| IMP-303 | InitialStateDTO | FR-071, UI-110, UI-111, FR-037, UI-033, FR-051, FR-070, UI-113, UI-114, UI-115, FR-028, FR-029, FR-038, FR-123, UI-058, FR-072, FR-073, FR-160, FR-161, MD-010 |
+| IMP-303 | InitialStateDTO | FR-071, UI-110, UI-111, FR-037, UI-033, FR-051, FR-070, UI-113, UI-114, UI-115, FR-028, FR-029, FR-038, FR-123, UI-058, FR-072, FR-073, FR-160, FR-163, FR-161, MD-010 |
 | IMP-304 | TreeNodeDTO | FR-032, FR-031, UI-030, FR-038, UI-034, FR-151 |
 | IMP-305 | LinkResultDTO | FR-050, FR-053, FR-054 |
 | IMP-306 | AboutDTO | FR-100, FR-101 |
@@ -720,7 +720,7 @@ flowchart LR
 >
 > | 改訂・新設した要求 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 利用者向け文書・画面キャプチャ（NFR-073）・`CLAUDE.md` | 状態 |
 > | --- | --- | --- | --- | --- | --- |
-> | FR-163 / FR-160 / FR-161 / FR-162 / MD-093 / UI-059（コメントの色と完了） | UT-124 のケース 20 から後ろ、UT-125 の 12〜、UT-126 の 21・22、UT-127 の 22〜27、UT-129 の 19〜23、UT-130 の 16、UT-131 の 29・30、**UT-132**（印だけを変える）、UT-836 の 9〜11、**UT-839**（まとめ方と順） | E2E-461〜E2E-463・E2E-465〜E2E-468、**E2E-469**（見分け）・**E2E-470**（操作と、書かれる中身）。`testdata/e2e/generated/edit/` の `comments-color.md` と期待する内容、`comments-400.md` の印 | `internal/document`・`desktop/comment.go`・`dto_comment.go`・`frontend/js/` の `commentstate.js`（新）・`commentview.js`・`commentbubble.js`・`commentmenu.js`・`commentdots.js`・`strings.js`・`css/` | `docs/usage.md`・`docs/markdown.md`（書く形）とキャプチャ。`CLAUDE.md` のコメントの規約 | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（Go の側は 4.188.0、画面の側は 4.191.0）。**利用者向け文書は未** |
+> | FR-163 / FR-160 / FR-161 / FR-162 / MD-093 / UI-059（コメントの色と完了） | UT-124 のケース 20 から後ろ、UT-125 の 12〜、UT-126 の 21・22、UT-127 の 22〜27、UT-129 の 19〜23、UT-130 の 16、UT-131 の 29・30、**UT-132**（印だけを変える）、UT-836 の 9〜11、**UT-839**（まとめ方と順）。**4.317.0 で足したもの**: UT-129 の 26〜28、UT-502 の 11、UT-503 の 13、UT-505 の 8、UT-507 の 4、UT-839 の 9・10 | E2E-461〜E2E-468（E2E-464 は 4.317.0 から）、E2E-313・E2E-314（`commentGrayDone`。4.317.0）、**E2E-469**（見分け）・**E2E-470**（操作と、書かれる中身）。`testdata/e2e/generated/edit/` の `comments-color.md` と期待する内容、`comments-400.md` の印 | `internal/document`・`desktop/comment.go`・`dto_comment.go`・`frontend/js/` の `commentstate.js`（新）・`commentview.js`・`commentbubble.js`・`commentmenu.js`・`commentdots.js`・`strings.js`・`css/` | `docs/usage.md`・`docs/markdown.md`（書く形）とキャプチャ。`CLAUDE.md` のコメントの規約 | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（Go の側は 4.188.0、画面の側は 4.191.0）。**利用者向け文書は未** |
 > | FR-164 / UI-090（未完了の移動と数。`F8` / `Shift+F8`） | UT-839 のケース 3・4 | **E2E-471**、E2E-274（キーの一覧）、E2E-467・E2E-468 | `frontend/js/` の `commentstate.js`・`commentnav.js`（新）・`shortcuts.js`・`commentmenu.js`（新） | `docs/usage.md` のショートカットの表 | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（4.191.0）。**利用者向け文書は未** |
 > | FR-124 / FR-160 / UI-053（図とコードの切り替え・コードの表示で図の行にコメント） | **UT-838**（切り替え）、UT-836 の t・u の範囲とケース 12（図のコード） | **E2E-355**・**E2E-356**（切り替え）・**E2E-472**（図のコードのコメント）、E2E-351・E2E-412・E2E-462。`testdata/e2e/generated/edit/` の `comments-code.md` | `frontend/js/` の `codeview.js`（新）・`media.js`・`mediabuttons.js`・`drawing.js`・`commentpos.js`・`commentindex.js`（新）・`commentnav.js`・`githubview.js`・`redraw.js`、`frontend/icons/`（`icon-code`） | `docs/usage.md`・`docs/markdown.md` とキャプチャ | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（4.195.0）。**利用者向け文書は未** |
 > | FR-054 / FR-012 / FR-036 / FR-063 / UI-011 / UI-032 / UI-085 / NFR-035（新しいウィンドウ） | UT-803 のケース 18〜23、**UT-707**（`OpenNewWindow`）、**UT-837**（`ParseCascade`・`CascadeShift`） | E2E-103 のケース 5・E2E-104 の 10・E2E-105 の 6・7（自動）、**E2E-216**・**E2E-267**・**E2E-268**、E2E-247・E2E-315・E2E-372。`testdata/e2e/generated/edit/` の `jump.md`・`jump-from.md` | `main.go`・`internal/opener/newwindow.go`・`internal/session/cascade.go`・`desktop/newwindow.go`・`cascade_*.go`・`tree.go`・`link.go`、`frontend/js/` の `treemenu.js`・`menuparts.js` | `docs/usage.md`（操作と起動の引数）・`docs/troubleshooting.md`（Linux で位置を決められないこと）。`CLAUDE.md` の外部プログラムの規約（経路が 5 つになる） | 仕様は済（要求・実装・表示は 4.186.0、テストは 4.187.0）。単体テスト・描画スモーク・検証用データも済（4.187.0）。コードも済（Go の側は 4.188.0、画面の側は 4.191.0）。**利用者向け文書は未** |

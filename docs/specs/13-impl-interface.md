@@ -160,6 +160,7 @@ type ConfigDTO struct {
     PlantUMLColor   string `json:"plantumlColor"`   // MermaidColor と同じ
     WaveDromTheme   string `json:"wavedromTheme"`   // "default" | "mono"
     CommentsVisible bool   `json:"commentsVisible"` // コメントペインを出すか（FR-160）
+    CommentGrayDone bool   `json:"commentGrayDone"` // コメントを Done にしたら灰に変えるか（FR-163。4.317.0）
 }
 
 // ExtensionsDTO は開けるファイルの拡張子の並び（mdfile の定義。IMP-105。4.75.0）。
@@ -194,6 +195,7 @@ type ExtensionsDTO struct {
 - **ツリーの並び順は、フィルターと同じく、`saveConfig`（IMP-210）の送信が終わるのを待ってから `ReadDir` を呼ぶ**（IMP-272）。`ReadDir` は `App.cfg` の並び順で並べ（IMP-137, IMP-196）、**並び順を引数で受け取らない**——フィルターの `Show` と同じく、値を Go 側の 1 か所に置く。
 - **行番号と Front Matter の見せ方と `GitHub view`（FR-072。4.131.0）は、Go 側の変換を変えない**（目印と器は常に出す。IMP-302, IMP-129, IMP-125）。Go 側は保存するだけである。
 - **4.169.0 で足した 6 つ（図の見た目の 5 つと `CommentsVisible`）も、往路と復路で同じ意味である。** 図の見た目は Go 側の変換を変えない（保存するだけ。知らない値は `Normalize` が既定へ丸める。IMP-153）。**`CommentsVisible` は保存に加えて、コメントの書き込みを受け付けるかの判断に使う**（IMP-109 の `CanComment`。ペインを出していない間に届いた指示を拒む。FR-161）。**フロントエンドは、ペインを出す `saveConfig()` の送信が終わるのを待ってから、最初のコメントの書き込みを送る**（Go 側の値が新しくなる前に届くと拒まれる）。
+- **`CommentGrayDone`（4.317.0。FR-163）も、往路と復路で同じ意味である。** Go 側は保存するだけで、`MarkComment` の動きを変えない（色を決めるのは画面。IMP-282）。
 - **PNG 保存の倍率と背景は、保存の枚で選んだその場で送る**（UI-058, IMP-254）。色（`Light` / `Dark`）は送らない（保存しない。UI-111）。
 
 **`PNGMaxPixels` / `PNGMaxSide` は、図の保存の枚で作れない倍率を淡色にするためにある**（UI-058, IMP-254。4.116.0）。**値の正は Go の `pngsave`（IMP-185）であり、フロントエンドに数を書き写さない**——Go 側は受け取った画像を同じ値で確かめる（IMP-197）ため、2 か所に書くと、枚では選べたのに保存で `png-invalid` になる食い違いが起きうる。`MaxPixels` の値は 2^26 である（4.126.0 で、W1 と CI のランナー（Linux）で測って決めた。FR-123, IMP-185）。設定ではないため `ConfigDTO` に置かない。
@@ -758,7 +760,7 @@ type CommentDTO struct {
     Quote  string `json:"quote"`
     After  string `json:"after"`
     Text   string `json:"text"`   // コメントの文。改行は LF
-    Color  string `json:"color"`  // ""（黄）| "red" | "blue" | "green"（FR-163。4.186.0）
+    Color  string `json:"color"`  // ""（黄。ファイルに書かれているかは区別しない）| "red" | "blue" | "green" | "gray"（FR-163。4.186.0。灰は 4.317.0）
     Done   bool   `json:"done"`   // 完了したか（同上）。AddComment / UpdateComment では見ない
 }
 

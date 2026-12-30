@@ -474,6 +474,7 @@ export const state = {
   plantumlColor: '',
   wavedromTheme: 'default',
   commentsVisible: false,  // コメントペインを出す設定か（FR-160。ConfigDTO。4.169.0）
+  commentGrayDone: true,   // コメントを Done にしたら灰に変えるか（FR-163。ConfigDTO。4.317.0）
   comments: [],            // 表示中の文書のコメント（CommentDTO の並び。IMP-324。4.169.0）
   commentRev: 0,           // その版（IMP-302, IMP-324）
 };
@@ -490,6 +491,7 @@ export const state = {
 - **`treeShowDiagrams` / `treeShowImages` は保存する設定であり、`configPatch` に含める**（UI-110, FR-037）。**起動時に `init.config` の値を写す**（IMP-211。4.76.0）——写さないと、枚のチェックボックスとツリーの中身（Go 側は保存値で絞る）が食い違い、最初の `saveConfig` が既定値を送って保存値を上書きする。
 - **`gitHubView` も保存する設定であり、`configPatch` に含める**（UI-110。4.131.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も `frontMatter` は利用者が選んだ値のまま持ち、書き換えない**（FR-029, FR-072）。
 - **`mermaidTheme` / `mermaidColor` / `plantumlTheme` / `plantumlColor` / `wavedromTheme` / `commentsVisible` も保存する設定であり、`configPatch` に含める**（UI-110。4.169.0。`SAVED_KEYS` に足す）。**`GitHub view` の間も、図の見た目の値は利用者が選んだまま持つ**（FR-073）。
+- **`commentGrayDone` も同じ**（UI-110, FR-163。4.317.0。`SAVED_KEYS` に足す）。**既定が真なので、`configPatch` に入れ忘れると、ほかの設定を変えただけで偽が Go へ渡り、黙って無効になる。** `state` の初めの値も真とする（起動の応答がゼロ値のときに、無効で始まらないように）。
 - **`comments` と `commentRev` は Go 側の一覧の写しであり、`configPatch` には含めない**（4.169.0）。**`commentRev` が手元より小さいものは写さない**（コメントの書き込みの応答と `document:changed` の到着順は決まっていない。IMP-280）。
 - **`lineNumbers` / `frontMatter` / `pngScale` / `pngTransparent` / `treeSortKey` / `treeSortDesc` も保存する設定であり、`configPatch` に含める**（UI-110。4.116.0）。起動時に `init.config` の値を写す（IMP-211。写さない場合に起きることはツリーのフィルターと同じ）。**保存しない次の値は `state` に置かない**（上の規則）: 図の保存の途中か（`pngpanel.js` のモジュール変数。IMP-254）、保存の枚の色（`Colors`。開くたびに `state.theme` から決める。FR-123）、PNG の上限（`InitialStateDTO` の値を `initPngPanel` に渡す。IMP-211）。**文書の版は `state.doc.docSeq`（`DocumentDTO` の写し。IMP-302）を読み、別に持たない**（4.116.0）。
 
@@ -501,10 +503,10 @@ export function configPatch()   // ConfigDTO（IMP-303）を組み立てる
 export function saveConfig()    // 現在の状態を Go 側へ通知する
 export function disableConfigSave() // このウィンドウでの保存を止める（IMP-211 のゼロ値。戻す手段は持たない。4.111.0 で書いた）
 export function diagramLook()   // 図の見え方を決める設定（テーマと図の見た目の 5 つ）を 1 つの文字列にする（IMP-264, IMP-269。4.177.0）
-export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 15 項目。4.169.0 で 6 つ増えた）を state へ写す（IMP-211。4.125.0）
+export function copySavedConfig(config) // 起動時に init.config の保存する設定（下記の 16 項目。4.317.0 で 1 つ増えた）を state へ写す（IMP-211。4.125.0）
 ```
 
-- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 15**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView` と、4.169.0 の 6 項目）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
+- **`copySavedConfig` が写すのは、`configPatch` が送る項目のうちテーマ・ペイン（`applyPanes` が写す）を除いた 16**（`treeShowDiagrams` / `treeShowImages` と 4.116.0 の 6 項目と、4.131.0 の `gitHubView` と、4.169.0 の 6 項目と、4.317.0 の `commentGrayDone`）とし、**項目の一覧（`state.js` の `SAVED_KEYS`）を `configPatch` と共有する**（4.125.0。P42 の実装。IMP-002）。起動の手順に項目を 1 行ずつ並べると、項目を足したときに写し漏れる（写さない項目は最初の `saveConfig` が既定値で上書きする）。名前は `ConfigDTO`（IMP-303）の JSON の名前に合わせる。
 
 - **`api.updateConfig` を直接呼ばない。** バインドメソッドの呼び出しは Wails がメッセージごとに処理するため、立て続けに 2 つ投げると**到着順が入れ替わりうる**。実際に、ペインの開閉と別の設定変更を続けて行うと先に投げたほうが後に処理され、新しい値が古い値で上書きされた。`saveConfig` は前の応答を待ってから次を送ることで順序を保つ。
 - 送信待ちが既にあるときは新たに積まない。`ConfigDTO` は差分ではなく状態の全体であり、待っている 1 つが送信時点の最新を読めば足りる。
@@ -549,7 +551,7 @@ async function boot() {
 - **`initSearch` は最初の `renderDocument` より前に呼ぶ。** `renderDocument` は検索を閉じる処理を含む（IMP-220）ため、検索バーが未構築だと参照できない。
 - **文書は `navigate.js` の `showDocument` で出す**（`renderDocument` とツリーの強調・展開の追随を 1 か所にまとめた入口。DSP-331）。**ツリーの経路を開くのは、`doc.sameDocument` が偽のとき（表示する文書が替わったとき）だけとし、真なら強調の合わせ直し（`filetree.js` の `markSelected()`。公開する）だけを行う**（利用者が閉じたディレクトリを開き直さず、ツリーをスクロールしない。FR-014, FR-032。4.171.0。利用者の判断。[BUG-101](../bugs/2026-12-20-bug-101-tree-reopens-on-update.md)）。`F5` では、ツリーを読み直す側（IMP-240）が経路を開く。**開けなかった理由は `status.js` の `notifyError` で出す**——色を呼び出し側で決めない（警告の種別は警告の色。IMP-315）。（4.105.0 で実物に合わせた。それまでは `renderDocument` と `showMessage(errorText(...), 'error')` を直接呼ぶ形で書いていた。）
 - **`GetInitialState` がパニックを回復してゼロ値を返したとき**（IMP-022, IMP-310。4.105.0）: `config.theme` は空文字、表示の真偽値はすべて偽、幅は 0、`extensions` の並びは `null`、`document` / `error` は `null`、`stateKind` は空文字で届く。**壊れはしない**（4.105.0 に実物で確かめた）——`applyTheme('')` は Light に倒れ、`clampWidth` が幅を最小の 160 にし、`initTreeFilter` は `null` の並びを空として扱い、`stateKind` が空なので `welcome` の操作案内が出る。**ただしゼロ値をそのまま写すと、アウトラインもファイルツリーも隠れ、ツリーのフィルターの `Diagrams` も外れた画面になり、最初の `saveConfig` がそれを送る**（Go 側は幅だけを既定値へ戻す。IMP-153）。**往路の `config.theme` は必ず `light` / `dark` である**（解決済み。IMP-303）ため、**空文字ならゼロ値とみなし、`applyPanes` には `init.config` ではなく `state` の初期値（UI-110 の既定値と同じ）を渡し、ツリーのフィルターは写さない**（`applyPanes` を飛ばすと、幅の CSS 変数とボタンの `aria-pressed` が書き出されない。4.111.0 で実物に合わせた。それまでは「`applyPanes` とツリーのフィルターの写しを行わず」としていた）。**そのウィンドウでは設定を保存しない**——`boot` が `state.js` の `disableConfigSave()`（IMP-210）を 1 度だけ呼び、以後 `saveConfig` は `UpdateConfig` を送らずに解決した `Promise` を返す。初期値で進めても、送れば保存してある設定が既定値で上書きされる（`config.SaveChanges` は起動時に読んだ値と違う項目を書く。IMP-151）ためである（利用者の判断）。このため、そのウィンドウではツリーのフィルターの切り替えも Go へ届かず、ツリーの中身には効かない（Go 側は `UpdateConfig` で受け取った値で絞る。IMP-271, IMP-303）。**ウィンドウの大きさを控える `NoteWindowSize`（IMP-194, IMP-246）は止めない**——値を渡さず、ディスクへも書かず、大きさは Go 側が Wails のランタイムから読むため、ゼロ値を持ち込まない（閉じるときに大きさを読んで書くのは Go 側の手順で、`NoteWindowSize` を呼ぶかどうかでは変わらない。4.111.0）。
-- **行番号・Front Matter・PNG の倍率と背景・ツリーの並び順（4.116.0 の 6 項目）と `GitHub view`（4.131.0）と、図の見た目の 5 項目と `commentsVisible`（4.169.0）も、`init.config` から `state` へ写す**（IMP-210）。写さないと、ボタンの押下状態・ツールチップ・枚の初めの値が既定値になり、最初の `saveConfig` が既定値を送って保存値を上書きする（ツリーのフィルターと同じ理由。4.76.0）。**上のゼロ値のときは、ツリーのフィルターと同じく写さない**（`state` の初期値＝UI-110 の既定値のまま）。**`InitialStateDTO` の PNG の上限（`pngMaxPixels` / `pngMaxSide`。IMP-303）は `state` に置かず、`initPngPanel` に渡す**（保存しない値。IMP-210）。ゼロ値なら上限が 0 になり、図の保存はどの倍率も選べない（保存できない側に倒す。Claude の案）。
+- **行番号・Front Matter・PNG の倍率と背景・ツリーの並び順（4.116.0 の 6 項目）と `GitHub view`（4.131.0）と、図の見た目の 5 項目と `commentsVisible`（4.169.0）と、`commentGrayDone`（4.317.0）も、`init.config` から `state` へ写す**（IMP-210）。写さないと、ボタンの押下状態・ツールチップ・枚の初めの値が既定値になり、最初の `saveConfig` が既定値を送って保存値を上書きする（ツリーのフィルターと同じ理由。4.76.0）。**上のゼロ値のときは、ツリーのフィルターと同じく写さない**（`state` の初期値＝UI-110 の既定値のまま）。**`InitialStateDTO` の PNG の上限（`pngMaxPixels` / `pngMaxSide`。IMP-303）は `state` に置かず、`initPngPanel` に渡す**（保存しない値。IMP-210）。ゼロ値なら上限が 0 になり、図の保存はどの倍率も選べない（保存できない側に倒す。Claude の案）。
 - **`index.html` は `#app` に `data-theme="light"` を持って読み込まれる**（IMP-202）。`applyTheme` までの間は Light で描かれうるため、`<head>` 内のインラインスクリプトで暫定的に `prefers-color-scheme` を反映してよい（**MAY**。いまは入れていない）。（4.105.0 で骨格と実物に合わせた。それまでは「`data-theme` を持たない状態で読み込まれる」「してもよい（SHOULD）」としていた。）
 
 - **`InitialStateDTO.platform`（IMP-303）を、`#app` の `data-platform` に入れる**（4.186.0）。使うのは、DSP-011（L1 の Dark の、チェックの無い部品）と DSP-020（Linux の書体の並び）だけとする。**最初の文書を描く前に入れる**（後で入れると、書体の探し直しがもう 1 度起きる）。描画スモークと `ghcompare` のページには付かず、Windows と同じ指定で描かれる。
@@ -2176,7 +2178,7 @@ export function linkTargetOf(anchor) / selectionIn(place) / keyboardPoint(curren
 **4.186.0 で足した項目と、相手の決め方**
 
 - **`Open link in new window`**（FR-054, UI-085）: 場所の表の 4 で、リンクの上（`linkHref` で得た行き先）が、`#` で始まるか、**スキームが無く、拡張子（`?`・`#` より前）が `InitialStateDTO.extensions` の 3 つの一覧のどれかにある**とき、いちばん上に出す。拡張子の一覧を JS に書き写さない。画像ファイルと図のファイルの表示では、本文にリンクが無いので出ない（Mermaid の図の中のリンクは対象）。実行は `api.openLinkInNewWindow(href)`。
-- **●のメニュー**（FR-163, UI-085）: `Done`（完了したものでは `Reopen`）、4 つの色（いまの色に印。`openColorList` と同じ、色の●付きの項目）、区切り、`Edit`、`Delete` の順に出す。実行は IMP-282 の `markComment`。
+- **●のメニュー**（FR-163, UI-085）: `Done`（完了したものでは `Reopen`）、5 つの色（いまの色に印。`openColorList` と同じ、色の●付きの項目）、区切り、`Edit`、`Delete` の順に出す。実行は IMP-282 の `markComment`。
 - **キーボードから開いたときの相手**（[BUG-122](../bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)）: `contextmenu` がキーボードによるもの（直前の 1 秒の間に `Shift+F10` かアプリケーションキーの `keydown` を受けた。マウスの右ボタンの `pointerdown` を受けていない）なら、**`event.target` ではなく `document.activeElement` で、場所の表を引く**（`menuplace.js` の `targetOf`）。WebKitGTK は、フォーカスのある要素の枠の左下の角にあるものへ届ける。フォーカスが `body` なら、今までどおり `event.target` を使う。選択のある本文では、`#viewer` にフォーカスがあるので、場所の表の 4 になる。**`event.button` では見分けない**（4.191.0 で条件から外した。WebKitGTK は、キーから開いたものも `button` を 2 で届ける。L1 で見た）。
 - 拡大画面で表を見ている間（IMP-259）は、舞台の上で `Copy` と `Select all` だけのメニューを出す（FR-126, UI-104）。
 
@@ -3394,7 +3396,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 
 **入力欄**（FR-161, UI-059）
 
-- 開く前に、コメントを書ける文書か（`state.editable` と `isCommentPaneShown()`）を見て、`refuseIfEditing()` で拒み、**編集モードを始めている途中（`deps.isEditModeStarting()`。IMP-260）なら何もせず**（4.171.0）、`openBox`（IMP-264）を待つ。**待つ間（開きかけ）は、●を押しても読む吹き出しを開かず、ペインも隠さず、`refuseIfEditing()` で拒む**（4.179.0。器は 1 つなので、開くと入力欄と重なり、後で外を押したときに入力欄ごと消えて、編集欄が開いたまま閉じられなくなる）。`placeholder` は `S.commentPlaceholder` とする。**4 色の●（IMP-282。4.186.0）**と、**`textarea.comment-input`** と、`Save`（空白だけの間は `disabled`）/ `Cancel`（`.edit-actions`）を置き、フォーカスを移す。付ける相手（`S.commentLine(行)` と控える文字）を上に出し、その範囲を仮にハイライトする（IMP-281。**開いている間に本文の文字のノードが替わったら（検索の印など）、`rangeOfAnchor` で範囲を取り直す**。4.179.0）。
+- 開く前に、コメントを書ける文書か（`state.editable` と `isCommentPaneShown()`）を見て、`refuseIfEditing()` で拒み、**編集モードを始めている途中（`deps.isEditModeStarting()`。IMP-260）なら何もせず**（4.171.0）、`openBox`（IMP-264）を待つ。**待つ間（開きかけ）は、●を押しても読む吹き出しを開かず、ペインも隠さず、`refuseIfEditing()` で拒む**（4.179.0。器は 1 つなので、開くと入力欄と重なり、後で外を押したときに入力欄ごと消えて、編集欄が開いたまま閉じられなくなる）。`placeholder` は `S.commentPlaceholder` とする。**5 色の●（IMP-282。4.186.0。灰は 4.317.0）**と、**`textarea.comment-input`** と、`Save`（空白だけの間は `disabled`）/ `Cancel`（`.edit-actions`）を置き、フォーカスを移す。付ける相手（`S.commentLine(行)` と控える文字）を上に出し、その範囲を仮にハイライトする（IMP-281。**開いている間に本文の文字のノードが替わったら（検索の印など）、`rangeOfAnchor` で範囲を取り直す**。4.179.0）。
 - `Ctrl+Enter` で確定、`Enter` は改行（`stopPropagation()`。検索へ回さない）。**`Tab` は奪わない**（字下げに使わない。FR-161）。`Esc` はここで扱わない（IMP-244 の (4)）。IME の変換中は何もしない。
 - **確定**: `canSubmit()` が真なら、`markSubmitting(true)` で `Save` を押せなくし、**入力欄は `readOnly` にする**（`disabled` にすると、その時点でフォーカスが `body` へ落ちる。4.171.0）。**●とハイライトを先に出して**（NFR-012）から、`api.addComment(req)` / `api.updateComment(index, req)` を呼ぶ。`req` は `CommentRequestDTO`（IMP-324）で、行番号・控える文字・文と、**入力欄を開いたときの `state.commentRev`** を持つ（確定のときの値ではない。番号はその一覧の中のものなので、開いた後に一覧が替わっていれば `stale` になる。4.179.0）。
 - **結果**: `error` も `stale` も無ければ、`applyCommentList(result.list)` → `closeBox()` → `focusViewer()`。**`stale` なら、入力欄を入力ごと残し、通知しない。ただし、控えた外部の更新か削除があれば、`canSubmit()` の警告を出す**（コードブロックの編集欄と同じ。FR-143, FR-145。後の文は 4.171.0 で書き足した）。`error` なら入力欄を残して `notify`（`comment-rejected` は警告。IMP-315）。**先に出した●は、失敗したら消す。** `Promise` が拒否されたとき（呼び出しそのものの例外も。4.179.0）は `stale` と同じに扱う。**`stale` と `error` では、入力欄を書ける状態に戻し、`canTakeFocus()`（IMP-264）が真なら入力欄へフォーカスを戻す**（UI-055 と同じ。待つ間に利用者が移した先の枚やダイアログからは奪わない。4.171.0）。**応答が届いたときに、フォーカスが吹き出しの中にも `body` にも無ければ（検索バーへ移ったなど）、成功でも失敗でも動かさない**（4.179.0）。**応答を待つ間（`readOnly`）は、右クリックの `Paste` でも文字を入れない**（`replaceInInput`。IMP-264。4.179.0）。
@@ -3418,7 +3420,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 - どちらも `refuseIfEditing()` の後に呼ぶ。読む吹き出しが開いていれば閉じる。
 - **まとめ直し**: `locateAll`（IMP-281）の結果から、一覧の順に行の番号の並びを作る。**控えた文字の無いもの（`kind` が空）で、画面に無い行を指すものは、●が出ている行（`rowOfLine` が返した目印の行）の番号にする**（FR-162 の「いま●が出ている行の番号」。4.171.0）。（元の文字が見つからないものは、`locateAll` が返す「書いてある行番号」のまま。文書の行数を超えていれば最後の行にする——超えた番号を Go は受け付けない。IMP-139）。`api.moveCommentsToEnd(lines, state.commentRev)` を呼ぶ。●は動かないので、先に見せるものは無い。**閉じた折りたたみの中のものも番号を渡す**（位置は求めてある。出していないだけである）。
 - **すべて削除**: ●とハイライトを先に消して見せ、`api.deleteAllComments(state.commentRev)` を呼ぶ。失敗したら戻す。
-- **知らせ**: `changed` が真なら、`count` から `S.commentsMoved(count)` / `S.commentsDeleted(count)`（まとめ直しで `count` が 0 なら `S.commentsRenumbered`）を情報で出す。まとめ直しで `changed` も `stale` も偽で `error` が無ければ `S.commentsInPlace` を出す。`stale` は知らせない。`error` は `notify`（`comment-rejected` は警告）。終えたら `focusViewer()`。
+- **知らせ**: `changed` が真なら、`count` から `S.commentsMoved(count)` / `S.commentsDeleted(count)`（まとめ直しで `count` が 0 なら `S.commentsUpdated`。行番号と色のどちらを直したときも同じ文言。4.317.0 で名前と文言を改めた）を情報で出す。まとめ直しで `changed` も `stale` も偽で `error` が無ければ `S.commentsInPlace` を出す。`stale` は知らせない。`error` は `notify`（`comment-rejected` は警告）。終えたら `focusViewer()`。
 
 **応答の写し方**（`applyCommentList(list)`）: **`list` が `null` なら何も写さない**（`redraw` が真のとき）——本文の行番号が動いており、新しい一覧は `document:changed` と一緒に届く（4.170.0。途中のコメントを消した・行数を変えて直したときも。入力欄が開いていた間に届いた描画は控えてあり、入力欄を閉じると当たる。IMP-264）。`list.rev` が `state.commentRev` より小さければ写さない。`state.comments` / `state.commentRev` / `state.doc.lineCount` を写し、`updateStatus()` と位置の求め直しを行う。**一覧より古い描き直し（入力欄を開いている間に控えたもの）を後で当てるときは、`doc.lineCount` も一覧と一緒に届いた値に直す**（`prepareComments`。4.179.0。行数だけが、足す前の値に戻る）。**`renderDocument` は呼ばない**（FR-161 の「本文を描き直さない」）。
 
@@ -3430,7 +3432,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 **4.186.0 で変えたもの**
 
 - 色と完了・未完了の移動・`Hide done` は IMP-282 が定める。上の「点」（`data-has-comments`）の条件は、未完了のコメントがあるとき、に改めた。
-- **上端のメニューの項目**は UI-059 の順とする。数の表示は `role="presentation"` の行とし、`↑` / `↓` では止まらない。`Hide done` は `menuitemcheckbox` とする。
+- **上端のメニューの項目**は UI-059 の順とする。数の表示は `role="presentation"` の行とし、`↑` / `↓` では止まらない。`Hide done` と `Turn gray when done`（4.317.0。IMP-282）は `menuitemcheckbox` とする。
 - **図の表示のままペインを押したとき・`Add comment` を選んだとき**は、図全体のコメントにする（FR-161, MD-093）: `anchorFromLine`（IMP-281）が、コードの中身の最初の空でない行の番号と、その頭の文字を返す。コードの表示では、押した行の行全体のコメントになる（普通のコードブロックと同じ）。
 - **図の表示では、その図のコードに付いたコメントを、図の上端の 1 つの●にまとめる**（FR-160）。`locateAll` が返した行を含む図のブロックが、図の表示なら、縦の位置を図の上端とする（`rowOfLine` が返す位置と同じになる。IMP-267）。コードの表示に替えると、`#markdown` の子の変化で位置を求め直し、1 行ずつの●になる。
 - 表の拡大画面を開いている間（IMP-259）は、求め直しも置き直しもしない。
@@ -3482,7 +3484,7 @@ export function clearMarks()
 
 **ハイライト**（`commentmark.js`）
 
-- `CSS.highlights` に、**色ごとの `mv-comment-red` / `-yellow` / `-blue` / `-green` と、開いている間の `mv-comment-red-current` ほか 4 つ、完了したものの `mv-comment-done-current`** の 9 つの名前で登録し、色は CSS の `::highlight()` で与える（DSP-132, DSP-134。4.187.0 で名前を決めた。4.186.0 までは `mv-comment` と `mv-comment-current` の 2 つ）。`marks` の 1 つは、範囲・色（`''` は黄）・完了・開いているか、である。**完了したものは、開いている間だけ塗る。** 当てはまるものが無い名前は登録しない。`priority` は、奥から **緑・青・黄・赤・完了（開いている）・緑・青・黄・赤（開いている）** の順に大きくする（重い色と、開いているものを手前に。DSP-134）。**本文に要素を足さない**——検索（IMP-241）と修飾（IMP-265, IMP-266）が本文の要素と文字を数えているためである。
+- `CSS.highlights` に、**色ごとの `mv-comment-red` / `-yellow` / `-blue` / `-green` / `-gray` と、開いている間の `mv-comment-red-current` ほか 4 つ**の 10 の名前で登録し（4.317.0。それまでは、灰が無く、完了したものの `mv-comment-done-current` があった）、色は CSS の `::highlight()` で与える（DSP-132, DSP-134。4.187.0 で名前を決めた。4.186.0 までは `mv-comment` と `mv-comment-current` の 2 つ）。`marks` の 1 つは、範囲・色（`''` は黄）・完了・開いているか、である。**完了したものは、開いている間だけ、その色の名前で塗る。** 当てはまるものが無い名前は登録しない。`priority` は、奥から **灰・緑・青・黄・赤・灰・緑・青・黄・赤（後ろの 5 つは、開いている間のもの）** の順に大きくする（重い色と、開いているものを手前に。DSP-134）。**本文に要素を足さない**——検索（IMP-241）と修飾（IMP-265, IMP-266）が本文の要素と文字を数えているためである。
 - **`CSS.highlights` が無いエンジンでは何もしない**（●だけが出る。FR-160）。判定は `'highlights' in CSS` で行い、エンジンの名前を見ない（NFR-061）。
 - 本文の文字のノードが分かれる・置き換わる処理の後は、範囲を取り直す（気づくのは IMP-280 の見張り。4.171.0）。登録し直すだけで、前の範囲を手で外さない。
 
@@ -3501,30 +3503,39 @@ export function clearMarks()
 FR-163 / FR-164 / UI-059 / DSP-134 を実装する（4.186.0）。配置は `js/commentstate.js`（判断）・`js/commentnav.js`（移動）・`js/commentmenu.js`（メニューの項目）（後の 2 つは 4.191.0 で分けた）。
 
 ```js
-export const COLORS = ['red', '', 'blue', 'green']   // 一覧と入力欄の並び（重い順）。'' は黄
+export const COLORS = ['red', '', 'blue', 'green', 'gray'] // 一覧と入力欄の並び（重い順）。'' は黄。灰は 4.317.0
 export function colorName(color)                     // S.commentColors から。'Must fix' ほか
-export function heaviest(comments)                   // まとめた●の色。未完了のうち最も重い色。すべて完了なら 'done'
+export function labelOf(comment)                     // 吹き出しに出す名前。'Must fix' / 'Done (Must fix)' / 灰の完了は 'Done'（4.317.0）
+export function colorAfter(comment, turnsGray)       // Done / Reopen を押した後の色（4.317.0）。turnsGray は state.commentGrayDone
+export function heaviest(comments)                   // まとめた●の色。未完了のうち最も重い色。すべて完了なら、その中で最も重い色（4.317.0）
 export function toneOf(comments)                     // 見た目を選ぶ名前。heaviest の値で、黄だけ 'yellow'（data-color に入れる。4.191.0）
 export function visibleComments(comments)            // [{ index, comment }]。Hide done の間は、未完了だけ。index は元の一覧の番号
 export function isDoneHidden() / toggleDoneHidden()  // モジュール変数。設定に保存しない。文書を替えても保つ
-export function countComments(comments)              // { open, done, byColor }。byColor は未完了だけを色ごとに数える
+export function countComments(comments)              // { total, open, done, byColor }。byColor は、完了したものも含めて色ごとに数える（4.317.0）
 export function nextOpen(places, from, backwards)    // 移る先の item。無ければ null。下の「移動」
 ```
+
+**`Done` と `Reopen` の後の色**（FR-163。4.317.0）
+
+- 色を決めるのは画面であり、Go へは今までどおり色と完了を一緒に送る（`markComment`。1 回の書き込みで両方が変わり、1 回の `Ctrl+Z` で両方が戻る）。Go に設定を見させない。
+- `colorAfter({ color, done }, turnsGray)`: `turnsGray` が偽なら `color`。真なら、未完了のもの（これから完了にする）は `gray`、完了したもの（これから戻す）は、`gray` なら `''`（黄）、ほかは `color`。
+- **`commentstate.js` は `state` を import しない**（画面に触れない判断だけを置く。描画スモークが直接読む）。呼び出し側（吹き出しのボタンと●のメニュー）が `state.commentGrayDone` を渡す。
+- `Turn gray when done` を選んだら、`state.commentGrayDone` を反転して `saveConfig` を呼び、フォーカスを本文ペインへ移す（`Hide done` と同じ）。●と吹き出しは変わらない。
 
 **書き込み**（`commentedit.js`）
 
 - `markComment(index, color, done)`: 消すとき（IMP-280）と同じ流れとし、先に見た目を変えてから `api.markComment(index, color, done, state.commentRev)` を呼ぶ。失敗したら戻す。「1 つずつ」の対象に含める。**開いている吹き出しは閉じず、その場で中身だけを替える**（続けて色を替える・完了を外すため）。フォーカスは押したボタンに残す。**`Hide done` の間に完了にしたものは、その場で吹き出しと●から消える**——吹き出しに残りが無ければ閉じ、フォーカスは本文ペインへ移す（4.191.0）。
 - **組み立て直した後のフォーカス**（4.191.0）: 応答を待つ間はボタンが押せないので、フォーカスは吹き出しへ移し、応答の後に、同じ役（`data-role`）と番号（`data-item`）のボタンへ戻す。**消したときは戻さない**（番号が詰まり、次のコメントの `Delete` に当たる）。待つ間に利用者がほかの所へ移していれば動かさない。
 - 押せなくするのは書き込むボタン（色の名前・`Done`・`Edit`・`Delete`・`Add comment`。`data-writes` の印）だけとする。**行番号と控えた文字は、書けない文書でも押せる**（読むだけの操作。4.191.0）。
-- 入力欄の色は、`CommentRequestDTO.comment.color` で送る。4 色の●は `role="radiogroup"` の中の `role="radio"` とし、`←` / `→` で移り、選んだものだけが `Tab` の相手になる。**●を押しても、入力欄からフォーカスを移さない**（続きを書ける）。**確定の応答を待つ間は選べない**（どちらも 4.191.0）。
+- 入力欄の色は、`CommentRequestDTO.comment.color` で送る。5 色の●は `role="radiogroup"` の中の `role="radio"` とし、`←` / `→` で移り、選んだものだけが `Tab` の相手になる。**●を押しても、入力欄からフォーカスを移さない**（続きを書ける）。**確定の応答を待つ間は選べない**（どちらも 4.191.0）。
 - 吹き出しの色の名前は、`openColorList`（IMP-249）と同じ部品（`openButtonMenu`）で一覧を出す。
 - `Delete all done` は、すべて削除と同じ流れで `api.deleteDoneComments(state.commentRev)` を呼び、知らせは `S.commentsDeleted(count)`。
 
 **見せ方**（`commentview.js` / `commentdots.js` / `commentmark.js`）
 
-- ●に `data-color`（`red` / `yellow` / `blue` / `green` / `done`）を付け、色は CSS が与える（DSP-134）。`done` の●には `icon-check` の `path` を写した SVG を入れる（IMP-203 の `iconSvg`。数があるときは数を出し、`✓` は出さない）。`aria-label` は UI-059 の形とする。
+- ●に `data-color`（`red` / `yellow` / `blue` / `green` / `gray`。4.317.0）を付け、色は CSS が与える（DSP-134）。**中のコメントがすべて完了なら、数に関わらず `icon-check` の `path` を写した SVG を入れる**（IMP-203 の `iconSvg`。4.317.0）。未完了が 1 つでもあれば、2 つ以上のときに数を出す。`aria-label` は UI-059 の形とする。
 - **`Hide done` の間は、`visibleComments` を通した一覧で●・まとめ・吹き出しを作る。** 位置は、すべてのコメントについて求めたまま使う（まとめ直しがすべての行番号を要るため。FR-162）。
-- ハイライトは、色ごとの名前（`mv-comment-red` など 4 つと、開いている間の 4 つ＋完了のもの 1 つ。DSP-132, DSP-134）で登録し、`Highlight.priority` に重さ（赤がいちばん大きい）を入れる。開いている間のものは、どの色よりも手前にする。完了したものは、吹き出しを開いている間だけ登録する。
+- ハイライトは、色ごとの名前（`mv-comment-red` など 5 つと、開いている間の 5 つ。DSP-132, DSP-134。4.317.0）で登録し、`Highlight.priority` に重さ（赤がいちばん大きい）を入れる。開いている間のものは、どの色よりも手前にする。完了したものは、吹き出しを開いている間だけ登録する。
 - ツールバーの点（`data-has-comments`）は、**未完了のコメントが 1 つ以上あるとき**だけ付ける。
 
 **移動**（`F8` / `Shift+F8` とメニュー。IMP-244）
@@ -3682,7 +3693,7 @@ export const S = {
   commentDeleteAll: 'Delete all',
   commentsMoved:  (n) => `Moved ${n} ${n === 1 ? 'comment' : 'comments'} to the end. Press Ctrl+Z to undo.`,   // UI-060
   commentsDeleted:(n) => `Deleted ${n} ${n === 1 ? 'comment' : 'comments'}. Press Ctrl+Z to undo.`,
-  commentsRenumbered: 'Updated the line numbers of the comments. Press Ctrl+Z to undo.',
+  commentsUpdated: 'Updated the line numbers and colors of the comments. Press Ctrl+Z to undo.',
   commentsInPlace: 'All comments are already at the end.',
   commentLine:    (line) => `Line ${line}`,
   commentQuote:   (text, more) => `"${text}${more ? '…' : ''}"`,   // 控えた文字。more は行の頭だけを控えたもの（4.179.0）
@@ -3863,16 +3874,17 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
   tipShowDiagram: 'Show diagram',
   tipExpandTextSmaller: 'Smaller text',               // 表の拡大画面の操作バー（UI-104）
   tipExpandTextLarger:  'Larger text',
-  commentColors:  { red: 'Must fix', '': 'Comment', blue: 'Question', green: 'Suggestion' },   // FR-163
+  commentColors:  { red: 'Must fix', '': 'Comment', blue: 'Question', green: 'Suggestion', gray: 'FYI' },   // FR-163。FYI は 4.317.0
   commentDone:    'Done',
   commentReopen:  'Reopen',
   commentDoneOf:  (name) => `Done (${name})`,
-  commentDot:     (n, line, name, done, open) => …,   // `Must fix on line 38` / `Done: Must fix on line 38` / `3 comments on line 38, 1 open`
-  commentColorLabel: 'Color',                         // 入力欄の 4 色の群の aria-label
-  commentCounts:  (open, done) => […],                // メニューの数の表示の 2 行（`Open 5` / `Done 3`）
+  commentDot:     (n, line, name, done, open) => …,   // `Must fix on line 38` / `Done: Must fix on line 38` / `Done on line 38`（name が空。灰の完了。4.317.0）/ `3 comments on line 38, 1 open`
+  commentColorLabel: 'Color',                         // 入力欄の色の群の aria-label
+  commentCounts:  (total, open, done) => […],         // メニューの数の表示（`Comments 8` / `Open 5` / `Done 3`。1 つ目が 1 行目、後の 2 つが 2 行目。4.317.0）
   commentNextOpen: 'Next open comment',
   commentPrevOpen: 'Previous open comment',
   commentHideDone: 'Hide done',
+  commentGrayDone: 'Turn gray when done',             // 4.317.0
   commentDeleteDone: 'Delete all done',
   commentsNoOpen: 'No open comments.',
   errNewWindow:   'Failed to open a new window.',     // new-window-failed（IMP-315）
@@ -3917,7 +3929,7 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 - 図とコードの切り替えのボタンは、押下状態（`aria-pressed`）を持たず、`aria-label` を押すと出るほうの名前に替える（UI-053）。
 - 重ねる横スクロールバーは `aria-hidden="true"` とし、`Tab` で止まらない（FR-125）。
 - 表の拡大画面は `role="dialog"`・`aria-modal="true"`・`aria-label`（`S.tipExpand`）を持つ（図の拡大画面と同じ）。
-- 入力欄の 4 色は `role="radiogroup"`（`aria-label` は `S.commentColorLabel`）と `role="radio"`・`aria-checked`、色の一覧と●のメニューの色は `menuitemradio` とする。名前には、色ではなく `Must fix` などを使う。
+- 入力欄の 5 色は `role="radiogroup"`（`aria-label` は `S.commentColorLabel`）と `role="radio"`・`aria-checked`、色の一覧と●のメニューの色は `menuitemradio` とする。名前には、色ではなく `Must fix` などを使う。
 
 ## 12.12 要求一覧
 

@@ -78,7 +78,7 @@ UI-105 を実装する。Light / Dark の 2 系統を定義する。
 
 **4.160.0 で足した色**（`GitHub view` だけで使う。GitHub の実物のページで測った値。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）: `--button-hover-bg`（コピーボタンに乗せたときの地。Light `#eff2f5` / Dark `#262c36`）、`--fm-alias-border`（別名の理由の行の枠。Light `rgba(255, 129, 130, 0.4)` / Dark `rgba(248, 81, 73, 0.4)`）、`--fm-alias-bg`（同じく地。Light `#ffebe9` / Dark `rgba(248, 81, 73, 0.1)`）。
 
-**コメントの色**（FR-163, DSP-134。4.186.0）。黄は上の 6 つ（`--comment-*`）のままとし、ほかの色は同じ役の値を、色の名前を付けて持つ（`--comment-red-dot`・`--comment-red-border`・`--comment-red-fg`・`--comment-red-mark`・`--comment-red-line`・`--comment-red-current` の形）。
+**コメントの色**（FR-163, DSP-134。4.186.0）。**灰（`--comment-gray-*`）は、4.316.0 まで完了の色（`--comment-done-*`）だったものと同じ値である**（4.317.0）。黄は上の 6 つ（`--comment-*`）のままとし、ほかの色は同じ役の値を、色の名前を付けて持つ（`--comment-red-dot`・`--comment-red-border`・`--comment-red-fg`・`--comment-red-mark`・`--comment-red-line`・`--comment-red-current` の形）。
 
 | 色 | テーマ | ●の塗り | ●の枠 | ●の中の数 | 文字の地 | 下線 | 開いている間の地 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -88,10 +88,11 @@ UI-105 を実装する。Light / Dark の 2 系統を定義する。
 | | Dark | `#79c0ff` | `#388bfd` | `#001b43` | `#0c2d6b` | `#388bfd` | `#1158a8` |
 | `green` | Light | `#6fdd8b` | `#1a7f37` | `#002d11` | `#dafbe1` | `#4ac26b` | `#aceebb` |
 | | Dark | `#56d364` | `#2ea043` | `#002808` | `#033a16` | `#3fb950` | `#196c2e` |
-| `done`（完了） | Light | `#d1d9e0` | `#59636e` | `#1f2328` | `#eaeef2` | `#818b98` | `#d1d9e0` |
+| `gray` | Light | `#d1d9e0` | `#59636e` | `#1f2328` | `#eaeef2` | `#818b98` | `#d1d9e0` |
 | | Dark | `#656c76` | `#9198a1` | `#ffffff` | `#2a313c` | `#9198a1` | `#3d444d` |
 
 - **コントラスト比**（計算。値を変えるときは同じように確かめる）: ●の枠と本文の地は 4.8 以上、●の中の数と塗りは 4.5 以上、開いている間の地の上の本文の文字は 5.6 以上。
+- **灰のハイライトは、Light では文の中のコードの地とほとんど同じ色になる**（比 1.03。どちらも薄い灰）。下線（同 3.06）で見分けられるので、色は変えない（4.317.0）。
 
 ### DSP-011: テーマの適用機構 **MUST**
 
