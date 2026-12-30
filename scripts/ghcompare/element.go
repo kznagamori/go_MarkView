@@ -84,14 +84,15 @@ const (
 
 // element.In の値。
 const (
-	inCodeBlock    = "code-block"    // コードブロック
-	inMarkdownCode = "markdown-code" // 言語が markdown のコードブロック。code-block と一緒に付く（4.222.0）
-	inPlantUML     = "plantuml"      // PlantUML のブロックの原文。code-block を一緒に付けてもよい
-	inTable        = "table"         // 表
-	inDiagram      = "diagram"       // 図の中身（Mermaid）
-	inMath         = "math"          // 数式の中身
-	inFrontMatter  = "front-matter"  // Front Matter の表（GitHub の側も表だけ。読めないときのエラーと原文には付けない）
-	inInlineHTML   = "inline-html"   // 生 HTML の行内のタグ（del・s・strike・span）の中
+	inCodeBlock    = "code-block"     // コードブロック
+	inMarkdownCode = "markdown-code"  // 言語が markdown のコードブロック。code-block と一緒に付く（4.222.0）
+	inUncolored    = "uncolored-code" // 1 行がとても長く、全体に色を付けなかったコードブロック（MarkView の側だけ。4.307.0。BUG-184）
+	inPlantUML     = "plantuml"       // PlantUML のブロックの原文。code-block を一緒に付けてもよい
+	inTable        = "table"          // 表
+	inDiagram      = "diagram"        // 図の中身（Mermaid）
+	inMath         = "math"           // 数式の中身
+	inFrontMatter  = "front-matter"   // Front Matter の表（GitHub の側も表だけ。読めないときのエラーと原文には付けない）
+	inInlineHTML   = "inline-html"    // 生 HTML の行内のタグ（del・s・strike・span）の中
 )
 
 // element.Part の値。

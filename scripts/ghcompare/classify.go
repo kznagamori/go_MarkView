@@ -56,7 +56,9 @@ type rule struct {
 // PlantUML の原文はコードブロックの中でもあり、表示しないパスの画像は読めない画像でもある）。
 var acceptedRules = []rule{
 	{"PlantUML の原文の色", func(d difference) bool { return isWordColor(d, inPlantUML) }},
-	{"コードの色", func(d difference) bool { return isWordColor(d, inCodeBlock) || isMarkdownRule(d) }},
+	{"コードの色", func(d difference) bool {
+		return isWordColor(d, inCodeBlock) || isMarkdownRule(d) || isUncoloredHeading(d)
+	}},
 	{"読めない画像", isBrokenImage},
 	{"Mermaid の図の操作のボタンと、描けなかった図の表示", func(d difference) bool { return d.bothAre(partDiagramError) }},
 	{"Front Matter の値の書き方", isFrontMatter},
@@ -128,7 +130,7 @@ func excluded(e *element) bool {
 
 // isWordColor は、その入れ物の中の**単語の文字の色**の違いかを返す。
 //
-// 太さ（Markdown の水平線だけは isMarkdownRule）・書体・地の色と、**ブロックそのもの（pre）の文字の色は受け入れない**。ブロックの文字の色は、引用の中の
+// 太さ（Markdown の水平線と、色を付けなかったブロックの見出しだけは、下の 2 つ）・書体・地の色と、**ブロックそのもの（pre）の文字の色は受け入れない**。ブロックの文字の色は、引用の中の
 // コードブロックが引用の薄い色になっていた拾い漏らし（BUG-069 の 6）が現れる所である。
 func isWordColor(d difference, container string) bool {
 	return d.style("color") && d.github.Tag == wordTag && d.bothIn(container)
@@ -144,6 +146,15 @@ var ruleWord = regexp.MustCompile(`^(?:\*{3,}|-{3,}|_{3,})$`)
 func isMarkdownRule(d difference) bool {
 	return d.style("font-weight") && d.github.Tag == wordTag && d.bothIn(inMarkdownCode) &&
 		d.github.Style["font-weight"] == "700" && d.markview.Style["font-weight"] == "400" && ruleWord.MatchString(d.github.Text)
+}
+
+// isUncoloredHeading は、1 行がとても長くて MarkView が全体に色を付けなかった Markdown のコードブロックで、GitHub だけが見出しを
+// 太字にしている違いかを返す（4.307.0。利用者の判断。BUG-184）。色付けの手間の上限で決めたことなので、画面は変えない。
+//
+// **色を付けたブロックの見出しは受け入れない**——画面を GitHub に合わせた（DSP-013）ので、違えば退行である。
+func isUncoloredHeading(d difference) bool {
+	return d.style("font-weight") && d.github.Tag == wordTag && d.bothIn(inMarkdownCode) && d.markview.in(inUncolored) &&
+		d.github.Style["font-weight"] == "700" && d.markview.Style["font-weight"] == "400"
 }
 
 // isBrokenImage は、読めない画像の見せ方の違いかを返す。

@@ -79,6 +79,14 @@ func ruleIn(weight string, in ...string) *element {
 	return &element{Tag: "#word", Text: "***", In: in, Style: map[string]string{"font-weight": weight}}
 }
 
+// headingWeight は、Markdown のコードブロックの中の見出しの太さの違い。markview に入れ物の印を足す（4.307.0）。
+func headingWeight(prop, github, markview string, githubIn, markviewIn []string) difference {
+	word := func(value string, in []string) *element {
+		return &element{Tag: "#word", Text: "見出し", In: append([]string{"code-block"}, in...), Style: map[string]string{prop: value}}
+	}
+	return difference{pairing: pairing{kind: styleDiffers, github: word(github, githubIn), markview: word(markview, markviewIn)}, prop: prop}
+}
+
 // withSrc は、生 HTML の src を持つ写しを返す。
 func withSrc(e element, src string) element {
 	e.Attrs = map[string]string{"src": src}
@@ -91,6 +99,7 @@ func TestClassify_Check(t *testing.T) {
 	p := element{Tag: "p", Text: "本文"}
 	rule := element{Tag: "#footnote-rule", Text: "線の上"}
 	emoji := element{Tag: "#emoji", Text: "⚠️"}
+	md, uncolored := []string{"markdown-code"}, []string{"markdown-code", "uncolored-code"}
 
 	tests := []struct {
 		name string
@@ -127,6 +136,15 @@ func TestClassify_Check(t *testing.T) {
 		{"ケース 4: MarkView の側だけが Markdown のコード", difference{pairing: pairing{kind: styleDiffers, github: ruleIn("700", "code-block"), markview: ruleIn("400", "code-block", "markdown-code")}, prop: "font-weight"}},
 		{"ケース 4: GitHub の側だけが Markdown のコード", difference{pairing: pairing{kind: styleDiffers, github: ruleIn("700", "code-block", "markdown-code"), markview: ruleIn("400", "code-block")}, prop: "font-weight"}},
 		{"ケース 4: Markdown のコードブロックそのものの太さ", weight(element{Tag: "pre", Text: "---", In: []string{"code-block", "markdown-code"}}, "700", "400")},
+		// 4.307.0。1 行が長くて色を付けなかったブロックで受け入れるのは、Markdown の見出しの太さだけ。条件を 1 つずつ外す
+		{"ケース 4: 色を付けた Markdown のコードの見出しの太さ", headingWeight("font-weight", "700", "400", md, md)},
+		{"ケース 4: 色を付けなかった、Markdown でないコードの太さ", headingWeight("font-weight", "700", "400", nil, []string{"uncolored-code"})},
+		{"ケース 4: 色を付けなかったコードで、太字なのが MarkView の側", headingWeight("font-weight", "400", "700", md, uncolored)},
+		{"ケース 4: 色を付けなかったコードの、700 でない太さ", headingWeight("font-weight", "600", "400", md, uncolored)},
+		{"ケース 4: 色を付けなかったコードの、字の大きさ", headingWeight("font-size", "13.6px", "11.56px", md, uncolored)},
+		{"ケース 4: 色を付けなかったコードブロックそのものの太さ", difference{pairing: pairing{kind: styleDiffers,
+			github:   &element{Tag: "pre", In: []string{"code-block", "markdown-code"}, Style: map[string]string{"font-weight": "700"}},
+			markview: &element{Tag: "pre", In: []string{"code-block", "markdown-code", "uncolored-code"}, Style: map[string]string{"font-weight": "400"}}}, prop: "font-weight"}},
 		{"コードの外の文字の色", styled(element{Tag: "code", Text: "fmt.Println"}, "color", "rgb(31, 35, 40)", "rgb(89, 99, 110)")},
 		{"コードの単語が違う", between(textDiffers, codeWord, withText(codeWord, "main"))},
 
@@ -214,6 +232,8 @@ var acceptedExamples = []struct {
 	{"ケース 3: Markdown のコードの水平線（*）の太さ", weight(mdWord("***"), "700", "400"), "コードの色"},
 	{"ケース 3: Markdown のコードの水平線（-）の太さ", weight(mdWord("---"), "700", "400"), "コードの色"},
 	{"ケース 3: Markdown のコードの水平線（_）の太さ", weight(mdWord("_____"), "700", "400"), "コードの色"},
+	{"ケース 3: 1 行が長くて色を付けなかった Markdown のコードの、見出しの太さ（4.307.0）",
+		headingWeight("font-weight", "700", "400", []string{"markdown-code"}, []string{"markdown-code", "uncolored-code"}), "コードの色"},
 	{"ケース 3: Markdown のコードの単語の色", styled(mdWord("見出し"), "color", "rgb(5, 80, 174)", "rgb(31, 35, 40)"), "コードの色"},
 	{"ケース 5: PlantUML の原文の単語の色", styled(umlWord, "color", "rgb(207, 34, 46)", "rgb(31, 35, 40)"), "PlantUML の原文の色"},
 	{"ケース 7: MarkView の側にだけある、読めない画像の枠", markViewOnly(frame), "読めない画像"},

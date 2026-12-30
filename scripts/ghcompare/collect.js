@@ -283,16 +283,23 @@ function footnoteRule(el) {
   gap("線の下", item.getBoundingClientRect().top - top - thick, {});
 }
 
+// isUncolored は、MarkView が、1 行がとても長いために全体に色を付けなかったコードブロックかを返す（MD-030。BUG-184。4.307.0）。色付けの
+// 部品が 1 つも無いことだけでは決めない——色付けが丸ごと壊れたときも同じ形になり、その違いを受け入れてしまう。
+const LONG_LINE = 2000;
+const isUncolored = (pre) => !gh && !pre.querySelector(".cl > span") && pre.textContent.split("\n").some((line) => line.length >= LONG_LINE);
+
 function code(boxEl, pre, ins) {
   const inner = ins.concat(["code-block"]);
   const plantuml = gh ? boxEl.matches(".highlight-source-wsd") : boxEl.matches(".code-block[data-plantuml], .code-block[data-puml-error]");
   if (plantuml) inner.push("plantuml");
   if (boxEl.matches(gh ? ".highlight-text-md" : '[data-lang="markdown" i], [data-lang="md" i], [data-lang="mkd" i]')) inner.push("markdown-code");
+  if (isUncolored(pre)) inner.push("uncolored-code");
 
-  // 箱: 地の色と角丸は塗っている要素から、外側の余白は外側の要素から、ほかは pre から
+  // 箱: 地の色と角丸は塗っている要素から、外側の余白は外側の要素から、ほかは pre から。リストの中の生の pre は、画面が包んだ器
+  // （.raw-pre。IMP-220 の手順 5）が余白を持つので、器から採る（4.307.0。GitHub は pre が持つ。画面の間隔は同じ）
   const style = styleOf(pre, PROPS);
   const paint = [pre, boxEl].find((e) => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") || pre;
-  Object.assign(style, styleOf(paint, ["background-color", "border-top-left-radius"]), styleOf(boxEl, ["margin-top", "margin-bottom"]));
+  Object.assign(style, styleOf(paint, ["background-color", "border-top-left-radius"]), styleOf(!gh && boxEl.parentElement.matches(".raw-pre") ? boxEl.parentElement : boxEl, ["margin-top", "margin-bottom"]));
   out.push({ tag: "pre", text: squash(pre.textContent), box: boxOf(boxEl), style, in: inner, attrs: {}, part: "" });
 
   // 単語: 文字の種類（空白・文字と数字・それ以外）の変わり目と空白で区切る。色などは最初の文字の親から
