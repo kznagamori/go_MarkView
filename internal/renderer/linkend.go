@@ -47,8 +47,8 @@ func linkMarksOf(pc parser.Context) linkMarks {
 }
 
 // newParser は goldmark の既定の構文解析器（goldmark.DefaultParser と同じ構成）を、リンクの構文解析器を
-// linkRecorder で、生 HTML の構文解析器を declarationParser（BUG-157）と rawCodeRecorder（BUG-165）で包んで作る。Render・
-// Locate・Visible と、TOML の本文（IMP-125）と、数式を守らずに読む構文解析器（IMP-146）は、どれもこれを使う。
+// linkRecorder で、生 HTML の構文解析器を declarationParser（BUG-157）と rawCodeRecorder（BUG-165）で、HTML のブロックの構文解析器を
+// lazyTagParser（BUG-177）で包んで作る。Render・Locate・Visible と、TOML の本文（IMP-125）と、数式を守らずに読む構文解析器（IMP-146）は、どれもこれを使う。
 func newParser() parser.Parser {
 	inlines := parser.DefaultInlineParsers()
 	linkType := reflect.TypeOf(parser.NewLinkParser())
@@ -66,8 +66,16 @@ func newParser() parser.Parser {
 		}
 	}
 
+	blocks := parser.DefaultBlockParsers()
+	htmlType := reflect.TypeOf(parser.NewHTMLBlockParser())
+	for i, v := range blocks {
+		if bp, ok := v.Value.(parser.BlockParser); ok && reflect.TypeOf(v.Value) == htmlType {
+			blocks[i] = util.Prioritized(lazyTagParser{BlockParser: bp}, v.Priority)
+		}
+	}
+
 	return parser.NewParser(
-		parser.WithBlockParsers(parser.DefaultBlockParsers()...),
+		parser.WithBlockParsers(blocks...),
 		parser.WithInlineParsers(inlines...),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
 	)
