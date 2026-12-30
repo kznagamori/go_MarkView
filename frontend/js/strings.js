@@ -112,22 +112,23 @@ export const S = {
   commentMoveAll: "Move all to end", commentDeleteAll: "Delete all",
   commentsMoved: (n) => `Moved ${n} ${n === 1 ? "comment" : "comments"} to the end. Press Ctrl+Z to undo.`, // UI-060
   commentsDeleted: (n) => `Deleted ${n} ${n === 1 ? "comment" : "comments"}. Press Ctrl+Z to undo.`,
-  commentsRenumbered: "Updated the line numbers of the comments. Press Ctrl+Z to undo.",
+  commentsUpdated: "Updated the line numbers and colors of the comments. Press Ctrl+Z to undo.", // 番号と色のどちらを直したときも（4.317.0）
   commentsInPlace: "All comments are already at the end.",
   commentLine: (line) => `Line ${line}`,
   commentQuote: (text, more) => `"${text}${more ? "…" : ""}"`, // 控えた文字。more は、行の頭だけを控えたもの
-  // ●の aria-label。1 つなら色の名前（完了したものは前に Done:）、まとめたものは未完了の数を添える（UI-059。4.186.0）
-  commentDot: (n, line, name, done, open) => (n === 1 ? `${done ? "Done: " : ""}${name} on line ${line}` : `${n} comments on line ${line}, ${open} open`),
+  // ●の aria-label。1 つなら色の名前（完了したものは前に Done:。灰の完了は name が空で、Done だけ。4.317.0）、まとめたものは未完了の数を添える（UI-059。4.186.0）
+  commentDot: (n, line, name, done, open) => (n === 1 ? `${[done && "Done", name].filter(Boolean).join(": ")} on line ${line}` : `${n} comments on line ${line}, ${open} open`),
   commentPlaceholder: "Write a comment",
   commentLost: "The commented text was not found. Showing the line it was on.",
   // 色と完了（FR-163）と、未完了の移動と数（FR-164）。4.186.0。色の鍵は commentstate.js の COLORS（'' は黄）
-  commentColors: { red: "Must fix", "": "Comment", blue: "Question", green: "Suggestion" },
-  commentColorLabel: "Color", // 入力欄の 4 色の群の aria-label
+  commentColors: { red: "Must fix", "": "Comment", blue: "Question", green: "Suggestion", gray: "FYI" },
+  commentColorLabel: "Color", // 入力欄の色の群の aria-label
   commentDone: "Done", commentReopen: "Reopen",
   commentDoneOf: (name) => `Done (${name})`,
-  commentCounts: (open, done) => [`Open ${open}`, `Done ${done}`], // 上端のメニューの数の表示（2 行）
+  commentCounts: (total, open, done) => [`Comments ${total}`, `Open ${open}`, `Done ${done}`], // 上端のメニューの数の表示（1 つ目が 1 行目、後の 2 つが 2 行目。4.317.0）
   commentNextOpen: "Next open comment", commentPrevOpen: "Previous open comment",
   commentHideDone: "Hide done", commentDeleteDone: "Delete all done",
+  commentGrayDone: "Turn gray when done", // 設定 commentGrayDone（4.317.0）
   commentsNoOpen: "No open comments.",
 
   // ファイルツリーの並べ替えの枚と、項目のツールチップ（UI-034。4.116.0）。t はローカルの時刻の YYYY-MM-DD HH:mm

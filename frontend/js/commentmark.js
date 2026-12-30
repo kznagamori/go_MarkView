@@ -9,19 +9,20 @@
 const PREFIX = "mv-comment-";
 
 // LAYERS は登録する名前。**奥から手前の順**——軽い色の上に重い色を、その上に、開いているものを重ねる（Highlight.priority。DSP-134）。
-const LAYERS = ["green", "blue", "yellow", "red", "done-current", "green-current", "blue-current", "yellow-current", "red-current"];
+const LAYERS = ["gray", "green", "blue", "yellow", "red", "gray-current", "green-current", "blue-current", "yellow-current", "red-current"];
 
 const supported = () => "highlights" in CSS && typeof Highlight === "function";
 
 // showMarks は marks（[{ range, color（'' は黄）, done, current（開いているか） }]）をすべて塗る。前に登録したものは置き換わる。
-// **完了したものは、開いている間だけ塗る**（FR-163）。同じ名前のものは 1 つの Highlight にまとめて渡す——重なったコメントでも、地の
+// **完了したものは、開いている間だけ、その色で塗る**（FR-163。4.317.0）。同じ名前のものは 1 つの Highlight にまとめて渡す——重なったコメントでも、地の
 // 色が重なって濃くならない（DSP-132）。当てはまるものが無い名前は登録しない。
 export function showMarks(marks) {
   if (!supported()) return;
 
   const layers = new Map();
   for (const { range, color, done, current } of marks) {
-    const name = `${done ? "done" : color || "yellow"}${current ? "-current" : ""}`;
+    if (done && !current) continue;
+    const name = `${color || "yellow"}${current ? "-current" : ""}`;
     if (!layers.has(name)) layers.set(name, []);
     layers.get(name).push(range);
   }

@@ -98,6 +98,9 @@ type Config struct {
 
 	// コメントペインを出すか（FR-160。IMP-150）。コメントの内容は持たない（文書の中にある）
 	CommentsVisible bool `json:"commentsVisible"` // 既定 false
+
+	// コメントを Done にしたら灰に変えるか（FR-163。IMP-150。4.317.0）。変えるのは画面で、Go 側は保存するだけ
+	CommentGrayDone bool `json:"commentGrayDone"` // 既定 true
 }
 
 // Default は UI-110 の既定値を返す（IMP-151）。
@@ -139,6 +142,9 @@ func Default() Config {
 		PlantUMLColor:   "",
 		WaveDromTheme:   "default",
 		CommentsVisible: false,
+
+		// コメントを Done にしたら、灰に変える（FR-163）
+		CommentGrayDone: true,
 	}
 }
 

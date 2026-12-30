@@ -315,7 +315,7 @@ export function deleteComment(index, rev) {
   return App.DeleteComment(index, rev);
 }
 
-// markComment は、色（"red" / "" / "blue" / "green"）と完了だけを書き換える（FR-163。4.186.0）。
+// markComment は、色（"red" / "" / "blue" / "green" / "gray"）と完了だけを書き換える（FR-163。4.186.0）。
 export function markComment(index, color, done, rev) {
   return App.MarkComment(index, color, done, rev);
 }

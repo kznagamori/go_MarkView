@@ -79,7 +79,7 @@
   --comment-mark: #fff3bf;
   --comment-mark-line: #d4a72c;
   --comment-mark-current: #ffd75e;
-  /* コメントの色と完了（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま */
+  /* コメントの色（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま。灰は、4.316.0 まで完了の色（--comment-done-*）だった */
   --comment-red-dot: #fa8f87;
   --comment-red-border: #cf222e;
   --comment-red-fg: #4c0008;
@@ -98,12 +98,12 @@
   --comment-green-mark: #dafbe1;
   --comment-green-line: #4ac26b;
   --comment-green-current: #aceebb;
-  --comment-done-dot: #d1d9e0;
-  --comment-done-border: #59636e;
-  --comment-done-fg: #1f2328;
-  --comment-done-mark: #eaeef2;
-  --comment-done-line: #818b98;
-  --comment-done-current: #d1d9e0;
+  --comment-gray-dot: #d1d9e0;
+  --comment-gray-border: #59636e;
+  --comment-gray-fg: #1f2328;
+  --comment-gray-mark: #eaeef2;
+  --comment-gray-line: #818b98;
+  --comment-gray-current: #d1d9e0;
 
   /* 文字色（FR-147, DSP-010。4.75.0）。**Light の値はファイルに書く値そのもの**であり、Go 側の
      renderer.TextColors（IMP-123）と同じ値を書く。**他のトークン（--danger-fg など）を参照して定義しない**
@@ -267,7 +267,7 @@
   --comment-mark: #4d3b00;
   --comment-mark-line: #d4a72c;
   --comment-mark-current: #7a5d00;
-  /* コメントの色と完了（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま */
+  /* コメントの色（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま。灰は、4.316.0 まで完了の色（--comment-done-*）だった */
   --comment-red-dot: #ff8983;
   --comment-red-border: #f85149;
   --comment-red-fg: #3c0005;
@@ -286,12 +286,12 @@
   --comment-green-mark: #033a16;
   --comment-green-line: #3fb950;
   --comment-green-current: #196c2e;
-  --comment-done-dot: #656c76;
-  --comment-done-border: #9198a1;
-  --comment-done-fg: #ffffff;
-  --comment-done-mark: #2a313c;
-  --comment-done-line: #9198a1;
-  --comment-done-current: #3d444d;
+  --comment-gray-dot: #656c76;
+  --comment-gray-border: #9198a1;
+  --comment-gray-fg: #ffffff;
+  --comment-gray-mark: #2a313c;
+  --comment-gray-line: #9198a1;
+  --comment-gray-current: #3d444d;
 
   /* L1 で自前で描く、チェックの無いチェックボックスとラジオボタン（DSP-011。BUG-128）。W1 の Dark の見た目に合わせた値。
      **Light には無い**（Light ではエンジンに描かせる） */

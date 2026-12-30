@@ -6,7 +6,7 @@
 // **コメントの文と控えた文字は、必ず textContent で入れる**（FR-160, IMP-220, NFR-030）。どちらも文書の書き手が決められる文字列で
 // ある。改行は CSS（white-space: pre-wrap）で出す。
 
-import { COLORS, colorName, toneOf } from "./commentstate.js";
+import { COLORS, colorName, labelOf, toneOf } from "./commentstate.js";
 import { S } from "./strings.js";
 import { $, iconSvg } from "./util.js";
 
@@ -30,7 +30,7 @@ export function fillReading(root, items, { onAction, onAdd }) {
     };
     const write = (role, label) => writes(act(role, `comment-action comment-${role}`, label));
 
-    const name = writes(act("color", "comment-name", data.done ? S.commentDoneOf(colorName(data.color)) : colorName(data.color)));
+    const name = writes(act("color", "comment-name", labelOf(data)));
     name.setAttribute("aria-haspopup", "menu");
     name.setAttribute("aria-expanded", "false");
     name.prepend(swatchOf(part.dataset.color));
@@ -101,7 +101,7 @@ export function fillInput(root, item, handlers) {
   return { textarea, save };
 }
 
-// colorChoice は 4 色の●と、選んでいる色の名前の行を作る（UI-059, IMP-282）。role="radiogroup" で、← / → で移ると同時に選び、選んだ
+// colorChoice は 5 色の●と、選んでいる色の名前の行を作る（UI-059, IMP-282）。role="radiogroup" で、← / → で移ると同時に選び、選んだ
 // ものだけが Tab の相手になる。root の data-color（控えた文字の左の線の色。DSP-133）も合わせる。
 function colorChoice(root, first, onColor) {
   const row = box("comment-colors");
@@ -144,7 +144,7 @@ function colorChoice(root, first, onColor) {
   return row;
 }
 
-// swatchOf は色の●（飾り）を作る。tone は見た目の名前（red / yellow / blue / green / done）。大きさは置く所の CSS が決める。
+// swatchOf は色の●（飾り）を作る。tone は見た目の名前（red / yellow / blue / green / gray）。大きさは置く所の CSS が決める。
 export function swatchOf(tone) {
   const element = document.createElement("span");
   element.className = "comment-swatch";

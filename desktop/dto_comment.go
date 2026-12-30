@@ -16,7 +16,7 @@ type CommentDTO struct {
 	Quote  string `json:"quote"`
 	After  string `json:"after"`
 	Text   string `json:"text"`  // コメントの文。改行は LF
-	Color  string `json:"color"` // ""（黄）| "red" | "blue" | "green"（FR-163。4.186.0）
+	Color  string `json:"color"` // ""（黄）| "red" | "blue" | "green" | "gray"（FR-163。4.186.0。灰は 4.317.0）
 	Done   bool   `json:"done"`  // 完了したか（同上）。AddComment / UpdateComment では見ない（MarkComment で変える）
 }
 

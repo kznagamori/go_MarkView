@@ -9,7 +9,8 @@ import (
 
 // commentmove.go はコメントの取り除き方と、まとめ直し・すべて削除を持つ（IMP-139。FR-162, MD-093。4.170.0）。
 
-// PlanMoveComments は、途中のコメントを末尾へ移し、すべての行番号を書き直す（FR-162）。
+// PlanMoveComments は、途中のコメントを末尾へ移し、すべての行番号を書き直し、色の無いものに黄の印を書き足す（FR-162。
+// 色は 4.317.0）。
 // lines は一覧の順に、いま●が出ている行の番号（書く前の内容での行）。moved は移した数。
 func PlanMoveComments(r *renderer.Renderer, raw []byte, lines []int) (ch Change, moved int, changed bool, err error) {
 	d, err := openComments(r, raw)
@@ -221,7 +222,7 @@ func (d *commentDoc) move(r *renderer.Renderer, lines []int) (ch Change, moved i
 		marked[at] = true
 	}
 
-	if moved == 0 && slices.EqualFunc(d.list, lines, func(c Comment, n int) bool { return c.Line == n }) {
+	if moved == 0 && slices.EqualFunc(d.list, lines, func(c Comment, n int) bool { return c.Line == n }) && !d.lacksColor() {
 		return nil, 0, false, nil
 	}
 	ch, err = atEnd(func(blank bool) (Change, error) {
@@ -235,10 +236,20 @@ func (d *commentDoc) move(r *renderer.Renderer, lines []int) (ch Change, moved i
 	return ch, moved, true, nil
 }
 
-// placeAtEnd は、list[:moved] を動かさないものの直前（無ければファイルの末尾）へ書き、すべての行番号を lines に直す
-// 書き換えと、書いた後の一覧を返す。
+// lacksColor は、色がファイルに書かれていないコメントがあるかを返す。
+func (d *commentDoc) lacksColor() bool {
+	for i := range d.list {
+		if _, ok := d.colorEdit(i); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// placeAtEnd は、list[:moved] を動かさないものの直前（無ければファイルの末尾）へ書き、すべての行番号を lines に直し、
+// 色の無いものに黄の印を書き足す書き換えと、書いた後の一覧を返す。
 //
-// **注釈の原文のバイト列をそのまま移し、替えるのは行番号の数字だけとする**——組み立て直すと、手で書いたものの中身が
+// **注釈の原文のバイト列をそのまま移し、替えるのは行番号の数字と、色の無い印だけとする**——組み立て直すと、手で書いたものの中身が
 // 変わりうる。**行の頭の空白だけは移さない**（MD-093 の「行の頭から書く」）。字下げしたままでは、リストで終わる文書の
 // 末尾で、リストの中へ入る。blank は appendNotes へ渡す。
 func (d *commentDoc) placeAtEnd(rm removal, lines []int, moved int, blank bool) (edits []textEdit, want []Comment) {
@@ -247,14 +258,22 @@ func (d *commentDoc) placeAtEnd(rm removal, lines []int, moved int, blank bool) 
 	var notes []byte
 	for i := range want {
 		want[i].Line = rm.newLine(lines[i])
+		mark, uncolored := d.colorEdit(i)
 		if i >= moved {
 			edits = d.renumber(edits, i, want[i].Line)
+			if uncolored {
+				edits = append(edits, mark)
+			}
 			continue
 		}
 		number := d.numberEdit(i, want[i].Line)
 		notes = append(notes, commentHead...)
 		notes = append(notes, number.new...)
-		notes = append(notes, d.raw[d.m.toRaw(number.to):d.m.toRaw(d.span(i).Stop)]...)
+		rest := number.to
+		if uncolored { // 印は、数字のすぐ後ろにある
+			notes, rest = append(notes, mark.new...), mark.to
+		}
+		notes = append(notes, d.raw[d.m.toRaw(rest):d.m.toRaw(d.span(i).Stop)]...)
 		notes = append(notes, eol...)
 	}
 	switch {

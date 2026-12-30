@@ -1,13 +1,13 @@
-// commentstate.js — コメントの色と完了・未完了の移動と数（IMP-282, FR-163, FR-164。4.186.0）。
+// commentstate.js — コメントの色と完了・未完了の移動と数（IMP-282, FR-163, FR-164。4.186.0。灰と colorAfter は 4.317.0）。
 //
 // **ここに置くのは、画面に触れない判断だけとする**（描画スモークが直接読む。BR-054, UT-839）。●・吹き出し・ハイライトへの当て方は
 // commentview.js・commentdots.js・commentmark.js、書き込みは commentedit.js、移動は commentnav.js が持つ。
-// 自前のモジュールは strings.js だけを import する（IMP-200）。
+// 自前のモジュールは strings.js だけを import する（IMP-200）。設定（state.commentGrayDone）も、ここでは読まずに受け取る。
 
 import { S } from "./strings.js";
 
-// COLORS は一覧と入力欄の並び（重い順）。'' は黄（色を選んでいないもの。ファイルにも書かない。MD-093）。
-export const COLORS = ["red", "", "blue", "green"];
+// COLORS は一覧と入力欄の並び（重い順）。'' は黄（色を選んでいないもの。ファイルには yellow と書く。MD-093。4.317.0）。
+export const COLORS = ["red", "", "blue", "green", "gray"];
 
 let doneHidden = false; // Hide done。**設定に保存せず、文書を替えても保つ**（利用者の判断）
 
@@ -16,14 +16,28 @@ export function colorName(color) {
   return S.commentColors[color];
 }
 
-// heaviest は、まとめた●の色を返す。未完了のうち最も重い色。すべて完了なら 'done'（FR-163）。
-export function heaviest(comments) {
-  const open = comments.filter((comment) => !comment.done);
-  if (open.length === 0) return "done";
-  return COLORS.find((color) => open.some((comment) => comment.color === color)) ?? "";
+// labelOf は、コメント 1 つの名前を返す（`Must fix` / `Done (Must fix)`）。灰で完了したものは `Done` だけ（FR-163。4.317.0）。
+export function labelOf({ color, done }) {
+  if (!done) return colorName(color);
+  return color === "gray" ? S.commentDone : S.commentDoneOf(colorName(color));
 }
 
-// toneOf は、見た目を選ぶ名前（data-color。red / yellow / blue / green / done）を返す。
+// colorAfter は、Done / Reopen を押した後の色を返す（FR-163。4.317.0）。done は押す前の状態、turnsGray は設定の Turn gray when done。
+// Done は灰にし、Reopen は灰だけを黄に戻す。元の色は残していないので、灰でなければ色を変えない。
+export function colorAfter({ color, done }, turnsGray) {
+  if (!turnsGray) return color;
+  if (!done) return "gray";
+  return color === "gray" ? "" : color;
+}
+
+// heaviest は、まとめた●の色を返す。未完了のうち最も重い色。すべて完了なら、その中で最も重い色（FR-163。4.317.0）。
+export function heaviest(comments) {
+  const open = comments.filter((comment) => !comment.done);
+  const among = open.length > 0 ? open : comments;
+  return COLORS.find((color) => among.some((comment) => comment.color === color)) ?? "";
+}
+
+// toneOf は、見た目を選ぶ名前（data-color。red / yellow / blue / green / gray）を返す。
 export function toneOf(comments) {
   return heaviest(comments) || "yellow";
 }
@@ -41,11 +55,12 @@ export function toggleDoneHidden() {
   doneHidden = !doneHidden;
 }
 
-// countComments は { open, done, byColor } を返す。byColor は、未完了だけを色ごとに数えたもの（鍵は COLORS の値）。
+// countComments は { total, open, done, byColor } を返す。byColor は、**完了したものも含めて**色ごとに数えたもの（鍵は COLORS の値。合計は
+// total と同じ。FR-162。4.317.0）。
 export function countComments(comments) {
-  const open = comments.filter((comment) => !comment.done);
-  const byColor = Object.fromEntries(COLORS.map((color) => [color, open.filter((comment) => comment.color === color).length]));
-  return { open: open.length, done: comments.length - open.length, byColor };
+  const done = comments.filter((comment) => comment.done).length;
+  const byColor = Object.fromEntries(COLORS.map((color) => [color, comments.filter((comment) => comment.color === color).length]));
+  return { total: comments.length, open: comments.length - done, done, byColor };
 }
 
 // nextOpen は、移る先の一覧の番号を返す。無ければ null（IMP-282 の「移動」）。

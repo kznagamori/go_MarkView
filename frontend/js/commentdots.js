@@ -108,20 +108,21 @@ function createDot() {
 }
 
 // dress は●の見た目・名前・位置を合わせる。色は CSS が data-color で選ぶ（まとめたものは、未完了のうち最も重い色。DSP-134）。中には、
-// 2 つ以上なら数を、1 つで完了していれば ✓ を出す。ツールチップは出さない（UI-059）。
+// すべて完了していれば ✓ を、未完了があって 2 つ以上なら数を出す（4.317.0）。ツールチップは出さない（UI-059）。
 function dress(dot, group, isOpen) {
   const { comments } = group;
   const count = comments.length;
-  const tone = toneOf(comments);
-  const mark = count > MANY ? `${MANY}+` : count > 1 ? String(count) : tone === "done" ? CHECK : "";
+  const open = comments.filter((comment) => !comment.done).length;
+  const mark = open === 0 ? CHECK : count > MANY ? `${MANY}+` : count > 1 ? String(count) : "";
   if (dot.dataset.mark !== mark) {
     dot.dataset.mark = mark;
     dot.replaceChildren(mark === CHECK ? iconSvg("icon-check") : mark);
   }
-  dot.dataset.color = tone;
+  dot.dataset.color = toneOf(comments);
   dot.classList.toggle("is-lost", group.lost);
   const [{ color, done }] = comments;
-  dot.setAttribute("aria-label", S.commentDot(count, group.line, colorName(color), done, comments.filter((comment) => !comment.done).length));
+  const name = done && color === "gray" ? "" : colorName(color); // 灰で完了したものは `Done on line 38`（UI-059）
+  dot.setAttribute("aria-label", S.commentDot(count, group.line, name, done, open));
   dot.setAttribute("aria-expanded", String(isOpen));
   dot.style.setProperty("--dot-top", `${Math.round((group.y - DOT_SIZE / 2) * 100) / 100}px`);
 }

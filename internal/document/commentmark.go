@@ -8,21 +8,22 @@ import (
 )
 
 // commentmark.go は、コメントの色と完了の印（`[red, done]`）の読み取り・書く形・書き換えを持つ
-// （IMP-139。FR-163, MD-093。4.186.0）。
+// （IMP-139。FR-163, MD-093。4.186.0。灰と、色を省かずに書くことは 4.317.0）。
 
 // CommentColor はコメントの色（FR-163, MD-093）。値はファイルに書く語と同じ。
 type CommentColor string
 
 const (
-	ColorYellow CommentColor = "" // 書かない。読むときは "yellow" も受け付ける
+	ColorYellow CommentColor = "" // ファイルには "yellow" と書く。印が無いもの・色の無い印も黄と読む
 	ColorRed    CommentColor = "red"
 	ColorBlue   CommentColor = "blue"
 	ColorGreen  CommentColor = "green"
+	ColorGray   CommentColor = "gray" // 4.317.0
 )
 
 // 印の語のうち、CommentColor の値ではないもの。
 const (
-	markYellow = "yellow" // 読むだけ（手で書いたもの）
+	markYellow = "yellow"
 	markDone   = "done"
 )
 
@@ -32,7 +33,7 @@ const markHead = " ["
 // known は、書いてよい色かを返す。**知らない色を書くと、MarkView のコメントとして読めないものになる**（4.187.0）。
 func (c CommentColor) known() bool {
 	switch c {
-	case ColorYellow, ColorRed, ColorBlue, ColorGreen:
+	case ColorYellow, ColorRed, ColorBlue, ColorGreen, ColorGray:
 		return true
 	}
 	return false
@@ -67,20 +68,38 @@ func parseMark(s string) (color CommentColor, done bool, rest string, ok bool) {
 	return color, done, rest, true
 }
 
-// encodeMark は、行番号のすぐ後ろに書く印を返す。**黄で未完了なら、何も書かない**（色を使わない文書は、4.185.0 までと
-// 1 バイトも変わらない。MD-093）。
+// encodeMark は、行番号のすぐ後ろに書く印を返す。**色を省かない**——黄も書く（MD-093。4.317.0。それまでは書かなかった）。
 func encodeMark(color CommentColor, done bool) string {
-	words := make([]string, 0, 2)
-	if color != ColorYellow {
-		words = append(words, string(color))
+	words := []string{string(color)}
+	if color == ColorYellow {
+		words[0] = markYellow
 	}
 	if done {
 		words = append(words, markDone)
 	}
-	if len(words) == 0 {
-		return ""
-	}
 	return markHead + strings.Join(words, ", ") + "]"
+}
+
+// markEdit は、list[i] の印だけを color と done のものに替える書き換えを返す。範囲は、行番号の数字の直後から、引用か `:` の
+// 手前まで（印が無ければ、長さ 0）。
+func (d *commentDoc) markEdit(i int, color CommentColor, done bool) textEdit {
+	// 一覧にあるので、形は parseComment が確かめてある: 数字の後ろの markHead は印の始まりであり、`]` がある
+	from := d.numberEdit(i, 0).to
+	to := from
+	if note := string(d.text[from:d.span(i).Stop]); strings.HasPrefix(note, markHead) {
+		to += strings.IndexByte(note, ']') + 1
+	}
+	return textEdit{from: from, to: to, new: []byte(encodeMark(color, done))}
+}
+
+// colorEdit は、list[i] の色がファイルに書かれていなければ、書き足す書き換えを返す（MD-093, FR-162 のまとめ直し。4.317.0）。
+// 色の無い印は黄と読むので、黄だけを見ればよい。書かれていれば ok は偽で、手で書いた印も書かれたまま残す。
+func (d *commentDoc) colorEdit(i int) (e textEdit, ok bool) {
+	if d.list[i].Color != ColorYellow {
+		return textEdit{}, false
+	}
+	e = d.markEdit(i, ColorYellow, d.list[i].Done)
+	return e, !strings.Contains(strings.ToLower(string(d.text[e.from:e.to])), markYellow)
 }
 
 // PlanMarkComment は、index のコメントの色と完了の印だけを書き換える（FR-163）。印が今と同じなら changed は偽。
@@ -104,13 +123,7 @@ func (d *commentDoc) mark(r *renderer.Renderer, index int, color CommentColor, d
 		return nil, false, nil
 	}
 
-	// 一覧にあるので、形は parseComment が確かめてある: 数字の後ろの markHead は印の始まりであり、`]` がある
-	from := d.numberEdit(index, 0).to
-	to := from
-	if note := string(d.text[from:d.span(index).Stop]); strings.HasPrefix(note, markHead) {
-		to += strings.IndexByte(note, ']') + 1
-	}
-	ch := chain(d.patches([]textEdit{{from: from, to: to, new: []byte(encodeMark(color, done))}}))
+	ch := chain(d.patches([]textEdit{d.markEdit(index, color, done)}))
 
 	want := slices.Clone(d.list)
 	want[index].Color, want[index].Done = color, done

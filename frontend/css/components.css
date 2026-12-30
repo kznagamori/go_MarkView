@@ -1414,11 +1414,12 @@
 .markdown-body mark.search-hit::highlight(mv-comment-red),
 .markdown-body mark.search-hit::highlight(mv-comment-blue),
 .markdown-body mark.search-hit::highlight(mv-comment-green),
+.markdown-body mark.search-hit::highlight(mv-comment-gray),
 .markdown-body mark.search-hit::highlight(mv-comment-yellow-current),
 .markdown-body mark.search-hit::highlight(mv-comment-red-current),
 .markdown-body mark.search-hit::highlight(mv-comment-blue-current),
 .markdown-body mark.search-hit::highlight(mv-comment-green-current),
-.markdown-body mark.search-hit::highlight(mv-comment-done-current) {
+.markdown-body mark.search-hit::highlight(mv-comment-gray-current) {
   background-color: transparent;
 }
 
@@ -2185,7 +2186,7 @@
   transform: translateY(-50%);
 }
 
-/* 印を右端に置く項目（コメントの●のメニューの 4 色。DSP-140。4.186.0） */
+/* 印を右端に置く項目（コメントの●のメニューの色。DSP-140。4.186.0） */
 .contextmenu-item.marks-right {
   padding-right: calc(12px + 16px + 8px);
 }
@@ -2218,6 +2219,11 @@
   font-size: 12px;
   white-space: nowrap;
   cursor: default;
+}
+
+/* 2 行目の Open と Done の間（4.317.0） */
+.comment-counts.is-states {
+  gap: 16px;
 }
 
 .comment-count {
@@ -2476,11 +2482,11 @@
   --tone-line: var(--comment-green-line);
 }
 
-[data-color="done"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
-  --tone-dot: var(--comment-done-dot);
-  --tone-border: var(--comment-done-border);
-  --tone-fg: var(--comment-done-fg);
-  --tone-line: var(--comment-done-line);
+[data-color="gray"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-gray-dot);
+  --tone-border: var(--comment-gray-border);
+  --tone-fg: var(--comment-gray-fg);
+  --tone-line: var(--comment-gray-line);
 }
 
 /* ●。中心を、対応する行の中央にそろえる（--dot-top は commentdots.js） */
@@ -2560,6 +2566,11 @@
   text-decoration: underline 2px var(--comment-green-line);
 }
 
+::highlight(mv-comment-gray) {
+  background-color: var(--comment-gray-mark);
+  text-decoration: underline 2px var(--comment-gray-line);
+}
+
 ::highlight(mv-comment-yellow-current) {
   background-color: var(--comment-mark-current);
   text-decoration: underline 2px var(--comment-mark-line);
@@ -2580,9 +2591,9 @@
   text-decoration: underline 2px var(--comment-green-line);
 }
 
-::highlight(mv-comment-done-current) {
-  background-color: var(--comment-done-current);
-  text-decoration: underline 2px var(--comment-done-line);
+::highlight(mv-comment-gray-current) {
+  background-color: var(--comment-gray-current);
+  text-decoration: underline 2px var(--comment-gray-line);
 }
 
 /* --- コメントの吹き出し・入力欄・Comment のボタン（DSP-133, UI-059, IMP-280。4.169.0） ---
@@ -2777,7 +2788,7 @@ button.comment-quote:hover {
   cursor: default;
 }
 
-/* 入力欄の 4 色（DSP-133）。●は 16px で 8px 間隔、押せる範囲は 24px。選んでいるものは、1px 離した輪で囲む */
+/* 入力欄の 5 色（DSP-133）。●は 16px で 8px 間隔、押せる範囲は 24px。選んでいるものは、1px 離した輪で囲む */
 .comment-colors {
   display: flex;
   align-items: center;

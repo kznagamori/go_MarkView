@@ -21,7 +21,7 @@ import { hideFloat, initFloat } from "./commentfloat.js";
 import { openColorMenu, openCommentMenu } from "./commentmenu.js";
 import { jumpToComment } from "./commentnav.js";
 import { centerOf, originTop, rowAt, startPlaces, stopPlaces } from "./commentplace.js";
-import { countComments } from "./commentstate.js";
+import { colorAfter, countComments } from "./commentstate.js";
 import { canWriteComments, closeCommentBubble, deps, isCommentPaneShown, isInputBusy, moveBubble, openCommentBubble, refresh, syncActions, unpaint, view } from "./commentview.js";
 import { endCommentPending, initCommentWait, noteCommentRender, waitForConfig } from "./commentwait.js";
 import { keepReadingPosition } from "./readpos.js";
@@ -45,7 +45,7 @@ export function initComments(given) {
     color: openColorMenu,
     line: jumpToComment,
     quote: jumpToComment,
-    done: (item) => markComment(item, state.comments[item].color, !state.comments[item].done),
+    done: (item) => markComment(item, colorAfter(state.comments[item], state.commentGrayDone), !state.comments[item].done),
     edit: (item) => editComment(item),
     delete: (item) => deleteComment(item),
   };

@@ -264,7 +264,7 @@ export async function moveCommentsToEnd() {
   const result = await sendComment(() => deps.api.moveCommentsToEnd(lines, state.commentRev));
   if (!result) return;
   applyResult(result);
-  if (result.changed) showMessage(result.count > 0 ? S.commentsMoved(result.count) : S.commentsRenumbered, "info");
+  if (result.changed) showMessage(result.count > 0 ? S.commentsMoved(result.count) : S.commentsUpdated, "info");
   else if (result.error) deps.notify(result.error);
   else if (!result.stale) showMessage(S.commentsInPlace, "info");
 }
