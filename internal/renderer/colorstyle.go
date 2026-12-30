@@ -65,14 +65,16 @@ func isTextColorValue(v string) bool {
 //   - `src` のある `image` を `img` に替える（readImageAlias。4.211.0。BUG-150）
 //   - すぐ中が `code` の `pre` の `align` を落とす（preAlign。4.212.0。BUG-151）
 //   - 行き先が空か `#` だけの `a` の href を、サニタイズを通る印に替える（emptyLinks。4.175.0。BUG-106）
+//   - GitHub が文字だけで出す `a` に、GitHub view の間だけ使う印を付ける（nolink.go。BUG-178）
 //   - `media` か `type` が書いてあって形に合わない `source` の `srcset` を消す（dropBadSource。4.171.0。BUG-100）
 //
 // 直さないトークンは Raw() のバイト列をそのまま書く（出力を変えない）。生 HTML が無い文書では呼ばない（style も
 // 空白を含む URL も、生 HTML からしか来ない）。
-func beforeSanitize(converted []byte, links emptyLinks) []byte {
+func beforeSanitize(converted []byte, links emptyLinks, refKey string) []byte {
 	var out bytes.Buffer
 	out.Grow(len(converted))
 	var pre preAlign
+	noLink := noLinkMark(refKey)
 
 	z := html.NewTokenizer(bytes.NewReader(converted))
 	for {
@@ -99,7 +101,7 @@ func beforeSanitize(converted []byte, links emptyLinks) []byte {
 			changed = escapeURLSpaces(&tok, "src") || changed
 		case "a":
 			spaced := escapeURLSpaces(&tok, "href")
-			changed = links.holdTag(&tok) || spaced
+			changed = links.holdTag(&tok) || markNoLink(&tok, noLink) || spaced
 		case "source":
 			changed = dropBadSource(&tok)
 		}

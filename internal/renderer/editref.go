@@ -277,6 +277,11 @@ func (refTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 			// ドライブ文字で始まる宛先は、サニタイズを通る形で href へ出す（drivelink.go。BUG-074）。
 			// **data-link を決めた後に行う**——Copy link address は書かれたとおりの文字列を渡す（FR-063）。
 			if l, ok := n.(*ast.Link); ok {
+				// GitHub が文字だけで出すリンクの印（nolink.go。BUG-178）。文字参照と `\` は、描画器が href に書くときに
+				// 解くので、解いた形でも見る（`#a&#58;b`）。
+				if isTextOnGitHub(string(l.Destination)) || isTextOnGitHub(string(util.URLEscape(l.Destination, true))) {
+					n.SetAttributeString(attrDataNoLinkGitHub, []byte(noLinkMark(key)))
+				}
 				l.Destination = slashDrive(l.Destination)
 			}
 		},

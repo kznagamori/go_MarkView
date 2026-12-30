@@ -263,7 +263,7 @@ func (r *Renderer) Render(source []byte, opts Options) (result Result, err error
 	// 行き先が空か `#` だけのリンクの href は、サニタイズを通る形に替えておき、最後に戻す（emptylink.go。BUG-106）
 	links := newEmptyLinks()
 	if walk {
-		converted = beforeSanitize(converted, links)
+		converted = beforeSanitize(converted, links, refKey)
 	} else {
 		converted = links.hold(converted)
 	}

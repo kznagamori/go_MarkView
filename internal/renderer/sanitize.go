@@ -221,7 +221,7 @@ func Policy() *bluemonday.Policy {
 	p.AllowAttrs("data-ref").Matching(blockRefPattern).OnElements("div")
 	p.AllowAttrs("data-ref").Matching(textRefPattern).
 		OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
-	p.AllowAttrs("data-link").Matching(linkRefPattern).OnElements("a")
+	p.AllowAttrs("data-link", attrDataNoLinkGitHub).Matching(linkRefPattern).OnElements("a")
 	// GitHub view の間だけ使うもの（裸の URL の広い範囲。IMP-138。文字のまま出す数式。IMP-146。
 	// Front Matter の数式。IMP-125）
 	p.AllowAttrs(attrDataLinkGitHub, attrDataMathOnlyGitHub).Matching(linkRefPattern).OnElements("span")

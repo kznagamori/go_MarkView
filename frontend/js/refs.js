@@ -1,8 +1,9 @@
 // refs.js — 目印の照合（IMP-260, IMP-120）。
 //
-// **目印（data-ref / data-link / data-link-github / data-math-github / data-tex-github / data-math-only-github / data-line）の鍵を読むのはこのモジュールだけにする**
+// **目印（data-ref / data-link / data-link-github / data-math-github / data-tex-github / data-math-only-github / data-no-link-github /
+// data-line）の鍵を読むのはこのモジュールだけにする**
 // （IMP-260。data-line は 4.116.0、data-link-github は 4.163.0、data-math-github は 4.204.0、data-tex-github は 4.213.0、
-// data-math-only-github は 4.219.0）。
+// data-math-only-github は 4.219.0、data-no-link-github は 4.250.0）。
 // サニタイズを通った後の HTML では、生 HTML で書いた属性と、GFM や図のブロックに
 // Go 側が付けた属性を**形で区別できない**。区別できるのは、変換ごとに作る乱数の鍵
 // （state.doc.refKey。IMP-102）が合うかどうかだけである。照合を 1 か所でも忘れると、
@@ -105,6 +106,11 @@ export function ownLinkTarget(anchor) {
 export function ownGitHubLink(box) {
   const written = keyedValue(box, "data-link-github");
   return written === null ? null : { written, mark: box.getAttribute("data-link-github") };
+}
+
+// isOwnNoLink は、GitHub が文字だけで出すリンクの印（data-no-link-github。IMP-120。4.250.0）の鍵が合うかを返す（IMP-269）。
+export function isOwnNoLink(anchor) {
+  return keyedValue(anchor, "data-no-link-github") !== null;
 }
 
 // ownGitHubMath は、GitHub が文字のまま出すインラインの数式（data-math-github。IMP-120, IMP-146。4.204.0）の鍵が合えば、
