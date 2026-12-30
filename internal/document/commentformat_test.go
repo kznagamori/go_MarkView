@@ -128,34 +128,34 @@ func TestParseComments(t *testing.T) {
 }
 
 // TestComment_Encode はコメントを書く形を検証する
-// （UT-125 のケース 1〜10。根拠: FR-161, MD-093, NFR-030 / IMP-139。4.172.0）。
+// （UT-125 のケース 1〜10。根拠: FR-161, FR-163, MD-093, NFR-030 / IMP-139。4.172.0）。**色を選んでいなくても、黄の印を書く**（4.317.0）。
 func TestComment_Encode(t *testing.T) {
 	tests := []struct {
 		name string
 		c    Comment
 		want string
 	}{
-		{"1: 行番号だけ", Comment{Text: "コメント"}, "<!-- L38: コメント -->"},
+		{"1: 行番号だけ", Comment{Text: "コメント"}, "<!-- L38 [yellow]: コメント -->"},
 		{"2: 選んだ文字", Comment{Kind: AnchorText, Quote: "選んだ文字", Text: "コメント"},
-			`<!-- L38 "選んだ文字": コメント -->`},
+			`<!-- L38 [yellow] "選んだ文字": コメント -->`},
 		{"3: 前後", Comment{Kind: AnchorText, Before: "日本語の", Quote: "選んだ文字", After: "を書く", Text: "x"},
-			`<!-- L38 "日本語の[選んだ文字]を書く": x -->`},
+			`<!-- L38 [yellow] "日本語の[選んだ文字]を書く": x -->`},
 		{"3: 前だけ", Comment{Kind: AnchorText, Before: "日本語の", Quote: "選んだ文字", Text: "x"},
-			`<!-- L38 "日本語の[選んだ文字]": x -->`},
+			`<!-- L38 [yellow] "日本語の[選んだ文字]": x -->`},
 		{"3: 後だけ", Comment{Kind: AnchorText, Quote: "選んだ文字", After: "を書く", Text: "x"},
-			`<!-- L38 "[選んだ文字]を書く": x -->`},
+			`<!-- L38 [yellow] "[選んだ文字]を書く": x -->`},
 		{"4: 行の頭の文字", Comment{Kind: AnchorLine, Quote: "行の頭の文字", Text: "コメント"},
-			`<!-- L38 "行の頭の文字…": コメント -->`},
+			`<!-- L38 [yellow] "行の頭の文字…": コメント -->`},
 		{"5: … で終わる選んだ文字", Comment{Kind: AnchorText, Quote: "続きは…", Text: "x"},
-			`<!-- L38 "[続きは…]": x -->`},
+			`<!-- L38 [yellow] "[続きは…]": x -->`},
 		{"6: \" \\ [ ]", Comment{Kind: AnchorText, Quote: `a"b\c[d]`, Text: "x"},
-			`<!-- L38 "a\"b\\c\[d\]": x -->`},
-		{"7: 文の --> と --!>", Comment{Text: "a --> b --!> c"}, "<!-- L38: a --&gt; b --!&gt; c -->"},
+			`<!-- L38 [yellow] "a\"b\\c\[d\]": x -->`},
+		{"7: 文の --> と --!>", Comment{Text: "a --> b --!> c"}, "<!-- L38 [yellow]: a --&gt; b --!&gt; c -->"},
 		{"7: 控えた文字の --> と --!>", Comment{Kind: AnchorText, Quote: "a --> b --!> c", Text: "x"},
-			`<!-- L38 "a --&gt; b --!&gt; c": x -->`},
-		{"8: 文の &gt; と &amp;", Comment{Text: "a &gt; b &amp; c"}, "<!-- L38: a &amp;gt; b &amp;amp; c -->"},
-		{"8: ほかの記号は変えない", Comment{Text: "<b> a > b a & b"}, "<!-- L38: <b> a > b a & b -->"},
-		{"9: 前後の空白と空行", Comment{Text: "\n\n  a\n\nb  \n"}, "<!-- L38: a\n\nb -->"},
+			`<!-- L38 [yellow] "a --&gt; b --!&gt; c": x -->`},
+		{"8: 文の &gt; と &amp;", Comment{Text: "a &gt; b &amp; c"}, "<!-- L38 [yellow]: a &amp;gt; b &amp;amp; c -->"},
+		{"8: ほかの記号は変えない", Comment{Text: "<b> a > b a & b"}, "<!-- L38 [yellow]: <b> a > b a & b -->"},
+		{"9: 前後の空白と空行", Comment{Text: "\n\n  a\n\nb  \n"}, "<!-- L38 [yellow]: a\n\nb -->"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,7 +168,7 @@ func TestComment_Encode(t *testing.T) {
 
 	t.Run("10: 文の中の改行は newline", func(t *testing.T) {
 		got := Comment{Line: 38, Text: "\n\n  a\n\nb  \n"}.Encode("\r\n")
-		if want := "<!-- L38: a\r\n\r\nb -->"; got != want {
+		if want := "<!-- L38 [yellow]: a\r\n\r\nb -->"; got != want {
 			t.Errorf("Encode = %q, want %q", got, want)
 		}
 	})

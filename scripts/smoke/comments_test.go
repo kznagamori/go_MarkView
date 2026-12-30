@@ -47,12 +47,13 @@ func okComments() commentsReport {
 	return got
 }
 
-// okLayers は、9 つの名前が、奥から手前の順に、範囲を 1 つずつ持つ形（**名前はリテラルで書く**。UT-031）。
+// okLayers は、10 の名前が、奥から手前の順に、範囲を 1 つずつ持つ形（**名前はリテラルで書く**。UT-031）。
 func okLayers() []markLayer {
 	return []markLayer{
 		{"mv-comment-red", 4, 1}, {"mv-comment-yellow", 3, 1}, {"mv-comment-blue", 2, 1}, {"mv-comment-green", 1, 1},
+		{"mv-comment-gray", 0, 1},
 		{"mv-comment-red-current", 9, 1}, {"mv-comment-yellow-current", 8, 1}, {"mv-comment-blue-current", 7, 1},
-		{"mv-comment-green-current", 6, 1}, {"mv-comment-done-current", 5, 1},
+		{"mv-comment-green-current", 6, 1}, {"mv-comment-gray-current", 5, 1},
 	}
 }
 
@@ -152,10 +153,13 @@ func TestCheckCommentPositions(t *testing.T) {
 			same, []string{"ハイライトを使えない"}},
 		{"9 色で分けない名前（4.185.0 まで）が残る", func(c *commentsReport) { c.Highlights = append(c.Highlights, markLayer{"mv-comment", 0, 1}) },
 			same, []string{`知らない名前 "mv-comment"`}},
+		{"9 完了の名前（4.316.0 まで）が残る", func(c *commentsReport) {
+			c.Highlights = append(c.Highlights, markLayer{"mv-comment-done-current", 5, 1})
+		}, same, []string{`知らない名前 "mv-comment-done-current"`}},
 		{"11 青が黄より手前にある", func(c *commentsReport) { c.Highlights[1].Priority, c.Highlights[2].Priority = 2, 3 },
 			same, []string{"mv-comment-yellow（2）が mv-comment-blue（3）より手前にない"}},
-		{"11 開いているものが赤より奥にある", func(c *commentsReport) { c.Highlights[8].Priority = 4 },
-			same, []string{"mv-comment-done-current（4）が mv-comment-red（4）より手前にない"}},
+		{"11 開いているものが赤より奥にある", func(c *commentsReport) { c.Highlights[9].Priority = 4 },
+			same, []string{"mv-comment-gray-current（4）が mv-comment-red（4）より手前にない"}},
 		{"11 完了したものを、開いていないのに塗る", func(c *commentsReport) { c.Highlights[0].Size = 2 },
 			same, []string{"mv-comment-red の範囲が 2 個"}},
 		{"13 GitHub view の間、値の数式を含む文字が見つからない", func(c *commentsReport) { c.GitHub[1].Results[probeAt(t, "v")].Lost = true },

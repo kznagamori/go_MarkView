@@ -91,14 +91,19 @@ export async function collectComments(lazy, state, root, config, report) {
     config.selections.forEach((s, i) => out.selections.push(made(s.name, s.early ? anchors[i] : pos.anchorFromRange(index, rangeOf(root, s)))));
     for (const l of config.lines) out.anchors.push(made(l.name, pos.anchorFromLine(index, l.line)));
 
-    // ハイライト（UT-836 のケース 9・11。4.187.0）。4 色と完了を、開いているものと開いていないもので 1 つずつ渡す
+    // ハイライト（UT-836 のケース 9・11。4.187.0）。5 色を、開いているものと開いていないもので 1 つずつ渡す。
+    // **完了したものは、開いている間だけその色で塗る**（FR-163。4.317.0）——開いている灰を完了したものにし、開いていない完了の赤を
+    // 1 つ混ぜる（塗れば、赤の範囲が 2 つになる）
     out.canHighlight = "highlights" in CSS;
     const ranges = pos.locateAll(index, config.comments).map((r) => r.range).filter(Boolean);
     const marks = [];
     for (const current of [false, true]) {
-      for (const color of ["red", "", "blue", "green"]) marks.push({ range: ranges[marks.length], color, done: false, current });
-      marks.push({ range: ranges[marks.length], color: "red", done: true, current });
+      for (const color of ["red", "", "blue", "green", "gray"]) {
+        marks.push({ range: ranges[marks.length], color, done: current && color === "gray", current });
+      }
     }
+    marks.push({ range: ranges[marks.length], color: "red", done: true, current: false });
+    if (marks.some((m) => !m.range)) throw new Error(`塗る範囲が足りない（${ranges.length} 個）`);
     try {
       mark.showMarks(marks);
     } catch {
@@ -114,19 +119,22 @@ export async function collectComments(lazy, state, root, config, report) {
 
 // collectCommentState は、本番の commentstate.js（IMP-282）の返す値を集める（UT-839。4.187.0）。**一覧は、Go が書いて読み直した
 // ものである**（色と完了の値の書き方が、Go と画面で食い違わないこと）。
-async function collectCommentState({ comments, groups, steps }, out) {
+async function collectCommentState({ comments, groups, steps, turns, labels }, out) {
   let mod = null;
   try {
     mod = await import("./js/commentstate.js");
-    for (const name of ["heaviest", "countComments", "nextOpen", "visibleComments", "isDoneHidden", "toggleDoneHidden", "colorName"]) {
+    for (const name of ["heaviest", "countComments", "nextOpen", "visibleComments", "isDoneHidden", "toggleDoneHidden", "colorName", "colorAfter", "labelOf"]) {
       if (typeof mod[name] !== "function") throw new Error(`commentstate.js に ${name} がない（IMP-282 が未実装）`);
     }
     out.imported = true;
 
     out.colors = mod.COLORS.map((color) => `${color}=${mod.colorName(color)}`);
     out.heaviest = groups.map((group) => String(mod.heaviest(group.map((i) => comments[i]))));
-    const { open, done, byColor } = mod.countComments(comments);
-    out.count = { open, done, byColor };
+    const { total, open, done, byColor } = mod.countComments(comments);
+    out.count = { total, open, done, byColor };
+    // Done / Reopen を押した後の色と、吹き出しに出す名前（4.317.0）
+    out.after = turns.map(({ color, done, turns: turnsGray }) => String(mod.colorAfter({ color, done }, turnsGray)));
+    out.labels = labels.map((comment) => mod.labelOf(comment));
     // 移る先。無ければ null か undefined か負の数 → -1
     out.next = steps.map(({ places, from, backwards }) => mod.nextOpen(places, from, backwards) ?? -1);
 

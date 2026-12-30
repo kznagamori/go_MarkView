@@ -261,7 +261,7 @@ func TestEditSession_CommentPlan(t *testing.T) {
 			op  Op
 		}{
 			"直す内容が同じ":    {sessionDoc, Op{Kind: OpUpdateComment, Index: 0, Comment: Comment{Line: 3, Kind: AnchorText, Quote: "p1", Text: "a"}}},
-			"まとめ直すものが無い": {"p\n\n<!-- L1: a -->\n", Op{Kind: OpMoveComments, Lines: []int{1}}},
+			"まとめ直すものが無い": {"p\n\n<!-- L1 [yellow]: a -->\n", Op{Kind: OpMoveComments, Lines: []int{1}}},
 			"消すものが無い":    {none, Op{Kind: OpDeleteAllComments}},
 			"印が同じ":       {sessionDone, Op{Kind: OpMarkComment, Index: 1, Comment: Comment{Done: true}}},
 			"完了したものが無い":  {sessionDoc, Op{Kind: OpDeleteDoneComments}},

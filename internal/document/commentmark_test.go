@@ -3,13 +3,15 @@ package document
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// commentmark_test.go は、コメントの色と完了の印（`[red, done]`）を検証する（FR-163, MD-093 / IMP-139。4.187.0）。
+// commentmark_test.go は、コメントの色と完了の印（`[red, done]`）を検証する（FR-163, MD-093 / IMP-139。4.187.0。灰と、
+// 黄を省かずに書くことは 4.317.0）。
 //
 //	UT-124 のケース 20〜26（読み取り）・UT-125 のケース 12〜14（書く形）・UT-126 のケース 21・22 と
 //	UT-127 のケース 22〜27（付ける・直す）・UT-129 のケース 19〜23（完了したものの削除とまとめ直し）・UT-132
@@ -26,20 +28,31 @@ var markedForms = []struct {
 	{"行の頭の文字", ` "行の頭の文字…": コメント`, Comment{Line: 38, Kind: AnchorLine, Quote: "行の頭の文字", Text: "コメント"}},
 }
 
-// marks は、書く印 8 通り（色 4 つと、完了か。FR-163）。written は、行番号のすぐ後ろに書くもの。
-var marks = []struct {
+// markForm は、行番号のすぐ後ろに書く印（written）と、その色と完了。
+type markForm struct {
 	color   CommentColor
 	done    bool
 	written string
-}{
-	{ColorYellow, false, ""},
+}
+
+// marks は、書く印 10 通り（色 5 つと、完了か。FR-163）。**黄も省かない**（4.317.0）。
+var marks = []markForm{
+	{ColorYellow, false, " [yellow]"},
 	{ColorRed, false, " [red]"},
 	{ColorBlue, false, " [blue]"},
 	{ColorGreen, false, " [green]"},
-	{ColorYellow, true, " [done]"},
+	{ColorGray, false, " [gray]"},
+	{ColorYellow, true, " [yellow, done]"},
 	{ColorRed, true, " [red, done]"},
 	{ColorBlue, true, " [blue, done]"},
 	{ColorGreen, true, " [green, done]"},
+	{ColorGray, true, " [gray, done]"},
+}
+
+// oldMarks は、v1.2.0-rc.8 までに書いた、色の無い形。**読むだけで、もう書かない**（黄として読む。MD-093）。
+var oldMarks = []markForm{
+	{ColorYellow, false, ""},
+	{ColorYellow, true, " [done]"},
 }
 
 // TestParseComments_Marks は、印の読み取りを検証する（UT-124 のケース 20〜26。FR-163, MD-093, NFR-030）。
@@ -53,7 +66,7 @@ func TestParseComments_Marks(t *testing.T) {
 		return readComments(t, r, "本文\n\n"+note+"\n")
 	}
 
-	for _, m := range marks {
+	for _, m := range slices.Concat(marks, oldMarks) {
 		for _, f := range markedForms {
 			t.Run("20: "+f.name+m.written, func(t *testing.T) {
 				want := f.c
@@ -68,12 +81,14 @@ func TestParseComments_Marks(t *testing.T) {
 		color      CommentColor
 		done       bool
 	}{
+		{"21: 色の無い完了", "[done]", ColorYellow, true},
 		{"21: yellow", "[yellow]", ColorYellow, false},
 		{"21: yellow と done", "[yellow, done]", ColorYellow, true},
 		{"22: 大文字", "[RED]", ColorRed, false},
 		{"22: 語の前後の空白", "[ red ]", ColorRed, false},
 		{"22: 順が逆で、空白が無い", "[done,red]", ColorRed, true},
 		{"22: 大文字と空白と、逆の順", "[ Done , Blue ]", ColorBlue, true},
+		{"22: 灰の大文字と、逆の順", "[Done,GRAY]", ColorGray, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			sameComments(t, read(t, "<!-- L38 "+tt.mark+": x -->"),
@@ -83,7 +98,10 @@ func TestParseComments_Marks(t *testing.T) {
 
 	for _, tt := range []struct{ name, note string }{
 		{"23: 知らない語", "<!-- L38 [orange]: x -->"},
+		{"23: 灰の別の綴り", "<!-- L38 [grey]: x -->"},
 		{"23: 色が 2 つ", "<!-- L38 [red, blue]: x -->"},
+		{"23: 赤と灰", "<!-- L38 [red, gray]: x -->"},
+		{"23: 黄と灰", "<!-- L38 [yellow, gray]: x -->"},
 		{"23: 同じ色が 2 つ", "<!-- L38 [red, red]: x -->"},
 		{"23: done が 2 つ", "<!-- L38 [done, done]: x -->"},
 		{"23: 空", "<!-- L38 []: x -->"},
@@ -168,8 +186,8 @@ func TestComment_Encode_Marks(t *testing.T) {
 				}
 			}
 		}
-		if n != 320 { // 印 8 × 文 4 ×（控えなし 1 ＋ 控えの形 3 × 控える文字 3）
-			t.Fatalf("前提: 組み合わせの数 = %d, want 320", n)
+		if n != 400 { // 印 10 × 文 4 ×（控えなし 1 ＋ 控えの形 3 × 控える文字 3）
+			t.Fatalf("前提: 組み合わせの数 = %d, want 400", n)
 		}
 	})
 }
@@ -181,7 +199,7 @@ func TestComment_Encode_Marks(t *testing.T) {
 func TestPlanComment_Color(t *testing.T) {
 	r := renderer.New()
 
-	for _, m := range marks[1:4] {
+	for _, m := range marks[1:5] { // 赤・青・緑・灰
 		t.Run("UT-126 の 21: 付ける"+m.written, func(t *testing.T) {
 			ch, err := PlanAddComment(r, []byte("p\n"), Comment{Line: 1, Text: "c", Color: m.color, Done: true})
 			if err != nil {
@@ -222,6 +240,7 @@ func TestPlanComment_Color(t *testing.T) {
 		{"24: 完了だけが違う", commentBase, 1, painted("b", ColorYellow, true), ""},
 		{"25: 手で書いた印で、同じ中身", marked(" [ Done , RED ]", "b"), 1, painted("b", ColorRed, true), ""},
 		{"25: 手で書いた印で、文だけ", marked(" [ Done , RED ]", "b"), 1, painted("b2", ColorRed, true), marked(" [red, done]", "b2")},
+		{"3・22: 色の無い完了の、文だけ", marked(" [done]", "b"), 1, painted("b2", ColorYellow, true), marked(" [yellow, done]", "b2")},
 		{"26: 行数を超える行番号のものの、色だけ", lines("p", "", far), 0,
 			Comment{Line: 99, Kind: AnchorText, Quote: "無い文字", Text: "x", Color: ColorRed},
 			lines("p", "", `<!-- L99 [red] "無い文字": x -->`)},
@@ -297,7 +316,7 @@ func TestPlanDeleteAllComments_Done(t *testing.T) {
 			t.Fatalf("moved = %d, changed = %v, err = %v, want 1, true, nil", moved, changed, err)
 		}
 		want := lines("# T", "", "p1", "", "p2", "", "p3", "",
-			`<!-- L3 [DONE , red] "p1": a -->`, `<!-- L5 "p2": b -->`, `<!-- L7 "p3": c -->`)
+			`<!-- L3 [DONE , red] "p1": a -->`, `<!-- L5 [yellow] "p2": b -->`, `<!-- L7 [yellow] "p3": c -->`)
 		if got := string(spliceAll(t, []byte(doc), ch)); got != want {
 			t.Errorf("結果 = %q\nwant %q", got, want)
 		}
@@ -386,7 +405,7 @@ func TestPlanMarkComment(t *testing.T) {
 				want  string
 			}{
 				{ColorRed, false, " [red]"}, {ColorRed, true, " [red, done]"}, {ColorBlue, true, " [blue, done]"},
-				{ColorYellow, true, " [done]"}, {ColorYellow, false, ""},
+				{ColorGray, true, " [gray, done]"}, {ColorYellow, true, " [yellow, done]"}, {ColorYellow, false, " [yellow]"},
 			} {
 				at = mark(t, at, 1, step.color, step.done)
 				same(t, at, doc(step.want))
@@ -406,7 +425,7 @@ func TestPlanMarkComment(t *testing.T) {
 
 	t.Run("8: 見つからないものと、控えた文字が長いもの", func(t *testing.T) {
 		same(t, mark(t, lines("p", "", `<!-- L99 "無い文字": x -->`), 0, ColorYellow, true),
-			lines("p", "", `<!-- L99 [done] "無い文字": x -->`))
+			lines("p", "", `<!-- L99 [yellow, done] "無い文字": x -->`))
 		long := strings.Repeat("あ", 201)
 		same(t, mark(t, lines("p", "", `<!-- L1 "`+long+`": x -->`), 0, ColorRed, false),
 			lines("p", "", `<!-- L1 [red] "`+long+`": x -->`))

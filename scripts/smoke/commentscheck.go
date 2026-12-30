@@ -112,8 +112,8 @@ func withoutDiagramText(modes []commentsLocate) []commentsLocate {
 // markLayers は、登録されるはずの名前（IMP-281, DSP-134。4.187.0）。**奥から手前の順**——軽い色の上に重い色を、その上に、
 // 吹き出しを開いているものを重ねる。
 var markLayers = []string{
-	"mv-comment-green", "mv-comment-blue", "mv-comment-yellow", "mv-comment-red",
-	"mv-comment-done-current", "mv-comment-green-current", "mv-comment-blue-current", "mv-comment-yellow-current", "mv-comment-red-current",
+	"mv-comment-gray", "mv-comment-green", "mv-comment-blue", "mv-comment-yellow", "mv-comment-red",
+	"mv-comment-gray-current", "mv-comment-green-current", "mv-comment-blue-current", "mv-comment-yellow-current", "mv-comment-red-current",
 }
 
 // checkMarkLayers は、色ごとの名前と重なりの順を判定する（UT-836 のケース 9・11。4.187.0）。ページは、名前 1 つに範囲を 1 つずつ

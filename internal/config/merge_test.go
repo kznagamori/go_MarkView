@@ -34,6 +34,7 @@ func other() Config {
 		PlantUMLColor:   "emerald",
 		WaveDromTheme:   "mono",
 		CommentsVisible: true,
+		CommentGrayDone: false, // FR-163（4.317.0。既定は真）
 	}
 }
 
@@ -126,9 +127,10 @@ func TestMerge_EachField(t *testing.T) {
 		{"PlantUML の色", func(c *Config) { c.PlantUMLColor = "amber" }},
 		{"WaveDrom の見た目", func(c *Config) { c.WaveDromTheme = "mono" }},
 		{"コメントペインを出すか", func(c *Config) { c.CommentsVisible = true }},
+		{"Done にしたら灰に変えるか", func(c *Config) { c.CommentGrayDone = false }}, // 4.317.0（FR-163）
 	}
-	if len(tests) != 23 {
-		t.Fatalf("表は %d 行、UT-507 のケース 4 は 23 項目", len(tests))
+	if len(tests) != 24 {
+		t.Fatalf("表は %d 行、UT-507 のケース 4 は 24 項目", len(tests))
 	}
 
 	if n := reflect.TypeFor[Config]().NumField(); n != len(tests) {

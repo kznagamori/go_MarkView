@@ -107,7 +107,7 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 	// UI-110 に追加したときだけである。** editor は 4.6.0 で加わった
 	// （UI-116。実行ファイルの絶対パスであり、閲覧の痕跡ではない。NFR-042）。
 	//
-	// UT-505 ケース 8: キーの集合が次の 23 個と一致する（4.118.0。gitHubView は 4.133.0、図の見た目とコメントペインの 6 つは 4.172.0）。**図の PNG 保存の色・保存した
+	// UT-505 ケース 8: キーの集合が次の 24 個と一致する（4.118.0。gitHubView は 4.133.0、図の見た目とコメントペインの 6 つは 4.172.0、commentGrayDone は 4.317.0）。**図の PNG 保存の色・保存した
 	// ディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**（FR-123, FR-038, UI-111, NFR-042。IMP-150）。
 	want := map[string]bool{
 		"theme":          true,
@@ -127,9 +127,11 @@ func TestConfig_NoWindowPosition(t *testing.T) {
 		"mermaidTheme": true, "mermaidColor": true,
 		"plantumlTheme": true, "plantumlColor": true,
 		"wavedromTheme": true, "commentsVisible": true,
+		// コメントを Done にしたら灰に変えるか（FR-163。4.317.0）
+		"commentGrayDone": true,
 	}
-	if len(want) != 23 {
-		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 23 個", len(want))
+	if len(want) != 24 {
+		t.Fatalf("表のキーは %d 個、UT-505 のケース 8 は 24 個", len(want))
 	}
 
 	for k := range m {
@@ -251,7 +253,7 @@ func TestLoad_Fallback(t *testing.T) {
 			// UT-502 ケース 8: Default() の 4.116.0 の 6 項目（FR-028, FR-029, FR-123, FR-038 の既定。IMP-151）
 			checkNewDefaults(t, got)
 			checkGitHubViewOff(t, got) // UT-502 ケース 9
-			checkStyleDefaults(t, got) // UT-502 ケース 10
+			checkStyleDefaults(t, got) // UT-502 ケース 10・11
 		})
 	}
 
@@ -293,7 +295,7 @@ func TestLoad_Fallback(t *testing.T) {
 		}
 		checkNewDefaults(t, got)   // UT-502 ケース 8
 		checkGitHubViewOff(t, got) // UT-502 ケース 9
-		checkStyleDefaults(t, got) // UT-502 ケース 10
+		checkStyleDefaults(t, got) // UT-502 ケース 10・11
 	})
 }
 
@@ -475,6 +477,27 @@ func TestLoad_Partial(t *testing.T) {
 			},
 		},
 		{
+			// UT-503 ケース 13: v1.2.0-rc.8 の設定ファイル（commentGrayDone のキーが無い。FR-163。4.317.0）
+			name:    "commentGrayDone の無い設定",
+			content: `{"theme":"dark","commentsVisible":true}`,
+			check: func(t *testing.T, c Config) {
+				if !c.CommentGrayDone || c.Theme != "dark" || !c.CommentsVisible {
+					t.Errorf("(CommentGrayDone, Theme, CommentsVisible) = (%v, %q, %v), want (true, dark, true)",
+						c.CommentGrayDone, c.Theme, c.CommentsVisible)
+				}
+			},
+		},
+		{
+			// UT-503 ケース 13: 切った設定（既定の真に戻さない）
+			name:    "commentGrayDone が false",
+			content: `{"commentGrayDone":false}`,
+			check: func(t *testing.T, c Config) {
+				if c.CommentGrayDone {
+					t.Error("CommentGrayDone = true, want false")
+				}
+			},
+		},
+		{
 			// UT-503 ケース 6: 図を隠した設定（既定の真に戻さない）
 			name:    "treeShowDiagrams が false",
 			content: `{"treeShowDiagrams":false}`,
@@ -622,8 +645,9 @@ func TestNormalize(t *testing.T) {
 		{"LineNumbers が true", with(d, func(c *Config) { c.LineNumbers = true }), with(d, func(c *Config) { c.LineNumbers = true })},
 		{"PNGTransparent が true", with(d, func(c *Config) { c.PNGTransparent = true }), with(d, func(c *Config) { c.PNGTransparent = true })},
 		{"TreeSortDesc が true", with(d, func(c *Config) { c.TreeSortDesc = true }), with(d, func(c *Config) { c.TreeSortDesc = true })},
-		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })},                // 4.133.0
-		{"CommentsVisible が true", with(d, func(c *Config) { c.CommentsVisible = true }), with(d, func(c *Config) { c.CommentsVisible = true })}, // 4.172.0
+		{"GitHubView が true", with(d, func(c *Config) { c.GitHubView = true }), with(d, func(c *Config) { c.GitHubView = true })},                   // 4.133.0
+		{"CommentsVisible が true", with(d, func(c *Config) { c.CommentsVisible = true }), with(d, func(c *Config) { c.CommentsVisible = true })},    // 4.172.0
+		{"CommentGrayDone が false", with(d, func(c *Config) { c.CommentGrayDone = false }), with(d, func(c *Config) { c.CommentGrayDone = false })}, // 4.317.0
 	}
 	tests = append(tests, styleCases(d)...) // ケース 22〜26
 
@@ -646,6 +670,7 @@ func zeroNormalized() Config {
 	c := Default()
 	c.OutlineVisible = false
 	c.TreeShowDiagrams = false // 既定が真の真偽値もゼロ値のまま残る（UT-504 ケース 14）
+	c.CommentGrayDone = false  // 同じ（4.317.0）
 	return c
 }
 

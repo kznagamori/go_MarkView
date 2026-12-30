@@ -6,18 +6,21 @@ import (
 	"testing"
 )
 
-// コメントの色とまとめ方の判定（UT-839。根拠: FR-163, FR-164, UI-059, MD-093, BR-054 / IMP-282, IMP-139, IMP-304, DSP-134。4.187.0）。
+// コメントの色とまとめ方の判定（UT-839。根拠: FR-163, FR-164, UI-059, MD-093, BR-054 / IMP-282, IMP-139, IMP-304, DSP-134。4.187.0。灰と、
+// Done / Reopen の後の色・名前は 4.317.0）。
 
 // okState は、正しい実装の結果を作る。**期待はリテラルで書く**（UT-031）。
 func okState() commentStateReport {
 	return commentStateReport{
 		Imported: true,
-		Colors:   []string{"red=Must fix", "=Comment", "blue=Question", "green=Suggestion"},
-		Heaviest: []string{"", "blue", "", "red", "green", "done", "done", "", "blue", "red"},
-		Count:    commentCount{Open: 5, Done: 3, ByColor: map[string]int{"red": 1, "": 2, "blue": 1, "green": 1}},
+		Colors:   []string{"red=Must fix", "=Comment", "blue=Question", "green=Suggestion", "gray=FYI"},
+		Heaviest: []string{"", "blue", "", "red", "green", "red", "green", "", "blue", "red", "gray", "", "green", "gray", "gray"},
+		Count:    commentCount{Total: 10, Open: 6, Done: 4, ByColor: map[string]int{"red": 2, "": 3, "blue": 1, "green": 2, "gray": 2}},
+		After:    []string{"gray", "gray", "gray", "", "red", "", "blue", "", "blue", "gray"},
+		Labels:   []string{"Must fix", "Comment", "FYI", "Done (Must fix)", "Done (Comment)", "Done"},
 		Next:     []int{7, 0, 0, 0, 1, 3, 7, 3, 1, 0, 3, 1, 2, 7, -1, -1},
 		Visible: []visibleState{
-			{false, []int{0, 1, 2, 3, 4, 5, 6, 7}, true}, {true, []int{0, 1, 3, 4, 7}, true}, {false, []int{0, 1, 2, 3, 4, 5, 6, 7}, true},
+			{false, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, true}, {true, []int{0, 1, 3, 4, 7, 8}, true}, {false, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, true},
 		},
 	}
 }
@@ -37,13 +40,18 @@ func TestCheckCommentState(t *testing.T) {
 		{"1 合格", func(*commentStateReport, *commentStateInput) {}, nil},
 		{"2 完了した赤を数えて、緑の●が赤くなる", func(c *commentStateReport, _ *commentStateInput) { c.Heaviest[4] = "red" },
 			[]string{`まとめた● [2 1] の色が "red"（"green" を期待`}},
-		{"2 すべて完了なのに、色が付く", func(c *commentStateReport, _ *commentStateInput) { c.Heaviest[5] = "red" },
-			[]string{`まとめた● [2 5 6] の色が "red"（"done" を期待`}},
+		{"2 すべて完了のとき、色が決まらない", func(c *commentStateReport, _ *commentStateInput) { c.Heaviest[5] = "done" },
+			[]string{`まとめた● [2 5 6] の色が "done"（"red" を期待`}},
+		{"2 完了した赤を数えて、灰の●が赤くなる", func(c *commentStateReport, _ *commentStateInput) { c.Heaviest[13] = "red" },
+			[]string{`まとめた● [8 2] の色が "red"（"gray" を期待`}},
 		{"2 先頭の色を使う", func(c *commentStateReport, _ *commentStateInput) { c.Heaviest[2] = "green" },
 			[]string{`まとめた● [1 0 3] の色が "green"（"" を期待`}},
-		{"3 内訳に完了したものを数える", func(c *commentStateReport, _ *commentStateInput) { c.Count.ByColor["red"] = 2 },
-			[]string{"数が {Open:5 Done:3"}},
-		{"3 未完了の数が違う", func(c *commentStateReport, _ *commentStateInput) { c.Count.Open = 8 }, []string{"数が {Open:8 Done:3"}},
+		{"3 内訳が未完了だけ", func(c *commentStateReport, _ *commentStateInput) { c.Count.ByColor["red"] = 1 },
+			[]string{"数が {Total:10 Open:6 Done:4"}},
+		{"3 灰を数えない", func(c *commentStateReport, _ *commentStateInput) { delete(c.Count.ByColor, "gray") },
+			[]string{"数が {Total:10 Open:6 Done:4"}},
+		{"3 未完了の数が違う", func(c *commentStateReport, _ *commentStateInput) { c.Count.Open = 10 }, []string{"数が {Total:10 Open:10 Done:4"}},
+		{"3 総数が違う", func(c *commentStateReport, _ *commentStateInput) { c.Count.Total = 6 }, []string{"数が {Total:6 Open:6 Done:4"}},
 		{"4 完了したものへ移る", func(c *commentStateReport, _ *commentStateInput) { c.Next[4] = 2 },
 			[]string{"移る先 [完了を飛ばす] が 2（1 を期待"}},
 		{"4 番号の順に移る", func(c *commentStateReport, _ *commentStateInput) { c.Next[0] = 0 },
@@ -76,7 +84,15 @@ func TestCheckCommentState(t *testing.T) {
 		{"8 本番のモジュールが無い", func(c *commentStateReport, _ *commentStateInput) { *c = commentStateReport{Error: "not found"} },
 			[]string{"not found"}},
 		{"8 途中で止まった", func(c *commentStateReport, _ *commentStateInput) { c.Error = "boom" }, []string{"boom"}},
-		{"8 結果が足りない", func(c *commentStateReport, _ *commentStateInput) { c.Next = c.Next[1:] }, []string{"結果の数が 10・15・3"}},
+		{"8 結果が足りない", func(c *commentStateReport, _ *commentStateInput) { c.Next = c.Next[1:] }, []string{"結果の数が 15・15・3・10・6"}},
+		{"9 無効なのに、灰にする", func(c *commentStateReport, _ *commentStateInput) { c.After[6] = "gray" },
+			[]string{`Done / Reopen の後の色 [無効: 青を完了に] が "gray"（"blue" を期待`}},
+		{"9 灰でない完了まで、黄に戻す", func(c *commentStateReport, _ *commentStateInput) { c.After[4] = "" },
+			[]string{`Done / Reopen の後の色 [有効: 赤の完了を戻す] が ""（"red" を期待`}},
+		{"9 灰の完了を戻しても、灰のまま", func(c *commentStateReport, _ *commentStateInput) { c.After[3] = "gray" },
+			[]string{`Done / Reopen の後の色 [有効: 灰の完了を戻す] が "gray"（"" を期待`}},
+		{"10 灰の完了が Done (FYI)", func(c *commentStateReport, _ *commentStateInput) { c.Labels[5] = "Done (FYI)" },
+			[]string{`吹き出しの名前 [灰の完了] が "Done (FYI)"（"Done" を期待`}},
 	}
 
 	for _, tt := range tests {

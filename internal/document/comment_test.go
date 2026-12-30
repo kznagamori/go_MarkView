@@ -70,7 +70,7 @@ func TestPlanAddComment_Refuses(t *testing.T) {
 		if err != nil {
 			t.Fatalf("L3: エラー = %v, want nil", err)
 		}
-		if got, want := string(spliceAll(t, []byte(doc), ch)), doc+"\n<!-- L3: c -->\n"; got != want {
+		if got, want := string(spliceAll(t, []byte(doc), ch)), doc+"\n<!-- L3 [yellow]: c -->\n"; got != want {
 			t.Errorf("L3: 結果 = %q, want %q", got, want)
 		}
 	})
@@ -138,8 +138,8 @@ func TestPlanAddComment_Refuses(t *testing.T) {
 func TestPlanAddComment(t *testing.T) {
 	r := renderer.New()
 	const (
-		c = "<!-- L1: c -->"
-		x = "<!-- L1: x -->"
+		c = "<!-- L1 [yellow]: c -->"
+		x = "<!-- L1: x -->" // 印の無い、v1.2.0-rc.8 までの形。付けた後も書き足さない（MD-093）
 	)
 	add := func(t *testing.T, doc string, comment Comment) string {
 		t.Helper()
@@ -183,7 +183,7 @@ func TestPlanAddComment(t *testing.T) {
 
 	t.Run("15: 文の中の改行も最後の改行コード", func(t *testing.T) {
 		got := add(t, "p\r\n", Comment{Line: 1, Text: "a\nb"})
-		if want := "p\r\n\r\n<!-- L1: a\r\nb -->\r\n"; got != want {
+		if want := "p\r\n\r\n<!-- L1 [yellow]: a\r\nb -->\r\n"; got != want {
 			t.Errorf("結果 = %q, want %q", got, want)
 		}
 	})
@@ -196,7 +196,7 @@ func TestPlanAddComment(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := add(t, "p\n", Comment{Line: 1, Kind: AnchorText, Quote: tt.quote, Text: "c"})
-			if want := "p\n\n<!-- L1 " + tt.want + ": c -->\n"; got != want {
+			if want := "p\n\n<!-- L1 [yellow] " + tt.want + ": c -->\n"; got != want {
 				t.Errorf("結果 = %q, want %q", got, want)
 			}
 		})
@@ -247,7 +247,7 @@ func TestPlanAddComment_Endings(t *testing.T) {
 func TestPlanAddComment_WithoutBlank(t *testing.T) {
 	r := renderer.New()
 	c := Comment{Line: 1, Text: "c"}
-	const mark = "<!-- L1: c -->\n"
+	const mark = "<!-- L1 [yellow]: c -->\n"
 
 	for _, tt := range []struct{ name, doc, want string }{
 		{"23: リストの中の閉じていない ```", "- ```\n  a\n", "- ```\n  a\n" + mark},
@@ -370,28 +370,28 @@ func TestPlanUpdateComment(t *testing.T) {
 		want  string
 	}{
 		{"3: 文を直す", commentBase, 1, baseComment(1, "b2"),
-			strings.Replace(commentBase, `"p2": b -->`, `"p2": b2 -->`, 1)},
+			strings.Replace(commentBase, `<!-- L7 "p2": b -->`, `<!-- L7 [yellow] "p2": b2 -->`, 1)},
 		{"4: 行番号と控えた文字を直す", commentBase, 1, Comment{Line: 9, Kind: AnchorText, Quote: "p3", Text: "b"},
-			strings.Replace(commentBase, `<!-- L7 "p2": b -->`, `<!-- L9 "p3": b -->`, 1)},
+			strings.Replace(commentBase, `<!-- L7 "p2": b -->`, `<!-- L9 [yellow] "p3": b -->`, 1)},
 		{"5: 途中の文を 2 行に（下を指すものも直る）", commentBase, 0, baseComment(0, "a\na2"),
-			lines("# T", "", "p1", "", `<!-- L3 "p1": a`, "a2 -->", "", "p2", "", "p3", "", `<!-- L8 "p2": b -->`, `<!-- L10 "p3": c -->`)},
+			lines("# T", "", "p1", "", `<!-- L3 [yellow] "p1": a`, "a2 -->", "", "p2", "", "p3", "", `<!-- L8 "p2": b -->`, `<!-- L10 "p3": c -->`)},
 		// 直したコメント自身が下の行を指していれば、自身の番号も同じに動く（控えた文字の無いコメントは、番号だけが頼り）
 		{"20: 途中の文を 3 行に（自身も下を指す）",
 			lines("# T", "", "<!-- L6: one -->", "<!-- L6: other -->", "", "![img](a.png)", "", "p2"), 0,
 			Comment{Line: 6, Text: "one\ntwo\nthree"},
-			lines("# T", "", "<!-- L8: one", "two", "three -->", "<!-- L8: other -->", "", "![img](a.png)", "", "p2")},
+			lines("# T", "", "<!-- L8 [yellow]: one", "two", "three -->", "<!-- L8: other -->", "", "![img](a.png)", "", "p2")},
 		{"20: 途中の 3 行を 1 行に（自身も下を指す）",
 			lines("# T", "", "<!-- L8: one", "two", "three -->", "<!-- L8: other -->", "", "![img](a.png)", "", "p2"), 0,
 			Comment{Line: 8, Text: "one"},
-			lines("# T", "", "<!-- L6: one -->", "<!-- L6: other -->", "", "![img](a.png)", "", "p2")},
+			lines("# T", "", "<!-- L6 [yellow]: one -->", "<!-- L6: other -->", "", "![img](a.png)", "", "p2")},
 		{"6: 末尾の文を 2 行に（ほかは変わらない）", commentBase, 2, baseComment(2, "c\nc2"),
-			strings.Replace(commentBase, `"p3": c -->`, "\"p3\": c\nc2 -->", 1)},
+			strings.Replace(commentBase, `<!-- L9 "p3": c -->`, "<!-- L9 [yellow] \"p3\": c\nc2 -->", 1)},
 		{"7: 行数を超える行番号のものの、文だけ", lines("p", "", `<!-- L99 "無い文字": x -->`), 0,
 			Comment{Line: 99, Kind: AnchorText, Quote: "無い文字", Text: "y"},
-			lines("p", "", `<!-- L99 "無い文字": y -->`)},
+			lines("p", "", `<!-- L99 [yellow] "無い文字": y -->`)},
 		{"7: 控えた文字が 201 字のものの、文だけ", lines("p", "", `<!-- L1 "`+strings.Repeat("あ", 201)+`": x -->`), 0,
 			Comment{Line: 1, Kind: AnchorText, Quote: strings.Repeat("あ", 201), Text: "y"},
-			lines("p", "", `<!-- L1 "`+strings.Repeat("あ", 201)+`": y -->`)},
+			lines("p", "", `<!-- L1 [yellow] "`+strings.Repeat("あ", 201)+`": y -->`)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -418,7 +418,7 @@ func TestPlanUpdateComment(t *testing.T) {
 		if err != nil || !changed {
 			t.Fatalf("changed = %v, err = %v, want true, nil", changed, err)
 		}
-		if got, want := string(spliceAll(t, raw, ch)), crlf("a\n  b\n\n<!-- L9 \"a\n  b\": y -->\n"); got != want {
+		if got, want := string(spliceAll(t, raw, ch)), crlf("a\n  b\n\n<!-- L9 [yellow] \"a\n  b\": y -->\n"); got != want {
 			t.Errorf("結果 = %q\nwant %q", got, want)
 		}
 	})
@@ -445,7 +445,7 @@ func TestPlanUpdateComment(t *testing.T) {
 		if err != nil || !changed {
 			t.Fatalf("changed = %v, err = %v, want true, nil", changed, err)
 		}
-		want := strings.Replace(raw, `"p2": b -->`, `"p2": b2 -->`, 1)
+		want := strings.Replace(raw, `<!-- L7 "p2": b -->`, `<!-- L7 [yellow] "p2": b2 -->`, 1)
 		if got := string(spliceAll(t, []byte(raw), ch)); got != want {
 			t.Errorf("結果 = %q\nwant %q", got, want)
 		}

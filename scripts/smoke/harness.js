@@ -197,7 +197,7 @@ async function main() {
       anchors: [],
       canHighlight: false,
       highlights: [],
-      state: { imported: false, error: "", colors: [], heaviest: [], count: { open: 0, done: 0, byColor: {} }, next: [], visible: [] }, // UT-839
+      state: { imported: false, error: "", colors: [], heaviest: [], count: { total: 0, open: 0, done: 0, byColor: {} }, next: [], visible: [], after: [], labels: [] }, // UT-839
     },
   };
 

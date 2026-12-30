@@ -102,6 +102,7 @@ func TestRemoveComments_LineMarks(t *testing.T) {
 		tail   = "<!-- n -->z\n"
 		c      = "<!-- L1: c -->\n"
 		done   = "<!-- L1 [done]: c -->\n"
+		moved  = "<!-- L1 [yellow]: c -->\n" // まとめ直すと、色の無い c に黄の印が付く（FR-162。4.317.0）
 	)
 	for _, tt := range []struct {
 		name, doc string
@@ -111,9 +112,9 @@ func TestRemoveComments_LineMarks(t *testing.T) {
 		{"22: 消す", open + c + tail, del, open + "<!-- -->\n" + tail},
 		{"22: すべて消す", open + c + tail, all(false), open + "<!-- -->\n" + tail},
 		{"22: 完了したものだけを消す", open + done + tail, all(true), open + "<!-- -->\n" + tail},
-		{"22: まとめ直す", open + c + tail, move, open + "<!-- -->\n" + tail + "\n" + c},
+		{"22: まとめ直す", open + c + tail, move, open + "<!-- -->\n" + tail + "\n" + moved},
 		{"23: 消す（注釈は閉じている）", closed + c + tail, del, closed + "\n" + tail},
-		{"23: まとめ直す（注釈は閉じている）", closed + c + tail, move, closed + "\n" + tail + "\n" + c},
+		{"23: まとめ直す（注釈は閉じている）", closed + c + tail, move, closed + "\n" + tail + "\n" + moved},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ch, err := tt.plan([]byte(tt.doc))
