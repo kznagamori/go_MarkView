@@ -24,7 +24,7 @@ import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
-import { githubLinks, shadowFilters } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
+import { drawShadows, githubLinks } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
 import { spaceMathML } from "./githubmath.js"; // MathML の空き（IMP-232。4.305.0）
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
@@ -179,7 +179,7 @@ function mountDiagram(holder, { svg, bindFunctions, look }) {
     githubEdgeBoxes(holder);
     githubLinks(drawn, themeColor(look.dark ? "dark" : "light", "--accent-fg"));
   }
-  shadowFilters(drawn);
+  drawShadows(drawn);
 }
 
 // isOutsideLabel は、フローチャートの部品の文字が、塗った箱の外にあるかを返す（IMP-235 の labelFixes）。箱の無い形（text・
