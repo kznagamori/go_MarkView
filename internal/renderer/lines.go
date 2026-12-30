@@ -78,7 +78,7 @@ func markLines(doc ast.Node, key string, li *lineInfo) {
 //
 //   - 段落: **Lines() の最初の区間の頭**（Pos() は使わない——Alert の中の最初の段落は、[!NOTE] の行を Lines() から
 //     外しても Pos() がその行のまま残る）。区間が無ければ付けない。**Alert の見出しと同じ行から始まる段落
-//     （`> [!NOTE]<br>本文`）にも付けない**（同じ番号が見出しと本文の 2 か所に出る。BUG-160）
+//     （`> [!NOTE]<br>本文`）にも付けない**（同じ番号が見出しと本文の 2 か所に出る。BUG-160。数式も同じ。BUG-188）
 //   - 見出し: 文字の行（Setext 見出しは下線ではなく文字の行）。文字の無い見出し（`#` だけ）は Pos()
 //   - リストの項目・水平線・表の見出しの行（thead）と本体の行（tr）・Alert（`> [!NOTE]` の行）: Pos()
 //   - コードブロック（フェンス・字下げ）・図のブロック・生 HTML のブロック: **中身の 1 行目**（無ければ付けない）
@@ -88,7 +88,7 @@ func markLines(doc ast.Node, key string, li *lineInfo) {
 func linePos(n ast.Node) (int, bool) {
 	switch v := n.(type) {
 	case *ast.Paragraph:
-		if a, ok := n.Parent().(*alert); ok && a.sameLine && n.PreviousSibling() == nil {
+		if onAlertLine(n) {
 			return 0, false
 		}
 		return firstLine(n)
@@ -102,9 +102,18 @@ func linePos(n ast.Node) (int, bool) {
 	case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *mermaidBlock, *plantUMLBlock, *waveDromBlock:
 		return firstLine(n)
 	case *mathBlock:
+		if onAlertLine(n) && v.start == n.Lines().At(0).Start { // 囲みの $$ が種別の行にあれば、中身は次の行から
+			return 0, false
+		}
 		return v.start, v.start >= 0
 	}
 	return 0, false
+}
+
+// onAlertLine は、n が Alert の見出しと同じ行から始まるかを返す（`> [!NOTE]<br>本文`）。
+func onAlertLine(n ast.Node) bool {
+	a, ok := n.Parent().(*alert)
+	return ok && a.sameLine && n.PreviousSibling() == nil
 }
 
 // firstLine は Lines() の最初の区間の頭を返す（区間が無ければ ok は偽）。

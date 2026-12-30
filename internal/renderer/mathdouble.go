@@ -212,7 +212,7 @@ func readMathLines(block text.Reader) *mathInline {
 // markDisplayAll は、$$ で始まって $$ で終わる段落の中の $$…$$ を、どれも独立した行に描くものにする（MD-060。$$a$$ と $$b$$ を続けて
 // 書いた段落。GitHub と同じ）。途中にコードやリンクなどがあれば、GitHub も独立した行にしないので、何もしない。
 //
-// GitHub が独立した行に描くのは、文書の一番外側か、引用の中の段落だけである。リストの中のものは、既定の表示でだけ独立した行にする。
+// GitHub が独立した行に描くのは、文書の一番外側か、引用か Alert の中の段落だけである。リストの中のものは、既定の表示でだけ独立した行にする。
 func markDisplayAll(n ast.Node, source []byte) {
 	maths := mathsWithTags(n, source)
 	if len(maths) == 0 {
@@ -221,7 +221,7 @@ func markDisplayAll(n ast.Node, source []byte) {
 	display := mathOwnLineAll
 	for p := n.Parent(); p != nil; p = p.Parent() {
 		switch p.(type) {
-		case *ast.Document, *ast.Blockquote:
+		case *ast.Document, *ast.Blockquote, *alert:
 		default:
 			display = mathOwnLine
 		}

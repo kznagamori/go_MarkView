@@ -51,7 +51,7 @@ type alert struct {
 
 	kind alertKind
 
-	// sameLine は、本文が種別の行と同じ行から始まるか（`> [!NOTE]<br>本文`）。最初の段落に行番号の目印を付けない（IMP-129）。
+	// sameLine は、本文が種別の行と同じ行から始まるか（`> [!NOTE]<br>本文`）。最初の段落か数式に行番号の目印を付けない（IMP-129）。
 	sameLine bool
 }
 
@@ -66,7 +66,7 @@ type alertExtension struct{}
 
 func (alertExtension) Extend(md goldmark.Markdown) {
 	md.Parser().AddOptions(parser.WithASTTransformers(
-		util.Prioritized(alertTransformer{}, 90),
+		util.Prioritized(alertTransformer{}, 75), // 数式の変換（80）より先。種別の行の後ろが $$…$$ だけかは、外した後でないと分からない（BUG-188）
 	))
 	md.Renderer().AddOptions(gmrenderer.WithNodeRenderers(
 		util.Prioritized(alertRenderer{}, 500),

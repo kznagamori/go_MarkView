@@ -77,7 +77,7 @@ func (bareLinkExtension) Extend(md goldmark.Markdown) {
 	md.Parser().AddOptions(
 		// 強調（500）とリンクの後でよい（goldmark の Linkify と同じ所）
 		parser.WithInlineParsers(util.Prioritized(bareLinkParser{}, 998)),
-		// 数式と図のブロックの差し替え（80〜87）の後、Alerts と見出し（90〜100）の前
+		// 数式と図のブロックの差し替え（80〜87）と Alerts（75）の後、見出し（100）の前
 		parser.WithASTTransformers(util.Prioritized(bareLinkTransformer{}, 88)),
 	)
 	md.Renderer().AddOptions(gmrenderer.WithNodeRenderers(util.Prioritized(bareLinkRenderer{}, 500)))

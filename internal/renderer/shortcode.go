@@ -96,7 +96,7 @@ type shortcodeExtension struct {
 }
 
 func (e shortcodeExtension) Extend(md goldmark.Markdown) {
-	// 裸の URL（88。リンクの前後で文字が分かれる）と Alerts（90。印の行が除かれる）の後、見出し（100。名前と字を読む）の前
+	// 裸の URL（88。リンクの前後で文字が分かれる）と Alerts（75。印の行が除かれる）の後、見出し（100。名前と字を読む）の前
 	md.Parser().AddOptions(parser.WithASTTransformers(util.Prioritized(shortcodeTransformer(e), 92)))
 	md.Renderer().AddOptions(gmrenderer.WithNodeRenderers(util.Prioritized(shortcodeRenderer{}, 500)))
 }
