@@ -72,7 +72,7 @@ func highlightingOptions() []highlighting.Option {
 
 // fencedCodeRenderer はフェンス付きのコードブロックを描画する（IMP-114, IMP-115。4.116.0）。
 //
-// **ハイライトしないブロック（言語指定が無い・chroma の知らない言語）の各行を、chroma と同じ形で包む**
+// **ハイライトしないブロック（言語指定が無い・chroma の知らない言語・色付けに時間のかかりすぎるもの（slowToHighlight））の各行を、chroma と同じ形で包む**
 // （`span.line > span.cl`。中身の空行も 1 行。FR-028）——行番号（IMP-267）が各行の位置を要素から読むため。
 // goldmark-highlighting はハイライトしないブロックの行をラッパの 2 回の呼び出しの間にそのまま書き、ラッパからは
 // 包めない。そこで、ハイライトするか（言語名を lexers.Get で引けるか。goldmark-highlighting と同じ判定。
@@ -93,13 +93,13 @@ func (r fencedCodeRenderer) RegisterFuncs(reg gmrenderer.NodeRendererFuncRegiste
 }
 
 func (r fencedCodeRenderer) render(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil // 閉じ側では何も書かない（goldmark-highlighting も同じ）
+	}
 	n := node.(*ast.FencedCodeBlock)
 	lang := n.Language(source)
-	if lang != nil && lexers.Get(string(lang)) != nil && r.highlighted != nil {
+	if lexer := lexers.Get(string(lang)); lang != nil && lexer != nil && r.highlighted != nil && !slowToHighlight(lexer, string(n.Lines().Value(source))) {
 		return r.highlighted(w, source, node, entering)
-	}
-	if !entering {
-		return ast.WalkContinue, nil
 	}
 	ctx := plainCodeBlock{node: n, language: lang}
 	codeBlockWrapper(w, ctx, true)

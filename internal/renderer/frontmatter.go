@@ -199,7 +199,7 @@ func frontMatterTable(fm *frontMatter, refKey string, alias bool) (table []byte,
 //
 // **色付けの中で起きたパニックも、ここで recover する**（IMP-125。4.123.0。P40 の独立したレビュー）——Front Matter の
 // 組み立ての中のパニックで本文まで状態画面にしない（FR-111）。パニックしたときと字句解析に失敗したときは
-// （どちらも起きない見込み）、同じ形で色を付けずに書く（writeTextLines。IMP-115 の行の包み）。
+// （どちらも起きない見込み）と、色付けに時間のかかりすぎる YAML（slowToHighlight。4.256.0）は、同じ形で色を付けずに書く（writeTextLines。IMP-115 の行の包み）。
 func highlightFrontMatter(fm *frontMatter) (out []byte) {
 	defer func() {
 		if v := recover(); v != nil {
@@ -208,6 +208,9 @@ func highlightFrontMatter(fm *frontMatter) (out []byte) {
 		}
 	}()
 
+	if fm.Format == "yaml" && slowYAML(fm.Text) {
+		return plainFrontMatter(fm)
+	}
 	lexer := lexers.Get(fm.Format)
 	if lexer == nil {
 		lexer = lexers.Fallback
