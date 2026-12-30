@@ -7,7 +7,7 @@
 // 色は、図の種類を知らずに読む。塗りのある形・線・文字を集め、文字には「真下の地の色」を添える（文書の順に重なりを
 // たどって合成する）。箱の中の文字か外の文字かは、Go 側がその地の色で決める。
 
-import { shadowOf } from "./_smoke_shadow.js";
+import { isCopy, shadowOf } from "./_smoke_shadow.js";
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -54,7 +54,7 @@ function opacityOf(element, svg) {
 function shapesOf(svg) {
   const shapes = [];
   for (const element of svg.querySelectorAll(SHAPES)) {
-    if (element.closest("defs, marker, clipPath, mask, pattern, symbol")) continue;
+    if (element.closest("defs, marker, clipPath, mask, pattern, symbol") || isCopy(element)) continue; // 影の写しも除く（4.314.0）
     const style = getComputedStyle(element);
     if (style.visibility === "hidden" || style.display === "none") continue;
     const box = element.getBoundingClientRect();

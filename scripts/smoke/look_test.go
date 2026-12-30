@@ -24,6 +24,12 @@ func lookBlock(head, shade string, nodes ...string) diagramBlock {
 	if shade != "" {
 		b.Shadows, b.Filtered = []string{shade}, 4
 	}
+	switch shade {
+	case defaultShade:
+		b.Copies, b.Drops = 4, []string{"4 4 0"} // ぼかしの無い影は、図形の写しで描く（UT-816 のケース 27・31。4.314.0）
+	case githubShade:
+		b.Drops = []string{"1 2 2"}
+	}
 
 	return b
 }
@@ -39,6 +45,7 @@ func actors(b diagramBlock, shadowed int) diagramBlock {
 func linkedTo(b diagramBlock, node linkedNode) diagramBlock {
 	b.Linked = []linkedNode{node}
 	b.Tinted = []linkedNode{{Shadow: node.Shadow, Color: "rgb(185, 28, 28)", Underline: node.Underline}}
+	b.SeeThrough = 1 // 同じ図に、透けた図形がある（UT-816 のケース 29・30。4.314.0）
 
 	return b
 }
@@ -142,7 +149,7 @@ func TestCheckMermaidLook(t *testing.T) {
 				b[2] = lookBlock("classDiagram", githubShade)
 				return b
 			},
-			want: []string{"classDiagram: 影の色が rgb(185, 185, 185)"},
+			want: []string{"classDiagram: 影の色が rgb(185, 185, 185)", "classDiagram: 影のずれとぼかしが 1 2 2"},
 		},
 		{
 			name: "6 影がどの図にも無ければ落ちる（Mermaid の既定のテーマが変わった。BUG-021 と同じ形）",
@@ -281,6 +288,7 @@ func TestCheckMermaidLook_GitHubView(t *testing.T) {
 				"flowchart TD: ノードの色が rgb(240, 241, 254) rgb(106, 111, 220)",
 				"flowchart TD: 影の色が rgba(0, 0, 0, 0.06)",
 				"flowchart TD: 線のラベルの箱の枠が rgb(31, 34, 64)",
+				"flowchart TD: 影 4 個が写しになっている", "flowchart TD: 影のずれとぼかしが 4 4 0",
 			},
 		},
 		{

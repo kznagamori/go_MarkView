@@ -94,6 +94,8 @@ type diagramBlock struct {
 	ActorShadows int          `json:"actorShadows"` // そのうち影の付いた数
 	Linked       []linkedNode `json:"linked"`       // URL を付けたノード（書き手が文字の色を決めたものを除く）
 	Tinted       []linkedNode `json:"tinted"`       // そのうち、書き手が文字の色を決めたもの（4.190.0）
+
+	shadowForms // 影の描き方（UT-816 のケース 27〜31。4.314.0）
 }
 
 // linkedNode は、click で URL を付けた Mermaid のノード 1 つ（MD-081, DSP-024）。

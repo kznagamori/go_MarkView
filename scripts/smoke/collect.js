@@ -7,7 +7,7 @@
 //
 // harness.js が 400 行の目安（IMP-011）を超えたため分けた。
 
-import { collectShadows } from "./_smoke_shadow.js";
+import { collectShadows, isCopy } from "./_smoke_shadow.js";
 
 // collectMermaid は図ごとの描画結果を集める。
 //
@@ -58,7 +58,7 @@ function collectLook(svgs) {
 
     if (svg.getAttribute("aria-roledescription") !== "flowchart") continue;
     for (const node of svg.querySelectorAll("g.node")) {
-      const shape = node.querySelector("rect, path, polygon, circle, ellipse");
+      const shape = [...node.querySelectorAll("rect, path, polygon, circle, ellipse")].find((e) => !isCopy(e)); // 影の写しは除く（4.314.0）
       if (!shape) continue;
       const { fill, stroke } = getComputedStyle(shape);
       nodes.add(`${fill} ${stroke}`);

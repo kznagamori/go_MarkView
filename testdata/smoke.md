@@ -54,14 +54,16 @@ sequenceDiagram
 
 ```mermaid
 classDiagram
-    class Renderer {
+    class Renderer:::bare {
         +Render(source) Result
     }
-    class Result {
+    class Result:::hot {
         +HTML string
         +Headings []Heading
     }
     Renderer --> Result
+    classDef hot fill:#fee2e2,stroke:#b91c1c,stroke-width:3px
+    classDef bare fill:none,stroke:#b91c1c
 ```
 
 ### stateDiagram
@@ -227,12 +229,12 @@ $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 
 ラベルに書いた `id` は、Mermaid の設定（IMP-231 の `SANITIZE_NAMED_PROPS`）で `user-content-` 付きになります。
 ラベルの `<u>` は、`GitHub view` では GitHub と同じく落ちます（GitHub の図のページの許可リスト。IMP-231。UT-816）。小さな図なので、`GitHub view` では枠が 180px になります（DSP-270）。
-`Done` と `Own` は URL を付けたノードです（`GitHub view` では影が無く、文字がリンクの色と下線になる。文字の色を決めた `Own` は、色を残して下線だけが付く。BUG-117）。
+`Done` と `Own` は URL を付けたノードです（`GitHub view` では影が無く、文字がリンクの色と下線になる。文字の色を決めた `Own` は、色を残して下線だけが付く。BUG-117）。最初のノードは地が透けているので、影の描き方が変わります（IMP-231。BUG-230）。
 
 ```mermaid
 graph LR
     A["<span id='tooltip'>tooltip label</span> <u>u</u>"] --> B[Done] --> C[Own]; click C "https://example.com/smoke-own"; style C color:#b91c1c
-    click B "https://example.com/smoke-click"
+    click B "https://example.com/smoke-click"; style A fill-opacity:0.5
 ```
 
 ## 目印の照合（BR-054, UT-815）

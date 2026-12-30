@@ -21,6 +21,8 @@ type mermaidLook struct {
 	// 下線にするか（BUG-117。4.187.0）。偽なら Mermaid のまま（どちらにも影があり、文字はほかのノードと同じ）。
 	plain bool
 	link  string
+
+	drop string // 影の「横のずれ 縦のずれ ぼかし」（shadowform.go。4.314.0）
 }
 
 // noStroke は、枠が無いときの計算後の値。
@@ -33,12 +35,13 @@ const ownColor = "rgb(185, 28, 28)"
 var (
 	// defaultLook は既定の表示。**Mermaid 13 の既定のテーマのまま**（MD-080。利用者の判断。4.168.0）。資産の更新で
 	// ここに落ちたら、Mermaid が既定の見た目を変えている——**新しい見た目を利用者が見てから**、ここと DSP-270 を直す。
-	defaultLook = mermaidLook{name: "既定の表示", node: "rgb(240, 241, 254) rgb(106, 111, 220)", shadow: "rgba(0, 0, 0, 0.06)", edgeLine: true}
+	defaultLook = mermaidLook{name: "既定の表示", node: "rgb(240, 241, 254) rgb(106, 111, 220)", shadow: "rgba(0, 0, 0, 0.06)", edgeLine: true,
+		drop: "4 4 0"}
 
 	// githubLook は GitHub view。**GitHub の描画（いまは Mermaid 12 の neo）に合わせる**（MD-002, DSP-024）。GitHub が
 	// 変わったら、lazy.js の GITHUB_DIAGRAM と IMP-231 / DSP-024 と一緒にここを変える。
 	githubLook = mermaidLook{name: "GitHub view", node: "rgb(236, 236, 255) rgb(147, 112, 219)", shadow: "rgb(185, 185, 185)",
-		plain: true, link: "rgb(9, 105, 218)"}
+		plain: true, link: "rgb(9, 105, 218)", drop: "1 2 2"}
 )
 
 // checkMermaidLook は Mermaid の図が、その表示の見た目で描かれたかを判定する（UT-816）。**空なら合格。**
@@ -50,6 +53,7 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 	var failures []string
 
 	drawn, nodes, shadows, edges, actors, linked, tinted := 0, 0, 0, 0, 0, 0, 0
+	copies, seeThrough := 0, 0
 
 	for _, block := range blocks {
 		if block.SVG != 1 || block.Error != "" {
@@ -63,6 +67,8 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		actors += block.Actors
 		linked += len(block.Linked)
 		tinted += len(block.Tinted)
+		copies += block.Copies
+		seeThrough += block.SeeThrough
 
 		add := func(format string, args ...any) {
 			failures = append(failures, block.Head+": "+fmt.Sprintf(format, args...))
@@ -87,6 +93,7 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 		}
 
 		checkShadowForm(block, want, add)
+		checkShadowForms(block, want, add)
 	}
 
 	if drawn == 0 {
@@ -99,6 +106,8 @@ func checkMermaidLook(blocks []diagramBlock, want mermaidLook) []string {
 
 	if shadows == 0 {
 		failures = append(failures, "影（filter）の付いた要素が 1 つも無い（"+want.name+"の図には影がある。MD-080, DSP-270, DSP-024）")
+	} else {
+		failures = append(failures, missingShadowForms(copies, seeThrough, want.blurred())...)
 	}
 
 	if edges == 0 {

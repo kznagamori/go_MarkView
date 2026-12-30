@@ -58,7 +58,7 @@ func githubStageOK(on bool, resources ...string) githubStage {
 				fake,
 			},
 			Math:    []mathView{{MathMLWidth: 60, MathMLHeight: 20}},
-			Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{githubNode}, Shadows: []string{githubShade}, Filtered: 4, EdgeBoxes: []string{"none"}, Actors: 4, Linked: []linkedNode{githubLinked}, Tinted: []linkedNode{githubTinted}}},
+			Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{githubNode}, Shadows: []string{githubShade}, Filtered: 4, EdgeBoxes: []string{"none"}, Actors: 4, Linked: []linkedNode{githubLinked}, Tinted: []linkedNode{githubTinted}, shadowForms: shadowForms{SeeThrough: 1, Drops: []string{"1 2 2"}}}},
 			// 4.160.0（UT-816 のケース 15〜17）
 			Labels: []string{"div", "p", "span"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 180, SVG: 70}},
 		}
@@ -75,7 +75,7 @@ func githubStageOK(on bool, resources ...string) githubStage {
 		},
 		// **MathML の側は、KaTeX の CSS が 1 × 1 px に切り取って隠す**（ケース 14）。
 		Math:    []mathView{{MathMLWidth: 1, MathMLHeight: 1, HTMLWidth: 60, HTMLHeight: 20}},
-		Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{defaultNode}, Shadows: []string{defaultShade}, Filtered: 4, EdgeBoxes: []string{"rgb(31, 34, 64)"}, Actors: 4, ActorShadows: 4, Linked: []linkedNode{defaultLinked}, Tinted: []linkedNode{defaultTinted}}},
+		Mermaid: []diagramBlock{{Block: 0, Head: "flowchart TD", SVG: 1, Width: 400, Height: 300, Text: 5, Nodes: []string{defaultNode}, Shadows: []string{defaultShade}, Filtered: 4, EdgeBoxes: []string{"rgb(31, 34, 64)"}, Actors: 4, ActorShadows: 4, Linked: []linkedNode{defaultLinked}, Tinted: []linkedNode{defaultTinted}, shadowForms: shadowForms{Copies: 4, SeeThrough: 1, Drops: []string{"4 4 0"}}}},
 		Labels:  []string{"div", "p", "span", "u"}, Frames: []frameSize{{Holder: 300, SVG: 300}, {Holder: 70, SVG: 70}},
 	}
 }
@@ -193,6 +193,7 @@ func TestCheckGitHubView(t *testing.T) {
 				"1 回目に切った後）: flowchart TD: 線のラベルの箱の枠が none", "1 回目に切った後）: flowchart TD: 登場人物の箱 4 個のうち 0 個にしか",
 				"1 回目に切った後）: flowchart TD: URL を付けたノードの影の有無が false", "1 回目に切った後）: flowchart TD: URL を付けたノードの文字が rgb(9, 105, 218)",
 				"1 回目に切った後）: flowchart TD: 書き手が色を決めたノードの文字が rgb(185, 28, 28)・下線 true",
+				"1 回目に切った後）: 図形の写しで描いた影が 1 つも無い", "1 回目に切った後）: flowchart TD: 影のずれとぼかしが 1 2 2", // 影の描き方（4.314.0）
 			},
 		},
 		{
