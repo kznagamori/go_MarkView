@@ -85,9 +85,7 @@ func New() *Renderer {
 				// GFM の内訳を個別に登録する。表の桁揃えを style 属性ではなく
 				// align 属性で出させるためで、これにより出力から style を一掃でき、
 				// サニタイズ（IMP-116）で style を許可せずに済む（MD-024, MD-072）。
-				extension.NewTable(
-					extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute),
-				),
+				tableExtension{},        // 表（tablecolumns.go。4.276.0。BUG-202）
 				extension.Strikethrough, // 打消し線（MD-024）
 				extension.TaskList,      // タスクリスト（MD-022）
 				// 脚注（MD-050）。体裁のクラスに印を付ける（IMP-111。footnoteclass.go。BUG-179）

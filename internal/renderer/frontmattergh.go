@@ -52,7 +52,7 @@ func newBodyMarkdown(plain parser.Parser) goldmark.Markdown {
 	return goldmark.New(
 		goldmark.WithParser(newParser()), // 拡張より前に置く（置き換わるため。IMP-111）
 		goldmark.WithExtensions(
-			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+			tableExtension{},
 			extension.Strikethrough,
 			extension.TaskList,
 			bareLinkExtension{},

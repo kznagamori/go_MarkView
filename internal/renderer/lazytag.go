@@ -19,7 +19,6 @@ import (
 	"regexp"
 
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 )
@@ -78,7 +77,7 @@ var tableSearchKey = parser.NewContextKey()
 // tableDelimiter は、goldmark が表の区切りの行と読む行（extension/table.go の parseDelimiter。goldmark v1.8.5）。
 var tableDelimiter = regexp.MustCompile(`^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$`)
 
-// becomesTable は、開いている段落が、閉じたときに表になるか。goldmark と同じく、一番上の区切りの行と、そのすぐ上の行だけで決める。
+// becomesTable は、開いている段落が、閉じたときに表になるか。tableTransformer と同じく、一番上の区切りの行と、そのすぐ上の行だけで決める。
 func becomesTable(paragraph ast.Node, reader text.Reader, pc parser.Context) bool {
 	s, _ := pc.Get(tableSearchKey).(*tableSearch)
 	if s == nil || s.paragraph != paragraph {
@@ -93,8 +92,8 @@ func becomesTable(paragraph ast.Node, reader text.Reader, pc parser.Context) boo
 	return s.table
 }
 
-// isTable は、段落の行 lines のうち delimiter 行目（区切りの行）までを、goldmark が表にするか。列の数の数え方と、上から取り除くリンクの定義
-// （`[文字]: URL`。残りの行だけで決まる）は、goldmark の 2 つの変換にそのまま任せる。
+// isTable は、段落の行 lines のうち delimiter 行目（区切りの行）までが表になるか。列の数の数え方（tablecolumns.go）と、上から取り除く
+// リンクの定義（`[文字]: URL`。残りの行だけで決まる）は、本物と同じ 2 つの変換にそのまま任せる。
 func isTable(lines *text.Segments, delimiter int, reader text.Reader) bool {
 	doc, p, pc := ast.NewDocument(), ast.NewParagraph(), parser.NewContext()
 	doc.AppendChild(doc, p)
@@ -103,7 +102,7 @@ func isTable(lines *text.Segments, delimiter int, reader text.Reader) bool {
 	if p.Parent() == nil {
 		return false
 	}
-	extension.NewTableParagraphTransformer().Transform(p, reader, pc)
+	tableTransformer{}.Transform(p, reader, pc)
 
 	return doc.LastChild() != ast.Node(p)
 }
