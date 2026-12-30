@@ -411,6 +411,7 @@ Windows の WebView2（Chromium）と Linux の WebKitGTK では描画エンジ�
 > | 書体を読み始める前に `document.fonts.ready` を読むと、済んだ約束を返す | 数式の書体が届いた分だけ、決めた位置からずれる（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。4.192.0） | 一度組んでから読むこと（IMP-220） |
 > | 指定の無い部品を GTK のテーマの色で塗る | ラジオボタンがオレンジになる（[BUG-062](../bugs/2026-12-13-bug-062-editor-radio-accent-color.md)。BUG-018 と同じ） | 部品の色のまとめての指定（DSP-011） |
 > | リストの項目の記号（黒丸や番号）を、項目の頭に書いた折りたたみの三角と同じ所に置く | 記号が三角に重なって読めず、三角を押しても開かない（[BUG-156](../bugs/2026-12-27-bug-156-list-details-triangle-webkitgtk.md)。4.217.0） | 三角を自分で描くこと（IMP-220, DSP-121） |
+> | 同じ印を、項目の中の最初の行がある器の中に置く。横に動く器の中に入ると、はみ出した印が切り取られる | 式から始まる項目（[BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md)。4.245.0）と、コードブロックから始まる項目（[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)。4.264.0）で、黒丸と番号が出ない | 横に動く器の外に、印の付く行を置くこと（DSP-250, DSP-271） |
 
 **次のものは差を許容する。**
 
