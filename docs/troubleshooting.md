@@ -952,7 +952,7 @@ OS の保存ダイアログが自分で残す記録です。MarkView は保存�
 付けた相手の文字が、いまの文書に見つかりません（その文が書き直された・消されたなど）。控えてある行番号の所に出しています。
 吹き出しに `The commented text was not found. Showing the line it was on.` と出ます。コメントは残っているので、読む・直す・消すことはできます。
 
-![中の白い●を押して開いた吹き出し。Line 14 と控えた文字の下に、The commented text was not found. Showing the line it was on. と黄土色の文字で出て、その下にコメントの文がある](./img/troubleshooting-comment-lost.png)
+![中の白い●を押して開いた吹き出し。色の名前（Comment）と、Line 14・控えた文字の下に、The commented text was not found. Showing the line it was on. と黄土色の文字で出て、その下にコメントの文がある](./img/troubleshooting-comment-lost.png)
 
 ### コメントを付けると `Comments cannot be added here: …` と出る
 
