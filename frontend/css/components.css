@@ -2818,6 +2818,12 @@ button.comment-quote:hover {
    見た目**にし、コピーと編集のボタンを置かない（.code-block ではない。FR-060）。原文は器の先頭に来うるため下マージン
    だけを持つ（上マージンは器を抜けて本文の先頭の余白になる） */
 
+/* 値の中の表の、そのまた中の表（2 段目から）の下には、一番外の表と同じ余白を残す（DSP-131。4.252.0。BUG-180）。GitHub は 2 段目からの表を div で
+   包むので、セルの中の最後の要素の余白を 0 にする規則（markdown.css の DSP-122）が、表に当たらない。1 段目の表はセルに直に入り、0 になる */
+.markdown-body .front-matter-table td td > table {
+  margin-bottom: var(--md-16);
+}
+
 .markdown-body .front-matter-source {
   margin: 0 0 var(--md-16);
   background: var(--canvas-subtle);
