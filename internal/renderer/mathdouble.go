@@ -161,13 +161,13 @@ func startsOwnLine(parent ast.Node, block text.Reader) bool {
 // readMathLines は、同じ行に閉じの $ が無い $…$ を、次の行から先で閉じるところまで読む（IMP-113）。
 //
 // 見るのは、同じ段落の中の次の $ だけ。1 行のものの条件（closesMath）に加えて、離れた行の $ どうしを組にしないために、開きの直前が
-// ASCII の記号か英数字（`(` を除く）のもの（`sed 's/.$//'`）と、間にバッククォートか、code・pre のタグがあるもの、閉じの後ろに $ が続く
-// ものを除く。
-func readMathLines(block text.Reader) *mathInline {
+// ASCII の記号か英数字（`(` を除く）のもの（`sed 's/.$//'`）と、間にバッククォートか、code・pre のタグか、タグの切れ目（hasTagCut）があるもの、閉じの
+// 後ろに $ が続くものを除く。
+func readMathLines(parent ast.Node, block text.Reader, pc parser.Context) *mathInline {
 	if c := block.PrecendingCharacter(); c < 0x80 && !util.IsSpace(byte(c)) && c != '(' {
 		return nil
 	}
-	_, open := block.PeekLine()
+	at, open := block.Position()
 	block.Advance(1)
 
 	m := &mathInline{mark: 1}
@@ -184,7 +184,8 @@ func readMathLines(block text.Reader) *mathInline {
 			block.AdvanceLine()
 			continue
 		}
-		if !closesMath(line, stop) || bytes.HasPrefix(line[stop+1:], []byte("$")) || hasCodeTag(m.written(block.Source())) {
+		if !closesMath(line, stop) || bytes.HasPrefix(line[stop+1:], []byte("$")) || hasCodeTag(m.written(block.Source())) ||
+			hasTagCut(parent, block, pc, at, open, open.Start+1, seg.Start+stop) {
 			return nil
 		}
 		m.segment = text.NewSegment(open.Start+1, seg.Start+stop)

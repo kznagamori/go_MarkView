@@ -162,13 +162,14 @@ func (p mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Co
 	// 2 乗に伸びることも防ぐ（IMP-113。BUG-142）。
 	i := bytes.IndexByte(line[1:], '$') + 1
 	if i == 0 {
-		if m := readMathLines(block); m != nil { // 行をまたいで書いたもの（BUG-145）
+		if m := readMathLines(parent, block, pc); m != nil { // 行をまたいで書いたもの（BUG-145）
 			pc.Set(needsKaTeXKey, true)
 			return m
 		}
 		return nil
 	}
-	if !closesMath(line, i) || hasCodeTag(line[1:i]) {
+	at, pos := block.Position()
+	if !closesMath(line, i) || hasCodeTag(line[1:i]) || hasTagCut(parent, block, pc, at, pos, seg.Start+1, seg.Start+i) {
 		return nil
 	}
 	block.Advance(i + 1)
