@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"bytes"
+	"html"
 	"regexp"
 	"slices"
 	"strings"
@@ -130,7 +131,8 @@ type shortcoder struct {
 }
 
 // visit は n の子を辿り、続けて並ぶ文字のノードをまとめて replace に渡す。**続いた文字の区切りは、HTML にしたときの要素の区切り**
-// である（タグ・注釈・リンク・コード・数式・強制改行）。
+// である（タグ・注釈・リンク・コード・数式・強制改行）。**文字で出すタグ（tagfilter）は要素にならないので、区切らずに、続いた文字に
+// 入れる**（4.292.0。BUG-217）。
 func (t *shortcoder) visit(n ast.Node) {
 	switch n.Kind() {
 	case ast.KindImage, ast.KindCodeSpan, kindBareLink:
@@ -140,7 +142,7 @@ func (t *shortcoder) visit(n ast.Node) {
 		t.tags = skipTags{}
 	}
 
-	var run []*ast.Text
+	var run []ast.Node // *ast.Text か、文字で出すタグの *ast.RawHTML
 	flush := func() {
 		t.replace(run)
 		run = nil
@@ -154,6 +156,10 @@ func (t *shortcoder) visit(n ast.Node) {
 				flush() // <br> で分かれる
 			}
 		case *ast.RawHTML:
+			if isFilteredTag(v.Segments.Value(t.source), 0) {
+				run = append(run, v)
+				break
+			}
 			flush()
 			t.tags.read(rawTagToken(v, t.source))
 		default:
@@ -172,21 +178,68 @@ func (t *shortcoder) inOpenCode(n *ast.Text) bool {
 	return inOpenCode(n.Segment.Start, t.pc) || inOpenTT(n.Segment.Start, t.pc)
 }
 
-// replace は、続けて並ぶ文字のノード run の中のショートコードを絵文字のノードに替える。
-func (t *shortcoder) replace(run []*ast.Text) {
+// replace は、続いた文字 run の中のショートコードを絵文字のノードに替える。
+//
+// **どれを替えるかは run の全体で決め、替えるのは文字のノードの中だけとする。** `:名前:` は `<` を含まないので、文字で出すタグを
+// またがない。タグの属性の中のものは替えない。
+func (t *shortcoder) replace(run []ast.Node) {
 	if t.tags.keepsShortcode() || !slices.ContainsFunc(run, t.mayHaveShortcode) {
 		return
 	}
-	r := newTextRun(run, t.source)
-	hits := findShortcodes(string(r.text))
-	if len(hits) == 0 || t.inOpenCode(run[0]) {
-		return
+
+	type part struct {
+		*textRun
+		from int // 全体の中の始まり
+	}
+	var (
+		all   []byte
+		parts []part
+	)
+	for len(run) > 0 {
+		if tag, ok := run[0].(*ast.RawHTML); ok {
+			all = append(all, html.UnescapeString(string(tag.Segments.Value(t.source)))...)
+			run = run[1:]
+			continue
+		}
+		var texts []*ast.Text
+		for len(run) > 0 {
+			n, ok := run[0].(*ast.Text)
+			if !ok {
+				break
+			}
+			texts, run = append(texts, n), run[1:]
+		}
+		r := newTextRun(texts, t.source)
+		parts = append(parts, part{r, len(all)})
+		all = append(all, r.text...)
 	}
 
-	parent, from := run[0].Parent(), 0
+	hits := findShortcodes(string(all))
+	if len(hits) == 0 || t.inOpenCode(parts[0].nodes[0]) {
+		return
+	}
+	for _, p := range parts {
+		var inside []shortcodeHit
+		for ; len(hits) > 0 && hits[0].start < p.from+len(p.text); hits = hits[1:] {
+			if h := hits[0]; h.start >= p.from {
+				h.start, h.stop = h.start-p.from, h.stop-p.from
+				inside = append(inside, h)
+			}
+		}
+		p.emojify(inside)
+	}
+}
+
+// emojify は、r の文字のノードを、hits を絵文字のノードにした並びに置き換える。
+func (r *textRun) emojify(hits []shortcodeHit) {
+	if len(hits) == 0 {
+		return
+	}
+	first := r.nodes[0]
+	parent, from := first.Parent(), 0
 	insert := func(nodes ...ast.Node) {
 		for _, n := range nodes {
-			parent.InsertBefore(parent, run[0], n)
+			parent.InsertBefore(parent, first, n)
 		}
 	}
 	for _, h := range hits {
@@ -197,12 +250,14 @@ func (t *shortcoder) replace(run []*ast.Text) {
 		from = h.stop
 	}
 	insert(r.slice(from, len(r.text))...)
-	for _, n := range run {
+	for _, n := range r.nodes {
 		parent.RemoveChild(parent, n)
 	}
 }
 
-// mayHaveShortcode は、n にコロン（文字参照で書いたものを含む）がありうるかを返す（無い文字を解かないため。NFR-011）。
-func (t *shortcoder) mayHaveShortcode(n *ast.Text) bool {
-	return bytes.ContainsAny(n.Segment.Value(t.source), ":&")
+// mayHaveShortcode は、n が文字のノードで、コロン（文字参照で書いたものを含む）がありうるかを返す（無い文字を解かないため。
+// NFR-011）。
+func (t *shortcoder) mayHaveShortcode(n ast.Node) bool {
+	v, ok := n.(*ast.Text)
+	return ok && bytes.ContainsAny(v.Segment.Value(t.source), ":&")
 }
