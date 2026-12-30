@@ -542,6 +542,12 @@ GitHub が文字だけで出すリンク（行き先の最初の `/` より前�
 
 ##### 式 $n$ のある見出し
 
+数式の中の空き（KaTeX の MathML は、空きを要素の外の文字のまま置く。WebView は、その文字を無視する。[BUG-225](../docs/bugs/2026-12-30-bug-225-math-space-lost.md)）: $`pq`$ $`p\,q`$ $`p\:q`$ $`p\;q`$ $`p\!q`$ $`p\mkern1mu q`$ $`p\mkern-1mu q`$ $`p\mkern-4mu q`$ $`p\mkern-5mu q`$ $`p\quad q`$
+
+```math
+p\,q\;q
+```
+
 題の無い折りたたみ（変換器が題を足す。見える文字には数えない。[BUG-200](../docs/bugs/2026-12-30-bug-200-details-without-summary.md)）:
 
 | 折りたたみのあるセル |

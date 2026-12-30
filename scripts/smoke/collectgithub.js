@@ -117,6 +117,7 @@ async function collectStage(refs, state, root, blocks) {
     itemHeads: { ...collectItemHeads(root), drops: await collectItemDrops(root) },
     empties: collectEmptyCodes(root),
     headings: collectHeadingMaths(root),
+    ...collectMathSpaces(root),
     mermaid: mermaid.mermaid,
     resources: performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
     links: collectLinkRanges(refs, root),
@@ -273,6 +274,23 @@ function collectHeadingMaths(root) {
     level: Number(heading.tagName[1]),
     height: heading.getBoundingClientRect().height,
   }));
+}
+
+// collectMathSpaces は、空きを書いた数式（p で始まり q で終わるもの）の MathML の空きと、MathML に要素の外の文字が残っている数式を返す
+// （UT-826 のケース 76〜80。4.305.0。BUG-225）。後のものは、文書のすべての数式を見る
+function collectMathSpaces(root) {
+  const TOKENS = ["mi", "mn", "mo", "mtext", "ms", "annotation"]; // 文字を持てる要素
+  const maths = [...root.querySelectorAll(".katex-mathml math")].map((math) => ({ math, tex: math.querySelector("annotation")?.textContent ?? "" }));
+  const loose = ({ math }) => [math, ...math.querySelectorAll("*")].some((element) => !TOKENS.includes(element.localName) && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE));
+
+  return {
+    loose: maths.filter(loose).map(({ tex }) => tex),
+    spaces: maths.filter(({ tex }) => /^p.*q$/.test(tex)).map(({ math, tex }) => ({
+      tex,
+      spaces: [...math.querySelectorAll("mspace")].map((space) => space.getAttribute("width")),
+      width: math.getBoundingClientRect().width,
+    })),
+  };
 }
 
 // collectOwnLineMaths は、独立した行に描く印（data-display）の付いた数式ごとに、描き方を返す（UT-826 のケース 27〜30。4.206.0。BUG-145）。
