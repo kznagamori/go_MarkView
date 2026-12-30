@@ -913,6 +913,22 @@
   overflow-x: auto;
 }
 
+/* 右の余白は、右上に重ねて置くボタンの分だけ空ける（DSP-250。BUG-232）。空けないと、1 行目が長いとき、右端まで動かしても終わりの文字が
+   ボタンの下に残る。コピーだけなら 8 ＋ 28 ＋ 8、編集モードの編集か図の切り替えが並べば 4 ＋ 28 ずつ足す。ボタンは倍率に追随しない
+   （DSP-021）ので px で、16px の余白のほうが広くなる倍率ではそちらを使う。.raw-code は、既定の表示ではボタンを出さない。
+   GitHub view では、MarkView だけのボタンが並ぶ Mermaid にだけ当てる（ほかはコピーボタンがコードの右の列に出る。github.css） */
+.markdown-body .code-block:not(.raw-code) > pre {
+  padding-right: max(var(--md-16), 44px);
+}
+
+.markdown-body .code-block:is(.is-code-shown, :has(> .media-actions > .media-btn-edit)) > pre {
+  padding-right: max(var(--md-16), 76px);
+}
+
+.markdown-body .code-block.is-code-shown:has(> .media-actions > .media-btn-edit) > pre {
+  padding-right: max(var(--md-16), 108px);
+}
+
 /* 中身が空のコードブロックは、コピーボタンの収まる高さにする（DSP-250。BUG-193）。倍率 100 % で、上下のパディング 16px と合わせて 44px
    （ボタン 28px ＋ 上下 8px。GitHub の、色の付かない空のブロックと同じ）。空の code は行を持たず、pre がパディングだけの 32px になる */
 .markdown-body .code-block > pre > code:empty {

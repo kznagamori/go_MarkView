@@ -263,6 +263,18 @@
   background: var(--canvas-subtle);
 }
 
+/* 既定の表示の、ボタンの分の右の余白（components.css。DSP-250。BUG-232）は当てない。GitHub の pre の余白は四方とも 16px。
+   **MarkView だけのボタンが並ぶ Mermaid（図のコードの表示か、編集のボタンのあるもの）は除く**——列を取らず、ボタンがコードに重なるので、
+   既定の表示と同じ余白（76px か 108px）を使う */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid].is-code-shown, [data-mermaid]:has(> .media-actions > .media-btn-edit)) > pre {
+  padding-right: var(--md-16);
+}
+
+/* Mermaid を除くコードの編集のボタンは右から 40px にあり、コピーボタンの列（44px）の左へ 24px はみ出す。その分に 8px を足す（DSP-024。BUG-232） */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid]):has(> .media-actions > .media-btn-edit) > pre {
+  padding-right: max(var(--md-16), 32px);
+}
+
 /* 高さの下限 52px は、GitHub が色を付けるものだけ（GitHub の .highlight pre と同じ。BUG-193）: 色の付く言語（chroma のクラスを持つ pre）・
    PlantUML の原文・Front Matter の原文（YAML）。それ以外は中身の高さで、空でもボタンの列の 44px まで伸びる（flex の既定の stretch） */
 #app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid]):not(.is-code-editing) > :is(pre.chroma, pre.plantuml-source),
