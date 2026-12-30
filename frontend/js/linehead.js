@@ -33,8 +33,9 @@ function skipUnseen(node) {
 }
 
 // isHollow は node が、見えるものを何も持たない a・span・p か（<a name="x"></a>、それだけの段落、ブラウザが <p><table> から作る空の p）。
+// 読み込みに失敗した画像の枠（span.img-broken。IMP-226）は、代替テキストが無くて空でも、見えている。
 function isHollow(node) {
-  if (node.nodeType !== Node.ELEMENT_NODE || !node.matches("a, span, p")) return false;
+  if (node.nodeType !== Node.ELEMENT_NODE || !node.matches("a, span:not(.img-broken), p")) return false;
   for (let child = node.firstChild; child; child = child.nextSibling) { // 長い段落で、子をすべて並べない
     if (!isBlankText(child) && !isHollow(child)) return false;
   }
@@ -59,7 +60,7 @@ export function headOf(mark, target) {
 
   // 生 HTML のブロックの前の目印。後ろが文字なら目印そのものの位置
   if (target === mark) return rectOf(mark);
-  // 後ろの要素の先頭が、自分の目印を持つブロック（div で包んだ見出し・コードなど）・表・コードなら、そのブロックの先頭（同じ高さに
+  // 後ろの要素の先頭が、自分の目印を持つブロック（div で包んだ見出し・コードなど）・見出し・表・コードなら、そのブロックの先頭（同じ高さに
   // なり、小さいほう＝生 HTML の行が出る。UI-056。4.125.0。要素の 1 行目で測ると 2 つの番号が重なった）
   const inner = isHollow(target) ? behindHollow(target) : leadingBlock(target);
   const box = inner ? ownHead(inner) : null;
@@ -79,13 +80,13 @@ function ownHead(element) {
   }
   if (element.tagName === "HR") return rectOf(element);
   // 描いた図か数式から始まる項目は、その上端。項目の行（囲いの行）と中身の 1 行目の番号が同じ高さになり、小さいほうだけが出る（BUG-211）。
-  // 自分の目印を持たない表とコード（- <a name="x"></a><table>）から始まる項目は、その 1 行目（BUG-220）
+  // 見出し・表・コード（- <a name="x"></a><table> など、自分の目印を持たないものも）から始まる項目は、その 1 行目（BUG-220・BUG-221）
   if (element.tagName === "LI") {
     const inner = leadingBlock(element);
     const head = inner ? ownHead(inner) : null;
     if (head && (head.atTop || startsRow(inner, element))) return head;
   }
-  // 見えるものの無い段落（<a name="x"></a> だけの行）のすぐ後ろが表かコードなら、その 1 行目（BUG-220）
+  // 見えるものの無い段落（<a name="x"></a> だけの行）は、すぐ後ろのブロックの先頭の行（BUG-220・BUG-221）
   if (isHollow(element)) {
     const inner = behindHollow(element);
     if (inner) return ownHead(inner);
@@ -96,17 +97,17 @@ function ownHead(element) {
   return firstLine(box);
 }
 
-// leadingBlock は要素の先頭にある、自分の目印（鍵の合う data-line）を持つ見えている子孫か、表の最初のセルか、コード（生 HTML の
-// <pre lang> の器と、生の <pre>）を返す。要素そのものも含む。無ければ null。
+// leadingBlock は要素の先頭にある、自分の目印（鍵の合う data-line）を持つ見えている子孫か、見出しか、表の最初のセルか、コード（生 HTML
+// の <pre lang> の器と、生の <pre>）を返す。要素そのものも含む。無ければ null。
 //
-// **表とコードの器は自分の行の目印を持たない**（HTML で書いたもの）ので、器や包みの上端で測ると、番号とコメントの●が、余白の分だけ
-// 1 行目より上に出る（BUG-210・BUG-220）。画面の側が生の <pre> を包んだ器（.raw-code・.raw-pre）は、中の <pre> まで進む。
+// **HTML で書いた見出し・表・コードは自分の行の目印を持たない**ので、包みの 1 行目で測ると、行の高さや余白の違いの分だけ、番号と
+// コメントの●が 1 行目からずれる（BUG-210・BUG-220・BUG-221）。画面の側が生の <pre> を包んだ器（.raw-code・.raw-pre）は、中の <pre> まで進む。
 // 最初の子を、空白だけの文字とほかの span.line-mark を飛ばしてたどり、先頭が文字ならやめる（1 行目はその文字の行）。表の中では、
 // 最初のセルの中もたどり、何も無ければそのセルを返す。
 function leadingBlock(element) {
   let cell = null;
   for (let node = element; ;) {
-    if (node.matches(".code-block:not(.raw-code), pre")) return isShownInBody(node) ? node : cell;
+    if (node.matches(".code-block:not(.raw-code), pre, h1, h2, h3, h4, h5, h6")) return isShownInBody(node) ? node : cell;
     if (node.tagName === "TABLE") {
       const first = node.querySelector("tr > :is(th, td)");
       if (!first || !isShownInBody(first)) return cell;
@@ -125,19 +126,23 @@ function leadingBlock(element) {
   }
 }
 
-// behindHollow は、見えるものの無い要素 hollow のすぐ後ろが、表か生 HTML のコードで始まるなら、測る要素（最初のセルかコード）を返す。
-// 無ければ null。**自分の目印を持つブロック（見出し・囲みのコードなど）は返さない**——間に余白があり、そちらの番号を隠してしまう。
+// behindHollow は、見えるものの無い要素 hollow のすぐ後ろのブロックのうち、位置を測る要素を返す。無ければ null。
+//
+// hollow は高さが無く、その場所で測ると、後ろのブロックの番号と少しずれて重なる（見出しで 8〜11px。BUG-221）。後ろで測れば同じ高さに
+// なり、小さいほう（hollow の行）だけが出る（UI-056）。**囲みのコード（自分の目印を持ち、各行に番号の出るもの）は返さない**——同じ
+// 高さにすると、1 行目の番号が隠れる。描いた図は 1 つの番号なので返す。
 function behindHollow(hollow) {
   let node = hollow;
   while (node && isHollow(node)) node = skipUnseen(node.nextSibling);
   if (!node || node.nodeType !== Node.ELEMENT_NODE) return null;
-  const inner = leadingBlock(node);
-  return inner && startsRow(inner, node) ? inner : null;
+  const inner = lineOf(node) > 0 ? node : leadingBlock(node);
+  if (!inner || !isShownInBody(inner)) return null;
+  return lineOf(inner) > 0 && isHolder(inner) && sourceLines(inner) ? null : inner;
 }
 
-// startsRow は、root の先頭の inner（leadingBlock の答え）が、コードか、root の中の表の最初のセル（か、その中のブロック）か。
+// startsRow は、項目 root の先頭の inner（leadingBlock の答え）が、見出しか、コードか、表の最初のセル（か、その中のブロック）か。
 function startsRow(inner, root) {
-  if (lineOf(inner) === 0) return true;
+  if (lineOf(inner) === 0 || /^H[1-6]$/.test(inner.tagName)) return true;
   const table = inner.closest("table");
   return table !== null && root.contains(table);
 }
