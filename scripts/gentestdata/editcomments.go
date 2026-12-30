@@ -151,10 +151,10 @@ func commentsMovedMD() string {
 // commentsExpected は、comments.md に E2E-464 の手順 1〜4 をした後に、末尾に足されるもの（空行 1 つと、付けた順の
 // 4 つ。4 つ目に付けた diagram は手順 4 で消す）。
 const commentsExpected = `
-<!-- L12 "確認する文字": plain -->
-<!-- L16 "昼の[くり返し]作業": repeated 2 -->
-<!-- L37 "pear 3…": row -->
-<!-- L18 "夜のくり返し作業です。…": a --&gt; b
+<!-- L12 [yellow] "確認する文字": plain -->
+<!-- L16 [yellow] "昼の[くり返し]作業": repeated 2 -->
+<!-- L37 [yellow] "pear 3…": row -->
+<!-- L18 [yellow] "夜のくり返し作業です。…": a --&gt; b
 "quoted" [x] -->
 `
 
@@ -182,8 +182,8 @@ crlf paragraph
 
 after code
 
-<!-- L13 "after": c1 -->
-<!-- L3 "crlf paragraph…": c2 -->
+<!-- L13 [yellow] "after": c1 -->
+<!-- L3 [yellow] "crlf paragraph…": c2 -->
 `
 
 // commentsMid は comments-mid.md。**各コメントの行番号は、実際の行とわざと 1 ずつずらす**（まとめ直しで直ることを見る。
@@ -219,6 +219,7 @@ last paragraph
 `
 
 // commentsMidMoved は、comments-mid.md に Move all to end をした後の内容。並びは書かれていた順で、行番号はいまの行。
+// 色の無いものには、動かさないもの（e1・e2）も含めて `[yellow]` が付く（FR-162。4.317.0）。
 // **2 つのリストの間には <!-- --> が 1 行残る**（MD-093 の取り除き方の 2）。
 const commentsMidMoved = `# T
 
@@ -241,12 +242,12 @@ third paragraph
 
 last paragraph
 
-<!-- L3 "first paragraph…": m1 -->
-<!-- L8 "b…": m2 -->
-<!-- L16 "third paragraph": m3 line 1
+<!-- L3 [yellow] "first paragraph…": m1 -->
+<!-- L8 [yellow] "b…": m2 -->
+<!-- L16 [yellow] "third paragraph": m3 line 1
 line 2 -->
-<!-- L5 "second paragraph…": e1 -->
-<!-- L20 "last paragraph…": e2 -->
+<!-- L5 [yellow] "second paragraph…": e1 -->
+<!-- L20 [yellow] "last paragraph…": e2 -->
 `
 
 // commentsMidNone は、comments-mid.md に Delete all をした後の内容。

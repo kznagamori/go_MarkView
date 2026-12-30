@@ -1,9 +1,9 @@
 package main
 
 // editcommentcolors.go — generated/edit/ に置く、コメントの色と完了・図のコードに付くコメントの検証用の文書と、
-// その期待値（G26。E2E-469〜E2E-472。FR-160, FR-163, FR-164, FR-124, MD-093。E2E-012。4.187.0）。
+// その期待値（G26。E2E-469〜E2E-472。FR-160, FR-163, FR-164, FR-124, MD-093。E2E-012。4.187.0。灰と `[yellow]` は 4.317.0）。
 //
-//   - comments-color.md: 4 色と完了の印のあるコメント 16 個（E2E-469〜E2E-471）
+//   - comments-color.md: 5 色と完了の印のあるコメント 17 個（E2E-469〜E2E-471）
 //   - comments-code.md: 図のコードの行に付いたコメント（E2E-472）
 //
 // **行番号は、どちらも人が数えたリテラルである。** 本文の行を足したり減らしたりしたら、後ろの番号をすべて数え直す。
@@ -11,9 +11,9 @@ package main
 
 // commentsColorBody は comments-color.md の本文。**行番号は右の桁のとおり**（後ろの一覧が指す行）。
 //
-//	5 1 節の見出し / 7 赤 / 9 黄 / 11 青 / 13 緑 / 15 片付いた / 17 三つまとめた / 19 二つとも / 21 重なり / 23 まだ何も /
-//	25 2 節 / 27・29 元の文字が無いもの / 31 3 節 / 33〜71 スクロールのための 20 段落 / 73 4 節 / 75 折りたたみ /
-//	77 折りたたみの中 / 81 最後の段落
+//	5 1 節の見出し / 7 赤 / 9 黄 / 11 青 / 13 緑 / 15 灰 / 17 片付いた / 19 三つまとめた / 21 二つとも / 23 重なり / 25 まだ何も /
+//	27 2 節 / 29・31 元の文字が無いもの / 33 3 節 / 35〜73 スクロールのための 20 段落 / 75 4 節 / 77 折りたたみ /
+//	79 折りたたみの中 / 83 最後の段落
 const commentsColorBody = `# 色と完了の検証用の文書
 
 このファイルは scripts/gentestdata が生成したものです（G26。E2E-469〜E2E-471）。行と節の順番を変えないでください。
@@ -27,6 +27,8 @@ const commentsColorBody = `# 色と完了の検証用の文書
 青の段落です。
 
 緑の段落です。
+
+灰の段落です。
 
 片付いた段落です。
 
@@ -48,7 +50,7 @@ const commentsColorBody = `# 色と完了の検証用の文書
 
 `
 
-// commentsColorFiller は 3 節の段落の数。**1 段落が 2 行**（段落と空行）なので、4 節の見出しは 73 行目になる。
+// commentsColorFiller は 3 節の段落の数。**1 段落が 2 行**（段落と空行）なので、4 節の見出しは 75 行目になる。
 const commentsColorFiller = 20
 
 const commentsColorTail = `## 4. 折りたたみ
@@ -62,25 +64,27 @@ const commentsColorTail = `## 4. 折りたたみ
 ここが末尾の段落です。
 `
 
-// commentsColorList は comments-color.md の末尾の 16 個（E2E-012）。
+// commentsColorList は comments-color.md の末尾の 17 個（E2E-012）。
 //
-// 未完了は 11 個（赤 3・黄 2・青 3・緑 3）、完了は 5 個（L15・L17 の赤・L19 の 2 つ・L29）。
+// 未完了は 12 個（赤 3・黄 2・青 3・緑 3・灰 1）、完了は 5 個（L17・L19 の赤・L21 の黄と灰・L31 の青）。**L21 の `[done]` と、
+// L83 の印の無いものは、`v1.2.0-rc.8` までの形**——どちらも黄で、E2E-470 の間は触らないので、`[yellow]` は書き足されない。
 const commentsColorList = `<!-- L7 [red] "赤の段落": red one -->
-<!-- L9 "黄の段落": yellow one -->
+<!-- L9 [yellow] "黄の段落": yellow one -->
 <!-- L11 [blue] "青の段落": blue one -->
 <!-- L13 [green] "緑の段落": green one -->
-<!-- L15 [red, done] "片付いた段落": done one -->
-<!-- L17 [green] "三つまとめた段落です。…": three green -->
-<!-- L17 [red, done] "三つまとめた段落です。…": three red done -->
-<!-- L17 [blue] "三つまとめた段落です。…": three blue -->
-<!-- L19 [done] "二つとも終わった段落です。…": both 1 -->
-<!-- L19 [blue, done] "二つとも終わった段落です。…": both 2 -->
-<!-- L21 [green] "前半の文字と後半の文字": overlap green -->
-<!-- L21 [red] "後半の文字が並んで": overlap red -->
-<!-- L27 [red] "無くなった文字": lost open -->
-<!-- L29 [blue, done] "無くなった印": lost done -->
-<!-- L77 [blue] "折りたたみの中の段落": folded -->
-<!-- L81 "ここが末尾の段落です。…": last one -->
+<!-- L15 [gray] "灰の段落": gray one -->
+<!-- L17 [red, done] "片付いた段落": done one -->
+<!-- L19 [green] "三つまとめた段落です。…": three green -->
+<!-- L19 [red, done] "三つまとめた段落です。…": three red done -->
+<!-- L19 [blue] "三つまとめた段落です。…": three blue -->
+<!-- L21 [done] "二つとも終わった段落です。…": both 1 -->
+<!-- L21 [gray, done] "二つとも終わった段落です。…": both 2 -->
+<!-- L23 [green] "前半の文字と後半の文字": overlap green -->
+<!-- L23 [red] "後半の文字が並んで": overlap red -->
+<!-- L29 [red] "無くなった文字": lost open -->
+<!-- L31 [blue, done] "無くなった印": lost done -->
+<!-- L79 [blue] "折りたたみの中の段落": folded -->
+<!-- L83 "ここが末尾の段落です。…": last one -->
 `
 
 func commentsColorText() string {
@@ -91,42 +95,45 @@ func commentsColorMD() string { return commentsColorText() + "\n" + commentsColo
 
 // commentsColorExpected は、E2E-470 の手順 1〜6 をした後の一覧。
 //
-//	L7 を完了に／L9 を青に／L15 の完了を外す／L11 を緑に／L13 の文を直す（色は残る）／L23 に緑、L5 に黄を付ける
-const commentsColorExpected = `<!-- L7 [red, done] "赤の段落": red one -->
+//	L7 を完了に（灰になる。FR-163）／L9 を青に／L17 の完了を外す（赤のまま）／L11 を緑に／L13 の文を直す（色は残る）／
+//	L25 に緑、L5 に黄を付ける
+const commentsColorExpected = `<!-- L7 [gray, done] "赤の段落": red one -->
 <!-- L9 [blue] "黄の段落": yellow one -->
 <!-- L11 [green] "青の段落": blue one -->
 <!-- L13 [green] "緑の段落": green two -->
-<!-- L15 [red] "片付いた段落": done one -->
-<!-- L17 [green] "三つまとめた段落です。…": three green -->
-<!-- L17 [red, done] "三つまとめた段落です。…": three red done -->
-<!-- L17 [blue] "三つまとめた段落です。…": three blue -->
-<!-- L19 [done] "二つとも終わった段落です。…": both 1 -->
-<!-- L19 [blue, done] "二つとも終わった段落です。…": both 2 -->
-<!-- L21 [green] "前半の文字と後半の文字": overlap green -->
-<!-- L21 [red] "後半の文字が並んで": overlap red -->
-<!-- L27 [red] "無くなった文字": lost open -->
-<!-- L29 [blue, done] "無くなった印": lost done -->
-<!-- L77 [blue] "折りたたみの中の段落": folded -->
-<!-- L81 "ここが末尾の段落です。…": last one -->
-<!-- L23 [green] "まだ何も付いていない": new green -->
-<!-- L5 "1. 色…": new plain -->
+<!-- L15 [gray] "灰の段落": gray one -->
+<!-- L17 [red] "片付いた段落": done one -->
+<!-- L19 [green] "三つまとめた段落です。…": three green -->
+<!-- L19 [red, done] "三つまとめた段落です。…": three red done -->
+<!-- L19 [blue] "三つまとめた段落です。…": three blue -->
+<!-- L21 [done] "二つとも終わった段落です。…": both 1 -->
+<!-- L21 [gray, done] "二つとも終わった段落です。…": both 2 -->
+<!-- L23 [green] "前半の文字と後半の文字": overlap green -->
+<!-- L23 [red] "後半の文字が並んで": overlap red -->
+<!-- L29 [red] "無くなった文字": lost open -->
+<!-- L31 [blue, done] "無くなった印": lost done -->
+<!-- L79 [blue] "折りたたみの中の段落": folded -->
+<!-- L83 "ここが末尾の段落です。…": last one -->
+<!-- L25 [green] "まだ何も付いていない": new green -->
+<!-- L5 [yellow] "1. 色…": new plain -->
 `
 
-// commentsColorOpenOnly は、その後に Delete all done をした後の一覧（完了の 5 つ——L7・L17 の赤・L19 の 2 つ・L29——が
+// commentsColorOpenOnly は、その後に Delete all done をした後の一覧（完了の 5 つ——L7・L19 の赤・L21 の 2 つ・L31——が
 // 消える）。
 const commentsColorOpenOnly = `<!-- L9 [blue] "黄の段落": yellow one -->
 <!-- L11 [green] "青の段落": blue one -->
 <!-- L13 [green] "緑の段落": green two -->
-<!-- L15 [red] "片付いた段落": done one -->
-<!-- L17 [green] "三つまとめた段落です。…": three green -->
-<!-- L17 [blue] "三つまとめた段落です。…": three blue -->
-<!-- L21 [green] "前半の文字と後半の文字": overlap green -->
-<!-- L21 [red] "後半の文字が並んで": overlap red -->
-<!-- L27 [red] "無くなった文字": lost open -->
-<!-- L77 [blue] "折りたたみの中の段落": folded -->
-<!-- L81 "ここが末尾の段落です。…": last one -->
-<!-- L23 [green] "まだ何も付いていない": new green -->
-<!-- L5 "1. 色…": new plain -->
+<!-- L15 [gray] "灰の段落": gray one -->
+<!-- L17 [red] "片付いた段落": done one -->
+<!-- L19 [green] "三つまとめた段落です。…": three green -->
+<!-- L19 [blue] "三つまとめた段落です。…": three blue -->
+<!-- L23 [green] "前半の文字と後半の文字": overlap green -->
+<!-- L23 [red] "後半の文字が並んで": overlap red -->
+<!-- L29 [red] "無くなった文字": lost open -->
+<!-- L79 [blue] "折りたたみの中の段落": folded -->
+<!-- L83 "ここが末尾の段落です。…": last one -->
+<!-- L25 [green] "まだ何も付いていない": new green -->
+<!-- L5 [yellow] "1. 色…": new plain -->
 `
 
 // commentsCodeText は comments-code.md の本文。**行番号は右の桁のとおり。**
@@ -186,7 +193,7 @@ func commentsCodeBody() string { return commentsCodeText + filler("comments on c
 
 // commentsCodeList は comments-code.md の末尾の 6 つ。
 const commentsCodeList = `<!-- L9 [red] "check the stock": which warehouse? -->
-<!-- L10 [done] "B --&gt; C\[order\]…": label fixed -->
+<!-- L10 [gray, done] "B --&gt; C\[order\]…": label fixed -->
 <!-- L18 [blue] "hello": is this message needed? -->
 <!-- L28 "req": active high? -->
 <!-- L36 [green] "not a diagram": rewrite this one -->
@@ -199,9 +206,9 @@ func commentsCodeMD() string { return commentsCodeBody() + commentsCodeList }
 //
 //	2 節の図の表示のまま、図の高さの列を押して付けたもの（コードの中身の最初の空でない行と、その頭の文字）／
 //	1 節のコードの表示で、文字を選んで付けたもの／3 節のコードの表示で、行の高さの列を押して付けたもの（頭の 24 字）
-const commentsCodeExpected = `<!-- L17 "@startuml…": whole diagram -->
-<!-- L11 "finish": in the code -->
-<!-- L27 "{ name: \"clk\", wave: \"p.…": code row -->
+const commentsCodeExpected = `<!-- L17 [yellow] "@startuml…": whole diagram -->
+<!-- L11 [yellow] "finish": in the code -->
+<!-- L27 [yellow] "{ name: \"clk\", wave: \"p.…": code row -->
 `
 
 // commentColorFiles は色と完了・図のコードのコメントの検証用の文書（E2E-012 の表の順）。
