@@ -913,6 +913,43 @@
   overflow-x: auto;
 }
 
+/* リストの項目の中のコードの器の先頭に、項目の印（黒丸と番号）を置く、高さ 0 の行を足す（DSP-250。BUG-192）。WebKitGTK は、項目の印を、
+   項目の中の最初の行がある器の中に置く。項目がコードブロックから始まると、横に動く pre の中に入り、はみ出した印が切り取られて見えず、
+   行も印の分だけ高くなる。**pre の外に行があれば、印はそこに付く。** Chromium は印の位置が変わらない。
+   行の高さは、コードの 1 行に、pre の上下の内側の余白を足したもの——行の真ん中がコードの 1 行目と重なり、印（本文の大きさ）が行に
+   収まって、行を押し広げない。.raw-pre は、コピーのボタンを置かない生の pre の器（decorate.js の wrapListPre） */
+.markdown-body li :is(.code-block, .raw-pre)::before {
+  content: "\200b";
+  display: block;
+  height: 0;
+  line-height: calc(1em * var(--line-height-code) + 2 * var(--md-16));
+}
+
+.markdown-body li .raw-pre::before {
+  font-family: var(--font-mono);
+  font-size: 85%;
+}
+
+/* 描けなかった図では、上に出す理由の行（余白 8px・12px の文字。DSP-270）に合わせる */
+.markdown-body li .code-block:has(> :is(.mermaid-error, .plantuml-error, .wavedrom-error):not([hidden]))::before {
+  font-size: var(--md-12);
+  line-height: calc(1em * var(--line-height-code) + 2 * var(--md-8));
+}
+
+/* 描いた図には足さない（印の位置が変わる。図の器は横に動かないので、印は切り取られない） */
+.markdown-body li .code-block:has(> :is(.mermaid-rendered, .plantuml-rendered, .wavedrom-rendered):not([hidden]))::before {
+  content: none;
+}
+
+/* 下の余白は、.code-block と同じく器が持つ */
+.markdown-body .raw-pre {
+  margin: 0 0 var(--md-16);
+}
+
+.markdown-body .raw-pre > pre {
+  margin: 0;
+}
+
 /* --- コピーボタン（DSP-251, DSP-252） --- */
 
 .copy-btn {

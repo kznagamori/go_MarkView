@@ -28,7 +28,7 @@ import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
 import { leaveDocument } from "./docswitch.js";
 import { captureRedraw, noteDetails, ownTaskCheckboxes, restoreDetails } from "./redraw.js";
 import { closeSearch } from "./search.js";
-import { decorateAlerts, decorateHeadings, initFoldTriangle, markBrokenImages, markTails } from "./decorate.js";
+import { decorateAlerts, decorateHeadings, initFoldTriangle, markBrokenImages, markTails, wrapListPre } from "./decorate.js";
 import { attachSortButtons, restoreSort } from "./tablesort.js";
 import { applyFrontMatter } from "./frontmatter.js";
 import { applyGitHubLinks } from "./githublinks.js";
@@ -249,7 +249,9 @@ export function renderDocument(doc) {
   // 5. 見出しにアンカーを付与する（IMP-227, MD-020）。
   decorateHeadings(markdown);
 
-  //     末尾の要素に、下の余白を取らない印を付ける（DSP-121。BUG-123）。
+  //     リストの項目の中の生の <pre> を器で包み（項目の印のため。BUG-192）、末尾の要素に、下の余白を取らない印を付ける
+  //     （DSP-121。BUG-123）。**3 の後に行う**——すぐ中が <code> だけのものは、3 がコードブロックの器で包む。
+  wrapListPre(markdown);
   markTails(markdown);
 
   // 5a. 画像と図に番号を振る（IMP-228）。**6 より前**——6 で読み込みに失敗した画像が置き換わると数えられない。

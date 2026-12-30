@@ -191,14 +191,16 @@ function onIntersect(entries) {
 //
 // 後ろの最初のノードを、ほかの目印と空白だけの文字と、表のボタンの器（tablebutton.js）を飛ばして探す（生 HTML の表の中の目印は、ブラウザの HTML パーサで
 // <table> の前へ移されうる。IMP-129）。要素で、それ自身が鍵の合う目印を持てば出さない（その要素の番号を使う）。
-// 文字なら目印そのものの位置。何も無ければ出さない。
+// 文字なら目印そのものの位置。何も無ければ出さない。**画面の側が生の <pre> を包んだ器（wrapRawCode と wrapListPre）なら、中の <pre> で測る**——
+// 器の上端で測ると、番号とコメントの●が、コードの 1 行目より上の余白の分だけ上に出る（BUG-192）。
 function markTarget(mark) {
   let node = mark.nextSibling;
   while (node && (isLineMark(node) || isBlankText(node) || isTableActions(node))) node = node.nextSibling;
   if (!node) return null;
   if (node.nodeType === Node.TEXT_NODE) return mark;
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
-  return lineOf(node) > 0 ? null : node;
+  if (lineOf(node) > 0) return null;
+  return node.matches(".raw-code, .raw-pre") ? node.querySelector(":scope > pre") || node : node;
 }
 
 function isLineMark(node) {

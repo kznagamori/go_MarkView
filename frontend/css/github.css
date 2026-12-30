@@ -246,6 +246,12 @@
   background: var(--canvas-subtle);
 }
 
+/* リストの項目の中では、器の先頭に、項目の印を置く行（components.css の ::before。BUG-192）が並ぶ。残りの幅をコードの右に寄せないと、
+   space-between がコードを真ん中へ動かす */
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:not([data-mermaid]):not(.is-code-editing) > pre {
+  margin-right: auto;
+}
+
 #app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape]) > .front-matter-source) > .copy-btn {
   position: static;
   display: inline-flex;

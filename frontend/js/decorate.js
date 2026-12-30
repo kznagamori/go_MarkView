@@ -50,6 +50,20 @@ function symbolFor(alert) {
   return "";
 }
 
+// wrapListPre は、リストの項目の中の、コードブロックの器に入っていない生の <pre>（中が文字だけのもの。すぐ中が <code> だけのものは copy.js が
+// 包む）を、横に動かない器で包む（IMP-220 の手順 5。4.264.0。BUG-192）。項目の印を置く行（CSS の ::before）を、pre の外に置くためである——
+// pre の中に置くと、WebKitGTK で印が切り取られる。**コピーのボタンは置かない**（.code-block にしない）。
+// 下の余白を器へ移すので、markTails より前に呼ぶ。
+export function wrapListPre(root) {
+  for (const pre of root.querySelectorAll("li pre")) {
+    if (pre.closest(".code-block")) continue;
+    const box = document.createElement("div");
+    box.className = "raw-pre";
+    pre.replaceWith(box);
+    box.append(pre);
+  }
+}
+
 // markTails は、本文・引用・Alerts の、それぞれの末尾の要素に印（is-tail）を付ける（下の余白を取らない。DSP-121）。**行の目印
 // （span.line-mark。IMP-129）は数えない**——後ろの生 HTML がサニタイズで丸ごと落ちると、目印だけが末尾に残る。
 //
