@@ -68,7 +68,7 @@ export function requestRows(scrolled = false) {
 // rowOfLine は、見えている範囲に関わらず、行 line を含むまとまりの位置を返す（FR-160, FR-162。4.171.0）。形は rows の 1 つと同じ。
 //
 //  1. その行そのものが目印を持つなら（原文の中の行も）、見えていればそれを、**見えなければ null を返す**（閉じた折りたたみ・隠した
-//     Front Matter・開いている編集欄）
+//     Front Matter・開いている編集欄）。1 つの行に 2 つ以上あれば、いちばん内側（innermost と同じ）
 //  2. 目印の無い行（空行・段落の 2 行目以降・注釈の行・描いた図の中の行など）なら、**その前で最も近い、見えている目印**。無ければ、
 //     見えている最初の目印。1 つも無ければ null
 //
@@ -76,7 +76,7 @@ export function requestRows(scrolled = false) {
 export function rowOfLine(line) {
   const last = indexAtOrBefore(marks, line);
   const owners = [];
-  for (let i = last; i >= 0 && marks[i].line === line; i -= 1) owners.unshift(marks[i]);
+  for (let i = last; i >= 0 && marks[i].line === line; i -= 1) owners.push(marks[i]);
   const holder = holders[indexAtOrBefore(holders, line)];
   if (holder && holder.line !== line && line < holder.line + holder.count) owners.push(holder);
 
@@ -223,7 +223,7 @@ function isVisible({ mark, target }) {
   return mark.isConnected && isShownInBody(mark) && (target === mark || isShownInBody(target));
 }
 
-// visibleRows は、見えている範囲の行の位置 [{ line, top, height, atTop, element }] を返す。座標は #viewer の内容。
+// visibleRows は、見えている範囲の行の位置 [{ line, top, height, atTop, element }] を、1 つの行に 1 つずつ返す。座標は #viewer の内容。
 // atTop が真なら、行の中央ではなく上端にそろえる（描いた図と数式。height は 0）。
 function visibleRows() {
   const viewer = $("viewer");
@@ -241,7 +241,19 @@ function visibleRows() {
     const found = source ? codeRows(source, line, range) : [{ line, box: headOf(mark, target) }];
     for (const { line: at, box } of found) if (box) rows.push(rowFrom(box, at, target, origin));
   }
-  return rows;
+  return innermost(rows);
+}
+
+// innermost は、1 つの行に 2 つ以上の位置があれば、いちばん内側のブロック（文書の順で最も後ろ）のものだけを残す（UI-056。BUG-201）。
+// 見出しや表から始まる項目では、項目と中のブロックの 1 行目の高さが違い、両方を出すと同じ番号が重なる。**高さでは選ばない**——
+// 水平線から始まる項目は、内側のほうが上にある。
+function innermost(rows) {
+  const kept = new Map();
+  for (const row of rows) {
+    const other = kept.get(row.line);
+    if (!other || other.element.compareDocumentPosition(row.element) & Node.DOCUMENT_POSITION_FOLLOWING) kept.set(row.line, row);
+  }
+  return [...kept.values()];
 }
 
 // originOf は #viewer の内容の座標の原点（画面の座標の y）を返す。
