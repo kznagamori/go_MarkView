@@ -4895,7 +4895,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   9. `go run ./scripts/gentestdata -edit` を実行し直し、ツリーの `testdata/e2e/generated/edit/code.md` を開いて編集モードにし、1 節のコードブロックの 1 行目の高さの列をクリックして `in code` と付ける。続けて、そのコードブロックをダブルクリックして編集欄を開き、右端の列を見てから、本文の段落の高さの列をクリックする。`Cancel` を押し、右端の列をもう一度見て、編集モードを終える
   10. `Ctrl+O` で `testdata/e2e/generated/edit/comments.md` を開き、`確認する文字` を選んで `Comment` のボタンを押し、`race` と打つ（確定しない）。ターミナルで、`testdata/e2e/generated/edit/comments.md` の末尾へ 50 ms ごとに 1 行ずつ 100 回書き足すコマンドを走らせ（W1 の PowerShell: `1..100 | % { Add-Content testdata/e2e/generated/edit/comments.md "x"; Start-Sleep -Milliseconds 50 }`、L1: `for i in $(seq 100); do echo x >> testdata/e2e/generated/edit/comments.md; sleep 0.05; done`）、**走っている間に**、MarkView の入力欄をクリックして `Ctrl+Enter` を押す（書き足しが止まってから押すと、確かめたことにならない。E2E-386 の手順 4 と同じ）。コマンドが終わったら `Cancel` を押し、`Ctrl+Shift+K` でペインを隠す
 - **確認内容**:
-  1. **手順 1 で、点線の丸も `Comment` のボタンも出ず、吹き出しの `Done`・色の名前・`Edit`・`Delete`・`Add comment` と、メニューの `Move all to end`・`Delete all done`・`Delete all` が淡色である**（4.187.0 で書き足した）（FR-161 の表）。●と吹き出しは出て、読める
+  1. **手順 1 で、点線の丸も `Comment` のボタンも出ず、吹き出しの `Done`・`Edit`・`Delete`・`Add comment` と、メニューの `Move all to end`・`Delete all done`・`Delete all` が淡色である**（4.187.0 で書き足した）（FR-161 の表）。**吹き出しの色の名前は、右の矢印だけが淡く、名前は読める濃さのままである**（UI-059。4.330.0 で「淡色」から改めた）。●と吹き出しは出て、読める
   2. **手順 2 で、ステータス領域に `Failed to save:` で始まるエラーが出て、入力欄が `try` ごと残る**（FR-161, FR-110, FR-143）
   3. **手順 3 で、ステータス領域に警告の色で `Comments cannot be added here: the document ends inside an unclosed block.` と出て、入力欄が `try` ごと残る**（FR-110, MD-093）
   4. 手順 2・3 で、先に出た●が消える（FR-161）
@@ -5016,7 +5016,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   13. `赤の段落です。` の●を右クリックして `Reopen` を選び、●を見る。本文をクリックして `Ctrl+Z` を 1 回押す。`…` のメニューを開き、`Turn gray when done` の項目を見て選ぶ。`緑の段落です。` の●を右クリックして `Done` を選び、●を見る。もう一度右クリックして `Reopen` を選び、●を見る（4.317.0）。もう一度右クリックして `Done` を選び、続けて `Reopen`、`Delete` の順に選び、そのたびに `緑の段落です。` の文字の地の色を見る。本文をクリックして `Ctrl+Z` を 3 回押す（4.323.0）
   14. `…` のメニューの `Hide done` を選び、終了する。`MarkView testdata/e2e/generated/edit/comments-color.md` で起動し直し、●と、`…` のメニューの `Turn gray when done` の項目を見る。`Turn gray when done` を選んで元に戻す（4.317.0）
   15. ファイルツリーの `testdata/e2e/generated/edit/comments-readonly.md`（読み取り専用）を開き、●を押して `Done` を押す。●とステータス領域を見る
-  16. ファイルツリーの `testdata/e2e/generated/edit/comments-invalid.md`（不正なバイト列のある文書）を開き、●を押して吹き出しを見て `Esc` で閉じ、●を右クリックしてメニューを見て `Esc` で閉じる。`Ctrl+Shift+K` でペインを隠す
+  16. ファイルツリーの `testdata/e2e/generated/edit/comments-invalid.md`（不正なバイト列のある文書）を開き、●を押して吹き出しを見て、`Done` と色の名前をクリックしてから `Esc` で閉じ、●を右クリックしてメニューを見て `Esc` で閉じる。`Ctrl+Shift+K` でペインを隠す
 - **確認内容**:
   1. **手順 1 で、●がすぐに灰色の `✓` に変わる**（FR-163）
   2. 手順 1 で、吹き出しは開いたままで、名前が `Done`、ボタンが `Reopen` に変わる（灰になったので、元の色の名前は出ない。UI-059。4.317.0 で改めた）
@@ -5040,7 +5040,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   20. **手順 13 で、`赤の段落です。` の●は、`Reopen` で黄になり**（灰にした完了は黄に戻る。元の赤には戻らない）、1 回の `Ctrl+Z` で灰色の `✓` に戻る（FR-144, FR-163。4.317.0 で改めた）
   21. **手順 14 で起動し直すと、完了したコメントの●が出ている**（`Hide done` は保存しない。FR-163, UI-111）
   22. 手順 15 で、ステータス領域に `Failed to save:` で始まるエラーが出て、●が元の色に戻る（FR-110, FR-143, FR-163）
-  23. 手順 16 で、吹き出しの `Done` と色の名前が淡色で、押しても変わらない（FR-161 の表, FR-163）
+  23. 手順 16 で、吹き出しの `Done` が淡色で、押しても変わらない。**色の名前は、押しても一覧が開かず、右の矢印だけが淡い（名前は読める濃さのまま）**（FR-161 の表, FR-163, UI-059。4.330.0 で、名前も「淡色」としていたのを改めた）
   24. 手順 16 で、右クリックメニューの `Done`・5 つの色・`Edit`・`Delete` が、どれも淡色で選べない（FR-161 の表, FR-163）
   25. 手順 6 で、`←` / `→` で色を選べ、付いた●が緑である（UI-059, UI-090）
   26. 手順 13 で、`Turn gray when done` の左に、はじめは `✓` がある（既定は有効。FR-163, UI-059。4.317.0）

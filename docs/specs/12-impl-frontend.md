@@ -3592,7 +3592,7 @@ export function nextOpen(places, from, backwards)    // 移る先の item。無�
 
 - `markComment(index, color, done)`: 消すとき（IMP-280）と同じ流れとし、先に見た目を変えてから `api.markComment(index, color, done, state.commentRev)` を呼ぶ。失敗したら戻す。「1 つずつ」の対象に含める。**開いている吹き出しは閉じず、その場で中身だけを替える**（続けて色を替える・完了を外すため）。フォーカスは押したボタンに残す。**`Hide done` の間に完了にしたものは、その場で吹き出しと●から消える**——吹き出しに残りが無ければ閉じ、フォーカスは本文ペインへ移す（4.191.0）。
 - **組み立て直した後のフォーカス**（4.191.0）: 応答を待つ間はボタンが押せないので、フォーカスは吹き出しへ移し、応答の後に、同じ役（`data-role`）と番号（`data-item`）のボタンへ戻す。**消したときは戻さない**（番号が詰まり、次のコメントの `Delete` に当たる）。待つ間に利用者がほかの所へ移していれば動かさない。
-- 押せなくするのは書き込むボタン（色の名前・`Done`・`Edit`・`Delete`・`Add comment`。`data-writes` の印）だけとする。**行番号と控えた文字は、書けない文書でも押せる**（読むだけの操作。4.191.0）。
+- 押せなくするのは書き込むボタン（色の名前・`Done`・`Edit`・`Delete`・`Add comment`。`data-writes` の印）だけとする（見た目は DSP-133。色の名前は、矢印だけを淡くする。4.330.0）。**行番号と控えた文字は、書けない文書でも押せる**（読むだけの操作。4.191.0）。
 - 入力欄の色は、`CommentRequestDTO.comment.color` で送る。5 色の●は `role="radiogroup"` の中の `role="radio"` とし、`←` / `→` で移り、選んだものだけが `Tab` の相手になる。**●を押しても、入力欄からフォーカスを移さない**（続きを書ける）。**確定の応答を待つ間は選べない**（どちらも 4.191.0）。
 - 吹き出しの色の名前は、`openColorList`（IMP-249）と同じ部品（`openButtonMenu`）で一覧を出す。
 - `Delete all done` は、すべて削除と同じ流れで `api.deleteDoneComments(state.commentRev)` を呼び、知らせは `S.commentsDeleted(count)`。
