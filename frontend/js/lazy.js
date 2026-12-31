@@ -14,8 +14,7 @@
 // **描くのは鍵の合う図のブロックだけであり、描く原文は ownSource から取る**（IMP-230, IMP-260）。
 // `class="code-block"` と `data-mermaid` / `data-plantuml` / `data-wavedrom` / `data-source` は生 HTML でも書ける。
 // 属性で選ぶと、Go 側の取り込み指令の検査（MD-084, IMP-119）を通っていない PlantUML が処理系へ
-// 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014。v1.0.0 はこの形だった）。
-// **鍵の合わないブロックは HTML のまま残し、理由も書き込まない。**
+// 渡り、PlantUML を含まない文書でも資産を読む（NFR-013, NFR-030, BUG-014）。**鍵の合わないブロックは HTML のまま残し、理由も書かない。**
 
 import { isCurrentDrawing, loadScript, loadStyle, nextDiagramId, putUp, releaseHeight, sourcePre, startDrawing, takeDown } from "./drawing.js";
 import { onAllDiagramsSettled, onDiagramSettled } from "./media.js";
@@ -25,6 +24,7 @@ import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
 import { drawShadows, githubLinks, hasGradientLink } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
+import { fixGanttLinks } from "./linkcolor.js"; // 地に沈むリンクの文字（IMP-231。4.331.0）
 import { spaceMathML } from "./githubmath.js"; // MathML の空き（IMP-232。4.305.0）
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
@@ -162,14 +162,12 @@ async function renderOnce(source, theme = state.theme) {
 // mountDiagram は、描いた図を器へ入れる（IMP-231。4.168.0）。**入れた後に bindFunctions を必ず呼ぶ**——Mermaid 13 の SVG の
 // 文字列には、HTML のラベルの置き場所だけがあり、無害化した中身はこの関数が差し込む。呼ばないと、ラベルの無い図になる。
 // **器は、呼ぶ前に画面の木につないでおく**（Mermaid が器の中の要素を探し、差し込む）。
-//
 // GitHub の見た目（GitHub view か、見た目の設定が GitHub。FR-073）では、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで
 // 絞り、線のラベルの箱の枠と、GitHub には無い影を外す（BUG-091, BUG-117）。器の is-github は、枠の最低の高さに使う（github.css。
 // IMP-235）。**影の置き換え（BUG-118）は、どの見た目でも最後に行う。**
 function mountDiagram(holder, { svg, bindFunctions, look, plain }) {
-  // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
-  // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
-  // これ以外に図を DOM へ入れる手段がない。
+  // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。Mermaid が securityLevel: 'strict' で
+  // 自ら無害化したうえで返す SVG であり、これ以外に図を DOM へ入れる手段がない。
   holder.innerHTML = svg;
   if (bindFunctions) bindFunctions(holder);
   // 変数では色を分けられない文字（IMP-235 の labelFixes）。HTML のラベルは color、SVG の文字は fill で描かれる
@@ -184,6 +182,8 @@ function mountDiagram(holder, { svg, bindFunctions, look, plain }) {
     githubLabels(holder);
     githubEdgeBoxes(holder);
     githubLinks(drawn, themeColor(look.dark ? "dark" : "light", "--accent-fg"), plain);
+  } else {
+    fixGanttLinks(drawn, look.dark); // GitHub の見た目では替えない（MD-092）
   }
   drawShadows(drawn);
 }

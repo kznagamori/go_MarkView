@@ -264,7 +264,45 @@ classDiagram
   Circle --> Canvas : drawn on
 ```
 
-## 18. スクロールのための本文
+## 18. リンクのある図
+
+図の中に、URL を付けた文字があります。**リンクの文字は、どの見た目と色でも読める**はずです。黄色く塗った箱（`Painted`）の中のリンクは、Dark でも青のままです。
+
+```plantuml
+@startuml
+class Box {
+  [[https://example.com/style-field field link]]
+}
+class Painted #ffd000 {
+  [[https://example.com/style-painted painted link]]
+}
+Box --> Painted : [[https://example.com/style-arrow arrow link]]
+note right of Box : [[https://example.com/style-note note link]]
+@enduml
+```
+
+```mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  section One
+  Normal link :a1, 2026-01-01, 20d
+  Normal plain :a2, 2026-01-01, 20d
+  Active link :active, a3, 2026-01-01, 20d
+  Active plain :active, a4, 2026-01-01, 20d
+  Done link :done, a5, 2026-01-01, 20d
+  Done plain :done, a6, 2026-01-01, 20d
+  Crit link :crit, a7, 2026-01-01, 20d
+  Crit plain :crit, a8, 2026-01-01, 20d
+  Outside of the bar link :a9, 2026-01-01, 1d
+  Outside of the bar plain :a10, 2026-01-01, 1d
+  click a1 href "https://example.com/style-g1"
+  click a3 href "https://example.com/style-g3"
+  click a5 href "https://example.com/style-g5"
+  click a7 href "https://example.com/style-g7"
+  click a9 href "https://example.com/style-g9"
+```
+
+## 19. スクロールのための本文
 
 この段落は、本文を十分にスクロールできる長さにするために置いています。
 

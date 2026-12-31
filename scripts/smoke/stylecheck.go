@@ -162,6 +162,8 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 		if colored && !slices.Contains(f.colors(), colors.Line) {
 			j.add(stage.Name, d.Name, "部品だけに色を書いた図のほかの所に、選んだ色 %s が無い（MD-092）", colors.Line)
 		}
+	case roleLink:
+		j.linkColors(stage, d, f)
 	case roleError:
 		if want := fmt.Sprintf("(line %d)", styleErrorLine); !strings.Contains(f.Words, want) {
 			j.add(stage.Name, d.Name, "エラー図の行番号が原文のもの %q でない（差し込んだ行の分だけずれた。MD-092）", want)

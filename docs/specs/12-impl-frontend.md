@@ -80,6 +80,7 @@ frontend/
 │   ├── waveskin.js         WaveDrom のスキンと色の置き換え・大きさの見積もり（純粋な関数だけ。IMP-234。4.131.0）
 │   ├── drawing.js          図の器の連番・描画の世代・描き直しの間の高さ・原文と図の入れ替え・資産の読み込み（lazy.js と puml.js と wave.js と codeview.js が共有する。IMP-230, IMP-257, DSP-370）
 │   ├── diagramfix.js       描いた Mermaid の図の影を filter 要素に替える・GitHub の見た目の影とリンクの色の直し（IMP-231。4.186.0）
+│   ├── linkcolor.js        描いた図の中のリンクの文字が地に沈むとき、読める色に替える（PlantUML とガント。IMP-231, IMP-236。4.331.0）
 │   ├── ghlabels.js         GitHub view の Mermaid の図のラベルを、GitHub の図のページの許可リストで絞る（IMP-231。4.160.0）
 │   ├── diagramcolors.js    図の色の表（Light / Dark の 5 色と白黒。値だけ。DSP-275。4.169.0）
 │   ├── mermaidstyle.js     Mermaid に渡す設定の組み立てと、図が自分で指定した見た目の見分け（IMP-235。4.169.0 で lazy.js から分ける）
@@ -163,7 +164,7 @@ frontend/
   - **`imagewait.js`（4.325.0。IMP-220）は自前の他のモジュールを import しない。** `viewer.js`（手順 8）が使う。
 - **4.175.0 で分けたモジュールの import の制約**（`v1.2.0-rc.7` の不具合の修正。どれも 400 行の目安（IMP-011）を守るためで、中身は元の節のまま）:
   - **`imageframe.js` は、自前のモジュールのうち `util.js` だけを import し、状態を持たない**（`media.js` が使う）。
-  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`pumlstyle.js`（4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
+  - **`pumlengine.js` は、自前のモジュールのうち `drawing.js`・`linkcolor.js`（4.331.0）・`pumlstyle.js`（4.176.0）・`state.js` だけを import する**（図のブロックも目印も見ない。`puml.js` と `lazy.js` が使う）。
   - **`redraw.js` は、自前のモジュールのうち `media.js`（`captureMedia`）・`refs.js`・`tablesort.js`（`captureSort`）だけを import する**（`viewer.js` が使う）。
   - **`decorate.js` は、`media.js`・`picturetheme.js`・`search.js`（`syncHits`）・`strings.js`・`util.js` を import する**（IMP-226。`theme.js` と `viewer.js` が使う）。
   - **`commentindex.js` は、自前のモジュールのうち `refs.js` だけを、`commentpos.js` は `commentindex.js` だけを import する**（描画スモークが直接読む。4.195.0 で、図のコードの行を索引に入れて 400 行に近づいた `commentpos.js` を分けた。`buildIndex` は `commentpos.js` が再 export し、ほかのモジュールは今までどおり `commentpos.js` を読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js`・`util.js`・`commentstate.js`（4.191.0。色の名前と並び）だけを import し、状態を持たない。**
@@ -178,6 +179,7 @@ frontend/
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`viewer.js`・`docswitch.js`・`commentnav.js` は `codeview.js` を import してよい（4.195.0 で実装に合わせた）。**ブロックがコードの表示かを見る `isCodeShown` と、原文と図の入れ替え（`takeDown` / `putUp`）は `drawing.js` に置き**、図を描く側（`lazy.js`・`puml.js`・`wave.js`）は `codeview.js` を import しない（循環する）。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
+  - **`linkcolor.js`（4.331.0。IMP-231, IMP-236）は `util.js`（`themeColor`）だけを import し、`state` を読まない。** `lazy.js`（ガント）と `pumlengine.js`（PlantUML）が使う。
   - **`hscroll.js` は `util.js` と `linkring.js`（`isRingOnly`。4.326.0）だけを import する**（IMP-258）。
   - **`tablebutton.js` は `strings.js` と `util.js` だけを、`tableexpand.js` は `state.js`・`strings.js`・`util.js`・`expandbar.js`（操作バーとキーの表）・`hscroll.js`（`pinHScroll`）だけを import する**（IMP-259。4.195.0 で実装に合わせた）。`expand.js` と互いに import しない——`#expand-view` の開いている側へキーと知らせを振り分けるのは、`pngwire.js`（拡大画面を開く入口）とする。**`expand.js` と `tableexpand.js` を import してよいのは `pngwire.js` だけとし、`shortcuts.js`・`closetop.js`・`docswitch.js`・`contextmenu.js`・`editorflow.js`・`viewer.js`・`main.js` は、`pngwire.js` の `isExpandOpen`・`closeExpand`・`handleExpandKey`・`leaveExpand`・`attachTables`・`lendTable`・`onTablesReady`・`isTableExpandOpen` を使う**（4.195.0。`pngwire.js` は、この 7 つのどれも import しない）。
   - **`commentstate.js` は `strings.js` だけを import する**（IMP-282。画面に触れない判断だけを置き、描画スモークが直接読む。4.191.0 で、実装した形に狭めた）。
@@ -1269,6 +1271,11 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
   - **色を決め打ちしない。** 図が `themeVariables` や `theme` を書いていると、枠の色はその図の値になる。グラデーションの始まりの色（`gradientStart`）は、枠の色と同じとは限らない（`theme: forest` などで違うことを確かめた）
   - `plain` は画面に入れず、`DOMParser` で読むだけにする。ラベルの中（`foreignObject`）は、数えない。写す先に色が無い・写す元もグラデーションのとき（図が自分で `useGradient` を書いた）は、そのままにする
   - **影を替える前に行う**（影の写しの塗りと線は、影の色で塗る）。本文・拡大画面・PNG 保存と、図の見た目の設定の `GitHub` が、どれも同じ所を通る
+- **ガントの、URL を付けた項目の名前が帯の地に沈むとき、色を替える**（`linkcolor.js` の `fixGanttLinks(svg, dark)`。MD-092, DSP-275。4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）。Mermaid 13 は、`clickable` の付いた項目の文字の色を `#003163` に決め打ちしていて（テーマの変数では替えられない）、Dark のどの見た目でも濃い帯に沈む。
+  - **`mountDiagram` で、`GitHub` の見た目でないときに、`labelFixes` の後に行う。** `GitHub` の見た目では行わない（MD-092）。
+  - 対象は、`a` のすぐ下にある、クラスに `taskText` を含む `g`（ラベルを包む要素）。その `fill` 属性と、中の `.html-label` の `color` の両方を替える（HTML のラベルは `color` で描かれる）。
+  - **帯の地は、同じ `a` の中の `rect.task` の計算後の `fill`** を読む（`red` のような名前でも書かれるため、属性の文字を読まない）。**帯の外に出た名前（`taskTextOutside…`）の地は、`--canvas-default`** とする。その後ろの節の帯は、薄く透けた色なので数えない。
+  - **替える先は、`a` の外にある、同じクラスの並び（節の番号と、`clickable`、左右の別を除いて比べる）の `g` の `fill`。** 無ければ、日付の目盛り（`.tick text`）の `fill`。どちらも無ければ替えない。
 
 ### IMP-232: KaTeX の初期化 **MUST**
 
@@ -1582,6 +1589,11 @@ FontColor <箱の外の文字>
 - **`lightGround` が真の図の器（`.plantuml-rendered`）には `is-light-ground` のクラスを付け、CSS で白い地を敷く**（DSP-272）。**SVG そのものは変えない**（PNG の `Transparent` に地を残さない）。拡大画面（IMP-253）は中身の器へ、同じ印を引き継ぐ。**PNG 保存（IMP-255）は、印を見ずに、保存する色で決め直す**（4.171.0）。
 - **差し込むと原文が 10 行を超えるので、短い図でも、前に描いた図の種類に引きずられるようになる**（4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。捨てる図を先に描かせる（IMP-233 の 6）。
 - **状態遷移図の出入り口（`<<entryPoint>>`・`<<exitPoint>>`・`<<inputPin>>` など）の名前は、状態の名前と同じ指定を使うのに箱の外に出る**ので、`<style>` では分けられない。**描いた後に、`labelFix` の返す文字（図の一番外の `g` の直下の `text` で、色が箱の中の文字のもの）の `fill` を、箱の外の文字の色に替える**（4.177.0。`Midnight` の Light だけ）。図の種類は SVG に書かれないので、原文に出入り口の印があるときだけ行う。
+- **リンクの文字が地に沈むとき、色を替える**（`linkcolor.js` の `fixPlantUMLLinks(svg, dark, lightGround)`。MD-092, DSP-275。4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）: 処理系は `[[URL 文字]]` を、明暗にも `<style>` にも従わず、`<a>` の中の `<text fill="#0000FF">` で書く。**`paintStyled` が SVG を得たら、差し込みの有無に関わらず**（色なしの `Default`・`!theme`・`@startsalt`・エラー図のときに描き直したものも）、最後に 1 回行う。
+  - `skinparam hyperlinkColor` を差し込む形にしない——色なしの `Default` では何も差し込まない決まり（MD-092）が崩れ、エラー図の行番号もずれる。
+  - **文字の真下の地は、SVG の属性の座標から求める。** 描かせる器は隠れていて（DSP-272）、`getBBox` は大きさを返さない。文字の 1 文字目の中央あたり（`x`・`y`・`font-size` から求める。処理系は文字の幅を書かない）を囲む図形のうち、文書の順で文字より前にある、いちばん後のものの `fill` を地とする。同梱の PlantUML は、図形を `rect`・`circle`・`ellipse`・`polygon`・`path` で書き、`path` の命令は絶対座標の `M`・`L`・`C`・`A` だけで、`transform` は使わない。
+  - 形の輪郭ではなく、外接する四角で囲むかを見る（ひし形や雲の角では外れることがある。外れても、替える前か後のどちらかの色になるだけである）。
+  - `fill` が `#rrggbb` で読めない図形（`none`・グラデーション）と、半分より透ける図形は数えない。どの図形の中にも無ければ、`--canvas-default`（`lightGround` が真なら白）を地とする。
 - **エラー図が返ってきたら（`inserted` が真で、`isErrorDiagram` が真。**図に何も描かれていないときも同じ**。4.177.0。Dark では、地の四角が 1 つだけ入る）、差し込む前の行と、テーマのままの `dark` で描き直し、その結果を出す**（MD-092）。1 回だけ行う。**描き直したエラー図の器には `is-light-ground` を付けない**（テーマのままの色で描いているため。4.171.0）。`isErrorDiagram` は、図の中の文字に処理系のエラーの見出し（`[From … (line <数>) ]` の形）があるかで見る。**この形が変わっても、行番号が差し込んだ分だけずれて出るだけで、図は出る**——描画スモークが行番号を見て気づく（BR-054）。
 - **差し込んだ行を、`ownSource`・コピー・編集欄・行番号のどこにも見せない**（渡す写しだけを変える）。
 

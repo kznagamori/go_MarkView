@@ -157,6 +157,9 @@ func okStyle() styleReport {
 				}
 			}
 			f.Kind, f.SVG = d.Lang, 1
+			if d.Role == roleLink {
+				f.Texts = okLinkTexts(d.Name, stage)
+			}
 			if len(d.Lifelines) > 0 {
 				f.Words = strings.Join(slices.Concat(d.Lifelines, d.Lifelines), " ") // シーケンス図の、上と下の名前の箱
 			}

@@ -16,6 +16,7 @@
 // **図の見た目の設定（FR-073）は state から読む**——本文の図と PNG 保存のための描き直しが、同じ見た目になるようにする。
 
 import { loadScript, nextDiagramId } from "./drawing.js";
+import { fixPlantUMLLinks } from "./linkcolor.js";
 import { isErrorDiagram, labelFix, planPlantUML, usesTheme } from "./pumlstyle.js";
 import { state } from "./state.js";
 
@@ -159,7 +160,16 @@ export async function paintPlantUML(holder, lines, dark) {
 // **エラー図か、何も描かれていない図が返ってきたら、見た目の指定を差し込まずに描き直す**（MD-092）。エラー図は、差し込んだ行の
 // 分だけ行番号がずれる。中身の無い図（@startuml と @enduml だけなど）は、差し込むとエラーではなく空の図になり、理由が出ない
 // （4.177.0）。1 回だけ、同じ順番待ちの中で続けて行う。
+//
+// 描けたら、地に沈むリンクの文字を直す（BUG-241。4.331.0）。**見た目の指定を差し込まない図でも行う。**
 export async function paintStyled(holder, lines, dark) {
+  const painted = await paintWithSetting(holder, lines, dark);
+  const svg = painted.outcome === "svg" ? holder.querySelector("svg") : null;
+  if (svg) fixPlantUMLLinks(svg, dark, painted.lightGround);
+  return painted;
+}
+
+async function paintWithSetting(holder, lines, dark) {
   const style = state.plantumlTheme;
   const setting = { dark, style, color: style === "default" ? state.plantumlColor : "" };
   const plan = planPlantUML(lines, setting);

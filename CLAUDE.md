@@ -11,9 +11,9 @@ MarkView — Markdown の**閲覧に特化した**軽量デスクトップアプ
 | **リリース済み** | `v1.0.0`（2026-09-07）と `v1.1.0`（編集モード・図と画像の拡大表示・表の並べ替え・右クリックメニュー） |
 | **直前の rc** | `v1.2.0-rc.8`（2026-12-30。タグは `43d9c9c`）。プレリリースがある。**手動テストは行っていない** |
 | **v1.2.0 で足すもの** | 図と画像のファイルの表示（FR-025〜FR-027）、ツリーの右クリックメニュー・フィルター・並び順・「上へ」（FR-036〜FR-039）、コードと図の書き換え・取り消し線・文字色（FR-145〜FR-147）、行番号（FR-028）、Front Matter の見せ方（FR-029）、図の PNG 保存（FR-123）、WaveDrom（FR-150, FR-151）、`GitHub view`（FR-072）、図の見た目の設定（FR-073）、コメント（FR-160〜FR-164）、図とコードの切り替え・表の拡大画面（FR-124〜FR-126）、新しいウィンドウ（FR-054）、本文に重ねるボタンの表示・非表示（FR-127。rc.9） |
-| **未修正の不具合** | **無い。** BUG-001〜BUG-240 は、直したか、決着している（BUG-239 は、コードを変えず、目安を改めた）。直さずに違いを書いたものは、MD-003 の 2 つ目の表と調査報告にある |
+| **未修正の不具合** | **起票したものは無い。** BUG-001〜BUG-241 は、直したか、決着している（**まだ起票していないものが 1 つある**——`Midnight` の Light で、リンクを付けたフローチャートの箱の文字が見えない。BUG-241 の調査報告の 3.2。BUG-239 は、コードを変えず、目安を改めた）。直さずに違いを書いたものは、MD-003 の 2 つ目の表と調査報告にある |
 | **未実施** | **v1.2.0 の手動テスト 141 件。** 次の rc の成果物で全件行う（E2E-201。最後に行ったのは rc.7 の 128 件）。90.6.5 の「実装の時点で実機で確かめる前提」と、BUG-115〜BUG-232 の修正後の振る舞いも、そこで一緒に見る（利用者の判断） |
-| **ある** | `main.go`（ルート。CLI・埋め込み・Wails の起動）と `desktop/`（Wails との境界。`App` とバインドメソッド）、`internal/` 14 パッケージ、`frontend/`（HTML / CSS / JS / アイコン / **同梱資産は Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の 5 つ**。PlantUML にはテーマの定義 `themes.js` も入る）、`go.mod`、`wails.json`、`scripts/`（`copyicons`・`genchroma`・`genlicenses`・`smoke`・`gentestdata`・`e2e`・`pack`・`vendorupdate`・**`domids`**・**`jscheck`**・**`ghcompare`**）、`licenses/THIRD_PARTY.md`、`testdata/`（`showcase.md`・`smoke.md`・`images/`・`e2e/`）、`docs/`（利用者向け 5 文書と索引 + `img/` の画面キャプチャ 63 枚（と showcase の見本の画像 3 枚）+ 仕様 20 文書 + `bugs/` の調査報告 241 件（番号の無い 1 件を含む） + `tests/`（記録用 Excel の生成スクリプトと実施記録））、`assets/`、`.github/workflows/`（`ci.yml`・`release.yml`）、ルート `README.md` |
+| **ある** | `main.go`（ルート。CLI・埋め込み・Wails の起動）と `desktop/`（Wails との境界。`App` とバインドメソッド）、`internal/` 14 パッケージ、`frontend/`（HTML / CSS / JS / アイコン / **同梱資産は Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の 5 つ**。PlantUML にはテーマの定義 `themes.js` も入る）、`go.mod`、`wails.json`、`scripts/`（`copyicons`・`genchroma`・`genlicenses`・`smoke`・`gentestdata`・`e2e`・`pack`・`vendorupdate`・**`domids`**・**`jscheck`**・**`ghcompare`**）、`licenses/THIRD_PARTY.md`、`testdata/`（`showcase.md`・`smoke.md`・`images/`・`e2e/`）、`docs/`（利用者向け 5 文書と索引 + `img/` の画面キャプチャ 63 枚（と showcase の見本の画像 3 枚）+ 仕様 20 文書 + `bugs/` の調査報告 242 件（番号の無い 1 件を含む） + `tests/`（記録用 Excel の生成スクリプトと実施記録））、`assets/`、`.github/workflows/`（`ci.yml`・`release.yml`）、ルート `README.md` |
 
 **これまでの経緯・不具合の一覧・過去の rc の結果は [`docs/history.md`](docs/history.md) にある。** 次のときに読む（全体ではなく、語で探す）。
 
@@ -45,7 +45,7 @@ MarkView — Markdown の**閲覧に特化した**軽量デスクトップアプ
 > - **画面の見た目と操作は、MarkView の画面キャプチャで説明する**（NFR-073。4.100.0）。対象は `usage.md`・`settings.md`・`troubleshooting.md`・`markdown.md`。PNG を `docs/img/` に置いて相対パスで参照し、**文章と表は残して、キャプチャに写したものを文章でも説明する**（代替テキストには何が写っているかを書く）。部品の多い画面は番号と枠を書き込み、本文の表で番号ごとに説明する。**ルートの `README.md`・索引の `docs/README.md`・`docs/showcase.md` には載せない**（README は配布アーカイブに同梱されるが、アーカイブは階層を持たず画像を同梱できない。BR-021）。Windows・Light・倍率 100 % で撮り、写すのは MarkView 自身の `docs/` と検証用データ（書き換える画面は写しで）。**個人を特定しうる情報（利用者名・コンピュータ名と、それらを含む絶対パス）を写さない。** **画面を変えたら、その画面のキャプチャも撮り直す**（rc を打つ前に。BR-080）。rc.3 から rc.9 まで使っている道具は `workspace/tmp/_capture/`（コミットしない。使い方は進捗ファイル。**rc.7 からは、見えないデスクトップで撮る**——利用者の画面に何も出ない。変わっていない画面の 10 枚が、rc.6 の画像と 1 バイトも違わないことを確かめた。**撮った画像は前の画像と画素で比べ、変わったものだけを差し替える。** 図の見た目だけを見せる画像は、本文に重ねるボタンを消して撮る（FR-127）。ドラッグ中の案内の 1 枚だけは利用者が撮る。利用者のマウスとキーボードに触れずに、UI Automation と WebView の窓へのメッセージで操作する。分けた TMP / TEMP で起動する。**ツリーの行のツールチップは WebView のネイティブの窓で、窓へのメッセージでは出ず PrintWindow にも写らないため、利用者の許可を得て本物のマウスで出し、画面から写した**）
 > - **アスキーアートの画面図は置かない**（NFR-073。同じ画面を 2 つの形で持つと、画面を変えたときに片方が古いまま残る）。画面ではない図（ファイルの中身の例など）をアスキーアートで書くときは、組み立ててから桁を検証し、枠内は ASCII のみにする（日本語の全角幅で崩れるため）
 
-仕様は `specs-4.2.0` タグの時点で一度完成しており、その後の改訂は `docs/specs/README.md` の改訂履歴に記録する（現在 **4.330.0**）。実装時は**仕様を正とし、迷ったら実装ではなく仕様を読む**。仕様と違う判断をしたときは、同じ変更で仕様書を直し、**改訂履歴に 1 行足して版を上げる**（NFR-071）。
+仕様は `specs-4.2.0` タグの時点で一度完成しており、その後の改訂は `docs/specs/README.md` の改訂履歴に記録する（現在 **4.331.0**）。実装時は**仕様を正とし、迷ったら実装ではなく仕様を読む**。仕様と違う判断をしたときは、同じ変更で仕様書を直し、**改訂履歴に 1 行足して版を上げる**（NFR-071）。
 
 > [!IMPORTANT]
 > **進捗の唯一の状態は `workspace/plans/implementation-progress.md`**（現在地・タスク一覧・検証ログ・決定と逸脱の記録・未解決の課題）。作業を始める前に読む。手順は同じディレクトリの `implementation-prompt.md`——**rc.9 の実装の手順は終了した**（2026-12-31）。いまは、rc.9 を打って確かめるまでに残っている作業と、次の手順の始め方だけを書いてある。
@@ -170,6 +170,7 @@ rc.8 で、GitHub の公開ファイルと突き合わせて足した決まり�
   - **組み立ては `mermaidstyle.js`・`pumlstyle.js`・`waveskin.js` の、DOM も `state` も読まない関数に置き、Mermaid と PlantUML の色の値は `diagramcolors.js` の 1 か所に置く**（描画スモークが直接読む。WaveDrom の色は `waveskin.js`）。本文・拡大画面・PNG 保存が同じものを使う。
   - **PlantUML には `@start…` のすぐ後ろに `<style>` の行を差し込む。エラー図か空の図が返ったら、差し込まずに描き直す**（IMP-236）——エラー図の行番号がずれ、空の図は真っ白で理由も出ない。`@startsalt`・`@startdot`・`@startcreole` の図には効かない。
   - **色を変えたら、文字が読めることを全種類の図で測る**（描画スモークの style 部。UT-835。文字と地のコントラスト比）。**`Midnight` の Light だけは、箱の中と外で文字の色が違う**——ほかの 9 通りで読めても、ここで地に沈む。**資産の更新で図の種類が増えたら、`CHART_TYPES` と DSP-275 を見直す**（知らない種類は箱の図として扱う）。
+  - **図の中のリンクの文字（PlantUML の `[[URL]]`・ガントの `click`）は、処理系が明暗に関わらず 1 つの色で書く**ので、描いた後に `linkcolor.js` が替える（[BUG-241](docs/bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）。**明暗ではなく、文字の下の地とのコントラスト比（4.5）で決める**——Dark で一律に明るい青にすると、書いた人が明るく塗った箱の中で読めなくなる。見た目の `GitHub` のガントは、GitHub の実物を見るまで変えない。
 - **図のラベルに、本文の文字の決まり（`overflow-wrap` など）を及ぼさない**（`components.css` の `.mermaid-rendered foreignObject`。MD-080, IMP-231）。Mermaid 13 はラベルの幅を `body` の直下で測るため、及ぶと描いた後に折り返しが増えて切れる。描画スモークの scale 部の「切れ目の無い語」が見張る。
 - **描く途中の測定を守る対策（`freshmeasure.js`）を戻さない**（4.168.0。利用者の判断）。[BUG-082](docs/bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md) と [BUG-083](docs/bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md) の対策は、Mermaid 12 が描く途中の SVG を `getBBox` で測り、幅を `===` で比べていたためのもの。13 は SVG を測らない。**描画スモーク（UT-833）が「描く間に `getBBox` が 0 回」を見張り**、落ちたら対策が要るかを見直す。枠と中身を比べる確かめも、13 の正常な図を弾くので戻さない。
 - **WaveDrom は、原文を JavaScript として実行する標準の入口（`eva`・`ProcessAll`・`RenderWaveForm`・`EditorRefresh`）を呼ばない**（MD-089, NFR-030。受け取った文書を開いただけで書き手のコードが動く）。原文は同梱の JSON5 で読み（式は構文エラーになる）、`renderAny` で作った SVG を**文字列のまま `data:` URL にして `<img>` で出す**——`innerHTML` や `DOMParser` で画面の DOM に入れない（WaveDrom の SVG は `text { … }` の規則と重なりうる `id` を持ち、本文や他の図の見た目まで変える）。`renderAny` と `onml` を使うのは `wave.js` の 1 か所だけ（IMP-234）。**描く前に大きさを見積もって止め、見積もりに使った数を値に書き戻してから WaveDrom に渡し、描いた後にも幅・高さ・要素の数を確かめる**（MD-088。負の値・`Infinity`・文字列の数をすり抜けさせない。上限は L1 で測って決めた）。**`skinFor` は写しを返す**（WaveDrom はスキンの要素をそのまま図に入れ、写さないと Dark の色が後の Light の図に残る）。**図の本来の大きさは `naturalWidth` ではなく `width` / `height` 属性から読む**（L1 の WebKitGTK は、縮めて出した SVG の `naturalWidth` に表示中の幅を返す。IMP-228）。
@@ -414,7 +415,7 @@ go run ./scripts/ghcompare -probe <見本.md>  # push していない書き方�
 #   種類に左右されないこと。UT-827）・
 #   github（GitHub view に入れて描き、切り替える。UT-826）・headings（見出しの探索の速さ。BUG-043。UT-829。画像のある文書で開いた位置と戻った位置も。BUG-233。UT-842）・
 #   scale（表示スケール 175 % で描いた Mermaid の長いラベルと切れ目の無い語が切れないことと、題のある図が出ること。
-#   BUG-083・BUG-082。UT-834。ラベルの <kbd> と <code>（BUG-206・BUG-218）も）・style（図の見た目の設定。33 個の図を、見た目・色・明暗の 22 段で描き、色と、文字と地の
+#   BUG-083・BUG-082。UT-834。ラベルの <kbd> と <code>（BUG-206・BUG-218）も）・style（図の見た目の設定。36 個の図を、見た目・色・明暗の 22 段で描き、色と、文字と地の
 #   コントラスト比を見る。UT-835）・comments（コメントの位置の求め方。控える文字・見つけ方・ハイライト。Go の書く形と
 #   突き合わせる。色とまとめ方・図のコードの行も。UT-836）。github 部は、図とコードの切り替え・数式とリンクの
 #   範囲・行番号・項目の印の行（rc.8）と、本文に重ねるボタンの表示・非表示（UT-841。rc.9）と、図の中のリンクのフォーカスの枠（UT-843。rc.10）と、本文の置き場所（UT-844。rc.10）も見る。assets 部は、Mermaid が描く間に SVG を測らないことも数える（BUG-082。UT-833。4.168.0）。

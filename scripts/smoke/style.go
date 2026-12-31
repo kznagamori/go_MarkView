@@ -29,11 +29,12 @@ const (
 	roleWave                      // WaveDrom。形の指定なし
 	roleWaveSkin                  // WaveDrom。原文が幅の形を指定している
 	roleWaveReg                   // WaveDrom のビットの配置。欄に種類（type）の色がある（4.177.0）
+	roleLink                      // リンクを持つ図。リンクの文字の色だけを見る（stylelinkcolor.go。BUG-241。4.331.0）
 )
 
 // followsSetting は、図の色が、書いた人や処理系の決めた色ではなく、設定のとおりになるはずかを返す。
 func (r styleRole) followsSetting() bool {
-	return r != roleOwn && r != rolePart && r != roleError && r != roleFixed && r != roleKept
+	return r != roleOwn && r != rolePart && r != roleError && r != roleFixed && r != roleKept && r != roleLink
 }
 
 // styleGroup は、Mermaid の図の、ほかの部品を囲む入れ物（サブグラフ・名前空間・入れ子を持つ状態）の見方。
@@ -96,6 +97,8 @@ var styleDiagrams = []styleDiagram{
 		Source: "%%{init: {\"themeVariables\": {\"mainBkg\": \"" + ownBox + "\", \"nodeBorder\": \"" + ownBorder + "\", \"lineColor\": \"" + ownLine + "\"}}}%%\nflowchart LR\n  A[Own variables] --> B[Second]\n  click A \"https://example.com/smoke-own\""},
 	{Name: "classDef", Lang: "mermaid", Role: rolePart, Own: []string{ownBox, ownBorder},
 		Source: "flowchart LR\n  A[Painted]:::hot --> B[Plain] --> C[Third]\n  click A \"https://example.com/smoke-hot\"\n  click B \"https://example.com/smoke-style\"\n  classDef hot fill:" + ownBox + ",stroke:" + ownBorder + ",color:#000000"},
+	{Name: linkGantt, Lang: "mermaid", Role: roleLink, Source: linkGanttSource},
+	{Name: linkOnlyGantt, Lang: "mermaid", Role: roleLink, Source: linkOnlyGanttSource},
 
 	{Name: "PlantUML のシーケンス図", Lang: "plantuml", Role: roleBox, Source: "@startuml\ntitle Sequence title\nactor Alice\ndatabase Store\nparticipant Server\nAlice -> Server : message one\nnote right : note text\nalt yes\n  Server -> Store : message two\nelse no\n  Server --> Alice : message three\nend\n@enduml"},
 	{Name: "PlantUML の class 図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Shapes {\n  class Circle {\n    +radius : int\n  }\n}\nclass Owner\nOwner --> Circle : owns\nContract ()- Owner\n@enduml"},
@@ -111,6 +114,7 @@ var styleDiagrams = []styleDiagram{
 	{Name: "PlantUML の正規表現", Lang: "plantuml", Role: roleChart, Source: "@startregex\ntitle Regex title\n(ab|cd)+[0-9a-f]{2,4}\\d?x*\n@endregex"},
 	{Name: "skinparam の図", Lang: "plantuml", Role: rolePart, Own: []string{ownBox, ownBorder},
 		Source: "@startuml\nskinparam ParticipantBackgroundColor " + ownBox + "\nskinparam ParticipantBorderColor " + ownBorder + "\nparticipant Own\nOwn -> Own : call\n@enduml"},
+	{Name: linkPlantUML, Lang: "plantuml", Role: roleLink, Source: linkPlantUMLSource},
 	{Name: "PlantUML の salt", Lang: "plantuml", Role: roleFixed, Source: "@startsalt\n{\n  Name | \"text\"\n  [Cancel] | [OK]\n}\n@endsalt"},
 	{Name: "!theme の図", Lang: "plantuml", Role: roleKept, Source: "@startuml\n!theme cerulean\nAlice -> Bob : own theme\n@enduml"},
 	{Name: "creole の図", Lang: "plantuml", Role: roleKept, Source: "@startcreole\n== Title\ntext **bold**\n@endcreole"},

@@ -4501,6 +4501,7 @@ v1.2.0 の rc.7 の機能（FR-073。4.172.0）。検証用データは主に `t
   6. Dark のまま `Mermaid` の見た目を `GitHub` にして 1 節の図を見る。`Ctrl+Shift+G` で `GitHub view` を入れて 1 節の図を見て、もう一度押して切る。`Ctrl+Shift+T` で Light に戻し、同じように比べる
   7. `Diagram style` の枚を開き直し（`GitHub view` を入れると閉じるため）、3 つの種類の見た目をどれも `Default` に、`Color` をどちらも `None` に戻して、枚を閉じる
   8. `Diagram style` の枚を開き、`Mermaid` の見た目を `Mono` にして、17 節の 2 つの図（状態の中の状態・名前空間）を Light と Dark の両方で見る。見た目を `Default` に戻し、`Color` で `Emerald` と `Midnight` を順に選んで、17 節の図を Light と Dark の両方で見る。`Default`・`None` と Light に戻して枚を閉じる（4.187.0）
+  9. 18 節の 2 つの図（リンクのある PlantUML とガント）を見る。`Ctrl+Shift+T` で Dark にして、もう一度見る。`Diagram style` の枚を開き、`Mermaid` と `PlantUML` の見た目を `Mono` にして見て、`Default` に戻して `Color` をどちらも `Midnight` にして見る。`Ctrl+Shift+T` で Light にして、もう一度見る。`Default`・`None` に戻して枚を閉じる（4.331.0）
 - **確認内容**:
   1. 手順 1 で、既定の見た目の図が出ている（Mermaid は薄い藍色の地と、ごく薄い影。MD-080）
   2. **手順 2 で、どの色でも、1〜3 節の Mermaid の図の箱の地・枠・線が、選んだ色の系統にそろう**（シーケンス図とクラス図に、別の色の箱が混ざっていたら NG。**2 節の `Note` が黄色のままでも NG**。FR-073, MD-092）
@@ -4523,6 +4524,9 @@ v1.2.0 の rc.7 の機能（FR-073。4.172.0）。検証用データは主に `t
   19. **手順 8 の `Emerald` と `Midnight` で、内側の `Writing` の囲みの地に、選んだ色と違う薄紫（Dark では濃い紺）が残っていない**（MD-092, DSP-275。4.187.0。BUG-131）
   20. 手順 8 のどの見た目でも、囲みの中の文字（`Busy`・`Writing`・`Shapes`）が読める（DSP-275。4.187.0。BUG-127, BUG-131）
   21. **手順 1・4 で、L1 でも、既定の見た目の図のごく薄い影が見える**（**L1 で必ず見る**。`Mono` には影が無くてよい。MD-080, NFR-061。4.187.0。BUG-118）
+  22. **手順 9 のどの見た目でも、PlantUML の図の 4 つのリンク（`field link`・`note link`・`arrow link`・`painted link`）が、地に沈まずに読める**（Dark では明るい青。`Midnight` の Light では、箱と `note` の中だけが明るい青。MD-092, DSP-275。4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）
+  23. 手順 9 の Dark で、黄色く塗った箱（`Painted`）の中の `painted link` は、青のままで読める（MD-092。4.331.0）
+  24. **手順 9 の Dark で、ガントの `… link` の 5 つの名前が、その下に並ぶ `… plain` の名前と同じ色の太字で、読める**（濃い紺で帯に沈んでいたら NG。MD-092, DSP-275。4.331.0。BUG-241）
 
 > [!NOTE]
 > **色の数は、W1 で 5 色 × Light / Dark の 10 通り、L1 で 2 色 × 2 の 4 通りである**（4.172.0。利用者の判断）。値の取り違えは描画スモーク（UT-835）が 10 通りとも毎回見るので、ここでは「読めるか」「そろって見えるか」を見る。
