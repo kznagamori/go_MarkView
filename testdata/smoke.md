@@ -134,7 +134,7 @@ pie title Sources
 @startuml sequence
 participant User
 participant App
-User -> App : Open file
+User -> App : Open [[https://example.com/smoke-puml file]]
 App --> User : Rendered HTML
 @enduml
 ```

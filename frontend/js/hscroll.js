@@ -6,8 +6,9 @@
 // **本文には手を入れない。** 高さも、見出しへの移動も、検索の位置も変わらない。動かすのは対象の scrollLeft だけで、対象の側を動かした
 // ときは、つまみが追いかける。
 //
-// **util.js だけを import する**（IMP-200）。
+// **util.js と linkring.js だけを import する**（IMP-200）。
 
+import { isRingOnly } from "./linkring.js";
 import { $, isUnknownButton } from "./util.js";
 
 // 本文の中で、横に動かせる器（FR-125 の「横に動かせるものすべて」）。表は display: block で、それ自体が動く（DSP-122）。pre は、コード・図の
@@ -41,7 +42,8 @@ export function initHScroll() {
     if (bar.target && !isCrossing(bar.target, viewer.getBoundingClientRect())) bar.hide();
     selectSoon();
   }, { passive: true });
-  new MutationObserver(() => {
+  new MutationObserver((records) => {
+    if (isRingOnly(records)) return; // 図の中のリンクの枠（IMP-296）。器は変わらない
     stale = true;
     selectSoon();
   }).observe(markdown, { childList: true, subtree: true });

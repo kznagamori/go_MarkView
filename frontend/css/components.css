@@ -1081,6 +1081,26 @@
 
 /* 描画が済んだブロックは図として見せる。コードブロックの地を外す。
    コピーボタンは残す（FR-060, IMP-115）。 */
+/* 図の中の SVG のリンクの、フォーカスの枠（DSP-016, IMP-296, UI-021。4.326.0。BUG-237）。WebKitGTK は、SVG の中の要素の outline を
+   描かないので、linkring.js がリンクの中に置いた四角を、:focus-visible の間だけ見せる。**両方の環境で同じにし**、四角のある
+   リンクの outline は消す */
+.link-ring {
+  display: none;
+  fill: none;
+  stroke: var(--accent-fg);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke; /* 図を縮めて表示していても 2px */
+  pointer-events: none;
+}
+
+svg a:focus-visible > .link-ring {
+  display: inline;
+}
+
+svg a:has(> .link-ring) {
+  outline: none;
+}
+
 .code-block:has(> .mermaid-rendered) {
   background: var(--canvas-default);
   border-radius: 0;

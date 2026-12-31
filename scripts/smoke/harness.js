@@ -189,6 +189,7 @@ async function main() {
     codeView: { imported: false, error: "", blocks: [], turns: [] }, // 4.187.0（assets 部と github 部）
     search: { imported: false, error: "", results: [] }, // 4.198.0（assets 部。BUG-137）
     overlay: { imported: false, error: "", placed: 0, images: 0, views: [], focus: [], panel: [], saved: [] }, // 4.318.0（github 部。UT-841）
+    linkRing: { imported: false, error: "", links: [], changes: {}, png: {} }, // 4.326.0（github 部。UT-843）
     comments: {
       imported: false,
       error: "",

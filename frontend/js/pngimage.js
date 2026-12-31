@@ -1,6 +1,6 @@
 // pngimage.js — 図を PNG にする（FR-123, IMP-255）。
 //
-// **import の制約**（IMP-200）: 自前のモジュールは lazy.js（保存のための描き直し。IMP-231, IMP-233）・media.js
+// **import の制約**（IMP-200）: 自前のモジュールは lazy.js（保存のための描き直し。IMP-231, IMP-233）・linkring.js（dropRings。IMP-296）・media.js
 // （naturalSize。IMP-228）・pumlstyle.js（エラー図の見分け。IMP-236）・state.js・util.js だけにする。mediabuttons.js / expand.js / expandbar.js と viewer.js /
 // main.js / navigate.js / docswitch.js を import しない。import するのは pngpanel.js（IMP-254）。
 //
@@ -13,6 +13,7 @@
 // 確かめる（IMP-185, IMP-197）。**上限の数を JavaScript に書き写さない。** 作った文字列は保持しない。
 
 import { renderMermaidImage, renderPlantUMLImage, renderWaveDromImage } from "./lazy.js";
+import { dropRings } from "./linkring.js";
 import { naturalSize } from "./media.js";
 import { followsSetting, isErrorDiagram } from "./pumlstyle.js";
 import { state } from "./state.js";
@@ -57,6 +58,7 @@ export async function makePng(svg, options) {
   copy.setAttribute("height", `${size.height}px`);
   // ルートの style（Mermaid の max-width、PlantUML の大きさと地の色）を外す。地は 4 で塗る
   copy.removeAttribute("style");
+  dropRings(copy); // 図の中のリンクの、フォーカスの枠（IMP-296）。CSS の無い画像の中では、黒く塗った四角になる
   if (!copy.hasAttribute("xmlns")) copy.setAttributeNS(XMLNS_NS, "xmlns", SVG_NS);
 
   // 3. data URL で読む

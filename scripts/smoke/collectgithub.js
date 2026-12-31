@@ -9,6 +9,7 @@ import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
 import { collectItemDrops, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
 import { collectOverlay } from "./_smoke_overlay.js";
+import { collectLinkRing } from "./_smoke_ring.js";
 
 const message = (error) => (error && error.message ? error.message : String(error));
 
@@ -77,6 +78,9 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
     view.toggleGitHubView();
     report.github.stages.push(await collectStage(refs, state, root, blocks));
   }
+
+  // 図の中のリンクのフォーカスの枠（UT-843。4.326.0）。図をすべて描いた後で、コードの表示にする前に見る
+  await collectLinkRing({ state, root }, report.linkRing);
 
   // 最後に、図をコードにしたまま出入りする（UT-838 のケース 7・8。4.187.0）
   const { diagramLook } = await import("./js/state.js");

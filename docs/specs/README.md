@@ -10,7 +10,7 @@ MarkView は、Markdown ファイルの**閲覧に特化した**軽量デスク�
 | リポジトリ | <https://github.com/kznagamori/go_MarkView> |
 | 作成者 | kznagamori |
 | ライセンス | MIT |
-| 文書バージョン | 4.325.0 |
+| 文書バージョン | 4.326.0 |
 | 最終更新 | 2027-01-01 |
 
 ## 文書構成
@@ -192,7 +192,7 @@ AR-020 の資産表、DSP-181 の画面表示のいずれも同じ解釈とす�
 | `UT-5xx` | `internal/config` |
 | `UT-6xx` | `internal/assetsrv` |
 | `UT-7xx` | `internal/opener` / `internal/ostheme` |
-| `UT-8xx` | `internal/buildinfo` / `internal/session`（ウィンドウの大きさを画面に収める計算の UT-820 を含む）/ `internal/applog` / `internal/localurl` / **`internal/pngsave`**（図の PNG 保存の確かめ・名前・書き込み方の UT-821〜UT-823。4.118.0）/ **`scripts/domids`**（UT-810）/ **`scripts/smoke` の判定**（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833〜UT-836、UT-838〜UT-842）/ **`scripts/vendorupdate` の判定**（UT-818）/ **`scripts/jscheck`**（UT-830）/ **`scripts/ghcompare` の判定**（UT-831）。UT-824 は `internal/session` のダイアログの初めのディレクトリ（4.133.0）、UT-832 は実物の綴りのパス（4.144.0）、UT-837 は新しいウィンドウをずらす段数（4.187.0） |
+| `UT-8xx` | `internal/buildinfo` / `internal/session`（ウィンドウの大きさを画面に収める計算の UT-820 を含む）/ `internal/applog` / `internal/localurl` / **`internal/pngsave`**（図の PNG 保存の確かめ・名前・書き込み方の UT-821〜UT-823。4.118.0）/ **`scripts/domids`**（UT-810）/ **`scripts/smoke` の判定**（UT-811〜UT-817、UT-819、UT-825〜UT-829、UT-833〜UT-836、UT-838〜UT-843）/ **`scripts/vendorupdate` の判定**（UT-818）/ **`scripts/jscheck`**（UT-830）/ **`scripts/ghcompare` の判定**（UT-831）。UT-824 は `internal/session` のダイアログの初めのディレクトリ（4.133.0）、UT-832 は実物の綴りのパス（4.144.0）、UT-837 は新しいウィンドウをずらす段数（4.187.0） |
 | `UT-900`〜`902` | 要求とテストの対応、テストを持たない要求の扱い、網羅性 |
 
 `E2E` の番号帯は以下のとおり。
@@ -601,3 +601,4 @@ MarkView は**ビューア**であり、以下は本バージョンのスコー�
 | 4.323.0 | 2026-12-31 | **[BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)（L1 で、完了・削除したコメントの色が、本文に残って見える。`v1.2.0-rc.7` からとみられる）を直した**（同上）。 **IMP-281**: 登録し直す前と外す前に、前の `Highlight` の範囲を空にする。4.322.0 までは「前の範囲を手で外さない」と決めていた。 **NFR-061** の「WebKitGTK が Chromium と違うところ」の表に 1 行足した。 **UT-836** にケース 15〜17 を、**E2E-470** の手順 13 に手順を、確認内容 30 を足した。要求 238 件、`IMP` 184 件、`DSP` 99 件、`UT` 185 件、手動テスト 141 件（どれも変わらない） |
 | 4.324.0 | 2026-12-31 | **[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md) の根拠を、GitHub の実物で確かめたものに改めた。** `testdata/e2e/mermaid.md` の 9 節を GitHub に上げ、図のページで枠の色を測った。丸・ひし形・円筒のノードと、`nodeBorder` を書いた図のどれも、Light と Dark の両方で MarkView と同じだった。 **MD-080** の確かめの範囲と、**E2E-234** の確認内容 28 の但し書き（GitHub が違ったら NG としない）を直した。決まりは変えていない。要求 238 件、`IMP` 184 件、`DSP` 99 件、`UT` 185 件、手動テスト 141 件（どれも変わらない） |
 | 4.325.0 | 2027-01-01 | **[BUG-233](../bugs/2026-12-31-bug-233-scroll-position-images.md)（画像のある文書で、戻った位置と、見出しで開いた位置がずれる）を直した**（利用者の判断。`v1.2.0-rc.10` に入れる）。 **FR-014・FR-051・DSP-350・IMP-220**: 決めた位置を保つ相手に、文書の中の画像を加えた。手元の画像とネットワークの画像を区別せず、最長 3 秒待つ。読み終えている画像も、`decode()` が済むまで待つ。4.324.0 までは「画像の読み込みは待たない」と決めていた。 **IMP-228**: 画像を器に入れて見分ける間に、本文ペインの位置を変えない（大きさを持たない SVG で、本文が一瞬縮んでいた）。 `imagewait.js` を足した（IMP-011, IMP-200）。 **UT-842**（描画スモーク）と、BR-054・E2E-109 の行を足した。要求 238 件、`IMP` 184 件、`DSP` 99 件、`UT` 186 件、手動テスト 141 件（変わったのは `UT` だけ） |
+| 4.326.0 | 2027-01-01 | **[BUG-237](../bugs/2026-12-31-bug-237-diagram-link-focus-ring-webkitgtk.md)（L1 で、図の中のリンクに、フォーカスの枠が出ない）を直した**（利用者の判断。`v1.2.0-rc.10` に入れる）。 **DSP-016**: 図の中の SVG のリンク（Mermaid の `click`・PlantUML の `[[URL]]`）は、`outline` の代わりに、リンクを囲む 2px の四角を図の中に置いて示す。両方の環境で同じにする。 **IMP-296**（新設）: `linkring.js`。 **NFR-061** の描画エンジンの違いの表に 1 行、MD-081 に 1 文を足した。 **UT-843**（描画スモーク）と、BR-054・E2E-109 の行を足し、E2E-239 に手順 6・7 と確認内容 11〜13 を、E2E-234 に確認内容 29 を足した。要求 238 件、`IMP` 185 件、`DSP` 99 件、`UT` 187 件、手動テスト 141 件（変わったのは `IMP` と `UT`） |

@@ -405,6 +405,7 @@ Windows の WebView2（Chromium）と Linux の WebKitGTK では描画エンジ�
 > | 押せない（`disabled`）部品も `accent-color` の色で塗る | チェックボックスの色が違う（[BUG-046](../bugs/2026-12-13-bug-046-task-checkbox-disabled-color.md)） | 押せない間の色の指定（DSP-121） |
 > | チェックの無いチェックボックスとラジオボタンの中を、Dark でも白で塗る。`color-scheme` も `accent-color` も効かない | 選んでいないラジオボタンが選んであるように見える（[BUG-128](../bugs/2026-12-26-bug-128-unchecked-control-fill-webkitgtk.md)。4.186.0） | Dark の、チェックの無い部品の見た目（DSP-011） |
 > | SVG の中の要素に付けた CSS の関数の影（`drop-shadow()`）を描かない | 図のノードの影が出ない（[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)。4.186.0） | 影を、図形の写しか `<filter>` 要素で描くこと（IMP-231） |
+> | SVG の中の要素に付けた `outline` を描かない（計算後の値は正しく、`:focus-visible` も当たっている） | キーボードで図の中のリンクへ移ると、枠がどこにも見えない（[BUG-237](../bugs/2026-12-31-bug-237-diagram-link-focus-ring-webkitgtk.md)。4.326.0） | リンクを囲む四角を、図の中に置くこと（DSP-016, IMP-296） |
 > | SVG の `<filter>` の付いた図形を、動かすたびに描き直す | 拡大画面のドラッグが、影の付いた図だけ遅い（[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)。4.314.0） | ぼかしの無い影に `<filter>` を使わないこと（IMP-231） |
 > | `CSS.highlights` から外した・別の `Highlight` に置き換えた範囲を、描き直さない | 完了・削除したコメントの色が、画面に残る（[BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)。4.323.0） | 外す前に、前の `Highlight` の範囲を空にすること（IMP-281） |
 > | 上の要素の高さが変わっても、見ている位置を直さない（`overflow-anchor` が無い） | 図を描き終えると本文がずれる（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。4.186.0）。画像を読み終えたときも同じ（[BUG-233](../bugs/2026-12-31-bug-233-scroll-position-images.md)。4.325.0。**Chromium では、この働きがあるために、戻る・進むで決めた位置のほうがずれた**） | 決めた位置を描き終えるまで保つこと（IMP-220） |

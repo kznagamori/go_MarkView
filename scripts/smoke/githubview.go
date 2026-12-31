@@ -156,6 +156,8 @@ func checkGitHub(_ renderer.Result, _ goVisible, got report) []string {
 
 	failures = append(failures, checkCodeTurns(got.CodeView)...) // codeview.go（4.187.0）
 
+	failures = append(failures, checkLinkRing(got.LinkRing)...) // linkring.go（4.326.0）
+
 	return append(failures, checkOverlay(got.Overlay)...) // overlay.go（4.318.0）
 }
 

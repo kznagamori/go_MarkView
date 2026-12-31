@@ -15,11 +15,12 @@
 ## 1. 正常な図（対照）
 
 **この図は描けます。** 以下の失敗が、他の図の描画を妨げていないことを確かめるために置いています。
+`link text` は、文字だけのリンクです。`Tab` で移ると、青い四角の枠が囲みます（E2E-239。BUG-237）。
 
 ```plantuml
 @startuml normal
 Alice -> Bob : hello
-Bob --> Alice : world
+Bob --> Alice : [[https://example.com/puml-link link text]]
 @enduml
 ```
 

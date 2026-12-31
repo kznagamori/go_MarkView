@@ -101,6 +101,7 @@ frontend/
 │   ├── codeview.js         図とコードの切り替え（IMP-257。4.186.0）
 │   ├── hscroll.js          重ねて出す横スクロールバー（IMP-258。4.186.0）
 │   ├── overlaybuttons.js   本文に重ねるボタンの表示・非表示（IMP-274。4.318.0）
+│   ├── linkring.js         図の中のリンクのフォーカスの枠（IMP-296。4.326.0）
 │   ├── contextmenu.js      右クリックメニュー（IMP-249）
 │   ├── menuactions.js      右クリックメニューの項目の実行（IMP-249。4.70.0）
 │   ├── menuparts.js        右クリックメニューの項目の組み立てと置き場所（IMP-249。4.93.0）
@@ -168,15 +169,16 @@ frontend/
   - **`commentindex.js` は、自前のモジュールのうち `refs.js` だけを、`commentpos.js` は `commentindex.js` だけを import する**（描画スモークが直接読む。4.195.0 で、図のコードの行を索引に入れて 400 行に近づいた `commentpos.js` を分けた。`buildIndex` は `commentpos.js` が再 export し、ほかのモジュールは今までどおり `commentpos.js` を読む）。**`commentmark.js` は自前の他のモジュールを import しない。** **`commentbubble.js` は `strings.js`・`util.js`・`commentstate.js`（4.191.0。色の名前と並び）だけを import し、状態を持たない。**
   - **コメントの画面の入口は `comments.js` だけとする**（4.179.0。1 つのモジュールでは 600 行を超えたため、7 つに分けた）。`viewer.js`（IMP-220 の手順 0c と 10b）・`docswitch.js`（IMP-250）・`editmode.js`（IMP-263）・`closetop.js`（IMP-244 の `Esc`）・`main.js` は、`comments.js` だけを import する（**`comments.js` と下のモジュールは、この 5 つを import しない**。4.178.0 までは `search.js` も挙げていたが、`search.js` からは頼まない。IMP-280 の「求め直す契機」）。`comments.js` は、外で使う関数を下のモジュールから再 export する。Go の呼び出し・右クリックメニュー・本文ペインへのフォーカスは `deps` で受ける。
     - **`commentwait.js` は `state.js` だけを、`commentfloat.js` は `strings.js` と `util.js` だけを、`commentdots.js` はそれに `commentstate.js` を加えた 3 つだけを import する**（`commentdots.js` は 4.191.0 で改めた）。
-    - **`commentplace.js` は、`state.js`・`util.js`・`linerows.js`・`commentpos.js`・`commentdots.js`（●の大きさ）だけを import する。**
+    - **`commentplace.js` は、`state.js`・`util.js`・`linerows.js`・`commentpos.js`・`commentdots.js`（●の大きさ）・`linkring.js`（`isRingOnly`。4.326.0）だけを import する。**
     - **`commentview.js` は `commentedit.js` を import しない**（`commentedit.js` が `commentview.js` を import する）。吹き出しのボタンの処理は、`comments.js` が `deps` に入れる。
     - **`commentmenu.js` を import してよいのは `comments.js` だけ、`commentnav.js` は `comments.js` と `commentmenu.js` だけとする**（4.191.0。`commentview.js` と `commentedit.js` からは呼ばない——循環する）。
     - ほかに使ってよい自前のモジュールは、`state.js`・`strings.js`・`util.js`・`toolbar.js`・`status.js`・`sheets.js`・`blockedit.js`・`linerows.js`・`readpos.js`・`commentstate.js` と、`commentmenu.js` だけは `shortcuts.js`（キーの表記の `keyLabel`。IMP-244）、`commentnav.js` だけは `zoom.js`（`flushZoom`。IMP-242。4.192.0）と `codeview.js`（`showCode`。IMP-257。4.195.0）とする。
 - **`overlaybuttons.js` は、自前のモジュールのうち `state.js`・`util.js` だけを import する**（4.318.0。IMP-274）。図の保存の枚と本文ペインへのフォーカスは `deps` で受ける。依存するのは `main.js` だけとする——ボタンを作る側（`viewer.js` / `mediabuttons.js` / `tablebutton.js`）は、消しているかを知らないまま作る（見せるかは CSS だけが決める）。
+- **`linkring.js` は自前の他のモジュールを import しない**（4.326.0。IMP-296。描画スモークが直接読む）。`main.js`（`initLinkRing`）・`commentplace.js` と `hscroll.js`（`isRingOnly`）・`pngimage.js`（`dropRings`）が使う。
 - **4.186.0 で足すモジュールの import の制約**（`v1.2.0-rc.8`。どれも 400 行の目安（IMP-011）を守り、循環を作らないため）:
   - **`codeview.js` は、自前のモジュールのうち `state.js`・`strings.js`・`refs.js`・`util.js`・`drawing.js`・`linenumbers.js`・`sheets.js` だけを import する**（IMP-257）。検索を閉じることは `deps.closeSearch` で受ける（IMP-268 と同じ）。`media.js`（ボタン）・`githubview.js`・`codeedit.js`・`redraw.js`・`viewer.js`・`docswitch.js`・`commentnav.js` は `codeview.js` を import してよい（4.195.0 で実装に合わせた）。**ブロックがコードの表示かを見る `isCodeShown` と、原文と図の入れ替え（`takeDown` / `putUp`）は `drawing.js` に置き**、図を描く側（`lazy.js`・`puml.js`・`wave.js`）は `codeview.js` を import しない（循環する）。
   - **`diagramfix.js` は自前の他のモジュールを import しない**（IMP-231。`lazy.js` が使い、描画スモークが直接読む）。
-  - **`hscroll.js` は `util.js` だけを import する**（IMP-258）。
+  - **`hscroll.js` は `util.js` と `linkring.js`（`isRingOnly`。4.326.0）だけを import する**（IMP-258）。
   - **`tablebutton.js` は `strings.js` と `util.js` だけを、`tableexpand.js` は `state.js`・`strings.js`・`util.js`・`expandbar.js`（操作バーとキーの表）・`hscroll.js`（`pinHScroll`）だけを import する**（IMP-259。4.195.0 で実装に合わせた）。`expand.js` と互いに import しない——`#expand-view` の開いている側へキーと知らせを振り分けるのは、`pngwire.js`（拡大画面を開く入口）とする。**`expand.js` と `tableexpand.js` を import してよいのは `pngwire.js` だけとし、`shortcuts.js`・`closetop.js`・`docswitch.js`・`contextmenu.js`・`editorflow.js`・`viewer.js`・`main.js` は、`pngwire.js` の `isExpandOpen`・`closeExpand`・`handleExpandKey`・`leaveExpand`・`attachTables`・`lendTable`・`onTablesReady`・`isTableExpandOpen` を使う**（4.195.0。`pngwire.js` は、この 7 つのどれも import しない）。
   - **`commentstate.js` は `strings.js` だけを import する**（IMP-282。画面に触れない判断だけを置き、描画スモークが直接読む。4.191.0 で、実装した形に狭めた）。
   - **`errortext.js` は `strings.js` だけを import する**（4.191.0）。`strings.js` が 400 行になったため、種別ごとの分岐（`errorText`・`errorLevel`・`warningText`）を分けた。文言そのものは `strings.js` に残す（IMP-290）。
@@ -188,7 +190,7 @@ frontend/
   - **`frontmatter.js` は、自前のモジュールのうち `state.js`・`refs.js`・`strings.js`・`util.js`・`linenumbers.js`・`readpos.js`（4.142.0）・`toolbar.js`（`setTip`。`theme.js` と同じ）だけを import する**（IMP-268）。検索を閉じる処理は `deps.closeSearch` で受ける（IMP-229 と同じ）。
   - **`treesort.js` は `viewer.js` と `treefilter.js` を import しない**（IMP-272）。フィルターの枚との排他は `sheets.js`、本文ペインへのフォーカスは `deps.focusViewer` で受ける（`treefilter.js` と同じ形）。`viewer.js`（IMP-220 の手順 11）と `main.js` が `treesort.js` を import する。
   - **`pngpanel.js` は、PNG 保存のボタンを持つ側（`media.js` / `mediabuttons.js` / `expand.js` / `expandbar.js`）と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-254）。ボタンが押されたときは、`main.js` が `deps` で `togglePngPanel` へつなぐ（IMP-228 / IMP-253 の import の制約を崩さない）。**ダイアログ（情報・エディタ選択）と拡大画面が開いているかは `deps.isDialogOpen` / `deps.isExpandOpen` で受ける**（`overlay.js` と `expand.js` を import しない。IMP-254 の手順 7。4.117.0）。**`pngpanel.js` を import するのは** `viewer.js`（IMP-220 の手順 0a と 11）・`docswitch.js`（IMP-250）・`theme.js`（IMP-243）・`codeedit.js`（IMP-264）・`main.js`（IMP-244 の `Esc` の (2) と (5)。**振り分けは v1.0.0 から `main.js` の `closeTop` にあり、`shortcuts.js` は `close` の割り当てを呼ぶだけで `pngpanel.js` を import しない**。4.126.0 で実装に合わせた）・`pngwire.js`（下の逃がし先）である（4.117.0 で `pngimage.js` の項目から移した）。**拡大画面から開いた枚の間に `S` だけを扱うのは `expand.js` の `handleExpandKey`**（`deps.isPngPanelFromExpand()` を見る。方向キーは扱わずに返す。IMP-253。4.126.0）。**`pngparts.js`（枚の中身の組み立てとラジオボタンの読み方。状態を持たない）は、自前のモジュールのうち `strings.js` と `util.js` だけを import し、`pngpanel.js` が import する**（`pngpanel.js` が 400 行を超えたため分けた。`menuparts.js` と同じ形。4.126.0）。
-  - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）と、`pumlstyle.js`（`isErrorDiagram`。IMP-236。4.177.0）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
+  - **`pngimage.js` は `mediabuttons.js` / `expand.js` / `expandbar.js` と `viewer.js` / `main.js` / `navigate.js` / `docswitch.js` を import しない**（IMP-255）。**`media.js` は `naturalSize`（IMP-228）のために import する**（`media.js` は `pngimage.js` を import しないため循環しない）。`lazy.js`（保存のための描き直し。IMP-231, IMP-233）と、`pumlstyle.js`（`isErrorDiagram`。IMP-236。4.177.0）と、`linkring.js`（`dropRings`。4.326.0）も import する。`pngimage.js` を import するのは `pngpanel.js` である。
   - **400 行の目安を超えそうなモジュールの逃がし先**（Claude の案。実装で行数を見て決めてよい）: `main.js`（389 行）に足す枚と PNG 保存の配線（`sheets.js` への登録・`png:dialog` の購読・`media.js` と `expand.js` へ渡す `deps`・切り替えの後の `placePngPanel()`）は、新しいモジュール `pngwire.js`（`main.js` から `initPngWiring(deps)` を 1 回呼ぶ。`main.js` を import しない）へ逃がす（**実装では**、`pngwire.js` はこれに加えて `initMedia` / `initExpand` の呼び出しと、拡大画面を開く入口（開く前に枚を閉じる）も持ち、切り替えの後の `placePngPanel()` は `andPlace(fn)`（`fn` の後に `placePngPanel()` を呼ぶ関数を返す）として `main.js` へ渡す。4.126.0）。`search.js`（400 行）の走査から外す要素の判定（`hidden` の中・UI の文言の要素）は、自前の他のモジュールを import しない `searchscope.js` へ逃がす。`contextmenu.js`（395 行）は、`willOpen('menu')` の呼び出しと開く前の控えを 1 つの関数にまとめ、収まらなければ控えと当て直し（`Range` と入力欄の選択）を `menuparts.js` と同じく状態を持たない別のモジュールへ逃がす。
 
 ### IMP-201: モジュール方式 **MUST**
@@ -543,6 +545,7 @@ async function boot() {
   initTreeUp({ api, notify: notifyError, applyTreeAction, focusTree, isBlocked });                     // 4.131.0（IMP-273）
   initPngPanel({ maxPixels: init.pngMaxPixels, maxSide: init.pngMaxSide }, { api, notify: notifyError, focusViewer, isDialogOpen: () => isAboutOpen() || isEditorsOpen(), isExpandOpen }); // 4.116.0（IMP-254）。後の 2 つは 4.117.0
   initOverlayButtons({ closePngPanel, isPngSaving, focusViewer });                                      // 4.318.0（IMP-274）。#app の is-overlay-hidden を、最初の renderDocument より前に当てる
+  initLinkRing($("markdown"));                                                                            // 4.326.0（IMP-296）。図の中のリンクのフォーカスの枠
   initDiagramStyle({ focusViewer });                                                                   // 4.169.0（IMP-256）
   initComments({ api, notify: notifyError, focusViewer, openButtonMenu, isEditModeStarting });         // 4.169.0（IMP-280。openButtonMenu は 4.170.0、isEditModeStarting は 4.171.0）。重なる形のスクロールバーの幅もここで測る（4.179.0）
   applyHistory(init.history);                                         // toolbar.js。戻る・進むの淡色（IMP-323）
@@ -2491,7 +2494,7 @@ export function closeSheets(names)          // 拡大画面・情報ウィンド
 FR-123 を実装する（4.116.0）。配置は `js/pngimage.js`。
 
 ```js
-// js/pngimage.js — import の制約は IMP-200（lazy.js・media.js・pumlstyle.js（4.177.0）・state.js・util.js）
+// js/pngimage.js — import の制約は IMP-200（lazy.js・linkring.js（4.326.0）・media.js・pumlstyle.js（4.177.0）・state.js・util.js）
 export function pngSize(svg, scale)          // { width, height }。IMP-228 の naturalSize(svg) × scale を Math.round で整数にしたもの
 export async function makePng(svg, options)  // options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml' | 'wavedrom', source }。
                                              // WaveDrom（4.131.0）では svg に表示中の img を受け、いつも source から作り直す（下記）
@@ -2501,7 +2504,7 @@ export async function makePng(svg, options)  // options: { scale, colors: 'light
 | # | 処理 |
 | --- | --- |
 | 1 | **使う SVG を決める**: `colors` が `state.theme` と同じなら表示中の `svg`（描き直さない。画面の図のとおり。FR-123）。違えば、Mermaid は `lazy.js` の `renderMermaidImage(source, colors)`、PlantUML は `renderPlantUMLImage(source, colors === 'dark')` で描き直した SVG（IMP-231, IMP-233。本文には入れない。FR-120 の「再描画を行わない」は保存には当てはめない） |
-| 2 | **複製する**（`cloneNode(true)`。**表示中の図を変えない**）。**Mermaid の描き直した SVG の文字列は、`DOMParser` の `text/html` で読み、`svg` の要素を取り出す**（`image/svg+xml` で読むと、ラベルの中の `&nbsp;` などの HTML の実体参照で失敗しうる。書き出しは 3 の `XMLSerializer` が XML として行う）。PlantUML は描き直した要素を受ける（IMP-233）。使う SVG の本来の大きさ（IMP-228 の `naturalSize`）× 倍率を `width` / `height` 属性に px で書き、`viewBox` が無ければ本来の大きさで足す（ベクタのまま目的の大きさで描かせる。拡大してもぼやけない）。ルートの `style` 属性を外す（Mermaid の `max-width`、PlantUML の大きさと地の色の指定。地は 4 で塗る）。`xmlns` が無ければ足す |
+| 2 | **複製する**（`cloneNode(true)`。**表示中の図を変えない**）。**Mermaid の描き直した SVG の文字列は、`DOMParser` の `text/html` で読み、`svg` の要素を取り出す**（`image/svg+xml` で読むと、ラベルの中の `&nbsp;` などの HTML の実体参照で失敗しうる。書き出しは 3 の `XMLSerializer` が XML として行う）。PlantUML は描き直した要素を受ける（IMP-233）。使う SVG の本来の大きさ（IMP-228 の `naturalSize`）× 倍率を `width` / `height` 属性に px で書き、`viewBox` が無ければ本来の大きさで足す（ベクタのまま目的の大きさで描かせる。拡大してもぼやけない）。ルートの `style` 属性を外す（Mermaid の `max-width`、PlantUML の大きさと地の色の指定。地は 4 で塗る）。`xmlns` が無ければ足す。**フォーカスの枠（IMP-296）が入っていれば除く**（4.326.0。CSS の無い画像の中では、黒く塗った四角になる） |
 | 3 | `XMLSerializer` で文字列にし、**data URL**（`data:image/svg+xml;charset=utf-8,` ＋ `encodeURIComponent(文字列)`）で `new Image()` に読み、`await img.decode()` |
 | 4 | `canvas`（幅と高さは 2 の大きさ）を作る。`Fill`（`transparent` が偽）なら先に地の色で塗る。**地の色は、選んだ色のテーマの `--canvas-default`（DSP-010）**——`#app` の外に置いた見本の要素（`hidden`。`data-theme` に `light` / `dark`）の `getComputedStyle(見本).getPropertyValue('--canvas-default')` を読む（`util.js` の `themeCanvasColor(theme)`。WaveDrom の図の下敷きの色（IMP-234）も同じ関数で読む。4.145.0。値を JavaScript に書き写さない。`#app` の中に置くと、`#app` の `data-theme` を継承して選んだ色と違う値になりうる。DSP-011）。続けて `drawImage(img, 0, 0, w, h)`。**canvas は `getContext('2d', { willReadFrequently: true })` で作り、CPU で描かせる**（4.126.0。利用者の判断。下の注記） |
 | 5 | `canvas.toBlob(…, 'image/png')`。`null` か例外（`SecurityError` を含む）なら、作れなかったとして例外を投げる（呼び出し側は `png-create`。IMP-315） |
@@ -3435,7 +3438,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 5. **ハイライト（`commentmark.js`）も、●と同じ判定で「見えているもの」だけを渡す**（4.179.0。DSP-132）。塗る範囲が変わったときだけ登録し直す。
 
 - **置き直す契機**は行番号と同じとする（IMP-267。`linerows.js` を共有し、`requestLineNumbers()` / `requestRows()` のどちらで頼まれても、この `onRows` が呼ばれる）。**●を置き直すたびに、開いている吹き出し・入力欄と `#commentbtn` の位置も求め直す**（UI-059。4.171.0）。相手が見えなくなったときは、その場に残す。**`commentplace.js` は `#viewer` の `scroll` も見て、前に置き直した所から本文ペインの高さの半分より動いたら頼む**（4.179.0。●は上下 1 画面までしか置かない。背の高い生 HTML のブロックは目印が先頭の 1 つだけで、その途中では目印の出入りの知らせが来ず、●が出ないままになる）。
-- **位置を求め直す契機**（`locateAll` をやり直すとき）は、**`comments.js` が自分で見張る**（4.171.0。Claude の案）: ペインを出している間だけ、`#markdown` に `MutationObserver`（`childList`・`characterData`・`subtree` と、`attributes` は `hidden` だけ）を 1 つ置き、知らせが来たら「本文の文字が変わった」印を立てて `requestRows()` を頼む。次の `onRows` で、印があれば索引（IMP-281 の `buildIndex`）を作り直す。
+- **位置を求め直す契機**（`locateAll` をやり直すとき）は、**`comments.js` が自分で見張る**（4.171.0。Claude の案）: ペインを出している間だけ、`#markdown` に `MutationObserver`（`childList`・`characterData`・`subtree` と、`attributes` は `hidden` だけ）を 1 つ置き、知らせが来たら「本文の文字が変わった」印を立てて `requestRows()` を頼む。次の `onRows` で、印があれば索引（IMP-281 の `buildIndex`）を作り直す。**図の中のリンクのフォーカスの枠（IMP-296）だけの変化は数えない**（`isRingOnly`。4.326.0。文字は変わらない。重ねる横スクロールバーの見張り（IMP-258）も同じ）。
   - 数式と図の描き終わり・検索の印・修飾の仮の包み・Front Matter と `GitHub view` の切り替え・表の並べ替えは、どれも `#markdown` の中の変化なので、これで足りる。**それぞれの所から頼ませない**——頼む側を 1 か所でも忘れると、数式をまたぐコメントが「見つからない」のまま残るなど、気づきにくい形で壊れる。import の制約（IMP-200）も、頼ませる形では満たせない
   - **編集欄（セル・コードブロック）が開いている間も作り直す**（4.179.0。4.178.0 までは「作り直さず、閉じたときに作り直す」としていた）。元の中身は隠れて残っており、索引は隠れているかを見ず、編集欄の部品（`textarea`・`input`・`.edit-actions`）の文字を入れないので、開く前と同じ文字になる。作り直さずにいると、検索の印で替わった文字のノードを指したまま残り、選んだ範囲と比べて例外になる（右クリックメニューも出なくなる）
   - 1 回の変化で知らせがまとめて届き、作り直しは 1 フレームに 1 回までなので、数式の多い文書でも増えない。**1 回に 8 ms より長くかかる文書では、本文の変化が 200 ms 落ち着いてから作り直す**（4.179.0。実装で測って決めた——1 MB の文書では W1 で約 40 ms・L1 で約 85 ms で、1 フレームに収まらない。検索の 1 文字ごとに作ると入力が遅れる）。それまでは前の範囲を使い、高さだけを測り直す。**利用者の操作（選ぶ・付ける・直す・まとめ直す）の時点では、待たずに作る**
@@ -3997,6 +4000,24 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 - 表の拡大画面は `role="dialog"`・`aria-modal="true"`・`aria-label`（`S.tipExpand`）を持つ（図の拡大画面と同じ）。
 - 入力欄の 5 色は `role="radiogroup"`（`aria-label` は `S.commentColorLabel`）と `role="radio"`・`aria-checked`、色の一覧と●のメニューの色は `menuitemradio` とする。名前には、色ではなく `Must fix` などを使う。
 
+### IMP-296: 図の中のリンクのフォーカスの枠 **MUST**
+
+DSP-016 の「図の中の SVG のリンク」を実装する（4.326.0。[BUG-237](../bugs/2026-12-31-bug-237-diagram-link-focus-ring-webkitgtk.md)）。配置は `js/linkring.js` と `components.css`。
+
+```js
+// js/linkring.js — 自前の他のモジュールを import しない（IMP-200）
+export function initLinkRing(root)     // root（#markdown）の focusin と focusout を受ける（main.js。1 回だけ）
+export function isRingOnly(records)    // MutationObserver の知らせが、枠の出し入れだけか
+export function dropRings(svg)         // svg の中の枠を除く（図の PNG 保存の複製。IMP-255）
+```
+
+- **`focusin` で、SVG の `<a>`（`ownerSVGElement` のあるもの）の最後の子に `<rect class="link-ring">` を 1 つ足し、`focusout` で除く。** 大きさは `a.getBBox()` の値をそのまま使う（`<a>` の座標の中なので、図の縮小・原寸表示・位置の変化に、求め直さずに付いていく）。`getBBox()` が例外になるか、幅も高さも 0 なら足さない（`outline` が残る）。
+- **見せるかどうかは CSS が決める。** 既定は `display: none` とし、`a:focus-visible > .link-ring` のときだけ出す。JS で `:focus-visible` を見て足すかを決めない——フォーカスを受けた時点では、まだ決まっていないことがある。
+- 線の太さは `vector-effect: non-scaling-stroke` で、図の縮尺に左右されないようにする。色は `--accent-fg` で、テーマに追随する。押下は受け取らない（`pointer-events: none`）。
+- **色・塗り・太さは CSS に書くだけでよい。** Mermaid 13 は、図の体裁（書き手の `classDef` と `style` も）を図形の 1 つ 1 つの属性に書き、図の中に CSS の規則を持たない。属性は CSS に負ける。**図の中に CSS の規則を持つ版に替わったら、枠の体裁が負けないかを見直す**（描画スモークが色と太さを見る。UT-843）。
+- 枠を持つリンクだけ、`outline` を消す（`:has(> .link-ring)`）。
+- 拡大画面（IMP-253）では要らない——`Tab` は操作バーの中だけを巡る（UI-104）。
+
 ## 12.12 要求一覧
 
 | ID | 概要 | 必須度 |
@@ -4064,3 +4085,4 @@ export function keyLabel(id)  // ツールチップに載せる代表キーを�
 | IMP-282 | コメントの色と完了・未完了の移動 | MUST |
 | IMP-290 | UI 文言の一元定義 | MUST |
 | IMP-295 | アクセシビリティの最低限の対応 | SHOULD |
+| IMP-296 | 図の中のリンクのフォーカスの枠 | MUST |

@@ -60,6 +60,7 @@ import { notifyError } from "./status.js";
 import { initLineNumbers, toggleLineNumbers } from "./linenumbers.js";
 import { initFrontMatter, toggleFrontMatter } from "./frontmatter.js";
 import { initGitHubView, toggleGitHubView } from "./githubview.js"; // ほかのモジュールは import しない（IMP-200）
+import { initLinkRing } from "./linkring.js";
 import { initOverlayButtons, toggleOverlayButtons } from "./overlaybuttons.js";
 import { $ } from "./util.js";
 
@@ -230,6 +231,7 @@ async function boot() {
   // GitHub view（IMP-269。4.131.0）。#app の data-view を、最初の renderDocument より前に当てる
   initGitHubView({ closeSearch, closePngPanel, isPngSaving, refuseIfEditing, updateFormatButtons, focusViewer, closeDiagramStyle, syncDiagramStyleButton });
   initOverlayButtons({ closePngPanel, isPngSaving, focusViewer }); // 本文に重ねるボタン（IMP-274。4.318.0）。最初の renderDocument より前
+  initLinkRing($("markdown")); // 図の中のリンクのフォーカスの枠（IMP-296。4.326.0）
   initDiagramStyle({ focusViewer }); // 図の見た目の枚（IMP-256。4.169.0）
   initZoom({ isExpandOpen, onApplied: andPlace(() => {}) });
   // エディタ選択ウィンドウを Open 以外で閉じたら Go の控えを捨てさせる（IMP-252）

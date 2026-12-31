@@ -4,11 +4,12 @@
 // 見張る**——数式と図の描き終わり・検索の印・修飾・Front Matter・GitHub view・並べ替えは、どれも #markdown の中の変化である。
 // それぞれの所から頼ませると、1 か所の頼み忘れで、数式をまたぐコメントが「見つからない」のまま残る（気づきにくい形で壊れる）。
 //
-// 自前のモジュールのうち state.js・util.js・linerows.js・commentpos.js・commentdots.js だけを import する（IMP-200）。
+// 自前のモジュールのうち state.js・util.js・linerows.js・commentpos.js・commentdots.js・linkring.js だけを import する（IMP-200）。
 
 import { DOT_SIZE } from "./commentdots.js";
 import { buildIndex, locateAll } from "./commentpos.js";
 import { elementOfLine, isShownInBody, requestRows, rowOfLine, unwatchLines, watchLines } from "./linerows.js";
+import { isRingOnly } from "./linkring.js";
 import { state } from "./state.js";
 import { $ } from "./util.js";
 
@@ -37,7 +38,8 @@ let placedAt = 0; // 最後に置き直したときの、本文のスクロー�
 export function startPlaces(root, given) {
   on = given;
   stale = true;
-  observer = new MutationObserver(() => {
+  observer = new MutationObserver((records) => {
+    if (isRingOnly(records)) return; // 図の中のリンクの枠（IMP-296）。文字は変わらない
     stale = true;
     if (cost > SLOW_MS) settleLater();
     requestRows();
