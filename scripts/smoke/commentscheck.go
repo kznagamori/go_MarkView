@@ -91,7 +91,8 @@ func checkCommentPositions(got commentsReport, through func(commentAnchor) (comm
 		add("ハイライトを使えない（IMP-281）")
 		return failures
 	}
-	return append(failures, checkMarkLayers(got.Highlights)...)
+	failures = append(failures, checkMarkLayers(got.Highlights)...)
+	return append(failures, checkClearedMarks(got.Cleared)...)
 }
 
 // withoutDiagramText は、図のコードに付いたものの範囲の文字を除いた写しを返す（描いた後は、範囲が無いのが正しい）。
@@ -151,6 +152,33 @@ func checkMarkLayers(got []markLayer) []string {
 			add("%s（%d）が %s（%d）より手前にない（IMP-282, DSP-134）", name, layer.Priority, last, byName[last].Priority)
 		}
 		last = name
+	}
+	return failures
+}
+
+// checkClearedMarks は、登録し直す・外すときに、前の範囲を空にしているかを判定する（UT-836 のケース 15〜17。BUG-238。4.323.0）。
+//
+// **WebKitGTK は、登録から外しただけの範囲を描き直さない**（完了・削除したコメントの色が画面に残る）。Chromium では残らないので、
+// 範囲の数で見る（NFR-061）。
+func checkClearedMarks(got clearedMarks) []string {
+	var failures []string
+	add := func(format string, args ...any) {
+		failures = append(failures, "コメントのハイライト: "+fmt.Sprintf(format, args...))
+	}
+
+	if len(got.Again) != len(markLayers) || len(got.Gone) != len(markLayers)+1 {
+		add("前に登録したものが %d 個・%d 個（%d 個と %d 個を期待。検査が何も見ていない）", len(got.Again), len(got.Gone), len(markLayers), len(markLayers)+1)
+		return failures
+	}
+	left := func(when string, sizes []int) {
+		if slices.Max(sizes) > 0 {
+			add("%s、前の範囲が残っている（%v。WebKitGTK で、色が画面に残る。IMP-281, NFR-061）", when, sizes)
+		}
+	}
+	left("登録し直した後に", got.Again)
+	left("すべて外した後に", got.Gone)
+	if got.Fresh != 1 {
+		add("登録し直した後に塗られている範囲が %d 個（1 個を期待。新しく登録したものまで空にしている）", got.Fresh)
 	}
 	return failures
 }

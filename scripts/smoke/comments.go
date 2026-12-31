@@ -293,6 +293,7 @@ type commentsReport struct {
 	Anchors      []commentMade `json:"anchors"`
 	CanHighlight bool          `json:"canHighlight"`
 	Highlights   []markLayer   `json:"highlights"`
+	Cleared      clearedMarks  `json:"cleared"` // 登録し直した後と、外した後（4.323.0。BUG-238）
 
 	State commentStateReport `json:"state"` // 色と完了（commentstate.go。UT-839。4.187.0）
 }
@@ -302,6 +303,13 @@ type markLayer struct {
 	Name     string `json:"name"`
 	Priority int    `json:"priority"` // 重なったときに、大きいほうが手前になる
 	Size     int    `json:"size"`     // 塗る範囲の数
+}
+
+// clearedMarks は、前に登録した Highlight の範囲の数（UT-836 のケース 15〜17）。
+type clearedMarks struct {
+	Again []int `json:"again"` // 1 つだけの一覧で登録し直した後の、前の 10 個
+	Fresh int   `json:"fresh"` // そのとき新しく塗られている範囲の数
+	Gone  []int `json:"gone"`  // すべて外した後の、前の 10 個と、登録し直した 1 個
 }
 
 // commentsLocate は、Front Matter の見せ方 1 つでの結果（commentProbes と同じ並び）。

@@ -5007,7 +5007,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   10. ファイルツリーの `testdata/e2e/generated/edit/comments-end.md` を開いてから、`testdata/e2e/generated/edit/comments-color.md` を開き直して、●を見る。手順 8 と同じ比較をもう一度行う（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
   11. `…` のメニューの `Delete all done` を選び、ステータス領域を見る。`…` のメニューの `Hide done` を選んで解き、●を見る。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color-open.md`）
   12. 本文をクリックして `Ctrl+Z` を 1 回押し、●を見る。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
-  13. `赤の段落です。` の●を右クリックして `Reopen` を選び、●を見る。本文をクリックして `Ctrl+Z` を 1 回押す。`…` のメニューを開き、`Turn gray when done` の項目を見て選ぶ。`緑の段落です。` の●を右クリックして `Done` を選び、●を見る。もう一度右クリックして `Reopen` を選び、●を見る（4.317.0）
+  13. `赤の段落です。` の●を右クリックして `Reopen` を選び、●を見る。本文をクリックして `Ctrl+Z` を 1 回押す。`…` のメニューを開き、`Turn gray when done` の項目を見て選ぶ。`緑の段落です。` の●を右クリックして `Done` を選び、●を見る。もう一度右クリックして `Reopen` を選び、●を見る（4.317.0）。もう一度右クリックして `Done` を選び、続けて `Reopen`、`Delete` の順に選び、そのたびに `緑の段落です。` の文字の地の色を見る。本文をクリックして `Ctrl+Z` を 3 回押す（4.323.0）
   14. `…` のメニューの `Hide done` を選び、終了する。`MarkView testdata/e2e/generated/edit/comments-color.md` で起動し直し、●と、`…` のメニューの `Turn gray when done` の項目を見る。`Turn gray when done` を選んで元に戻す（4.317.0）
   15. ファイルツリーの `testdata/e2e/generated/edit/comments-readonly.md`（読み取り専用）を開き、●を押して `Done` を押す。●とステータス領域を見る
   16. ファイルツリーの `testdata/e2e/generated/edit/comments-invalid.md`（不正なバイト列のある文書）を開き、●を押して吹き出しを見て `Esc` で閉じ、●を右クリックしてメニューを見て `Esc` で閉じる。`Ctrl+Shift+K` でペインを隠す
@@ -5041,6 +5041,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   27. **手順 13 で、`Turn gray when done` を外した後は、`Done` で●が緑のまま `✓` になり、`Reopen` で緑の●に戻る**（FR-163。4.317.0）
   28. 手順 13 で、`Turn gray when done` を選んでも、付いているほかの●の色は 1 つも変わらない（FR-163。4.317.0）
   29. **手順 14 で起動し直しても、`Turn gray when done` の `✓` は外れたままである**（設定に保存する。FR-163, UI-110。4.317.0）
+  30. **手順 13 で、右クリックの `Done` と `Delete` の後、`緑の段落です。` の文字から、地の色と下線がすぐに消える**（`Reopen` では、また付く。**L1 で必ず見る**。文字の上の縁だけに細い線が残っていても NG。DSP-132, FR-163。4.323.0。[BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)）
 
 ### E2E-471: 未完了のコメントを順に回る
 - **環境**: W1 / L1

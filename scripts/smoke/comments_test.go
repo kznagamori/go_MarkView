@@ -31,6 +31,7 @@ func okComments() commentsReport {
 	got := commentsReport{
 		Imported: true, Lines: 36, Drawn: 3, Before: round(false, false), After: round(true, false), GitHub: round(true, true),
 		CanHighlight: true, Highlights: okLayers(),
+		Cleared: clearedMarks{Again: make([]int, 10), Fresh: 1, Gone: make([]int, 11)},
 	}
 	for _, s := range commentSelections {
 		made := commentMade{Name: s.Name}
@@ -172,6 +173,14 @@ func TestCheckCommentPositions(t *testing.T) {
 			same, []string{"GitHub view・Front Matter table [v GitHub view でだけ数式になる所を含む文字]: 見つけた範囲から作り直した控えが"}},
 		{"13 GitHub view の間の結果が無い", func(c *commentsReport) { c.GitHub = nil },
 			same, []string{"GitHub viewの結果が 0 件"}},
+		{"16 登録し直した後に、前の範囲が残っている", func(c *commentsReport) { c.Cleared.Again[4] = 1 },
+			same, []string{"登録し直した後に、前の範囲が残っている"}},
+		{"16 すべて外した後に、前の範囲が残っている", func(c *commentsReport) { c.Cleared.Gone[10] = 1 },
+			same, []string{"すべて外した後に、前の範囲が残っている"}},
+		{"17 前に登録したものが無い", func(c *commentsReport) { c.Cleared = clearedMarks{Fresh: 1} },
+			same, []string{"前に登録したものが 0 個・0 個"}},
+		{"17 登録し直したものまで空にしている", func(c *commentsReport) { c.Cleared.Fresh = 0 },
+			same, []string{"塗られている範囲が 0 個"}},
 		{"10 結果が 1 つ足りない", func(c *commentsReport) { c.Before[1].Results = c.Before[1].Results[1:] },
 			same, []string{"描く前・Front Matter table: 結果が"}},
 		{"10 Front Matter の見せ方が足りない", func(c *commentsReport) { c.After = c.After[:2] },

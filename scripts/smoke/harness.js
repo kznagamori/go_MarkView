@@ -195,6 +195,7 @@ async function main() {
       after: [],
       gitHub: [],
       selections: [],
+      cleared: { again: [], fresh: 0, gone: [] },
       anchors: [],
       canHighlight: false,
       highlights: [],

@@ -406,6 +406,7 @@ Windows の WebView2（Chromium）と Linux の WebKitGTK では描画エンジ�
 > | チェックの無いチェックボックスとラジオボタンの中を、Dark でも白で塗る。`color-scheme` も `accent-color` も効かない | 選んでいないラジオボタンが選んであるように見える（[BUG-128](../bugs/2026-12-26-bug-128-unchecked-control-fill-webkitgtk.md)。4.186.0） | Dark の、チェックの無い部品の見た目（DSP-011） |
 > | SVG の中の要素に付けた CSS の関数の影（`drop-shadow()`）を描かない | 図のノードの影が出ない（[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)。4.186.0） | 影を、図形の写しか `<filter>` 要素で描くこと（IMP-231） |
 > | SVG の `<filter>` の付いた図形を、動かすたびに描き直す | 拡大画面のドラッグが、影の付いた図だけ遅い（[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)。4.314.0） | ぼかしの無い影に `<filter>` を使わないこと（IMP-231） |
+> | `CSS.highlights` から外した・別の `Highlight` に置き換えた範囲を、描き直さない | 完了・削除したコメントの色が、画面に残る（[BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)。4.323.0） | 外す前に、前の `Highlight` の範囲を空にすること（IMP-281） |
 > | 上の要素の高さが変わっても、見ている位置を直さない（`overflow-anchor` が無い） | 図を描き終えると本文がずれる（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。4.186.0） | 決めた位置を描き終えるまで保つこと（IMP-220） |
 > | 縁取りの影（`box-shadow`）を、OS が描くチェックボックスに付けても描かない | 押せることを示す帯が出ない（[BUG-120](../bugs/2026-12-26-bug-120-checkbox-hover-webkitgtk.md)。4.186.0） | 帯を輪郭線（`outline`）で描くこと（DSP-126） |
 > | キーボードからのメニューの知らせを、フォーカスのある要素の枠の左下にあるものへ届ける | 別の項目のメニューが出る（[BUG-122](../bugs/2026-12-26-bug-122-keyboard-context-menu-target-webkitgtk.md)。4.186.0） | フォーカスのある要素で相手を決めること（IMP-249） |

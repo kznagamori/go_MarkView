@@ -26,17 +26,21 @@ export function showMarks(marks) {
     if (!layers.has(name)) layers.set(name, []);
     layers.get(name).push(range);
   }
+  clearMarks();
   LAYERS.forEach((name, i) => {
-    if (!layers.has(name)) {
-      CSS.highlights.delete(PREFIX + name);
-      return;
-    }
+    if (!layers.has(name)) return;
     const highlight = new Highlight(...layers.get(name));
     highlight.priority = i + 1;
     CSS.highlights.set(PREFIX + name, highlight);
   });
 }
 
+// clearMarks は、塗ったものをすべて外す。**外す前に、範囲を空にする**——WebKitGTK は、登録から外した・別の Highlight に置き換えただけ
+// では、前に塗っていた所を描き直さず、完了・削除したコメントの色が画面に残る（BUG-238。4.323.0）。
 export function clearMarks() {
-  if (supported()) for (const name of LAYERS) CSS.highlights.delete(PREFIX + name);
+  if (!supported()) return;
+  for (const name of LAYERS) {
+    CSS.highlights.get(PREFIX + name)?.clear();
+    CSS.highlights.delete(PREFIX + name);
+  }
 }

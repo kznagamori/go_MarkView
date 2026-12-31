@@ -110,6 +110,18 @@ export async function collectComments(lazy, state, root, config, report) {
       // 受け取る形が違う（Go 側は「1 つも登録されていない」と報告する）。位置と控えの判定は続ける
     }
     if (out.canHighlight) out.highlights = [...CSS.highlights].map(([name, { priority, size }]) => ({ name, priority, size }));
+
+    // 登録し直す・外すときに、前の範囲を空にしているか（UT-836 のケース 15〜17。4.323.0。BUG-238）
+    if (out.canHighlight) {
+      const sizes = (list) => list.map((highlight) => highlight.size);
+      const old = [...CSS.highlights.values()];
+      mark.showMarks(marks.slice(0, 1));
+      const fresh = [...CSS.highlights.values()];
+      out.cleared.again = sizes(old);
+      out.cleared.fresh = fresh.reduce((sum, { size }) => sum + size, 0);
+      mark.clearMarks();
+      out.cleared.gone = sizes([...old, ...fresh]);
+    }
   } catch (error) {
     out.error = message(error);
   }
