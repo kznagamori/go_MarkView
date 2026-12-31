@@ -269,7 +269,9 @@ export function initToolbar(deps) { /* … */ }
           <div id="searchbar" class="searchbar" hidden></div>
         </div>
         <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
-        <article id="markdown" class="markdown-body"></article>
+        <div id="markdown-frame" class="markdown-frame">
+          <article id="markdown" class="markdown-body"></article>
+        </div>
         <div id="commentpane" class="comment-pane" hidden>
           <button id="btn-commentmenu" class="comment-menu" type="button" aria-haspopup="menu" aria-expanded="false"></button>
         </div>
@@ -316,6 +318,10 @@ export function initToolbar(deps) { /* … */ }
   - `#viewer-frame` は `position: relative`（枠とラベルの位置の基準。DSP-126）とし、**これまで `.viewer` が `main` の中で持っていた伸縮（`flex: 1; min-width: 0`）を引き受ける。** 中の `#viewer` は `#viewer-frame` の幅と高さいっぱいに広げる。**本文ペインの寸法とスクロールの振る舞いを v1.0.0 から変えない。**
 - **行番号の列（`#linenumbers`）は `#viewer` の中、`#markdown` の前に置く**（UI-056, DSP-130。4.116.0）。`#viewer` はスクロールする唯一の器で `position: relative` を持つため、その中に絶対配置で置いた列と番号は、本文と一緒に縦に流れる（UI-056 の「本文と一緒に縦にスクロールする」。下の検索バーの受け皿とは逆に、流れることが目的である）。**`#markdown` の中に置かない**——本文の差し替え（IMP-220 の手順 1）で消え、検索（IMP-241）・全選択（IMP-249）・コピーの対象になる。`aria-hidden="true"` で読み上げから外す（FR-028）。
 - **コメントペイン（`#commentpane`）・吹き出し（`#commentbubble`）・`Comment` のボタン（`#commentbtn`）は `#viewer` の中、`#markdown` の後ろに置く**（UI-059, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、絶対配置で本文と一緒に縦に流れる。**上端のボタン（`#btn-commentmenu`。4.170.0）はペインの最初の子とし、`position: sticky` で見えている範囲の上端にとどめる**（●はその後ろに足す。●を作り直すときにボタンを消さない）。**`#markdown` の中には置かない**——再描画で消え、検索・全選択・コピーの対象になるためである。ペインを出している間は `#viewer` に `has-comments` のクラスを付け、本文の右の余白は CSS が取る（DSP-030）。**ペインの高さは、本文の高さに合わせて `comments.js` が入れる**（IMP-280）——スクロールする器の中の絶対配置は、`top: 0; bottom: 0` では見えている 1 画面分の高さにしかならず、2 画面目から下でペインを押せなくなる（4.171.0）。
+- **`#markdown` は、本文の置き場所を決める器（`#markdown-frame`）で包む**（4.329.0。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)）。最大幅と中央寄せ、行番号の列とコメントペインの分の余白（DSP-120, DSP-130, DSP-132）は器が持ち、`#markdown` は書体・倍率・左右のパディングだけを持つ。
+  - **行番号とコメントペインの出し入れや、列の幅の変化で、`#markdown` そのものの体裁を変えない。** WebKitGTK は、文字（`<text>`）の入った SVG の画像を一度でも読むと、書体を決めている要素の体裁を計算し直すたびに、中の要素の体裁もすべて計算し直す（NFR-061）。約 1 MB の文書で、ペインを出すのが 1.2〜1.5 秒から 2.8〜3.0 秒に延びていた。器は書体を決めないので、起きない。
+  - **器に `position` と書体を付けない。** 中の要素の位置の基準は、今までどおり `#viewer` である。
+  - 器に余白を持たせ、`#viewer` の内側の余白（`padding`）にはしない——`padding` の `%` は、スクロールバーの幅を含んだ外側の幅が基準になり、場所を取る形のスクロールバー（W1）で本文の位置がずれる。
 - **図の見た目の枚（`#diagramstyle`）は、ツリーの並べ替えの枚と同じく `#app` の直下に置き**、`#btn-diagramstyle` の下に位置を求めて出す（UI-028, IMP-256。4.169.0）。
 - **コメント（`#btn-comments`）は `disabled` を持った状態で読み込む**（Markdown の文書を表示するまで押せない側に倒す。UI-021。4.169.0）。**図の見た目（`#btn-diagramstyle`）は `disabled` を付けずに読み込み、`GitHub view` を入れている間だけ `disabled` にする。**
 - **図の保存の枚（`#pngpanel`）は 1 つだけ置き、開くときに置き場所へ移す**（IMP-254。4.116.0）——本文から開いたら `#viewer` の中（開いたボタンに付いて本文と一緒にスクロールする。UI-058）、拡大画面から開いたら `#expand-view` の中（拡大画面の上。UI-058）。閉じたら `#app` の直下（上の骨格の位置）へ戻す。**どちらでも `#markdown` の中には置かない**（同じ文書の再描画で消えないように。検索と全選択の対象にしないように）。
@@ -1990,7 +1996,7 @@ UI-026 / DSP-380 を実装する。**利用者の設定と、幅による一時�
 - ファイルツリーは抑制の対象としない（UI-026）。
 - 抑制中に利用者がトグルボタンを押した場合は、`outlineVisible` を通常どおり切り替える。抑制が解けたときにその値が反映される。
 
-- **`resize` で書く変数を、本文の全体へ継承させない**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`--viewer-scrollbar-width` は、使う要素（`#editmode-badge`）にだけ書き、値が変わらなければ書かない（IMP-260）。`--line-col-width` は、CSS の `@property` で `inherits: false` と宣言し、使う `#markdown` と `#linenumbers` に書く（IMP-267, DSP-130）。**新しい変数を `#viewer`・`#viewer-frame`・`#app`・`:root` に、大きさの変化のたびに書かない。**
+- **`resize` で書く変数を、本文の全体へ継承させない**（4.186.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`--viewer-scrollbar-width` は、使う要素（`#editmode-badge`）にだけ書き、値が変わらなければ書かない（IMP-260）。`--line-col-width` は、CSS の `@property` で `inherits: false` と宣言し、使う `#markdown-frame` と `#linenumbers` に書く（IMP-267, DSP-130。4.329.0 で `#markdown` から器に替えた。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)）。**新しい変数を `#viewer`・`#viewer-frame`・`#app`・`:root` に、大きさの変化のたびに書かない。**
 
 ### IMP-247: ツールチップ **MUST**
 
@@ -3036,7 +3042,7 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 **出す・出さない**
 
 - 列（`#linenumbers`。IMP-202）を出すのは、`state.lineNumbers` が真で、文書を表示していて（`state.doc` がある）、画像ファイルでない（`state.doc.kind !== 'image'`）ときだけとする（FR-028）。文書未表示の案内・状態画面・画像ファイルでは隠す（`hidden`）。拡大画面は列の上を覆う（拡大画面に番号を出さない）。
-- 出すときは `#viewer` に `has-line-numbers` のクラスを付け、**列の幅を測って `--line-col-width`（px）として入れる**（入れる先は、4.186.0 で `#viewer` から `#markdown` と `#linenumbers` に替えた。下の「4.186.0 で変えたもの」）——番号の要素に、最大の行番号（`DocumentDTO.LineCount`。IMP-302）と同じ桁数の数字を入れて、列の書体で一度だけ測る。測るのは桁数が変わったとき（`prepareLineNumbers`。4.125.0 で `attachLineNumbers` から移した）と倍率が変わったとき（IMP-242 の `remeasureLineColumn()`。前に測った倍率と違えば。4.132.0 で、次のフレームの `requestLineNumbers()` から、その場で測る形に改めた）だけとする。**CSS の `ch` に頼らない**——`#markdown` の書体と倍率では `1ch` が列の数字の幅と同じにならない。本文の左の余白はこの変数で決める（DSP-130, UI-056）。`style.width` を書かない。
+- 出すときは `#viewer` に `has-line-numbers` のクラスを付け、**列の幅を測って `--line-col-width`（px）として入れる**（入れる先は、4.186.0 で `#viewer` から `#markdown` と `#linenumbers` に、4.329.0 で `#markdown` を `#markdown-frame` に替えた。下の「4.186.0 で変えたもの」）——番号の要素に、最大の行番号（`DocumentDTO.LineCount`。IMP-302）と同じ桁数の数字を入れて、列の書体で一度だけ測る。測るのは桁数が変わったとき（`prepareLineNumbers`。4.125.0 で `attachLineNumbers` から移した）と倍率が変わったとき（IMP-242 の `remeasureLineColumn()`。前に測った倍率と違えば。4.132.0 で、次のフレームの `requestLineNumbers()` から、その場で測る形に改めた）だけとする。**CSS の `ch` に頼らない**——`#markdown` の書体と倍率では `1ch` が列の数字の幅と同じにならない。本文の左の余白はこの変数で決める（DSP-130, UI-056）。`style.width` を書かない。
 - **切り替え**（`toggleLineNumbers()`）: `state.lineNumbers` を反転し、`keepReadingPosition` の中で列の表示と `has-line-numbers` を切り替え、`#btn-linenumbers` の `aria-pressed` を書き換え、`saveConfig()`（IMP-210）を呼ぶ。**本文を挿し直さない**（文書の切り替えでも同じ文書の再描画でもない。FR-028）——編集モード・開いている編集欄・表の並べ替え・原寸表示・開いた折りたたみ・検索の状態は、触らないので保たれる。**文書が無いとき・画像ファイルでも押せ、設定だけが切り替わる**（FR-028, UI-021）。いつも `true` を返す（IMP-244 は既定の動作を止める）。
 - **行番号の列もコメントペイン（IMP-280。4.169.0）も出していない間は、目印を見張らない**（出したときに集める）。**どちらか一方でも出していれば見張る。** `requestLineNumbers()` は、列を隠していても `requestRows()` へ届ける（4.171.0）——表の並べ替え・テーマの描き直し・編集欄の開閉などは、大きさが変わらずに中が動くことをこの関数だけで知らせており、列を隠しているときに止めると、コメントペインだけを出しているときに●が古い位置に残る。
 
@@ -3098,7 +3104,7 @@ export function readingPlace()        // 履歴に記録する { top, anchor }�
 
 **4.186.0 で変えたもの**
 
-- **`--line-col-width` は `#viewer` ではなく、`#markdown` と `#linenumbers` に書き、`inherits: false` とする**（[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)。IMP-246, DSP-130）。`#viewer` に書くと、本文の全体の体裁が計算し直される。
+- **`--line-col-width` は `#viewer` ではなく、`#markdown-frame` と `#linenumbers` に書き、`inherits: false` とする**（[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)。IMP-246, DSP-130）。`#viewer` に書くと、本文の全体の体裁が計算し直される。**`#markdown` にも書かない**（4.329.0。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)。WebKitGTK で、同じことが起きる。IMP-202）。
 - **`readpos.js` に、決めた位置を保つ関数を足す**（[BUG-124](../bugs/2026-12-26-bug-124-scroll-position-diagrams.md)。IMP-220 の「描き終えるまで保つ」。4.192.0 で、1 つの `holdPosition` としていたものを、上の一覧の 5 つに分けた——終わりを知っているのは手順 8、位置を決めるのは手順 9 と本文のリンクで、呼ぶ所が違うため）。`moveTo` に渡すのは、上端に保つ要素か、当て直す `scrollTop` のどちらか 1 つとする。当て直しと、利用者のスクロールの見分け方と、終わり方は、`keepReadingPosition` と同じ 1 つの関数（`stay`）が受け持つ。**保つものは同時に 1 つだけ**で、後から始めたほうが引き継ぐ。
 - **当て直す値（`{ scrollTop }`）を保っている間に、本文の高さの変わる操作（倍率・行番号・コメントペイン・ペインの幅・Front Matter・`GitHub view`・テーマ）が来たら、値を、操作の後の本文での値に写しながら保つ**（4.196.0）。控えた値は、操作の前の本文で描き終えたときのものなので、そのまま当てると違う所になる（倍率を 1 段変えただけで、検査の文書で 5,840px ずれた）。描いていない図の高さはまだ分からないので、1 度に写せない。
   - 操作の直前と直後に、`#markdown` の直下の要素ごとの長さ（その上端から、次の上端まで）を控える。図を描き終えるたびに、上から数え直して、値の指す要素と、その中の割合を求め、いまの本文での位置に直す。
@@ -3422,7 +3428,7 @@ export function applyCommentList(list)      // Go が返した新しい一覧（
 
 **出す・出さない**
 
-- ペインを出すのは、`state.commentsVisible` が真で、`state.doc?.kind === 'markdown'` のときだけとする（FR-160）。`#viewer` に `has-comments` を付け、`#commentpane` の `hidden` を外す。**`prepareComments` で、本文を差し替える前に当てる**（幅の分だけ折り返しが変わり、スクロール位置の決め方に効く。行番号の列と同じ理由。IMP-220 の手順 0c）。
+- ペインを出すのは、`state.commentsVisible` が真で、`state.doc?.kind === 'markdown'` のときだけとする（FR-160）。`#viewer` に `has-comments` を付け、`#commentpane` の `hidden` を外す（幅の分の余白は、`#markdown-frame` が取る。IMP-202。4.329.0）。**`prepareComments` で、本文を差し替える前に当てる**（幅の分だけ折り返しが変わり、スクロール位置の決め方に効く。行番号の列と同じ理由。IMP-220 の手順 0c）。
 - `toggleComments()`: Markdown の文書を表示していなければ何もしない。**コメントの入力欄が開いていれば `refuseIfEditing()` で拒む**（セルとコードブロックの編集欄なら拒まない。FR-140）。`state.commentsVisible` を反転し、`keepReadingPosition`（IMP-267）の中で切り替え、`saveConfig()` を呼ぶ。**返った `Promise` を控え、コメントの操作はこれが解決するまで受け付けない**（下の「1 つずつ」と同じ扱い。Go 側は、ペインを出す設定が届いてから受け付ける。IMP-303。4.171.0）。**●か吹き出しの中にフォーカスがあれば、隠す前に `deps.focusViewer()`**（UI-051）。
 - **ボタン**: `#btn-comments` の `disabled`（Markdown の文書を表示していない）・`aria-pressed`（出しているか）・**`data-has-comments`（隠していて、一覧が空でない。黄色い点は CSS。DSP-101）**。点を出している間だけ、`aria-label` を `S.tipCommentsMarked` にする（ツールチップは変えない。UI-021）。
 - **設定を保存しないウィンドウ**（`GetInitialState` がゼロ値を返したとき。IMP-211）では、ペインを出す設定が Go 側に届かず、書き込みがすべて拒まれる。コメントのボタンを淡色のままにする（4.171.0）。

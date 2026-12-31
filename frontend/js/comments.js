@@ -167,7 +167,7 @@ function stop() {
   unpaint();
 }
 
-// layoutPane はペインを出すかを決めて当てる。幅の分の余白は CSS（has-comments。DSP-132）。
+// layoutPane はペインを出すかを決めて当てる。幅の分の余白は CSS（has-comments。DSP-132）で、本文を包む #markdown-frame が取る（IMP-202。BUG-240）。
 function layoutPane() {
   const shown = state.commentsVisible && isUsable();
   $("commentpane").hidden = !shown;

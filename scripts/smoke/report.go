@@ -44,6 +44,8 @@ type report struct {
 	Overlay  overlayReport  `json:"overlay"`  // github 部（overlay.go。4.318.0）
 	LinkRing linkRingReport `json:"linkRing"` // github 部（linkring.go。4.326.0）
 
+	BodyPlace bodyPlaceReport `json:"bodyPlace"` // github 部（bodyplace.go。4.329.0）
+
 	Search searchReport `json:"search"` // assets 部（search.go。4.198.0）
 
 	Picture pictureReport `json:"picture"` // assets 部（picture.go。4.172.0）

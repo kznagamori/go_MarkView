@@ -118,9 +118,10 @@ function measure(column) {
   probe.remove();
 
   // 使うのは列の幅と本文の左の余白だけなので、その 2 つに書く（IMP-246, DSP-130。BUG-121）。**#viewer に書かない**——本文の
-  // 全体に継承され、書くたびに体裁が計算し直される。#markdown の中へは、tokens.css の @property（inherits: false）が伝えない
+  // 全体に継承され、書くたびに体裁が計算し直される。器の中へは、tokens.css の @property（inherits: false）が伝えない。**#markdown にも
+  // 書かない**——書体を決めている要素の体裁を変えると、WebKitGTK が本文の全体を計算し直すことがある（IMP-202。BUG-240）
   const width = `${Math.ceil(rect.width) + PAD_PX * 2}px`;
-  for (const { style } of [$("markdown"), column]) {
+  for (const { style } of [$("markdown-frame"), column]) {
     if (style.getPropertyValue("--line-col-width") !== width) style.setProperty("--line-col-width", width);
   }
   measured = { digits, zoom, height: rect.height };

@@ -205,6 +205,12 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		s.serveAsset(w, "collectoverlay.js")
 		return
 
+	case "/_smoke_bodyplace.js":
+		// 本文の置き場所（UT-844。4.329.0）。
+		s.serveAsset(w, "collectbodyplace.js")
+
+		return
+
 	case "/_smoke_ring.js":
 		// 図の中のリンクのフォーカスの枠（UT-843。4.326.0）。
 		s.serveAsset(w, "collectring.js")

@@ -285,10 +285,17 @@ input[type="radio"] {
 }
 
 /* 本文の「領域」だけをここで与える（DSP-120）。
-   書体・行の高さ・要素ごとの体裁は markdown.css が持つ（DSP-121）。 */
-.markdown-body {
+   書体・行の高さ・要素ごとの体裁は markdown.css が持つ（DSP-121）。
+
+   **最大幅と中央寄せは、本文を包む器に付ける**（IMP-202。BUG-240）。行番号の列とコメントペインの分の余白（components.css）も
+   器が持ち、出し入れで #markdown そのものの体裁を変えない——WebKitGTK は、文字の入った SVG の画像を一度でも読むと、書体を
+   決めている要素（#markdown）の体裁を計算し直すたびに、本文の全体を計算し直す。**器に position と書体を付けない** */
+.markdown-frame {
   max-width: var(--content-max-width);
   margin: 0 auto;
+}
+
+.markdown-body {
   /* ウィンドウが狭いときは 16px まで縮める（DSP-030） */
   padding: var(--content-padding-y)
     clamp(var(--content-padding-x-min), 4vw, var(--content-padding-x));

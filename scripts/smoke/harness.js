@@ -190,6 +190,7 @@ async function main() {
     search: { imported: false, error: "", results: [] }, // 4.198.0（assets 部。BUG-137）
     overlay: { imported: false, error: "", placed: 0, images: 0, views: [], focus: [], panel: [], saved: [] }, // 4.318.0（github 部。UT-841）
     linkRing: { imported: false, error: "", links: [], changes: {}, png: {} }, // 4.326.0（github 部。UT-843）
+    bodyPlace: { imported: false, error: "", column: 0, written: [], places: [] }, // 4.329.0（github 部。UT-844）
     comments: {
       imported: false,
       error: "",

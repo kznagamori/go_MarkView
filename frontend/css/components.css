@@ -2379,7 +2379,7 @@ svg a:has(> .link-ring) {
 /* --- 行番号の列（DSP-130, UI-056, IMP-267。4.116.0） ---
 
    列は #viewer（スクロールする唯一の器。position: relative）の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる
-   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #markdown と列の --line-col-width に書く**——本文の側の CSS で
+   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #markdown-frame と列の --line-col-width に書く**——本文の側の CSS で
    1ch を使わない（#markdown の書体の 1ch は列の数字の幅と同じにならない）。番号の縦の位置は番号ごとの --line-top
    （style.top を書かない）。番号は押せず、選べず、読み上げない（pointer-events / user-select。aria-hidden は index.html） */
 
@@ -2407,9 +2407,10 @@ svg a:has(> .link-ring) {
   text-align: right;
 }
 
-/* 本文は今どおり中央（最大幅 980px）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端にそろえる**
-   （その分だけ本文が狭まる。UI-056）。左右のパディングは変えない */
-.viewer.has-line-numbers > .markdown-body {
+/* 本文は今どおり中央（最大幅は --content-max-width）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端に
+   そろえる**（その分だけ本文が狭まる。UI-056）。左右のパディングは変えない。**余白は、本文を包む器に付ける**（base.css の
+   .markdown-frame。IMP-202。BUG-240） */
+.viewer.has-line-numbers > .markdown-frame {
   margin-left: max(var(--line-col-width, 0px), (100% - var(--content-max-width)) / 2);
 }
 
@@ -2438,8 +2439,9 @@ svg a:has(> .link-ring) {
   cursor: default;
 }
 
-/* 本文は今どおり中央。**右の余白がペインの幅より狭いときだけ、その分だけ本文を狭める**（行番号の列と同じ考え方。UI-050, UI-056） */
-.viewer.has-comments > .markdown-body {
+/* 本文は今どおり中央。**右の余白がペインの幅より狭いときだけ、その分だけ本文を狭める**（行番号の列と同じ考え方。UI-050, UI-056）。
+   余白を器に付けるのも同じ（BUG-240） */
+.viewer.has-comments > .markdown-frame {
   margin-right: max(var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px), (100% - var(--content-max-width)) / 2);
 }
 

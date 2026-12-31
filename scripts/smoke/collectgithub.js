@@ -5,6 +5,7 @@
 // 入れる・切るを 2 回ずつ行った 4 つの時点の見え方を返す。**入れた状態から始める**——描かない図のために資産を読んで
 // いないことは、図を一度も描いていないページでしか確かめられない。
 
+import { collectBodyPlace } from "./_smoke_bodyplace.js";
 import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
 import { collectItemDrops, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
@@ -81,6 +82,9 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
 
   // 図の中のリンクのフォーカスの枠（UT-843。4.326.0）。図をすべて描いた後で、コードの表示にする前に見る
   await collectLinkRing({ state, root }, report.linkRing);
+
+  // 本文の置き場所（UT-844。4.329.0）。本文ペインの幅と行番号の列を変えて、元に戻す
+  await collectBodyPlace({ state, root }, report.bodyPlace);
 
   // 最後に、図をコードにしたまま出入りする（UT-838 のケース 7・8。4.187.0）
   const { diagramLook } = await import("./js/state.js");

@@ -322,7 +322,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | NFR-010 | 起動時間 | IMP-193, IMP-211 | DSP-390, DSP-391 |
 | NFR-011 | 変換・描画性能 | IMP-110, IMP-111, IMP-114, IMP-220, IMP-233, IMP-129, IMP-138, IMP-145, IMP-147, IMP-148 | — |
-| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233, IMP-136, IMP-254, IMP-255, IMP-267, IMP-234, IMP-269, IMP-273, IMP-261, IMP-262, IMP-256, IMP-280, IMP-281, IMP-258, IMP-259, IMP-242, IMP-246, IMP-231, IMP-274 | DSP-050, DSP-311, DSP-321 |
+| NFR-012 | 操作の応答性 | IMP-222, IMP-240, IMP-253, IMP-229, IMP-264, IMP-265, IMP-230, IMP-233, IMP-136, IMP-254, IMP-255, IMP-267, IMP-234, IMP-269, IMP-273, IMP-261, IMP-262, IMP-256, IMP-280, IMP-281, IMP-258, IMP-259, IMP-242, IMP-246, IMP-231, IMP-274, IMP-202 | DSP-050, DSP-311, DSP-321, DSP-120 |
 | NFR-013 | 遅延ロードの徹底 | IMP-119, IMP-230, IMP-120, IMP-260, IMP-234, IMP-302, IMP-236, IMP-125 | — |
 | NFR-020 | メモリ使用量 | IMP-024, IMP-131, IMP-140, IMP-108, IMP-122, IMP-185, IMP-197 | — |
 | NFR-021 | ファイルサイズ | IMP-030, IMP-114 | — |
@@ -340,7 +340,7 @@ flowchart LR
 | NFR-051 | ライセンス適合 | IMP-030, IMP-181 | — |
 | NFR-052 | 配布物の信頼性 | — | — |
 | NFR-060 | 対応 OS | IMP-031 | — |
-| NFR-061 | 表示の互換性 | IMP-226, IMP-231, IMP-249, IMP-253, IMP-266, IMP-228, IMP-255, IMP-267, IMP-244, IMP-248, IMP-264, IMP-265, IMP-281, IMP-220, IMP-234, IMP-211, IMP-257, IMP-258, IMP-274, IMP-296 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381, DSP-173, DSP-130, DSP-131, DSP-016, DSP-132, DSP-020, DSP-126, DSP-032, DSP-135, DSP-250 |
+| NFR-061 | 表示の互換性 | IMP-226, IMP-231, IMP-249, IMP-253, IMP-266, IMP-228, IMP-255, IMP-267, IMP-244, IMP-248, IMP-264, IMP-265, IMP-281, IMP-220, IMP-234, IMP-211, IMP-257, IMP-258, IMP-274, IMP-296, IMP-202 | DSP-001, DSP-011, DSP-121, DSP-123, DSP-272, DSP-381, DSP-173, DSP-130, DSP-131, DSP-016, DSP-132, DSP-020, DSP-126, DSP-032, DSP-135, DSP-250, DSP-120 |
 | NFR-062 | 表示言語の一貫性 | IMP-290 | DSP-102 |
 | NFR-070 | コード品質 | IMP-020, IMP-040, IMP-012 | — |
 | NFR-071 | 仕様との整合 | IMP-001 | DSP-001 |
@@ -444,7 +444,7 @@ flowchart LR
 | IMP-199 | コメントの処理 | FR-161, FR-110, FR-143, FR-144, UI-115, NFR-030, NFR-031, NFR-042, FR-162, FR-014, AR-070, AR-061, FR-163 |
 | IMP-200 | ファイル構成 | AR-011, AR-020, BR-042, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-022, FR-124, FR-125, FR-126, FR-163, FR-127 |
 | IMP-201 | モジュール方式 | AR-050 |
-| IMP-202 | DOM の骨格 | UI-010, UI-020, UI-041, FR-140, UI-055, FR-122, UI-104, AR-053, BR-043, FR-063, UI-085, FR-027, FR-051, FR-090, FR-146, FR-147, UI-021, UI-030, UI-033, UI-034, UI-056, UI-058, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, UI-027, UI-035, UI-050, BR-054, FR-073, FR-160, UI-028, UI-059, FR-162, FR-125, FR-126, FR-127 |
+| IMP-202 | DOM の骨格 | UI-010, UI-020, UI-041, FR-140, UI-055, FR-122, UI-104, AR-053, BR-043, FR-063, UI-085, FR-027, FR-051, FR-090, FR-146, FR-147, UI-021, UI-030, UI-033, UI-034, UI-056, UI-058, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, UI-027, UI-035, UI-050, BR-054, FR-073, FR-160, UI-028, UI-059, FR-162, FR-125, FR-126, FR-127, NFR-012, NFR-061 |
 | IMP-203 | アイコン | UI-020, UI-022, UI-053, UI-054, UI-104, FR-051, UI-030, FR-140, FR-145, FR-146, FR-147, UI-033, UI-034, FR-039, FR-072, FR-151, UI-027, UI-035, FR-028, FR-029, FR-123, FR-073, FR-160, UI-028, FR-162, UI-059, FR-124, FR-126, FR-127 |
 | IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163, FR-127 |
 | IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-014, FR-032, FR-050, MD-010, NFR-061, FR-127 |
@@ -575,7 +575,7 @@ flowchart LR
 | DSP-115 | ペインの見出しのボタンとフィルターの枚 | FR-037, UI-030, UI-033, UI-024, UI-034 |
 | DSP-116 | ファイルツリーの並べ替えの枚 | UI-034, UI-030, UI-024, FR-038, UI-105 |
 | DSP-117 | 「上へ」のボタン | FR-039, UI-035, UI-024, UI-030 |
-| DSP-120 | 本文ペインの領域 | UI-050, UI-056, FR-160 |
+| DSP-120 | 本文ペインの領域 | UI-050, UI-056, FR-160, NFR-012, NFR-061 |
 | DSP-121 | 本文要素 | MD-022, MD-023, MD-024, MD-025, MD-026, MD-033, MD-050, MD-070, FR-020, NFR-061, FR-147, MD-072, MD-020, FR-146, FR-028, FR-029, MD-002, MD-032, MD-010, MD-051, MD-080 |
 | DSP-122 | 表 | MD-024, UI-050, UI-057, MD-003, MD-072, FR-126 |
 | DSP-123 | 画像 | FR-022, MD-071, NFR-061, FR-027, FR-110 |
@@ -872,6 +872,7 @@ flowchart LR
 > | [BUG-237](../bugs/2026-12-31-bug-237-diagram-link-focus-ring-webkitgtk.md)（L1 で、図の中のリンクに、フォーカスの枠が出ない。Mermaid の `click` と PlantUML の `[[URL]]`。4.326.0 で足した） | **UT-843**（描画スモーク） | E2E-359 の確認内容 7（前からあった）・E2E-239 の確認内容 11〜13・E2E-234 の確認内容 29。`testdata/e2e/plantuml-limits.md` の 1 節 | `frontend/js/linkring.js`・`main.js`・`commentplace.js`・`hscroll.js`・`pngimage.js`、`frontend/css/components.css`（DSP-016, IMP-296, NFR-061）、`scripts/smoke`・`testdata/smoke.md` | コードも済（4.326.0）。**L1 の実際の画面での確かめは未**（次の rc の手動テスト） |
 > | [BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)（L1 で、完了・削除したコメントの色が、本文に残って見える。`v1.2.0-rc.7` からとみられる。4.323.0 で足した） | UT-836 のケース 15〜17（描画スモーク） | E2E-470 の手順 13 と確認内容 30 | `frontend/js/commentmark.js`（IMP-281, NFR-061）、`scripts/smoke` | コードも済（4.323.0） |
 > | [BUG-239](../bugs/2026-12-31-bug-239-zoom-1mb-webkitgtk.md)（L1 で、約 1 MB の文書の倍率を変えると、3 秒を超えて止まる。4.327.0 で足した） | 対象外（画面） | E2E-468 の手順 3 と確認内容 7（L1。倍率の変更だけ、線を 5 秒にした） | **コードは変えない**（NFR-012 の目安を改めた。利用者の判断） | 済（4.327.0） |
+> | [BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)（L1 で、文字の入った SVG の画像を一度でも表示すると、大きな文書でコメントペインの出し入れが約 2 倍遅くなる。行番号を初めて出すのも。4.329.0 で足した） | **UT-844**（描画スモーク。本文の位置と、`#markdown` の余白） | E2E-468 の前提条件と確認内容 2・7 | `frontend/index.html`・`frontend/css/base.css`・`components.css`・`frontend/js/linenumbers.js`（IMP-202, DSP-120）、`scripts/smoke` | **未** |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

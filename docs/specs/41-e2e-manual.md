@@ -4923,7 +4923,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
 - **優先度**: 中
 - **関連要求**: FR-160, FR-161, FR-162, NFR-011, NFR-012, NFR-061, FR-164, FR-081, FR-163, UI-059
 - **概要**: 約 1 MB でコメントが 400 個ある文書でも、開く・ペインを出す・スクロール・付ける・まとめ直すが止まらないことを確認する
-- **前提条件**: `go run ./scripts/gentestdata` を実行している（`testdata/e2e/generated/comments-400.md`。E2E-012）。`MarkView testdata/e2e/README.md` で起動し、コメントペインは隠し、行番号は出さないでおく（`GitHub view` は切）。**付けたコメントは消し、`Ctrl+Z` で戻すので、`testdata/e2e/generated/comments-400.md` は元のまま残る**
+- **前提条件**: `go run ./scripts/gentestdata` を実行している（`testdata/e2e/generated/comments-400.md`。E2E-012）。`MarkView testdata/e2e/README.md` で起動し、**画像の節まで表示が終わるのを待つ**（文字の入った SVG の画像を先に見ておく。L1 では、これが無いと BUG-240 を見逃す。4.329.0）。コメントペインは隠し、行番号は出さないでおく（`GitHub view` は切）。**付けたコメントは消し、`Ctrl+Z` で戻すので、`testdata/e2e/generated/comments-400.md` は元のまま残る**
 - **手順**:
   1. `Ctrl+O` で `testdata/e2e/generated/large-1mb.md`（コメントの無い、同じくらいの大きさの文書）を開き、表示し終わるまでの秒数を測る。続けて `Ctrl+O` で `testdata/e2e/generated/comments-400.md` を開き、同じく測る
   2. `Ctrl+Shift+K` でペインを出し、●が出るまでの秒数を測る。本文の先頭から末尾まで、ホイールとスクロールバーのつまみで何度か行き来する
@@ -4935,7 +4935,7 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   8. **L1 で**、`Ctrl+O` で `testdata/showcase.md` を開き、すべての図が描き終わってから、`Ctrl` を押したまま `+` を速く 5 回、続けて `-` を速く 5 回押し、押し終わってから表示が落ち着くまでの様子を見る。もう一度 `Ctrl` を押したまま、ホイールを上へ 5 目盛り、下へ 5 目盛り続けて回す。`Ctrl+0` で戻す（4.187.0）
 - **確認内容**:
   1. 手順 1 で、W1 では、`testdata/e2e/generated/comments-400.md` の秒数が、`testdata/e2e/generated/large-1mb.md` の秒数より 1 秒を超えて長くない（2 つの秒数を備考に書く。**1 秒は Claude の案**。NFR-011）
-  2. **手順 2 で、ペインを出してから 1 秒以内に●が出る**（秒数を備考に書く。**1 秒は Claude の案**。NFR-012）
+  2. **手順 2 で、W1 でも L1 でも、ペインを出してから 2 秒以内に●が出る**（秒数を備考に書く。NFR-012。**4.329.0 で 1 秒から改めた**。上限を上げるのは利用者の判断、2 秒は Claude の案。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)）
   3. **手順 2・3 で、スクロールと幅の変更の間に、目立って止まらない**（操作を受け付けない時間が 1 秒を超えたら NG。NFR-012）
   4. 手順 4 で、吹き出しの開閉と、付けたコメントの●が、待たされた感じなく出る（FR-161, NFR-012）
   5. **手順 5 で、ステータス領域に `Moved 50 comments to the end. Press Ctrl+Z to undo.` と出る**（FR-162）。秒数を備考に書く（描き直しを伴うため、数秒かかってよい）

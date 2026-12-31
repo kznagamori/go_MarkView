@@ -363,7 +363,13 @@
               番号は linenumbers.js が見えている範囲にだけ置く
             -->
             <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
-            <article id="markdown" class="markdown-body"></article>
+            <!--
+              本文を包む器（IMP-202, DSP-120。4.329.0。BUG-240）。最大幅・中央寄せと、行番号の列・コメントペインの分の余白は器が持つ。
+              **#markdown に持たせない**——書体を決めている要素の体裁を変えると、WebKitGTK が本文の全体を計算し直すことがある
+            -->
+            <div id="markdown-frame" class="markdown-frame">
+              <article id="markdown" class="markdown-body"></article>
+            </div>
             <!--
               コメントペイン・Comment のボタン・吹き出し（IMP-202, IMP-280, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、#viewer の中・
               #markdown の外に置き、本文と一緒に縦に流れる。**#markdown の中に置かない**——差し替えで消え、検索・全選択・コピーの
