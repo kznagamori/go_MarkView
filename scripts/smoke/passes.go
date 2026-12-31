@@ -16,7 +16,7 @@ import (
 //	limits    PlantUML の描けないものが理由とともに示されるか（testdata/e2e/plantuml-limits.md）
 //	engine    PlantUML の処理系が、仕様・文書・検証用データの当てにしているとおりに動くか（UT-827）
 //	github    GitHub view に入れる・切るを繰り返したときの見せ方（UT-826, UT-816）
-//	headings  見出しの多い文書の速さ（UT-829）
+//	headings  見出しの多い文書の速さ（UT-829）と、その後に、画像のある文書を開いたときの位置（UT-842。4.325.0）
 //	scale     表示スケール 175 % での Mermaid のラベルと、題のある図（UT-834。4.159.0）
 //	style     図の見た目の設定を替えながら描き直したときの色（UT-835。4.172.0）
 //	comments  控えた文字から求めたコメントの位置と、控えの作り方（UT-836。4.172.0）

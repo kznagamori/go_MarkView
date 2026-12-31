@@ -3,7 +3,7 @@
 // media.js が 400 行の目安（IMP-011）を超えるため、状態を持たない組み立てと見分けの部分を分けた。**包む前と、位置と大きさを
 // 変えない**（段落の中の流れを崩さない）。**自前のモジュールのうち util.js だけを import する。**
 
-import { imageUnit } from "./util.js";
+import { $, imageUnit } from "./util.js";
 
 // frameImage は読み込めた画像を `span.media-image > span.media-frame > img` に包み、{ outer, frame } を返す。
 //
@@ -55,6 +55,19 @@ function writePercent(outer, img) {
   outer.classList.add("is-percent");
   outer.style.setProperty("--media-percent", `${parseFloat(width)}%`);
   if (img.hasAttribute("hspace")) outer.style.setProperty("--media-hspace", getComputedStyle(img).marginLeft);
+}
+
+// keepScrollTop は、いまの本文ペインの位置を控え、それを戻す関数を返す（IMP-228。BUG-233）。
+//
+// 大きさを持たない SVG は、器に入れてから is-fluid が付くまで高さが 0 になる。classifyImage がその間に幅を測ると、本文が一瞬短く
+// 組まれ、下のほうを見ていると、エンジンが位置を上へ切り詰める——高さは戻るが、位置は戻らない。**控えるのは、器に入れる前**とする
+// （入れた後では、読むだけで切り詰められる）。
+export function keepScrollTop() {
+  const viewer = $("viewer");
+  const top = viewer.scrollTop;
+  return () => {
+    if (viewer.scrollTop !== top) viewer.scrollTop = top;
+  };
 }
 
 // classifyImage は、固有の大きさを持たない画像（width / height の無い SVG）を見分け、器を本文の幅いっぱいに

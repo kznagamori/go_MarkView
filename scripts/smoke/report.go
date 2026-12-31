@@ -33,6 +33,7 @@ type report struct {
 	GitHub     githubReport    `json:"github"`     // github 部
 	Engine     engineReport    `json:"engine"`     // engine 部
 	Speed      speedReport     `json:"speed"`      // headings 部
+	Places     placesReport    `json:"places"`     // headings 部（place.go。4.325.0）
 
 	Measure measureReport `json:"measure"` // assets 部（collectmeasure.js。4.168.0）
 	Scale   scaleReport   `json:"scale"`   // scale 部（4.159.0）

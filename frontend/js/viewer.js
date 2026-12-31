@@ -25,6 +25,7 @@ import { attachCopyButtons } from "./copy.js";
 import { restoreCodeViews } from "./codeview.js";
 import { drawDiagrams, drawMath, startDrawing } from "./lazy.js";
 import { attachImageButtons, numberImages, restoreMedia } from "./media.js";
+import { imagesSettled } from "./imagewait.js";
 import { leaveDocument } from "./docswitch.js";
 import { captureRedraw, noteDetails, ownTaskCheckboxes, restoreDetails } from "./redraw.js";
 import { closeSearch } from "./search.js";
@@ -143,15 +144,17 @@ export function scrollToAnchor(fragment) {
   syncActive();
 }
 
-// startDrawings は手順 8 の描画を始め、描き終えるまで手順 9 の位置を保たせる（FR-014, DSP-350。BUG-124）。**数式の書体の読み込みも
-// 待つ**——届くと、行の折り返しが変わりうる。描くものが無い文書では何も待たせない。
+// startDrawings は手順 8 の描画を始め、描き終え、画像を読み終えるまで（imagewait.js。BUG-233）、手順 9 の位置を保たせる（FR-014,
+// DSP-350。BUG-124）。**数式の書体の読み込みも待つ**——届くと、行の折り返しが変わりうる。待つものが無い文書では何も待たせない。
 function startDrawings(markdown, doc, hasGitHubMath) {
   const jobs = [drawDiagrams(markdown, doc.needsMermaid, startDrawing())];
   const needsKaTeX = doc.needsKaTeX || hasGitHubMath;
   if (needsKaTeX) jobs.push(drawMath(markdown).then(() => mathFonts(markdown)));
 
   const draws = doc.needsMermaid || doc.needsPlantUML || doc.needsWaveDrom || needsKaTeX;
-  holdUntil(draws ? Promise.allSettled(jobs) : null);
+  const images = imagesSettled(markdown);
+  if (images) jobs.push(images);
+  holdUntil(draws || images ? Promise.allSettled(jobs) : null);
 }
 
 // mathFonts は、描いた数式の書体が届くのを待つ。**組んでから ready を読む**——書体を読み始めるのは組むときで、その前に読むと、
@@ -301,7 +304,7 @@ export function renderDocument(doc) {
   //    onAllDiagramsSettled が呼ばれる（IMP-230, IMP-228）。PlantUML と WaveDrom は条件を付けずに描く（drawDiagrams）。
   startDrawings(markdown, doc, hasGitHubMath);
 
-  // 9. スクロール位置を設定する（13 章 ScrollDTO）。図と数式を描き終えるまで保つ（BUG-124）。
+  // 9. スクロール位置を設定する（13 章 ScrollDTO）。図と数式を描き終え、画像を読み終えるまで保つ（BUG-124, BUG-233）。
   applyScroll(doc.scroll, previous);
 
   // 10. アウトラインとステータスを更新する。

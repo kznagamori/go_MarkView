@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/renderer"
@@ -79,7 +80,7 @@ func (s speedReport) total() float64 { return s.RenderMS + s.ObserveMS + s.SyncM
 
 // checkHeadings は headings 部の判定。
 func checkHeadings(_ renderer.Result, _ goVisible, got report) []string {
-	return append(checkCommon(got), checkHeadingSpeed(got.Speed)...)
+	return slices.Concat(checkCommon(got), checkHeadingSpeed(got.Speed), checkPlaces(got.Places))
 }
 
 // checkHeadingSpeed は見出しの多い文書の速さを判定する（UT-829）。**空なら合格。**

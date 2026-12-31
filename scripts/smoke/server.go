@@ -215,6 +215,11 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		s.serveAsset(w, "collectstyle.js")
 		return
 
+	case "/_smoke_place.js":
+		// 画像のある文書を開いたときの位置（UT-842。4.325.0）。
+		s.serveAsset(w, "collectplace.js")
+		return
+
 	case "/_smoke_misc.js":
 		// 処理系の動き・画面の枠・見出しの多い文書の速さ（UT-827〜UT-829。4.133.0）。
 		s.serveAsset(w, "collectmisc.js")
@@ -250,6 +255,13 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	// フロントエンドの不具合を切り分けられなくなる。**
 	if strings.HasPrefix(r.URL.EscapedPath(), localurl.Prefix) {
 		s.serveLocal(w, r)
+
+		return
+	}
+
+	// 遅れて届く画像（place.go。UT-842。4.325.0）。
+	if strings.HasPrefix(r.URL.Path, latePrefix) {
+		serveLate(w, r)
 
 		return
 	}

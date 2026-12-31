@@ -12,7 +12,7 @@
 // 渡す deps で知らせる。
 
 import { applyCodeView, dropPendingCodeViews, isCodeShown, toggleCodeView } from "./codeview.js";
-import { classifyImage, frameImage } from "./imageframe.js";
+import { classifyImage, frameImage, keepScrollTop } from "./imageframe.js";
 import { createButtons, diagramButtons, diagramKindOf, diagramNumberOf, diagramTarget, hideForCode, placeImageButtons, planImageButtons } from "./mediabuttons.js";
 import { measureImage, naturalSize, rememberDiagramImage, setActual } from "./mediasize.js";
 import { state } from "./state.js";
@@ -63,8 +63,7 @@ export function initMedia(given) {
 
 // numberImages は本文の画像に番号を振る（renderDocument の手順 5a）。
 //
-// **読み込みの成否を見る前に振る**（FR-120）。手順 6（IMP-226）で失敗した画像が span へ置き換わると、
-// 数えられなくなる。
+// **読み込みの成否を見る前に振る**（FR-120）。手順 6（IMP-226）で失敗した画像が span へ置き換わると、数えられなくなる。
 export function numberImages(root) {
   for (const key of [...entries.keys()]) {
     if (key.startsWith("image:")) entries.delete(key);
@@ -182,9 +181,8 @@ export function captureMedia() {
 
 // restoreMedia は写しを当て直しを待つ集合として置き、原寸表示中の集合を空にする（手順 6b）。
 //
-// **attachImageButtons より前に呼ぶ。** 以後、対象の準備ができた時点（画像は包んだ時点、図は
-// onDiagramSettled）で当て直す。画像の数（手順 5a）を超える番号と、既に読み込みに失敗した画像
-// （手順 6）の鍵は、ここで捨てる。
+// **attachImageButtons より前に呼ぶ。** 以後、対象の準備ができた時点（画像は包んだ時点、図は onDiagramSettled）で当て直す。
+// 画像の数（手順 5a）を超える番号と、既に読み込みに失敗した画像（手順 6）の鍵は、ここで捨てる。
 export function restoreMedia(snapshot) {
   actual.clear();
   pending = new Map(snapshot || []);
@@ -223,7 +221,8 @@ function wrapImage(img) {
   // 再描画の後に拡大画面へ残っている前の本文の画像（<picture> の選び直し）も包まない（新しい画像を待っている。IMP-253）
   if (img.closest(".media-frame, .expand-content")) return;
 
-  // 器の組み立て（align と % の幅の写しを含む）は imageframe.js
+  // 器の組み立て（align と % の幅の写しを含む）は imageframe.js。**器に入れる前に位置を控え、見分けた後に戻す**（BUG-233）
+  const putBack = keepScrollTop();
   const { outer, frame } = frameImage(img);
   const buttons = createButtons(key, "span", handlers);
   outer.appendChild(buttons.actions);
@@ -232,6 +231,7 @@ function wrapImage(img) {
   const entry = { key, kind: "image", outer, frame, target: img, source: img.currentSrc, fluid: null, ...buttons };
   measure(entry);
   classifyImage(entry);
+  putBack();
   settle(entry);
   showFileSize(entry);
 }
@@ -255,9 +255,11 @@ function measure(entry) {
 function onReselected(entry) {
   entry.source = entry.target.currentSrc;
   entry.fluid = null;
+  const putBack = keepScrollTop();
   entry.outer.classList.remove("is-fluid");
   measure(entry);
   if (entry.frame.contains(entry.target)) classifyImage(entry);
+  putBack();
   if (actual.has(entry.key)) setActual(entry, true);
   scheduleUpdate();
   deps.onTargetSettled(entry.key, entry.target);
@@ -308,8 +310,7 @@ const handlers = {
 
 // toggleActual は対象を縮小表示と原寸表示の間で切り替える（FR-121）。
 //
-// **切り替えの前後で、押したボタンの画面上の位置を保つ**（DSP-350）。切り替えは要素の高さを変え、
-// 後ろの本文を押し下げる。
+// **切り替えの前後で、押したボタンの画面上の位置を保つ**（DSP-350）。切り替えは要素の高さを変え、後ろの本文を押し下げる。
 function toggleActual(key) {
   const entry = liveEntry(key);
   if (!entry) return;
@@ -340,8 +341,7 @@ function showButtons(entry) {
   entry.expandButton.hidden = entry.kind === "image" ? !(shown || isImageFile()) : false;
 }
 
-// updateButtons は 1 つの対象のボタンの表示と置き場所を決める。画像が小さくボタンが収まらなければ、画像の右上の外側に
-// 出す（DSP-124。mediabuttons.js）。
+// updateButtons は 1 つの対象のボタンの表示と置き場所を決める。小さい画像では、右上の外側に出す（DSP-124。mediabuttons.js）。
 function updateButtons(entry) {
   showButtons(entry);
   if (entry.kind === "image") placeImageButtons(entry, planImageButtons(entry));

@@ -126,6 +126,10 @@ func printV133(got report, mode string) {
 		fmt.Printf("  speed    headings=%d items=%d current=%d render=%.0f observe=%.0f sync=%.0f ms %s\n",
 			got.Speed.Headings, got.Speed.Items, got.Speed.Current, got.Speed.RenderMS, got.Speed.ObserveMS,
 			got.Speed.SyncMS, got.Speed.Error)
+		for _, s := range got.Places.Scenes {
+			fmt.Printf("  place    %-8s offset=%.0f top=%.0f want=%.0f held=%t %.0f ms arrived=%t height=%.0f -> %.0f %s\n",
+				s.Name, s.Offset, s.Top, s.Want, s.Held, s.HeldMS, s.HeldWhenArrived, s.Before, s.After, s.Error)
+		}
 
 	case modeScale:
 		fmt.Printf("  scale    dpr=%v diagrams=%d records=%d\n", got.Scale.DPR, len(got.Scale.Diagrams), len(got.Scale.Records))

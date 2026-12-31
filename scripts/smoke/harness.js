@@ -50,6 +50,8 @@ import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWave
 import { watchMeasuring } from "./_smoke_measure.js";
 // 図とコードの切り替え（UT-838。4.187.0）。
 import { collectCodeViews, sourceLines } from "./_smoke_codeview.js";
+// 画像のある文書を開いたときの位置（UT-842。4.325.0）。
+import { collectPlaces } from "./_smoke_place.js";
 // 図の見た目の設定（UT-835。4.172.0）。
 import { collectStyle } from "./_smoke_style.js";
 // コメントの位置と控え（UT-836。4.172.0）。
@@ -176,6 +178,7 @@ async function main() {
     github: { imported: false, error: "", stages: [] },
     engine: { imported: false, results: [] },
     speed: { imported: false, error: "", headings: 0, items: 0, current: 0, renderMs: 0, observeMs: 0, syncMs: 0 },
+    places: { imported: false, error: "", scenes: [] }, // 4.325.0（headings 部。UT-842）
     // 4.168.0（assets 部と limits 部）と 4.159.0（scale 部）の検査。
     measure: { drawn: 0, bbox: 0, probe: 0 },
     scale: { dpr: 0, diagrams: [], recordError: "", records: [], refused: "" }, // 後の 3 つは 4.197.0（BUG-136）
@@ -207,7 +210,10 @@ async function main() {
     if (!lazy) report.loadError = loadError;
     else if (config.mode === "engine") await collectEngine(lazy, root, report);
     else if (config.mode === "github") await collectGitHub({ lazy, refs, state, tablesort }, root, diagramBlocks(root), report);
-    else if (config.mode === "headings") await collectSpeed(root, config.headings || [], report);
+    else if (config.mode === "headings") {
+      await collectSpeed(root, config.headings || [], report);
+      await collectPlaces(root, report.places); // 本文を差し替えるので、速さを測った後
+    }
     else if (config.mode === "scale") await collectScale(lazy, root, report);
     else if (config.mode === "style") await collectStyle(lazy, state, root, config.styleStages || [], report);
     else if (config.mode === "comments") await collectComments(lazy, state, root, config.comments, report);

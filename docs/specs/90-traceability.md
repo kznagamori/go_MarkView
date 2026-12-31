@@ -85,9 +85,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | FR-010 | ファイル選択ダイアログからの表示 | IMP-105, IMP-192, IMP-310, IMP-315, IMP-290, IMP-198, IMP-308 | DSP-100, DSP-350 |
 | FR-011 | ドラッグ＆ドロップによる表示 | IMP-192, IMP-245, IMP-313, IMP-320, IMP-105, IMP-319 | DSP-190 |
-| FR-012 | コマンドライン引数による起動 | IMP-193, IMP-105, IMP-315, IMP-310, IMP-192, IMP-174 | — |
+| FR-012 | コマンドライン引数による起動 | IMP-193, IMP-105, IMP-315, IMP-310, IMP-192, IMP-174, IMP-220 | DSP-350 |
 | FR-013 | 引数なし起動時の動作 | IMP-193, IMP-211, IMP-310, IMP-250, IMP-105, IMP-192 | DSP-181, DSP-300 |
-| FR-014 | ファイル更新の自動検知と再描画 | IMP-140, IMP-141, IMP-142, IMP-321, IMP-320, IMP-195, IMP-192, IMP-220, IMP-302, IMP-109, IMP-128, IMP-264, IMP-199, IMP-211 | DSP-350, DSP-351, DSP-352, DSP-331 |
+| FR-014 | ファイル更新の自動検知と再描画 | IMP-140, IMP-141, IMP-142, IMP-321, IMP-320, IMP-195, IMP-192, IMP-220, IMP-302, IMP-109, IMP-128, IMP-264, IMP-199, IMP-211, IMP-228 | DSP-350, DSP-351, DSP-352, DSP-331 |
 | FR-015 | 手動での再読み込み | IMP-192, IMP-310, IMP-264, IMP-240 | DSP-350, DSP-352, DSP-300, DSP-331 |
 | FR-016 | 大きなファイルの扱い | IMP-101, IMP-102, IMP-250, IMP-308, IMP-314, IMP-190, IMP-192, IMP-195, IMP-307, IMP-210, IMP-320, IMP-310, IMP-302 | DSP-181, DSP-300, DSP-182, DSP-301, DSP-302, DSP-350 |
 | FR-020 | Markdown の描画 | IMP-110, IMP-111, IMP-220, IMP-100 | DSP-121, DSP-300 |
@@ -114,8 +114,8 @@ flowchart LR
 | FR-041 | アウトラインからの移動 | IMP-224, IMP-222 | DSP-350 |
 | FR-042 | スクロール連動 | IMP-222, IMP-224 | DSP-113, DSP-340 |
 | FR-043 | アウトラインの表示・非表示切り替え | IMP-240, IMP-220 | DSP-310, DSP-311 |
-| FR-050 | 文書内リンクの遷移 | IMP-192, IMP-223, IMP-312, IMP-305, IMP-330, IMP-260, IMP-315, IMP-290, IMP-105, IMP-170, IMP-310, IMP-314, IMP-211 | DSP-350, DSP-352, DSP-331 |
-| FR-051 | 表示履歴の前後移動 | IMP-191, IMP-311, IMP-323, IMP-202, IMP-203, IMP-244, IMP-210, IMP-264, IMP-192, IMP-310, IMP-308, IMP-303, IMP-320, IMP-245, IMP-314 | DSP-350, DSP-100, DSP-101, DSP-151 |
+| FR-050 | 文書内リンクの遷移 | IMP-192, IMP-223, IMP-312, IMP-305, IMP-330, IMP-260, IMP-315, IMP-290, IMP-105, IMP-170, IMP-310, IMP-314, IMP-211, IMP-220 | DSP-350, DSP-352, DSP-331 |
+| FR-051 | 表示履歴の前後移動 | IMP-191, IMP-311, IMP-323, IMP-202, IMP-203, IMP-244, IMP-210, IMP-264, IMP-192, IMP-310, IMP-308, IMP-303, IMP-320, IMP-245, IMP-314, IMP-220 | DSP-350, DSP-100, DSP-101, DSP-151 |
 | FR-052 | ツリールート外の文書を開いた場合 | IMP-302, IMP-025, IMP-196, IMP-317, IMP-134, IMP-271, IMP-319, IMP-270 | DSP-112, DSP-150, DSP-330, DSP-302 |
 | FR-053 | 画像の表示先 | IMP-312, IMP-305, IMP-315, IMP-290, IMP-223, IMP-128, IMP-310 | — |
 | FR-054 | 新しいウィンドウで開く | IMP-174, IMP-196, IMP-312, IMP-193, IMP-192, IMP-170, IMP-310, IMP-315, IMP-317, IMP-305, IMP-249, IMP-270, IMP-290 | DSP-140, DSP-151 |
@@ -448,7 +448,7 @@ flowchart LR
 | IMP-203 | アイコン | UI-020, UI-022, UI-053, UI-054, UI-104, FR-051, UI-030, FR-140, FR-145, FR-146, FR-147, UI-033, UI-034, FR-039, FR-072, FR-151, UI-027, UI-035, FR-028, FR-029, FR-123, FR-073, FR-160, UI-028, FR-162, UI-059, FR-124, FR-126, FR-127 |
 | IMP-210 | フロントエンドの状態 | UI-111, NFR-042, FR-016, UI-052, UI-060, FR-037, FR-051, FR-070, FR-071, UI-110, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163, FR-127 |
 | IMP-211 | 起動順序 | FR-013, AR-080, NFR-010, FR-037, UI-110, FR-028, FR-029, FR-038, FR-123, FR-039, FR-072, FR-073, FR-160, FR-014, FR-032, FR-050, MD-010, NFR-061, FR-127 |
-| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061, MD-026, MD-022 |
+| IMP-220 | 本文の挿入 | FR-020, UI-050, UI-051, AR-052, NFR-011, FR-121, FR-014, FR-122, FR-063, FR-130, FR-140, FR-142, FR-025, FR-026, FR-027, UI-033, FR-028, FR-029, FR-123, UI-058, FR-072, FR-150, FR-151, MD-080, FR-110, FR-021, FR-034, FR-043, FR-160, UI-028, FR-022, FR-124, FR-126, NFR-061, MD-026, MD-022, FR-012, FR-050, FR-051 |
 | IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053, FR-072, MD-003, FR-127 |
 | IMP-222 | スクロール連動 | FR-042, AR-051, NFR-012, AR-053, FR-041, BR-054 |
 | IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140, FR-145, AR-051 |
@@ -456,7 +456,7 @@ flowchart LR
 | IMP-225 | GitHub Alerts のアイコン付与 | MD-040, MD-072 |
 | IMP-226 | 画像の読み込み失敗 | FR-022, FR-111, NFR-061, FR-122, FR-027, MD-071, FR-110, FR-070, MD-072 |
 | IMP-227 | 見出しのアンカー | MD-020, MD-021, AR-053 |
-| IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061, FR-123, FR-150, MD-088, MD-072, FR-124, FR-127 |
+| IMP-228 | 図と画像のボタンと原寸表示 | FR-022, FR-060, FR-120, FR-121, FR-122, UI-050, UI-053, MD-071, MD-080, MD-083, NFR-030, FR-027, FR-145, UI-060, NFR-061, FR-123, FR-150, MD-088, MD-072, FR-124, FR-127, FR-014 |
 | IMP-229 | 表の表示上の並べ替え | FR-080, FR-130, UI-054, MD-024, NFR-012, FR-028, FR-072, MD-003, FR-126 |
 | IMP-230 | Mermaid・KaTeX・PlantUML・WaveDrom の遅延ロード | AR-021, MD-061, MD-082, MD-085, FR-024, NFR-013, NFR-032, FR-023, FR-120, FR-122, AR-053, FR-061, MD-084, NFR-030, FR-025, FR-026, NFR-012, FR-123, FR-072, FR-150, FR-151, MD-089, MD-090, FR-073, FR-124 |
 | IMP-231 | Mermaid の初期化 | FR-023, FR-070, MD-080, MD-081, NFR-030, AR-053, FR-026, FR-123, FR-072, MD-003, FR-110, BR-054, NFR-061, UI-012, FR-073, MD-092, NFR-012 |
@@ -629,7 +629,7 @@ flowchart LR
 | DSP-330 | ツリーノードの状態 | UI-030, UI-031, FR-033, FR-035, FR-052, FR-036, FR-037, UI-032, FR-031, FR-038, FR-039 |
 | DSP-331 | 自動展開 | FR-032, FR-035, FR-036, FR-015, FR-039, FR-030, FR-014, FR-050 |
 | DSP-340 | アウトライン項目の状態 | FR-042, UI-040 |
-| DSP-350 | スクロール位置の契機ごとの挙動 | FR-014, FR-015, FR-041, FR-050, FR-051, UI-051, FR-033, FR-121, FR-010, FR-063, FR-081, FR-122, FR-130, FR-140, FR-143, FR-144, FR-146, UI-105, FR-028, FR-029, FR-123, FR-072, UI-027, FR-016, FR-073, FR-160, FR-161, FR-162, FR-124, FR-126, FR-164, FR-127 |
+| DSP-350 | スクロール位置の契機ごとの挙動 | FR-014, FR-015, FR-041, FR-050, FR-051, UI-051, FR-033, FR-121, FR-010, FR-063, FR-081, FR-122, FR-130, FR-140, FR-143, FR-144, FR-146, UI-105, FR-028, FR-029, FR-123, FR-072, UI-027, FR-016, FR-073, FR-160, FR-161, FR-162, FR-124, FR-126, FR-164, FR-127, FR-012 |
 | DSP-351 | 位置が復元できない場合 | FR-014 |
 | DSP-352 | 再描画と文書の切り替えで引き継ぐ状態 | FR-014, FR-015, FR-121, FR-122, FR-130, FR-140, FR-063, FR-142, FR-144, FR-145, FR-146, FR-035, FR-050, FR-080, UI-051, FR-147, FR-037, UI-033, FR-030, FR-091, UI-090, FR-028, FR-029, FR-038, FR-123, UI-034, UI-058, FR-072, MD-080, FR-073, FR-160, FR-161, UI-028, UI-059, FR-124, FR-125, FR-126, FR-163, FR-120, FR-127 |
 | DSP-360 | 検索の状態遷移 | FR-080, FR-029, UI-090 |
@@ -864,6 +864,7 @@ flowchart LR
 >
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
+> | [BUG-233](../bugs/2026-12-31-bug-233-scroll-position-images.md)（画像のある文書で、戻った位置と、見出しで開いた位置がずれる。画像を待たないのは `v1.0.0` からとみられ、器に入れる間のずれは `v1.2.0-rc.1` から。4.325.0 で足した） | **UT-842**（描画スモーク） | E2E-262 の確認内容 2・E2E-266 の確認内容 4・E2E-216 の確認内容 11（どれも前からあった） | `frontend/js/imagewait.js`・`viewer.js`・`media.js`・`imageframe.js`（FR-014, FR-051, IMP-220, IMP-228, DSP-350）、`scripts/smoke` | コードも済（4.325.0） |
 > | [BUG-234](../bugs/2026-12-31-bug-234-expanded-table-math.md)（表の拡大画面を開いたまま文書が更新されると、表の中の数式が原文の文字に戻る。`v1.2.0-rc.8` から。4.320.0 で足した） | UT-819 のケース 30〜33（描画スモーク） | E2E-358 の確認内容 12（前からあった） | `frontend/js/lazy.js`（IMP-232）、`scripts/smoke` | コードも済（4.320.0） |
 > | [BUG-235](../bugs/2026-12-31-bug-235-comment-menu-next-previous.md)（コメントの `…` のメニューの `Next` / `Previous open comment` が、開いていた吹き出しから進まない。`v1.2.0-rc.8` から。4.321.0 で足した） | 対象外（フロント側の操作） | E2E-471 の確認内容 11（前からあった）・19 | `frontend/js/comments.js`・`commentmenu.js`・`commentnav.js`・`commentview.js`（FR-164, IMP-282） | コードも済（4.321.0） |
 > | [BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)（`GitHub view` の Dark で、URL を付けたノードの枠に、GitHub には無い濃淡が付く。`v1.2.0-rc.7` からとみられる。4.322.0 で足した） | UT-835 のケース 30〜33（描画スモーク） | E2E-234 の確認内容 7（前からあった）・28。`testdata/e2e/mermaid.md` の 9 節 | `frontend/js/lazy.js`・`mermaidstyle.js`・`diagramfix.js`（MD-080, DSP-024, IMP-231）、`scripts/smoke` | コードも済（4.322.0） |
