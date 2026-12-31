@@ -127,6 +127,9 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 		if colored {
 			j.palette(stage, d, f, colors)
 		}
+		if colored && d.Name == clickFlow {
+			j.clickLabels(stage, d, f, colors.Box)
+		}
 	case roleChart:
 		if d.Name == "pie" && (colored || mono) {
 			j.slices(stage, d, f)

@@ -874,6 +874,7 @@ flowchart LR
 > | [BUG-239](../bugs/2026-12-31-bug-239-zoom-1mb-webkitgtk.md)（L1 で、約 1 MB の文書の倍率を変えると、3 秒を超えて止まる。4.327.0 で足した） | 対象外（画面） | E2E-468 の手順 3 と確認内容 7（L1。倍率の変更だけ、線を 5 秒にした） | **コードは変えない**（NFR-012 の目安を改めた。利用者の判断） | 済（4.327.0） |
 > | [BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)（L1 で、文字の入った SVG の画像を一度でも表示すると、大きな文書でコメントペインの出し入れが約 2 倍遅くなる。行番号を初めて出すのも。4.329.0 で足した） | **UT-844**（描画スモーク。本文の位置と、`#markdown` の余白） | E2E-468 の前提条件と確認内容 2・7 | `frontend/index.html`・`frontend/css/base.css`・`components.css`・`frontend/js/linenumbers.js`（IMP-202, DSP-120）、`scripts/smoke` | コードも済（4.329.0） |
 > | [BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)（Dark で、PlantUML のリンクの文字と、Mermaid のガントの URL を付けた項目の名前が読めない。`v1.0.0` から。4.331.0 で足した） | UT-835 のケース 34〜40（描画スモーク） | E2E-452 の手順 9 と確認内容 22〜24。`testdata/e2e/diagram-style.md` の 18 節 | `frontend/js/linkcolor.js`（新）・`lazy.js`・`pumlengine.js`（IMP-231, IMP-236, MD-092, DSP-275）、`scripts/smoke` | コードも済（4.331.0） |
+> | [BUG-242](../bugs/2027-01-01-bug-242-midnight-link-node-label.md)（Light の `Midnight` で、`click` を付けたフローチャートの箱の文字が見えない。説明も付けると図が描けない。`v1.2.0-rc.7` から。4.332.0 で足した） | UT-835 のケース 41〜44（描画スモーク） | E2E-452 の手順 9 と確認内容 25。`testdata/e2e/diagram-style.md` の 18 節 | `frontend/js/lazy.js`（IMP-235, DSP-275）、`scripts/smoke` | コードも済（4.332.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

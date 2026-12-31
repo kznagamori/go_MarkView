@@ -4,8 +4,7 @@
 // 一度読み込んだら state.lazy に記録し、以降は読み直さない。**読み込み中の資産は、その読み込みを待つ**
 // （drawing.js の loadScript / loadStyle。同じ資産を 2 度実行しない。Mermaid は ES モジュールなので import() が受け持つ）。
 //
-// 呼び出し側（viewer.js）が doc.needsMermaid / doc.needsKaTeX を見て呼ぶ。
-// **この条件分岐が NFR-013 の実体である。**
+// 呼び出し側（viewer.js）が doc.needsMermaid / doc.needsKaTeX を見て呼ぶ。**この条件分岐が NFR-013 の実体である。**
 //
 // **PlantUML は puml.js に、WaveDrom は wave.js に分けた**（400 行の目安。IMP-011）。**呼び出し側はこのモジュールだけを
 // import する**——PlantUML と WaveDrom の関数もここから再 export する（IMP-230 の export の置き場所）。
@@ -189,17 +188,18 @@ function mountDiagram(holder, { svg, bindFunctions, look, plain }) {
 }
 
 // isOutsideLabel は、フローチャートの部品の文字が、塗った箱の外にあるかを返す（IMP-235 の labelFixes）。箱の無い形（text・
-// brace など。はじめの形の塗りが none）・絵の名前（image と、形の無いもの）・絵の箱の上下に出る名前（icon）がそうなる。
-//
-// **SVG の中の位置の属性で見る**（Mermaid が書いた値）。描いた大きさを測ると、編集欄を開いて隠している間は 0 になる。
+// brace など。はじめの形の塗りが none）・絵の名前（image と、形の無いもの）・絵の箱の上下に出る名前（icon）がそうなる。**SVG の
+// 中の位置の属性で見る**——描いた大きさは、編集欄を開いて隠している間は 0 になる。**click を付けた部品は作りが違う**（BUG-242）
+// ——URL を付けると形と名前が a の中に入り、説明を付けると title が前に入る。
 function isOutsideLabel(label) {
-  const shape = label.closest(".node").firstElementChild;
+  const parts = [...label.closest(".node").querySelectorAll(":scope > :not(a, title), :scope > a > :not(title)")];
+  const shape = parts[0];
   if (shape.contains(label) || shape.localName === "image" || shape.getAttribute("fill") === "none") return true;
   // 円か四角の上下の端。ほかの形は、名前が中にあるので 0 のまま
   const [y, height, cy, r] = ["y", "height", "cy", "r"].map((name) => Number(shape.getAttribute(name)) || 0);
   const [from, to] = r > 0 ? [cy - r, cy + r] : [y, y + height];
-  const place = /translate\([^,]+,\s*([-\d.]+)\)/.exec(label.closest(".node > g").getAttribute("transform") || "");
-  const top = place ? Number(place[1]) : 0;
+  const place = parts.find((part) => part.contains(label)).getAttribute("transform") || "";
+  const top = Number(/translate\([^,]+,\s*([-\d.]+)\)/.exec(place)?.[1] ?? 0);
   const bottom = top + (Number(label.closest("foreignObject")?.getAttribute("height")) || 0);
   return to > from && (top >= to || bottom <= from);
 }

@@ -80,6 +80,7 @@ var styleDiagrams = []styleDiagram{
 	{Name: "flowchart", Lang: "mermaid", Role: roleBox, Group: groupBorder, Source: "flowchart LR\n  subgraph group1 [Group title]\n    A[Start box] -- edge label --> B{Choice}\n  end\n  B --> C[(Store)]"},
 	// 文字が箱の外にあるか、箱が無い形（4.177.0）
 	{Name: "箱の無い形の flowchart", Lang: "mermaid", Role: roleBox, Source: "flowchart LR\n  A[Box] --> B@{ shape: text, label: \"plain\" }\n  B --> C@{ shape: brace, label: \"comment\" }\n  C --> D@{ icon: \"x:y\", form: \"square\", label: \"below\", pos: \"b\" }"},
+	{Name: clickFlow, Lang: "mermaid", Role: roleBox, Source: clickFlowSource}, // 部品の作りが変わる（styleclick.go。BUG-242）
 	{Name: "sequenceDiagram", Lang: "mermaid", Role: roleBox, Source: "sequenceDiagram\n  autonumber\n  title Sequence title\n  participant A as Alice\n  actor B as Bob\n  participant S@{ \"type\" : \"database\" } as Store\n  A->>B: message one\n  Note over A,B: note text\n  loop every day\n    B-->>A: message two\n  end"},
 	{Name: "classDiagram", Lang: "mermaid", Role: roleBox, Group: groupBorder, Source: "classDiagram\n  namespace Shapes {\n    class Circle {\n      +int radius\n      +area() int\n    }\n  }\n  class Owner\n  Owner \"1\" --> \"*\" Circle : owns\n  Contract ()-- Owner\n  note for Owner \"class note\""},
 	{Name: "erDiagram", Lang: "mermaid", Role: roleBox, Source: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n    int age\n  }"},
@@ -292,6 +293,7 @@ type styleText struct {
 	Color  string `json:"color"`
 	Ground string `json:"ground"`
 	Base   string `json:"base"` // 真下にあったもの（canvas / label / 形の名前）
+	Link   bool   `json:"link"` // a の中の文字か（styleclick.go。4.332.0）
 }
 
 // contrast は WCAG のコントラスト比（1〜21）を返す。読めない色は 1（読めないものとして落とす）。

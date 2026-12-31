@@ -4501,7 +4501,7 @@ v1.2.0 の rc.7 の機能（FR-073。4.172.0）。検証用データは主に `t
   6. Dark のまま `Mermaid` の見た目を `GitHub` にして 1 節の図を見る。`Ctrl+Shift+G` で `GitHub view` を入れて 1 節の図を見て、もう一度押して切る。`Ctrl+Shift+T` で Light に戻し、同じように比べる
   7. `Diagram style` の枚を開き直し（`GitHub view` を入れると閉じるため）、3 つの種類の見た目をどれも `Default` に、`Color` をどちらも `None` に戻して、枚を閉じる
   8. `Diagram style` の枚を開き、`Mermaid` の見た目を `Mono` にして、17 節の 2 つの図（状態の中の状態・名前空間）を Light と Dark の両方で見る。見た目を `Default` に戻し、`Color` で `Emerald` と `Midnight` を順に選んで、17 節の図を Light と Dark の両方で見る。`Default`・`None` と Light に戻して枚を閉じる（4.187.0）
-  9. 18 節の 2 つの図（リンクのある PlantUML とガント）を見る。`Ctrl+Shift+T` で Dark にして、もう一度見る。`Diagram style` の枚を開き、`Mermaid` と `PlantUML` の見た目を `Mono` にして見て、`Default` に戻して `Color` をどちらも `Midnight` にして見る。`Ctrl+Shift+T` で Light にして、もう一度見る。`Default`・`None` に戻して枚を閉じる（4.331.0）
+  9. 18 節の 3 つの図（リンクのある PlantUML とガントと、4.332.0 で足したフローチャート）を見る。`Ctrl+Shift+T` で Dark にして、もう一度見る。`Diagram style` の枚を開き、`Mermaid` と `PlantUML` の見た目を `Mono` にして見て、`Default` に戻して `Color` をどちらも `Midnight` にして見る。`Ctrl+Shift+T` で Light にして、もう一度見る。`Default`・`None` に戻して枚を閉じる（4.331.0）
 - **確認内容**:
   1. 手順 1 で、既定の見た目の図が出ている（Mermaid は薄い藍色の地と、ごく薄い影。MD-080）
   2. **手順 2 で、どの色でも、1〜3 節の Mermaid の図の箱の地・枠・線が、選んだ色の系統にそろう**（シーケンス図とクラス図に、別の色の箱が混ざっていたら NG。**2 節の `Note` が黄色のままでも NG**。FR-073, MD-092）
@@ -4527,6 +4527,7 @@ v1.2.0 の rc.7 の機能（FR-073。4.172.0）。検証用データは主に `t
   22. **手順 9 のどの見た目でも、PlantUML の図の 4 つのリンク（`field link`・`note link`・`arrow link`・`painted link`）が、地に沈まずに読める**（Dark では明るい青。`Midnight` の Light では、箱と `note` の中だけが明るい青。MD-092, DSP-275。4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）
   23. 手順 9 の Dark で、黄色く塗った箱（`Painted`）の中の `painted link` は、青のままで読める（MD-092。4.331.0）
   24. **手順 9 の Dark で、ガントの `… link` の 5 つの名前が、その下に並ぶ `… plain` の名前と同じ色の太字で、読める**（濃い紺で帯に沈んでいたら NG。MD-092, DSP-275。4.331.0。BUG-241）
+  25. **手順 9 のどの見た目でも、フローチャートの図が描けていて、5 つの部品の文字がどれも読める。** `Midnight` の Light では、濃い箱の中の `Box link` と `Box link and Tooltip` が `Plain` と同じ白、箱の無い `Text link` と `Text Tooltip` が濃い色である（MD-092, DSP-275。4.332.0。[BUG-242](../bugs/2027-01-01-bug-242-midnight-link-node-label.md)）
 
 > [!NOTE]
 > **色の数は、W1 で 5 色 × Light / Dark の 10 通り、L1 で 2 色 × 2 の 4 通りである**（4.172.0。利用者の判断）。値の取り違えは描画スモーク（UT-835）が 10 通りとも毎回見るので、ここでは「読めるか」「そろって見えるか」を見る。

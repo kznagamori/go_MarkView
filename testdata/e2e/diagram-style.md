@@ -302,6 +302,20 @@ gantt
   click a9 href "https://example.com/style-g9"
 ```
 
+次の図の部品は、`Plain` のほかはどれも `click` を付けてあります。`Tooltip` の付いた名前は、説明も付けた部品です。
+
+```mermaid
+flowchart LR
+  A["Box link"] --> B["Box link and Tooltip"]
+  B --> C@{ shape: text, label: "Text link" }
+  C --> D@{ shape: text, label: "Text Tooltip" }
+  D --> E["Plain"]
+  click A "https://example.com/style-f1"
+  click B "https://example.com/style-f2" "Tooltip of a box"
+  click C "https://example.com/style-f3"
+  click D callback "Tooltip of a text"
+```
+
 ## 19. スクロールのための本文
 
 この段落は、本文を十分にスクロールできる長さにするために置いています。

@@ -129,7 +129,7 @@ function textsOf(svg, shapes, canvas) {
       ground = over(ground, bg, bg.a);
       base = "label";
     }
-    out.push({ text: text.slice(0, 40), color: hex(over(ground, color, color.a)), ground: hex(ground), base });
+    out.push({ text: text.slice(0, 40), color: hex(over(ground, color, color.a)), ground: hex(ground), base, link: parent.closest("a") !== null });
   }
   return out;
 }
