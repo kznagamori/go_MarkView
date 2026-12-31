@@ -158,6 +158,7 @@ function figureOf(block, kind, canvas) {
     texts: [],
     tags: [],
     shadows: [],
+    hollow: 0,
     frames: [],
     words: svg ? svg.textContent.replaceAll("\u00a0", " ") : "",
     width: svg ? svg.viewBox.baseVal?.width || svg.getBoundingClientRect().width : 0,
@@ -187,7 +188,20 @@ function figureOf(block, kind, canvas) {
   figure.tags = [...new Set([...svg.querySelectorAll("foreignObject *")].map((e) => e.localName))].sort();
   // **filter の値をそのまま返さない**——<filter> の id は図ごとに違い、同じ影でも違って見える（IMP-231。4.187.0）
   figure.shadows = [...new Set([...svg.querySelectorAll("*")].map((e) => shadowOf(e, svg)).filter((s) => s !== null).map((s) => s.value))].sort();
+  figure.hollow = hollowShadows(svg);
   return figure;
+}
+
+// hollowShadows は、影の付いた部品のうち、中の図形のどれにも塗りの無いものの数（UT-835 のケース 47。4.336.0。BUG-245）。**塗りが
+// 無いと、枠の線の影が、部品の内側に透けて見える。**
+function hollowShadows(svg) {
+  let count = 0;
+  for (const element of svg.querySelectorAll("*")) {
+    if (isCopy(element) || shadowOf(element, svg) === null) continue;
+    const parts = [element, ...element.querySelectorAll("*")].filter((part) => part.matches(SHAPES) && !isCopy(part));
+    if (parts.length > 0 && parts.every((part) => (rgba(getComputedStyle(part).fill)?.a ?? 0) === 0)) count += 1;
+  }
+  return count;
 }
 
 // waveFigure は WaveDrom の図 1 つの事実。**図は img（data: の SVG）なので、その SVG を、画面の外の影の木（shadow root）に

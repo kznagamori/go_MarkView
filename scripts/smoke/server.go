@@ -211,6 +211,11 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 
+	case "/_smoke_frontmatter.js":
+		// Front Matter の見た目（UT-845。4.335.0）。
+		s.serveAsset(w, "collectfrontmatter.js")
+		return
+
 	case "/_smoke_ring.js":
 		// 図の中のリンクのフォーカスの枠（UT-843。4.326.0）。
 		s.serveAsset(w, "collectring.js")

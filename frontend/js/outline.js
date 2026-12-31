@@ -17,11 +17,13 @@ const LINE_RATIO = 0.15;
 let observer = null;
 let order = []; // 文書順の見出し { id, element }。observeHeadings が本文を差し替えるたびに作り直す
 let active = ""; // いま強調している見出し ID
+let deps = {}; // main.js が渡すもの（initOutline）
 
 // initOutline はアウトラインを初期化する（IMP-211）。
 //
-// クリックは #outline の 1 か所で受ける（IMP-322 と同じ考え方）。
-export function initOutline() {
+// クリックは #outline の 1 か所で受ける（IMP-322 と同じ考え方）。deps は focusViewer（IMP-220。viewer.js を import すると循環する）。
+export function initOutline(handlers) {
+  deps = handlers;
   $("outline").addEventListener("click", onClick);
 }
 
@@ -131,6 +133,9 @@ function ensureVisible(item) {
 function onClick(event) {
   const item = event.target.closest("li[data-id]");
   if (!item) return;
+
+  // 項目はフォーカスを受け取らないので、押すと body へ落ちている。戻さないと、続けて押した PageDown で本文が動かない（UI-051。BUG-243）
+  deps.focusViewer();
 
   // **findInDocument と document.getElementById を使わない**（IMP-224, AR-053）。前者は接頭辞を
   // 補って先に探すため `## user-content-foo` の見出しへ移り、後者は画面の要素に当たる（BUG-011）。

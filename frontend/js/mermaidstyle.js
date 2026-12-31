@@ -4,7 +4,7 @@
 // **state も DOM も読まない純粋な関数だけとし、import してよいのは diagramcolors.js だけ**（IMP-200）。値は引数で受ける。
 // 呼び出し側（lazy.js）が、図 1 枚ごとに mermaid.initialize へ渡す。**initialize は、呼ぶたびに前の設定をすべて置き換える。**
 
-import { colorsOf, monoOf } from "./diagramcolors.js";
+import { colorsOf, groundOf, monoOf } from "./diagramcolors.js";
 
 // GitHub の図（Mermaid 12 の neo）に寄せる設定（IMP-231, DSP-024。4.168.0）。GitHub view と、見た目の設定が GitHub のときに
 // 使う。**値は DSP-024 の表と対で直す**（GitHub が変わったら追いかけるのは GitHub view だけ。MD-002）。
@@ -125,7 +125,7 @@ export function mermaidConfig({ dark, style, color, type = "", flat = false }) {
   }
 
   const base = { ...COMMON, theme: dark ? "dark" : "default" };
-  return color === "" ? base : { ...base, themeVariables: colorVariables(colorsOf(color, dark), type) };
+  return color === "" ? base : { ...base, themeVariables: colorVariables(colorsOf(color, dark), type, dark) };
 }
 
 // labelFixes は、変数では色を分けられない文字の直し方（{ selector, color, outside } の並び）を返す（IMP-235。4.177.0）。描いた
@@ -149,11 +149,12 @@ export function labelFixes({ dark, style, color, type = "" }) {
 
 // colorVariables は、選んだ色を当てる変数（IMP-235 の表）。**図の種類で分ける**——箱の図に渡す値をグラフに渡すと、軸の文字や
 // 枝の名前が地に沈む。
-function colorVariables(c, type) {
+function colorVariables(c, type, dark) {
   // critTextColor は、ガントの「急ぎ」の帯（赤いまま残す）の上の文字。箱の外の色だと、赤い地で読みにくい色がある
   if (CHART_TYPES.has(type)) return { textColor: c.outer, titleColor: c.outer, critTextColor: "#ffffff" };
 
   const flow = FLOW_TYPES.test(type);
+  const ground = groundOf(c, dark); // 入れ物の地。透明のままだと、影が内側に透ける（BUG-245）
   return {
     ...boxVariables(c),
     mainBkg: c.box,
@@ -165,11 +166,11 @@ function colorVariables(c, type) {
     primaryTextColor: c.inner,
     classText: c.inner, // 省くと、Midnight の Light でクラス図の文字が箱の地と同じ色になる
     requirementTextColor: c.inner,
-    clusterBkg: c.container,
+    clusterBkg: ground,
     clusterBorder: c.line,
-    compositeBackground: c.container,
-    compositeTitleBackground: c.container,
-    altBackground: c.container, // 複合状態の中の複合状態。省くと、そこだけテーマの地が残る（BUG-131）
+    compositeBackground: ground,
+    compositeTitleBackground: ground,
+    altBackground: ground, // 複合状態の中の複合状態。省くと、そこだけテーマの地が残る（BUG-131）
     signalColor: c.line,
     actorLineColor: c.line,
     signalTextColor: c.outer,
@@ -180,7 +181,7 @@ function colorVariables(c, type) {
     // 図の種類ごとの色分けの並び。渡さないと、シーケンス図・クラス図・ER 図に色分けが残る。**フローチャートと状態遷移図は、
     // サブグラフの色をこの並びから取る**（clusterBkg より先）ので、値を変える
     borderColorArray: twelve(flow ? c.line : c.border),
-    bkgColorArray: twelve(flow ? c.container : c.box),
+    bkgColorArray: twelve(flow ? ground : c.box),
   };
 }
 

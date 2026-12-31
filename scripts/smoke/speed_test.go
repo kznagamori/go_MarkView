@@ -7,7 +7,7 @@ import "testing"
 // TestCheckHeadingSpeed は UT-829 の表を検証する。数は speedHeadings / speedLimitMS を使わずに書く（UT-031）。
 func TestCheckHeadingSpeed(t *testing.T) {
 	ok := func() speedReport {
-		return speedReport{Imported: true, Headings: 1000, Items: 1000, Current: 1000, RenderMS: 5, ObserveMS: 4, SyncMS: 3}
+		return speedReport{Imported: true, Headings: 1000, Items: 1000, Current: 1000, RenderMS: 5, ObserveMS: 4, SyncMS: 3, ClickFocus: "viewer"}
 	}
 
 	tests := []struct {
@@ -49,6 +49,11 @@ func TestCheckHeadingSpeed(t *testing.T) {
 			name:   "7 outline.js を読めなければ、失敗は 1 件だけ",
 			mutate: func(r *speedReport) { *r = speedReport{Error: "Failed to fetch"} },
 			want:   []string{"outline.js を読めない: Failed to fetch"},
+		},
+		{
+			name:   "8 項目を押した後のフォーカスが本文ペインに無ければ落ちる（BUG-243 の形）",
+			mutate: func(r *speedReport) { r.ClickFocus = "BODY" },
+			want:   []string{`項目を押した後のフォーカスが "BODY" にある`},
 		},
 		{
 			name: "1 1,000 個の見出しがすべてそろい、合計 12 ms なら合格する",

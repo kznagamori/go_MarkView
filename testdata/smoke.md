@@ -1,6 +1,6 @@
 ---
 title: 描画スモークテスト用の文書
-tags: [smoke, e2e]
+tags: [[smoke, e2e], test]
 math: 値の中の $x_1$ と、関数$y$は
 owner: {name: markview, role: test}
 ---

@@ -15,9 +15,9 @@ var smokeRefLayout = refLayout{
 		originWrongKey, originNoKey, originBadShape,
 	},
 	Tables: []string{
-		// 先頭の Front Matter の器の中の表（4.118.0）: 一番外の縦の表、tags の 1 行の表、owner の横の表。
+		// 先頭の Front Matter の器の中の表（4.118.0）: 一番外の縦の表、tags の 1 行の表とその中の 1 行の表（4.337.0）、owner の横の表。
 		// **目印を持たない GFM の要素**（table: の目印を持たず、並べ替えのボタンも付かない。FR-029。UT-815 のケース 32）
-		originGFMNone, originGFMNone, originGFMNone,
+		originGFMNone, originGFMNone, originGFMNone, originGFMNone,
 		originGFM, // 本体 2 行（ボタンが付く）
 		originGFM, // 本体 1 行（ボタンが付かない）
 		originWrongKey, originNoKey, originBadShape,
@@ -27,10 +27,10 @@ var smokeRefLayout = refLayout{
 	},
 	Cells: []string{
 		// 先頭の Front Matter の器の中のセル（4.118.0。文書の順）: title の th・td、tags の th・td と中の 1 行の表の
-		// td 2 つ（smoke / e2e）、math の th・td（4.219.0）、owner の th・td と中の横の表の th 2 つ（name / role）・td 2 つ（markview / test）。
+		// td 2 つ（1 つ目の中の 1 行の表の td 2 つ（smoke / e2e）と、test。4.337.0）、math の th・td（4.219.0）、owner の th・td と中の横の表の th 2 つ（name / role）・td 2 つ（markview / test）。
 		// どれも cell: の目印を持たない（gfm-none）
 		originGFMNone, originGFMNone,
-		originGFMNone, originGFMNone, originGFMNone, originGFMNone,
+		originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
 		originGFMNone, originGFMNone,
 		originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone, originGFMNone,
 		// 本体 2 行の表: 見出し 2 + 本体 2 行 x 2 列

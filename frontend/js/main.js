@@ -221,7 +221,7 @@ async function boot() {
   // ツリーのフィルターの枚（IMP-271）と並べ替えの枚（IMP-272）。文言の拡張子は Go の定義から（FR-037）。上で写した値を使う
   initTreeFilter(init.extensions, { focusViewer });
   initTreeSort({ focusViewer });
-  initOutline();
+  initOutline({ focusViewer });
   initViewer({ onFollow: followLink });
   initPanes({ focusViewer });
   initSearch();

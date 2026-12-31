@@ -496,6 +496,7 @@ runtime.OnFileDrop(ctx, func(x, y int, paths []string) {
 ```
 
 - **選んだファイルも、ツリールートにするディレクトリも、実物の綴りに直してから使う**（`session.ActualPath`。IMP-192。4.144.0。BUG-075）。
+- **初めに、空のパスを取り除き（`session.DropPaths`）、1 つも残らなければ何もしない**（FR-011。4.339.0。[BUG-248](../bugs/2027-01-01-bug-248-drag-inside-window-error.md)）。**編集欄の確かめ（`edit-busy`）より先に行う**——後にすると、編集の途中で図をなぞっただけで警告が出る。Linux の Wails v2.15.0（`window.c` の `onDragDataReceived`）は、ドロップされた一覧の中にファイルのパスに直せないもの（`data:`・`https:` など）があると、そこで一覧を打ち切り、**直せたパスが 1 つも無くても、空の文字列を 1 つのパスとして渡す**。画像を `<img>` で出している図をなぞって窓の中で離すだけで、これが起きる。
 - 複数パスから対象を選ぶ判定（FR-011）は Go 側で行う。**対象は開けるファイル（`mdfile.IsOpenable`。Markdown・図・画像）である**（4.75.0）。
 - **フロントエンドで編集欄が開いている間（`App.editBoxOpen`。`SetEditBoxOpen`）は、開かずに拒み、`error` イベントで `ErrorDTO{Kind: "edit-busy"}` を送る**（FR-140。4.75.0）。ツリールートも変えない。**Linux ではドロップが JavaScript を通らずにここへ届く**（下の IMPORTANT）ため、フロントエンドだけでは止められない。
 - **README の無いディレクトリのドロップでは、文書のイベント（`document:opened`）が続かない。** 表示中の文書の表示用パスを運べるのは `tree:root-changed` だけなので、`TreeRootDTO`（IMP-319）に新しいツリールートから求めたものを載せる（4.130.0。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）。

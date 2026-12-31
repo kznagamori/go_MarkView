@@ -46,6 +46,8 @@ type report struct {
 
 	BodyPlace bodyPlaceReport `json:"bodyPlace"` // github 部（bodyplace.go。4.329.0）
 
+	FrontMatter frontMatterReport `json:"frontMatter"` // github 部（frontmatter.go。4.335.0）
+
 	Search searchReport `json:"search"` // assets 部（search.go。4.198.0）
 
 	Picture pictureReport `json:"picture"` // assets 部（picture.go。4.172.0）

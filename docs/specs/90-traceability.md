@@ -186,7 +186,7 @@ flowchart LR
 | UI-040 | アウトラインペインの表示仕様 | IMP-224, IMP-240, IMP-153 | DSP-110, DSP-113, DSP-030, DSP-111, DSP-114, DSP-340, DSP-380 |
 | UI-041 | ペインの並び順 | IMP-202 | DSP-310 |
 | UI-050 | 本文ペインの表示仕様 | IMP-220, IMP-228, IMP-202, IMP-280, IMP-258 | DSP-120, DSP-122, DSP-030, DSP-041, DSP-124, DSP-380, DSP-024, DSP-132, DSP-135 |
-| UI-051 | スクロール | IMP-220, IMP-295, IMP-271, IMP-270, IMP-272, IMP-254, IMP-240, IMP-256, IMP-280 | DSP-350, DSP-352, DSP-311 |
+| UI-051 | スクロール | IMP-220, IMP-295, IMP-271, IMP-270, IMP-272, IMP-254, IMP-240, IMP-256, IMP-280, IMP-224 | DSP-350, DSP-352, DSP-311 |
 | UI-052 | 本文ペインに表示する状態画面 | IMP-250, IMP-192, IMP-307, IMP-210, IMP-290, IMP-224, IMP-315, IMP-242 | DSP-180, DSP-181, DSP-182, DSP-300, DSP-015, DSP-301, DSP-302, DSP-113, DSP-021 |
 | UI-053 | 図と画像のボタン | IMP-228, IMP-247, IMP-203, IMP-290, IMP-295, IMP-264, IMP-254, IMP-221, IMP-269, IMP-257, IMP-259, IMP-274 | DSP-124, DSP-102, DSP-101, DSP-251, DSP-024, DSP-176, DSP-136 |
 | UI-054 | 表の並べ替えボタン | IMP-229, IMP-247, IMP-203, IMP-290, IMP-295, IMP-269 | DSP-125, DSP-102, DSP-024 |
@@ -452,7 +452,7 @@ flowchart LR
 | IMP-221 | コピーボタン | FR-060, FR-061, AR-062, FR-120, NFR-030, UI-057, FR-150, UI-053, FR-072, MD-003, FR-127 |
 | IMP-222 | スクロール連動 | FR-042, AR-051, NFR-012, AR-053, FR-041, BR-054 |
 | IMP-223 | リンククリックの捕捉 | FR-050, MD-026, MD-070, AR-060, FR-142, MD-021, AR-053, FR-053, FR-110, MD-081, UI-104, FR-140, FR-145, AR-051 |
-| IMP-224 | アウトラインの構築 | FR-040, FR-041, MD-026, UI-040, AR-053, FR-042, UI-052, BR-054 |
+| IMP-224 | アウトラインの構築 | FR-040, FR-041, MD-026, UI-040, AR-053, FR-042, UI-052, UI-051, BR-054 |
 | IMP-225 | GitHub Alerts のアイコン付与 | MD-040, MD-072 |
 | IMP-226 | 画像の読み込み失敗 | FR-022, FR-111, NFR-061, FR-122, FR-027, MD-071, FR-110, FR-070, MD-072 |
 | IMP-227 | 見出しのアンカー | MD-020, MD-021, AR-053 |
@@ -875,6 +875,13 @@ flowchart LR
 > | [BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)（L1 で、文字の入った SVG の画像を一度でも表示すると、大きな文書でコメントペインの出し入れが約 2 倍遅くなる。行番号を初めて出すのも。4.329.0 で足した） | **UT-844**（描画スモーク。本文の位置と、`#markdown` の余白） | E2E-468 の前提条件と確認内容 2・7 | `frontend/index.html`・`frontend/css/base.css`・`components.css`・`frontend/js/linenumbers.js`（IMP-202, DSP-120）、`scripts/smoke` | コードも済（4.329.0） |
 > | [BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)（Dark で、PlantUML のリンクの文字と、Mermaid のガントの URL を付けた項目の名前が読めない。`v1.0.0` から。4.331.0 で足した） | UT-835 のケース 34〜40（描画スモーク） | E2E-452 の手順 9 と確認内容 22〜24。`testdata/e2e/diagram-style.md` の 18 節 | `frontend/js/linkcolor.js`（新）・`lazy.js`・`pumlengine.js`（IMP-231, IMP-236, MD-092, DSP-275）、`scripts/smoke` | コードも済（4.331.0） |
 > | [BUG-242](../bugs/2027-01-01-bug-242-midnight-link-node-label.md)（Light の `Midnight` で、`click` を付けたフローチャートの箱の文字が見えない。説明も付けると図が描けない。`v1.2.0-rc.7` から。4.332.0 で足した） | UT-835 のケース 41〜44（描画スモーク） | E2E-452 の手順 9 と確認内容 25。`testdata/e2e/diagram-style.md` の 18 節 | `frontend/js/lazy.js`（IMP-235, DSP-275）、`scripts/smoke` | コードも済（4.332.0） |
+> | [BUG-243](../bugs/2027-01-01-bug-243-outline-click-focus.md)（アウトラインの項目を押した後、`PageDown` で本文が動かない。`v1.0.0` から。4.334.0 で足した） | UT-829 のケース 8（描画スモーク） | E2E-252 の手順 4・確認内容 5 | `frontend/js/outline.js`・`main.js`（IMP-224）、`scripts/smoke` | コードも済（4.334.0） |
+> | [BUG-244](../bugs/2027-01-01-bug-244-front-matter-yaml-colors.md)（Front Matter の原文の YAML の色が、本文の YAML のコードと違う。`v1.2.0-rc.6` から。4.335.0 で足した） | **UT-845**（描画スモーク） | E2E-413 の確認内容 4 | `scripts/genchroma`・`frontend/css/chroma.css`（IMP-114, DSP-013）、`scripts/smoke` | コードも済（4.335.0） |
+> | [BUG-245](../bugs/2027-01-01-bug-245-container-shadow-inside.md)（図の色を選ぶと、Mermaid の囲みの内側に影の線が透け、状態遷移図の下の角で枠が二重に見える。`v1.2.0-rc.7` から。4.336.0 で足した） | UT-835 のケース 45〜47（描画スモーク） | E2E-452 の確認内容 26 | `frontend/js/mermaidstyle.js`・`diagramcolors.js`（IMP-235, DSP-275）、`scripts/smoke` | コードも済（4.336.0） |
+> | [BUG-246](../bugs/2027-01-01-bug-246-nested-front-matter-line-number.md)（Front Matter の表で、値が入れ子の表の行だけ、行番号が文字より約 7px 上に出る。`v1.2.0-rc.5` から。4.337.0 で足した） | UT-845 のケース 7〜10（描画スモーク） | E2E-412 の確認内容 30 | `frontend/js/linehead.js`（IMP-267）、`scripts/smoke`・`testdata/smoke.md` | コードも済（4.337.0） |
+> | [BUG-247](../bugs/2027-01-01-bug-247-png-preparing-late.md)（L1 で、大きな図を続けて PNG に保存すると、2 回目から `Preparing the PNG...` が遅れて出る。`v1.2.0-rc.5` から。4.338.0 で足した） | なし（フロント側。Chromium では起きない） | E2E-423 の手順 6・確認内容 6 | `frontend/js/pngpanel.js`・`pngimage.js`（IMP-254, IMP-255） | コードも済（4.338.0） |
+> | [BUG-248](../bugs/2027-01-01-bug-248-drag-inside-window-error.md)（L1 で、WaveDrom の図をマウスでなぞると、`Not a supported file:` が出る。4.339.0 で足した） | UT-846 | E2E-431 の手順 8・確認内容 26 | `internal/session/drop.go`・`desktop/drop.go`（IMP-313） | コードも済（4.339.0） |
+> | [BUG-249](../bugs/2027-01-01-bug-249-list-marker-below-diagram.md)（図から始まるリストの項目で、黒丸と番号が図の下端に出る。`v1.0.0` から。4.340.0 で足した） | UT-826 のケース 85〜88（描画スモーク） | E2E-412 の確認内容 31 | `frontend/css/components.css`（DSP-250）、`scripts/smoke` | コードも済（4.340.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

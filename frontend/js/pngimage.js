@@ -31,8 +31,8 @@ export function pngSize(svg, scale) {
 
 // makePng は図の svg から PNG の base64（data: の接頭辞なし）を作る（IMP-255 の手順 1〜6）。作れなければ例外を投げる。
 //
-// options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml' | 'wavedrom', source }。source は
-// 鍵の合うブロックの原文（ownSource。色を変えて描き直すときと、WaveDrom の図で使う）。
+// options: { scale, colors: 'light' | 'dark', transparent, kind: 'mermaid' | 'plantuml' | 'wavedrom', source, drawn }。
+// source は鍵の合うブロックの原文（ownSource。色を変えて描き直すときと、WaveDrom の図で使う）。drawn は svg を描いたときのテーマ。
 //
 // **WaveDrom の図**（4.131.0）では svg に表示中の img を受け、**色が表示中のテーマと同じでも、いつも source から SVG を作り
 // 直す**（画面には img しか無い。1 枚 3〜24 ミリ秒。IMP-234）。Transparent では矢印の上の文字の下敷きも塗らない。
@@ -43,10 +43,10 @@ export function pngSize(svg, scale) {
 export async function makePng(svg, options) {
   const applied = options.kind === "plantuml" && followsSetting((options.source || "").split("\n")) && !isErrorDiagram(svg.textContent);
   const classic = applied && state.plantumlTheme === "classic";
-  // 1. 使う SVG: 色が表示中のテーマと同じなら画面の図（描き直さない）。違えば保存の色で描き直す（本文には入れない）
+  // 1. 使う SVG: 色が、図を描いたときのテーマ（drawn。無ければ表示中のもの）と同じなら画面の図（描き直さない）。違えば保存の色で描き直す（本文には入れない）
   let used = svg;
   if (options.kind === "wavedrom") used = await redrawWaveDrom(options);
-  else if (!classic && options.colors !== state.theme) used = await redraw(options);
+  else if (!classic && options.colors !== (options.drawn || state.theme)) used = await redraw(options);
 
   // 2. 複製して（表示中の図を変えない）、本来の大きさ × 倍率を width / height に書く（ベクタのまま目的の大きさで描かせる）
   const size = pngSize(used, options.scale);

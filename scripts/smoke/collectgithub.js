@@ -6,9 +6,10 @@
 // いないことは、図を一度も描いていないページでしか確かめられない。
 
 import { collectBodyPlace } from "./_smoke_bodyplace.js";
+import { collectFrontMatter } from "./_smoke_frontmatter.js";
 import { collectCodeTurns } from "./_smoke_codeview.js";
 import { collectMermaid } from "./_smoke_collect.js";
-import { collectItemDrops, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
+import { collectItemDrops, collectItemFigures, collectItemHeads, collectItemMarks, collectMathItems } from "./_smoke_items.js";
 import { collectOverlay } from "./_smoke_overlay.js";
 import { collectLinkRing } from "./_smoke_ring.js";
 
@@ -86,6 +87,9 @@ export async function collectGitHub({ lazy, refs, state, tablesort }, root, bloc
   // 本文の置き場所（UT-844。4.329.0）。本文ペインの幅と行番号の列を変えて、元に戻す
   await collectBodyPlace({ state, root }, report.bodyPlace);
 
+  // Front Matter の見た目（UT-845。4.335.0）
+  await collectFrontMatter({ refs, state, root }, report.frontMatter);
+
   // 最後に、図をコードにしたまま出入りする（UT-838 のケース 7・8。4.187.0）
   const { diagramLook } = await import("./js/state.js");
   const redraw = () => {
@@ -127,7 +131,7 @@ async function collectStage(refs, state, root, blocks) {
     noLinks: collectNoLinks(refs, root),
     markers: collectMarkerLines(root),
     itemMarks: collectItemMarks(root),
-    itemHeads: { ...collectItemHeads(root), drops: await collectItemDrops(root) },
+    itemHeads: { ...collectItemHeads(root), drops: await collectItemDrops(root), figures: collectItemFigures(root) },
     empties: collectEmptyCodes(root),
     headings: collectHeadingMaths(root),
     ...collectMathSpaces(root),

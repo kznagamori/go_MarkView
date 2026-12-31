@@ -228,6 +228,7 @@ go_MarkView/
 │       ├── spelling_windows.go 1 要素ずつ FindFirstFile で名前を引く（IMP-031, IMP-191）
 │       ├── spelling_other.go   何もしない（IMP-031）
 │       ├── dialog.go           ファイルのダイアログの初めのディレクトリ（DialogDir。FR-010, FR-123, IMP-198。4.130.0。BUG-067）
+│       ├── drop.go             ドロップで届いたパスから空のものを除く（DropPaths。FR-011, IMP-313。4.339.0。BUG-248）
 │       ├── cascade.go          新しいウィンドウをずらす段数の判断とずらす量の判断（ParseCascade・CascadeShift。UI-011, IMP-193。4.186.0）
 │       ├── window.go           起動したウィンドウを画面に収める大きさ（FitWindow。UI-011, IMP-193。4.116.0 で一覧に足した。BUG-035 の rc.3 の実装から実物にある）
 │       └── *_test.go

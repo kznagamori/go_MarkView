@@ -160,6 +160,8 @@ func checkGitHub(_ renderer.Result, _ goVisible, got report) []string {
 
 	failures = append(failures, checkBodyPlace(got.BodyPlace)...) // bodyplace.go（4.329.0）
 
+	failures = append(failures, checkFrontMatter(got.FrontMatter)...) // frontmatter.go（4.335.0）
+
 	return append(failures, checkOverlay(got.Overlay)...) // overlay.go（4.318.0）
 }
 
@@ -291,6 +293,7 @@ func checkGitHubStage(set *failureSet, layout refLayout, stage githubStage) {
 	checkItemMarks(set, stage)
 	checkItemHeads(set, stage)
 	checkItemDrops(set, stage)
+	checkItemFigures(set, stage)
 	checkEmptyCodes(set, stage)
 	checkHeadingMaths(set, stage)
 	checkMathSpaces(set, stage)

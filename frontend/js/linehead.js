@@ -72,8 +72,8 @@ export function headOf(mark, target) {
   return box || firstLine(target);
 }
 
-// ownHead は自分の目印を持つ要素の先頭の位置を返す。原文は 1 行目、描いた図と数式（と、それから始まる項目）は上端、水平線は中央、thead と tr は最初のセル、
-// それ以外は要素の先頭の行。**Front Matter の表の状態は表の行（tr の目印）が出すので、器は出さない。**
+// ownHead は自分の目印を持つ要素の先頭の位置を返す。原文は 1 行目、描いた図と数式（と、それから始まる項目）は上端、水平線は中央、thead と tr は最初のセル
+// （Front Matter の表で値が入れ子の表の行は、その表の最初のセル）、それ以外は要素の先頭の行。**Front Matter の表の状態は表の行（tr の目印）が出すので、器は出さない。**
 function ownHead(element) {
   const source = isHolder(element) ? sourceLines(element) : null;
   if (source) return { ...rectOf(source[0]), codeLine: lineOf(element) }; // <pre lang> の器は行の目印が無く、0（番号は 1 つだけ）
@@ -97,8 +97,21 @@ function ownHead(element) {
   }
   let box = element;
   if (element.tagName === "THEAD") box = element.querySelector("tr > :is(th, td)") || element;
-  else if (element.tagName === "TR") box = element.querySelector(":scope > :is(th, td)") || element;
+  else if (element.tagName === "TR") box = nestedCell(element) || element.querySelector(":scope > :is(th, td)") || element;
   return firstLine(box);
+}
+
+// nestedCell は、Front Matter の表の行 row の、値の中の表の最初のセルを返す（そのセルの中も表なら、その中へ進む）。値が表でなければ
+// null。**キーのセルで測ると、中の表の枠とセルの余白の分だけ、番号が値の文字より上に出る**（1 段で約 7px。BUG-246）。
+function nestedCell(row) {
+  if (!row.closest(".front-matter-table")) return null;
+  let found = null;
+  for (let cell = row.querySelector(":scope > td"); cell; cell = found) {
+    const table = cell.querySelector(":scope > table:first-child");
+    if (!table) return found;
+    found = table.querySelector("tr > :is(th, td)");
+  }
+  return null;
 }
 
 // leadingBlock は要素の先頭にある、自分の目印（鍵の合う data-line）を持つ見えている子孫か、見出しか、表の最初のセルか、コード（生 HTML

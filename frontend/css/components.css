@@ -959,9 +959,12 @@
   line-height: calc(1em * var(--line-height-code) + 2 * var(--md-8));
 }
 
-/* 描いた図には足さない（印の位置が変わる。図の器は横に動かないので、印は切り取られない） */
+/* 描いた図では、本文の 1 行と同じ行にして、印を図の上端の 1 行目に出す（DSP-250。4.340.0。BUG-249）。行が無いと、印は図を置いた
+   行の下端に付く。**器の書体（等幅）のままにしない**——文字の基準線がずれて、図が 1px 下がる */
 .markdown-body li .code-block:has(> :is(.mermaid-rendered, .plantuml-rendered, .wavedrom-rendered):not([hidden]))::before {
-  content: none;
+  font-family: var(--font-ui);
+  font-size: var(--md-em);
+  line-height: var(--line-height-body);
 }
 
 /* 下の余白は、.code-block と同じく器が持つ */

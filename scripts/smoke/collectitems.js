@@ -1,5 +1,5 @@
 // collectitems.js — 描画スモークテストのページ側で、リストの項目の印（黒丸と番号）と項目の高さに関わる事実を集める
-// （BR-054, UT-826 のケース 63〜75・81〜84。DSP-121, DSP-024, IMP-220）。
+// （BR-054, UT-826 のケース 63〜75・81〜88。DSP-121, DSP-024, IMP-220）。
 //
 // **ここでも判定しない。** collectgithub.js が 400 行の目安（IMP-011）に近いため分けた。
 
@@ -52,6 +52,37 @@ export async function collectItemDrops(root) {
     box.remove();
     if (measured === undefined) delete app.dataset.itemMarker;
     else app.dataset.itemMarker = measured;
+  }
+}
+
+// collectItemFigures は、描いた図から始まる項目を 3 種類その場で組み立て、項目の印を置く行（器の ::before）の計算後の値と、その行が図を
+// 動かすかを返す（UT-826 のケース 85〜88。4.340.0。BUG-249）。shift は図の上端、grow は項目の高さの、行があるときと無いときの差（px）。
+export function collectItemFigures(root) {
+  const box = document.createElement("div");
+  const picture = '<svg width="80" height="60" viewBox="0 0 80 60"></svg>';
+  const kinds = { mermaid: picture, plantuml: picture, wavedrom: '<img width="80" height="60" alt="">' };
+  box.innerHTML = Object.entries(kinds).map(([kind, figure]) => `<ul><li><div class="code-block"><pre hidden><code>x</code></pre><div class="${kind}-rendered">${figure}</div></div></li></ul>`).join("");
+  root.append(box);
+  const off = document.createElement("style");
+  off.textContent = ".markdown-body li .code-block::before { content: none !important; }";
+  try {
+    return Object.keys(kinds).map((kind) => {
+      const block = box.querySelector(`.${kind}-rendered`);
+      const item = block.closest("li");
+      const measure = () => ({ top: block.firstElementChild.getBoundingClientRect().top - item.getBoundingClientRect().top, height: item.getBoundingClientRect().height });
+      const row = getComputedStyle(block.parentElement, "::before");
+      const text = getComputedStyle(item);
+      const look = (style) => [style.fontFamily.split(",")[0], style.fontSize, style.lineHeight].join(" / ");
+      const result = { kind, line: row.content !== "none" && row.display === "block" && row.height === "0px", look: look(row), text: look(text) };
+      const made = measure();
+      document.head.append(off);
+      const bare = measure();
+      off.remove();
+      return { ...result, shift: made.top - bare.top, grow: made.height - bare.height };
+    });
+  } finally {
+    off.remove();
+    box.remove();
   }
 }
 

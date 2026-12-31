@@ -267,8 +267,8 @@ func TestSmokeMarksLayout(t *testing.T) {
 		origins []string
 		want    int
 	}{
-		{"表", smokeRefLayout.Tables, 12},
-		{"セル", smokeRefLayout.Cells, 38},
+		{"表", smokeRefLayout.Tables, 13},
+		{"セル", smokeRefLayout.Cells, 40},
 		{"修飾できるブロック", smokeRefLayout.Texts, 148},
 		{"行の目印", smokeRefLayout.Lines, 219},
 		{"Front Matter の器", smokeRefLayout.FrontMatters, 4},

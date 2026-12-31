@@ -96,6 +96,45 @@ type itemHeads struct {
 	Measured string     `json:"measured"` // 測定が #app に付けた印。描画スモークのブラウザ（Chromium）では空
 	Heads    []itemHead `json:"heads"`
 	Drops    []float64  `json:"drops"` // 印の行を下げた長さ（px）。1 行目が文字 1 行の表・2 行の表・水平線の後ろの表（4.300.0。BUG-223）
+
+	Figures []itemFigure `json:"figures"` // 描いた図から始まる項目（4.340.0。BUG-249）
+}
+
+// itemFigure は、描いた図から始まる項目 1 つの、項目の印（黒丸と番号）を置く行の事実（DSP-250。BUG-249）。
+//
+// 行が無いと、印は図を置いた行の下端に付く。Chromium でも起きるが、印の位置は読めないので、原因の CSS を見る。
+type itemFigure struct {
+	Kind  string  `json:"kind"`  // mermaid / plantuml / wavedrom
+	Line  bool    `json:"line"`  // 器の先頭に、高さ 0 の行があるか
+	Look  string  `json:"look"`  // その行の、書体の並びの先頭 / 文字の大きさ / 行の高さ
+	Text  string  `json:"text"`  // 項目の文字の行の、同じ値
+	Shift float64 `json:"shift"` // 行があることで、図の上端が動いた長さ（px）
+	Grow  float64 `json:"grow"`  // 行があることで、項目の高さが増えた長さ（px）
+}
+
+// smokeItemFigures は、見る図の種類の並び。maxFigureShift は、図の位置と項目の高さの差の許容（px。計算の丸めの分）。
+var smokeItemFigures = []string{"mermaid", "plantuml", "wavedrom"}
+
+const maxFigureShift = 0.1
+
+// checkItemFigures は、図から始まる項目の印が、文字から始まる項目と同じ高さに置かれ、図を動かさないことを見る。
+func checkItemFigures(set *failureSet, stage githubStage) {
+	if len(stage.ItemHeads.Figures) != len(smokeItemFigures) {
+		set.add(fmt.Sprintf("図から始まる項目が %d 個（%d 個を期待）", len(stage.ItemHeads.Figures), len(smokeItemFigures)), 0)
+		return
+	}
+	for i, figure := range stage.ItemHeads.Figures {
+		switch want := smokeItemFigures[i]; {
+		case figure.Kind != want:
+			set.add(fmt.Sprintf("図から始まる項目が %q（%q を期待）", figure.Kind, want), i)
+		case !figure.Line:
+			set.add(fmt.Sprintf("%s の図から始まる項目に、項目の印を置く行が無い（印が図の下端に出る。BUG-249）", want), i)
+		case figure.Look != figure.Text:
+			set.add(fmt.Sprintf("%s の図から始まる項目の印の行が %q（文字の行と同じ %q を期待）", want, figure.Look, figure.Text), i)
+		case math.Abs(figure.Shift) > maxFigureShift || math.Abs(figure.Grow) > maxFigureShift:
+			set.add(fmt.Sprintf("%s の図から始まる項目の印の行が、図を %.1fpx、項目の高さを %.1fpx 変えている", want, figure.Shift, figure.Grow), i)
+		}
+	}
 }
 
 // smokeItemHeads は testdata/smoke.md の、項目の頭の印の並び。**人が書いた値**（UT-031）。

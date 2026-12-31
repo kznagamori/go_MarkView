@@ -114,6 +114,18 @@ export async function collectSpeed(root, headings, report) {
   // 強調された項目の id を、渡した見出しの並びの番号（1 起点）に直す。決まっていなければ 0。
   const current = items.find((item) => item.classList.contains("current"));
   report.speed.current = current ? headings.findIndex((heading) => heading.id === current.dataset.id) + 1 : 0;
+
+  // 項目を押した後に、フォーカスが本文ペインにあるか（FR-041, UI-051。BUG-243）。**先にどこにもフォーカスの無い形にする**——
+  // 合成のクリックは、本物のマウスと違ってフォーカスを動かさない。
+  try {
+    const { focusViewer } = await import("./js/viewer.js");
+    outline.initOutline({ focusViewer });
+    document.activeElement?.blur();
+    items[0].click();
+    report.speed.clickFocus = document.activeElement.id || document.activeElement.nodeName;
+  } catch (error) {
+    report.speed.clickFocus = message(error);
+  }
 }
 
 // TITLE は図の題（title:）の文字の要素（Mermaid 13。4.168.0）。

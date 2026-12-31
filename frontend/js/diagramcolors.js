@@ -5,7 +5,7 @@
 // 期待（scripts/smoke の stylePalette・styleGrays）を同じ変更で直す**——期待はここから読まない（UT-835）。
 
 // palette は 1 組の色。box = 箱の地、border = 箱の枠、line = 線、inner = 箱の中の文字、outer = 箱の外の文字、
-// container = ほかの部品を囲む入れ物（サブグラフ・パッケージなど）の地。
+// container = ほかの部品を囲む入れ物（サブグラフ・パッケージなど）の地。**Mermaid には groundOf を通して渡す。**
 const palette = (box, border, line, inner, outer, container = "transparent") => ({ box, border, line, inner, outer, container });
 
 // 選べる 5 色。Light は Mermaid 13 の公式ページの 5 色（Emerald の線だけは枠と同じ色にした）、Dark は MarkView の値（DSP-275）。
@@ -41,6 +41,13 @@ export const COLOR_NAMES = Object.keys(COLORS);
 // colorsOf は色の名前と明暗から 1 組の色を返す。
 export function colorsOf(name, dark) {
   return COLORS[name][dark ? "dark" : "light"];
+}
+
+// groundOf は、Mermaid の入れ物（サブグラフ・名前空間・複合状態）の地。透明の組では、画面の地の色（--canvas-default と同じ値）に
+// する（DSP-275。4.336.0）——透明だと、入れ物の影が内側に透け、複合状態の下の角で枠が二重に見える（BUG-245）。
+export function groundOf(c, dark) {
+  if (c.container !== "transparent") return c.container;
+  return dark ? "#0d1117" : "#ffffff";
 }
 
 // Mono（白黒）の色と、グラフの項目を見分ける灰色（DSP-275。4.177.0。利用者が候補の画像から選んだ）。

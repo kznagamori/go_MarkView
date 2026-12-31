@@ -278,6 +278,7 @@ type styleFigure struct {
 	Texts       []styleText `json:"texts"`   // 文字と、その真下の地
 	Tags        []string    `json:"tags"`    // Mermaid のラベルの中の要素の名前
 	Shadows     []string    `json:"shadows"` // 影（計算後の filter）
+	Hollow      int         `json:"hollow"`  // 影の付いた部品のうち、塗りの無いものの数（stylecontainer.go。4.336.0）
 	Words       string      `json:"words"`   // 図の中の文字
 	Frames      []nodeFrame `json:"frames"`  // Mermaid の箱の枠（stylelink.go。4.322.0）
 }

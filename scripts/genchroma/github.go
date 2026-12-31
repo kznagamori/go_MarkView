@@ -81,6 +81,10 @@ var boldFamilies = map[string]bool{
 	"pl-mdr": true, // diff の範囲の行（@@ -1,3 +1,4 @@）。4.223.0
 }
 
+// frontMatterFormats は、Front Matter の原文（UI-057）にもなる言語。値は器の data-format（IMP-125）。原文は .code-block でも
+// data-lang でもないので、選択子を別に並べる（DSP-013。4.335.0。BUG-244）。
+var frontMatterFormats = map[string]bool{"yaml": true, "toml": true}
+
 // writeGitHubView は言語とクラスの組ごとの色（と太さ）を書く。**選択子は data-lang（IMP-115）の値で、大文字と小文字を区別しない**（i。
 // data-lang は書かれたとおりに出る）。Dark は #app[data-theme="dark"] と書き、詳細度で Light の行に勝たせる。4.149.0 までは
 // #app[data-view="github"] .is-markdown の下に書き、GitHub view の間だけ効いた。
@@ -88,7 +92,7 @@ func writeGitHubView(b *bytes.Buffer) error {
 	b.WriteString(`
 /* --- 言語とクラスの組ごとの色（DSP-013, IMP-114。4.131.0。4.150.0 から既定の表示でも使う） ---
    言語とクラスの組ごとに、GitHub で一番多く使われている色を当てる。言語は data-lang で選び、chroma が同じ字句解析器を引く
-   名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま */
+   名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま。YAML は、Front Matter の原文にも同じ色を当てる（4.335.0） */
 `)
 
 	for _, theme := range []string{"light", "dark"} {
@@ -113,7 +117,12 @@ func writeGitHubView(b *bytes.Buffer) error {
 				weight = "  font-weight: bold;\n"
 			}
 
-			fmt.Fprintf(b, "\n%s .markdown-body .code-block:is(%s) .%s {\n  color: %s;\n%s}\n", app, names, c.class, color, weight)
+			source := ""
+			if frontMatterFormats[c.lang] {
+				source = fmt.Sprintf(",\n%s .markdown-body .front-matter[data-format=\"%s\"] > .front-matter-source .%s", app, c.lang, c.class)
+			}
+
+			fmt.Fprintf(b, "\n%s .markdown-body .code-block:is(%s) .%s%s {\n  color: %s;\n%s}\n", app, names, c.class, source, color, weight)
 		}
 	}
 

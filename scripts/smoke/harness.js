@@ -191,6 +191,7 @@ async function main() {
     overlay: { imported: false, error: "", placed: 0, images: 0, views: [], focus: [], panel: [], saved: [] }, // 4.318.0（github 部。UT-841）
     linkRing: { imported: false, error: "", links: [], changes: {}, png: {} }, // 4.326.0（github 部。UT-843）
     bodyPlace: { imported: false, error: "", column: 0, written: [], places: [] }, // 4.329.0（github 部。UT-844）
+    frontMatter: { imported: false, error: "", looks: [], rows: [] }, // 4.335.0（github 部。UT-845）
     comments: {
       imported: false,
       error: "",

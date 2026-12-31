@@ -8,7 +8,8 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/renderer"
 )
 
-// 見出しの多い文書の速さの検査（BR-054, E2E-109 の 18, AR-051, IMP-222, IMP-223, UT-829。BUG-043）。
+// 見出しの多い文書の速さと、アウトラインの項目を押した後のフォーカスの検査（BR-054, E2E-109 の 18, AR-051, FR-041, IMP-222〜IMP-224,
+// UT-829。BUG-043・BUG-243）。
 //
 // ページは、実行のたびに作る見出し 1,000 個の文書で、本番の outline.js のアウトラインの組み立て（renderOutline）・
 // 監視の登録（observeHeadings）・末尾での現在位置の判定（syncActive）を呼び、かかった時間と数を返す。**見出しを
@@ -74,6 +75,8 @@ type speedReport struct {
 	RenderMS  float64 `json:"renderMs"`  // アウトラインの組み立て
 	ObserveMS float64 `json:"observeMs"` // 監視の登録
 	SyncMS    float64 `json:"syncMs"`    // 末尾での現在位置の判定
+
+	ClickFocus string `json:"clickFocus"` // アウトラインの項目を押した後に、フォーカスのある要素（id か、無ければ要素の名前。BUG-243）
 }
 
 func (s speedReport) total() float64 { return s.RenderMS + s.ObserveMS + s.SyncMS }
@@ -115,6 +118,12 @@ func checkHeadingSpeed(got speedReport) []string {
 		failures = append(failures,
 			fmt.Sprintf("見出しの多い文書: 合わせて %.0f ms かかった（%d ms 以内。組み立て %.0f・監視の登録 %.0f・末尾での判定 %.0f。AR-051, BUG-043）",
 				total, speedLimitMS, got.RenderMS, got.ObserveMS, got.SyncMS))
+	}
+
+	if got.ClickFocus != "viewer" {
+		failures = append(failures,
+			fmt.Sprintf("見出しの多い文書: アウトラインの項目を押した後のフォーカスが %q にある（viewer を期待。PageDown が効かない。FR-041, UI-051, BUG-243）",
+				got.ClickFocus))
 	}
 
 	return failures

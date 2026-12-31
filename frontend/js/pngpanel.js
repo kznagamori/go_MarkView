@@ -20,6 +20,9 @@ import { clearSticky, showMessage } from "./status.js";
 import { S } from "./strings.js";
 import { $, isTabKey } from "./util.js";
 
+// PAINT_WAIT は、画面が描かれるのを待つ上限（ms）。最小化していると requestAnimationFrame が呼ばれない。
+const PAINT_WAIT = 500;
+
 let limits = { maxPixels: 0, maxSide: 0 };
 let deps = { api: null, notify() {}, focusViewer() {}, isDialogOpen: () => false, isExpandOpen: () => false };
 let els = null;
@@ -219,6 +222,18 @@ function onBackground(value) {
   saveConfig();
 }
 
+// painted は、いま変えた画面が 1 回描かれるのを待つ（手順 2b。4.338.0。BUG-247）。
+//
+// **画像を作る処理は画面と同じスレッドで動く**ので、待たずに始めると、終わるまで知らせもボタンの淡色も見えない。WebKitGTK では、
+// 同じ図の 2 回目から、画像の読み込みを待つ間が無くなり、知らせが 1.5〜2 秒遅れた。描く合図（requestAnimationFrame）は描く前に
+// 届くので、次のタスクまで待つ。
+function painted() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, PAINT_WAIT);
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+  });
+}
+
 // startSave は保存の流れ（IMP-254 の表の手順 1〜7）。
 async function startSave() {
   const source = current;
@@ -231,17 +246,24 @@ async function startSave() {
   // 2. 保存ダイアログを出すまで消さない情報（UI-060）
   showMessage(S.pngPreparing, "info", { sticky: true });
 
+  // 渡すものは、待つ前に読む（待つ間の再描画とテーマの切り替えで、図と食い違わないように）
   const [kind, number] = source.key.split(":");
+  const options = {
+    scale: Number(checked(els.scale)),
+    colors: checked(els.colors),
+    transparent: checked(els.background) === "transparent",
+    kind,
+    source: source.block ? ownSource(source.block) : null,
+    drawn: state.theme,
+  };
+  // 2b. 知らせとボタンの状態が画面に出てから作り始める
+  await painted();
+  if (mine !== seq) return; // 待つ間に取りやめた
+
   let data;
   try {
-    // 3. PNG の base64 を作る（色が表示中のテーマと違えば描き直す。IMP-255）
-    data = await makePng(source.svg, {
-      scale: Number(checked(els.scale)),
-      colors: checked(els.colors),
-      transparent: checked(els.background) === "transparent",
-      kind,
-      source: source.block ? ownSource(source.block) : null,
-    });
+    // 3. PNG の base64 を作る（色が、図を描いたときのテーマと違えば描き直す。IMP-255）
+    data = await makePng(source.svg, options);
   } catch {
     if (mine === seq) {
       deps.notify({ kind: "png-create", message: "", path: "" });

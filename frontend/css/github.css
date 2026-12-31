@@ -28,6 +28,12 @@
   min-height: 1.5em;
 }
 
+/* 描いた図から始まる項目の、項目の印を置く行（components.css の ::before。BUG-249）も、本文の行に合わせる */
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:has(> :is(.mermaid-rendered, .plantuml-rendered, .wavedrom-rendered):not([hidden]))::before {
+  font-family: var(--font-github);
+  line-height: 1.5;
+}
+
 /* --- 表（DSP-122） ---
    見出しのセルに地を敷かない。並べ替えのボタン（DSP-125）は出さず、ボタンのために足していた
    見出しのセルの右の余白も 13px に戻す。行は tablesort.js の suspendSort が元の順に戻す（IMP-229） */

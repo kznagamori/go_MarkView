@@ -186,6 +186,9 @@ func (j *styleJudge) figure(stage styleStage, d styleDiagram, f styleFigure) {
 	if mono && d.Group != groupNone {
 		j.group(stage, d, f)
 	}
+	if colored && d.Lang == "mermaid" && d.Role.followsSetting() {
+		j.container(stage, d, f, colors.Line)
+	}
 	if mono && d.Role == roleWaveReg {
 		j.registers(stage, d, f)
 	}
@@ -223,6 +226,8 @@ func (j *styleJudge) palette(stage styleStage, d styleDiagram, f styleFigure, c 
 	}
 	if stage.Name == "light/midnight" {
 		fills, strokes = append(fills, styleContainer), append(strokes, styleContainer)
+	} else if d.Group != groupNone {
+		fills = append(fills, containerGround(stage))
 	}
 	add := func(what, color string) {
 		j.add(stage.Name, d.Name, "%sに、選んだ色でない %s がある（渡していない値がある。IMP-235, IMP-236, DSP-275）", what, color)

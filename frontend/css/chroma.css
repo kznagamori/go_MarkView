@@ -156,7 +156,7 @@
 
 /* --- 言語とクラスの組ごとの色（DSP-013, IMP-114。4.131.0。4.150.0 から既定の表示でも使う） ---
    言語とクラスの組ごとに、GitHub で一番多く使われている色を当てる。言語は data-lang で選び、chroma が同じ字句解析器を引く
-   名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま */
+   名前（別名と拡張子）をすべて並べる。表に無い組は上の色のまま。YAML は、Front Matter の原文にも同じ色を当てる（4.335.0） */
 
 #app .markdown-body .code-block:is([data-lang="c" i], [data-lang="h" i], [data-lang="idc" i]) .cp {
   color: #cf222e;
@@ -333,11 +333,13 @@
   color: #0550ae;
 }
 
-#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
+#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l,
+#app .markdown-body .front-matter[data-format="yaml"] > .front-matter-source .l {
   color: #0a3069;
 }
 
-#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
+#app .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt,
+#app .markdown-body .front-matter[data-format="yaml"] > .front-matter-source .nt {
   color: #0550ae;
 }
 
@@ -513,10 +515,12 @@
   color: #79c0ff;
 }
 
-#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .l,
+#app[data-theme="dark"] .markdown-body .front-matter[data-format="yaml"] > .front-matter-source .l {
   color: #a5d6ff;
 }
 
-#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt {
+#app[data-theme="dark"] .markdown-body .code-block:is([data-lang="yaml" i], [data-lang="yml" i]) .nt,
+#app[data-theme="dark"] .markdown-body .front-matter[data-format="yaml"] > .front-matter-source .nt {
   color: #7ee787;
 }

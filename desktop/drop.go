@@ -18,6 +18,13 @@ import (
 // 結果は document:opened で送る。フロントエンドの呼び出しではなく OS の
 // 操作で表示対象が変わるためである（IMP-320）。
 func (a *App) onFileDrop(paths []string) {
+	// **ファイルでもディレクトリでもないもの（Web のリンク、なぞった図や画像など）なら、何もしない**（FR-011。4.339.0。
+	// BUG-248）。編集欄の確かめより先に行う——後にすると、編集の途中で図をなぞっただけで警告が出る。
+	paths = session.DropPaths(paths)
+	if len(paths) == 0 {
+		return
+	}
+
 	// **編集欄が開いている間は、開かずに拒み、ツリールートも変えない**（FR-140, IMP-313。4.75.0）。
 	// Linux ではドロップが JavaScript を通らずにここへ届くため、フロントエンドだけでは止められない
 	// （IMP-313 の IMPORTANT）。値はフロントエンドが SetEditBoxOpen で知らせたもの。
@@ -51,7 +58,7 @@ func (a *App) onFileDrop(paths []string) {
 
 		// 開けるファイルでもディレクトリでもない。ツリーも本文も変えず、
 		// 対応していない旨をステータスへ出す（FR-011 の表の 4 行目）。
-		a.emit(eventError, newErrorDTO(firstPath(paths), document.ErrNotSupported))
+		a.emit(eventError, newErrorDTO(paths[0], document.ErrNotSupported))
 		return
 	}
 	target = session.ActualPath(target) // 実物の綴りで持つ（IMP-192。BUG-075）
@@ -71,14 +78,6 @@ func (a *App) editBoxIsOpen() bool {
 	defer a.mu.Unlock()
 
 	return a.editBoxOpen
-}
-
-// firstPath は一覧の先頭を返す。空なら空文字。
-func firstPath(paths []string) string {
-	if len(paths) == 0 {
-		return ""
-	}
-	return paths[0]
 }
 
 // dropTarget はドロップされたパスから開く対象を選ぶ（IMP-313, FR-011）。

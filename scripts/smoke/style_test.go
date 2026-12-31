@@ -80,6 +80,9 @@ func okStyle() styleReport {
 				}
 				f.Boxes = append(f.Boxes, group)
 			}
+			if _, colored := testPalette[stage.Name]; colored && d.Group != groupNone { // 色を選んだ図の入れ物（ケース 45）
+				f.Boxes = append(f.Boxes, styleBox{Fill: testGrounds[stage.Name], Alpha: 100, Stroke: colors[2]})
+			}
 
 			switch d.Role {
 			case roleChart:

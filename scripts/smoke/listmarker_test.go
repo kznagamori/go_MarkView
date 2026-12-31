@@ -90,7 +90,7 @@ func itemHeadsOK(on bool) itemHeads {
 	if on {
 		drops = []float64{0, 24, 25}
 	}
-	return itemHeads{Drops: drops, Heads: []itemHead{
+	return itemHeads{Drops: drops, Figures: itemFiguresOK(), Heads: []itemHead{
 		{Text: "table", Kind: "table", Made: true}, {Text: "wrapped", Kind: "table", Made: true}, {Text: "captiontext first", Kind: "text", Made: true},
 		{Text: "after empty", Kind: "text", Made: true}, {Text: "", Kind: "rule", Made: true},
 	}}
@@ -152,6 +152,51 @@ func TestCheckItemDrops(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			set := &failureSet{}
 			checkItemDrops(set, githubStage{On: tt.on, ItemHeads: itemHeads{Drops: tt.drops}})
+			if tt.want == "" {
+				wantFailures(t, set.lines(), 0, "")
+			} else {
+				wantFailures(t, set.lines(), 1, tt.want)
+			}
+		})
+	}
+}
+
+// itemFiguresOK は、正しい実装の結果（どちらの表示でも同じ）。
+func itemFiguresOK() []itemFigure {
+	const line = `"Noto Sans" / 16px / 25.6px`
+	return []itemFigure{
+		{Kind: "mermaid", Line: true, Look: line, Text: line},
+		{Kind: "plantuml", Line: true, Look: line, Text: line},
+		{Kind: "wavedrom", Line: true, Look: line, Text: line},
+	}
+}
+
+// TestCheckItemFigures は UT-826 のケース 85〜88 を検証する（根拠: MD-022 / DSP-250, BR-054。BUG-249）。
+func TestCheckItemFigures(t *testing.T) {
+	change := func(i int, f func(*itemFigure)) []itemFigure {
+		figures := itemFiguresOK()
+		f(&figures[i])
+		return figures
+	}
+	tests := []struct {
+		name    string
+		figures []itemFigure
+		want    string
+	}{
+		{"正しい結果", itemFiguresOK(), ""},
+		{"85 行が無ければ落ちる（BUG-249 の形）", change(0, func(f *itemFigure) { f.Line = false }), "mermaid の図から始まる項目に、項目の印を置く行が無い"},
+		{"86 書体が等幅のままなら落ちる", change(1, func(f *itemFigure) { f.Look = `"Liberation Mono" / 16px / 25.6px` }), `plantuml の図から始まる項目の印の行が "\"Liberation Mono\" / 16px / 25.6px"`},
+		{"86 行の高さが違っても落ちる", change(2, func(f *itemFigure) { f.Look = `"Noto Sans" / 16px / 30px` }), "wavedrom の図から始まる項目の印の行が"},
+		{"87 図が下がれば落ちる", change(0, func(f *itemFigure) { f.Shift = 1 }), "図を 1.0px、項目の高さを 0.0px 変えている"},
+		{"87 項目が低くなっても落ちる", change(2, func(f *itemFigure) { f.Grow = -5.7 }), "図を 0.0px、項目の高さを -5.7px 変えている"},
+		{"87 ちょうど 0.1px は通す", change(1, func(f *itemFigure) { f.Shift, f.Grow = 0.1, -0.1 }), ""},
+		{"88 1 つも無ければ落ちる（何も見ないまま通らない）", nil, "図から始まる項目が 0 個"},
+		{"88 並びが違えば落ちる", change(0, func(f *itemFigure) { f.Kind = "wavedrom" }), `図から始まる項目が "wavedrom"（"mermaid" を期待）`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			set := &failureSet{}
+			checkItemFigures(set, githubStage{ItemHeads: itemHeads{Figures: tt.figures}})
 			if tt.want == "" {
 				wantFailures(t, set.lines(), 0, "")
 			} else {
