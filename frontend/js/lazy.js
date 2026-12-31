@@ -280,14 +280,17 @@ export async function redrawMermaid(root, gen = startDrawing()) {
 // **auto-render を使わない。** Go 側が `.math-inline` / `.math-block` として
 // 範囲を確定させており（IMP-113）、デリミタ走査は不要かつ有害である。
 //
-// **GitHub view の間に文字で出しているもの（data-as-text。IMP-269）は描かない。** KaTeX を待つ間に切り替わりうるので、描く相手は
-// 読み終えてから選び直す——先に選んだものを描くと、`$` を含む文字を TeX ソースとして描く。
+// **GitHub view の間に文字で出しているもの（data-as-text。IMP-269）は描かない。** KaTeX を待つ間に切り替わりうるので、描いてよいかは
+// 読み終えてから確かめる——先に決めると、`$` を含む文字を TeX ソースとして描く（BUG-143）。**描く相手には、始めるときに集めたものも
+// 入れる**——待つ間に拡大画面へ移った表（IMP-259）の中の数式は、root の外にある（BUG-234。4.320.0）。
 export function drawMath(root) {
-  const undrawn = () => [...root.querySelectorAll(":is(.math-inline, .math-block):not([data-rendered], [data-as-text])")];
-  if (undrawn().length === 0) return Promise.resolve();
+  const UNDRAWN = ":is(.math-inline, .math-block):not([data-rendered], [data-as-text])";
+  const undrawn = () => [...root.querySelectorAll(UNDRAWN)];
+  const first = undrawn();
+  if (first.length === 0) return Promise.resolve();
 
   return ensureKaTeX().then(() => {
-    const targets = undrawn();
+    const targets = [...new Set([...first, ...undrawn()])].filter((element) => element.isConnected && element.matches(UNDRAWN));
     for (const element of targets) {
       const source = element.textContent; // Go 側が入れた TeX ソース
       element.dataset.rendered = "1";

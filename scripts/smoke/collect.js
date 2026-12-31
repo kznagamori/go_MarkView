@@ -389,5 +389,5 @@ export function collectMath(root, sources, report) {
     }
   });
 
-  report.math = { total: targets.length, katex, failed };
+  report.math = { ...report.math, total: targets.length, katex, failed };
 }

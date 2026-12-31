@@ -110,4 +110,5 @@ type mathResult struct {
 	Total  int      `json:"total"`
 	KaTeX  int      `json:"katex"`
 	Failed []string `json:"failed"`
+	Late   lateMath `json:"late"` // 描く相手の選び方（latemath.go。4.320.0）
 }

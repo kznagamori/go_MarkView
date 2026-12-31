@@ -1269,7 +1269,10 @@ document.querySelectorAll('#markdown .math-inline, #markdown .math-block')
 - **KaTeX の auto-render 拡張（`renderMathInElement`）を使わない。** Go 側の変換段階でデリミタ（`$` / `$$`）は既に除去されているため、デリミタ走査では一致しない。加えて auto-render は本文全体を走査するため、コードブロック内の `$` を数式と誤認する余地が生じ、MD-060 の「コードブロック内の `$` は数式として解釈しない」に反する。数式の範囲判定は Go 側の 1 箇所に集約する。
 - 要素ごとに `katex.render` を呼ぶため、1 つの数式の失敗が他の数式へ波及しない。
 - **独立した行に描くか（`displayMode`）は、要素と Go の付けた印（`data-display`。IMP-113）だけで決める**（`isDisplayMath`。4.206.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)）: `data-display="default"` は `GitHub view` でない間だけ（**`.math-block` に付いたものも**。リストの項目などの中のもの。4.220.0。[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)）、印の無い `.math-block` と `data-display="block"` はいつも。**印を先に見る。**画面で前後の行を見て決めない（AR-031）。
-- **`GitHub view` の間に文字で出しているもの（`data-as-text`。IMP-269）は描かない。描く相手は、KaTeX を読み終えてから選び直す**（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）——待つ間に `GitHub view` が切り替わると、先に選んだものは中身が文字に替わっており、`$` を含む文字を TeX として描く。
+- **`GitHub view` の間に文字で出しているもの（`data-as-text`。IMP-269）は描かない**（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)）。
+- **描く相手は、始めるときに集めたものと、KaTeX を読み終えたときに `root` の中にあるものを合わせ、そのうち、読み終えた時点で「まだ描いていない・文字で出していない（`data-as-text` が無い）・画面の木につながっている」ものとする**（4.320.0。[BUG-234](../bugs/2026-12-31-bug-234-expanded-table-math.md)。4.319.0 までは、読み終えた時点の `root` の中だけから選んでいた）。
+  - 始めるときに集めたものを加えるのは、待つ間に、表が拡大画面へ移る（IMP-259。IMP-220 の手順 10c）ためである。移った表の中の数式は `root` の外にあり、選び直すだけでは漏れて、原文の文字のまま残る。資産が読み込み済みでも、待ちは必ず 1 回入る
+  - 読み終えた時点で確かめるのは、待つ間に `GitHub view` が切り替わると、先に集めたものの中身が文字に替わっており、`$` を含む文字を TeX として描くためである（BUG-143）。木から外れたもの（前の文書のもの）は、描いても見えないので飛ばす
 - 失敗時は `throwOnError: false` により元のソースが赤字で出力される。DSP-271 の「元のソースを `--danger-fg` の等幅テキストで表示」と一致する。
 - **`errorColor` を必ず渡す。** 省略すると KaTeX が既定の `#cc0000` を**インラインスタイル**として書き込み、CSS からは `!important` なしに上書きできない。テーマにも追従しなくなる。トークンを参照する式（`var(--danger-fg)`）をそのまま渡せば、解決は要素の位置で起きるため Light / Dark の双方に追従する。
 - **`GitHub view`（FR-072）でも描き直さない**（4.131.0）。KaTeX は、見える HTML（`.katex-html`）と、読み上げのための MathML（`.katex-mathml`）の両方を出している（`output` の既定の `htmlAndMathml`。**変えない**）。`GitHub view` では CSS が MathML の側を見せて HTML の側を隠す（DSP-024）——描き直した場合と寸法が同じになることを試作で確かめた。

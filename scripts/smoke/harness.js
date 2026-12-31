@@ -43,7 +43,7 @@ import {
 import { collectMarks } from "./_smoke_marks.js";
 
 // 4.133.0 の検査（WaveDrom・GitHub view・処理系の動き・画面の枠・速さ。UT-825〜UT-829）。
-import { collectEngine, collectOverflow, collectPicture, collectScale, collectSearch, collectSpeed, themesLoaded } from "./_smoke_misc.js";
+import { collectEngine, collectLateMath, collectOverflow, collectPicture, collectScale, collectSearch, collectSpeed, themesLoaded } from "./_smoke_misc.js";
 import { collectGitHub } from "./_smoke_github.js";
 import { collectWave, collectWaveDark, collectWaveLimits, fillWaveProbe, hasWaveDrom, probeIsClean } from "./_smoke_wave.js";
 // Mermaid が描く間に SVG を測らないこと（UT-833。BUG-082。4.168.0）。
@@ -262,6 +262,7 @@ async function drawDocument(root, config, report) {
       measured();
     }
     await lazy.drawMath(root);
+    report.math.late = await collectLateMath(lazy);
 
     // BR-054 は PlantUML も検査対象とする（E2E-109）。
     if (typeof lazy.drawPlantUML !== "function") {

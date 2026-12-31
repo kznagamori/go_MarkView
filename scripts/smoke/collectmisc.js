@@ -27,6 +27,33 @@ export async function collectEngine(lazy, root, report) {
   });
 }
 
+// collectLateMath は、本番の drawMath を呼んだ直後（KaTeX を待っている間）に、数式を 1 つずつ、器の外へ移す・文字で出す印を付ける・
+// 画面の木から外す、の 3 つの形にして、描いたかどうかを返す（UT-819 のケース 30〜33。BUG-234, BUG-143。4.320.0）。**資産が読み込み
+// 済みでも、待ちは必ず 1 回入る**ので、いつ呼んでも同じに見える。足した要素は取り除く。
+export async function collectLateMath(lazy) {
+  const [host, stage] = [document.createElement("div"), document.createElement("div")];
+  const [moved, kept, asText, gone] = ["a_1", "b_2", "c_3", "d_4"].map((source) => {
+    const math = document.createElement("span");
+    math.className = "math-inline";
+    math.textContent = source;
+    host.append(math);
+    return math;
+  });
+  document.body.append(host, stage);
+
+  const drawing = lazy.drawMath(host);
+  stage.append(moved);
+  asText.dataset.asText = "1";
+  gone.remove();
+  await drawing;
+
+  const drawn = (math) => math.querySelector(".katex") !== null;
+  const late = { measured: true, moved: drawn(moved), kept: drawn(kept), asText: drawn(asText), gone: drawn(gone) };
+  host.remove();
+  stage.remove();
+  return late;
+}
+
 // collectOverflow は html と body の、中身の大きさと表示領域の大きさを返す（UT-828。BUG-057）。**図と数式を描き終えて
 // から呼ぶ**——同梱資産が枠の外に足す要素は、描いた後に現れる。
 export function collectOverflow(report) {
