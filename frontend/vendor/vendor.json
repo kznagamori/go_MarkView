@@ -5,7 +5,7 @@
     "spdx": "MIT",
     "license": "mermaid/LICENSE",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30"
+    "fetched": "2026-12-31"
   },
   {
     "name": "@braintree/sanitize-url",
@@ -13,7 +13,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -22,7 +22,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -31,7 +31,7 @@
     "spdx": "Apache-2.0",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -40,7 +40,7 @@
     "spdx": "Apache-2.0",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -58,7 +58,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -67,7 +67,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -76,7 +76,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -85,7 +85,7 @@
     "spdx": "BSD-3-Clause",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -94,7 +94,7 @@
     "spdx": "BSD-3-Clause",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -103,7 +103,7 @@
     "spdx": "BSD-3-Clause",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -112,7 +112,7 @@
     "spdx": "ISC",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -121,7 +121,7 @@
     "spdx": "ISC",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -130,7 +130,7 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -139,7 +139,7 @@
     "spdx": "BSD-3-Clause",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
@@ -148,16 +148,16 @@
     "spdx": "MIT",
     "license": "mermaid/THIRD_PARTY_NOTICES",
     "source": "https://registry.npmjs.org/@mermaid-js/mermaid-max/-/mermaid-max-13.0.0.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "bundledIn": "Mermaid"
   },
   {
     "name": "KaTeX",
-    "version": "0.19.5",
+    "version": "0.19.6",
     "spdx": "MIT",
     "license": "katex/LICENSE",
-    "source": "https://registry.npmjs.org/katex/-/katex-0.19.5.tgz",
-    "fetched": "2026-12-30"
+    "source": "https://registry.npmjs.org/katex/-/katex-0.19.6.tgz",
+    "fetched": "2026-12-31"
   },
   {
     "name": "PlantUML",
@@ -165,7 +165,7 @@
     "spdx": "MIT",
     "license": "plantuml/LICENSE",
     "source": "https://registry.npmjs.org/@plantuml/core/-/core-1.2026.10.tgz",
-    "fetched": "2026-12-30",
+    "fetched": "2026-12-31",
     "removedThemes": [
       "sunlust"
     ]
@@ -212,7 +212,7 @@
     "spdx": "MIT",
     "license": "wavedrom/LICENSE",
     "source": "https://registry.npmjs.org/wavedrom/-/wavedrom-3.11.1.tgz",
-    "fetched": "2026-12-30"
+    "fetched": "2026-12-31"
   },
   {
     "name": "onml",
@@ -256,7 +256,7 @@
     "spdx": "MIT",
     "license": "json5/LICENSE.md",
     "source": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",
-    "fetched": "2026-12-30"
+    "fetched": "2026-12-31"
   },
   {
     "name": "core-js",
