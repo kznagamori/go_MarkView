@@ -731,7 +731,7 @@ flowchart TD
   25. 手順 16 で、キーの名前に細い枠が付き、図の大きさは倍率を変えても変わらない（DSP-021, DSP-121。4.281.0。BUG-206）
   26. **手順 17 で、8 節の図の文字が、どちらの表示でも最後まで読める**——1 つ目の箱は `…/desktop/index.html` まで、2 つ目の箱は `…/desktop` まで、3 つ目の箱は `DELETE here` まで（**W1 と L1 の両方で見る**。MD-080。4.293.0。[BUG-218](../bugs/2026-12-30-bug-218-mermaid-label-shifted.md)）。右へずれて終わりが切れていたら NG。短い行（`Web Desktop`）の中央が長い行の中央とそろわないのは OK
   27. 手順 17 で、`GitHub view` を切っているときは、コードの文字に薄い地が付いている（DSP-121。4.293.0。BUG-218）
-  28. **手順 6 で、Dark のとき、1 節の `Open URL` と、9 節の図の `Round`・`Choice`・`Store`・`Own border` の枠が、GitHub と同じく 1 色である**（左から右へ薄れない）。URL の無い `Plain` の枠は、GitHub と同じく左から右へ薄れる（MD-080, DSP-024。4.322.0。[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)）。**GitHub の枠が 1 色でない・`Own border` の枠の色が違うなら、MarkView の NG とせず、そのまま記録する**（この 4 つの形は、GitHub の実物で確かめていない）
+  28. **手順 6 で、Dark のとき、1 節の `Open URL` と、9 節の図の `Round`・`Choice`・`Store`・`Own border` の枠が、GitHub と同じく 1 色である**（左から右へ薄れない）。URL の無い `Plain` の枠は、GitHub と同じく左から右へ薄れる（MD-080, DSP-024。4.322.0。[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)）。GitHub の側も 1 色であることは、実物で確かめてある（2026-12-31。4.324.0）——違って見えるなら、GitHub の変更かどうかを確かめる（MD-002）
 
 > [!IMPORTANT]
 > **確認内容 4 の「ウィンドウが遷移しない」が要である**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。v1.0.0 では、`click` の URL のノードを押すと
