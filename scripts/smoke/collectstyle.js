@@ -67,6 +67,7 @@ function shapesOf(svg) {
       element,
       box,
       fill: closed && fill ? { ...fill, a: fill.a * Number(style.fillOpacity) * opacity } : null,
+      gradient: style.stroke.startsWith("url("),
       stroke: stroke && parseFloat(style.strokeWidth) > 0 ? { ...stroke, a: stroke.a * Number(style.strokeOpacity) * opacity } : null,
     });
   }
@@ -157,6 +158,7 @@ function figureOf(block, kind, canvas) {
     texts: [],
     tags: [],
     shadows: [],
+    frames: [],
     words: svg ? svg.textContent.replaceAll("\u00a0", " ") : "",
     width: svg ? svg.viewBox.baseVal?.width || svg.getBoundingClientRect().width : 0,
   };
@@ -172,6 +174,14 @@ function figureOf(block, kind, canvas) {
       .filter((s) => s.fill && s.fill.a > 0 && area(s) >= MIN_BOX)
       .map((s) => ({ fill: hex(s.fill), alpha: Math.round(s.fill.a * 100), stroke: s.stroke ? hex(s.stroke) : "" })),
   );
+  // Mermaid の箱の枠（UT-835 のケース 30〜33。4.322.0）。URL を付けたノードは a の中にある
+  if (kind === "mermaid") {
+    figure.frames = unique(
+      shapes
+        .filter((s) => (s.gradient || s.stroke) && s.fill && area(s) >= MIN_BOX)
+        .map((s) => ({ link: s.element.closest("a") !== null, stroke: s.gradient ? "gradient" : hex(s.stroke) })),
+    );
+  }
   figure.lines = unique(shapes.filter((s) => s.stroke && s.stroke.a > 0 && (!s.fill || s.fill.a === 0)).map((s) => hex(s.stroke)));
   figure.texts = unique(textsOf(svg, shapes, ground));
   figure.tags = [...new Set([...svg.querySelectorAll("foreignObject *")].map((e) => e.localName))].sort();

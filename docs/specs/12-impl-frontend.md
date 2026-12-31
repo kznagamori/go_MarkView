@@ -1247,6 +1247,11 @@ const GITHUB_DARK = { useGradient: true, edgeLabelBackground: "rgba(88, 88, 88, 
   - 登場人物は **`.actor`** で選ぶ（4.190.0）。箱（`rect`）のほかに、`database` などの形も含む。
   - **書き手が文字の色を決めたノード（`style` か `classDef` の `color`）は、その色のままで、下線だけを付ける**（MD-080。4.190.0）。**見分けは、文字を包む `g` の `fill` 属性の有無で行う**——Mermaid 13 は、書き手が色を決めたときだけ書く。ラベルの `style` の `color` は、決めていなくてもいつも書くので使えない。
   - **色は `var(--accent-fg)` ではなく、計算した値で書く**（`util.js` の `themeColor`。4.190.0）。PNG 保存は図だけを画像に読むので、変数が効かない（IMP-255）。値は、その図を描く明暗のもの（保存の `Colors` は、表示中のテーマと違いうる）。
+- **URL を付けたノードの枠を 1 色にする**（同じ `githubLinks`。MD-080。4.322.0。[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)）: Dark では `useGradient` がすべてのノードに効くので、描いた後に、`a` の中の図形のうち、`stroke` が `url(` で始まるものだけを書き換える。
+  - **色は、同じ図をグラデーションなしで描き直して、同じ順番の図形の `stroke` から写す。** `renderOnce` が、GitHub の見た目で、かつ、描いた SVG の `a` の中にグラデーションの枠があるときだけ、`useGradient: false` の設定でもう一度 `mermaid.render` を呼び、その SVG（`plain`）を `mountDiagram` に渡す。2 つの SVG の `a` の中の図形は、数も順番も同じになる（フローチャート・クラス図・状態遷移図で確かめた。描き直しは 3〜6 ミリ秒。リンクの無い図と、Light の図では描き直さない）
+  - **色を決め打ちしない。** 図が `themeVariables` や `theme` を書いていると、枠の色はその図の値になる。グラデーションの始まりの色（`gradientStart`）は、枠の色と同じとは限らない（`theme: forest` などで違うことを確かめた）
+  - `plain` は画面に入れず、`DOMParser` で読むだけにする。ラベルの中（`foreignObject`）は、数えない。写す先に色が無い・写す元もグラデーションのとき（図が自分で `useGradient` を書いた）は、そのままにする
+  - **影を替える前に行う**（影の写しの塗りと線は、影の色で塗る）。本文・拡大画面・PNG 保存と、図の見た目の設定の `GitHub` が、どれも同じ所を通る
 
 ### IMP-232: KaTeX の初期化 **MUST**
 

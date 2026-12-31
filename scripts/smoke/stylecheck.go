@@ -386,4 +386,5 @@ func (j *styleJudge) compare(dark bool, byName map[string][]styleFigure) {
 	if len(github.Shadows) == 0 {
 		j.add(label(stageGitHub), name, "影が 1 つも無い（比べる検査が何も見ていない）")
 	}
+	j.linkFrames(dark, at)
 }

@@ -144,6 +144,7 @@ func okStyle() styleReport {
 			// GitHub view の図と、設定の GitHub の図（Mermaid）
 			if d.Lang == "mermaid" && (kind == stageGitHub || kind == stageView) {
 				f.Shadows, f.Tags, f.Height = []string{"drop-shadow(rgb(185, 185, 185) 1px 2px 2px)"}, []string{"b", "div"}, 330
+				f.Frames = okFrames(d.Name, stage.Dark)
 			}
 
 			if d.Solid { // 開始の丸

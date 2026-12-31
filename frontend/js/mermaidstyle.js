@@ -108,13 +108,15 @@ export function needsParse({ style, color }) {
 //
 // **色なしの Default では、見た目に関わる設定を渡さない**（MD-080, DSP-270。利用者の判断）。渡すのはテーマの名前だけで、書体・
 // 線の形・余白・影は Mermaid 13 の既定のまま。黙って変わったことには、描画スモーク（UT-816）で気づく。
-export function mermaidConfig({ dark, style, color, type = "" }) {
+//
+// flat は、GitHub の Dark のグラデーションを使わずに描くか（URL を付けたノードの枠の色を写す元。lazy.js の renderOnce。4.322.0）。
+export function mermaidConfig({ dark, style, color, type = "", flat = false }) {
   if (style === "github") {
     return {
       ...COMMON,
       ...GITHUB_DIAGRAM,
       theme: dark ? "classic-dark" : "classic",
-      themeVariables: { ...GITHUB_VARIABLES, ...(dark ? GITHUB_DARK : GITHUB_LIGHT) },
+      themeVariables: { ...GITHUB_VARIABLES, ...(dark ? GITHUB_DARK : GITHUB_LIGHT), ...(flat ? { useGradient: false } : {}) },
     };
   }
   if (style === "classic") return { ...COMMON, theme: dark ? "classic-dark" : "classic" };

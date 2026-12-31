@@ -93,9 +93,9 @@ var styleDiagrams = []styleDiagram{
 	{Name: "theme: forest", Lang: "mermaid", Role: roleOwn, Source: "---\nconfig:\n  theme: forest\n---\nflowchart LR\n  A[Own theme] --> B[Second]"},
 	// **3 つとも書く**——地だけを書くと、枠に残る既定の色が、Indigo の Dark の値と同じなので見分けられない
 	{Name: "themeVariables", Lang: "mermaid", Role: roleOwn, Own: []string{ownBox, ownBorder, ownLine},
-		Source: "%%{init: {\"themeVariables\": {\"mainBkg\": \"" + ownBox + "\", \"nodeBorder\": \"" + ownBorder + "\", \"lineColor\": \"" + ownLine + "\"}}}%%\nflowchart LR\n  A[Own variables] --> B[Second]"},
+		Source: "%%{init: {\"themeVariables\": {\"mainBkg\": \"" + ownBox + "\", \"nodeBorder\": \"" + ownBorder + "\", \"lineColor\": \"" + ownLine + "\"}}}%%\nflowchart LR\n  A[Own variables] --> B[Second]\n  click A \"https://example.com/smoke-own\""},
 	{Name: "classDef", Lang: "mermaid", Role: rolePart, Own: []string{ownBox, ownBorder},
-		Source: "flowchart LR\n  A[Painted]:::hot --> B[Plain]\n  classDef hot fill:" + ownBox + ",stroke:" + ownBorder + ",color:#000000"},
+		Source: "flowchart LR\n  A[Painted]:::hot --> B[Plain] --> C[Third]\n  click A \"https://example.com/smoke-hot\"\n  click B \"https://example.com/smoke-style\"\n  classDef hot fill:" + ownBox + ",stroke:" + ownBorder + ",color:#000000"},
 
 	{Name: "PlantUML のシーケンス図", Lang: "plantuml", Role: roleBox, Source: "@startuml\ntitle Sequence title\nactor Alice\ndatabase Store\nparticipant Server\nAlice -> Server : message one\nnote right : note text\nalt yes\n  Server -> Store : message two\nelse no\n  Server --> Alice : message three\nend\n@enduml"},
 	{Name: "PlantUML の class 図", Lang: "plantuml", Role: roleBox, Source: "@startuml\npackage Shapes {\n  class Circle {\n    +radius : int\n  }\n}\nclass Owner\nOwner --> Circle : owns\nContract ()- Owner\n@enduml"},
@@ -274,6 +274,7 @@ type styleFigure struct {
 	Tags        []string    `json:"tags"`    // Mermaid のラベルの中の要素の名前
 	Shadows     []string    `json:"shadows"` // 影（計算後の filter）
 	Words       string      `json:"words"`   // 図の中の文字
+	Frames      []nodeFrame `json:"frames"`  // Mermaid の箱の枠（stylelink.go。4.322.0）
 }
 
 type styleBox struct {

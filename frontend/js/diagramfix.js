@@ -117,6 +117,19 @@ function make(name, attributes) {
   return element;
 }
 
+const GRADIENT = "url(";
+
+const isGradient = (shape) => shape.getAttribute("stroke").startsWith(GRADIENT);
+
+// linkFrames は、URL を付けたノード（a の中）の、枠の色を持つ図形を、文書の順に返す。**ラベルの中は数えない**——描いた図には中身が
+// 差し込まれていて、写す元の SVG とは数が違う。
+const linkFrames = (root) => [...root.querySelectorAll("a [stroke]")].filter((shape) => !shape.closest("foreignObject"));
+
+// hasGradientLink は、描いた SVG の文字列に、枠がグラデーションの、URL を付けたノードがあるかを返す。
+export function hasGradientLink(svg) {
+  return svg.includes("<a ") && linkFrames(new DOMParser().parseFromString(svg, "text/html")).some(isGradient);
+}
+
 // githubLinks は、GitHub の見た目の図で、GitHub には無い影を外し、URL を付けたノードの文字をリンクの見た目にする（BUG-117）。
 // Mermaid に渡す影の値は 1 つで、図のすべての箱に効くため、描いた後に外す。**drawShadows より先に呼ぶ。**
 //
@@ -125,7 +138,15 @@ function make(name, attributes) {
 //     color）は、その色のままで下線だけを付ける**（GitHub の実物も同じ。青にすると、濃い地の上の白い文字が読めなくなる）。
 //     そのノードでは、Mermaid が文字を包む g に fill を書く。**色は値で受ける**——var() で書くと、図だけを画像に読む PNG 保存
 //     （IMP-255）で効かない
-export function githubLinks(svg, linkColor) {
+//   - URL を付けたノードの枠が、Dark のグラデーションなら、1 色に戻す（BUG-236。4.322.0）。plain は、同じ図をグラデーションなしで
+//     描いた SVG の文字列（要らなければ空。lazy.js の renderOnce）で、**同じ順番の図形の枠の色を写す**——色は、図が themeVariables
+//     や theme で決めていることがある。画面には入れず、読むだけにする
+export function githubLinks(svg, linkColor, plain) {
+  const flat = plain ? linkFrames(new DOMParser().parseFromString(plain, "text/html")) : [];
+  linkFrames(svg).forEach((shape, i) => {
+    const stroke = flat[i]?.getAttribute("stroke");
+    if (stroke && isGradient(shape) && !isGradient(flat[i])) shape.setAttribute("stroke", stroke);
+  });
   for (const element of svg.querySelectorAll(".actor[filter], a[filter], a [filter]")) element.removeAttribute("filter");
   for (const label of svg.querySelectorAll("a .html-label, a text")) {
     label.style.textDecoration = "underline";

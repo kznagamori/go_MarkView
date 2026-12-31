@@ -24,7 +24,7 @@ import { drawWaveDrom, redrawWaveDrom } from "./wave.js";
 import { isOwnRef, ownSource } from "./refs.js";
 import { syncHits } from "./search.js";
 import { diagramLook, state } from "./state.js";
-import { drawShadows, githubLinks } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
+import { drawShadows, githubLinks, hasGradientLink } from "./diagramfix.js"; // 描いた後の影の直し（IMP-231。4.186.0）
 import { spaceMathML } from "./githubmath.js"; // MathML の空き（IMP-232。4.305.0）
 import { githubEdgeBoxes, githubLabels } from "./ghlabels.js"; // GitHub の見た目の図の、描いた後の手当て（IMP-231。4.160.0・4.168.0）
 import { effectiveStyle, hasOwnStyle, labelFixes, mermaidConfig, needsParse } from "./mermaidstyle.js"; // 渡す設定（IMP-235。4.169.0）
@@ -149,8 +149,14 @@ async function renderOnce(source, theme = state.theme) {
   if (!state.gitHubView && needsParse(setting)) parsed = await mermaid.parse(source, { suppressErrors: true });
 
   const look = { dark: theme === "dark", ...effectiveStyle(setting, state.gitHubView, hasOwnStyle(parsed)), type: parsed ? parsed.diagramType : "" };
-  mermaid.initialize(mermaidConfig(look));
-  return { ...(await mermaid.render(nextDiagramId("mermaid"), source)), look };
+  const draw = (flat) => {
+    mermaid.initialize(mermaidConfig({ ...look, flat }));
+    return mermaid.render(nextDiagramId("mermaid"), source);
+  };
+  const drawn = await draw(false);
+  // GitHub の見た目で、URL を付けたノードの枠にグラデーションが付いたら、1 色の枠を写す元を、もう一度描く（BUG-236。4.322.0）
+  const plain = look.style === "github" && hasGradientLink(drawn.svg) ? (await draw(true)).svg : "";
+  return { ...drawn, look, plain };
 }
 
 // mountDiagram は、描いた図を器へ入れる（IMP-231。4.168.0）。**入れた後に bindFunctions を必ず呼ぶ**——Mermaid 13 の SVG の
@@ -160,7 +166,7 @@ async function renderOnce(source, theme = state.theme) {
 // GitHub の見た目（GitHub view か、見た目の設定が GitHub。FR-073）では、差し込んだ**後に**、ラベルのタグを GitHub の許可リストで
 // 絞り、線のラベルの箱の枠と、GitHub には無い影を外す（BUG-091, BUG-117）。器の is-github は、枠の最低の高さに使う（github.css。
 // IMP-235）。**影の置き換え（BUG-118）は、どの見た目でも最後に行う。**
-function mountDiagram(holder, { svg, bindFunctions, look }) {
+function mountDiagram(holder, { svg, bindFunctions, look, plain }) {
   // **Go を経由しない文字列を innerHTML へ渡す唯一の箇所**（IMP-220 の例外）。
   // Mermaid が securityLevel: 'strict' で自ら無害化したうえで返す SVG であり、
   // これ以外に図を DOM へ入れる手段がない。
@@ -177,7 +183,7 @@ function mountDiagram(holder, { svg, bindFunctions, look }) {
     holder.classList.add("is-github");
     githubLabels(holder);
     githubEdgeBoxes(holder);
-    githubLinks(drawn, themeColor(look.dark ? "dark" : "light", "--accent-fg"));
+    githubLinks(drawn, themeColor(look.dark ? "dark" : "light", "--accent-fg"), plain);
   }
   drawShadows(drawn);
 }

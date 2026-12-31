@@ -691,7 +691,7 @@ flowchart TD
   3. **1 節の図の `Open URL` のノード（`click` の URL）と、`label link` のノード（ラベルに書いた HTML のリンク）をクリックする**
   4. 1 節の図の `Run callback` のノード（`click` のコールバック）をクリックする
   5. 1 節の図の拡大画面を開き、`Open URL` と `label link` のノードをクリックしてから、`Esc` で閉じる
-  6. **ネットワークをつなぎ直し**、ブラウザで GitHub 上の**検証する rc のタグ**の `testdata/e2e/mermaid.md` を開く。MarkView で `GitHub view` を入れ、`testdata/e2e/mermaid.md` の 1〜3 節の図を GitHub の図と並べて比べる。**MarkView は Light と Dark の両方で見る**（テーマボタンで切り替え、終わったら Light に戻す）
+  6. **ネットワークをつなぎ直し**、ブラウザで GitHub 上の**検証する rc のタグ**の `testdata/e2e/mermaid.md` を開く。MarkView で `GitHub view` を入れ、`testdata/e2e/mermaid.md` の 1〜3 節と 9 節の図を GitHub の図と並べて比べる（9 節は 4.322.0）。**MarkView は Light と Dark の両方で見る**（テーマボタンで切り替え、終わったら Light に戻す）
   7. `GitHub view` を切り、1〜3 節の図を Light と Dark の両方で見る。Light に戻す
   8. `Ctrl+O` で `testdata/e2e/generated/large-12mb.md` を開き（確認画面が出る）、続けて `Ctrl+O` で `testdata/e2e/mermaid.md` を開いて、図が描き終わるまで待つ。1 節の図の `Run callback` のノードにマウスを乗せて、説明のツールチップ（`Callbacks are not run`）を出す。**マウスを動かさずに** `Alt+←` を押して確認画面へ戻り、2 秒待つ。確かめたら `Alt+→` で `testdata/e2e/mermaid.md` へ進み、図が描き終わるまで待つ
   9. 1 節の図の拡大画面を開き、`Run callback` のノードにマウスを乗せてツールチップを出し、**マウスを動かさずに** `Esc` で閉じる。マウスを本文の段落へ動かして、2 秒待つ
@@ -731,6 +731,7 @@ flowchart TD
   25. 手順 16 で、キーの名前に細い枠が付き、図の大きさは倍率を変えても変わらない（DSP-021, DSP-121。4.281.0。BUG-206）
   26. **手順 17 で、8 節の図の文字が、どちらの表示でも最後まで読める**——1 つ目の箱は `…/desktop/index.html` まで、2 つ目の箱は `…/desktop` まで、3 つ目の箱は `DELETE here` まで（**W1 と L1 の両方で見る**。MD-080。4.293.0。[BUG-218](../bugs/2026-12-30-bug-218-mermaid-label-shifted.md)）。右へずれて終わりが切れていたら NG。短い行（`Web Desktop`）の中央が長い行の中央とそろわないのは OK
   27. 手順 17 で、`GitHub view` を切っているときは、コードの文字に薄い地が付いている（DSP-121。4.293.0。BUG-218）
+  28. **手順 6 で、Dark のとき、1 節の `Open URL` と、9 節の図の `Round`・`Choice`・`Store`・`Own border` の枠が、GitHub と同じく 1 色である**（左から右へ薄れない）。URL の無い `Plain` の枠は、GitHub と同じく左から右へ薄れる（MD-080, DSP-024。4.322.0。[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)）。**GitHub の枠が 1 色でない・`Own border` の枠の色が違うなら、MarkView の NG とせず、そのまま記録する**（この 4 つの形は、GitHub の実物で確かめていない）
 
 > [!IMPORTANT]
 > **確認内容 4 の「ウィンドウが遷移しない」が要である**（[BUG-015](../bugs/2026-09-17-bug-015-mermaid-click-link-navigation.md)）。v1.0.0 では、`click` の URL のノードを押すと

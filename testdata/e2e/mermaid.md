@@ -107,3 +107,22 @@ flowchart TB
   A["localhost:8082/desktop/index.html"] --> B["Web Desktop<br/><code>localhost:8082/desktop</code>"]
   A --> C["Use <code>GET</code>, <code>PUT</code>, <code>POST</code>, <code>HEAD</code>, <code>PATCH</code>, or <code>DELETE</code> here"]
 ```
+
+## 9. URL を付けたノードの枠
+
+四角以外の形のノードと、枠の色を書いた図です。**`GitHub view` の Dark では、URL を付けたノードの枠は 1 色です**（ほかの `Plain` の枠は、左から右へ薄れます）。
+
+```mermaid
+flowchart LR
+  A((Round)) --> B{Choice} --> C[(Store)] --> D[Plain]
+  click A "https://example.com/mermaid-round"
+  click B "https://example.com/mermaid-choice"
+  click C "https://example.com/mermaid-store"
+```
+
+```mermaid
+%%{init: {"themeVariables": {"nodeBorder": "#c2410c"}}}%%
+flowchart LR
+  A[Own border] --> B[Plain]
+  click A "https://example.com/mermaid-own"
+```
