@@ -531,7 +531,7 @@ flowchart TD
   44. **手順 4 で、`<pre lang="go">` の見本が、Go の色付きのコードブロック（コピーボタン付き）で出る**（GitHub と同じ。MD-030。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)）
   45. **手順 4 で、`<b>`・`<del>`・文字色の `<span>` で囲んだ `www.example.com` が、どれも GitHub と同じくリンク（リンクの色と下線）で出て、押すと既定のブラウザで開く。手順 6 で切っても同じ**（MD-070。4.162.0 で逆に改めた。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)）
   46. **手順 2〜4 で、コードブロックのコピーボタンが、GitHub と同じくコードの右の列にいつも出ていて、枠と地が無い。マウスを乗せると地だけが薄く付く。手順 6 で切ると、右上に重なった枠付きのボタンに戻る**（DSP-024, DSP-251。[BUG-090](../bugs/2026-12-19-bug-090-github-view-copy-button.md)）
-  47. **手順 2〜5 で、Mermaid の図が GitHub と同じに見える**——シーケンス図のメッセージの間隔、ラベルに書いた `<u>` `<code>` などの体裁が付かないこと、小さな図の下の余白（図の枠が 180px 以上）。手順 6 で切ると、既定の表示の図に戻る（MD-080, DSP-270。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）
+  47. **手順 2〜5 で、Mermaid の図の次の 2 つが GitHub と同じに見える**——ラベルに書いた `<u>` `<code>` などの体裁が付かないこと、小さな図の下の余白（図の枠が 180px 以上）。**シーケンス図のメッセージの間隔の違いは NG にしない**（GitHub は 44px、MarkView は 53px。Mermaid の版が違うため。確認内容 19 と同じ。MD-003 の 2 つ目の表。4.333.0 で、間隔も同じとしていたのを改めた）。手順 6 で切ると、既定の表示の図に戻る（MD-080, DSP-270。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)）
   48. **手順 4 で、リンクの節の「裸の URL」と、生 HTML の節の「生 HTML の中の裸の URL」の行で、リンクになっている所とならない所が GitHub と同じである**（全角の記号・引用符の直後の URL と `www.` とメールアドレス、`http://localhost:8080/d`、角括弧の中。「リンクにならないもの」の行にはリンクが無い。MD-070。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）
   49. **手順 4 で、「後ろに日本語が続く裸の URL」の行のリンクの範囲（下線の引かれる所）が GitHub と同じく日本語まで続き、手順 6 で切ると、日本語の手前で終わる**（`https://日本語.example/c` は文字になる。MD-003。4.163.0）
   50. 手順 6 で切った後、「後ろに日本語が続く裸の URL」の `https://example.com/b` を押すと、既定のブラウザで `https://example.com/b` が開く（後ろの「を見る」が付かない。FR-050。4.163.0）
@@ -1252,7 +1252,7 @@ flowchart TD
   4. **手順 4 で、その場で `testdata/e2e/docs/img` と `testdata/e2e/images` がツリーに現れ、展開していた `testdata/e2e/docs` は展開したまま**である（FR-037, FR-035）
   5. 手順 5 で、`testdata/e2e/diagrams` がツリーから消える（図しか含まないディレクトリ。FR-031）
   6. **手順 6 で、外をクリックしても枚は閉じず**、開いたまま文書を開ける（UI-033）
-  7. 手順 7 で枚が閉じ、フォーカスがフィルターボタンへ戻る。ツールチップが `Filter / フィルター (Markdown, Images)` になる（UI-024）。**ボタンの見た目は既定のときと変わらない**（UI-033）。`testdata/e2e/images/alpha.png` は画像ファイルとして開き、ツリーで強調される。**`testdata/e2e/images` の 3 つのファイルは、Markdown とも図とも違う画像のアイコンで出る**（UI-030）
+  7. 手順 7 で枚が閉じ、フォーカスがフィルターボタンへ戻る。ツールチップが `Filter / フィルター (Markdown, Images)` になる（UI-024）。**ボタンの見た目は既定のときと変わらない**（UI-033）。`testdata/e2e/images/alpha.png` は画像ファイルとして開き、ツリーで強調される。**`testdata/e2e/images` の 4 つのファイル（`testdata/e2e/images/alpha.png` / `testdata/e2e/images/broken.png` / `testdata/e2e/images/nosize.svg` / `testdata/e2e/images/space name.png`）は、Markdown とも図とも違う画像のアイコンで出る**（UI-030。4 つ目は 4.160.0 で足した画像で、ここに書き漏れていた。4.333.0）
   8. **手順 8 で、`testdata/e2e/images` がツリーから消え、強調された行が無くなる。ステータス領域の左は相対パス（W1 では `images\alpha.png`、L1 では `images/alpha.png`。`testdata/e2e/images/alpha.png` のツリールート `testdata/e2e` からの相対パス）のままで、`(outside tree)` は付かない**（FR-031, FR-052）
   9. **手順 9 の 1 回目の `Esc` で検索バーだけが閉じ、2 回目で枚が閉じる**（フォーカスのある方から閉じる。UI-090）
   10. **手順 10 の 1 回目の `Esc` で枚だけが閉じ、2 回目で検索バーが閉じる**（どちらにもフォーカスが無ければ枚が先。UI-090）
@@ -2895,7 +2895,7 @@ flowchart TD
 - **概要**: コードの表示の間の検索・行番号・再描画・テーマ・編集モード・`GitHub view` と、文書を替えたときの扱いを確認する
 - **前提条件**: 前のケースの MarkView を終了してから `go run ./scripts/gentestdata -edit` を実行している。`MarkView testdata/e2e/generated/edit/work/media.md` で起動している。`GitHub view`・行番号・編集モードは切、コメントペインは隠し、図の見た目はどの種類も `Default`・`None` にしておく。`testdata/e2e/generated/edit/work/media.md` を、行番号の出る外部のテキストエディタでも開いている
 - **手順**:
-  1. `Ctrl+F` で `Paragraph` を検索し、ヒットのハイライトが出たことを見る。`1. 横に広い Mermaid の図` の図の `Show code` を押し、検索バーを見る
+  1. `Ctrl+F` で `Mermaid` を検索し、ヒットのハイライトが出たことを見る。`1. 横に広い Mermaid の図` の図の `Show code` を押し、検索バーを見る
   2. `Ctrl+F` で `N10 -->` を検索し、`Enter` を押す。`Esc` で閉じる
   3. `Ctrl+Shift+L` で行番号を出し、1 節のコードの各行の番号を、外部のテキストエディタの行番号と見比べる。`Ctrl+Shift+L` で隠す
   4. 1 節をコードの表示にしたまま、`F5` を押す。続けて、ターミナルで `testdata/e2e/generated/edit/work/media.md` の末尾に 1 行書き足し（W1 の PowerShell: `Add-Content testdata/e2e/generated/edit/work/media.md "added outside"`、L1: `echo "added outside" >> testdata/e2e/generated/edit/work/media.md`）、3 秒待つ
@@ -2903,7 +2903,7 @@ flowchart TD
   6. 1 節の図の原寸表示のボタンを押してから `Show code` を押し、`Show diagram` を押す。原寸表示のボタンを押して戻す
   7. `Ctrl+Shift+M` で編集モードにし、1 節の図の表示から編集のボタン（鉛筆）を押し、`Esc` で取り消す。`Show code` を押し、コードの表示から編集のボタンを押し、`Esc` で取り消す
   8. もう一度コードの表示から編集のボタンを押し、`step 1` を `first step` に直して `Ctrl+Enter` を押す。3 秒待ち、`Show diagram` を押して図を見る。編集モードを終える
-  9. 1 節をコードの表示にし、`Ctrl+Shift+G` で `GitHub view` を入れる。1 節の図と `9. 描画に成功する PlantUML の図` にマウスを乗せて、右上のボタンを見る。`Ctrl+Shift+G` で切り、1 節を見る
+  9. 1 節をコードの表示にし、`Ctrl+Shift+G` で `GitHub view` を入れる。1 節と `9. 描画に成功する PlantUML の図` にマウスを乗せて、右上のボタンを見る。1 節の `Show diagram` を押し、出た図にマウスを乗せて右上のボタンを見て、`Show code` を押す。`Ctrl+Shift+G` で切り、1 節を見る
   10. 1 節をコードの表示にし、`Ctrl+O` で `testdata/e2e/docs/design.md` を開き、`Alt+←` で戻る
 - **確認内容**:
   1. **手順 1 で、切り替えると検索バーが閉じ、ハイライトが消える**（見えている文字が変わるため。FR-124, FR-080）
@@ -2915,7 +2915,7 @@ flowchart TD
   7. 手順 6 で、図に戻すと、原寸表示のままである（FR-121）
   8. **手順 7 で、図の表示から開いた編集欄を取り消すと図に、コードの表示から開いた編集欄を取り消すとコードに戻る**（FR-124, FR-145）
   9. 手順 8 で、確定した後の図の最初の箱が `first step` になっている（FR-145, FR-124）
-  10. 手順 9 で、`GitHub view` の間、1 節の Mermaid の図にはマウスを乗せると `Show code` のボタンが出る（FR-124, FR-072）
+  10. 手順 9 で、`GitHub view` の間も、1 節の Mermaid の図は切り替えられる。`GitHub view` に入れた直後はコードの表示のままで、マウスを乗せると `Show diagram` のボタンが出る。図に戻すと `Show code` になる（FR-124, FR-072。4.333.0 で、`GitHub view` に入れた直後から `Show code` が出るとしていたのを改めた）
   11. **手順 9 で、`GitHub view` の間、PlantUML のブロックには `Show code` のボタンが無い**（もともとコードで出ているため。FR-124）
   12. 手順 9 で、`GitHub view` を切った後、1 節の中身が二重に出たり消えたりしない（FR-124）
   13. **手順 10 で戻ると、1 節が図の表示に戻っている**（文書を替えたら解ける。FR-124, DSP-352）
@@ -2929,7 +2929,7 @@ flowchart TD
 - **手順**:
   1. `1. 収まる表` の表と、`2. 横にも縦にもはみ出す表` の表の右上を見る。`2. 横にも縦にもはみ出す表` のボタンにマウスを乗せて 2 秒待つ。表を右端まで横に動かし、ボタンの位置を見る
   2. アウトラインで `3. 縦だけにはみ出す表`・`4. セルを結合した表`・`5. 表の中の表` を順に押し、表の右上を見る
-  3. アウトラインの `2. 横にも縦にもはみ出す表` を押し、表を左端に戻してから、`R-0010` の行が本文ペインの上端に来るまでスクロールする。`Shift` を押したままホイールを回して、`Column 5` の列が見える所まで横に動かす。表のボタンが見える所までは戻らず、`Tab` を押して表のボタンへフォーカスを移し、`Enter` を押す
+  3. アウトラインの `2. 横にも縦にもはみ出す表` を押し、`Shift` を押したままホイールを回して表を左端に戻す。この表のボタンにフォーカスの枠が出るまで `Tab` を押す。どこもクリックせずに（フォーカスをボタンに置いたまま）、本文の上でホイールを回して `R-0010` の行が本文ペインの上端に来るまでスクロールし、`Shift` を押したままホイールを回して、`Column 5` の列が見える所まで横に動かす。`Enter` を押す（4.333.0 で、スクロールの前に `Tab` を押す順に改めた。後から `Tab` を押すと、ボタンの見える所まで本文が戻る）
   4. 開いた画面の、上端の操作バー・表の文字の大きさ・ステータス領域を見る。操作バーのボタンにそれぞれマウスを乗せて 2 秒待つ
   5. ホイールで下端まで、`Shift` を押したままホイールで右端までスクロールし、見出し行と左の列を見る。下端の横スクロールバーを見て、10 秒待ってもう一度見る
   6. `Esc` で閉じ、本文の位置・表の横の位置・フォーカスの枠を見る
@@ -3027,7 +3027,7 @@ flowchart TD
 - **確認内容**:
   1. **手順 1 で、コメントのボタンのすぐ右に、重なった板のアイコンのボタンが、押した見た目で 1 つある**（UI-020, FR-127。右隣は `GitHub view`）
   2. 手順 1 のツールチップが `Overlay buttons / 本文に重ねるボタン (Ctrl+Shift+B)` である（UI-024）
-  3. **手順 2 で、ボタンを押すと、図の右上のボタン（PNG 保存・原寸表示・拡大画面・`Show code`・コピー）がすべて消える**（FR-127）。ツールバーのボタンは、押していない見た目になる（UI-020）
+  3. **手順 2 で、ボタンを押すと、図の右上のボタン（PNG 保存・拡大画面・`Show code`・コピー）がすべて消える**（FR-127。どちらの図も本文の幅に収まるので、原寸表示のボタンは初めから無い。FR-120。4.333.0）。ツールバーのボタンは、押していない見た目になる（UI-020）
   4. **手順 2 で、本文は 1 行も動かない**（図・見出し・文字の位置が変わらない。FR-127, DSP-136）
   5. **手順 2 で、消えたボタンの場所にマウスを乗せてもボタンは現れず、クリックしても何も起きない**（FR-127）
   6. 手順 3 で、コードのコピーボタンも消えている（FR-127, FR-060）
@@ -3037,7 +3037,7 @@ flowchart TD
   10. **手順 5 で、ボタンを消していても、コードと図の右上に編集のボタン（鉛筆）が 1 つだけあり、右上の角（コピーボタンがあった所）に付いている**（FR-127, UI-053, DSP-136）
   11. 手順 5 で、編集欄を開いたまま `Ctrl+Shift+B` を押しても、編集欄は閉じず、警告も出ない（FR-127）
   12. 手順 5 で、表の並べ替えのボタンは消えていない（FR-127）
-  13. **手順 6 で、ほかの文書を開いても、消したままである**（FR-127）。`Ctrl+Shift+B` を押すと、図には 5 つ、4 節の画像には 2 つのボタンが、**図と画像の右上の内側に**出る（消したまま開いた文書でも、置き場所が正しい。IMP-274）
+  13. **手順 6 で、ほかの文書を開いても、消したままである**（FR-127）。`Ctrl+Shift+B` を押すと、1 節の図には 5 つ、9 節の図には 4 つ（本文の幅に収まるので、原寸表示のボタンが無い。FR-120。4.333.0）、4 節の画像には 2 つのボタンが、**図と画像の右上の内側に**出る（消したまま開いた文書でも、置き場所が正しい。IMP-274）
   14. **手順 7 で、`Ctrl+Shift+B` を押すと、保存の枚も一緒に閉じる**（FR-127）
   15. 手順 7 で、原寸表示にした図は、ボタンを消しても原寸のまま（枠の中で横に動く。FR-127）
   16. **手順 8 で、表の拡大画面のボタンは消えていて、並べ替えのボタンは残っている**（FR-127, FR-126）。`GitHub view` で、マウスを乗せても表のボタンは出ない（UI-027）
@@ -3083,15 +3083,15 @@ flowchart TD
 - **概要**: 同じ文書の再描画では並べ替えが保たれ、表の形が変わったときと文書の切り替えでは解けることを確認する
 - **前提条件**: `go run ./scripts/gentestdata -edit` を実行し、`MarkView testdata/e2e/generated/edit/work/tables.md`（`testdata/e2e/tables.md` の写し。E2E-012）で起動して、1 節の表を `Amount` の降順にしている。**`GitHub view` は切っておく**（4.133.0）
 - **手順**:
-  1. 別のエディタで `testdata/e2e/generated/edit/work/tables.md` を開き、1 節の表の一番上に並んでいる行の `Amount` の値を `-100`（既存のどの値よりも小さい）に変えて保存する
+  1. 別のエディタで `testdata/e2e/generated/edit/work/tables.md` を開き、1 節の表の `apple` の行の `Amount` の値を `9999`（既存のどの値よりも大きい）に変えて保存する（4.333.0 で改めた。それまでの値では、降順の並びがファイルの行の順と同じになり、並べ替えが解けても並びで見分けられなかった）
   2. `F5` を押す
   3. 別のエディタで、`testdata/e2e/generated/edit/work/tables.md` の 1 節の表に列を 1 つ足して保存する
   4. もう一度 `Amount` の降順にしてから、`Ctrl+O` で `testdata/showcase.md` を開き、`Alt+←` で戻る
 - **確認内容**:
-  1. **手順 1 で並べ替えが保たれ、書き換えた行が降順の末尾へ移る**（編集モード以外の再描画では並べ直す。FR-130）
+  1. **手順 1 で並べ替えが保たれ、書き換えた `apple` の行が降順の先頭へ移る**（編集モード以外の再描画では並べ直す。FR-130）
   2. 手順 2 でも並べ替えが保たれる
-  3. **手順 3 で並べ替えが解ける**（列数が変わった。FR-130）
-  4. **手順 4 で戻ると、並べ替えが解けている**（文書の切り替え）
+  3. **手順 3 で並べ替えが解け、行がファイルの順（`cherry`・`apple`・`date`・`banana`）に戻る**（列数が変わった。FR-130）
+  4. **手順 4 で戻ると、並べ替えが解けていて、行がファイルの順に並ぶ**（文書の切り替え）
 
 ## 41.19 G17 右クリックメニュー
 
@@ -4067,7 +4067,7 @@ flowchart TD
   9. `Ctrl+O` で `testdata/e2e/generated/edit/work/png-mermaid-1.png` を開き、ステータス領域と画像を見る。`Alt+←` で戻る
   10. 終了し、`MarkView testdata/e2e/generated/edit/work/png.md` で起動し直して、1 節の図の PNG 保存のボタンで枚を開く。`Esc` で閉じる
 - **確認内容**:
-  1. **手順 1 で、1 節の図の右上に、右から「コピー」「拡大画面」「原寸表示」「PNG 保存」のボタンが並び**（UI-053）、ツールチップが `Save as PNG` である（英語だけ。UI-024）。**PlantUML のエラー図（3 節）には PNG 保存のボタンがあり、描画に失敗した Mermaid（4 節）・取り込み指令で描かなかった PlantUML（5 節）・画像（7 節）・数式（8 節）には無い**（FR-123）
+  1. **手順 1 で、1 節の図の右上に、右から「コピー」「`Show code`」「拡大画面」「原寸表示」「PNG 保存」のボタンが並び**（UI-053。`Show code` は 4.186.0 で足したボタンで、ここに書き漏れていた。4.333.0）、PNG 保存のボタンのツールチップが `Save as PNG` である（英語だけ。UI-024）。**PlantUML のエラー図（3 節）には PNG 保存のボタンがあり、描画に失敗した Mermaid（4 節）・取り込み指令で描かなかった PlantUML（5 節）・画像（7 節）・数式（8 節）には無い**（FR-123）
   2. **手順 2 で、ボタンの下に `Save as PNG` の枚が出て、`Scale`（`1x` / `2x` / `3x` / `4x`）・`Colors`（`Light` / `Dark`）・`Background`（`Fill` / `Transparent`）のラジオボタンと、出来上がりの画素数（`1,580 × 380 px` の形。3 桁ごとに `,`）と `Save...` が並ぶ。初めの値は `2x`・`Light`（表示中のテーマ）・`Fill` で、フォーカスが `2x` にある**（UI-058。文言は英語だけ）
   3. **手順 3 で、`Tab` は枚の中だけを巡り（`Shift+Tab` は確認内容 12）、`Scale` を選ぶたびに画素数が変わり**（`1x` で半分の幅と高さ。**`Colors` と `Background` では変わらない**。IMP-254。4.120.0）、**設定ファイルの `pngScale` が `1`、`pngTransparent` が `true` になっている**（**選んだその場で保存する**。終了を待たない。UI-114。4.120.0）。**外をクリックしても枚は閉じない**（UI-058）
   4. **手順 4 で、枚は開いたボタンの下に付いたまま本文と一緒にスクロールし、ウィンドウの大きさを変えても開いたボタンの下に付き直す**（UI-058）
@@ -5016,8 +5016,8 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   8. `testdata/e2e/generated/edit/comments-color.md` を、期待する内容とバイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
   9. コメントペインの上端の `…` のメニューの `Hide done` を選び、●を見る。`三つまとめた段落です。` の●を押して吹き出しを見て、`Esc` で閉じる。`…` のメニューを開いて `Hide done` の項目を見て、`Esc` で閉じる
   10. ファイルツリーの `testdata/e2e/generated/edit/comments-end.md` を開いてから、`testdata/e2e/generated/edit/comments-color.md` を開き直して、●を見る。手順 8 と同じ比較をもう一度行う（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
-  11. `…` のメニューの `Delete all done` を選び、ステータス領域を見る。`…` のメニューの `Hide done` を選んで解き、●を見る。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color-open.md`）
-  12. 本文をクリックして `Ctrl+Z` を 1 回押し、●を見る。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
+  11. `…` のメニューの `Delete all done` を選び、ステータス領域を見る。もう一度 `…` のメニューを開き、数の 2 行目と、`Hide done`・`Delete all done` の項目を見て、`Esc` で閉じる（4.333.0）。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color-open.md`）
+  12. 本文をクリックして `Ctrl+Z` を 1 回押す。`…` のメニューの `Hide done` を選んで解き、●を見る（4.333.0）。バイト単位で比べる（W1 の PowerShell: `fc.exe /b testdata\e2e\generated\edit\comments-color.md testdata\e2e\generated\edit\expected\comments-color.md`）
   13. `赤の段落です。` の●を右クリックして `Reopen` を選び、●を見る。本文をクリックして `Ctrl+Z` を 1 回押す。`…` のメニューを開き、`Turn gray when done` の項目を見て選ぶ。`緑の段落です。` の●を右クリックして `Done` を選び、●を見る。もう一度右クリックして `Reopen` を選び、●を見る（4.317.0）。もう一度右クリックして `Done` を選び、続けて `Reopen`、`Delete` の順に選び、そのたびに `緑の段落です。` の文字の地の色を見る。本文をクリックして `Ctrl+Z` を 3 回押す（4.323.0）
   14. `…` のメニューの `Hide done` を選び、終了する。`MarkView testdata/e2e/generated/edit/comments-color.md` で起動し直し、●と、`…` のメニューの `Turn gray when done` の項目を見る。`Turn gray when done` を選んで元に戻す（4.317.0）
   15. ファイルツリーの `testdata/e2e/generated/edit/comments-readonly.md`（読み取り専用）を開き、●を押して `Done` を押す。●とステータス領域を見る
@@ -5038,9 +5038,9 @@ v1.2.0 の rc.7 の機能（FR-160〜FR-162。4.172.0）と、rc.8 で足した�
   13. 手順 10 で、文書を替えて戻っても、隠したままである（FR-163）
   14. **手順 10 の比較で差分が無い**（隠すだけでは、ファイルを書き換えない。FR-163）
   15. **手順 11 で、ステータス領域に情報の色で `Deleted 5 comments. Press Ctrl+Z to undo.` と出る**（FR-163, UI-060）
-  16. 手順 11 で、`Hide done` を解いても、`✓` の●が 1 つも無い（FR-163）
+  16. 手順 11 のメニューで、数の 2 行目が `Open 14` と `Done 0` で、`Hide done`（印は付いたまま）と `Delete all done` が淡色である（完了したものが 1 つも残っていない。FR-163, UI-059。4.333.0 で、`Hide done` を解いて●を見るとしていたのを改めた。完了したものが無い間は、`Hide done` を選べない）
   17. 手順 11 の比較で差分が無い（未完了のコメントは、すべて残る。FR-163, FR-162）
-  18. **手順 12 で、5 つが 1 回で戻る**（FR-144, FR-163。W1 と L1 の両方で見る）
+  18. **手順 12 で、5 つが 1 回で戻る**（`Hide done` を解くと、確認内容 10 の 3 か所に `✓` の●が出て、`三つまとめた段落です。` の●の数が `3` になる。FR-144, FR-163。W1 と L1 の両方で見る）
   19. 手順 12 の比較で差分が無い（FR-144）
   20. **手順 13 で、`赤の段落です。` の●は、`Reopen` で黄になり**（灰にした完了は黄に戻る。元の赤には戻らない）、1 回の `Ctrl+Z` で灰色の `✓` に戻る（FR-144, FR-163。4.317.0 で改めた）
   21. **手順 14 で起動し直すと、完了したコメントの●が出ている**（`Hide done` は保存しない。FR-163, UI-111）
