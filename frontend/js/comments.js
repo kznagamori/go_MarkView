@@ -193,8 +193,12 @@ function syncButton(usable = isUsable()) {
 // 同じ●の click が開き直す）。
 // 左ボタン以外と、左ボタンに化けて届くサイドボタン（L1。BUG-064）では閉じない。**吹き出しの色の名前から出した一覧（#contextmenu）の
 // 中も、吹き出しの続きとみなす**（右クリックメニューは、開くときに吹き出しを閉じている。IMP-254）。
+//
+// **上端の … を押して閉じるときは、閉じる前の吹き出しを控える**（メニューの移動が、そこから数える。IMP-282。BUG-235。4.321.0）。
 function onPointerDown(event) {
-  if (!view.reading || event.button !== 0 || isUnknownButton(event)) return;
+  if (event.button !== 0 || isUnknownButton(event)) return;
+  view.left = $("btn-commentmenu").contains(event.target) ? view.reading : null;
+  if (!view.reading) return;
   if ($("commentbubble").contains(event.target) || $("contextmenu").contains(event.target)) return;
   const inPane = event.target instanceof Element && event.target.closest("#commentpane") && !event.target.closest("#btn-commentmenu");
   if (inPane && dotAt(event.clientY - originTop())) return;

@@ -28,8 +28,9 @@ export const deps = { api: null, notify() {}, focusViewer() {}, openButtonMenu()
 //   opening  入力欄の開きかけ（openBox を待つ間）か
 //   preview  応答を待つ間だけ先に見せる変化 { hidden: 消した番号の Set, changed: 直した { item, comment }, added: 付けている控え
 //            { at（{ line, range }）, comment } }。無いものは省く
+//   left     上端の … を押したために閉じた、読む吹き出し（reading と同じ形）。openCommentMenu が受け取って空にする（BUG-235。4.321.0）
 //   flashed  行番号を押して移った先（一覧の番号）。FLASH_MS の間だけ、開いているものと同じに塗る。無ければ -1
-export const view = { reading: null, input: null, opening: false, preview: null, flashed: -1 };
+export const view = { reading: null, input: null, opening: false, preview: null, left: null, flashed: -1 };
 
 const FLASH_MS = 2000; // DSP-134
 

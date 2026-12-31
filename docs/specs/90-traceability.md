@@ -865,6 +865,7 @@ flowchart LR
 > | 不具合 | 単体テスト・描画スモーク・CI | E2E（40・41 章）と検証用データ | コード | 状態 |
 > | --- | --- | --- | --- | --- |
 > | [BUG-234](../bugs/2026-12-31-bug-234-expanded-table-math.md)（表の拡大画面を開いたまま文書が更新されると、表の中の数式が原文の文字に戻る。`v1.2.0-rc.8` から。4.320.0 で足した） | UT-819 のケース 30〜33（描画スモーク） | E2E-358 の確認内容 12（前からあった） | `frontend/js/lazy.js`（IMP-232）、`scripts/smoke` | コードも済（4.320.0） |
+> | [BUG-235](../bugs/2026-12-31-bug-235-comment-menu-next-previous.md)（コメントの `…` のメニューの `Next` / `Previous open comment` が、開いていた吹き出しから進まない。`v1.2.0-rc.8` から。4.321.0 で足した） | 対象外（フロント側の操作） | E2E-471 の確認内容 11（前からあった）・19 | `frontend/js/comments.js`・`commentmenu.js`・`commentnav.js`・`commentview.js`（FR-164, IMP-282） | コードも済（4.321.0） |
 >
 > **アプリでは直さず、利用者向け文書に書くもの**（利用者の判断。`docs/troubleshooting.md`。**未**）: WebKitGTK が落ちると窓が白くなること、PlantUML の図に書き手が薄い色を指定すると Dark で読みにくいこと。
 >

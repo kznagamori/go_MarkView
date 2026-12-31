@@ -21,7 +21,11 @@ import { $ } from "./util.js";
 export function openCommentMenu(event) {
   const { open, done } = countComments(state.comments);
   const locked = !canWriteComments() || isCommentBusy();
-  const move = (label, id, backwards) => ({ label, key: keyLabel(id), disabled: open === 0, run: () => moveToOpenComment(backwards) });
+  // メニューを開くと吹き出しは閉じるので、移り始める所を、閉じる前の吹き出しから控える（BUG-235。4.321.0）。マウスで押したときは、
+  // 押した時点で閉じている（comments.js の onPointerDown）。キーで開いたときは、まだ開いている
+  const from = { reading: event.detail === 0 ? view.reading : view.left, rev: state.commentRev };
+  view.left = null;
+  const move = (label, id, backwards) => ({ label, key: keyLabel(id), disabled: open === 0, run: () => moveToOpenComment(backwards, from) });
   deps.openButtonMenu($("btn-commentmenu"), [
     ...countRows(),
     null,

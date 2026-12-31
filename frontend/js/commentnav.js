@@ -18,14 +18,16 @@ import { $, openAncestorDetails } from "./util.js";
 import { flushZoom } from "./zoom.js";
 
 // moveToOpenComment は、次（backwards が真なら前）の未完了のコメントへ移り、吹き出しを開く（F8 / Shift+F8 と、上端のメニュー）。
-// ペインを出していなければ false（既定の動作を止めない。IMP-244）。**Hide done には左右されない。**
-export function moveToOpenComment(backwards) {
+// ペインを出していなければ false（既定の動作を止めない。IMP-244）。**Hide done には左右されない。** from は、メニューを開く前に開いて
+// いた吹き出し { reading（無ければ null）, rev: そのときの一覧の版 }（メニューから選んだときだけ。BUG-235。4.321.0）。
+export function moveToOpenComment(backwards, from = null) {
   if (!isCommentPaneShown()) return false;
   if (refuseIfEditing() || !currentIndex()) return true;
 
   flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
   const places = reachable();
-  const item = nextOpen(places, startOf(places, backwards), backwards);
+  const reading = from && from.rev === state.commentRev ? from.reading : view.reading;
+  const item = nextOpen(places, startOf(places, backwards, reading), backwards);
   if (item === null) {
     showMessage(S.commentsNoOpen, "info");
     return true;
@@ -72,10 +74,10 @@ function reachable() {
   return places;
 }
 
-// startOf は、移り始める所 { y, rank, item }。吹き出しを開いていれば、その●の最後（backwards なら最初）のもの。無ければ、見えている範囲の
-// 端——番号は、同じ高さのものを飛ばさない値にする。
-function startOf(places, backwards) {
-  const open = view.reading ? places.filter(({ item }) => view.reading.items.includes(item)) : [];
+// startOf は、移り始める所 { y, rank, item }。吹き出し（reading）を開いていれば、その●の最後（backwards なら最初）のもの。無ければ、
+// 見えている範囲の端——番号は、同じ高さのものを飛ばさない値にする。
+function startOf(places, backwards, reading) {
+  const open = reading ? places.filter(({ item }) => reading.items.includes(item)) : [];
   if (open.length > 0) {
     open.sort(comparePlaces);
     return open[backwards ? 0 : open.length - 1];
