@@ -11,7 +11,6 @@
 // 文字色の一覧と、コメントペインの上端のボタンのメニュー）もここで開閉する**（UI-085, DSP-141。4.75.0・4.170.0）。場所の判定は menuplace.js、項目の要素と
 // 位置は menuparts.js、メニューの中のキーと「キーで選んだ項目」の印は menukeys.js が持つ。
 
-import { S } from "./strings.js";
 import { $, isUnknownButton, linkHref } from "./util.js";
 import { isExpandOpen } from "./pngwire.js";
 import { enableWhenReady, hasAction, loadPaste, restoreRange, runAction } from "./menuactions.js";

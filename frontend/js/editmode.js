@@ -8,7 +8,7 @@
 // **目印の鍵を読まない**——照合と値は refs.js に聞く（IMP-260）。**セルの編集欄（IMP-262）は celledit.js、
 // 編集欄が開いている間の扱い（拒む・保留）は blockedit.js にある**（4.75.0。IMP-200, IMP-264）。
 
-import { isEditBoxFocused, isEditBoxOpen, refuseIfEditing } from "./blockedit.js";
+import { isEditBoxFocused, refuseIfEditing } from "./blockedit.js";
 import { markEditableCells } from "./celledit.js";
 import { markEditableBlocks } from "./codeedit.js";
 import { applyCommentList, isCommentPaneShown, isCommentPending, sendHistory } from "./comments.js";

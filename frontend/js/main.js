@@ -8,7 +8,6 @@
 
 import * as api from "./api.js";
 import { copySavedConfig, disableConfigSave, state } from "./state.js";
-import { S } from "./strings.js";
 import { initToolbar, applyHistory } from "./toolbar.js";
 import { initTooltip } from "./tooltip.js";
 import { applyTheme, toggleTheme } from "./theme.js";
