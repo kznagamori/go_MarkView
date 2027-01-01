@@ -1,13 +1,14 @@
 package desktop
 
 import (
+	goruntime "runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/kznagamori/go_MarkView/internal/filetree"
-	"github.com/kznagamori/go_MarkView/internal/mdfile"
+	"github.com/kznagamori/go_MarkView/internal/config"
 	"github.com/kznagamori/go_MarkView/internal/ostheme"
+	"github.com/kznagamori/go_MarkView/internal/pngsave"
 	"github.com/kznagamori/go_MarkView/internal/session"
 )
 
@@ -32,23 +33,30 @@ func (a *App) GetInitialState() InitialStateDTO {
 	defer recoverQuiet()
 
 	a.mu.Lock()
-	cfg, initial, startupErr := a.cfg, a.startup.Initial, a.startupErr
+	cfg, initial, anchor, startupErr := a.cfg, a.startup.Initial, a.anchor, a.startupErr
 	a.mu.Unlock()
 
 	state := InitialStateDTO{
-		Config:    newConfigDTO(cfg, a.resolvedTheme()),
-		StateKind: stateWelcome,
+		Config:     newConfigDTO(cfg, a.resolvedTheme()),
+		Extensions: newExtensionsDTO(),
+		StateKind:  stateWelcome,
+		Platform:   goruntime.GOOS,
+
+		// 図の PNG 保存の上限は pngsave の定数をそのまま渡す（IMP-303, IMP-185）。フロントエンドは数を持たない。
+		PNGMaxPixels: pngsave.MaxPixels,
+		PNGMaxSide:   pngsave.MaxSide,
 	}
 
 	switch {
 	case startupErr != nil:
-		// 引数のパスが存在しない・読めない。**ウィンドウは既に開いている**
-		// （FR-012）。操作案内を出したうえで、理由をステータスへ添える。
-		state.Error = newErrorDTO(a.startup.Requested, startupErr)
-		state.StateKind = stateKindFor(state.Error)
+		// 引数のパスを確かめられない（存在しない・読めない・OS が受け付けない名前）。**ウィンドウは既に
+		// 開いている**（FR-012）。**どの失敗でも操作案内（welcome）のまま**、理由をステータスへ添える。
+		// 文書を開く経路の分類（newErrorDTO）は使わない——まだ何も開いていないのに、分類できない失敗で
+		// 「描画できなかった」の画面が出る（IMP-193。4.141.0。BUG-072）。
+		state.Error = newPathErrorDTO(a.startup.Requested, startupErr)
 
 	case initial != "":
-		dto, err := a.open(openRequest{path: initial, src: openFromArgs})
+		dto, err := a.open(openRequest{path: initial, src: openFromArgs, anchor: anchor})
 		if err != nil {
 			state.Error = newErrorDTO(initial, err)
 			state.StateKind = stateKindFor(state.Error)
@@ -58,15 +66,17 @@ func (a *App) GetInitialState() InitialStateDTO {
 		state.StateKind = stateNone
 	}
 
-	// ツリールートは open のあとに読む。引数がファイルだった場合、そこで
-	// 親ディレクトリへ移っている（FR-030）。
+	// ツリールートは session.ResolveStartup が決めたもの。起動時の open は動かさない（FR-012, IMP-192）。
 	state.TreeRoot = a.GetTreeRoot()
+
+	// 戻れるか・進めるかも open のあとに読む（IMP-303, IMP-323）。起動時の積む処理はイベントの購読より
+	// 前に起きるため、history:changed では取りこぼす。版は増やさない（送ったものと同じ値）。
+	state.History = a.currentHistory()
 
 	// **画面の対象（target。IMP-190）は open が設定している。** 起動時も規則は
 	// IMP-192 とまったく同じであり（IMP-193）、ここで別に設定しない。
 	//
-	// startupErr の経路だけは open を通らないが、引数のパスが見つからない・
-	// 読めないという失敗であり、stateKindFor は必ず welcome を返す。welcome
+	// startupErr の経路だけは open を通らないが、画面はいつも welcome である。welcome
 	// では対象を持たないため、空のままで正しい（IMP-193 の表）。
 	//
 	// 仮にこの前提が崩れて「状態画面なのに target が空」になっても、
@@ -78,7 +88,11 @@ func (a *App) GetInitialState() InitialStateDTO {
 
 // OpenFileDialog は OS 標準のファイル選択ダイアログを開く（IMP-310, FR-010）。
 //
-// キャンセルされた場合は nil を返し、表示中の内容を変更しない。
+// キャンセルされた場合は何も返さず、表示中の内容を変更しない。**ダイアログを開けなかったときは、それと分けて
+// dialog-failed を返す**（IMP-308。4.130.0。BUG-067）。**開けないファイルを選んだ
+// とき（All files で選んだ場合）は not-supported とし、ツリールートも表示も変えない**
+// （FR-010, IMP-192）。document.Load が ErrNotSupported を返し、開く処理は「表示を変えない
+// 失敗」として扱う——ツリールートを動かすのは開けたときと状態画面を出したときだけである。
 func (a *App) OpenFileDialog() (res OpenResultDTO) {
 	var path string
 	defer a.recoverOpen(&path, &res)
@@ -89,33 +103,21 @@ func (a *App) OpenFileDialog() (res OpenResultDTO) {
 	}
 
 	path, err := runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
-		// 初期ディレクトリは現在のツリールート。未確定なら空文字を渡し、
-		// OS の既定（カレントディレクトリ）に任せる（FR-010）。
-		DefaultDirectory: a.GetTreeRoot(),
-		Filters: []runtime.FileFilter{
-			// フィルタ名は英語とする（UI-024）。パターンは mdfile の一覧から
-			// 組み立て、拡張子の定義を 2 か所に置かない（IMP-105）。
-			{DisplayName: "Markdown files", Pattern: markdownFilterPattern()},
-			{DisplayName: "All files", Pattern: "*.*"},
-		},
+		// 初めのディレクトリは現在のツリールート。未確定・無いなら OS の既定に任せる（FR-010, IMP-198）。
+		// **ツリールートをそのまま渡さない**——Wails は、無いディレクトリとリンクではダイアログを出さない。
+		DefaultDirectory: session.DialogDir(a.GetTreeRoot()),
+		Filters:          openDialogFilters(),
 	})
-	// **ダイアログを出せなかった場合も「何も選ばれなかった」として扱う。**
-	// 表示中の文書を状態画面で置き換える理由がない（FR-110）。
-	if err != nil || path == "" {
+	// 表示中の文書はそのまま残し、ステータス領域に出す（dialog-failed は状態画面の種別ではない。FR-110）。
+	if err != nil {
+		return OpenResultDTO{Error: newDialogFailedDTO()}
+	}
+	if path == "" {
 		return OpenResultDTO{}
 	}
+	path = session.ActualPath(path) // 実物の綴りで持つ（IMP-192。BUG-075）
 
 	return a.openResult(path, openRequest{path: path, src: openFromDialog})
-}
-
-// OpenFromTree はファイルツリーで選ばれたファイルを開く（IMP-310, FR-033）。
-//
-// **ツリールートは変更しない。** 配布されたドキュメント群を閲覧している間に、
-// ツリーが利用者の操作で移動してしまうことを防ぐ（FR-030）。
-func (a *App) OpenFromTree(path string) (res OpenResultDTO) {
-	defer a.recoverOpen(&path, &res)
-
-	return a.openResult(path, openRequest{path: path, src: openFromTree})
 }
 
 // OpenConfirmed は確認画面の「Open anyway」を実行する（IMP-310, FR-016）。
@@ -136,13 +138,23 @@ func (a *App) OpenConfirmed(path string) (res OpenResultDTO) {
 	var target string
 	defer a.recoverOpen(&target, &res)
 
+	// **確認待ちを読むところから ioMu の内側で行う**（Reload と同じ）。錠の外で読むと、開くまでの間に
+	// 戻る・進むなどの開く処理が済んで確認待ちが消えても、消えた確認待ちのパスを開いてしまう（IMP-314
+	// の「直前に確認画面を出したパスに対してのみ有効」に反する。画面は確認の対象を表示するのに、履歴の
+	// 位置は戻った先を指す）。defer は後に置いたものから動くため、パニックのときは錠を解いてから
+	// recoverOpen が動く。
+	a.ioMu.Lock()
+	defer a.ioMu.Unlock()
+
 	pending := a.pendingConfirmPath()
 	if pending == "" || !session.SamePath(pending, path) {
 		return OpenResultDTO{}
 	}
 	target = pending
 
-	return a.openResult(pending, openRequest{path: pending, src: openFromConfirm, confirmed: true})
+	dto, err := a.openLocked(openRequest{path: pending, src: openFromConfirm, confirmed: true})
+
+	return newOpenResult(pending, dto, err)
 }
 
 // pendingConfirmPath は確認待ちのパスを返す（IMP-314）。
@@ -161,57 +173,6 @@ func (a *App) FollowLink(href string) (res LinkResultDTO) {
 	defer a.recoverLink(href, &res)
 
 	return a.followLink(href)
-}
-
-// HistoryBack は 1 つ前の文書へ戻る（IMP-310, FR-051）。
-//
-// 戻れない場合は nil を返す。フロントエンドはボタンを無効化しているが、
-// ショートカットからも呼ばれるため Go 側でも端を守る。
-func (a *App) HistoryBack() (res OpenResultDTO) {
-	var path string
-	defer a.recoverOpen(&path, &res)
-
-	entry, ok := a.historyStep((*session.History).Back)
-	if !ok {
-		return OpenResultDTO{}
-	}
-	path = entry.Path
-
-	return a.openHistory(entry)
-}
-
-// HistoryForward は戻る前の文書へ進む（IMP-310, FR-051）。
-func (a *App) HistoryForward() (res OpenResultDTO) {
-	var path string
-	defer a.recoverOpen(&path, &res)
-
-	entry, ok := a.historyStep((*session.History).Forward)
-	if !ok {
-		return OpenResultDTO{}
-	}
-	path = entry.Path
-
-	return a.openHistory(entry)
-}
-
-// historyStep は mu の内側で履歴を 1 つ動かす（FR-051）。
-//
-// **錠は defer で解く。** 途中でパニックが起きても、回復（openPanicked）が錠を取れるようにする。
-func (a *App) historyStep(step func(*session.History) (session.Entry, bool)) (session.Entry, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return step(a.history)
-}
-
-// openHistory は履歴のエントリを開く（FR-051, IMP-192）。
-func (a *App) openHistory(entry session.Entry) OpenResultDTO {
-	return a.openResult(entry.Path, openRequest{
-		path:      entry.Path,
-		src:       openFromHistory,
-		anchor:    entry.Anchor,
-		scrollTop: entry.ScrollTop,
-	})
 }
 
 // Reload は画面の対象（target）を読み直す（IMP-310, FR-015）。
@@ -250,28 +211,6 @@ func (a *App) screenTarget() string {
 	return a.target
 }
 
-// ReadDir はディレクトリの直下を読む（IMP-310, FR-032, FR-035）。
-//
-// 再帰しない。展開のたびに呼ばれる（FR-032 の遅延展開）。空文字を渡された
-// 場合はツリールートを読む。
-func (a *App) ReadDir(path string) (nodes []TreeNodeDTO, err error) {
-	defer recoverBind(&err)
-
-	if path == "" {
-		path = a.GetTreeRoot()
-	}
-	if path == "" {
-		return []TreeNodeDTO{}, nil
-	}
-
-	read, err := filetree.ReadDir(path)
-	if err != nil {
-		return nil, err
-	}
-
-	return newTreeNodeDTOs(read), nil
-}
-
 // GetTreeRoot はツリールートの絶対パスを返す（IMP-310, FR-030）。
 // 未確定なら空文字を返す。
 func (a *App) GetTreeRoot() string {
@@ -283,24 +222,25 @@ func (a *App) GetTreeRoot() string {
 	return a.treeRoot
 }
 
-// SetScrollTop は現在のスクロール位置を履歴へ記録する（IMP-310, IMP-311）。
+// SetScrollTop は現在のスクロール位置を履歴へ記録する（IMP-310, IMP-311）。anchor は、図と数式を描き終える前に離れるときの、
+// 上端に保っていた行き先（見出しなどの名前）。無ければ空（4.196.0）。
 //
 // フロントエンドは**文書を離れる直前に 1 回だけ**呼ぶ。スクロールのたびには
 // 呼ばない。
-func (a *App) SetScrollTop(top int) {
+func (a *App) SetScrollTop(top int, anchor string) {
 	defer recoverQuiet()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.history.SetScrollTop(top)
+	a.history.SetScrollTop(top, anchor)
 }
 
 // UpdateConfig は設定を更新する（IMP-310, UI-110, UI-114）。
 //
-// ウィンドウの大きさは ConfigDTO に含まれない。保存の直前に Wails のランタイム
-// から読み出す（IMP-194）。ここで書き換えないため、保存済みの値がフロントエンド
-// 経由で失われることはない。
+// ウィンドウの大きさは ConfigDTO に含まれない。保存の直前と、大きさが変わったとき
+// （NoteWindowSize）に Wails のランタイムから読み出す（IMP-194）。ここで書き換えないため、
+// 保存済みの値がフロントエンド経由で失われることはない。
 //
 // 表示倍率と最大化状態は保存しないため、そもそも受け取る先がない
 // （UI-111, UI-115, IMP-150）。
@@ -310,17 +250,66 @@ func (a *App) UpdateConfig(patch ConfigDTO) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.cfg.Theme = patch.Theme
+	// **テーマは、このウィンドウで利用者が選んだとき（light / dark）だけ受け取る**（FR-071, IMP-303）。
+	// フロントエンドは切り替えるまで空文字を送る。空文字で保存値を書き換えると、保存したテーマのある
+	// ウィンドウでペインを開閉しただけで、テーマが OS の設定への追従へ戻る（v1.2.0-rc.1 まで。BUG-031）。
+	a.cfg.Theme = config.ThemeFromPatch(a.cfg.Theme, patch.Theme)
 	a.cfg.OutlineVisible = patch.OutlineVisible
 	a.cfg.FileTreeVisible = patch.FileTreeVisible
 	a.cfg.OutlineWidth = patch.OutlineWidth
 	a.cfg.FileTreeWidth = patch.FileTreeWidth
 
-	// 受け取った値も範囲外なら既定値へ戻す（IMP-153）。フロントエンドを
-	// 信頼できる入力元として扱わない。
+	// ツリーのフィルターは**すぐに App.cfg に写す**（保存は UI-114 の契機）。以後の ReadDir とツリーの
+	// 操作の検査がこの値で絞る（FR-037, IMP-134, IMP-196, IMP-303）。フロントエンドは送信が終わるのを
+	// 待ってから ReadDir を呼ぶ（IMP-271）。
+	a.cfg.TreeShowDiagrams = patch.TreeShowDiagrams
+	a.cfg.TreeShowImages = patch.TreeShowImages
+
+	// v1.2.0 の追加要望の 7 つ（UI-110。4.116.0 と、GitHub view の 4.131.0）も**すぐに App.cfg に写す**（IMP-303）。
+	// テーマと違い、往路と復路で同じ意味であり、送り返された値をそのまま写す（変えていなければ SaveChanges が
+	// 書かない。UI-115, IMP-151）。**ツリーの並び順は、以後の ReadDir がこの値で並べる**（IMP-196。フロントエンドは
+	// 送信が終わるのを待ってから ReadDir を呼ぶ。IMP-272）。行番号と Front Matter の見せ方と GitHub view は Go 側の
+	// 変換を変えず（IMP-302）、PNG 保存の倍率と背景は保存の枚で選んだその場で届く（IMP-254）。
+	a.cfg.LineNumbers = patch.LineNumbers
+	a.cfg.FrontMatter = patch.FrontMatter
+	a.cfg.PNGScale = patch.PNGScale
+	a.cfg.PNGTransparent = patch.PNGTransparent
+	a.cfg.TreeSortKey = patch.TreeSortKey
+	a.cfg.TreeSortDesc = patch.TreeSortDesc
+	a.cfg.GitHubView = patch.GitHubView
+
+	// v1.2.0-rc.7 の追加要望の 6 つ（図の見た目の 5 つと、コメントペインを出すか。4.169.0）も同じ（IMP-303）。図の見た目は
+	// Go 側の変換を変えない（描く設定を組み立てるのは画面。IMP-235, IMP-236）。
+	a.cfg.MermaidTheme = patch.MermaidTheme
+	a.cfg.MermaidColor = patch.MermaidColor
+	a.cfg.PlantUMLTheme = patch.PlantUMLTheme
+	a.cfg.PlantUMLColor = patch.PlantUMLColor
+	a.cfg.WaveDromTheme = patch.WaveDromTheme
+	a.cfg.CommentsVisible = patch.CommentsVisible
+	a.cfg.CommentGrayDone = patch.CommentGrayDone // FR-163（4.317.0）。Done の後の色を決めるのは画面（IMP-282）
+	a.cfg.OverlayButtons = patch.OverlayButtons   // FR-127（4.318.0）。隠すのは画面（IMP-274）
+
+	// 受け取った値も範囲外なら既定値へ戻す（IMP-153。知らない frontMatter は hidden、1〜4 の外の pngScale は 2、
+	// 知らない treeSortKey は name、知らない図の見た目は default）。フロントエンドを信頼できる入力元として扱わない。
 	a.cfg.Normalize()
 
 	a.scheduleSave()
+}
+
+// NoteWindowSize はいまのウィンドウの大きさを App.cfg に控える（IMP-310, IMP-194, UI-110, UI-111,
+// UI-114。4.104.0。BUG-032）。
+//
+// フロントエンドがウィンドウの resize を受けて間引いて呼ぶ（連続するリサイズの最後に必ず 1 回。
+// IMP-246）。**値は受け取らない**——大きさは Go 側が Wails のランタイムから読む（IMP-300 の 2。
+// フロントエンドの innerWidth は WebView の大きさで、ウィンドウの外枠を含まない）。
+//
+// **ディスクへは書かず、保存も予約しない**（UI-114 の例外。書くのは保存の予約と OnShutdown）。
+// 最大化・最小化している間と、OnBeforeClose の後は何もしない（captureWindowState の中で判定する）。
+// 最大化を解いたときも resize が届くため、そのときの通常の大きさも控えられる。
+func (a *App) NoteWindowSize() {
+	defer recoverQuiet()
+
+	a.captureWindowState()
 }
 
 // GetAbout はアプリケーション情報を返す（IMP-310, FR-100, FR-101）。
@@ -374,14 +363,37 @@ func (a *App) resolvedTheme() string {
 	return "light"
 }
 
-// markdownFilterPattern はダイアログのフィルタ文字列を組み立てる（FR-010）。
+// openDialogFilters はファイル選択ダイアログのフィルタを組み立てる（FR-010, IMP-310）。
 //
-//	*.md;*.markdown;*.mdown;*.mkd
+//	Supported files  開けるファイルの 3 種類すべて（既定。先頭に置く）
+//	Markdown files   *.md;*.markdown;*.mdown;*.mkd
+//	Diagrams         PlantUML・Mermaid・WaveDrom の拡張子
+//	Images           画像の拡張子
+//	All files        *.*
 //
-// 拡張子の定義は mdfile が唯一の正である（IMP-105）。ここに並べ直さない。
-func markdownFilterPattern() string {
-	patterns := make([]string, 0, len(mdfile.Extensions))
-	for _, ext := range mdfile.Extensions {
+// フィルタ名は英語とする（UI-024）。**拡張子の定義は mdfile が唯一の正である**（IMP-105）。
+// ここに並べ直さず、ツリーのフィルターの文言（ExtensionsDTO。IMP-303）と同じ組み立てを使う。
+func openDialogFilters() []runtime.FileFilter {
+	ext := newExtensionsDTO()
+
+	supported := make([]string, 0, len(ext.Markdown)+len(ext.Diagrams)+len(ext.Images))
+	supported = append(supported, ext.Markdown...)
+	supported = append(supported, ext.Diagrams...)
+	supported = append(supported, ext.Images...)
+
+	return []runtime.FileFilter{
+		{DisplayName: "Supported files", Pattern: filterPattern(supported)},
+		{DisplayName: "Markdown files", Pattern: filterPattern(ext.Markdown)},
+		{DisplayName: "Diagrams", Pattern: filterPattern(ext.Diagrams)},
+		{DisplayName: "Images", Pattern: filterPattern(ext.Images)},
+		{DisplayName: "All files", Pattern: "*.*"},
+	}
+}
+
+// filterPattern は拡張子の並びをダイアログのパターン（*.md;*.markdown）にする（FR-010）。
+func filterPattern(exts []string) string {
+	patterns := make([]string, 0, len(exts))
+	for _, ext := range exts {
 		patterns = append(patterns, "*"+ext)
 	}
 

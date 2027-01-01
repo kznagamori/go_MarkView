@@ -10,9 +10,13 @@
 // **viewer.js / overlay.js / main.js / navigate.js / docswitch.js を import しない**（IMP-250。docswitch.js
 // から呼ばれるため、循環する）。
 
+import { refuseIfEditing } from "./blockedit.js";
+import { requestLineNumbers } from "./linenumbers.js";
+import { holdTable } from "./readpos.js";
 import { isOwnRef } from "./refs.js";
+import { state } from "./state.js";
 import { S } from "./strings.js";
-import { icon } from "./util.js";
+import { drawIcon, iconSvg } from "./util.js";
 
 // 並べ替えの向き（FR-130）。元の順は向きを持たない（状態から消す）。
 const ASC = "asc";
@@ -78,7 +82,8 @@ export function captureSort() {
 // **同じ番号の表があり、列数が同じで、行が 2 行以上ある**ときだけ当て直し、そうでなければその表の状態を
 // 捨てる（FR-130）。書き込みの直後（edit）は写しの行の並びをそのまま使い、並べ直さない——直したセルの
 // 行が動くと、いま直した行を見失う。**行の数が変わっていれば並べ直す。** それ以外（watch / reload /
-// open）は列と向きで並べ直す。
+// open）は列と向きで並べ直す。**GitHub view の間は、状態を引き継ぐが行は並べ直さない**（元の順のまま見せる。切ったときに
+// suspendSort(false) が並べ直す。IMP-229。4.131.0）。
 export function restoreSort(snapshot, trigger) {
   sorts.clear();
   if (!snapshot) return;
@@ -87,6 +92,11 @@ export function restoreSort(snapshot, trigger) {
     const table = attached[number];
     if (!table || table.cols !== kept.cols) continue;
 
+    if (state.gitHubView) {
+      sorts.set(number, { ...kept, order: [...kept.order] });
+      continue;
+    }
+
     if (trigger === TRIGGER_EDIT && kept.order.length === table.rows.length) {
       arrange(table, kept.order.map((index) => table.rows[index]));
       remember(number, table, kept.col, kept.dir, kept.order);
@@ -94,6 +104,23 @@ export function restoreSort(snapshot, trigger) {
     }
 
     sortTable(number, table, kept.col, kept.dir);
+  }
+}
+
+// suspendSort は GitHub view の入・切（IMP-269。4.131.0）。**真なら行を元の順に戻し、状態（列と向き）は控えたままにする**
+// （aria-sort は外す。ボタンは CSS が隠す。DSP-024）。**偽なら控えた状態で並べ直す**——書き込みの直後に「並べ直さない」とした
+// 行の並びは、この往復で失われる（FR-130 の例外）。行は高さを変えずに入れ替わるので、行番号の置き直しは呼び出し側が頼む。
+export function suspendSort(on) {
+  for (const [number, sort] of [...sorts]) {
+    const table = attached[number];
+    if (!table) continue;
+
+    if (on) {
+      arrange(table, table.rows);
+      table.headers.forEach((cell) => cell.removeAttribute("aria-sort"));
+    } else {
+      sortTable(number, table, sort.col, sort.dir);
+    }
   }
 }
 
@@ -174,20 +201,27 @@ function sortButton() {
   button.className = "sort-btn";
   button.dataset.tip = S.tipSort;
   button.setAttribute("aria-label", S.tipSort);
-  button.appendChild(icon(ICON_NONE));
+  button.appendChild(iconSvg(ICON_NONE));
   return button;
 }
 
 // cycle はボタンの押下で、その列を 昇順 → 降順 → 元の順 と巡回する（FR-130）。
 // 別の列のボタンでは、その列の昇順から始める。
 function cycle(number, table, col) {
+  // 編集欄が開いている間は並べ替えない（FR-140 の表。編集欄の位置がずれる。IMP-264）
+  if (refuseIfEditing()) return;
+
   const current = sorts.get(number);
   let dir = ASC;
   if (current && current.col === col) dir = current.dir === ASC ? DESC : null;
 
   // **並べ替える前に検索を閉じる**（FR-080, DSP-361）。ヒットの順序が本文と食い違う。
   deps.closeSearch();
+  holdTable(table.rows[0].closest("table"));
   sortTable(number, table, col, dir);
+  // 行は高さを変えずに入れ替わるため、本文の大きさの変化では気づけない。番号は tr の目印に付いており、行と一緒に
+  // 動く（FR-028。IMP-229, IMP-267。4.116.0）
+  requestLineNumbers();
 }
 
 // sortTable は元の順から並べ直し、状態と見出しの表示を合わせる。dir が null なら元の順に戻す。
@@ -233,7 +267,7 @@ function showState(table, col, dir) {
     if (sorted) cell.setAttribute("aria-sort", ARIA_SORT[dir]);
     else cell.removeAttribute("aria-sort");
 
-    table.buttons[index].querySelector("use").setAttribute("href", "#" + (sorted ? ICONS[dir] : ICON_NONE));
+    drawIcon(table.buttons[index].querySelector("svg"), sorted ? ICONS[dir] : ICON_NONE);
   });
 }
 

@@ -42,14 +42,37 @@ const goldenRefKey = "0123456789abcdef"
 // 個別の記法は他のテストが見ている。ここで守りたいのは、**それらを 1 つの
 // 文書に混ぜたときに意図しない描画変化が起きていないこと**である。
 //
-// **v1.1.0 の実装（IMP-120, AR-053）で出力が 2 種類変わる。** 目印の属性
-// （data-ref / data-link。図のブロックの div を含む）と、見出し・脚注の id の
-// 接頭辞（user-content-。脚注の href も）である。**差分がこの 2 種類だけで
-// あることを読んでから -update する**（UT-214, UT-039）。
+// **v1.2.0 の入力（入れ子の Alert・<strike> / <s> / <del>・7 色の span）は、テストの
+// 先行実装で showcase.md に足し、v1.1.0 の実装の出力のまま更新した**（入力を足した差分と
+// 実装の差分を分けて読むため。利用者の判断）。**v1.2.0 の実装で出力が変わるのは、
+// code: の目印（IMP-115, IMP-120）・入れ子の Alert が普通の引用になること（BUG-025）・
+// 色の span の class="md-color-<名前>"（IMP-116）・<strike> が残ること（MD-072）である。**
+// **差分がこれだけであることを読んでから -update する**（UT-214, UT-039）。
+//
+// **4.116.0 の実装（v1.2.0 の次の rc）では、出力が 3 種類変わる**（UT-214。4.118.0）: 行番号の目印
+// （data-line と、生 HTML のブロックの前の span.line-mark。IMP-129）、行を包むこと（言語の無い・chroma の
+// 知らない言語の・字下げ形式のコードブロックと図の原文の各行を span.line で。IMP-115）、Front Matter の器
+// （先頭の title と description の div.front-matter。IMP-125）である。showcase.md の入力は変えていない
+// （` ```nosuchlanguage `・字下げ形式・先頭の Front Matter は前からある）ため、ゴールデンはテストの先行実装では
+// 更新していない。**実装で差分がこの 3 種類だけであることを読んでから更新する。** showcase.md に行を
+// 足す・消すと、その後ろのすべての data-line の値が変わる（足した行の数だけ一様にずれているかを分けて読む）。
+//
+// **4.130.0〜4.132.0 の実装（`v1.2.0-rc.5` の次の rc）では、既にある入力の出力は変わらない**（UT-214。4.133.0）。
+// 足りなかった見本（空行で分けたタスク・引用の中のコードブロック・生 HTML の <pre> / <dl> / <samp>・途中の行の
+// <sup> と <sub>・表の属性・大文字の align・GitHub が体裁を付けない要素・WaveDrom のブロック 3 つ）は、テストの
+// 先行実装で showcase.md に足し、直す前の実装の出力のまま更新した。**実装で出力が変わるのは 2 種類だけである**:
+// 生 HTML の表の属性（colspan / rowspan / valign / width / align）と <img align="RIGHT"> の align が残ること
+// （MD-072）と、最後の 3 つのコードブロック（code:7〜code:9）が WaveDrom のブロック（data-wavedrom="1"・
+// wavedrom:0〜2・pre.wavedrom-source）になること（IMP-115）。**差分がこれだけであることを読んでから更新する。**
+// 体裁の直し（BUG-069）は CSS だけで、HTML は変わらない。4.155.0 で足した広い画像の見本（BUG-078）も、直しは CSS だけで、
+// 差分は足した 1 行と後ろの data-line のずれだけである。4.181.0 で、一番外側に直に置いた生 HTML の画像が段落で包まれる（BUG-113）。
+//
+// **4.186.0 の実装（v1.2.0-rc.8）では、大きく出す絵文字が span.emoji-lg で包まれる**（BUG-115）。見本（「絵文字」の節の段落 2 つと表）は、
+// 直す前の出力のまま先に足した。**実装での差分が、26 種の字と U+FE0F の組の包みだけであることを読んでから更新する。**
 func TestRender_Golden(t *testing.T) {
 	source := readShowcase(t)
 
-	res, err := New().Render(source, goldenBaseDir, goldenRefKey)
+	res, err := New().Render(source, Options{BaseDir: goldenBaseDir, RefKey: goldenRefKey})
 	if err != nil {
 		t.Fatalf("Render がエラーを返した: %v", err)
 	}
@@ -79,7 +102,7 @@ func TestRender_Golden(t *testing.T) {
 // ゴールデンは「変わっていないこと」しか言わない。**中身が薄くなっても
 // 気づけない**ため、要となる性質だけを別に主張しておく。
 func TestRender_GoldenExpectations(t *testing.T) {
-	res, err := New().Render(readShowcase(t), goldenBaseDir, goldenRefKey)
+	res, err := New().Render(readShowcase(t), Options{BaseDir: goldenBaseDir, RefKey: goldenRefKey})
 	if err != nil {
 		t.Fatalf("Render がエラーを返した: %v", err)
 	}
@@ -92,6 +115,9 @@ func TestRender_GoldenExpectations(t *testing.T) {
 	}
 	if !res.NeedsPlantUML {
 		t.Error("showcase.md に PlantUML が含まれていない（MD-083）")
+	}
+	if !res.NeedsWaveDrom {
+		t.Error("showcase.md に WaveDrom が含まれていない、または図として扱われていない（MD-088）")
 	}
 	if len(res.Headings) < 10 {
 		t.Errorf("見出しが %d 件しかない（MD-020, FR-040）", len(res.Headings))
@@ -111,9 +137,12 @@ func TestRender_GoldenExpectations(t *testing.T) {
 		"math-inline", "math-block",
 		"data-mermaid", "mermaid-source",
 		"data-plantuml", "plantuml-source",
+		"data-wavedrom", "wavedrom-source", // FR-150（4.133.0）
 		"code-block", "chroma",
 		"footnote-ref", "footnotes",
 		"<table>", "<del>", "<kbd>", "<details>",
+		"<samp>", "<dl>", "<small>", "<figcaption>",
+		`colspan="2"`, `rowspan="2"`, `valign="top"`, // 生 HTML の表の属性（MD-072。4.133.0）
 		`type="checkbox"`,
 		"/__local/",
 	} {

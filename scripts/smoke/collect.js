@@ -7,6 +7,8 @@
 //
 // harness.js が 400 行の目安（IMP-011）を超えたため分けた。
 
+import { collectShadows, isCopy } from "./_smoke_shadow.js";
+
 // collectMermaid は図ごとの描画結果を集める。
 //
 // **SVG の有無だけでは足りない。** Mermaid は失敗しても大きさのない SVG を
@@ -28,29 +30,42 @@ export function collectMermaid(root, all, report) {
       width: box ? Math.round(box.width) : 0,
       height: box ? Math.round(box.height) : 0,
       error: line ? line.textContent : "",
+      text: svgs.length > 0 ? shownText(svgs[0]) : 0,
       ...collectLook(svgs),
     });
   });
 }
 
-// collectLook は図の見た目（look）の事実を集める（DSP-270, IMP-231, UT-816。BUG-021）。
+// shownText は、図の中の見える文字の数を返す（UT-819 のケース 28。4.168.0）。**Mermaid 13 は、ラベルの中身を SVG の文字列に
+// 入れず、置き場所の <desc> に控えておく**——差し込んでいない図でも textContent には出るので、見えない要素を除いて数える。
+function shownText(svg) {
+  const copy = svg.cloneNode(true);
+  for (const hidden of copy.querySelectorAll("style, title, desc, defs, script")) hidden.remove();
+  return copy.textContent.replace(/\s+/g, "").length;
+}
+
+// collectLook は図の見た目の事実を集める（MD-080, DSP-270, DSP-024, IMP-231, UT-816。BUG-021・BUG-047。4.168.0）。
 //
-// looks は SVG の中の data-look の値（重複を除く）、filtered は計算値の filter が none でない
-// 要素の数（影）。**計算値で数える**——Mermaid の影は、図の id 付きのセレクタで data-look を条件に
-// 当てる CSS であり、属性を見ても分からない。
+// nodes はフローチャートのノードの形の、計算後の地と枠の色の組、edgeBoxes は線のラベルの箱の枠の色（どちらも重複を
+// 除く）。影と、URL を付けたノードの事実は collectshadow.js が集める（4.187.0）。**計算後の値で見る**——属性でも CSS でも、
+// 画面に出ている色が分かる。**フローチャートのノードだけを見る**——ほかの種類は、項目ごとに色が変わる。
 function collectLook(svgs) {
-  const looks = new Set();
-  let filtered = 0;
+  const nodes = new Set();
+  const edgeBoxes = new Set();
 
   for (const svg of svgs) {
-    for (const element of svg.querySelectorAll("*")) {
-      const look = element.getAttribute("data-look");
-      if (look !== null) looks.add(look);
-      if (getComputedStyle(element).filter !== "none") filtered += 1;
+    for (const box of svg.querySelectorAll(".edgeLabel > rect")) edgeBoxes.add(getComputedStyle(box).stroke);
+
+    if (svg.getAttribute("aria-roledescription") !== "flowchart") continue;
+    for (const node of svg.querySelectorAll("g.node")) {
+      const shape = [...node.querySelectorAll("rect, path, polygon, circle, ellipse")].find((e) => !isCopy(e)); // 影の写しは除く（4.314.0）
+      if (!shape) continue;
+      const { fill, stroke } = getComputedStyle(shape);
+      nodes.add(`${fill} ${stroke}`);
     }
   }
 
-  return { looks: [...looks], filtered };
+  return { nodes: [...nodes], edgeBoxes: [...edgeBoxes], ...collectShadows(svgs) };
 }
 
 // collectPlantUML は図ごとの描画結果を集める。
@@ -108,7 +123,7 @@ export function collectRejectedPlantUML(root, all, report) {
 export function diagramBlocks(root) {
   return [
     ...root.querySelectorAll(
-      "div.code-block[data-mermaid], div.code-block[data-plantuml], div.code-block[data-puml-error], div.code-block[data-source]",
+      "div.code-block[data-mermaid], div.code-block[data-plantuml], div.code-block[data-puml-error], div.code-block[data-wavedrom], div.code-block[data-source]",
     ),
   ];
 }
@@ -123,7 +138,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // 判定（何を処理系の id とみなすか）は Go 側が行う。
 export function collectIds(root, report) {
   for (const element of root.querySelectorAll("[id]")) {
-    const holder = element.closest(".mermaid-rendered, .plantuml-rendered");
+    const holder = element.closest(".mermaid-rendered, .plantuml-rendered, .wavedrom-rendered");
     const svg = element.closest("svg");
 
     let namespace = element.namespaceURI || "";
@@ -131,7 +146,7 @@ export function collectIds(root, report) {
     else if (namespace === SVG_NS) namespace = "svg";
 
     let diagram = "";
-    if (holder) diagram = holder.classList.contains("mermaid-rendered") ? "mermaid" : "plantuml";
+    if (holder) diagram = ["mermaid", "plantuml", "wavedrom"].find((kind) => holder.classList.contains(`${kind}-rendered`));
 
     report.ids.elements.push({
       id: element.getAttribute("id"),
@@ -181,8 +196,25 @@ export function collectSort(tablesort, cases, report) {
   }
 }
 
-// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 5 種類すべてで呼ぶ。
-const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml"];
+// REF_KINDS は isOwnRef の種類（IMP-260）。どの要素にも 9 種類すべてで呼ぶ。
+// code と text は v1.2.0 で書き換えの対象になった（FR-145, FR-146。UT-815 のケース 19〜24）。
+// frontmatter は Front Matter の器（FR-029, IMP-125。4.118.0。UT-815 のケース 24・29〜31）——コードブロックと
+// 図と器は同じ div であり、種類でしか分けられない。wavedrom は WaveDrom のブロック（FR-150。4.133.0。UT-815 の
+// ケース 33〜35）。collectmarks.js も使う。
+export const REF_KINDS = ["task", "table", "cell", "mermaid", "plantuml", "wavedrom", "code", "text", "frontmatter"];
+
+// TEXT_SELECTOR は修飾できるブロックになりうる要素（IMP-120 の p / h1〜h6 / li）。
+const TEXT_SELECTOR = "p, h1, h2, h3, h4, h5, h6, li";
+
+// outsideDiagram は、要素が図の SVG と図の器の中に無いことを返す。**図の器と svg の子孫は集めない**——
+// Mermaid のラベルの <p> の数は資産の版で変わり、出現順のリテラルが資産の更新のたびに崩れる（UT-815。4.78.0）。
+// **図を描けなかった理由の行（p.wavedrom-error など）も集めない**——画面が添えたものであり、文書の要素ではない
+// （4.135.0。描けないブロックを検証用文書に足したため）。
+// collectmarks.js も使う（行の目印と Front Matter の器。4.118.0）。
+export const outsideDiagram = (element) =>
+  !element.closest(
+    "svg, .mermaid-rendered, .plantuml-rendered, .wavedrom-rendered, .mermaid-error, .plantuml-error, .wavedrom-error",
+  );
 
 // collectRefs は本番の refs.js の照合結果を、要素の種類ごとに文書の順で集める（UT-815）。
 //
@@ -232,9 +264,52 @@ export function collectRefs(refs, root, blocks, report) {
       source: typeof source === "string" ? source : null,
       dataSource: block.getAttribute("data-source") || "",
       // 本番の lazy.js が描画した後に見る（IMP-230）。
-      rendered: block.querySelector(".mermaid-rendered, .plantuml-rendered") !== null,
+      rendered: block.querySelector(".mermaid-rendered, .plantuml-rendered, .wavedrom-rendered") !== null,
     };
   });
+
+  // v1.2.0: 図でない div.code-block（code）と、修飾できるブロックになりうる要素（text）。
+  const diagram = new Set(blocks);
+  report.refs.codes = [...root.querySelectorAll("div.code-block")]
+    .filter((block) => outsideDiagram(block) && !diagram.has(block))
+    .map((block) => ({ own: own(block), sortButtons: 0, bodyRows: 0 }));
+
+  report.refs.texts = [...root.querySelectorAll(TEXT_SELECTOR)]
+    .filter(outsideDiagram)
+    .map((element) => ({ own: own(element), sortButtons: 0, bodyRows: 0 }));
+}
+
+// collectVisible は、鍵の合う text と cell の目印を持つブロックの見える文字を、本番の visible.js で
+// 数えて集める（BR-054 の「見える文字の照合」。UT-817）。
+//
+// **判定しない。Go 側の結果を受け取らない**（IMP-266）。目印は refs.js の ownRef で読み
+// （data-ref を読むのは refs.js だけ。IMP-260）、鍵を除いた値（text:3 / cell:0:1:2）で返す。
+export function collectVisible(visible, refs, root, refKey, report) {
+  if (!visible) return;
+
+  if (typeof visible.visibleText !== "function") {
+    report.visible.error = "visible.js に visibleText がない（IMP-266 が未実装）";
+    return;
+  }
+  if (!refs || typeof refs.ownRef !== "function") {
+    report.visible.error = "refs.js に ownRef がない（IMP-260）";
+    return;
+  }
+
+  report.visible.imported = true;
+
+  const prefix = refKey + ":";
+  const targets = [
+    ...[...root.querySelectorAll(TEXT_SELECTOR)].filter(outsideDiagram).map((element) => [element, "text"]),
+    ...[...root.querySelectorAll("th, td")].filter(outsideDiagram).map((element) => [element, "cell"]),
+  ];
+
+  for (const [element, kind] of targets) {
+    const ref = refs.ownRef(element, kind);
+    if (typeof ref !== "string" || !ref.startsWith(prefix)) continue;
+
+    report.visible.blocks.push({ ref: ref.slice(prefix.length), text: String(visible.visibleText(element)) });
+  }
 }
 
 // settleImages は本文中の img がすべて決着するのを待つ。
@@ -262,11 +337,15 @@ export async function settleImages(root, deadlineMs = 5000) {
 // **エンジン差そのものはここでは見えない**（Chromium 系でしか走らない。
 // BR-054, NFR-061）。見ているのは「自前で描いているか」だけである。
 export function collectImages(root, report) {
-  report.images.imgs = [...root.querySelectorAll("img")].map((img) => ({
+  // **<picture> の中の img は別に返す**（collectmisc.js の collectPicture。UT-811 のケース 15〜20。4.172.0）
+  const images = [...root.querySelectorAll("img")].filter((img) => img.closest("picture") === null);
+  report.images.imgs = images.map((img) => ({
     alt: img.getAttribute("alt") || "",
     className: img.className,
     complete: img.complete,
     naturalWidth: img.naturalWidth,
+    // WaveDrom の図は img で出る（IMP-234）。**図であって画像ではない**——除くのは Go 側（UT-811 のケース 14）。
+    inDiagram: img.closest(".wavedrom-rendered") !== null,
   }));
 
   report.images.broken = [...root.querySelectorAll(".img-broken")].map((el) => ({
@@ -310,5 +389,5 @@ export function collectMath(root, sources, report) {
     }
   });
 
-  report.math = { total: targets.length, katex, failed };
+  report.math = { ...report.math, total: targets.length, katex, failed };
 }

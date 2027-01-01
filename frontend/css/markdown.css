@@ -32,6 +32,9 @@
   --color-border-default: var(--border-default);
   --color-accent-fg: var(--accent-fg);
 
+  /* 本文の中の弱い区切り線は GitHub と同じ半透明の値（DSP-010, DSP-121。4.150.0）。地の上では同じ色に見える */
+  --border-muted: var(--border-muted-translucent);
+
   /* --- 倍率に追随する長さの基準（DSP-021） ---
      --md-em は本文 1 文字ぶんの長さ。**見出しの中で em を使わない**ため
      に置く。見出しの中の em は見出し自身の文字サイズが基準になり、
@@ -50,6 +53,7 @@
   --md-12: calc(var(--md-em) * 0.75);
   --md-13: calc(var(--md-em) * 0.8125);
   --md-16: var(--md-em);
+  --md-20: calc(var(--md-em) * 1.25);
   --md-24: calc(var(--md-em) * 1.5);
 
   color: var(--color-fg-default);
@@ -62,12 +66,23 @@
   word-wrap: break-word;
 }
 
-/* 本文の上端・下端に余分な余白を作らない */
-.markdown-body > :first-child {
+/* 本文の上端・下端に余分な余白を作らない。
+
+   **隠した Front Matter の器（.front-matter[hidden]。DSP-131）と行の目印（span.line-mark。IMP-129）を数えない**
+   （DSP-121。4.116.0 / 4.117.0）。数えると、既定の「非表示」でも先頭の見出しの上に 24px の隙間ができ、文書の末尾の
+   生 HTML がサニタイズで丸ごと落ちて目印だけが残ったとき、最後の段落の下に 16px が残る。先頭は「数えないもの以外で
+   最初の要素」、末尾は「.line-mark 以外で最後の要素」。Front Matter の器は先頭にしか無いので、末尾では数えなくてよい。
+
+   **末尾は decorate.js の markTails が付けた印（is-tail）で選ぶ**（BUG-123）。:has() に後ろの兄弟を探させる形は、1 MB の文書で
+   表示が 0.4〜0.9 秒遅くなり（Edge 158 で実測）、:nth-last-child(1 of …) は、WebKitGTK で倍率を変えるたびの計算を重くした。
+   印を 2 つ重ねるのは、:nth-last-child(1 of :not(.line-mark)) と同じ詳細度にするため（どの規則に勝つかを変えない） */
+.markdown-body > :not(.front-matter[hidden], .line-mark):not(:not(.front-matter[hidden], .line-mark) ~ *) {
   margin-top: 0;
 }
 
-.markdown-body > :last-child {
+/* 表か見出しで終わるときは 0 にしない（GitHub と同じ 16px。GitHub は表と見出しを包みの中に置くため、包みの余白だけが消える。
+   BUG-108。見出しは 4.224.0） */
+.markdown-body > .is-tail.is-tail:not(table, h1, h2, h3, h4, h5, h6) {
   margin-bottom: 0;
 }
 
@@ -163,13 +178,8 @@
   color: var(--color-fg-muted);
 }
 
-/* 見出しの中のコードは、見出しの文字サイズに合わせる */
-.markdown-body h1 code,
-.markdown-body h2 code,
-.markdown-body h3 code,
-.markdown-body h4 code,
-.markdown-body h5 code,
-.markdown-body h6 code {
+/* 見出しの中のコード（と生 HTML の tt）は、見出しの文字サイズに合わせる */
+.markdown-body :is(h1, h2, h3, h4, h5, h6) :is(code, tt):not(:where(.mermaid-rendered *)) {
   padding: 0 0.2em;
   font-size: inherit;
 }
@@ -183,7 +193,21 @@
      色だけで区別すると色覚に依存する（MD-001, MD-002）。
      offset は em にして表示倍率に追随させる（DSP-021）。 */
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  /* 下線の位置は、文字の大きさに関わらず本文の 1 文字の 0.2 倍（GitHub の 0.2rem。脚注の小さい文字でも同じ。DSP-121。BUG-076） */
+  text-underline-offset: calc(var(--md-em) * 0.2);
+}
+
+/* **行き先の無い a はリンクではないので、色を付けない**（GitHub と同じ。BUG-094）。`<a name="x">文字</a>` の目印は、
+   下線だけが残る（GitHub の実物もそうである。CSS の文面には下線を消す規則もあるが、後ろの規則に負けている）。
+   `[href]` ではなく `[*|href]`（名前空間を問わない）で選ぶ——Mermaid の図の中の SVG のリンクは xlink:href に
+   行き先を書くため（util.js の linkHref。BUG-015）、`[href]` では行き先が無いものに数えてしまう。 */
+.markdown-body a:not([*|href]) {
+  color: inherit;
+}
+
+/* name も id も無いもの（`title` だけが残った `[文字](javascript:… "題")` など）は、GitHub は a ごと外して文字だけにする */
+.markdown-body a:not([*|href], [name], [id]) {
+  text-decoration: none;
 }
 
 .markdown-body b,
@@ -212,49 +236,141 @@
   margin-top: var(--md-16);
 }
 
-.markdown-body li + li {
+/* 空行をはさんで書いた生 HTML の <li> の間には、行の目印（span.line-mark。IMP-129）が入る（DSP-121。4.229.0。BUG-162）。
+   :where() は、詳細度を li + li と同じにするため */
+.markdown-body li + li,
+.markdown-body li + :where(.line-mark) + li {
   margin-top: 0.25em;
 }
 
-/* 深さでマーカーを変える（GitHub と同じ） */
-.markdown-body ol ol,
-.markdown-body ul ol {
+/* HTML の表から始まる項目の、表の前の行の目印に、場所を取らせない（DSP-121。4.284.0。BUG-209）。WebKitGTK は、目印が空でも、そこに項目の
+   印（黒丸と番号）の行を作り、表を 1 行分下へ押す。**display を block にしない**——入れ子の項目（- - <table>）では、それでも行が
+   できる。印を付けるのは decorate.js の markItemHeads */
+.markdown-body .line-mark[data-before-table] {
+  position: absolute;
+}
+
+/* 項目の印（黒丸と番号）を置く、高さ 0 の行を足す（DSP-121。4.294.0。BUG-219）。WebKitGTK は、項目の頭の表・水平線・中身の
+   無い要素（<a name="x"></a> など）の後ろの文字を飛ばして、続きの段落や子の項目の行に印を置くか、どこにも出さない。**要るエンジンのときだけ効く**——#app の印は decorate.js の
+   initItemMarker が測って付け、項目の印は同じ markItemHeads が付ける。Chromium では、1 行目の高い表（2 行の見出し・画像）の印が
+   動いてしまうので、当てない */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"]::before,
+#app[data-item-marker~="text"] .markdown-body [data-item-head="text"]::before,
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] hr::before {
+  content: "\200b";
+  display: block;
+  height: 0;
+}
+
+/* 表では、印を 1 行目の文字の高さへ下げる。Chromium の印は、セルの上の余白と枠の 2 倍だけ下に付く（実測）ので、行の真ん中がその高さに
+   なる行の高さにする。**余白（padding）で下げない**——箱が高さを持つと、表の左右の余白から文字を選び始められなくなる */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"]::before {
+  line-height: calc(var(--md-em) * var(--line-height-body) + 4 * var(--md-6) + 2px);
+}
+
+/* 1 行目が文字 1 行より高い表と、水平線の後ろの表では、その差（decorate.js の lowerItemMarkers が測る）だけ、印の行をずらす（DSP-121。
+   4.300.0。BUG-223）。**行の高さで下げない**——行が表より下まで伸び、文書の末尾に余分なスクロールができる。ずらした行は表の上に重なるので、
+   押下と選択を受けさせない。文字 1 行の高さより上には出さない（空のセルだけの行） */
+#app[data-item-marker~="table"] .markdown-body [data-item-head="table"][data-item-low]::before {
+  position: relative;
+  top: max(-2 * var(--md-6) - 1px, var(--item-head-drop));
+  pointer-events: none;
+}
+
+/* 表の前の、行の無い p の余白。足した行のために、項目の外の余白とまとまらなくなる */
+#app[data-item-marker~="table"] .markdown-body p[data-item-head="blank"] {
+  margin-block: 0;
+}
+
+/* 水平線だけの項目は、印の行の高さを保つ。行は水平線の中に置く（外に置くと、水平線の余白が項目の中へ入る） */
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] {
+  min-height: calc(1em * var(--line-height-body));
+}
+
+#app[data-item-marker~="rule"] .markdown-body li[data-item-head="rule"] hr {
+  overflow: visible;
+}
+
+/* 深さでマーカーを変える。**生 HTML で type を書いたリストは、その書き方を使う**（GitHub の今の CSS と同じ規則。DSP-121。
+   4.160.0。BUG-085）。4.159.0 までは `ol ol` などで深さだけを見ており、type を書いても深さの書き方が勝った（そもそも
+   type を落としていた）。:where で詳細度を下げ、ol[type] の規則と、エンジンの既定の読み替え（ul の type）を勝たせる */
+.markdown-body :where(ol:not([type])) {
+  list-style-type: decimal;
+}
+
+.markdown-body :where(ol, ul) :where(ol:not([type])) {
   list-style-type: lower-roman;
 }
 
-.markdown-body ul ul ol,
-.markdown-body ul ol ol,
-.markdown-body ol ul ol,
-.markdown-body ol ol ol {
+.markdown-body :where(ol, ul) :where(ol, ul) :where(ol:not([type])) {
   list-style-type: lower-alpha;
+}
+
+.markdown-body :where(ul:not([type])) {
+  list-style-type: disc;
+}
+
+.markdown-body :where(ol, ul, menu, dir) :where(ul:not([type])) {
+  list-style-type: circle;
+}
+
+.markdown-body :where(ol, ul, menu, dir) :where(ol, ul, menu, dir) :where(ul:not([type])) {
+  list-style-type: square;
+}
+
+.markdown-body ol[type="a" s] {
+  list-style-type: lower-alpha;
+}
+
+.markdown-body ol[type="A" s] {
+  list-style-type: upper-alpha;
+}
+
+.markdown-body ol[type="i" s] {
+  list-style-type: lower-roman;
+}
+
+.markdown-body ol[type="I" s] {
+  list-style-type: upper-roman;
+}
+
+.markdown-body ol[type="1"],
+.markdown-body div > ol:not([type]) {
+  list-style-type: decimal;
 }
 
 /* --- タスクリスト（DSP-121, MD-022） ---
    **goldmark は .task-list-item クラスを付けない。** 同梱物はそのクラスを
    前提にしているため、チェックボックスを直接持つ項目を :has() で拾う。 */
 
-.markdown-body li:has(> input[type="checkbox"]) {
+/* 2 つ目は、**項目の間を空行で分けた形**（BUG-069）。チェックボックスは項目の中の段落に入り、直接の子ではなくなる。
+   拾わないと、行頭の黒丸や番号がチェックボックスに重なる。 */
+.markdown-body li:has(> input[type="checkbox"]),
+.markdown-body li:has(> p:first-of-type > input[type="checkbox"]:first-child) {
   list-style-type: none;
 }
 
 .markdown-body input[type="checkbox"] {
-  /* 負の左マージンでマーカーの位置まで引き出す（GitHub と同じ）。
-
-     **左だけ本文基準にする。** input は文字サイズを継承せず、Chromium の
-     既定（13.33px）が基準になるため、同梱物の -1.4em は実測 -18.67px に
-     なる。em のままだと本文が倍率で広がってもここだけ動かず、ずれていく
-     （DSP-021）。18.67 / 16 = 1.1667 を本文 1 文字ぶんに掛け、100 % では
-     GitHub と同じ位置に、倍率を上げると一緒に広がるようにする。
-     右と下は 2〜3px であり、ずれても目に見えないため em のままとする。 */
-  margin: 0 0.2em 0.25em calc(var(--md-em) * -1.1667);
+  /* 負の左マージンでマーカーの位置まで引き出す（GitHub と同じ。100 % で -22.4px）。**文字の大きさを本文から継いでから
+     em で書く**——input は文字の大きさを継がず、ブラウザの既定（13.33px）が基準になる。継げば倍率にも追随する
+     （DSP-021。手本の `input { font: inherit }` を見落とし、-18.7px になっていた。BUG-069）。 */
+  font-size: inherit;
+  /* 書体も本文から継ぐ（手本の `font: inherit` の残り。見た目には出ない。DSP-121。BUG-076） */
+  font-family: inherit;
+  line-height: inherit;
+  margin: 0 0.2em 0.25em -1.4em;
   vertical-align: middle;
-  /* **塗りの色をエンジンの既定に委ねない**（NFR-061, DSP-121）。WebKitGTK は
-     GTK テーマのアクセント色で描くため、Ubuntu の既定ではオレンジになる
-     （BUG-018）。テーマのトークンで明示し、W1 と L1 で同じ色にする。 */
-  accent-color: var(--accent-emphasis);
   /* 読み取り専用であることを見た目でも示す（MD-022）。ファイルを書き換えない */
   cursor: default;
   pointer-events: none;
+}
+
+/* **編集モードでない間は灰色で塗る**（MD-022, DSP-121。利用者の判断。BUG-046）。Chromium は押せない部品に accent-color を
+   使わず、決まった灰色で塗る。WebKitGTK は指定した色を薄めて塗るため、L1 だけ青かった。濃さの差は許す（NFR-061）。
+   編集モードの間の、目印の合うもの（.is-editable）だけが base.css の青のまま（BUG-018）。**:disabled では選ばない**——
+   生 HTML のチェックボックスは、書き手が disabled を書かなければ押せない見た目のまま青く残る */
+.markdown-body input[type="checkbox"]:not(.is-editable) {
+  accent-color: var(--fg-subtle);
 }
 
 /* --- 引用（DSP-121, MD-023） --- */
@@ -271,15 +387,31 @@
   border-left: 0.25em solid var(--color-border-default);
 }
 
-.markdown-body dd {
-  margin-left: 0;
+/* --- 定義リスト（生 HTML の dl。DSP-121。BUG-069） --- */
+
+.markdown-body dl dt {
+  margin-top: var(--md-16);
+  font-style: italic;
+  font-weight: 600;
 }
 
-.markdown-body blockquote > :first-child {
+/* 左のマージンは 0（上の引用と同じ理由）。字下げはパディングで付ける */
+.markdown-body dl dd {
+  margin-left: 0;
+  margin-bottom: var(--md-16);
+  padding: 0 var(--md-16);
+}
+
+/* 引用の中も行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.116.0 / 4.117.0）。
+   見出しで始まるときは 0 にしない（GitHub と同じ 24px。GitHub は見出しを包みに入れるため、包みの余白だけが消える。4.227.0）。
+   この規則と次の規則の :where() は、ほかの規則との勝ち負け（詳細度）を変えないため */
+.markdown-body blockquote > :not(.line-mark):not(:not(.line-mark) ~ *):not(:where(h1, h2, h3, h4, h5, h6)) {
   margin-top: 0;
 }
 
-.markdown-body blockquote > :last-child {
+/* 末尾が表・見出し・コードブロックのときは 0 にしない（GitHub と同じ。Mermaid の図と、中が文字だけの生 HTML の pre は 0。余白は、
+   ふつうは引用の外の余白と重なり、見た目には出ない。DSP-121。4.150.0 / 4.227.0 / 4.230.0） */
+.markdown-body blockquote > .is-tail.is-tail:not(.code-block:where(:not([data-mermaid])), :where(table, h1, h2, h3, h4, h5, h6)) {
   margin-bottom: 0;
 }
 
@@ -295,9 +427,14 @@
   border: 0;
 }
 
-/* --- インラインコード（DSP-121） --- */
+/* --- インラインコード（DSP-121） ---
 
-.markdown-body code {
+   生 HTML の tt も同じ見た目にする（GitHub と同じ。4.279.0。BUG-205）。違うのは 3 つだけで、どれも GitHub の計算後の値のとおり:
+   pre の中でも 85 % のまま・タブの幅は決めない・del の中で装飾を引き継がない（下の 3 つの規則に tt を足さない）。
+   **図のラベルの中には当てない**（code は 4.293.0。BUG-218）——ラベルの大きさは、この規則の当たらない所で測る（IMP-231）。詳細度を
+   変えないよう :where で除く */
+
+.markdown-body :is(code, tt):not(:where(.mermaid-rendered *)) {
   padding: 0.2em 0.4em;
   margin: 0;
   font-family: var(--font-mono);
@@ -307,14 +444,53 @@
   border-radius: var(--radius-block);
 }
 
-/* コードブロックの中の <code> には地も余白も持たせない。
+/* code と tt の中の <br> は見せない（GitHub と同じ。DSP-121。4.253.0。BUG-181。tt は 4.279.0）。<pre><code> の行の終わりの <br> で、余分な空行が出ない。
+   code の無い pre では見せる。**Mermaid のラベルには及ぼさない**——ラベルの幅と高さは、この規則の当たらない所で測る（IMP-231） */
+.markdown-body :is(code, tt) br:not(.mermaid-rendered br) {
+  display: none;
+}
+
+/* pre の中の <code> には地も余白も持たせず、文字も小さくしない。**すぐ中のものに限らない**——生 HTML の <pre><code> の中に
+   空行があると、その後ろは段落になり、ブラウザが pre > p > code の形に直す（GitHub と同じ。DSP-121。BUG-167）。
    ブロック自体の体裁は DSP-250 が定める（components.css）。 */
-.markdown-body pre > code {
+.markdown-body pre :is(code, tt) {
   padding: 0;
-  font-size: 100%;
-  white-space: pre;
   background-color: transparent;
   border-radius: 0;
+}
+
+.markdown-body pre code {
+  font-size: 100%;
+}
+
+.markdown-body pre > code {
+  white-space: pre;
+}
+
+/* 生 HTML の pre のうち、器（.code-block）に包まれていないもの（中が文字だけのもの。すぐ中が code だけのものは copy.js が包む。
+   IMP-221。4.230.0）も、コードブロックと同じ体裁にする（DSP-121, DSP-250。BUG-069）。**Front Matter の原文（DSP-131）は自分の
+   体裁を持つので除く**。コピーのボタンは置かない */
+.markdown-body > pre,
+.markdown-body :not(.code-block) > pre:not(.front-matter-source pre) {
+  padding: var(--md-16);
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 85%;
+  line-height: var(--line-height-code);
+  color: var(--color-fg-default);
+  background-color: var(--color-canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
+/* タブは 4 文字分（DSP-250, MD-032。GitHub と同じ。ブラウザの既定は 8）。編集欄（DSP-128）とも同じになる */
+/* pre そのものもコードの書体（既定はブラウザの monospace）。行内の code もタブは 4 文字（GitHub と同じ。DSP-121, DSP-250。BUG-076） */
+.markdown-body pre {
+  font-family: var(--font-mono);
+  tab-size: 4;
+}
+
+.markdown-body code {
+  tab-size: 4;
 }
 
 /* --- 生 HTML のインライン要素（MD-072, DSP-121） ---
@@ -332,19 +508,42 @@
   font-size: 90%;
 }
 
+.markdown-body samp {
+  font-family: var(--font-mono);
+  font-size: 85%;
+}
+
+/* 上付き・下付き（脚注の参照も）。**行の高さを 0 にして、行の間を広げない**（DSP-121。BUG-069） */
+.markdown-body sub,
+.markdown-body sup {
+  position: relative;
+  font-size: 75%;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+.markdown-body sub {
+  bottom: -0.25em;
+}
+
+.markdown-body sup {
+  top: -0.5em;
+}
+
 .markdown-body abbr[title] {
   border-bottom: none;
   text-decoration: underline dotted;
 }
 
-/* キー表記。等幅・小さめで、押せる面のように縁と影を付ける */
-.markdown-body kbd {
+/* キー表記。等幅・小さめで、押せる面のように縁と影を付ける。
+   文字はどこに書いても 11px の普通の太さ（GitHub と同じ。DSP-121。4.271.0。BUG-198）。大きさを em にすると、見出しの中で
+   大きく、下付きの中で小さくなる。font でまとめて決め、太さ・斜体・表の数字の書式もまわりから引き継がない */
+.markdown-body kbd:not(:where(.mermaid-rendered kbd)) {
   display: inline-block;
   padding: var(--md-4);
 
-  font-family: var(--font-mono);
-  font-size: 0.6875em; /* 11px 相当 */
-  line-height: 1;
+  /* 11px / 10px（行の高さも GitHub と同じ。枠の高さは余白で決まる。4.150.0） */
+  font: normal 400 calc(var(--md-em) * 0.6875) / calc(var(--md-em) * 0.625) var(--font-mono);
   color: var(--color-fg-default);
   vertical-align: middle;
 
@@ -354,9 +553,88 @@
   box-shadow: inset 0 -1px 0 var(--border-muted);
 }
 
+/* 図のラベルの中のキー表記は、大きさを変えない（MD-080, IMP-231, DSP-121。4.281.0。BUG-206）。箱の大きさは、本文の規則の
+   当たらない所で測る。余白や別の字の大きさを当てると、描いた後に広がって切れる。枠は、場所を取らない影で描く */
+.markdown-body .mermaid-rendered kbd {
+  color: var(--color-fg-default);
+  background-color: var(--color-canvas-subtle);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--border-muted);
+}
+
+/* 図のラベルの中のコードも同じ（4.293.0。BUG-218）。書体と大きさは Mermaid が測ったときのまま（WebView の既定の等幅）にして、
+   場所を取らない地だけを敷く。tt には地を敷かない（BUG-205） */
+.markdown-body .mermaid-rendered code {
+  background-color: var(--neutral-muted);
+  border-radius: 3px;
+}
+
 /* 打ち消し線の中のコードは、コード側の装飾で上書きしない */
 .markdown-body del code {
   text-decoration: inherit;
+}
+
+/* --- 大きく出す絵文字（MD-051, DSP-121, IMP-145。4.186.0。BUG-115） ---
+
+   GitHub が <g-emoji> で包む 26 種。span.emoji-lg は Go がサニタイズの後に付ける（書き手の class は落ちる）。
+   値は GitHub の計算後の値。**line-height と vertical-align を外さない**——大きい字が行の高さを押し広げ、
+   絵文字のある行だけ間が空く。太字や斜体の中でも、字形は標準のままにする。
+   書体の後ろに汎用の名前を書かない（Linux では OS の絵文字の書体が当たる。MD-010）。 */
+.markdown-body .emoji-lg {
+  display: inline-block;
+  min-width: 1ch;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  font-size: 1.25em;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  vertical-align: -0.075em;
+}
+
+/* --- 文字色（FR-147, DSP-121, DSP-010。4.75.0） ---
+
+   span.md-color-<名前> は Go がサニタイズの後に付ける（IMP-116。**class の許可リストには入れていない**——
+   生 HTML で書いた class は落ちる）。色は Light と Dark で違う値のトークンで描く（DSP-010）。
+   **取り消し線の線の色（text-decoration-color）を指定しない。** 線は線を引く要素（del / s / strike）の
+   文字色で描く——色の span が del の外側にあれば線も文字色になり、内側にあれば線は del の色のまま、
+   文字だけが色になる（DSP-121。4.81.0）。del / s / strike の取り消し線はブラウザ既定のまま（DSP-121）。 */
+.markdown-body .md-color-red {
+  color: var(--md-color-red);
+}
+
+.markdown-body .md-color-orange {
+  color: var(--md-color-orange);
+}
+
+.markdown-body .md-color-yellow {
+  color: var(--md-color-yellow);
+}
+
+.markdown-body .md-color-green {
+  color: var(--md-color-green);
+}
+
+.markdown-body .md-color-blue {
+  color: var(--md-color-blue);
+}
+
+.markdown-body .md-color-purple {
+  color: var(--md-color-purple);
+}
+
+.markdown-body .md-color-gray {
+  color: var(--md-color-gray);
+}
+
+/* 修飾の仮の見た目（DSP-321, IMP-265。4.75.0）。書き込みの応答を待つ間だけ、選んだ文字を span.fmt-pending-* で包む。
+   色は上の .md-color-<名前> がそのまま当たる（fmt-pending-color と同じ要素に付く）。Default は色の span の内側でも
+   色を外して見せる。**取り消し線を外す操作には仮の見た目を出さない**（祖先の del の線は子孫から消せない。4.81.0） */
+.markdown-body .fmt-pending-strike {
+  text-decoration: line-through;
+}
+
+.markdown-body .fmt-pending-default {
+  color: var(--fg-default);
 }
 
 /* --- 表（DSP-122, MD-024） --- */
@@ -371,6 +649,7 @@
   overflow: auto;
   border-spacing: 0;
   border-collapse: collapse;
+  font-variant: tabular-nums; /* 数字の幅をそろえる（DSP-122。BUG-069） */
 }
 
 .markdown-body table th,
@@ -386,13 +665,19 @@
 
 .markdown-body table tr {
   background-color: var(--color-canvas-default);
+  /* GitHub と同じ。セルの枠線と重なり、見た目には出ない（DSP-122。4.150.0） */
+  border-top: 1px solid var(--border-muted);
 }
 
 .markdown-body table tr:nth-child(2n) {
   background-color: var(--color-canvas-subtle);
 }
 
-.markdown-body table td > :last-child {
+/* 行の目印（span.line-mark）で終わるセルは、その前の要素に付けた印（is-tail）で選ぶ（decorate.js の markTails。BUG-161）。
+   見出しかコードブロックで終わるときは 0 にしない（GitHub と同じ 16px。Mermaid の図と、中が文字だけの生 HTML の pre は 0。DSP-122。
+   4.225.0 / 4.226.0 / 4.230.0）。
+   :where() で囲み、ほかの規則との勝ち負け（詳細度）を変えない */
+.markdown-body table td > :is(:last-child, .is-tail):not(:where(h1, h2, h3, h4, h5, h6, .code-block:not([data-mermaid]))) {
   margin-bottom: 0;
 }
 
@@ -454,9 +739,12 @@
   pointer-events: auto;
 }
 
-/* ホバーは周りの淡い帯。**輪郭線にしない**——フォーカスリング（DSP-016 の 2px の線）と紛れる */
-.markdown-body input[type="checkbox"].is-editable:hover {
-  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+/* ホバーは周りの淡い帯。**box-shadow で描かない**——WebKitGTK は、OS の部品として描くチェックボックスの影を捨てる
+   （BUG-120。NFR-061）。フォーカスがあるときは、フォーカスリング（DSP-016）を出す */
+.markdown-body input[type="checkbox"].is-editable:hover:not(:focus-visible) {
+  outline: 3px solid var(--neutral-muted-strong);
+  outline-offset: 0;
+  border-radius: 3px;
 }
 
 /* 罫線の内側 4px の破線。outline は寸法を持たず、セルの大きさと表の配置を変えない */
@@ -478,13 +766,38 @@
   position: relative;
 }
 
-/* セルの編集欄（DSP-127）。セルの内側いっぱいに重ね、**セルの寸法を変えない**（UI-055）。
-   パディングはセル（DSP-122 の --md-6 / --md-13。倍率に追随する）から枠の 2px を引き、文字の位置をセルの
-   文字とそろえる（100 % で 4px 11px）。書体と大きさと太さはセルから受け継ぐ（見出し行は太字のまま） */
-.markdown-body .cell-editor {
+/* セルの編集欄の器（DSP-127。4.75.0）。セルの内側いっぱいに重ね、**セルの寸法を変えない**（UI-055）。
+   中に入力欄と、セルの下に重ねる Save / Cancel のボタンの行を持つ */
+.markdown-body .cell-editor-box {
   position: absolute;
   inset: 0;
   z-index: var(--z-copy);
+}
+
+/* 編集中は、表の下にボタンの行の高さと間隔の分（24 + 4 + 4px）の余白を足す（DSP-127。4.75.0）。表は横スクロールの
+   器であり、最後の行のセルや見出し行だけの表では、ボタンの行が表の外へ出て切れる。閉じたら外す */
+.markdown-body table:has(.is-cell-editing) {
+  padding-bottom: 32px;
+}
+
+/* ボタンの行はセルの下端の外側 4px、右端をセルの右端にそろえて、下の行の上に重ねる。表の左へはみ出すときは
+   左端をセルの左端にそろえる（is-align-left。celledit.js が置いた直後に測る。4.76.0） */
+.markdown-body .cell-editor-box > .edit-actions {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+}
+
+.markdown-body .cell-editor-box.is-align-left > .edit-actions {
+  right: auto;
+  left: 0;
+}
+
+/* セルの入力欄（DSP-127）。器いっぱいに描く。パディングはセル（DSP-122 の --md-6 / --md-13。倍率に追随する）から
+   枠の 2px を引き、文字の位置をセルの文字とそろえる（100 % で 4px 11px）。書体と大きさと太さはセルから受け継ぐ
+   （見出し行は太字のまま） */
+.markdown-body .cell-editor {
+  display: block;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -507,19 +820,154 @@
   color: var(--fg-muted);
 }
 
+/* 編集欄の Save / Cancel（DSP-128。セル・コードブロック・コメントの入力欄で共通。4.75.0・4.169.0）。右寄せで左から Cancel・Save、間隔 8px。
+   本文中に足したボタンであり、寸法は px で与えて倍率に追随させない（DSP-021） */
+:is(.markdown-body, .comment-bubble) .edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  z-index: var(--z-copy);
+}
+
+:is(.markdown-body, .comment-bubble) .edit-actions > button {
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+/* Save は主スタイル、Cancel は副次スタイル（DSP-182） */
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save {
+  color: var(--fg-on-emphasis);
+  background: var(--accent-emphasis);
+  border: none;
+}
+
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* 入力が空白だけの間と、確定の応答を待つ間の Save（コメントの入力欄。DSP-133）。状態画面のボタンの「押した後」と同じ（DSP-182） */
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-save:disabled {
+  color: var(--fg-subtle);
+  background: var(--neutral-muted);
+  cursor: default;
+}
+
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-cancel {
+  color: var(--fg-default);
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+}
+
+:is(.markdown-body, .comment-bubble) .edit-actions > .edit-cancel:hover {
+  background: var(--neutral-muted);
+}
+
+/* コードブロックと図の編集欄（DSP-128。4.75.0）。ブロックの幅いっぱいに、元の中身（hidden にした pre や図）の位置に
+   置く。書体・大きさ・行の高さはコードブロックから受け継ぐ（倍率に追随する。DSP-021）。パディングはコードブロックの
+   内側の余白 16px から枠の 2px を引いた値（文字の位置をそろえる）。**ハイライトしない**（AR-031） */
+.markdown-body .code-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  /* 最小 3 行（行の高さ × 3 ＋ 上下のパディング ＋ 枠）。高さは内容に合わせ、上限は本文ペインの 60 %（codeedit.js が
+     --code-editor-height / --code-editor-max に px で入れる）。上限を超えたら中で縦にスクロールする */
+  min-height: calc(3em * var(--line-height-code) + 2 * (var(--md-16) - 2px) + 4px);
+  height: var(--code-editor-height, auto);
+  max-height: var(--code-editor-max, none);
+  margin: 0;
+  padding: calc(var(--md-16) - 2px);
+  font: inherit;
+  color: var(--fg-default);
+  background: var(--canvas-default);
+  border: 2px solid var(--accent-fg);
+  border-radius: var(--radius-control);
+  /* 折り返さない（コードブロックと同じ） */
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  tab-size: 4;
+  /* 利用者が高さを変えてよい。手で変えた後は内容に合わせない（上限は max-height で効く） */
+  resize: vertical;
+}
+
+/* 枠そのものがフォーカスを示すため、フォーカスリングを重ねない（DSP-016 の例外、DSP-128） */
+.markdown-body .code-editor:focus-visible {
+  outline: none;
+}
+
+.markdown-body .code-editor-box > .edit-actions {
+  margin-top: var(--space-1);
+}
+
+/* 編集欄を開いている間、そのブロックの右上のボタン（コピー・原寸表示・拡大画面・編集）は隠す（編集欄の上に重ねない） */
+.markdown-body .code-block.is-code-editing > .copy-btn,
+.markdown-body .code-block.is-code-editing > .media-actions {
+  display: none;
+}
+
+/* 確定した直後、再描画が届くまでの間の入力（DSP-321）。素の等幅の文字で出す */
+.markdown-body .code-block > pre.code-pending {
+  color: var(--fg-muted);
+}
+
+/* 編集のボタンの無効（前置きが行ごとに違うブロック。FR-145, DSP-124）。DSP-101 の「無効」。**不透明度は 0.5 のまま**
+   （ほかのボタンと同じ。消えたように見せない） */
+.markdown-body .media-btn:disabled {
+  color: var(--fg-subtle);
+  cursor: default;
+}
+
+.markdown-body .media-btn:disabled:hover {
+  opacity: 0.5;
+  background: var(--canvas-default);
+}
+
 /* --- 画像（DSP-123, FR-022） --- */
 
 .markdown-body img {
   max-width: 100%;
   box-sizing: content-box;
-  /* 透過 PNG が Dark テーマで潰れないよう地を敷く（DSP-123） */
-  background-color: var(--color-canvas-default);
+  /* 地は敷かない（GitHub と同じ。DSP-123。4.150.0——それまでの --canvas-default は本文の地と同じ色で、見た目に出ていなかった） */
   border-style: none;
 }
 
-/* 表の中の画像には地を敷かない。行の縞模様が途切れて見える */
-.markdown-body table img {
-  background-color: transparent;
+/* <picture> には体裁を付けない（DSP-124。BUG-100）。枠・大きさ・原寸表示の規則は、どれも中の img に当てる */
+.markdown-body picture {
+  display: contents;
+}
+
+/* --- 図のファイル（DSP-273, FR-025, FR-026） ---
+   図が 1 つも無いときの文言。viewer.js が本文の先頭に差し込む（IMP-220 の 1a）。検索の走査から外す（IMP-241） */
+.markdown-body p.no-diagrams {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+/* --- 画像ファイル（DSP-129, FR-027） ---
+   **#markdown.is-image-file は DocumentDTO.kind から付ける**（IMP-220 の 1a）。.image-file だけで選ばない——
+   生 HTML でも書ける（IMP-128）。本文の幅の中で中央、縦は上に詰める。大きさの規則は埋め込み画像と同じ
+   （上の max-width: 100%。小さい画像は拡大しない）。 */
+#markdown.is-image-file .image-file {
+  text-align: center;
+}
+
+/* 透過した部分に 8px 角の市松模様（画像の範囲だけ。本文の地には敷かない）。**拡大画面の画像ファイルの画像も
+   同じ模様にする**（#expand-view.is-image-file。DSP-173）。模様は px で与え、倍率に合わせて拡大しない。
+   埋め込み画像には敷かない（FR-027）。読み込みに失敗した画像（span.img-broken）は img ではないので敷かれない */
+#markdown.is-image-file .image-file img,
+#expand-view.is-image-file .expand-content > img {
+  background-color: var(--checker-a);
+  background-image:
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%),
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
 }
 
 /* 読み込みに失敗した画像（DSP-123, IMP-226）。
@@ -557,7 +1005,21 @@
 }
 
 .markdown-body .media-image > .media-actions {
+  top: var(--media-actions-top, var(--space-2));
   right: var(--space-2);
+}
+
+/* 画像が小さく、ボタンが画像に収まらないときは、画像の右上の外側に、上端を画像にそろえて出す（DSP-124。4.81.0。
+   画像ファイルの .ico など）。収まるかと上端の位置（--media-actions-top）は mediabuttons.js が決める——行の高さより小さい
+   画像は、器の上端より下に描かれる。**外側との間隔は、ボタンどうしの間隔（gap）と同じにする**（mediabuttons.js が読む） */
+.markdown-body .media-image > .media-actions.is-outside {
+  right: auto;
+  left: calc(100% + var(--space-1));
+}
+
+/* 置き場所を決めるまでの間。本文や表のはみ出しに数えられない置き方にする（BUG-105） */
+.markdown-body .media-image > .media-actions.is-placing {
+  position: fixed;
 }
 
 /* 見た目はコピーボタン（DSP-251）と同じ。**display: none にしない**（UI-053）。
@@ -583,11 +1045,63 @@
   background: var(--neutral-muted);
 }
 
-/* 原寸表示中（トグル ON。DSP-101 と同じ表し方） */
-.markdown-body .media-btn[aria-pressed="true"] {
+/* 原寸表示中（トグル ON。DSP-101 と同じ表し方）。**PNG 保存のボタンが保存の枚を開いている間（aria-expanded）も同じ**
+   （DSP-124。4.116.0） */
+.markdown-body .media-btn[aria-pressed="true"],
+.markdown-body .media-btn[aria-expanded="true"] {
   opacity: 1;
   background: var(--accent-subtle);
   color: var(--accent-fg);
+}
+
+/* PNG 保存のボタンの無効（DSP-124。4.116.0）: 保存の途中（#app.is-png-saving。保存の途中に描き終えた図のボタンにも当てる）、
+   テーマの描き直しの間（.is-redrawing）、aria-disabled。DSP-101 の「無効」で、**不透明度は 0.5 のまま**。**枚を開いた
+   ボタン（aria-expanded）にも当て、トグル ON より優先する**（詳細度を上げる。4.117.0） */
+#app.is-png-saving .markdown-body .media-btn-png,
+#app.is-png-saving .markdown-body .media-btn-png:hover,
+#app .markdown-body .code-block.is-redrawing .media-btn-png,
+#app .markdown-body .code-block.is-redrawing .media-btn-png:hover,
+#app .markdown-body .media-btn-png[aria-disabled="true"],
+#app .markdown-body .media-btn-png[aria-disabled="true"]:hover {
+  opacity: 0.5;
+  color: var(--fg-subtle);
+  background: var(--canvas-default);
+  cursor: default;
+}
+
+/* 画面に収まらない表のボタン（DSP-176, UI-053, FR-126。4.186.0）。**表の直前の、高さ 0 の器に置く**（前後の余白は変わらない）。
+   位置は tablebutton.js が決める——表の見えている右端のすぐ外側（本文の右の余白の中）に、上端をそろえて */
+.markdown-body .table-actions {
+  height: 0;
+  user-select: none;
+}
+
+/* ボタンのある器だけを、位置の基準にする（1,000 個の空の器まで描画の層にすると、L1 のスクロールが重くなる） */
+.markdown-body .table-actions:not(:empty) {
+  position: relative;
+}
+
+/* 余白が足りずに表へ重なるときも、見出しの並べ替えのボタン（--z-copy）の上に出す */
+.markdown-body .table-actions > .media-btn {
+  position: absolute;
+  z-index: calc(var(--z-copy) + 1);
+}
+
+/* 本文に重ねるボタンを消している間（FR-127, DSP-136, IMP-274。4.318.0）。GitHub view にも同じに効く。**display: none にしない**
+   ——画像のボタンの置き場所（is-outside）を、ボタンの並びの幅から決めるためである。**器ごと消す**のは、見えない器が下の文字の
+   選択と押下を受け取らないため。編集のボタンだけは見せ、コピーボタンの場所（右から 8px）へ詰める。コードの右の余白は変えない */
+#app.is-overlay-hidden .markdown-body :is(.copy-btn, .media-actions, .table-actions > .media-btn) {
+  visibility: hidden;
+}
+
+#app.is-overlay-hidden .markdown-body .media-btn-edit {
+  visibility: visible;
+}
+
+#app.is-overlay-hidden .markdown-body .code-block > .media-actions > .media-btn-edit {
+  position: absolute;
+  top: 0;
+  right: -32px; /* 器の右端は、コピーボタンの幅（28）と間隔（4）だけ左にある（DSP-124） */
 }
 
 /* 画像を包む器。**包む前と位置と大きさを変えない**（段落の中の流れを崩さない。DSP-124） */
@@ -600,6 +1114,90 @@
 .markdown-body .media-image > .media-frame {
   display: block;
   max-width: 100%;
+}
+
+/* 生 HTML の img の align="left" / "right"（MD-072）は、media.js が器へ写し、**器が回り込む**（DSP-121, DSP-124。
+   BUG-041）。包むと img の回り込みは inline-block の器の中に閉じ、本文の左右に寄らず文も回り込まない。中の img は
+   回り込ませない（器の大きさは包む前の画像と同じ）。固有の大きさを持たない画像（is-fluid）は本文の幅いっぱいに描く
+   ため回り込ませない。
+
+   **文字の側に外側の余白 20px（倍率に追随する）を取り、中の img をブロックにする**（DSP-121。BUG-078）。GitHub と手本は
+   img[align=right] { padding-left: 20px } / img[align=left] { padding-right: 20px } で文字との間を空け、回り込む img は
+   ブロックになって行の高さを取らない。**器の内側の余白（padding）にしない**——器の右上のボタン（.media-actions）は
+   器の右端から置くため、左に寄せた画像でボタンが画像の外の余白へずれる。is-fluid の器にも付ける（GitHub は幅から
+   20px を引いて描く） */
+.markdown-body .media-image.is-align-left {
+  margin-right: var(--md-20);
+}
+
+.markdown-body .media-image.is-align-right {
+  margin-left: var(--md-20);
+}
+
+/* **器の幅は、画像の本来の幅か本文（セル・引用・項目）の幅の、小さい方にする**（DSP-121。BUG-078）。余白は本文の幅から
+   引かず、本文の外側の余白（32px）の中に出す——GitHub の img は content-box なので、max-width: 100% が縛るのは画像の中身だけ
+   である。幅を決めないと、回り込む器は余白を引いた残りに合わせて縮み、本文より広い画像が 20px 小さくなる。
+   **width: max-content と書かない**——表の列の最小幅に数えられ、セルの中の画像が本来の幅のまま列を押し広げる */
+.markdown-body .media-image:is(.is-align-left, .is-align-right):not(.is-fluid) {
+  width: 100%;
+  max-width: max-content;
+}
+
+.markdown-body .media-image.is-align-left:not(.is-fluid) {
+  float: left;
+}
+
+.markdown-body .media-image.is-align-right:not(.is-fluid) {
+  float: right;
+}
+
+.markdown-body .media-image:is(.is-align-left, .is-align-right) :is(.media-frame, .media-frame > picture) > img {
+  float: none;
+}
+
+/* 中の img をブロックにして、**器の高さを画像の高さと同じにする**。行の中に置いたままだと、器が 1 行分の高さを持つ。
+   左右に寄せた画像では画像の下にも文が回り込み（BUG-078）、文字との縦の位置を書いた画像（align="middle"・"absmiddle" など。
+   media.js の is-align-inline）では、画像ではなく器の中央が文字にそろって、小さい画像ほど下にずれる（BUG-096） */
+.markdown-body .media-image:is(.is-align-left, .is-align-right, .is-align-inline):not(.is-fluid) :is(.media-frame, .media-frame > picture) > img {
+  display: block;
+}
+
+/* width が % の画像（生 HTML。media.js が is-percent を付け、割合を --media-percent に入れる。FR-022, DSP-124。BUG-100）。
+   **器の幅を割合にし、中の画像を器の幅いっぱいにする**——器は中身に合わせて縮むので、img の割合のままでは大きさが決まらない。
+   height には触れない（書き手が書いた高さを残す）。左右に寄せた画像では max-width: max-content を外す（残すと、本来の幅より
+   大きくなる割合で広がらない）。左右の余白（hspace）は器へ移す。**原寸表示の間は当てない**（器は本文の幅いっぱい） */
+.markdown-body .media-image.is-percent:not(:has(> .media-frame.is-actual)) {
+  width: var(--media-percent);
+  max-width: 100%;
+  margin-left: var(--media-hspace, 0);
+  margin-right: var(--media-hspace, 0);
+}
+
+.markdown-body .media-image.is-percent.is-align-left:not(:has(> .media-frame.is-actual)) {
+  margin-right: calc(var(--md-20) + var(--media-hspace, 0px));
+}
+
+.markdown-body .media-image.is-percent.is-align-right:not(:has(> .media-frame.is-actual)) {
+  margin-left: calc(var(--md-20) + var(--media-hspace, 0px));
+}
+
+.markdown-body .media-image.is-percent :is(.media-frame, .media-frame > picture):not(.is-actual, .is-actual > picture) > img {
+  width: 100%;
+  margin: 0;
+}
+
+/* 固有の大きさを持たない画像（width / height の無い SVG。media.js が is-fluid を付ける）は、器をブロックにして
+   本文の幅いっぱいに描く（BUG-029, DSP-124）。包む前の描かれ方であり、GitHub と同じ。inline-block の器のままだと
+   中身に合わせて縮み、幅 0 になって見えない。
+   **画像の width: 100% は明示する。** ブロックの中の大きさを持たない画像の幅は CSS 2.1 では「未定義」で、
+   幅いっぱいは推奨にすぎない（Chromium はそう描くため、外しても Chromium では変わらない）。要求をエンジンの
+   既定に委ねない（NFR-061） */
+.markdown-body .media-image.is-fluid {
+  display: block;
+}
+
+.markdown-body .media-image.is-fluid :is(.media-frame, .media-frame > picture) > img {
+  width: 100%;
 }
 
 /* 原寸表示では横スクロールの器を本文幅いっぱいに取る */
@@ -619,7 +1217,7 @@
 /* 本来の幅（--media-natural-width。media.js が論理ピクセルで入れる）で描く。倍率に追随しない（DSP-021）。
    Mermaid の SVG のインラインの max-width は media.js が控えて外している */
 .markdown-body .media-frame.is-actual > svg,
-.markdown-body .media-frame.is-actual > img {
+.markdown-body :is(.media-frame.is-actual, .media-frame.is-actual > picture) > img {
   max-width: none;
   width: var(--media-natural-width);
   height: auto;
@@ -634,17 +1232,60 @@
 .markdown-body summary {
   display: list-item;
   cursor: pointer;
+  /* 題に書いた見出しのアイコンを、三角の左の外へ置くための基準（DSP-023。BUG-141） */
+  position: relative;
+}
+
+/* 題にじかに書いた見出しは、三角の横に並べる（DSP-121。GitHub と同じ。BUG-141）。ブロックのままだと、三角の下の行に落ちる。
+   **見出しをアイコンの基準にしない**（position: static）——基準のままだと、見えていないアイコン（リンク）が三角に重なり、
+   三角を押しても開かずに見出しへ移ってしまう */
+.markdown-body summary > :is(h1, h2, h3, h4, h5, h6) {
+  display: inline-block;
+  position: static;
+}
+
+/* 題の中では、下線と下の余白を付けない（GitHub と同じ） */
+.markdown-body summary :is(h1, h2) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* リストの中の折りたたみの三角（DSP-121。BUG-156）。**項目の記号が三角に重なるエンジンだけ**（起動時に decorate.js の
+   initFoldTriangle が測って印を付ける）、三角を疑似要素で描く。WebView の三角（題の記号）が無くなれば、項目の記号は元の所に戻る。
+   書体を sans-serif にするのは、本文の書体の並びでは開いた三角だけが別の書体の小さな字になるため。行の高さは変えない。
+   **後ろは余白ではなく空白の文字にする**——題の前の改行や空白が詰まり、折り返す所も、リストの外の三角と同じになる */
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type {
+  list-style: none;
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type::before {
+  content: "\25B6" " ";
+  font-family: sans-serif;
+  line-height: 0;
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details > summary:first-of-type:dir(rtl)::before {
+  content: "\25C0" " ";
+}
+
+#app[data-fold-triangle="own"] .markdown-body li details[open] > summary:first-of-type::before {
+  content: "\25BC" " ";
 }
 
 /* --- 脚注（DSP-121, MD-051） ---
    **区切り線は goldmark が .footnotes の内側に <hr> として出す。**
    同梱物のように .footnotes へ border-top を引くと線が 2 本になる。
    **太さは本文の水平線（1px）と同じであり、上書きしない。** 4.71.0 までは本文が 4px の帯で、
-   ここだけ 1px に上書きしていた（BUG-022）。 */
+   ここだけ 1px に上書きしていた（BUG-022）。**上下の余白だけは 16px にする**（GitHub の実物の値。本文の水平線は 24px。
+   BUG-116）。脚注の中に書いた水平線には当てない。 */
 
 .markdown-body .footnotes {
   font-size: var(--md-12);
   color: var(--color-fg-muted);
+}
+
+.markdown-body .footnotes > hr {
+  margin: var(--md-16) 0;
 }
 
 .markdown-body .footnotes ol {

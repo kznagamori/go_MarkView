@@ -7,15 +7,18 @@
 // main.js（起動・購読・ショートカット・ダイアログの配線）が 400 行の目安（IMP-011）を超えたため分けた。
 // **このモジュールは main.js を import しない**（main.js が配線のためにここを import する）。
 
+import { holdIfEditing, refuseIfEditing } from "./blockedit.js";
 import * as api from "./api.js";
 import { leaveDocument } from "./docswitch.js";
-import { loadTreeRoot, revealCurrent } from "./filetree.js";
+import { loadTreeRoot, markSelected, revealCurrent } from "./filetree.js";
+import { observeHeadings, renderOutline } from "./outline.js";
 import { showStateScreen } from "./overlay.js";
+import { readingPlace } from "./readpos.js";
 import { state } from "./state.js";
-import { updateStatus, showMessage } from "./status.js";
-import { errorText } from "./strings.js";
+import { updateStatus, notifyError } from "./status.js";
 import { $ } from "./util.js";
-import { renderDocument, scrollToAnchor } from "./viewer.js";
+import { focusViewer, renderDocument, scrollToAnchor } from "./viewer.js";
+import { flushZoom } from "./zoom.js";
 
 // ErrorDTO.Kind と状態画面の対応（IMP-315 の「表示先」）。
 // ここにない Kind はステータス領域に 1 行で出す。
@@ -34,9 +37,14 @@ export function isStateScreenError(error) {
 //
 // **描画とツリーの追随を 1 か所にまとめる。** 経路ごとに呼び分けると、
 // どれか 1 つで追随を書き忘れたときに気付けない。
+//
+// **経路を開くのは、表示する文書が替わったときだけとする**（FR-014, FR-032, IMP-211。BUG-101）。同じ文書の再描画（更新の
+// 検知・編集モードの書き込み）で開くと、利用者が閉じたフォルダが、保存のたびに開き直してスクロールする。F5 では、ツリーを
+// 読み直す側（loadTreeRoot）が開く。
 export function showDocument(doc) {
   renderDocument(doc);
-  revealCurrent();
+  if (doc.sameDocument) markSelected();
+  else revealCurrent();
 }
 
 // showError は ErrorDTO を表示先へ振り分ける（IMP-315）。
@@ -49,7 +57,7 @@ export function showError(error) {
     return;
   }
 
-  showMessage(errorText(error), "error");
+  notifyError(error);
 }
 
 // enterStateScreen は状態画面へ移る（IMP-250, DSP-302, FR-016）。
@@ -59,7 +67,8 @@ export function showError(error) {
 // 移っており（IMP-192）、ステータスに出すだけでは画面が前の文書のまま残る。
 //
 // 順序は IMP-250 のとおり: leaveDocument → state.doc を空にして state.target を入れる → 状態画面を
-// 出す → ステータスとツリーの強調を合わせる。**状態画面の間のステータスの左とツリーの強調は、画面の
+// 出す → アウトラインを空にする（No headings。UI-052。v1.2.0-rc.5 までは前の文書の見出しが残っていた。BUG-066）→
+// ステータスとツリーの強調を合わせる。**状態画面の間のステータスの左とツリーの強調は、画面の
 // 対象（state.target）から決める**（DSP-302）。v1.0.0 は state.doc を残しており、前の文書のパスと
 // 強調が残っていた（BUG-012）。
 //
@@ -71,18 +80,29 @@ export function enterStateScreen(kind, error) {
   state.target = screenTarget(kind, error);
 
   showStateScreen(kind, withConfirm(error));
+  // 倍率が大きいと、本文ペインより高くなってスクロールする（DSP-180）。前の文書の位置を残さず、上から見せる
+  $("viewer").scrollTop = 0;
+  renderOutline([]);
+  observeHeadings($("markdown"), []);
   updateStatus();
   revealCurrent();
+  // 文書を表示したときと同じく、本文ペインへフォーカスを移す（UI-051。BUG-102）。移さないと、本文のリンクから来たときに
+  // フォーカスがどこにも無くなり、収まらない状態画面を PageDown で動かせない
+  focusViewer();
 }
 
 // openViaDialog はファイル選択ダイアログから開く（FR-010）。
 export async function openViaDialog() {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleResult(await api.openFileDialog());
 }
 
 // reloadCurrent は画面の対象を読み直す（FR-015）。
 export async function reloadCurrent() {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleResult(await api.reload());
 
@@ -96,15 +116,20 @@ export async function reloadCurrent() {
 
 // goBack / goForward は表示履歴をたどる（FR-051, UI-090）。
 //
-// ツールバーにボタンはなく（UI-020）、Alt+← / Alt+→ が唯一の経路である。
-// 端に居るときは document も error も null が返り、表示は変わらない
-// （IMP-308）。
+// **ツールバーの戻る・進むのボタン・Alt+← / Alt+→・マウスのサイドボタンの 3 つが、この同じ入口を通る**
+// （IMP-244。4.75.0。v1.1.0 はボタンが無く、キーだけだった）。端に居るときは document も error も null が
+// 返り、表示は変わらない（IMP-308）。開けなかった項目は Go 側が履歴から取り除き、Error が返る（BUG-023。
+// IMP-191）。ボタンの淡色は戻り値ではなく history:changed で決まる（IMP-323）。
 export async function goBack() {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleResult(await api.historyBack());
 }
 
 export async function goForward() {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleResult(await api.historyForward());
 }
@@ -112,6 +137,8 @@ export async function goForward() {
 // openFromTree はツリーで選ばれたファイルを開く（FR-033）。
 // **ツリールートは変わらない**（FR-030）。判断は Go 側にある。
 export async function openFromTree(path) {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleResult(await api.openFromTree(path));
 }
@@ -120,35 +147,48 @@ export async function openFromTree(path) {
 //
 // 判断は Go 側にある。ここは結果を描画へ落とすだけとする。
 export async function followLink(href) {
+  // 編集欄が開いている間は文書を開かない（FR-140 の表の「拒む」。IMP-264）
+  if (refuseIfEditing()) return;
   await recordScroll();
   handleLink(await api.followLink(href));
 }
 
-// handleResult は OpenResultDTO を描画へ落とす（IMP-308）。
+// handleResult は OpenResultDTO を描画へ落とす（IMP-308）。**リンクの応答（document / error の形が同じ）もここを通る。**
 //
 // document も error も null のときは何も起きなかったことを意味する。
 // 表示を変えない（履歴の端、ダイアログの取り消し、確認待ちでない Open anyway など）。
+//
+// **入口で拒んだ後、応答を待つ間に編集欄が開くことがある**（その間のダブルクリック）。そのときは画面を差し替えずに
+// 控え、閉じた時点で当てる（IMP-264 の表の「保留する」。main.js の購読と同じ）。
+//
+// 戻り値は、画面を本文か状態画面に差し替えたか（openConfirmed が使う。IMP-250）。
 function handleResult(result) {
-  if (!result) return;
+  if (!result) return false;
 
   if (result.error) {
+    const screen = isStateScreenError(result.error);
+    if (screen && holdIfEditing({ type: "state", error: result.error })) return false;
     showError(result.error);
-    return;
+    return screen;
   }
-  if (result.document) {
-    showDocument(result.document);
-  }
+  if (!result.document || holdIfEditing({ type: "doc", doc: result.document })) return false;
+
+  showDocument(result.document);
+  return true;
 }
 
 // handleLink は LinkResultDTO を種類ごとに振り分ける（IMP-305）。
+//
+// **画面を差し替える応答（document と error）は handleResult に渡し、ここに同じ処理を書かない**（IMP-250。BUG-112）。
+// v1.2.0-rc.6 まではここにも書いており、error だけが、待つ間に開いた編集欄のために控えること（IMP-264）を忘れていた。
+//
+// **状態画面にするのは、状態画面の種別（リンク先が大きい・変換に失敗した）だけ**（IMP-223, IMP-315）。OS への委譲に失敗した
+// open-failed（許可されていないスキーム・既定のアプリケーションが無い）は、ほかの種別と同じくステータスに出して本文を残す
+// （FR-053。BUG-013）。分けるのは showError が持つ。
 function handleLink(result) {
   if (!result) return;
 
   switch (result.kind) {
-    case "document":
-      showDocument(result.document);
-      return;
-
     case "anchor":
       scrollToAnchor(result.anchor);
       return;
@@ -158,11 +198,7 @@ function handleLink(result) {
       return;
 
     default:
-      // **状態画面にするのは、状態画面の種別（リンク先の Markdown が大きい・変換に失敗した）だけ**
-      // （IMP-223, IMP-315）。OS への委譲に失敗した open-failed（許可されていないスキーム・既定の
-      // アプリケーションが無い）は、ほかの種別と同じくステータスに出して本文を残す（FR-053）。
-      // v1.0.0 は Go 側が委譲の失敗を render-error に写しており、状態画面が出て本文が消えた（BUG-013）。
-      showError(result.error);
+      handleResult(result);
   }
 }
 
@@ -177,6 +213,8 @@ function screenTarget(kind, error) {
     path: error.path || "",
     displayPath: error.displayPath || "",
     outsideTree: error.outsideTree === true,
+    // 対象の種類（mdfile.KindOf の文字列。IMP-307。4.75.0）。状態画面の間のボタンの淡色に使う（UI-021）
+    targetKind: error.targetKind || "",
   };
 }
 
@@ -187,8 +225,9 @@ function withConfirm(error) {
   return Object.assign({}, error, { onConfirm: openConfirmed });
 }
 
+// openConfirmed は確認待ちのファイルを開き、画面を差し替えたかを返す（Open anyway を元に戻すかに使う。BUG-044）。
 async function openConfirmed(path) {
-  handleResult(await api.openConfirmed(path));
+  return handleResult(await api.openConfirmed(path));
 }
 
 // recordScroll は現在のスクロール位置を履歴へ記録する（IMP-311）。
@@ -196,8 +235,14 @@ async function openConfirmed(path) {
 // **文書を離れる直前に 1 回だけ呼ぶ。** スクロールのたびには呼ばない。
 // **docswitch.js の leaveDocument（画面の状態の後始末。IMP-250）と呼び分ける**——v1.0.0 はこの関数を
 // main.js の leaveDocument と呼んでおり、同じ名前が 2 つあると呼ぶべきほうを取り違える。
-async function recordScroll() {
+export async function recordScroll() {
   if (!state.doc) return;
 
-  await api.setScrollTop($("viewer").scrollTop);
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
+  const { top, anchor } = readingPlace();
+  try {
+    await api.setScrollTop(top, anchor);
+  } catch {
+    // **記録できなくても、文書を開く操作は続ける**（IMP-311。BUG-136）。失うのは戻ったときの位置だけである
+  }
 }

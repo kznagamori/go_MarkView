@@ -12,8 +12,12 @@
 import { S } from "./strings.js";
 import { state, saveConfig } from "./state.js";
 import { setTip } from "./toolbar.js";
+import { switchPictures } from "./decorate.js";
 import { redrawDiagrams, startDrawing } from "./lazy.js";
-import { $ } from "./util.js";
+import { requestLineNumbers } from "./linenumbers.js";
+import { closePngPanel, isPngSaving } from "./pngpanel.js";
+import { keepReadingPosition } from "./readpos.js";
+import { $, withoutTransitions } from "./util.js";
 
 // applyTheme はテーマを画面へ反映する。値は "light" | "dark"。
 //
@@ -32,15 +36,8 @@ export function applyTheme(theme) {
   // その指定があると、テーマを切り替えたときに ON のトグルの背景だけが
   // 80ms かけて追いつき、他の要素から遅れる（実機で確認）。DSP-011 は
   // 「テーマ切り替えは即時に完了させる」と定めているため、属性を変える
-  // 前後を挟んで無効にする。
-  //
-  // クラスを外す前に offsetWidth を読み、**その時点でスタイルを確定
-  // させる。** これをしないと、追加と削除が同じフレームにまとまり、
-  // ブラウザからは何も起きなかったことになる。
-  app.classList.add("theme-switching");
-  app.setAttribute("data-theme", resolved);
-  void app.offsetWidth;
-  app.classList.remove("theme-switching");
+  // 前後を挟んで無効にする（util.js の withoutTransitions。GitHub view も同じ。IMP-269）。
+  withoutTransitions(() => app.setAttribute("data-theme", resolved));
 
   // アイコンとツールチップは**切り替え先**を示す（IMP-203, UI-024）。
   const button = $("btn-theme");
@@ -57,12 +54,25 @@ export function toggleTheme() {
   state.themeExplicit = true;
   saveConfig();
 
-  // Mermaid と PlantUML は配色を自前で持つため引き直す（IMP-231, IMP-243, DSP-370）。
+  // 図の保存の枚を閉じる（色の初めの値は表示中のテーマで、図も描き直される）。**保存の途中なら閉じない**（作り始めた
+  // 画像のまま。UI-058, FR-123, IMP-254。4.116.0）
+  if (!isPngSaving()) closePngPanel(false);
+
+  // 生 HTML の <picture> を選び直させる（FR-022, IMP-226。BUG-100）
+  switchPictures($("markdown"), state.theme);
+
+  // Mermaid と PlantUML と WaveDrom は配色を自前で持つため引き直す（IMP-231, IMP-234, IMP-243, DSP-370）。
   // **await しない。** 描画を待って画面全体の切り替えを遅らせない。
   //
-  // **描画の世代は 1 つだけ進め、両方に同じ番号を渡す**（IMP-230）。それぞれで進めると、後に
+  // **描画の世代は 1 つだけ進め、すべてに同じ番号を渡す**（IMP-230）。それぞれで進めると、後に
   // 呼んだほうが先に呼んだほうの描画を止める。前の描画（文書の描画や前の切り替え）は止まる。
   //
   // **描き直した図にも原寸表示を当て直す**（media.js の onDiagramSettled。FR-121, DSP-370）。
-  redrawDiagrams($("markdown"), startDrawing());
+  //
+  // **描き直しが終わったら行番号の置き直しを頼む**（IMP-243, IMP-267。4.116.0）。描き直しの間は高さを固定している
+  // （DSP-370）ため、本文の大きさの変化では気づけないことがある（FR-028）。
+  //
+  // **描き終えるまで、読んでいた所を保つ**（IMP-267, DSP-350。4.196.0）。前の描画を止めて描き直すので、見出しへ移った直後（図を描いている
+  // 途中）の切り替えでは、描いていなかった図の分だけ本文が伸びる。
+  keepReadingPosition(() => redrawDiagrams($("markdown"), startDrawing()).then(requestLineNumbers));
 }

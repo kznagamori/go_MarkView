@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/markdown.css" />
     <link rel="stylesheet" href="css/chroma.css" />
+    <!-- GitHub view の上書き（DSP-024, IMP-269。4.131.0）。markdown.css と components.css より後に読み、詳細度で勝たせる -->
+    <link rel="stylesheet" href="css/github.css" />
   </head>
   <body>
     <!--
@@ -94,6 +96,9 @@
       <symbol id="icon-actual-size" viewBox="0 0 16 16">
         <path d="M3.72 3.72a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.56 7h10.88l-2.22-2.22a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l3.5 3.5a.75.75 0 0 1 0 1.06l-3.5 3.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l2.22-2.22H2.56l2.22 2.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215l-3.5-3.5a.75.75 0 0 1 0-1.06Z" />
       </symbol>
+      <symbol id="icon-code" viewBox="0 0 16 16">
+        <path d="m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z" />
+      </symbol>
       <symbol id="icon-expand" viewBox="0 0 16 16">
         <path d="M1.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 13.25v-2.5a.75.75 0 0 1 .75-.75Zm12.5 0a.75.75 0 0 1 .75.75v2.5A1.75 1.75 0 0 1 13.25 15h-2.5a.75.75 0 0 1 0-1.5h2.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 .75-.75ZM2.75 2.5a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0v-2.5C1 1.784 1.784 1 2.75 1h2.5a.75.75 0 0 1 0 1.5ZM10 1.75a.75.75 0 0 1 .75-.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a.75.75 0 0 1-1.5 0v-2.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75Z" />
       </symbol>
@@ -114,6 +119,75 @@
         <path d="M4.5 6.75h6a.75.75 0 0 1 0 1.5h-6a.75.75 0 0 1 0-1.5Z" />
         <path d="M0 7.5a7.5 7.5 0 1 1 13.307 4.747l2.473 2.473a.749.749 0 1 1-1.06 1.06l-2.473-2.473A7.5 7.5 0 0 1 0 7.5Zm7.5-6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" />
       </symbol>
+      <!--
+        v1.2.0 で足した 8 つ（IMP-203）。@primer/octicons 19.33.0 の原本（arrow-left / arrow-right /
+        link-external / strikethrough / paintbrush / filter / workflow / file-media）を frontend/icons/ に置き、
+        その path をそのまま写した。エディタで開くボタンは icon-pencil から icon-external に変えた
+        （icon-pencil はコードブロックと図の編集ボタンへ譲る。UI-020 の NOTE）
+      -->
+      <symbol id="icon-back" viewBox="0 0 16 16">
+        <path d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z" />
+      </symbol>
+      <symbol id="icon-forward" viewBox="0 0 16 16">
+        <path d="M8.22 2.97a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l2.97-2.97H3.75a.75.75 0 0 1 0-1.5h7.44L8.22 4.03a.75.75 0 0 1 0-1.06Z" />
+      </symbol>
+      <symbol id="icon-external" viewBox="0 0 16 16">
+        <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z" />
+      </symbol>
+      <symbol id="icon-strike" viewBox="0 0 16 16">
+        <path d="M11.055 8.5c.524.536.815 1.257.811 2.007a3.133 3.133 0 0 1-1.12 2.408C9.948 13.597 8.748 14 7.096 14c-1.706 0-3.104-.607-3.902-1.377a.751.751 0 0 1 1.042-1.079c.48.463 1.487.956 2.86.956 1.422 0 2.232-.346 2.676-.726.435-.372.594-.839.594-1.267 0-.472-.208-.857-.647-1.197-.448-.346-1.116-.623-1.951-.81H1.75a.75.75 0 0 1 0-1.5h12.5a.75.75 0 0 1 0 1.5ZM7.581 3.25c-2.036 0-2.778 1.082-2.778 1.786 0 .055.002.107.006.157a.75.75 0 0 1-1.496.114 3.506 3.506 0 0 1-.01-.271c0-1.832 1.75-3.286 4.278-3.286 1.418 0 2.721.58 3.514 1.093a.75.75 0 1 1-.814 1.26c-.64-.414-1.662-.853-2.7-.853Z" />
+      </symbol>
+      <symbol id="icon-color" viewBox="0 0 16 16">
+        <path d="M11.134 1.535c.7-.509 1.416-.942 2.076-1.155.649-.21 1.463-.267 2.069.34.603.601.568 1.411.368 2.07-.202.668-.624 1.39-1.125 2.096-1.011 1.424-2.496 2.987-3.775 4.249-1.098 1.084-2.132 1.839-3.04 2.3a3.744 3.744 0 0 1-1.055 3.217c-.431.431-1.065.691-1.657.861-.614.177-1.294.287-1.914.357A21.151 21.151 0 0 1 .797 16H.743l.007-.75H.749L.742 16a.75.75 0 0 1-.743-.742l.743-.008-.742.007v-.054a21.25 21.25 0 0 1 .13-2.284c.067-.647.187-1.287.358-1.914.17-.591.43-1.226.86-1.657a3.746 3.746 0 0 1 3.227-1.054c.466-.893 1.225-1.907 2.314-2.982 1.271-1.255 2.833-2.75 4.245-3.777ZM1.62 13.089c-.051.464-.086.929-.104 1.395.466-.018.932-.053 1.396-.104a10.511 10.511 0 0 0 1.668-.309c.526-.151.856-.325 1.011-.48a2.25 2.25 0 1 0-3.182-3.182c-.155.155-.329.485-.48 1.01a10.515 10.515 0 0 0-.309 1.67Zm10.396-10.34c-1.224.89-2.605 2.189-3.822 3.384l1.718 1.718c1.21-1.205 2.51-2.597 3.387-3.833.47-.662.78-1.227.912-1.662.134-.444.032-.551.009-.575h-.001V1.78c-.014-.014-.113-.113-.548.027-.432.14-.995.462-1.655.942Zm-4.832 7.266-.001.001a9.859 9.859 0 0 0 1.63-1.142L7.155 7.216a9.7 9.7 0 0 0-1.161 1.607c.482.302.889.71 1.19 1.192Z" />
+      </symbol>
+      <symbol id="icon-filter" viewBox="0 0 16 16">
+        <path d="M.75 3h14.5a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1 0-1.5ZM3 7.75A.75.75 0 0 1 3.75 7h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 3 7.75Zm3 4a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5a.75.75 0 0 1-.75-.75Z" />
+      </symbol>
+      <symbol id="icon-diagram" viewBox="0 0 16 16">
+        <path d="M0 1.75C0 .784.784 0 1.75 0h3.5C6.216 0 7 .784 7 1.75v3.5A1.75 1.75 0 0 1 5.25 7H4v4a1 1 0 0 0 1 1h4v-1.25C9 9.784 9.784 9 10.75 9h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-.75H5A2.5 2.5 0 0 1 2.5 11V7h-.75A1.75 1.75 0 0 1 0 5.25Zm1.75-.25a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Zm9 9a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Z" />
+      </symbol>
+      <symbol id="icon-image" viewBox="0 0 16 16">
+        <path d="M16 13.25A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75ZM1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h.94l.03-.03 6.077-6.078a1.75 1.75 0 0 1 2.412-.06L14.5 10.31V2.75a.25.25 0 0 0-.25-.25Zm12.5 11a.25.25 0 0 0 .25-.25v-.917l-4.298-3.889a.25.25 0 0 0-.344.009L4.81 13.5ZM7 6a2 2 0 1 1-3.999.001A2 2 0 0 1 7 6ZM5.5 6a.5.5 0 1 0-1 0 .5.5 0 0 0 1 0Z" />
+      </symbol>
+      <!--
+        4.116.0 で足した 3 つ（IMP-203）。@primer/octicons 19.33.0 の原本（list-ordered / file-code / download）を
+        frontend/icons/ に置き、その path をそのまま写した（実在は 2026-12-07 に unpkg の 19.33.0 で確かめた。90.6.4 の M7）。
+        icon-download は図の PNG 保存のボタン（P43）が使う
+      -->
+      <symbol id="icon-linenumbers" viewBox="0 0 16 16">
+        <path d="M5 3.25a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 3.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 8.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1-.75-.75ZM.924 10.32a.5.5 0 0 1-.851-.525l.001-.001.001-.002.002-.004.007-.011c.097-.144.215-.273.348-.384.228-.19.588-.392 1.068-.392.468 0 .858.181 1.126.484.259.294.377.673.377 1.038 0 .987-.686 1.495-1.156 1.845l-.047.035c-.303.225-.522.4-.654.597h1.357a.5.5 0 0 1 0 1H.5a.5.5 0 0 1-.5-.5c0-1.005.692-1.52 1.167-1.875l.035-.025c.531-.396.8-.625.8-1.078a.57.57 0 0 0-.128-.376C1.806 10.068 1.695 10 1.5 10a.658.658 0 0 0-.429.163.835.835 0 0 0-.144.153ZM2.003 2.5V6h.503a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1h.503V3.308l-.28.14a.5.5 0 0 1-.446-.895l1.003-.5a.5.5 0 0 1 .723.447Z" />
+      </symbol>
+      <symbol id="icon-frontmatter" viewBox="0 0 16 16">
+        <path d="M4 1.75C4 .784 4.784 0 5.75 0h5.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v8.586A1.75 1.75 0 0 1 14.25 15h-9a.75.75 0 0 1 0-1.5h9a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 10 4.25V1.5H5.75a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0Zm1.72 4.97a.75.75 0 0 1 1.06 0l2 2a.75.75 0 0 1 0 1.06l-2 2a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.47-1.47-1.47-1.47a.75.75 0 0 1 0-1.06ZM3.28 7.78 1.81 9.25l1.47 1.47a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-2-2a.75.75 0 0 1 0-1.06l2-2a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Zm8.22-6.218V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z" />
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 16 16">
+        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z" />
+        <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z" />
+      </symbol>
+      <!--
+        4.131.0 で足した 2 つ（IMP-203）。@primer/octicons 19.33.0 の arrow-up（「上へ」）と repo（GitHub view。
+        **GitHub のマーク（mark-github）は使わない**——UI-020）。原本は frontend/icons/ に置いた
+      -->
+      <symbol id="icon-treeup" viewBox="0 0 16 16">
+        <path d="M3.47 7.78a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0l4.25 4.25a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018L9 4.81v7.44a.75.75 0 0 1-1.5 0V4.81L4.53 7.78a.75.75 0 0 1-1.06 0Z" />
+      </symbol>
+      <symbol id="icon-githubview" viewBox="0 0 16 16">
+        <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z" />
+      </symbol>
+      <!--
+        4.169.0・4.170.0 で足した 2 つ（IMP-203）。@primer/octicons 19.33.0 の comment（コメント）と kebab-horizontal（コメントペインの
+        上端のボタン）。原本は frontend/icons/ に置いた
+      -->
+      <symbol id="icon-comments" viewBox="0 0 16 16">
+        <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z" />
+      </symbol>
+      <symbol id="icon-more" viewBox="0 0 16 16">
+        <path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+      </symbol>
+      <!-- 4.318.0 で足した 1 つ（IMP-203）。@primer/octicons 19.33.0 の stack（本文に重ねるボタン）。原本は frontend/icons/ に置いた -->
+      <symbol id="icon-overlaybuttons" viewBox="0 0 16 16">
+        <path d="M7.122.392a1.75 1.75 0 0 1 1.756 0l5.003 2.902c.83.481.83 1.68 0 2.162L8.878 8.358a1.75 1.75 0 0 1-1.756 0L2.119 5.456a1.251 1.251 0 0 1 0-2.162ZM8.125 1.69a.248.248 0 0 0-.25 0l-4.63 2.685 4.63 2.685a.248.248 0 0 0 .25 0l4.63-2.685ZM1.601 7.789a.75.75 0 0 1 1.025-.273l5.249 3.044a.248.248 0 0 0 .25 0l5.249-3.044a.75.75 0 0 1 .752 1.298l-5.248 3.044a1.75 1.75 0 0 1-1.756 0L1.874 8.814A.75.75 0 0 1 1.6 7.789Zm0 3.5a.75.75 0 0 1 1.025-.273l5.249 3.044a.248.248 0 0 0 .25 0l5.249-3.044a.75.75 0 0 1 .752 1.298l-5.248 3.044a1.75 1.75 0 0 1-1.756 0l-5.248-3.044a.75.75 0 0 1-.273-1.025Z" />
+      </symbol>
     </svg>
 
     <!--
@@ -121,38 +195,113 @@
       利用者に見える文言はここに書かず、js/strings.js から与える（IMP-290）。
     -->
     <div id="app" data-theme="light">
+      <!--
+        ボタンは群（移動・ファイル・表示・編集・修飾）の順に並べ、群の間に区切り（.tb-sep）を置く
+        （UI-020, DSP-100, DSP-103）。**ボタンの id は変えない**——panes.js は btn-${name} で id を組み立て、
+        overlay.js / theme.js も id を直接参照する。並びはこのファイルの順序だけで変わる（IMP-202）。
+        role="toolbar" は付けない（矢印キーでボタン間を移る作法が求められ、Tab で移る操作と変わる）。
+        **押せるかどうかが起動時に決まらないボタンは disabled で読み込む**（確定するまで押せない側に倒す。
+        UI-021）。
+      -->
       <header id="toolbar" class="toolbar">
+        <!-- 移動（UI-020 の左 1・2, FR-051）。押せるかは history:changed の値で決める（IMP-323） -->
+        <button id="btn-back" class="tb-btn" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>
+        </button>
+        <button id="btn-forward" class="tb-btn" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-forward" /></svg>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <!-- ファイル（UI-020 の左 3・4）。再読み込みは文書未表示（welcome）では押せない（UI-021） -->
         <button id="btn-open" class="tb-btn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-open" /></svg>
         </button>
-        <button id="btn-reload" class="tb-btn" type="button">
+        <button id="btn-reload" class="tb-btn" type="button" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-reload" /></svg>
         </button>
-        <button id="btn-theme" class="tb-btn" type="button">
-          <svg class="icon" aria-hidden="true"><use href="#icon-moon" /></svg>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <!-- 表示（UI-020 の左 5〜13）。ファイルツリーのボタンをアウトラインの左に置く（ペインの並びとそろえる） -->
+        <button id="btn-filetree" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-filetree" /></svg>
         </button>
         <button id="btn-outline" class="tb-btn tb-toggle" type="button" aria-pressed="true">
           <svg class="icon" aria-hidden="true"><use href="#icon-outline" /></svg>
         </button>
-        <button id="btn-filetree" class="tb-btn tb-toggle" type="button" aria-pressed="false">
-          <svg class="icon" aria-hidden="true"><use href="#icon-filetree" /></svg>
+        <!--
+          行番号（UI-020 の左 7, FR-028）と Front Matter（左 8, FR-029。4.116.0）。アウトラインの右・テーマの左。
+          **disabled を付けずに読み込み、淡色にしない**——文書の有無と種類に関わらず押せ、設定だけが切り替わる
+          （UI-021）。aria-pressed は initLineNumbers / initFrontMatter が state に合わせる（IMP-267, IMP-268）
+        -->
+        <button id="btn-linenumbers" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-linenumbers" /></svg>
+        </button>
+        <button id="btn-frontmatter" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-frontmatter" /></svg>
         </button>
         <!--
-          エディタで開く（UI-020 の左 6, FR-090）。
+          コメント（UI-020 の左 9, FR-160。4.169.0）。Front Matter と本文に重ねるボタンの間。**disabled で読み込む**——Markdown の文書を表示して
+          いる間だけ押せる（UI-021。comments.js の syncButton）。ペインを隠していて文書にコメントがある間は data-has-comments を付け、
+          右上に黄色い点を出す（DSP-101）
+        -->
+        <button id="btn-comments" class="tb-btn tb-toggle" type="button" aria-pressed="false" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-comments" /></svg>
+        </button>
+        <!--
+          本文に重ねるボタン（UI-020 の左 10, FR-127。4.318.0）。コメントと GitHub view の間。**disabled を付けずに読み込み、淡色に
+          しない**（UI-021）。aria-pressed は表示しているか（既定は表示）。initOverlayButtons が state に合わせる（IMP-274）
+        -->
+        <button id="btn-overlaybuttons" class="tb-btn tb-toggle" type="button" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#icon-overlaybuttons" /></svg>
+        </button>
+        <!--
+          GitHub view（UI-020 の左 11, FR-072。4.131.0）。本文に重ねるボタンと図の見た目の間。**disabled を付けずに読み込み、淡色に
+          しない**（UI-021）。aria-pressed と data-view は initGitHubView が state に合わせる（IMP-269）。入れている間は
+          #btn-frontmatter を disabled にする
+        -->
+        <button id="btn-githubview" class="tb-btn tb-toggle" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-githubview" /></svg>
+        </button>
+        <!--
+          図の見た目（UI-020 の左 12, FR-073。4.169.0）。GitHub view とテーマの間。枚（#diagramstyle）を開くボタン。**disabled を付けずに
+          読み込み、GitHub view を入れている間だけ淡色にする**（UI-021。diagramstyle.js の syncDiagramStyleButton）。絵はファイルツリー
+          の図のファイルと同じ（icon-diagram を共用する。IMP-203）
+        -->
+        <button id="btn-diagramstyle" class="tb-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-diagram" /></svg>
+        </button>
+        <button id="btn-theme" class="tb-btn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#icon-moon" /></svg>
+        </button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <!--
+          エディタで開く（UI-020 の左 14, FR-090）。アイコンは外への矢印（icon-external。4.75.0）。
           初期値は disabled とする。文書を表示するか状態画面を出した時点で
           toolbar.js が活性を決める（UI-021）。**確定するまで押せない側に倒す。**
         -->
         <button id="btn-edit" class="tb-btn" type="button" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#icon-pencil" /></svg>
+          <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg>
         </button>
         <!--
-          編集モード（UI-020 の左 7, FR-140）。**disabled で読み込む**——起動時は unavailable であり
+          編集モード（UI-020 の左 15, FR-140）。**disabled で読み込む**——起動時は unavailable であり
           （DSP-320）、押せるかどうかは届いた DocumentDTO.editable から決める（UI-021, IMP-260）。
           id の edit は「エディタで開く」を指すため、こちらは editmode とする（IMP-202）。
         -->
         <button id="btn-editmode" class="tb-btn tb-toggle" type="button" aria-pressed="false" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-editmode" /></svg>
         </button>
+        <!--
+          修飾（UI-020 の左 16・17, FR-146, FR-147）。手前の区切りと一緒に、編集モードの間だけ出す
+          （hidden。IMP-202, DSP-103）。押せるかは IMP-265 の canFormat() で決める
+        -->
+        <span id="tb-format" class="tb-group" hidden>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button id="btn-strike" class="tb-btn" type="button" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#icon-strike" /></svg>
+          </button>
+          <button id="btn-color" class="tb-btn" type="button" aria-haspopup="menu" aria-expanded="false" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#icon-color" /></svg>
+          </button>
+        </span>
         <span class="tb-spacer"></span>
         <button id="btn-about" class="tb-btn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-about" /></svg>
@@ -160,10 +309,36 @@
       </header>
 
       <main id="content" class="content">
+        <!--
+          ファイルツリーのペインは、見出しの行（.pane-head）・ツリールートの名前の行・スクロールする器
+          （.pane-body）の 3 つを縦に並べる（IMP-202, DSP-110, UI-030。4.75.0）。見出しの行と名前の行を
+          器の外に置き、ツリーを横にスクロールしても右端のボタンが流れないようにする。ペインの機能の
+          ボタンは .pane-actions の中に右から左へ並べる（フィルターボタン（UI-033）と、その左の並べ替えボタン
+          （UI-034。4.116.0。アイコンは並び順で変えない））。名前の行（.tree-root-row）は「上へ」のボタン（UI-035,
+          DSP-117。4.131.0）と名前を横に並べる。**#tree-root-name は名前の部分だけ**で、右クリックメニューは名前の
+          上で出し、ボタンの上では出さない。
+        -->
         <nav id="pane-filetree" class="pane pane-filetree" hidden>
-          <div class="pane-title"></div>
-          <div class="pane-subtitle" id="tree-root-name"></div>
-          <ul id="tree" class="tree" role="tree"></ul>
+          <div class="pane-head">
+            <div class="pane-title"></div>
+            <div class="pane-actions">
+              <button id="btn-treesort" class="pane-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-sort-desc" /></svg>
+              </button>
+              <button id="btn-treefilter" class="pane-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-filter" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="pane-subtitle tree-root-row">
+            <button id="btn-treeup" class="pane-btn" type="button" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#icon-treeup" /></svg>
+            </button>
+            <span id="tree-root-name" class="tree-root-name"></span>
+          </div>
+          <div class="pane-body">
+            <ul id="tree" class="tree" role="tree"></ul>
+          </div>
         </nav>
         <div id="resizer-filetree" class="resizer" hidden></div>
 
@@ -182,9 +357,37 @@
             <div class="searchbar-anchor">
               <div id="searchbar" class="searchbar" hidden></div>
             </div>
-            <article id="markdown" class="markdown-body"></article>
+            <!--
+              行番号の列（IMP-202, IMP-267, DSP-130。4.116.0）。#viewer の中・#markdown の前に置き、本文と一緒に
+              縦に流れる。**#markdown の中に置かない**——差し替えで消え、検索・全選択・コピーの対象になる。
+              番号は linenumbers.js が見えている範囲にだけ置く
+            -->
+            <div id="linenumbers" class="linenumbers" aria-hidden="true" hidden></div>
+            <!--
+              本文を包む器（IMP-202, DSP-120。4.329.0。BUG-240）。最大幅・中央寄せと、行番号の列・コメントペインの分の余白は器が持つ。
+              **#markdown に持たせない**——書体を決めている要素の体裁を変えると、WebKitGTK が本文の全体を計算し直すことがある
+            -->
+            <div id="markdown-frame" class="markdown-frame">
+              <article id="markdown" class="markdown-body"></article>
+            </div>
+            <!--
+              コメントペイン・Comment のボタン・吹き出し（IMP-202, IMP-280, DSP-132, DSP-133。4.169.0）。行番号の列と同じく、#viewer の中・
+              #markdown の外に置き、本文と一緒に縦に流れる。**#markdown の中に置かない**——差し替えで消え、検索・全選択・コピーの
+              対象になる。**上端のボタンはペインの最初の子とし、position: sticky で見えている範囲の上端にとどめる**（●はその後ろに
+              足す）。●と中身は comments.js が置く
+            -->
+            <div id="commentpane" class="comment-pane" hidden>
+              <button id="btn-commentmenu" class="comment-menu" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+            </div>
+            <button id="commentbtn" class="comment-float" type="button" hidden></button>
+            <div id="commentbubble" class="comment-bubble" role="dialog" hidden></div>
             <div id="state-screen" class="state-screen" hidden></div>
           </section>
+          <!--
+            重ねて出す横スクロールバー（IMP-258, DSP-135。4.186.0）。#viewer の外に置き、本文と一緒に流さない。**下のラベルより前に置く**
+            （バーを出している間、ラベルを上へ寄せる CSS が、後ろの兄弟として選ぶ）
+          -->
+          <div id="hscroll" class="hscroll" aria-hidden="true" hidden><div class="hscroll-thumb"></div></div>
           <div id="editmode-badge" class="editmode-badge" hidden></div>
         </div>
       </main>
@@ -203,6 +406,23 @@
       -->
       <div id="expand-view" class="expand-view" role="dialog" aria-modal="true" hidden></div>
       <div id="contextmenu" class="contextmenu" role="menu" hidden></div>
+      <!--
+        右クリックメニューのサブメニュー（IMP-249, DSP-141）とファイルツリーのフィルターの枚（IMP-271,
+        DSP-115）も、ペインと本文の外に置く（IMP-202。4.75.0）。枚はペインより広く、ペインの中に置くと
+        端で切れ、ツリーと一緒にスクロールして流れる。位置はボタンや項目の位置から求める。
+        ツールバーの文字色の一覧は #contextmenu を使い回す（IMP-202, UI-085）。
+      -->
+      <div id="contextsubmenu" class="contextmenu contextmenu-sub" role="menu" hidden></div>
+      <div id="treefilter" class="treefilter" role="dialog" hidden></div>
+      <!-- ファイルツリーの並べ替えの枚（IMP-272, DSP-116。4.116.0）。フィルターの枚と同じ理由で外に置く -->
+      <div id="treesort" class="treesort" role="dialog" hidden></div>
+      <!-- 図の見た目の枚（IMP-256, DSP-175。4.169.0）。ツールバーの #btn-diagramstyle の下に位置を求めて出す -->
+      <div id="diagramstyle" class="diagramstyle" role="dialog" hidden></div>
+      <!--
+        図の保存の枚（IMP-254, DSP-174。4.116.0）。1 つだけ置き、開くときに本文から開いたら #viewer の中、拡大画面から
+        開いたら #expand-view の中へ移して出し、閉じたらここへ戻して隠す。#markdown の中には置かない
+      -->
+      <div id="pngpanel" class="pngpanel" role="dialog" hidden></div>
       <div id="dropzone" class="dropzone" hidden></div>
       <div id="tooltip" class="tooltip" hidden></div>
     </div>

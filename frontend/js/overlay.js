@@ -19,8 +19,8 @@ import {
   focusInitial,
   syncOpenButton,
 } from "./editors.js";
-import { syncEditButton } from "./toolbar.js";
-import { $, clear, icon, formatSize, baseName } from "./util.js";
+import { syncTargetButtons } from "./toolbar.js";
+import { $, clear, icon, formatSize, baseName, isTabKey } from "./util.js";
 
 // 情報ダイアログのリンクを踏んだときの処理（UI-102）。
 //
@@ -29,6 +29,11 @@ let onLink = null;
 
 // ダイアログを開く前にフォーカスがあった要素。閉じたら戻す（IMP-251）。
 let restoreFocus = null;
+
+// restoreToOpener は、restoreFocus が呼び出し側の渡した戻り先（showEditors の opener）か（IMP-252。4.75.0）。
+// ツリーの項目は roving tabindex で -1 のことがあり、isControl では戻り先に選ばれないため、渡されたものは
+// DOM に残っていればそのまま使う。
+let restoreToOpener = false;
 
 // いま開いているダイアログの種別（"about" | "editors"）。開いていなければ null。
 //
@@ -49,7 +54,7 @@ let editorDeps = null;
 
 // initOverlay は 2 つのダイアログを配線する（IMP-211）。
 //
-// deps は { onLink, onBrowse, onOpenEditor }。
+// deps は { onLink, onBrowse, onOpenEditor, onCloseEditors }。
 export function initOverlay(deps) {
   const options = deps || {};
 
@@ -111,9 +116,9 @@ export function showStateScreen(kind, params) {
 
   screen.hidden = false;
 
-  // 「エディタで開く」の活性は画面の状態から決まる（UI-021, FR-090）。
-  // **welcome だけが押せない。** 判定は toolbar.js が持つ。
-  syncEditButton();
+  // 「再読み込み」と「エディタで開く」の活性は画面の状態から決まる（UI-021, FR-015, FR-090）。
+  // **welcome では押せない**（エディタで開くは画像ファイルでも）。判定は toolbar.js が持つ。
+  syncTargetButtons();
 }
 
 // hideStateScreen は状態画面を隠す（IMP-250）。
@@ -122,8 +127,8 @@ export function hideStateScreen() {
   screen.hidden = true;
   clear(screen);
 
-  // 本文を表示している = 対象がある（UI-021, FR-090）。
-  syncEditButton();
+  // 本文を表示している = 対象がある（UI-021, FR-090）。画像ファイルならエディタで開けない。
+  syncTargetButtons();
 }
 
 function buildDetail(screen, kind, info) {
@@ -143,19 +148,41 @@ function buildDetail(screen, kind, info) {
     default:
       screen.appendChild(line("state-hint", S.renderError));
       // Go 側が組み立てた理由も添える。文言の正ではなく、原因の手掛かり
-      // として出す（IMP-315）。
-      screen.appendChild(line("state-detail", info.message));
+      // として出す（IMP-315）。空なら出さない（IMP-250）。
+      if (info.message) screen.appendChild(line("state-detail", info.message));
       return;
   }
 }
 
+// confirmButton は確認画面の Open anyway（FR-016, IMP-250）。
+//
+// **押したら、応答を待つ間は押せなくして Rendering... にする**（UI-052, DSP-182。BUG-044）。onConfirm は画面を
+// 差し替えたかを返す。差し替えたら、このボタンは画面ごと消えている。**差し替えなかったとき（何も起きなかった・理由を
+// ステータスに出しただけ・呼び出しが失敗した）は元に戻す**——戻さないと、押せないボタンが残る。disabled にすると
+// フォーカスが外れる（body か、もう一度押せば外側の本文ペインへ落ちる）ため、ほかへ移っていなければ戻す。
 function confirmButton(info) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "state-button";
   button.textContent = S.openAnyway;
-  button.addEventListener("click", () => {
-    if (info.onConfirm) info.onConfirm(info.path);
+  button.addEventListener("click", async () => {
+    if (!info.onConfirm) return;
+
+    const focused = document.activeElement === button;
+    button.disabled = true;
+    button.textContent = S.rendering;
+
+    let replaced = false;
+    try {
+      replaced = await info.onConfirm(info.path);
+    } finally {
+      if (!replaced && button.isConnected) {
+        button.disabled = false;
+        button.textContent = S.openAnyway;
+        const active = document.activeElement;
+        if (focused && (!active || active.contains(button))) button.focus({ preventScroll: true });
+      }
+    }
   });
 
   return button;
@@ -208,10 +235,11 @@ export function hideAbout() {
 // openOverlay はダイアログを 1 つだけ開く（IMP-252）。
 //
 // **2 つを同時に開かない。** 中身を毎回入れ替えるため、構造として重ならない。
-function openOverlay(kind, dialog) {
+function openOverlay(kind, dialog, opener) {
   const overlay = $("overlay");
 
-  restoreFocus = document.activeElement;
+  restoreFocus = opener || document.activeElement;
+  restoreToOpener = Boolean(opener);
 
   clear(overlay);
   overlay.appendChild(dialog);
@@ -228,8 +256,12 @@ function openOverlay(kind, dialog) {
 // F1 や Ctrl+E で開いたときの直前のフォーカスは <body> であることが多く、
 // そのまま戻すと**どこにもフォーカスがない状態になる**。閉じた直後に Tab を
 // 押しても、ツールバーの先頭から辿り直すことになってしまう。
-function closeOverlay() {
+function closeOverlay(launched = false) {
   if (openKind === null) return false;
+
+  // エディタ選択ウィンドウを Open 以外（Cancel・Esc・暗幕）で閉じたら、Go の控えを捨てさせる（IMP-252, IMP-310）。
+  // Open では知らせない（OpenInEditor が捨てる）。Go を呼ぶのは main.js が渡した関数（IMP-201）
+  if (openKind === "editors" && !launched && editorDeps && editorDeps.onCloseEditors) editorDeps.onCloseEditors();
 
   const overlay = $("overlay");
   overlay.hidden = true;
@@ -238,8 +270,10 @@ function closeOverlay() {
   const fallback = $(FALLBACK_FOCUS[openKind]);
   openKind = null;
 
-  const target = isControl(restoreFocus) ? restoreFocus : fallback;
+  const opener = restoreToOpener && restoreFocus && restoreFocus.isConnected ? restoreFocus : null;
+  const target = opener || (isControl(restoreFocus) ? restoreFocus : fallback);
   restoreFocus = null;
+  restoreToOpener = false;
   if (target) target.focus();
 
   return true;
@@ -266,16 +300,18 @@ export function isAboutOpen() {
 // **Go を呼ぶのは main.js の役目**とし、ここは initOverlay で受け取った
 // 関数へ渡すだけにする（IMP-201）。
 const EDITOR_HANDLERS = {
-  onCancel: closeOverlay,
+  // **引数を渡さずに閉じる**——closeOverlay の引数は「Open で閉じたか」であり、click の event を渡すと取り違える
+  onCancel: () => closeOverlay(),
   onBrowse: browse,
   onLaunch: launch,
 };
 
 // showEditors はエディタ選択ダイアログを表示する（FR-091, IMP-252）。
 //
-// list は EditorListDTO（IMP-309）。**受け取った値を描くだけにする**（IMP-201）。
-export function showEditors(list) {
-  openOverlay("editors", buildEditorDialog(list, EDITOR_HANDLERS));
+// list は EditorListDTO（IMP-309）。**受け取った値を描くだけにする**（IMP-201）。opener は閉じたときにフォーカスを
+// 戻す要素（ファイルツリーの項目。4.75.0）。省けば開く前のフォーカス（無ければツールバーのボタン）へ戻す。
+export function showEditors(list, opener) {
+  openOverlay("editors", buildEditorDialog(list, EDITOR_HANDLERS), opener);
   syncOpenButton();
   focusInitial();
 }
@@ -323,14 +359,14 @@ function launch() {
   const id = checkedEditorId();
   if (!id) return;
 
-  closeOverlay();
+  closeOverlay(true);
 
   if (editorDeps && editorDeps.onOpenEditor) editorDeps.onOpenEditor(id);
 }
 
 // trapTab は Tab をダイアログの中で循環させる（IMP-251, UI-100）。
 function trapTab(event) {
-  if (event.key !== "Tab") return;
+  if (!isTabKey(event)) return;
 
   const targets = focusable();
   if (targets.length === 0) return;

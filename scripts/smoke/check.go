@@ -42,26 +42,44 @@ func checkCommon(got report) []string {
 // **図の検査は GFM の由来のブロックだけで行う。** 検証用文書は生 HTML で偽装した
 // 図のブロックも含み（BUG-014）、それらも data-mermaid / data-plantuml を持つ。
 // 数えると 7 種類の検査が数え違える。偽装したブロックは目印の照合（UT-815）が見る。
-func checkAssets(rendered renderer.Result, got report) []string {
+func checkAssets(rendered renderer.Result, visible goVisible, got report) []string {
 	drawn := got
 	drawn.Mermaid = gfmBlocks(smokeRefLayout, got.Mermaid)
 	drawn.PlantUML = gfmBlocks(smokeRefLayout, got.PlantUML)
 
+	wave := got.Wave
+	wave.Light, wave.Dark = gfmWaves(smokeRefLayout, wave.Light), gfmWaves(smokeRefLayout, wave.Dark)
+
 	failures := checkCommon(got)
 	failures = append(failures, checkMermaid(drawn)...)
-	failures = append(failures, checkMermaidLook(drawn.Mermaid)...)
+	failures = append(failures, checkMermaidLook(drawn.Mermaid, defaultLook)...)
 	failures = append(failures, checkPlantUML(drawn)...)
 	failures = append(failures, checkMath(rendered, got)...)
+	failures = append(failures, checkLateMath(got.Math.Late)...)
 	failures = append(failures, checkBrokenImages(countImages(rendered.HTML), got)...)
+	failures = append(failures, checkPicture(got.Picture)...) // 4.172.0（picture.go）
+	failures = append(failures, checkThemesUnread(got)...)    // 4.172.0（engine.go）
 	failures = append(failures, checkIDNamespace(got.IDs)...)
 	failures = append(failures, checkTableSort(got.Sort)...)
 
-	return append(failures, checkRefMatching(smokeRefLayout, got.Refs)...)
+	failures = append(failures, checkRefMatching(smokeRefLayout, got.Refs)...)
+
+	// 4.133.0 の検査（wave.go / wavelimits.go / overflow.go）。
+	failures = append(failures, checkWaveDrom(wave)...)
+	failures = append(failures, checkWaveLimits(got.WaveLimits)...)
+	failures = append(failures, checkPageOverflow(got.Overflow)...)
+	failures = append(failures, checkMeasuring(got.Measure)...)                  // 4.168.0（measure.go）
+	failures = append(failures, checkCodeViews(smokeRefLayout, got.CodeView)...) // 4.187.0（codeview.go）
+
+	failures = append(failures, checkLargeEmoji(rendered.HTML)...) // 4.187.0（visible.go）
+	failures = append(failures, checkSearch(got.Search)...)        // 4.198.0（search.go）
+
+	return append(failures, checkVisibleText(visible, got.Visible)...)
 }
 
 // checkLimits は描けないものが理由とともに示されるかを検査する
 // （MD-083, MD-084, DSP-272, BUG-010）。
-func checkLimits(_ renderer.Result, got report) []string {
+func checkLimits(_ renderer.Result, _ goVisible, got report) []string {
 	return append(checkCommon(got), checkPlantUMLLimits(got)...)
 }
 
@@ -87,48 +105,10 @@ func checkMermaid(got report) []string {
 		case block.Width <= 0 || block.Height <= 0:
 			// 大きさのない SVG は「描けた」とは言えない。
 			failures = append(failures, fmt.Sprintf("%s: SVG の寸法が %d×%d", kind, block.Width, block.Height))
+		case block.Text == 0:
+			// Mermaid 13 は、ラベルの中身を後から差し込む（lazy.js の mountDiagram）。形だけの図を通さない。
+			failures = append(failures, kind+": 図に文字が 1 つも無い（ラベルを差し込んでいない。IMP-231）")
 		}
-	}
-
-	return failures
-}
-
-// checkMermaidLook は Mermaid の図が IMP-231 の look で描かれたかを検査する
-// （DSP-270, E2E-109 の 11, UT-816。BUG-021）。**空なら合格。**
-//
-// **描けていないブロックは数えない**（checkMermaid が落とす）。同じ原因を 2 度数えない。
-// **data-look を持たない図は look を見ずに通す**——classic のシーケンス図は data-look を出さない
-// （11.17.2 / 12.0.0 で実測）。**ただし、描けた図のどれも data-look を持たなければ落とす。**
-// 何も見ずに通ることになるためである（処理系が属性の名前を変えたときにここへ来る）。
-// **影は look と別に見る。** classic は影を付けない（DSP-270）。
-func checkMermaidLook(blocks []diagramBlock) []string {
-	var failures []string
-
-	drawn, seen := 0, false
-
-	for _, block := range blocks {
-		if block.SVG != 1 || block.Error != "" {
-			continue
-		}
-		drawn++
-
-		if len(block.Looks) > 0 {
-			seen = true
-		}
-
-		for _, look := range block.Looks {
-			if look != mermaidLook {
-				failures = append(failures, fmt.Sprintf("%s: look が %s（%s を期待。IMP-231, BUG-021）", block.Head, look, mermaidLook))
-			}
-		}
-
-		if block.Filtered > 0 {
-			failures = append(failures, fmt.Sprintf("%s: 影（filter）の付いた要素が %d 個（DSP-270, BUG-021）", block.Head, block.Filtered))
-		}
-	}
-
-	if drawn > 0 && !seen {
-		failures = append(failures, "data-look を持つ Mermaid の図が 1 つも無い（look の検査が何も見ていない）")
 	}
 
 	return failures
@@ -207,8 +187,8 @@ func checkBrokenImages(htmlImages int, got report) []string {
 		return append(failures, "viewer.js の markBrokenImages を読めない: "+got.Images.Error)
 	}
 
-	// 読める 1 枚を除いた残りが、失敗する画像である。
-	wantBroken := htmlImages - 1
+	// 読める画像（readableImageAlts）を除いた残りが、失敗する画像である。
+	wantBroken := htmlImages - len(readableImageAlts)
 
 	// **旧いフックが残っていたら、修正が入っていない。**
 	if got.Images.Legacy > 0 {
@@ -221,13 +201,23 @@ func checkBrokenImages(htmlImages int, got report) []string {
 			fmt.Sprintf(".img-broken が %d 個（%d 個を期待）", len(got.Images.Broken), wantBroken))
 	}
 
-	// **残っている img は「読める画像」1 枚だけ**（過検出の検査）。
+	// **残っている img は読める画像（readableImageAlts）だけ**（過検出の検査）。
 	// 正常な画像まで置き換えていたら、ここで落ちる。
 	readable := 0
 
 	for _, img := range got.Images.Imgs {
+		// **図の器の中の img は画像ではない**（WaveDrom は img で出す。IMP-234, IMP-228。UT-811 のケース 14）。数えると、
+		// WaveDrom が描けたとたんに「img が残っている」で落ちる。
+		if img.InDiagram {
+			continue
+		}
+
 		switch {
-		case img.Alt != okImageAlt:
+		case img.Alt == noSizeImageAlt:
+			// **固有の大きさを持たない SVG は naturalWidth で判定しない**（0 になりうる。IMP-226。
+			// UT-811 のケース 10）。img のまま残っていれば読めている。
+			readable++
+		case img.Alt != okImageAlt && img.Alt != rawHTMLImageAlt:
 			failures = append(failures,
 				fmt.Sprintf("img が残っている: alt=%q（失敗した画像は置き換える。IMP-226）", img.Alt))
 		case img.NaturalWidth <= 0:
@@ -238,8 +228,22 @@ func checkBrokenImages(htmlImages int, got report) []string {
 		}
 	}
 
-	if readable != 1 {
-		failures = append(failures, fmt.Sprintf("読める画像が %d 枚（1 枚を期待）", readable))
+	if readable != len(readableImageAlts) {
+		failures = append(failures, fmt.Sprintf("読める画像が %d 枚（%d 枚を期待）", readable, len(readableImageAlts)))
+	}
+
+	// **固有の大きさを持たない SVG を、読み込みの失敗と取り違えない**（UT-811 のケース 11。4.80.0）。
+	for _, el := range got.Images.Broken {
+		if el.Text == noSizeImageAlt {
+			failures = append(failures,
+				"固有の大きさを持たない SVG が .img-broken に置き換えられた（naturalWidth で読み込みの失敗を判定していないか。IMP-226）")
+		}
+
+		// **生 HTML の img に相対パスで書いた画像も読める**（UT-811 のケース 12。4.106.0。BUG-033）。
+		if el.Text == rawHTMLImageAlt {
+			failures = append(failures,
+				"生 HTML の img が .img-broken に置き換えられた（相対パスの src を画像の記法と同じ規則で書き換えていないか。IMP-116, IMP-118, BUG-033）")
+		}
 	}
 
 	// **代替テキストが本文として読めること。ここが BUG-008 の本体である。**
@@ -268,7 +272,7 @@ func checkBrokenImages(htmlImages int, got report) []string {
 // （MD-083, MD-084, DSP-272, BUG-010）。
 //
 // **判定は「SVG が得られたか」だけで行う**（DSP-272）。図種別ごとの判定を
-// 持ち込まない。**ただし 6 節（4096 px 超え）だけは期待値を確定できる**
+// 持ち込まない。**ただし 6 節（上限超え）と 9 節（上限のすぐ下）は期待値を確定できる**
 // ——大きさは検証用データ側で決められるためである。
 func checkPlantUMLLimits(got report) []string {
 	var failures []string
@@ -299,18 +303,28 @@ func checkPlantUMLLimits(got report) []string {
 			fmt.Sprintf("@startuml syntaxerror: svg=%d（エラー図が 1 個出るのを期待。FR-024）", block.SVG))
 	}
 
-	// 6 節: 4096 px 超え。**ここが BUG-010 の本体である。**
+	// 6 節: 上限（100,000 px）超え。**ここが BUG-010 の本体である。**
 	if block, ok := findBlock(got.PlantUML, "@startuml toolarge"); !ok {
 		failures = append(failures, "@startuml toolarge: 図が文書に見つからない")
 	} else {
 		if block.SVG != 0 {
 			failures = append(failures,
-				"@startuml toolarge: 図が出てしまった（4096 px の制限に達していない。BUG-010）")
+				"@startuml toolarge: 図が出てしまった（上限の 100,000 px に達していない。BUG-010, BUG-030）")
 		}
 
 		if block.Error == "" {
 			failures = append(failures, "@startuml toolarge: 理由が出ていない（DSP-272）")
 		}
+	}
+
+	// 9 節: 上限のすぐ下（約 9 万 px）。**図が出る**（MD-083。BUG-030）。上限が 4096 px のまま（v1.2.0-rc.1 まで）
+	// なら、ここが理由表示になる。6 節と対で、上限が「100,000 px のあたり」にあることを両側から見る。
+	if block, ok := findBlock(got.PlantUML, "@startuml nearlimit"); !ok {
+		failures = append(failures, "@startuml nearlimit: 図が文書に見つからない")
+	} else if block.SVG != 1 || block.Height < nearLimitMinHeight {
+		failures = append(failures,
+			fmt.Sprintf("@startuml nearlimit: svg=%d 高さ %d（高さ %d px 以上の図が 1 個出るのを期待。上限が 100,000 px になっていない。BUG-030）",
+				block.SVG, block.Height, nearLimitMinHeight))
 	}
 
 	// 7・8 節: salt / ditaa。**どちらでもよいが、空にはならない**（DSP-272）。

@@ -90,7 +90,9 @@ func candidates() []string {
 //
 // 標準エラーは捨てずに buffer へ集める。失敗したときに「ブラウザが何か
 // 言っていたか」を出せるようにするためで、成功時は表示しない。
-func launch(ctx context.Context, browser, url string, stderr *safeBuffer) (*exec.Cmd, func(), error) {
+//
+// scale は表示スケール（UT-834。BUG-083）。0 なら指定しない。
+func launch(ctx context.Context, browser, url string, scale float64, stderr *safeBuffer) (*exec.Cmd, func(), error) {
 	profile, err := os.MkdirTemp("", "markview-smoke-")
 	if err != nil {
 		return nil, nil, fmt.Errorf("一時プロファイルを作れない: %w", err)
@@ -112,8 +114,13 @@ func launch(ctx context.Context, browser, url string, stderr *safeBuffer) (*exec
 		"--disable-component-update",
 		"--window-size=1280,900",
 		"--user-data-dir=" + profile,
-		url,
 	}
+
+	if scale != 0 {
+		args = append(args, fmt.Sprintf("--force-device-scale-factor=%v", scale))
+	}
+
+	args = append(args, url)
 
 	cmd := exec.CommandContext(ctx, browser, args...)
 	cmd.Stderr = stderr

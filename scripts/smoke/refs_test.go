@@ -5,6 +5,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func ownFor(kind string) map[string]bool {
 	return own
 }
 
-// ownIf は origin が GFM なら kind だけが真、それ以外はすべて偽の結果を作る。
+// ownIf は origin が GFM なら kind だけが真、それ以外（生 HTML と gfm-none）はすべて偽の結果を作る。
 func ownIf(origin, kind string) map[string]bool {
 	if origin == originGFM {
 		return ownFor(kind)
@@ -70,14 +71,48 @@ func refsOK(layout refLayout) refReport {
 		r.Links = append(r.Links, link)
 	}
 
+	for _, origin := range layout.Codes {
+		r.Codes = append(r.Codes, refElement{Own: ownIf(origin, "code")})
+	}
+
+	for _, origin := range layout.Texts {
+		r.Texts = append(r.Texts, refElement{Own: ownIf(origin, "text")})
+	}
+
 	for _, spec := range layout.Blocks {
 		block := blockElement{Own: ownIf(spec.Origin, spec.Kind), DataSource: "@startuml x\n@enduml"}
 		if spec.Origin == originGFM {
 			source := block.DataSource
-			block.Source, block.Rendered = &source, true
+			// 描けないことが決まっているブロックは、目印と原文は合うが、図の器だけが無い（UT-815 のケース 33）。
+			block.Source, block.Rendered = &source, !spec.Undrawable
 		}
 
 		r.Blocks = append(r.Blocks, block)
+	}
+
+	// 4.118.0: 行番号の目印と Front Matter の器（marks.go）。Go の行の目印は書かれた行（1 起点の連番）を、
+	// 生 HTML の別の鍵の行の目印は 0 を返す。本文に対する ownFrontMatter は Go の器を返す。
+	r.MarksImported = true
+	r.FrontMatterBody = frontMatterBodyNull
+
+	for i, origin := range layout.Lines {
+		el := lineElement{Value: "0123456789abcdef:5"}
+		if origin == originGFM {
+			el.Line = i + 1
+			el.Value = "fedcba9876543210:" + strconv.Itoa(el.Line)
+		}
+
+		r.Lines = append(r.Lines, el)
+	}
+
+	for i, origin := range layout.FrontMatters {
+		el := frontMatterElement{Own: ownIf(origin, "frontmatter")}
+		if origin == originGFM {
+			el.Alone = true
+			r.FrontMatterBody = i
+		}
+
+		r.FrontMatters = append(r.FrontMatters, el)
 	}
 
 	return r
@@ -114,6 +149,21 @@ func blockIndex(t *testing.T, origin, kind string) int {
 	}
 
 	t.Fatalf("図のブロックの一覧に %s / %s が無い", origin, kind)
+
+	return -1
+}
+
+// undrawableIndex は、描けないことが決まっているブロックのうち、種類が kind の最初の位置を返す。
+func undrawableIndex(t *testing.T, kind string) int {
+	t.Helper()
+
+	for i, spec := range smokeRefLayout.Blocks {
+		if spec.Undrawable && spec.Kind == kind {
+			return i
+		}
+	}
+
+	t.Fatalf("図のブロックの一覧に、描けない %s が無い", kind)
 
 	return -1
 }
@@ -197,7 +247,7 @@ func TestCheckRefMatching(t *testing.T) {
 			mutate: func(t *testing.T, r *refReport) {
 				r.Cells = r.Cells[:len(r.Cells)-1]
 			},
-			want: []string{"セルが 18 個（一覧は 19 個"},
+			want: []string{"セルが 39 個（一覧は 40 個"},
 		},
 		{
 			name: "9 一覧に 4 種類の由来のどれかが無ければ落ちる",
@@ -289,6 +339,104 @@ func TestCheckRefMatching(t *testing.T) {
 			want: []string{"本体が 2 行以上の GFM の表に並べ替えのボタンが無い"},
 		},
 		{
+			name: "9 コードブロックの数が一覧と違えば落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Codes = r.Codes[:len(r.Codes)-1]
+			},
+			want: []string{"コードブロックが 8 個（一覧は 9 個"},
+		},
+		{
+			name: "9 修飾できるブロックの一覧に 4 種類の由来のどれかが無ければ落ちる",
+			layout: func(l *refLayout) {
+				var texts []string
+				for _, origin := range l.Texts {
+					if origin != originWrongKey {
+						texts = append(texts, origin)
+					}
+				}
+
+				l.Texts = texts
+			},
+			want: []string{"修飾できるブロックの一覧に由来 raw-wrong-key が無い"},
+		},
+		{
+			name: "19 GFM のコードブロックで code が真、生 HTML のコードブロックで偽なら合格する",
+		},
+		{
+			name: "20 生 HTML で別の鍵の code を書いたブロックが真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Codes[indexOf(t, smokeRefLayout.Codes, originWrongKey, 0)].Own["code"] = true
+			},
+			want: []string{"生 HTML のコードブロック（raw-wrong-key）で isOwnRef(code) が真"},
+		},
+		{
+			name: "21 GFM の段落・見出し・項目で text が真、生 HTML の p で偽なら合格する",
+		},
+		{
+			name: "22 生 HTML の text の目印が真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Texts[indexOf(t, smokeRefLayout.Texts, originWrongKey, 0)].Own["text"] = true
+			},
+			want: []string{"生 HTML の修飾できるブロック（raw-wrong-key）で isOwnRef(text) が真"},
+		},
+		{
+			name: "23 GFM のコードブロックで code が偽なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Codes[indexOf(t, smokeRefLayout.Codes, originGFM, 0)].Own["code"] = false
+			},
+			want: []string{"GFM のコードブロックで isOwnRef(code) が偽"},
+		},
+		{
+			name: "23 GFM の修飾できるブロックで text が偽なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Texts[indexOf(t, smokeRefLayout.Texts, originGFM, 0)].Own["text"] = false
+			},
+			want: []string{"GFM の修飾できるブロックで isOwnRef(text) が偽"},
+		},
+		{
+			name: "24 code の目印を mermaid として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Codes[indexOf(t, smokeRefLayout.Codes, originGFM, 0)].Own["mermaid"] = true
+			},
+			want: []string{"GFM のコードブロックで種類の違う isOwnRef(mermaid) が真"},
+		},
+		{
+			name: "24 text の目印を cell として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Texts[indexOf(t, smokeRefLayout.Texts, originGFM, 0)].Own["cell"] = true
+			},
+			want: []string{"GFM の修飾できるブロックで種類の違う isOwnRef(cell) が真"},
+		},
+		{
+			name: "24 GFM のセルを text として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Cells[indexOf(t, smokeRefLayout.Cells, originGFM, 0)].Own["text"] = true
+			},
+			want: []string{"GFM のセルで種類の違う isOwnRef(text) が真"},
+		},
+		{
+			name: "25 gfm-none の要素がどれかの種類の照合で真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Texts[indexOf(t, smokeRefLayout.Texts, originGFMNone, 0)].Own["text"] = true
+			},
+			want: []string{"目印を持たない GFM の修飾できるブロック（gfm-none）で isOwnRef(text) が真"},
+		},
+		{
+			name: "25 gfm-none のコードブロック（字下げ形式）が真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Codes[indexOf(t, smokeRefLayout.Codes, originGFMNone, 0)].Own["code"] = true
+			},
+			want: []string{"目印を持たない GFM のコードブロック（gfm-none）で isOwnRef(code) が真"},
+		},
+		{
+			name: "25 gfm-none のリンク（脚注の参照）に ownLinkTarget が文字列を返したら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				fake := "#user-content-fn:1"
+				r.Links[linkIndex(t, originGFMNone)].Target = &fake
+			},
+			want: []string{"目印を持たない GFM のリンク（gfm-none）に ownLinkTarget が文字列を返した"},
+		},
+		{
 			name: "tablesort.js を読めなかったときはボタンの数を見ない（失敗は並べ替えの検査が 1 件だけ出す）",
 			mutate: func(t *testing.T, r *refReport) {
 				r.SortImported = false
@@ -312,6 +460,64 @@ func TestCheckRefMatching(t *testing.T) {
 				r.Blocks[blockIndex(t, originGFM, blockMermaid)].Source = &other
 			},
 			want: []string{"ownSource が data-source と違う文字列を返した"},
+		},
+		// 33（合格）は、refsOK が smokeRefLayout から作る「1」の状態が兼ねる: GFM の WaveDrom のブロックは照合と原文が
+		// 合い、描ける 4 つに図の器があり、描けない 2 つと拒んだ PlantUML には無い。生 HTML のブロックはどれも偽と null。
+		{
+			name: "33 描ける GFM の WaveDrom のブロックに図の器が無ければ落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockWaveDrom)].Rendered = false
+			},
+			want: []string{"GFM の図のブロックに図の器ができていない"},
+		},
+		{
+			name: "33 描けないことが決まっている WaveDrom のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockWaveDrom)].Rendered = true
+			},
+			want: []string{"描けないことが決まっているブロックに図の器ができた"},
+		},
+		{
+			name: "33 取り込み指令で拒んだ PlantUML のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockPlantUML)].Rendered = true
+			},
+			want: []string{"描けないことが決まっているブロックに図の器ができた"},
+		},
+		{
+			name: "33 描けない GFM の WaveDrom のブロックで ownSource が null なら落ちる（コピーができない）",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[undrawableIndex(t, blockWaveDrom)].Source = nil
+			},
+			want: []string{"GFM の図のブロックで ownSource が null を返した"},
+		},
+		{
+			name: "34 生 HTML で偽装した WaveDrom のブロックが真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originWrongKey, blockWaveDrom)].Own["wavedrom"] = true
+			},
+			want: []string{"生 HTML の図のブロック（raw-wrong-key）で isOwnRef(wavedrom) が真"},
+		},
+		{
+			name: "34 生 HTML で偽装した WaveDrom のブロックに図の器ができたら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originBadShape, blockWaveDrom)].Rendered = true
+			},
+			want: []string{"生 HTML で偽装したブロック（raw-bad-shape）に図の器ができた"},
+		},
+		{
+			name: "35 wavedrom の目印を mermaid として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockWaveDrom)].Own["mermaid"] = true
+			},
+			want: []string{"種類の違う isOwnRef(mermaid) が真"},
+		},
+		{
+			name: "35 mermaid の目印を wavedrom として照合して真なら落ちる",
+			mutate: func(t *testing.T, r *refReport) {
+				r.Blocks[blockIndex(t, originGFM, blockMermaid)].Own["wavedrom"] = true
+			},
+			want: []string{"種類の違う isOwnRef(wavedrom) が真"},
 		},
 	}
 
@@ -358,6 +564,12 @@ func TestSmokeRefLayout(t *testing.T) {
 	// 偽装したコードブロックを欠かさない（BUG-014。UT-815 のケース 14・15）。
 	blockIndex(t, originWrongKey, blockPlantUML)
 	blockIndex(t, originNoKey, blockCode)
+
+	// v1.2.0: 目印を持たない GFM の要素（gfm-none）を、修飾できるブロック・コードブロック・リンクに
+	// 欠かさない（UT-815 のケース 25。4.78.0）。
+	indexOf(t, smokeRefLayout.Texts, originGFMNone, 0)
+	indexOf(t, smokeRefLayout.Codes, originGFMNone, 0)
+	linkIndex(t, originGFMNone)
 }
 
 // TestGFMBlocks は既存の図の検査に渡すブロックを、GFM の由来だけに絞ることを見る。
@@ -366,9 +578,9 @@ func TestSmokeRefLayout(t *testing.T) {
 // 一覧に無い位置（-1 や範囲外）のブロックは GFM とみなさない。
 func TestGFMBlocks(t *testing.T) {
 	layout := refLayout{Blocks: []blockSpec{
-		{originGFM, blockMermaid},
-		{originNoKey, blockMermaid},
-		{originGFM, blockPlantUML},
+		{Origin: originGFM, Kind: blockMermaid},
+		{Origin: originNoKey, Kind: blockMermaid},
+		{Origin: originGFM, Kind: blockPlantUML},
 	}}
 
 	blocks := []diagramBlock{

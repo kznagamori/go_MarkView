@@ -56,6 +56,12 @@ jobs:
       katex_after: ${{ steps.vendor.outputs.katex_after }}
       plantuml_before: ${{ steps.vendor.outputs.plantuml_before }}
       plantuml_after: ${{ steps.vendor.outputs.plantuml_after }}
+      wavedrom_before: ${{ steps.vendor.outputs.wavedrom_before }}
+      wavedrom_after: ${{ steps.vendor.outputs.wavedrom_after }}
+      json5_before: ${{ steps.vendor.outputs.json5_before }}
+      json5_after: ${{ steps.vendor.outputs.json5_after }}
+      themes_added: ${{ steps.vendor.outputs.themes_added }}
+      themes_gone: ${{ steps.vendor.outputs.themes_gone }}
 
     steps:
       # 付け替えのために履歴とタグを全部取る。
@@ -122,7 +128,7 @@ jobs:
         if: steps.vendor.outputs.updated == 'true'
         run: go run ./scripts/domids
 
-      # **ここで失敗したらリリースを中止する**（BR-043 の手順 4）。
+      # **ここで失敗したらリリースを中止する**（BR-043 の手順 5）。
       # まだコミットも push もしていないため、リポジトリの状態は変わらない。
       # ブラウザは ubuntu-latest 同梱の Chrome を使う（BR-054）。
       - name: Render smoke test
@@ -144,6 +150,8 @@ jobs:
             -m "Mermaid ${{ steps.vendor.outputs.mermaid_before }} -> ${{ steps.vendor.outputs.mermaid_after }}
           KaTeX ${{ steps.vendor.outputs.katex_before }} -> ${{ steps.vendor.outputs.katex_after }}
           PlantUML ${{ steps.vendor.outputs.plantuml_before }} -> ${{ steps.vendor.outputs.plantuml_after }}
+          WaveDrom ${{ steps.vendor.outputs.wavedrom_before }} -> ${{ steps.vendor.outputs.wavedrom_after }}
+          JSON5 ${{ steps.vendor.outputs.json5_before }} -> ${{ steps.vendor.outputs.json5_after }}
 
           [skip ci]"
 
@@ -158,7 +166,7 @@ jobs:
             echo "::warning::${branch} の先端がタグのコミットと違うため、ブランチへは push しない。資産の更新はタグの側にだけ残る"
           fi
 
-          # **タグを新しいコミットへ付け替える**（BR-043 の手順 6）。
+          # **タグを新しいコミットへ付け替える**（BR-043 の手順 7）。
           #
           # GITHUB_TOKEN による push は新しいワークフローを起動しない。
           # したがってここでリリースが再帰することはない。コミットの
@@ -190,6 +198,15 @@ jobs:
 
       - name: Install Wails CLI
         run: go install ${{ env.WAILS_PACKAGE }}
+
+      # 実行ファイルのプロパティに出る版（BR-030。BUG-229）。-ldflags の版とは別の仕組みで、Wails が
+      # wails.json から作る。**置き換わらなければ grep で止まる。**
+      - name: Set the version shown in the file properties
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed -i "s/\"productVersion\": \"0\.0\.0-dev\"/\"productVersion\": \"${version}\"/" wails.json
+          grep -F "\"productVersion\": \"${version}\"" wails.json
 
       # amd64 と arm64 のどちらも cgo を要さない（BR-011）。
       - name: Build and pack
@@ -386,6 +403,10 @@ jobs:
           path: dist
 
       - name: Compose release notes
+        # **テーマの名前は上流のファイルから読んだ文字なので、スクリプトに埋め込まず、環境変数で渡す**（BR-051）。
+        env:
+          THEMES_ADDED: ${{ needs.vendor-update.outputs.themes_added }}
+          THEMES_GONE: ${{ needs.vendor-update.outputs.themes_gone }}
         run: |
           tag="${{ github.ref_name }}"
 
@@ -478,7 +499,7 @@ jobs:
             jq -r '.[] | "| \(.name) | \(.version) |"' frontend/vendor/vendor.json
 
             echo
-            # **3 つとも更新前後の版を書く**（BR-051）。変わらなかった資産は同じ版が並ぶ。
+            # **5 つとも更新前後の版を書く**（BR-051）。変わらなかった資産は同じ版が並ぶ。
             case "${{ needs.vendor-update.outputs.reason }}" in
               updated)
                 echo "このリリースで最新安定版へ更新しました（BR-043）。"
@@ -488,12 +509,23 @@ jobs:
                 echo "| Mermaid | ${{ needs.vendor-update.outputs.mermaid_before }} | ${{ needs.vendor-update.outputs.mermaid_after }} |"
                 echo "| KaTeX | ${{ needs.vendor-update.outputs.katex_before }} | ${{ needs.vendor-update.outputs.katex_after }} |"
                 echo "| PlantUML | ${{ needs.vendor-update.outputs.plantuml_before }} | ${{ needs.vendor-update.outputs.plantuml_after }} |"
+                echo "| WaveDrom | ${{ needs.vendor-update.outputs.wavedrom_before }} | ${{ needs.vendor-update.outputs.wavedrom_after }} |"
+                echo "| JSON5 | ${{ needs.vendor-update.outputs.json5_before }} | ${{ needs.vendor-update.outputs.json5_after }} |"
+                # ライセンスの理由で除いた PlantUML のテーマが、前の版から変わったとき（BR-042, BR-043, BR-051）
+                if [ -n "$THEMES_ADDED" ]; then
+                  echo
+                  echo "PlantUML の組み込みのテーマのうち、次のものは、ライセンスの理由で新しく同梱から除きました: ${THEMES_ADDED}"
+                fi
+                if [ -n "$THEMES_GONE" ]; then
+                  echo
+                  echo "これまで同梱から除いていた PlantUML のテーマのうち、次のものは、除く対象でなくなりました: ${THEMES_GONE}"
+                fi
                 ;;
               fetch-failed)
                 echo "**最新版の取得に失敗したため、資産は更新していません。** 上の表が実際に同梱しているバージョンです。"
                 ;;
               already-latest)
-                echo "更新を試みましたが、3 つとも既に最新安定版でした。"
+                echo "更新を試みましたが、5 つとも既に最新安定版でした。"
                 ;;
               *)
                 echo "本リリースでは資産を更新していません（BR-043）。プレリリースで検証した内容をそのまま配布しています。"

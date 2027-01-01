@@ -160,7 +160,7 @@ func TestPlanTask_RawOffsets(t *testing.T) {
 }
 
 // TestParseRef は目印の値の解読を検証する
-// （UT-108。根拠: FR-141, FR-142, NFR-030 / IMP-106, IMP-120）。
+// （UT-108。根拠: FR-141, FR-142, FR-145, FR-146, FR-147, FR-150, NFR-030 / IMP-106, IMP-120）。
 func TestParseRef(t *testing.T) {
 	t.Run("1: タスク", func(t *testing.T) {
 		got, err := ParseRef(testKey + ":task:3")
@@ -184,15 +184,35 @@ func TestParseRef(t *testing.T) {
 		}
 	})
 
+	// ケース 10: v1.2.0 の書き換えの対象（FR-145〜FR-147）。
+	for _, tt := range []struct {
+		in   string
+		want Ref
+	}{
+		{testKey + ":code:0", Ref{Key: testKey, Kind: RefCode, Index: 0}},
+		{testKey + ":mermaid:2", Ref{Key: testKey, Kind: RefMermaid, Index: 2}},
+		{testKey + ":plantuml:1", Ref{Key: testKey, Kind: RefPlantUML, Index: 1}},
+		{testKey + ":text:4", Ref{Key: testKey, Kind: RefText, Index: 4}},
+		{testKey + ":wavedrom:3", Ref{Key: testKey, Kind: RefWaveDrom, Index: 3}}, // FR-150（4.133.0）
+	} {
+		t.Run("10: "+tt.in, func(t *testing.T) {
+			got, err := ParseRef(tt.in)
+			if err != nil {
+				t.Fatalf("ParseRef がエラーを返した: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("ParseRef = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+
 	bad := []struct {
 		name string
 		in   string
 	}{
 		// ケース 3: 表の目印は書き込みの対象ではない
+		// （v1.1.0 は図のブロックの目印もここに入れていた。v1.2.0 で書き換えの対象になった。ケース 10）
 		{"3: 表の目印", testKey + ":table:1"},
-		// 図のブロックの目印も書き込みの対象ではない（IMP-106 の ParseRef の定義）
-		{"3: Mermaid の目印", testKey + ":mermaid:0"},
-		{"3: PlantUML の目印", testKey + ":plantuml:0"},
 		{"4: 鍵が 15 文字", "0123456789abcde:task:3"},
 		{"4: 鍵が 17 文字", "0123456789abcdef0:task:3"},
 		{"4: 鍵が大文字の 16 進", "0123456789ABCDEF:task:3"},
@@ -204,6 +224,24 @@ func TestParseRef(t *testing.T) {
 		{"8: 空文字", ""},
 		// ケース 9: int に収まらない。panic しない
 		{"9: int に収まらない", testKey + ":task:99999999999999999999"},
+		// ケース 11: 数が無い・負・区切りが多い・符号付き（v1.2.0 の種類でも形を縛る）
+		{"11: code の数が無い", testKey + ":code:"},
+		{"11: text の負の数", testKey + ":text:-1"},
+		{"11: code の区切りが多い", testKey + ":code:1:2"},
+		{"11: text の符号付きの数", testKey + ":text:+3"},
+		// ケース 12: 知らない種類
+		{"12: 知らない種類", testKey + ":foo:1"},
+		// ケース 13: Front Matter の器の目印は書き込みの対象ではない（コードブロックの器と同じ div に付くが、
+		// 書き換えない。FR-029, NFR-030。IMP-120。4.120.0）
+		{"13: Front Matter の器", testKey + ":frontmatter"},
+		{"13: Front Matter の器に番号", testKey + ":frontmatter:0"},
+		// ケース 14: 行番号の目印（data-line の値の形）は書き込みの目印ではない（IMP-129。4.120.0）
+		{"14: 行番号の目印", testKey + ":5"},
+		// ケース 15: 生 HTML の <pre lang> から作ったブロックの目印は書き込みの対象ではない（IMP-115, IMP-120。4.160.0。BUG-088）
+		{"15: code の h", testKey + ":code:h0"},
+		{"15: mermaid の h", testKey + ":mermaid:h1"},
+		{"15: plantuml の h", testKey + ":plantuml:h2"},
+		{"15: wavedrom の h", testKey + ":wavedrom:h0"},
 	}
 
 	for _, tt := range bad {

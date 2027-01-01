@@ -3,6 +3,7 @@ package desktop
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,18 +16,17 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/watcher"
 )
 
-// saveDebounce は設定保存を待つ時間（UI-114）。
-const saveDebounce = time.Second
-
 // Go からフロントエンドへ送るイベント名（IMP-320）。
 //
 // 一方向の通知であり、フロントエンドは起動時に 1 度だけ購読する（IMP-322）。
 const (
-	eventDocumentOpened  = "document:opened"  // 呼び出し以外で表示対象が変わった（FR-011）
-	eventDocumentChanged = "document:changed" // 表示中ファイルの更新を検知した（FR-014）
-	eventDocumentRemoved = "document:removed" // 表示中ファイルが削除された（FR-014）
-	eventTreeRootChanged = "tree:root-changed"
-	eventError           = "error" // 非同期処理で発生したエラー（FR-110）
+	eventDocumentOpened  = "document:opened"   // 呼び出し以外で表示対象が変わった（FR-011）
+	eventDocumentChanged = "document:changed"  // 表示中ファイルの更新を検知した（FR-014）
+	eventDocumentRemoved = "document:removed"  // 表示中ファイルが削除された（FR-014）
+	eventTreeRootChanged = "tree:root-changed" // ツリールートが変わった（ダイアログ・ドロップ。TreeRootDTO を運ぶ。IMP-319）
+	eventHistoryChanged  = "history:changed"   // 表示履歴が変わった（積む・戻る・進む・取り除く。FR-051, IMP-323）
+	eventError           = "error"             // 非同期処理で発生したエラー（FR-110）
+	eventPNGDialog       = "png:dialog"        // 図の PNG 保存の保存ダイアログを出す直前（受け取った docSeq を運ぶ。FR-123, IMP-197）
 )
 
 // App は Wails にバインドする唯一の型である（IMP-190）。判断を伴うロジックを置かない（desktop.go）。
@@ -35,8 +35,8 @@ const (
 // ゴルーチンから同時に呼ばれうる。**edit だけは例外で、ioMu で保護する**（IMP-190）。
 //
 // **錠を取る順序は常に ioMu → mu とする。** 逆にするとデッドロックする（IMP-024）。
-// ioMu は文書を開く処理（IMP-192）・編集モードの切り替えと書き込み（IMP-195）・削除の
-// 受け取り（IMP-195）の全体を包む。**sync.Mutex は再入できない**——ioMu を持ったまま
+// ioMu は文書を開く処理（IMP-192）・編集モードの切り替えと書き込み（IMP-195）・コメントの書き込み（IMP-199）・
+// 削除の受け取り（IMP-195）の全体を包む。**sync.Mutex は再入できない**——ioMu を持ったまま
 // 文書を開くときは、錠を取らない openLocked を呼ぶ（IMP-192）。
 type App struct {
 	ctx context.Context
@@ -46,6 +46,14 @@ type App struct {
 	watcher  *watcher.Watcher
 	cfg      config.Config
 	licenses string // OSS ライセンス一覧（FR-101）。main.go が埋め込んだものを受け取る
+
+	// savedCfg は、このインスタンスが前回設定ファイルとそろえた値（起動時に読んだ値か、前回保存した値）
+	// （UI-115, IMP-194。4.97.0）。
+	//
+	// 保存のときは、cfg がこれと違う項目だけをファイルへ書き、他の項目は他のインスタンスが書いた値を残す
+	// （config.SaveChanges）。**保存に成功したら cfg に置き換える。** v1.2.0-rc.1 までは cfg をまるごと
+	// 書いており、テーマに触れていないウィンドウも、起動時に読んだ古いテーマを書き戻した（BUG-031）。
+	savedCfg config.Config
 
 	treeRoot string             // ツリールートの絶対パス（FR-030）
 	current  *document.Document // 表示中の文書。未表示なら nil
@@ -96,6 +104,17 @@ type App struct {
 	// （IMP-314）。任意のサイズのファイルを無条件に開く経路を作らない。
 	pendingConfirm string
 
+	// pendingScroll は、確認画面を出した操作が求めていた位置（FR-016, IMP-190, IMP-192。4.132.0）。
+	//
+	// アンカー付きのリンクなら anchor、履歴の移動なら restore、それ以外は top。**Open anyway は確認画面を出した操作の
+	// 続き**であり、その描画の Scroll に使う（v1.2.0-rc.5 までは、確認画面を挟むとどれも先頭になっていた）。Mode が
+	// 空なら控えは無い。
+	//
+	// **pendingConfirm と一緒に立てるが、捨てる時点は違う。** 捨てるのは画面が確認画面でなくなったとき（文書を表示
+	// した・別の種類の状態画面になった）だけ。表示を変えない失敗では残す——確認画面はそのまま出ており、F5 で出し
+	// 直せる（IMP-314）。
+	pendingScroll ScrollDTO
+
 	// pendingEditor は BrowseEditor で選ばれた「確定前の候補」（IMP-310）。
 	//
 	// OpenInEditor("custom") が受け付ける対象をこの 1 つに限定するために
@@ -109,11 +128,50 @@ type App struct {
 	// 保存しない」（FR-091）が破れて見える。
 	pendingEditor string
 
+	// editorTarget はエディタ選択ウィンドウを開いた時点で控えた、エディタで開くファイル（IMP-190,
+	// FR-091。4.75.0）。
+	//
+	// ListEditors なら target（**文字のファイルのときだけ**。画像・文書未表示なら空）、ListEditorsForTree
+	// なら IMP-135 で確かめたファイル。**OpenInEditor はこれを開き**、起動の成否に関わらず終わったら
+	// 捨てる。ウィンドウを閉じたら（CloseEditor）も捨てる。フロントエンドへ渡さない（ベース名だけを
+	// EditorListDTO.FileName に載せる）。v1.1.0 は押した時点の target を開いており、**ウィンドウを
+	// 開いている間にドロップで文書が切り替わると、ウィンドウに出ている名前と違うファイルが開いた**。
+	editorTarget string
+
+	// editBoxOpen は、フロントエンドで編集欄（セル・コードブロック）が開いているか（SetEditBoxOpen。
+	// IMP-190, IMP-313。4.75.0）。
+	//
+	// **ドロップを拒むためにだけ使う**（FR-140）。Linux ではドロップが JavaScript を通らずに Go へ届く
+	// ため、フロントエンドだけでは止められない。**書き込みの判断には使わない**（IMP-109 が正）。
+	editBoxOpen bool
+
+	// closing は、OnBeforeClose を過ぎたか（IMP-194。4.105.0。BUG-032）。
+	//
+	// 立った後の captureWindowState は何もしない——フロントエンドから遅れて届いた NoteWindowSize と
+	// 保存の予約が、破棄されつつあるウィンドウのランタイムを呼ばない。
+	closing bool
+
 	// pendingSource は確認画面を出したときの経路（IMP-192, IMP-314）。
 	//
 	// OpenConfirmed で開き直すとき、ツリールートと履歴を二重に動かさない
 	// ために保持する。確認の時点でどちらも反映済みである。
 	pendingSource openSource
+
+	// historySeq は history:changed（IMP-323）の版。送るたびに 1 増やす（nextHistoryDTO）。
+	//
+	// イベントとバインドメソッドの戻り値は到着順が決まっていない。フロントエンドはそれまでに受け取った
+	// 版より小さいものを捨てる（EditModeDTO.Seq と同じ考え方。IMP-316）。
+	historySeq uint64
+
+	// docSeq は表示している文書の版（IMP-190, IMP-192。4.116.0）。
+	//
+	// **文書が切り替わるたびに 1 増やし、同じ文書の再描画（SameDocument が真）では変えない。状態画面へ
+	// 移ったときも増やす**（同じファイルの再描画で状態画面へ移ったときも。図が無くなる）。表示を変えない
+	// 失敗では変えない。変えるのは開く処理の反映（commit）だけである。DocumentDTO.DocSeq に載せる（IMP-302）。
+	//
+	// **図の PNG 保存の途中に文書が切り替わったら取りやめるためにだけ使う**（FR-123, IMP-197）。RefKey で
+	// 代えない——RefKey は同じ文書の再描画でも変わるが、保存は同じ文書の再描画では続ける。
+	docSeq uint64
 
 	// startup は起動時に決定した表示対象とツリールート（IMP-193）。
 	startup session.Startup
@@ -123,6 +181,13 @@ type App struct {
 	// **ウィンドウは必ず開く**（FR-012）。ここに残しておき、フロントエンドが
 	// GetInitialState を呼んだ時点でステータス表示へ渡す。
 	startupErr error
+
+	// anchor は起動時の文書で移る見出し（--anchor。FR-012, FR-054, IMP-193）。空なら先頭。起動時の openRequest だけが使う。
+	anchor string
+
+	// cascade は、このウィンドウを中央からずらす段数（--cascade の値。UI-011, IMP-193）。
+	// nextCascade は、このウィンドウから最後に開いたウィンドウに渡した段数（takeCascade が 1 ずつ増やす）。
+	cascade, nextCascade int
 
 	// saveTimer は設定保存のデバウンス（UI-114）。
 	//
@@ -136,11 +201,25 @@ type App struct {
 	// 内側で行う。
 	ioMu sync.Mutex
 
+	// pngMu は図の PNG の書き込み（document.Replace / Create）の間だけ取る錠（IMP-190, IMP-197。4.117.0）。
+	//
+	// 表示中のファイルの読み書きではないため ioMu を取らない（外部の更新の読み直しと編集モードの書き込みを、
+	// 大きな PNG の書き込みで待たせない）。**終了処理がその書き込みの終わりを待てるようにするためにある**
+	// （IMP-194。待たずに終わると保存先に一時ファイルが残りうる。NFR-031）。**PNG の書き込みは、持っている間に
+	// ioMu と mu を取らない。** 終了処理だけは ioMu → pngMu → mu の順に取る（取ったまま終わる）。
+	pngMu sync.Mutex
+
 	// edit は編集モードの状態と判断（IMP-109）。Go 側が正（IMP-300 の 4）。
 	//
 	// **ioMu の内側でだけ触る。** 触る経路（開く処理・編集モードのバインド・削除の受け取り）は
 	// すべて ioMu を取るため、mu で包まない（Plan の構文解析の間 mu を持ち続けない）。
 	edit document.EditSession
+}
+
+// StartOptions は、起動のオプションのうち、ウィンドウの側で使うもの（FR-012, FR-054, IMP-193。4.186.0）。
+type StartOptions struct {
+	Anchor  string // --anchor。起動時の文書で移る見出し。空なら先頭
+	Cascade int    // --cascade。中央からずらす段数（session.ParseCascade を通した値）
 }
 
 // NewApp は App を生成する（IMP-193）。
@@ -153,182 +232,22 @@ type App struct {
 // **ファイルパス・履歴・ツリールートをディスクへ書き出す経路を持たない**
 // （NFR-042）。config.Config にそれらのフィールドが存在しないことで構造的に
 // 保証している（IMP-150）。
-func NewApp(startup session.Startup, startupErr error, cfg config.Config, licenses string) *App {
+func NewApp(startup session.Startup, startupErr error, start StartOptions, cfg config.Config, licenses string) *App {
 	return &App{
 		startup:    startup,
 		startupErr: startupErr,
 		cfg:        cfg,
+		savedCfg:   cfg,
 		licenses:   licenses,
 		renderer:   renderer.New(),
 		history:    session.NewHistory(),
 		treeRoot:   startup.TreeRoot,
+
+		// リンクのアンカー（IMP-312）と同じく、# を含まない形で持つ。付けて渡されても、1 つだけ除く（IMP-193）。
+		anchor:      strings.TrimPrefix(start.Anchor, "#"),
+		cascade:     start.Cascade,
+		nextCascade: start.Cascade,
 	}
-}
-
-// onStartup は Wails がウィンドウ生成後に呼ぶ。
-func (a *App) onStartup(ctx context.Context) {
-	a.mu.Lock()
-	a.ctx = ctx
-	a.mu.Unlock()
-
-	// ウィンドウはプライマリモニタの作業領域の中央に置く。位置は保存も
-	// 復元もしない（UI-011, UI-111）。モニタ構成が変わっても画面外に
-	// 出ないようにするための規定である。
-	runtime.WindowCenter(ctx)
-
-	// ドロップの受け口はバインドメソッドではなくコールバックである
-	// （IMP-313）。HTML5 の DataTransfer からは絶対パスを得られない。
-	runtime.OnFileDrop(ctx, func(_, _ int, paths []string) { a.onFileDrop(paths) })
-
-	a.startWatcher(ctx)
-}
-
-// onBeforeClose は Wails がウィンドウを閉じる直前に呼ぶ（IMP-194）。
-//
-// **ウィンドウの大きさはここで取り込む。** onShutdown の時点でウィンドウは
-// 既に破棄されており、WindowGetSize は DPI を 0 として除算し panic する
-// （2026-08-31 に実機で確認）。
-//
-// false を返して閉じる操作をそのまま通す。確認を挟まない（FR-110）。
-func (a *App) onBeforeClose(_ context.Context) bool {
-	a.captureWindowState()
-	return false
-}
-
-// onShutdown は Wails が終了時に呼ぶ（IMP-194）。
-//
-// 順序は IMP-194 の表のとおり: 保存の予約を止める → **書き込みの途中なら上限つきで待つ** →
-// 監視を閉じる → 設定を保存する。
-//
-// **ここで Wails のランタイムを呼ばない。** ウィンドウは既に破棄されている。
-//
-// **失敗しても終了を妨げない。** 設定が書けなくても、次回は既定値で起動する
-// だけである（UI-113）。
-func (a *App) onShutdown(_ context.Context) {
-	a.mu.Lock()
-	if a.saveTimer != nil {
-		a.saveTimer.Stop()
-		a.saveTimer = nil
-	}
-	w := a.watcher
-	a.mu.Unlock()
-
-	a.waitForWrites(shutdownWriteWait)
-
-	if w != nil {
-		_ = w.Close()
-	}
-
-	// 大きさは onBeforeClose で取り込み済みである。
-	a.persistConfig()
-}
-
-// 終了時に書き込みの途中を待つ上限と、錠を試す間隔（IMP-194）。
-const (
-	shutdownWriteWait = 2 * time.Second
-	shutdownWritePoll = 20 * time.Millisecond
-)
-
-// waitForWrites は、ioMu を取れるまで最大 limit だけ待つ（IMP-194, FR-143, NFR-031）。
-//
-// **待たずに終わると、document.Replace（IMP-107）の途中でプロセスが終わり、一時ファイルが
-// 残りうる。** 上限を設けるのは、読み込みと変換（大きな文書では秒単位）で終了を止めないため
-// である。Lock で待つと上限を付けられないため、TryLock を短い間隔で試す。
-//
-// **取れた錠は解かない。** 待った後に新しい書き込みが始まり、その途中で終わるのを防ぐ。
-// この後に ioMu を取る呼び出し（監視のイベント・バインドメソッド）は、プロセスの終了まで待つ。
-// 上限まで取れなかった場合は、そのまま後の処理へ進む。
-func (a *App) waitForWrites(limit time.Duration) bool {
-	if a.ioMu.TryLock() {
-		return true
-	}
-
-	deadline := time.NewTimer(limit)
-	defer deadline.Stop()
-	poll := time.NewTicker(shutdownWritePoll)
-	defer poll.Stop()
-
-	for {
-		select {
-		case <-deadline.C:
-			return false
-		case <-poll.C:
-			if a.ioMu.TryLock() {
-				return true
-			}
-		}
-	}
-}
-
-// saveConfig はウィンドウの状態を取り込んでから設定を保存する（IMP-194）。
-//
-// **ウィンドウが生きている間にだけ呼ぶ。** 保存の予約（UI-114）から使う。
-func (a *App) saveConfig() {
-	a.captureWindowState()
-	a.persistConfig()
-}
-
-// persistConfig は現在の設定をディスクへ書く（UI-112, IMP-152）。
-//
-// 履歴・表示中パス・ツリールートは保存しない（NFR-042）。構造体にフィールドが
-// 存在しないため、ここで気をつける必要はない（IMP-150）。
-func (a *App) persistConfig() {
-	a.mu.Lock()
-	cfg := a.cfg
-	a.mu.Unlock()
-
-	_ = config.Save(cfg)
-}
-
-// captureWindowState はウィンドウの大きさを設定へ取り込む（IMP-194, UI-110）。
-//
-// これはフロントエンドから通知されない（ConfigDTO に含まれない。IMP-303）
-// ため、保存の直前に Wails のランタイムから読み出す。
-//
-// **最大化中のサイズは取り込まない。** 最大化中は画面いっぱいの値が返るため、
-// 保存すると次回のウィンドウが画面いっぱいの大きさで開く。幅と高さは最大化
-// する前の値を保つ。
-//
-// 最大化しているかどうかも読むが、これは**保存しないと決めるための判定**で
-// あって、保存する値ではない。最大化状態そのものを保存しないため、次回は常に
-// 通常状態で開く（UI-111, UI-115）。
-//
-// ウィンドウ位置と最大化状態は保存しない。構造体にフィールドが存在しない
-// （IMP-150, UI-111）。
-func (a *App) captureWindowState() {
-	// ウィンドウの状態を読む API は、ウィンドウの生存に依存する。取りこぼしても
-	// 保存そのものは続ける（FR-111, IMP-022）。
-	defer recoverQuiet()
-
-	ctx := a.context()
-	if ctx == nil {
-		return
-	}
-
-	if runtime.WindowIsMaximised(ctx) {
-		return
-	}
-
-	width, height := runtime.WindowGetSize(ctx)
-
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.cfg.WindowWidth, a.cfg.WindowHeight = width, height
-}
-
-// scheduleSave は設定の保存を予約する（UI-114）。
-//
-// **呼び出し側は mu を保持していること。**
-//
-// 変更から 1 秒間さらに変更がなければ書く。ペイン幅のドラッグ中は変更が
-// 続くため、実際に書かれるのはドラッグを終えたあとになる。
-func (a *App) scheduleSave() {
-	if a.saveTimer != nil {
-		a.saveTimer.Stop()
-	}
-
-	a.saveTimer = time.AfterFunc(saveDebounce, a.saveConfig)
 }
 
 // emit はフロントエンドへイベントを送る（IMP-320）。

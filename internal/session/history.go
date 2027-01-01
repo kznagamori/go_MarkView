@@ -8,6 +8,10 @@ type Entry struct {
 	Path      string // 絶対パス（IMP-025）
 	ScrollTop int    // フロントエンドから受け取るスクロール位置
 	Anchor    string // アンカー付きリンクで開いた場合の見出し ID
+
+	// ScrollAnchor は、図と数式を描き終える前に離れたときに、上端に保っていた行き先（見出しなどの名前。IMP-311。4.196.0）。
+	// 空でなければ、戻ったときは ScrollTop ではなくこちらへ移る——描きかけの本文での位置は、描き終えた後と違う。
+	ScrollAnchor string
 }
 
 // History は表示履歴を保持する（FR-051, IMP-191）。
@@ -46,36 +50,76 @@ func (h *History) Push(e Entry) {
 	h.index = len(h.entries) - 1
 }
 
-// Back は 1 つ前の文書へ戻る（FR-051）。
+// Peek は位置を動かさずに、delta（-1: 戻る / +1: 進む）先の項目を返す（IMP-191。4.75.0。BUG-023）。
+// 無ければ（履歴の端・空の履歴）ok は偽。
 //
-// 戻れない場合は ok が false になる。空の履歴で呼んでも落ちない。
-func (h *History) Back() (Entry, bool) {
-	if h.index <= 0 {
+// **戻る・進むは Peek → 開く → Step / Drop の順に分ける。** v1.1.0 の Back / Forward は開く前に位置を
+// 動かし、開けなくても戻さなかった。画面は前の文書のまま位置だけが消えた文書を指し、その間に別の文書を
+// 開くと、見ていた文書が履歴から消えて戻れなくなった（BUG-023。UT-804 のケース 2・12）。
+func (h *History) Peek(delta int) (Entry, bool) {
+	i, ok := h.at(delta)
+	if !ok {
 		return Entry{}, false
 	}
-
-	h.index--
-	return h.entries[h.index], true
+	return h.entries[i], true
 }
 
-// Forward は戻る前の文書へ進む（FR-051）。
-//
-// 進めない場合は ok が false になる。
-func (h *History) Forward() (Entry, bool) {
-	if h.index < 0 || h.index >= len(h.entries)-1 {
-		return Entry{}, false
+// Step は位置を delta 動かす。開けた後（状態画面を含む）に呼ぶ（IMP-191）。範囲外なら何もしない。
+func (h *History) Step(delta int) {
+	if i, ok := h.at(delta); ok {
+		h.index = i
 	}
-
-	h.index++
-	return h.entries[h.index], true
 }
 
-// SetScrollTop は現在位置のスクロール位置を更新する（IMP-191, FR-050）。
+// Drop は delta 先の項目を取り除く。位置が指す文書は変えない。開けなかった後に呼ぶ（IMP-191。4.76.0）。
+//
+// **何を取り除き、位置をどこに置くかを 1 つの呼び出しにまとめる**（desktop に添字の計算を置かない。
+// IMP-012。BUG-023 の調査報告）。位置より前（delta が負）を取り除いたら、位置を 1 つ前へずらして同じ文書を
+// 指す（UT-804 のケース 8）。位置より後ろなら位置は変わらない（ケース 9）。delta が 0（位置そのもの）なら、
+// 位置は 1 つ前（先頭なら 0）を指す（App はこの使い方をしない境界。ケース 10）。空の履歴・範囲外の delta
+// では何もしない（ケース 1・11）。
+func (h *History) Drop(delta int) {
+	i, ok := h.at(delta)
+	if !ok {
+		return
+	}
+	h.entries = append(h.entries[:i], h.entries[i+1:]...)
+	if delta < 0 || (delta == 0 && h.index > 0) {
+		h.index--
+	}
+	if len(h.entries) == 0 {
+		h.index = -1
+	}
+}
+
+// CanBack は戻れるかを返す（FR-051 のボタンの淡色。IMP-323）。
+func (h *History) CanBack() bool {
+	_, ok := h.at(-1)
+	return ok
+}
+
+// CanForward は進めるかを返す。
+func (h *History) CanForward() bool {
+	_, ok := h.at(+1)
+	return ok
+}
+
+// at は位置から delta 先の添字を返す。履歴が空か、範囲の外なら ok は偽。
+func (h *History) at(delta int) (int, bool) {
+	i := h.index + delta
+	if h.index < 0 || i < 0 || i >= len(h.entries) {
+		return 0, false
+	}
+	return i, true
+}
+
+// SetScrollTop は現在位置のスクロール位置を更新する（IMP-191, FR-050）。anchor は ScrollAnchor に控えるもの（無ければ空）。
 //
 // 履歴が空のときは何もしない。
-func (h *History) SetScrollTop(top int) {
+func (h *History) SetScrollTop(top int, anchor string) {
 	if h.index < 0 {
 		return
 	}
 	h.entries[h.index].ScrollTop = top
+	h.entries[h.index].ScrollAnchor = anchor
 }

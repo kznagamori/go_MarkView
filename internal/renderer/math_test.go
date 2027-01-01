@@ -55,12 +55,13 @@ func TestRender_Math(t *testing.T) {
 			name:        "ブロック数式",
 			in:          "$$a+b$$",
 			contains:    []string{`<div class="math-block">a+b</div>`},
-			notContains: []string{"math-inline"},
+			notContains: []string{"math-inline", "data-fence"}, // ケース 2: $$ には印を付けない（4.146.0）
 		},
 		{
+			// ケース 3: ```math には GitHub view が余白を合わせる印が付き、サニタイズの後も残る（IMP-113, IMP-116。4.146.0）
 			name:        "math のコードブロック",
 			in:          "```math\na+b\n```",
-			contains:    []string{`<div class="math-block">a+b</div>`},
+			contains:    []string{`<div class="math-block" data-fence="1">a+b</div>`},
 			notContains: []string{"<pre", "<code"},
 		},
 
@@ -96,9 +97,18 @@ func TestRender_Math(t *testing.T) {
 			contains: []string{`<span class="math-inline">a&lt;b</span>`},
 		},
 		{
-			name:     "複数行のブロック数式",
-			in:       "$$\n" + `\frac{a}{b}` + "\n$$",
-			contains: []string{`<div class="math-block">\frac{a}{b}</div>`},
+			// ケース 10 の 1 つ目: 複数行の $$ にも印を付けない（4.146.0）
+			name:        "複数行のブロック数式",
+			in:          "$$\n" + `\frac{a}{b}` + "\n$$",
+			contains:    []string{`<div class="math-block">\frac{a}{b}</div>`},
+			notContains: []string{"data-fence"},
+		},
+		{
+			// ケース 10 の 2 つ目: 生 HTML の値の違う印は落とす（値は 1 だけを通す。IMP-116。4.146.0）
+			name:        "生 HTML の data-fence の値が 1 でない",
+			in:          `<div class="math-block" data-fence="2">a</div>`,
+			contains:    []string{`<div class="math-block">a</div>`},
+			notContains: []string{"data-fence"},
 		},
 		{
 			name:        "$$ だけの段落は数式にしない",
@@ -117,12 +127,11 @@ func TestRender_Math(t *testing.T) {
 			notContains: []string{"math-block", "math-inline"},
 		},
 		{
-			// 段落の途中の $$…$$ は本文のまま残す。ブロック要素を段落の
-			// 内側へ置けないため、インラインの数式には落とさない。
-			name:        "段落の途中の $$",
+			// 文の途中の $$…$$ は、文の中の数式にする（4.206.0。BUG-145。4.205.0 までは文字のまま）。詳しくは ケース 38〜
+			name:        "文の途中の $$",
 			in:          "text $$a+b$$ more",
-			contains:    []string{"$$a+b$$"},
-			notContains: []string{"math-inline", "math-block"},
+			contains:    []string{`<p>text <span class="math-inline">a+b</span> more</p>`},
+			notContains: []string{"$$", "math-block", "data-display"},
 		},
 		{
 			name:     "ブロック数式に続く本文",
@@ -173,7 +182,7 @@ func TestRender_NeedsKaTeX(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := New().Render([]byte(tt.in), "", "")
+			res, err := New().Render([]byte(tt.in), Options{})
 			if err != nil {
 				t.Fatalf("Render がエラーを返した: %v", err)
 			}
@@ -196,6 +205,7 @@ func TestRender_MathStructure(t *testing.T) {
 	}{
 		{"インライン", "$a+b$", "<p><span class=\"math-inline\">a+b</span></p>\n"},
 		{"ブロック", "$$a+b$$", "<div class=\"math-block\">a+b</div>\n"},
+		{"math のコードブロック", "```math\na+b\n```", "<div class=\"math-block\" data-fence=\"1\">a+b</div>\n"}, // 4.146.0
 	}
 
 	for _, tt := range tests {

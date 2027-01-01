@@ -7,6 +7,14 @@
   OS 設定の反映は起動時に Go 側が解決した値で行う（FR-071, IMP-303）。
 */
 
+/* 行番号の列の幅（DSP-130, IMP-267）。**継承させない**——本文の左の余白のために、本文を包む器（#markdown-frame）に書くが、使うのは
+   器そのものだけで、継承させると、変わるたびに本文の全体の体裁が計算し直される（IMP-246, NFR-012。BUG-121） */
+@property --line-col-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   /* **OS が描く部品をテーマへ追従させる**（DSP-011）。
      チェックボックス（MD-022 のタスクリスト）は色を CSS で指定できず、
@@ -27,6 +35,9 @@
   --border-default: #d1d9e0;
   /* GitHub は #d1d9e0 の 70 %（#d1d9e0b3）。白地に重ねた色を単色で持つ（Dark と同じ持ち方。BUG-022） */
   --border-muted: #dfe4e9;
+  /* 本文の中の弱い区切り線は GitHub と同じ半透明（markdown.css が .markdown-body の --border-muted に入れる。白地の上では
+     上と同じ色に見える。DSP-010。4.150.0） */
+  --border-muted-translucent: rgba(209, 217, 224, 0.7);
 
   --accent-fg: #0969da;
   --accent-emphasis: #0969da;
@@ -37,9 +48,21 @@
   --danger-fg: #d1242f;
   --done-fg: #8250df;
 
+  /* Alerts の左の線（GitHub の borderColor-*-emphasis と同じ。Light は Caution のほかは文字と同じ色。DSP-261。4.150.0） */
+  --alert-note-border: #0969da;
+  --alert-tip-border: #1a7f37;
+  --alert-important-border: #8250df;
+  --alert-warning-border: #9a6700;
+  --alert-caution-border: #cf222e;
+
   --neutral-muted: rgba(129, 139, 152, 0.12);
   /* ボタン押下中の背景。--neutral-muted の 1.5 倍の濃さ（DSP-101） */
   --neutral-muted-strong: rgba(129, 139, 152, 0.18);
+  /* GitHub view だけで使う色（DSP-010, DSP-024。GitHub の実物のページで測った値。4.160.0。BUG-090・BUG-092）。
+     コピーボタンに乗せたときの地と、別名を使った Front Matter の理由の行の枠と地 */
+  --button-hover-bg: #eff2f5;
+  --fm-alias-border: rgba(255, 129, 130, 0.4);
+  --fm-alias-bg: #ffebe9;
   --attention-subtle: #fff8c5;
   --danger-subtle: #ffebe9;
   --shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.2);
@@ -49,11 +72,63 @@
   --search-hit: #fff8c5;
   --search-hit-current: #ffd33d;
 
+  /* コメントの●とハイライト（DSP-010, DSP-132。4.169.0） */
+  --comment-dot: #f2c94c;
+  --comment-dot-border: #9a6700;
+  --comment-dot-fg: #3b2300;
+  --comment-mark: #fff3bf;
+  --comment-mark-line: #d4a72c;
+  --comment-mark-current: #ffd75e;
+  /* コメントの色（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま。灰は、4.316.0 まで完了の色（--comment-done-*）だった */
+  --comment-red-dot: #fa8f87;
+  --comment-red-border: #cf222e;
+  --comment-red-fg: #4c0008;
+  --comment-red-mark: #ffdcd7;
+  --comment-red-line: #e5534b;
+  --comment-red-current: #ffb3ab;
+  --comment-blue-dot: #80ccff;
+  --comment-blue-border: #0969da;
+  --comment-blue-fg: #002155;
+  --comment-blue-mark: #ddf4ff;
+  --comment-blue-line: #54aeff;
+  --comment-blue-current: #b6e3ff;
+  --comment-green-dot: #6fdd8b;
+  --comment-green-border: #1a7f37;
+  --comment-green-fg: #002d11;
+  --comment-green-mark: #dafbe1;
+  --comment-green-line: #4ac26b;
+  --comment-green-current: #aceebb;
+  --comment-gray-dot: #d1d9e0;
+  --comment-gray-border: #59636e;
+  --comment-gray-fg: #1f2328;
+  --comment-gray-mark: #eaeef2;
+  --comment-gray-line: #818b98;
+  --comment-gray-current: #d1d9e0;
+
+  /* 文字色（FR-147, DSP-010。4.75.0）。**Light の値はファイルに書く値そのもの**であり、Go 側の
+     renderer.TextColors（IMP-123）と同じ値を書く。**他のトークン（--danger-fg など）を参照して定義しない**
+     ——GitHub の配色に追随して他のトークンを変えたとき、ファイルに書いた値と Light で描く色が食い違う */
+  --md-color-red: #d1242f;
+  --md-color-orange: #bc4c00;
+  --md-color-yellow: #9a6700;
+  --md-color-green: #1a7f37;
+  --md-color-blue: #0969da;
+  --md-color-purple: #8250df;
+  --md-color-gray: #59636e;
+
+  /* 画像ファイルの市松模様（DSP-129。4.75.0）。透過した部分が分かることだけを目的にする */
+  --checker-a: #ffffff;
+  --checker-b: #eaeef2;
+
   /* --- 書体（DSP-020） --- */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica,
     Arial, "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif;
+  /* GitHub と同じ並び（MD-010。4.150.0 までは "Liberation Mono" の後ろに "Noto Sans Mono" を入れていた） */
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", "Noto Sans Mono", monospace;
+    "Liberation Mono", monospace;
+  /* GitHub view の本文（DSP-024）。日本語の書体は指定しない（MD-003） */
+  --font-github: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
 
   --font-size-body: 16px;
   --font-size-code: 13.6px;
@@ -70,7 +145,7 @@
   --toolbar-height: 40px;
   --status-height: 24px;
 
-  /* ペイン幅は利用者の操作で変わる（UI-030, UI-040）。JS が #app へ上書きする */
+  /* ペイン幅は利用者の操作で変わる（UI-030, UI-040）。JS が、その 2 つのペインの要素へ上書きする（IMP-240） */
   --pane-filetree-width: 260px;
   --pane-outline-width: 240px;
   --pane-min-width: 160px;
@@ -78,7 +153,8 @@
   --resizer-line: 1px;
   --resizer-hit: 8px;
 
-  --content-max-width: 980px;
+  /* 文字の並ぶ幅は 1076 − 32 × 2 = 1012px（GitHub と同じ。UI-050。4.150.0 までは 980） */
+  --content-max-width: 1076px;
   --content-padding-x: 32px;
   --content-padding-x-min: 16px;
   --content-padding-y: 24px;
@@ -86,11 +162,19 @@
   --dialog-width: 720px;
   --dialog-height: 560px;
 
-  /* --- ツールバー内の寸法（DSP-032） --- */
+  /* --- ツールバー内の寸法（DSP-032） ---
+     群の間は区切り線（DSP-103）が受け持つ。v1.1.0 の --tb-group-gap（#btn-outline の margin-left）は
+     4.75.0 で消した——実際の間隔は gap と足して 16 になっていた（DSP-032 の NOTE） */
   --tb-btn-size: 28px;
   --tb-gap: 4px;
   --tb-padding-x: 8px;
-  --tb-group-gap: 12px;
+  --tb-sep-height: 20px;
+
+  /* --- ペインの見出しのボタン（DSP-115）。検索バーのボタンと同じ寸法（DSP-160） --- */
+  --pane-btn-size: 24px;
+
+  /* コメントペインの幅（DSP-030, DSP-132。倍率で変えない） */
+  --comment-pane-width: 32px;
 
   /* --- 間隔の基準（DSP-031）。中間値を使わない --- */
   --space-1: 4px;
@@ -108,18 +192,21 @@
   /* --- アイコン（DSP-014） --- */
   --icon-size: 16px;
 
-  /* --- 重なり順（DSP-015）。この 9 段階以外を使わない。
+  /* --- 重なり順（DSP-015）。この 10 段階以外を使わない。
      拡大画面はダイアログと同じ --z-dialog を使う。右クリックメニューはダイアログより上（ライセンス欄でも
-     開く）、ドロップオーバーレイより下（開いたままドラッグしてもドロップできることを示す） --- */
+     開く）、ドロップオーバーレイより下（開いたままドラッグしてもドロップできることを示す）。
+     **フィルターの枚（50）は状態画面より上、ダイアログより下**（はみ出した部分が状態画面の下に隠れない。
+     4.75.0 で 50 に入れ、ダイアログから上を 1 段ずつ詰め直した。中間値を足さない） --- */
   --z-content: 0;
   --z-copy: 10;
   --z-search: 20;
   --z-status-message: 30;
   --z-state-screen: 40;
-  --z-dialog: 50;
-  --z-contextmenu: 60;
-  --z-dropzone: 70;
-  --z-tooltip: 80;
+  --z-treefilter: 50;
+  --z-dialog: 60;
+  --z-contextmenu: 70;
+  --z-dropzone: 80;
+  --z-tooltip: 90;
 
   /* --- モーション（DSP-050）。テーマ切り替えとペイン開閉には掛けない --- */
   --motion-hover: 80ms;
@@ -143,6 +230,7 @@
 
   --border-default: #3d444d;
   --border-muted: #2f353d;
+  --border-muted-translucent: rgba(61, 68, 77, 0.7);
 
   --accent-fg: #4493f8;
   --accent-emphasis: #1f6feb;
@@ -153,8 +241,18 @@
   --danger-fg: #f85149;
   --done-fg: #ab7df8;
 
+  /* Alerts の左の線は文字より暗い色（GitHub と同じ。DSP-261。4.150.0） */
+  --alert-note-border: #1f6feb;
+  --alert-tip-border: #238636;
+  --alert-important-border: #8957e5;
+  --alert-warning-border: #9e6a03;
+  --alert-caution-border: #da3633;
+
   --neutral-muted: rgba(101, 108, 118, 0.2);
   --neutral-muted-strong: rgba(101, 108, 118, 0.3);
+  --button-hover-bg: #262c36;
+  --fm-alias-border: rgba(248, 81, 73, 0.4);
+  --fm-alias-bg: rgba(248, 81, 73, 0.1);
   --attention-subtle: rgba(187, 128, 9, 0.15);
   --danger-subtle: rgba(248, 81, 73, 0.15);
   --shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
@@ -162,4 +260,66 @@
 
   --search-hit: #3b2300;
   --search-hit-current: #9e6a03;
+
+  --comment-dot: #f2c94c;
+  --comment-dot-border: #d29922;
+  --comment-dot-fg: #3b2300;
+  --comment-mark: #4d3b00;
+  --comment-mark-line: #d4a72c;
+  --comment-mark-current: #7a5d00;
+  /* コメントの色（FR-163, DSP-010, DSP-134。4.186.0）。黄は上の --comment-* のまま。灰は、4.316.0 まで完了の色（--comment-done-*）だった */
+  --comment-red-dot: #ff8983;
+  --comment-red-border: #f85149;
+  --comment-red-fg: #3c0005;
+  --comment-red-mark: #5d1a18;
+  --comment-red-line: #f85149;
+  --comment-red-current: #8e2620;
+  --comment-blue-dot: #79c0ff;
+  --comment-blue-border: #388bfd;
+  --comment-blue-fg: #001b43;
+  --comment-blue-mark: #0c2d6b;
+  --comment-blue-line: #388bfd;
+  --comment-blue-current: #1158a8;
+  --comment-green-dot: #56d364;
+  --comment-green-border: #2ea043;
+  --comment-green-fg: #002808;
+  --comment-green-mark: #033a16;
+  --comment-green-line: #3fb950;
+  --comment-green-current: #196c2e;
+  --comment-gray-dot: #656c76;
+  --comment-gray-border: #9198a1;
+  --comment-gray-fg: #ffffff;
+  --comment-gray-mark: #2a313c;
+  --comment-gray-line: #9198a1;
+  --comment-gray-current: #3d444d;
+
+  /* L1 で自前で描く、チェックの無いチェックボックスとラジオボタン（DSP-011。BUG-128）。W1 の Dark の見た目に合わせた値。
+     **Light には無い**（Light ではエンジンに描かせる） */
+  --control-bg: #3b3b3b;
+  --control-border: #858585;
+  --control-disabled-bg: #2b2c2f;
+  --control-disabled-border: #6b6b6b;
+
+  /* 文字色の Dark で描く値（FR-147。ファイルには書かない。1 つの色で白地と Dark の地の両方の
+     コントラスト比 4.5 を満たす色は無い） */
+  --md-color-red: #f85149;
+  --md-color-orange: #db6d28;
+  --md-color-yellow: #d29922;
+  --md-color-green: #3fb950;
+  --md-color-blue: #4493f8;
+  --md-color-purple: #ab7df8;
+  --md-color-gray: #9198a1;
+
+  --checker-a: #0d1117;
+  --checker-b: #212830;
+}
+
+/* Linux の書体の並び（DSP-020, MD-010。BUG-123）。上の並びから、Linux に無い名前だけを除いたもの。WebKitGTK は、無い名前も
+   文字の大きさと太さの組ごとに 1 つずつ OS へ問い合わせるので、並んでいると、倍率を変えるたびに 1 秒以上止まる。
+   **見た目は 1 画素も変えない。Helvetica と Arial は残す**——Linux では読み替え先の書体（Nimbus Sans・Liberation Sans など）が
+   当たり、"Noto Sans" に無い矢印（→ など）・数学の記号・ヘブライ文字を出している */
+#app[data-platform="linux"] {
+  --font-ui: "Noto Sans", Helvetica, Arial, "Noto Sans CJK JP", sans-serif;
+  --font-mono: "Liberation Mono", monospace;
+  --font-github: "Noto Sans", Helvetica, Arial, sans-serif;
 }

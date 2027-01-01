@@ -3,25 +3,18 @@
 // 変換とシンタックスハイライトは必ずこの Go 側で行う。フロントエンドに
 // Markdown パーサやハイライタを置かない（AR-031）。
 //
-// internal のうち、依存を持たない葉パッケージ（localurl / applog）だけを
+// internal のうち、依存を持たない葉パッケージ（localurl / mdfile / applog）だけを
 // 参照する（IMP-012）。
 package renderer
 
 import (
 	"bytes"
 	"fmt"
-	"net/url"
-	"path/filepath"
-	"strings"
 
 	"github.com/kznagamori/go_MarkView/internal/applog"
-	"github.com/kznagamori/go_MarkView/internal/localurl"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
-	emoji "github.com/yuin/goldmark-emoji"
-	meta "github.com/yuin/goldmark-meta"
-	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	gmrenderer "github.com/yuin/goldmark/renderer"
@@ -44,8 +37,24 @@ type Result struct {
 	HTML          string
 	Headings      []Heading
 	NeedsMermaid  bool
+	NeedsWaveDrom bool // AR-021, MD-090（4.131.0）。IMP-115 と IMP-127 が立てる
 	NeedsKaTeX    bool
 	NeedsPlantUML bool // AR-021, MD-085。IMP-119 が立てる
+	// NoDiagrams は、図のファイルで図が 1 つも無いことを示す（IMP-126, IMP-127。FR-025, FR-026）。
+	// 図のファイルの変換（RenderPlantUMLFile / RenderMermaidFile / RenderWaveDromFile）が立てる。`No diagrams found.` の文言はフロントエンドが出す（IMP-290）。
+	NoDiagrams bool
+
+	// Comments は、文書の一番外側に単独で置かれた注釈（IMP-139。FR-160。4.169.0・4.170.0）。Markdown だけ。
+	Comments CommentBlocks
+}
+
+// Options は変換の指定（IMP-110。4.75.0 で位置引数から改めた）。
+type Options struct {
+	BaseDir string // 相対パス解決の基準ディレクトリ（表示中ファイルのディレクトリ。AR-042）
+	RefKey  string // 目印の鍵（IMP-120）。空文字なら目印を付けない
+	// TextRefs は修飾の目印（text:<n>）も付けるか（IMP-120。編集モードの間だけ真）。
+	// 付けないときも番号は同じに数える（Locate と Visible は付けるかどうかを知らない）。
+	TextRefs bool
 }
 
 // Renderer は goldmark のパイプラインを保持する（IMP-110）。
@@ -55,48 +64,52 @@ type Result struct {
 type Renderer struct {
 	md     goldmark.Markdown
 	policy *bluemonday.Policy
+	body   goldmark.Markdown // TOML の Front Matter を本文として描く（IMP-125。4.160.0。frontmattergh.go）
+
+	unguarded parser.Parser // 数式を守らずに読む。GitHub が数式にするか（IMP-146）と、またいだコード（IMP-113）を見る
 }
 
 // New は変換器を作る（IMP-111）。
 func New() *Renderer {
+	unguarded := newUnguardedParser()
 	return &Renderer{
-		policy: Policy(),
+		policy:    Policy(),
+		body:      newBodyMarkdown(unguarded),
+		unguarded: unguarded,
 		md: goldmark.New(
+			// 既定の構文解析器のリンクだけを包んだもの（linkend.go。IMP-123）。拡張と構文解析器の
+			// 設定より前に置く——後に置くと、それまでに足した設定ごと置き換わる。
+			goldmark.WithParser(newParser()),
+
 			goldmark.WithExtensions(
 				// GFM の内訳を個別に登録する。表の桁揃えを style 属性ではなく
 				// align 属性で出させるためで、これにより出力から style を一掃でき、
 				// サニタイズ（IMP-116）で style を許可せずに済む（MD-024, MD-072）。
-				extension.NewTable(
-					extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute),
-				),
+				tableExtension{},        // 表（tablecolumns.go。4.276.0。BUG-202）
 				extension.Strikethrough, // 打消し線（MD-024）
 				extension.TaskList,      // タスクリスト（MD-022）
-				extension.Linkify,       // 裸の URL の自動リンク（MD-070）
-				// 脚注（MD-050）。戻りリンクの記号は goldmark 既定の
-				// U+21A9 + U+FE0E（異体字セレクタ付き）ではなく、GitHub と
-				// 同じ U+21A9 単独にする。セレクタが付くと白黒の記号として
-				// 描かれ、GitHub の色付きの矢印と見た目が変わる（MD-002）。
-				//
-				// id には文書の接頭辞を付ける（MD-050, AR-053）。goldmark はこの値を
-				// id 属性と相互リンクの href（#user-content-fn:1）の両方に付ける。
-				extension.NewFootnote(
-					extension.WithFootnoteBacklinkHTML("&#x21a9;"),
-					extension.WithFootnoteIDPrefix(DocumentIDPrefix),
-				),
-				emoji.Emoji, // 絵文字ショートコード（MD-051）
-				meta.Meta,   // YAML Front Matter（MD-073）
+				// 脚注（MD-050）。体裁のクラスに印を付ける（IMP-111。footnoteclass.go。BUG-179）
+				footnoteExtension{},
+				shortcodeExtension{plain: unguarded}, // 絵文字のショートコード（IMP-147, MD-051。4.208.0。BUG-147）
+				// Front Matter（MD-073）は前処理で取り除き、goldmark に渡さない（preprocess。IMP-125）。
+				// 4.116.0 で goldmark-meta を外した（利用者の判断。BUG-042）
 
 				alertExtension{}, // GitHub Alerts（IMP-112, MD-040）
 
-				mathExtension{}, // 数式の保護（IMP-113, MD-060）
+				mathExtension{plain: unguarded}, // 数式の保護（IMP-113, MD-060）
 
 				mermaidExtension{}, // Mermaid ブロックの取り出し（IMP-115, MD-080）
 
 				plantUMLExtension{}, // PlantUML ブロックの取り出し（IMP-119, MD-083）
 
-				refExtension{}, // 編集・並べ替え・リンクの目印（IMP-120）
+				waveDromExtension{}, // WaveDrom ブロックの取り出し（IMP-115, MD-088。4.131.0）
 
-				// ハイライトは Mermaid・PlantUML・数式の後に置く。いずれも先に
+				bareLinkExtension{}, // 裸の URL とメールアドレスの自動リンク（IMP-138, MD-070。4.163.0。BUG-093）
+
+				refExtension{},   // 編集・並べ替え・リンクの目印（IMP-120）
+				fenceExtension{}, // 囲いの行の位置を構文木に残す（IMP-111, IMP-121）
+
+				// ハイライトは Mermaid・PlantUML・WaveDrom・数式の後に置く。いずれも先に
 				// 専用ノードへ差し替わり、chroma には渡らない（IMP-114, IMP-115, IMP-119）。
 				newHighlighting(),
 			),
@@ -110,6 +123,8 @@ func New() *Renderer {
 					util.Prioritized(imageTransformer{}, 95), // 画像 URL の書き換え（IMP-118）
 					// 生 HTML の有無。サニタイズの後処理を省いてよいかの判断（IMP-116）
 					util.Prioritized(rawHTMLTransformer{}, 90),
+					// 言語指定の後ろの属性を読ませない（IMP-114。highlight.go）
+					util.Prioritized(codeAttrTransformer{}, 85),
 				),
 			),
 
@@ -123,6 +138,14 @@ func New() *Renderer {
 				// 既定の描画器（優先度 1000）より小さい値で上書きする。
 				gmrenderer.WithNodeRenderers(
 					util.Prioritized(codeBlockRenderer{}, 500),
+					// 生 HTML のブロックの前に行番号の目印（IMP-129。4.116.0）。ブロックも行の中の生 HTML も、書き出すときに
+					// GFM の tagfilter を当てる（IMP-111。4.160.0。BUG-084）
+					util.Prioritized(htmlBlockRenderer{}, 500),
+					util.Prioritized(rawHTMLRenderer{}, 500),
+					util.Prioritized(strongRenderer{}, 500), // 太字のすぐ内側の太字を 1 つにする（IMP-111。4.283.0。BUG-208）
+					// ハイライトしないフェンス付きのコードブロックの各行を包む（IMP-115。4.116.0）。
+					// goldmark-highlighting（優先度 200）より小さい値で先に受け、ハイライトするものはそちらへ渡す
+					util.Prioritized(newFencedCodeRenderer(), 100),
 				),
 			),
 		),
@@ -131,17 +154,20 @@ func New() *Renderer {
 
 // Render は Markdown を変換する（IMP-110）。
 //
-// baseDir は相対パス解決の基準ディレクトリ（表示中ファイルのディレクトリ。
+// opts.BaseDir は相対パス解決の基準ディレクトリ（表示中ファイルのディレクトリ。
 // AR-042）。source は正規化済みの UTF-8 テキストであることを前提とする
-// （IMP-103）。refKey は目印の鍵（IMP-120）。空文字なら目印を付けない。
+// （IMP-103）。opts.RefKey は目印の鍵（IMP-120）。空文字なら目印を付けない。
 //
 // **アプリケーションは必ず鍵を渡す**（IMP-102）。空にできるのはテストのためである。
-func (r *Renderer) Render(source []byte, baseDir, refKey string) (result Result, err error) {
+func (r *Renderer) Render(source []byte, opts Options) (result Result, err error) {
+	baseDir, refKey := opts.BaseDir, opts.RefKey
 	// 変換中のパニックをエラーへ変える（IMP-022, FR-111）。
 	defer recoverRender(&result, &err)
 
-	// 前処理（Front Matter の扱い）。ずれの量は Locate だけが使う（IMP-121）。
-	source, _ = preprocess(source)
+	// 前処理（Front Matter を本文から除く。IMP-111, IMP-125）。ずれの量は Locate と Visible が使う
+	// （IMP-121, IMP-123）。
+	original := source
+	source, shift, fm := preprocess(source)
 
 	// Context は変換ごとに作る。見出し一覧の受け渡しに使い、同時に走る
 	// 変換どうしが干渉しないようにしている（IMP-024, IMP-117）。
@@ -149,11 +175,25 @@ func (r *Renderer) Render(source []byte, baseDir, refKey string) (result Result,
 	// 画像 URL の書き換えに使う（IMP-118）。AST 変換器は 1 度しか登録され
 	// ないため、変換ごとに変わる値は Context 経由で渡す。
 	pc.Set(baseDirKey, baseDir)
-	// 目印の鍵（IMP-120）。空なら目印を付けない。
+	// 目印の鍵（IMP-120）。空なら目印を付けない。修飾の目印は TextRefs が真のときだけ。
 	pc.Set(refKeyKey, refKey)
+	pc.Set(textRefsKey, opts.TextRefs)
+	// TOML の Front Matter があれば、その原文を本文として描いた部分も出す（IMP-125。器は鍵があるときだけ出す）
+	pc.Set(tomlBodyKey, refKey != "" && fm != nil && fm.Format == "toml")
+	// 行番号の目印（IMP-129）。行は前処理の前のテキストで数え、構文木の位置には前処理のずれを足す。
+	if refKey != "" {
+		pc.Set(lineInfoKey, &lineInfo{index: newLineIndex(original), shift: shift})
+	}
 
+	// goldmark の Convert と同じ 2 段。注釈の位置（IMP-139）を構文木から求めるために分ける。
 	var buf bytes.Buffer
-	if err := r.md.Convert(source, &buf, parser.WithContext(pc)); err != nil {
+	doc := r.md.Parser().Parse(text.NewReader(source), parser.WithContext(pc))
+	comments, _ := collectComments(doc, source, shift)
+	if needs, _ := pc.Get(needsKaTeXKey).(bool); needs && refKey != "" {
+		r.markGitHubMath(doc, source, refKey) // GitHub が文字のまま出す数式の目印（IMP-146。BUG-143）
+	}
+	alertKey := markUnevenAlerts(doc, source) // 中の開きと閉じがそろわない Alert（alertbox.go。BUG-189）
+	if err := r.renderTree(&buf, source, doc); err != nil {
 		return Result{}, fmt.Errorf("cannot convert markdown: %w", err)
 	}
 
@@ -167,6 +207,7 @@ func (r *Renderer) Render(source []byte, baseDir, refKey string) (result Result,
 	needsKaTeX, _ := pc.Get(needsKaTeXKey).(bool)
 	needsMermaid, _ := pc.Get(needsMermaidKey).(bool)
 	needsPlantUML, _ := pc.Get(needsPlantUMLKey).(bool)
+	needsWaveDrom, _ := pc.Get(needsWaveDromKey).(bool)
 	// 値が無い（変換器が走らなかった）ときは真とみなし、後処理を省かない。
 	hasRawHTML, ok := pc.Get(hasRawHTMLKey).(bool)
 	if !ok {
@@ -174,89 +215,77 @@ func (r *Renderer) Render(source []byte, baseDir, refKey string) (result Result,
 	}
 
 	// サニタイズは変換パイプラインの最後段に固定で置く（IMP-116, AR-031）。
-	// 属性指定だけでは閉じ込められない id の接頭辞と input の除去は、その直後の
-	// 1 回の走査で行う（sanitizeAfter）。
-	sanitized := sanitizeAfter(r.policy.SanitizeBytes(buf.Bytes()), hasRawHTML)
+	// 属性指定だけでは閉じ込められない id の接頭辞と input の除去と、色の span の
+	// class への置き換えは、その直後の 1 回の走査で行う（sanitizeAfter）。
+	//
+	// 色の宣言 1 つだけでない span の style は、サニタイズの**前**に落とす
+	// （beforeSanitize）。bluemonday は宣言ごとに絞って color だけを残すため。同じ走査で、生 HTML の img の src と a の href の
+	// 空白を %20 に置き換える（IMP-116。4.160.0。BUG-087）。
+	// style は生 HTML からしか来ないので、生 HTML が無ければ省く（TOML の本文の中の生 HTML を除く。walksAround）。
+	//
+	// Front Matter の器（IMP-125）は構文木に入れず、goldmark の出力の前に置いてから、まとめてサニタイズに通す
+	// （迂回経路を作らない。AR-031）。鍵が空なら器は無い。
+	converted := buf.Bytes()
+	// 生 HTML の <pre lang> を、同じ言語のフェンス付きのコードブロックへ置き換える（IMP-115, MD-030。4.160.0。BUG-088）。
+	// **Front Matter の器を足す前の本文だけ**を見る（TOML の本文の中の <pre lang> は置き換えない）。
+	if hasRawHTML {
+		var pre preLangNeeds
+		converted, pre = r.replacePreLang(converted, opts)
+		needsKaTeX = needsKaTeX || pre.katex
+		needsMermaid = needsMermaid || pre.mermaid
+		needsPlantUML = needsPlantUML || pre.plantuml
+		needsWaveDrom = needsWaveDrom || pre.wavedrom
+		mark, _ := pc.Get(htmlMarkKey).(htmlMark)
+		// HTML のブロックの文字の中の数式（IMP-148。4.214.0。BUG-153）。リンクと絵文字の前に行う（中を替えない）
+		var math bool
+		converted, math = mathHTML(converted, mark, refKey)
+		needsKaTeX = needsKaTeX || math
+		// 生 HTML の文字の中の裸の URL（IMP-138。4.163.0。BUG-093）。pre を置き換えた後に行う（中をリンクにしない）
+		converted = linkHTMLText(converted, refKey)
+		// HTML のブロックの文字の中の絵文字のショートコード（IMP-147。4.207.0。BUG-146）。リンクにした後に行う（URL の中を替えない）
+		marks, _ := pc.Get(headingMarksKey).(*headingMarks)
+		converted = expandHTMLShortcodes(converted, mark, marks)
+		// Alert の箱を、引用として木に組んでから作る（BUG-189）。HTML のブロックの印を取り除いた後に行う（印は、開きと閉じがそろわない）
+		if alertKey != "" {
+			if boxed := boxAlerts(converted, alertKey); boxed != nil {
+				converted = boxed
+			}
+		}
+	}
+	if container := renderFrontMatter(fm, refKey, r.body); container != nil {
+		converted = append(container, converted...)
+	}
+	// TOML の本文（IMP-125。4.160.0）は生 HTML と同じ扱い（書き手の style・空白を含む URL・相対パスの画像がありうる）
+	walk := walksAround(pc)
+	// 行き先が空か `#` だけのリンクの href は、サニタイズを通る形に替えておき、最後に戻す（emptylink.go。BUG-106）
+	links := newEmptyLinks()
+	if walk {
+		converted = beforeSanitize(converted, links, refKey)
+	} else {
+		converted = links.hold(converted)
+	}
+	// 生 HTML の img の src も、同じ走査で画像の記法と同じ規則で書き換える（IMP-118。BUG-033）。
+	// 画像の記法から書き換えた URL には imageTransformer が印を付けており、走査はそれを外すだけにする。
+	mark, _ := pc.Get(imageMarkKey).(string)
+	images := rawImages{on: true, baseDir: baseDir, mark: mark}
+	sanitized := links.release(sanitizeAfter(r.policy.SanitizeBytes(converted), walk, images))
+	if walk {
+		sanitized = wrapRootImages(sanitized)   // 一番外側に直にある生 HTML の画像を段落で包む（rootimage.go。BUG-113）
+		sanitized = addDetailsTitles(sanitized) // 題の無い折りたたみに題を足す（detailstitle.go。BUG-200）
+	}
+	if marks, ok := pc.Get(headingMarksKey).(*headingMarks); ok {
+		sanitized, headings = numberHeadings(sanitized, headings, marks) // 生 HTML の見出し（rawheading.go。BUG-139）
+	}
 
 	return Result{
-		HTML:          string(sanitized),
+		HTML:          wrapLargeEmoji(string(sanitized)), // 最後に 1 度だけ（IMP-145。emojisize.go。BUG-115）
 		Headings:      headings,
 		NeedsKaTeX:    needsKaTeX,
 		NeedsMermaid:  needsMermaid,
 		NeedsPlantUML: needsPlantUML,
+		NeedsWaveDrom: needsWaveDrom,
+		Comments:      comments,
 	}, nil
-}
-
-// Front Matter の区切り行（MD-073, IMP-111）。
-const (
-	yamlFence = "---"
-	tomlFence = "+++"
-)
-
-// preprocess は Front Matter の扱いを MD-073 の規定に揃え、前処理後の本文と、
-// 本文の位置を元のソースの位置へ戻すために足す量（shift）を返す（IMP-111, IMP-121）。
-//
-// **前処理とずれの量はこの 1 つの関数が返す。** Render と Locate の 2 か所に書くと、
-// 片方だけが変わったときに書き換える位置がずれる（IMP-121）。
-//
-//   - TOML の Front Matter を除いた場合: 除いた長さ（正）
-//   - 1 行目が `---` で閉じの無い YAML の場合: 先頭に足した改行の分（-1）
-//   - それ以外（閉じた YAML は meta.Meta がパーサの中で読み飛ばす）: 0
-//
-// 規則を次に固定する。**開きの区切りが 1 行目にあり、かつ対応する閉じの
-// 区切りがある場合にのみ Front Matter とみなす。閉じがない場合は本文として
-// 描画する**（UT-211 ケース 5）。閉じのないものまで Front Matter とみなすと、
-// 水平線で始まるだけの文書や書きかけの文書が丸ごと消えて何も表示されなく
-// なり、GitHub の表示（MD-002）とも食い違うためである。
-//
-//   - TOML（+++）は goldmark-meta が扱わないため、閉じが揃うときにここで
-//     取り除く。
-//   - YAML（---）は閉じが揃うときは meta.Meta（IMP-111）に任せる。揃わない
-//     ときだけ先頭に空行を 1 つ加え、Front Matter と認識させない。meta.Meta
-//     が見るのは 1 行目だけであり、Markdown では先頭の空行は描画に影響しない。
-//     この 1 行がないと、閉じのない YAML で文書全体が失われる。
-func preprocess(source []byte) (body []byte, shift int) {
-	if body, ok := cutFrontMatter(source, tomlFence); ok {
-		// body は source の末尾の部分スライスである。
-		return body, len(source) - len(body)
-	}
-
-	if firstLineIs(source, yamlFence) {
-		if _, ok := cutFrontMatter(source, yamlFence); !ok {
-			return append([]byte{'\n'}, source...), -1
-		}
-	}
-
-	return source, 0
-}
-
-// cutFrontMatter は開きと閉じが揃った Front Matter を取り除いた本文を返す。
-// 1 行目が区切りでない場合、または閉じが見つからない場合は ok が false になる。
-func cutFrontMatter(source []byte, fence string) (body []byte, ok bool) {
-	first, rest, hasNewline := bytes.Cut(source, []byte("\n"))
-	if string(first) != fence || !hasNewline {
-		return nil, false
-	}
-
-	// 閉じの区切りは、行全体が区切りと一致する行に限る。
-	for offset := 0; offset < len(rest); {
-		line, next := rest[offset:], len(rest)
-		if end := bytes.IndexByte(rest[offset:], '\n'); end >= 0 {
-			line, next = rest[offset:offset+end], offset+end+1
-		}
-		if string(line) == fence {
-			return rest[next:], true
-		}
-		offset = next
-	}
-
-	return nil, false
-}
-
-// firstLineIs は 1 行目が fence と完全に一致するかを返す。
-func firstLineIs(source []byte, fence string) bool {
-	first, _, _ := bytes.Cut(source, []byte("\n"))
-	return string(first) == fence
 }
 
 // recoverRender は変換中のパニックをエラーへ変換する（IMP-022, FR-111）。
@@ -278,80 +307,4 @@ func recoverRender(result *Result, err *error) {
 	// 途中まで組み立てた結果は返さない。呼び出し側は状態画面を出す（UI-052）。
 	*result = Result{}
 	*err = fmt.Errorf("markdown rendering failed: %v", v)
-}
-
-// baseDirKey は変換 1 回分の基準ディレクトリを parser.Context へ置く鍵（IMP-118）。
-var baseDirKey = parser.NewContextKey()
-
-// remoteSchemes は書き換えずにそのまま渡す URL の接頭辞（IMP-118, MD-071）。
-var remoteSchemes = []string{"http://", "https://", "data:"}
-
-// imageTransformer は画像の src を配信用 URL へ書き換える（IMP-118）。
-//
-// リンク（a href）は書き換えない。クリック時にフロントエンドが捕捉して Go 側へ
-// 渡すため、元の値のまま保持する必要がある（AR-060, IMP-223）。
-type imageTransformer struct{}
-
-func (imageTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
-	baseDir, _ := pc.Get(baseDirKey).(string)
-
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		img, ok := n.(*ast.Image)
-		if !ok || !entering {
-			return ast.WalkContinue, nil
-		}
-
-		img.Destination = []byte(rewriteImageURL(string(img.Destination), baseDir))
-		return ast.WalkContinue, nil
-	})
-}
-
-// rewriteImageURL は画像の src を WebView から取得できる形へ変換する（IMP-118）。
-//
-//	http:// https://   → そのまま（MD-071）
-//	data:              → そのまま
-//	絶対パス・相対パス → /__local/<エスケープ済み絶対パス>（AR-040）
-//
-// 相対パスは baseDir（表示中ファイルのディレクトリ）を基準に解決する。
-// ツリールートを基準にしてはならない（AR-042）。
-//
-// 上記以外のスキーム（file: や javascript: 等）はローカルパスとして扱う。
-// 結果は存在しないパスとなり配信されないため、素通しするより安全である。
-func rewriteImageURL(src, baseDir string) string {
-	if src == "" {
-		return src
-	}
-
-	for _, scheme := range remoteSchemes {
-		if len(src) >= len(scheme) && strings.EqualFold(src[:len(scheme)], scheme) {
-			return src
-		}
-	}
-
-	return localurl.Encode(ResolveRef(src, baseDir))
-}
-
-// ResolveRef は Markdown 内の参照をローカルの絶対パスへ解決する（AR-042）。
-//
-// **画像（IMP-118）とリンク遷移（IMP-312）が同じ規則を使う。** 別々に書くと、
-// [x](./a.png) が開くファイルと ![x](./a.png) が表示するファイルが食い違いうる。
-//
-// 基準は baseDir、すなわち表示中ファイルのディレクトリである。ツリールートを
-// 基準にしてはならない（AR-042）。スキームの判定は呼び出し側が済ませておく。
-func ResolveRef(ref, baseDir string) string {
-	// Markdown の宛先は URL であり、空白などは %20 で書かれうる。
-	// ファイルパスへ戻してから解決する。復号できない場合は元の文字列を使う。
-	path := ref
-	if decoded, err := url.PathUnescape(path); err == nil {
-		path = decoded
-	}
-
-	// 先頭が / のパスは OS を問わず絶対として扱う。Markdown の URL は POSIX
-	// 形式で書かれるが、Windows の filepath.IsAbs はドライブレターを要求し、
-	// /abs/a.png を相対と判定してしまう。
-	if !strings.HasPrefix(path, "/") && !filepath.IsAbs(path) {
-		path = filepath.Join(baseDir, path)
-	}
-
-	return filepath.Clean(path)
 }

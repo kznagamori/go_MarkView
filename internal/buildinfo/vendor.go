@@ -19,6 +19,10 @@ type VendorEntry struct {
 	Source    string `json:"source"`
 	Fetched   string `json:"fetched"`
 	BundledIn string `json:"bundledIn,omitempty"` // 同梱元の資産名。最上位なら空
+
+	// RemovedThemes は、取り込むときにライセンスの理由で除いた PlantUML のテーマの名前（BR-042, BR-043。4.169.0）。
+	// PlantUML の行だけが持つ。画面には出さない。
+	RemovedThemes []string `json:"removedThemes,omitempty"`
 }
 
 // vendorJSON は埋め込まれた vendor.json の中身。
@@ -47,7 +51,7 @@ func Vendors() []VendorEntry {
 // Bundled は Bundled 行（UI-100）に出す資産だけを返す（IMP-181）。
 //
 // BundledIn が空のもの、つまり最上位の資産に限る。同梱物の中に含まれるもの
-// （Viz.js / Graphviz / Expat）は版を持たないことがあり、並べても確認の役に
+// （Viz.js / Graphviz / Expat や、WaveDrom の onml など）は版を持たないことがあり、並べても確認の役に
 // 立たない。それらはライセンス表示（FR-101）に全文とともに現れる。
 //
 // **絞り込みをここ 1 か所に置く**（IMP-181）。フロントエンドで絞ると、

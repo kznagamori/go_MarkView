@@ -1,0 +1,350 @@
+/*
+  github.css — GitHub view の上書き（DSP-024, FR-072, UI-027, MD-003, IMP-269。4.131.0）。
+
+  **既定の見た目（markdown.css・components.css）の上に、GitHub と違う値だけを上書きする。** 効くのは
+  #app[data-view="github"] の中の、Markdown の文書の本文（.markdown-body.is-markdown。viewer.js が doc.kind で付ける）だけ。
+  Mermaid ファイルに要るのは図の設定（lazy.js の GITHUB_DIAGRAM）だけで、CSS は当てない。**表に無いものは既定の見た目のまま。**
+
+  - 値は GitHub の実物のページで測ったもの（2026-12-13。2026-12-16 に確かめ直し、ブロック数式の余白を決めた）。
+    **GitHub が変われば、ここ（と lazy.js の GITHUB_DIAGRAM）を直す**（MD-002, BR-055）。genchroma の言語ごとの色の組は
+    既定の表示にも効くため、変えるときは利用者が決める（MD-002。4.150.0）
+  - **倍率に追随させる**（DSP-021）。px の値は --md-* を通して書く。1px の線は追随しない
+  - 4.150.0 で、既定の表示を GitHub に合わせたもの（本文の幅・弱い区切り線・表の行の線・画像の地・Alerts の左の線の色・
+    kbd の行の高さ・引用の末尾の余白・コードの色の割り当て）の上書きを外した（MD-003）
+  - **詳細度で既定の規則に勝たせる**——このファイルは markdown.css と components.css の後に読み、#app[data-view="github"] を
+    頭に付ける。**!important を使わない。** 既定の見た目の側に GitHub view のための規則を書かない
+*/
+
+/* --- 書体・行の高さ（MD-003 の 1 つ目の表） ---
+   **日本語の書体を指定しない**（GitHub はブラウザに任せている。MD-003 の 2 つ目の表）。GitHub の並びの先頭の
+   "Mona Sans VF" はページが読み込んでおらず、"Noto Sans Backtick Fix" は逆引用符だけの書体なので除いた（BR-055） */
+#app[data-view="github"] .markdown-body.is-markdown {
+  font-family: var(--font-github);
+  line-height: 1.5;
+}
+
+/* 水平線だけの項目の高さ（markdown.css の data-item-head="rule"。BUG-219）も、行の高さに合わせる */
+#app[data-view="github"][data-item-marker~="rule"] .markdown-body.is-markdown li[data-item-head="rule"] {
+  min-height: 1.5em;
+}
+
+/* 描いた図から始まる項目の、項目の印を置く行（components.css の ::before。BUG-249）も、本文の行に合わせる */
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:has(> :is(.mermaid-rendered, .plantuml-rendered, .wavedrom-rendered):not([hidden]))::before {
+  font-family: var(--font-github);
+  line-height: 1.5;
+}
+
+/* --- 表（DSP-122） ---
+   見出しのセルに地を敷かない。並べ替えのボタン（DSP-125）は出さず、ボタンのために足していた
+   見出しのセルの右の余白も 13px に戻す。行は tablesort.js の suspendSort が元の順に戻す（IMP-229） */
+#app[data-view="github"] .markdown-body.is-markdown table th {
+  background-color: transparent;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown table th:has(> .sort-btn) {
+  padding-right: var(--md-13);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .sort-btn {
+  display: none;
+}
+
+/* --- Alerts（DSP-260） ---
+   見出しの行は太さ 500・行の高さ 1・下の余白 16px。左の線の色は既定の表示も GitHub と同じ（DSP-261。4.150.0） */
+#app[data-view="github"] .markdown-body.is-markdown .markdown-alert-title {
+  font-weight: 500;
+  line-height: 1;
+  margin-bottom: var(--md-16);
+}
+
+/* --- GitHub が落とすもの（MD-003） ---
+   文字色（md-color-*。FR-147）は付けない。u・small・cite・abbr・time・figure・figcaption は体裁を付けず、周りの文字と同じに
+   見せる（GitHub はタグを落として文字だけ残す） */
+#app[data-view="github"] .markdown-body.is-markdown [class*="md-color-"] {
+  color: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(u, abbr[title]) {
+  text-decoration: none;
+  border-bottom: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown small {
+  font-size: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown cite {
+  font-style: normal;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(figure, figcaption) {
+  display: contents;
+}
+
+/* --- 数式（DSP-271, IMP-232） ---
+   描き直さず、KaTeX が元から出している MathML（.katex-mathml）を見せて HTML の側（.katex-html）を隠す。書体は math、大きさは
+   本文と同じ。ブロック数式は上 0・下 16px、```math のもの（data-fence。IMP-113）は下も 0（GitHub は段落に包まない）。
+   math の上下に 6px（GitHub の .js-display-math > math） */
+#app[data-view="github"] .markdown-body.is-markdown .katex {
+  font: inherit;
+  line-height: normal;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex > .katex-html {
+  display: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex > .katex-mathml {
+  position: static;
+  clip: auto;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+}
+
+/* 寄せるのは式の箱だけにする。WebKitGTK は、段落やセルの text-align を MathML の中の 1 つ 1 つの字にも当て、式がばらける（BUG-153） */
+#app[data-view="github"] .markdown-body.is-markdown math {
+  font-family: math;
+  font-size: 1em;
+  text-align: start;
+}
+
+/* GitHub が数式にしない `$…$`（文字で出しているもの。IMP-269。BUG-143）は、周りの文字と同じ色 */
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-inline, .math-block)[data-as-text] {
+  color: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block {
+  margin-top: 0;
+  margin-bottom: var(--md-16);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-fence] {
+  margin-bottom: 0;
+}
+
+/* 文の中に描く数式（自分の行だけに書いた $$…$$ を含む。IMP-113。BUG-145）。本文より広ければ、式の中で横に動く（GitHub の
+   math-renderer.js-inline-math の値） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  overflow: auto hidden;
+  vertical-align: bottom;
+}
+
+/* 箱の行の高さは、周りの文字のもの（GitHub は、箱のすぐ中に math を置く）。包み（.katex）を normal のままにすると、字の大きい見出しでは
+   normal のほうが見出しの行の高さより大きく、数式のある見出しだけが 1〜3px 高くなる（BUG-194） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline > .katex {
+  line-height: inherit;
+}
+
+/* 独立した行に描くものは上下の余白を取らない。GitHub が文字のまま出すものは、周りの文字と同じに折り返す */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] {
+  display: block;
+  overflow: visible; /* 横に動くのは中の .katex-display（DSP-271） */
+}
+
+/* 独立した行の数式だけの段落では、GitHub は br を消す。残すと、数式の後ろに空の行ができる（IMP-146。4.243.0。BUG-172） */
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-display="block"] ~ br {
+  display: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-inline[data-as-text] {
+  display: inline;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex-display {
+  padding: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .katex-display > .katex {
+  display: block;
+}
+
+/* リストの項目の中の ```math は、GitHub と同じくブロックで置く（DSP-024。4.309.0。BUG-228）。行の中の箱（DSP-271）のままだと、項目の印と
+   そろえるために式を下げる量が変わり、式から始まる項目が 0.5〜2px 低くなる。**印の行を足すエンジン（data-item-marker。decorate.js の
+   initItemMarker）では、箱のままにする**——ブロックにすると、印の行と式の行が分かれる（BUG-174） */
+#app[data-view="github"]:not([data-item-marker]) .markdown-body.is-markdown li .math-block[data-fence] > .katex-display {
+  display: block;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-block:not([data-display]), .math-inline[data-display="block"]) math {
+  padding-top: var(--md-6);
+  padding-bottom: var(--md-6);
+}
+
+/* リスト・折りたたみ・セルの中の、段落の全体が $$…$$ のもの（IMP-146。4.220.0。BUG-159）。GitHub は、段落の中に、文の中の数式か文字で
+   出す。**器を段落（p）と同じに置き、中の数式を、文の中の数式（上の .math-inline）と同じ箱にする**。器を overflow にしない（リストの
+   項目の印が、WebKitGTK で切り取られる。DSP-271。4.245.0。BUG-174） */
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] {
+  text-align: inherit;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] > .katex {
+  display: inline-block;
+  max-width: 100%;
+  overflow: auto hidden;
+  line-height: inherit; /* 箱の行の高さは、文の中の数式と同じく本文のもの。数式は、上の .katex と同じ normal */
+  vertical-align: bottom;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .math-block[data-display] > .katex > .katex-mathml {
+  line-height: normal;
+}
+
+/* 本文・引用・Alert・表のセルの最後にあるときは、段落と同じく下の余白を取らない（DSP-024, DSP-122。4.228.0。セルは BUG-161）。
+   is-tail は decorate.js の markTails が付ける */
+#app[data-view="github"] .markdown-body.is-markdown :is(.math-block.is-tail, td > .math-block:last-child) {
+  margin-bottom: 0;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown li > .math-block[data-display] {
+  margin-top: var(--md-16);
+}
+
+/* --- PlantUML と WaveDrom（FR-072, IMP-269） ---
+   原文をコードブロック（DSP-250）の見た目で出す。描いた図の器は githubview.js が hidden で隠す——**器が隠れていればコード
+   ブロックの見た目にする**（DSP-272 の図の地と角丸を外す。編集欄を開いているときの規則（hidden で選ばない）は変えない）。
+   右上の図のボタン（原寸表示・拡大画面・PNG 保存・コードの切り替え）は出さない。コピーボタンと編集のボタンは既定の表示と同じ */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:has(> :is(.plantuml-rendered, .wavedrom-rendered)[hidden]) {
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-plantuml], .code-block[data-wavedrom]) > .media-actions > :is(.media-btn-actual, .media-btn-expand, .media-btn-png, .media-btn-code) {
+  display: none;
+}
+
+/* --- Mermaid の図と画像の右上のボタン（DSP-124, UI-027） ---
+   **不透明度 0 とし、図か画像にマウスを乗せたとき・中にフォーカスがあるとき・原寸表示中・保存の枚を開いている間だけ 1.0**
+   （display: none にしない。Tab で移れる）。遷移は付けない。Mermaid の図のコピーボタンも同じ群。**編集のボタンは含めない**
+   （既定の表示の値のまま。UI-055） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-mermaid], .media-image) > .media-actions > .media-btn:not(.media-btn-edit),
+#app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid] > .copy-btn {
+  opacity: 0;
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block[data-mermaid], .media-image):is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .media-actions > .media-btn:not(.media-btn-edit),
+#app[data-view="github"] .markdown-body.is-markdown .code-block[data-mermaid]:is(:hover, :focus-within, :has(.media-frame.is-actual), :has(.media-btn[aria-expanded="true"])) > .copy-btn {
+  opacity: 1;
+}
+
+/* 画面に収まらない表のボタンも、表かボタンにマウスを乗せたときと、フォーカスがあるときだけ見せる（DSP-176。4.186.0） */
+#app[data-view="github"] .markdown-body.is-markdown .table-actions > .media-btn {
+  opacity: 0;
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown .table-actions:is(:hover, :focus-within, :has(+ table:hover)) > .media-btn {
+  opacity: 1;
+}
+
+/* 表の拡大画面で左端に固定した見出しのセル。見出しに地を敷かないので、下を流れる文字が透けないよう、行の地にする（DSP-176） */
+#app[data-view="github"] .expand-stage.markdown-body.is-column-fixed > table > * > tr > th:first-child {
+  background-color: inherit;
+}
+
+/* --- コードブロックのコピーボタン（DSP-024, DSP-251。4.160.0。BUG-090。利用者の判断） ---
+   **GitHub のファイルの表示と同じ置き方**: ブロックを横に並べ、コードの右に幅 44px の列（ボタン 28px・外側の余白 8px）を取る。
+   ボタンは枠と地が無く、いつも不透明。アイコンは左から 4px（GitHub の .btn .octicon の右の余白 4px）。乗せると地だけが変わり、
+   アイコンの色は変わらない。ブロックの角丸は 0、pre は角丸 6px（高さの下限は下）。**寸法は px**（ボタンは倍率に追随しない。
+   DSP-021）。対象は Mermaid の図を除くコードブロック（PlantUML と WaveDrom の原文と、生 HTML の <pre><code> を包んだ .raw-code（4.230.0）を
+   含む）と、GitHub が断る YAML（別名と \'。4.259.0）の Front Matter の原文。
+   **編集欄を開いているブロックは今の見た目のまま**（UI-055）。編集のボタン（UI-053）は今の位置（右から 40px）のまま。
+   **既定の表示は枠付きで右上に重ねるまま**（components.css の .copy-btn） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) {
+  display: flex;
+  justify-content: space-between;
+  border-radius: 0;
+}
+
+/* pre にもブロックと同じ地を塗る（GitHub と同じ形。角丸の pre が角の無いブロックに重なり、見た目は角の無いブロックになる） */
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > pre {
+  border-radius: var(--radius-block);
+  background: var(--canvas-subtle);
+}
+
+/* 既定の表示の、ボタンの分の右の余白（components.css。DSP-250。BUG-232）は当てない。GitHub の pre の余白は四方とも 16px。
+   **MarkView だけのボタンが並ぶ Mermaid（図のコードの表示か、編集のボタンのあるもの）は除く**——列を取らず、ボタンがコードに重なるので、
+   既定の表示と同じ余白（76px か 108px）を使う */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid].is-code-shown, [data-mermaid]:has(> .media-actions > .media-btn-edit)) > pre {
+  padding-right: var(--md-16);
+}
+
+/* Mermaid を除くコードの編集のボタンは右から 40px にあり、コピーボタンの列（44px）の左へ 24px はみ出す。その分に 8px を足す（DSP-024。BUG-232） */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid]):has(> .media-actions > .media-btn-edit) > pre {
+  padding-right: max(var(--md-16), 32px);
+}
+
+/* 高さの下限 52px は、GitHub が色を付けるものだけ（GitHub の .highlight pre と同じ。BUG-193）: 色の付く言語（chroma のクラスを持つ pre）・
+   PlantUML の原文・Front Matter の原文（YAML）。それ以外は中身の高さで、空でもボタンの列の 44px まで伸びる（flex の既定の stretch） */
+#app[data-view="github"] .markdown-body.is-markdown .code-block:not([data-mermaid]):not(.is-code-editing) > :is(pre.chroma, pre.plantuml-source),
+#app[data-view="github"] .markdown-body.is-markdown .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source > pre {
+  min-height: 52px;
+}
+
+/* リストの項目の中では、器の先頭に、項目の印を置く行（components.css の ::before。BUG-192）が並ぶ。space-between のままだと、残りの幅が
+   印の行とコードの間に入り、コードが真ん中へ動く。残りの幅はボタンの左の余白に取らせ、ボタンの列の左の 8px は、並びの間隔で空ける（印の行の
+   後ろの分は打ち消す）。**pre に余白を付けない**——GitHub の pre に無い余白を、見比べの道具（BR-055）が違いとして数える（BUG-193） */
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:not([data-mermaid]):not(.is-code-editing) {
+  column-gap: 8px;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:not([data-mermaid]):not(.is-code-editing)::before {
+  margin-right: -8px;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn {
+  position: static;
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  margin: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  opacity: 1;
+  color: var(--fg-muted);
+  transition: none;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown li .code-block:not([data-mermaid]):not(.is-code-editing) > .copy-btn {
+  margin-left: auto;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn > .icon {
+  margin-right: 4px;
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn:is(:hover, :focus-visible) {
+  background: var(--button-hover-bg);
+}
+
+#app[data-view="github"] .markdown-body.is-markdown :is(.code-block:not([data-mermaid]):not(.is-code-editing), .front-matter:is([data-alias], [data-escape], [data-problem]) > .front-matter-source) > .copy-btn.copied {
+  color: var(--success-fg);
+}
+
+/* --- Mermaid の図の枠（DSP-024, DSP-270, IMP-231。4.160.0。BUG-091） ---
+   GitHub の図のページは、枠の高さを図の高さと 180px の大きいほうにし、図を左右の中央に置く。px で与え、倍率に追随しない
+   （図と同じ。DSP-021）。**data-view ではなく、GitHub の見た目で描いた印（is-github。lazy.js の mountDiagram）で選ぶ**——図の
+   見た目の設定が GitHub のときも同じ枠にする（FR-073, IMP-235。4.169.0）。Mermaid ファイルの図には当てない。文字を測る SVG の書体の規則は、Mermaid 13 が SVG で測らないため外した（4.168.0） */
+.markdown-body.is-markdown .code-block > .mermaid-rendered.is-github {
+  min-height: 180px;
+}
+
+/* --- Front Matter（DSP-024, DSP-131。4.160.0。BUG-092） ---
+   GitHub が断る YAML（別名・\'・読めないもの）は、GitHub の flash-error と同じ見た目の理由の行と、コードブロックの見た目の原文（上のコピーボタン）。
+   TOML は本文の部分（.front-matter-body）だけを見せる（frontmatter.js）。本文の部分は本文の段落と同じ体裁なので、足すものは無い */
+#app[data-view="github"] .markdown-body.is-markdown .front-matter-alias {
+  margin: 0 0 var(--md-12);
+  padding: var(--md-20) var(--md-16);
+  border: 1px solid var(--fm-alias-border);
+  border-radius: var(--radius-block);
+  background: var(--fm-alias-bg);
+  color: var(--fg-default);
+}

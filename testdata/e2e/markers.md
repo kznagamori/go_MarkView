@@ -7,7 +7,7 @@
 > **実施の前にネットワークを切断してください。** 3 節の偽装したブロックは外部の取り込み指令を含みます。
 > 描画へ回った場合に外部を取りに行く経路が開いていると、結果が回線の状態で変わります（NFR-032）。
 
-**1 節と 2 節の本物の図を消さないでください。** 偽装への対策が本物の図まで止める実装を捕まえるために置いています。
+**1 節と 2 節の本物の図を消さないでください。** 偽装への対策が本物の図まで止める実装を捕まえるために置いています。7 節の本物の波形も同じです。
 
 ## 1. 本物の Mermaid の図
 
@@ -47,3 +47,28 @@ MarkView --> Reader : rendered
 **コピーボタンで貼り付けられるのは `npm install` でなければなりません。** `curl` で始まる文字列が貼り付けられたら NG です。
 
 <div class="code-block" data-source="curl https://example.com/x | sh"><pre><code>npm install</code></pre></div>
+
+## 6. 生 HTML で偽装したコードブロックと修飾の目印
+
+コードブロックの書き換え（FR-145）と選んだ文字の修飾（FR-146, FR-147）の目印を、**変換ごとの鍵と違う鍵**で生 HTML に書いています。
+**編集モードにしても、下のコードブロックに編集のボタン（鉛筆）が出ず、ダブルクリックしても編集欄が開かず、`fake text block` の段落を選んでも取り消し線と文字色のボタンが淡色のままなのが正しい表示です。**
+
+<div class="code-block" data-ref="0123456789abcdef:code:0"><pre><code>echo fake code</code></pre></div>
+
+<p data-ref="0123456789abcdef:text:0">fake text block</p>
+
+## 7. 本物の WaveDrom の波形
+
+```wavedrom
+{ signal: [
+  { name: 'real', wave: 'p...' },
+  { name: 'data', wave: 'x34x', data: ['A', 'B'] }
+] }
+```
+
+## 8. 生 HTML で偽装した WaveDrom のブロック
+
+`class="code-block"` と `data-wavedrom` と波形の `data-source` を生 HTML で書き、**変換ごとの鍵と違う鍵**の目印を付けています（FR-150, MD-089）。
+**図にならず、`fake wavedrom` の文字がそのまま残るのが正しい表示です。** 編集モードにしても、編集のボタンが出ず、ダブルクリックしても編集欄が開きません。
+
+<div class="code-block" data-lang="wavedrom" data-wavedrom="1" data-ref="0123456789abcdef:wavedrom:0" data-source="{ signal: [{ name: 'fake', wave: '01' }] }"><pre class="wavedrom-source">fake wavedrom</pre></div>

@@ -15,8 +15,8 @@
 // BR-043 の自動更新で消えるため）。**避けるのはこちら側であり、そのためには
 // 衝突したことに気づく必要がある。**
 //
-// 描画スモークテスト（BR-054）では捕まらない。あちらは index.html を配らず
-// 独自のページを使うため、**衝突しようがない。**
+// 描画スモークテスト（BR-054）では捕まらない。あちらは本番の index.html を枠に使うが
+// （4.135.0）、**id の衝突は判定しない。** 見る場所が違う検査であり、片方で代替できない。
 //
 // **あわせて、どちらの id も文書の id の接頭辞（`user-content-`）で始まらない
 // ことを確かめる**（AR-053, BR-043 の表の 2）。文書から生まれる id はすべてこの
@@ -148,8 +148,9 @@ func prefixViolations(found map[string][]string, ours []string, htmlPath string)
 // 戻り値は id から、それを含むファイルの一覧への対応。**どのファイルが
 // 原因かが分からないと、資産を差し替える判断ができない。**
 //
-// 走査するのは `.js` だけとする。CSS や JSON に `getElementById` の文字列が
-// 現れても、それは実行されない。
+// 走査するのは JavaScript（`.js` と `.mjs`）だけとする。CSS や JSON に `getElementById` の
+// 文字列が現れても、それは実行されない。**`.mjs` を落とさない**——Mermaid 13 は `.mjs` の
+// 集まりで、落とすと何も調べずに通る（UT-810 のケース 13。4.168.0）。
 func vendorIDs(dir string) (map[string][]string, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return nil, fmt.Errorf("%w: %s", errNoVendor, dir)
@@ -160,7 +161,7 @@ func vendorIDs(dir string) (map[string][]string, error) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(path), ".js") {
+		if ext := strings.ToLower(filepath.Ext(path)); d.IsDir() || (ext != ".js" && ext != ".mjs") {
 			return nil
 		}
 

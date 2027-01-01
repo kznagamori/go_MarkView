@@ -83,6 +83,15 @@ func TestVendorIDs(t *testing.T) {
 			want: []string{"app"},
 		},
 		{
+			// UT-810 のケース 13。Mermaid 13 は .mjs で、.js だけを見ると何も調べずに通る（4.168.0）
+			name: "mjs も走査する（下の階層のものも）",
+			files: map[string]string{
+				"mermaid/a.mjs":        `getElementById("status")`,
+				"mermaid/chunks/b.mjs": `getElementById('cy')`,
+			},
+			want: []string{"cy", "status"},
+		},
+		{
 			name:  "空文字の id は無視する",
 			files: map[string]string{"a.js": `getElementById('')`},
 			want:  nil,

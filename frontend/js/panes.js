@@ -9,8 +9,11 @@
 // ここを 1 つの変数にまとめると、ウィンドウを広げても戻らなくなり、
 // 設定にも誤った値が保存される。
 
+import { noteWindowSize } from "./api.js";
 import { state, saveConfig } from "./state.js";
 import { syncActive } from "./outline.js";
+import { isHoldingPlace, keepReadingPosition } from "./readpos.js";
+import { S } from "./strings.js";
 import { $ } from "./util.js";
 
 // 本文ペインがこれを下回るとアウトラインを隠す（UI-026, DSP-380）。
@@ -20,16 +23,31 @@ const CONTENT_MIN = 240;
 const PANE_MIN = 160;
 const PANE_MAX_RATIO = 0.4;
 
+// ウィンドウの大きさを Go 側に控えさせる間隔（IMP-246 の目安。BUG-032）。
+const NOTE_INTERVAL_MS = 200;
+
+let deps = { focusViewer() {} };
 let outlineSuppressed = false;
 let responsiveFrame = 0;
+let noteTimer = 0;
+let notePending = false;
 
-// initPanes はリサイザとウィンドウ幅の追随を配線する（IMP-211）。
-export function initPanes() {
+// initPanes はペインの見出しの文字を入れ、リサイザとウィンドウ幅の追随を配線する（IMP-211）。given: { focusViewer }。
+export function initPanes(given) {
+  deps = { ...deps, ...given };
+
+  // 見出しの文字（UI-030, DSP-111）。index.html には書かず、strings.js から与える（IMP-202, IMP-290）。
+  // **v1.0.0 から、どこからも入れておらず、見出しの行が空のまま出ていた**（文言だけが strings.js にあった）。
+  $("pane-filetree").querySelector(".pane-title").textContent = S.paneFiles;
+  $("pane-outline").querySelector(".pane-title").textContent = S.paneOutline;
+
   bindResizer("outline");
   bindResizer("filetree");
 
   // resize は連続して発火するため 1 フレームにまとめる（NFR-012）。
   window.addEventListener("resize", scheduleResponsive);
+  // 同じ resize で、Go 側にウィンドウの大きさを控えさせる（IMP-246, IMP-194。BUG-032）
+  window.addEventListener("resize", scheduleNoteWindowSize);
 
   // 起動直後の幅でも判定する。狭いウィンドウで開き直した場合に効く。
   if (applyResponsive()) refresh();
@@ -129,22 +147,59 @@ function scheduleResponsive() {
   });
 }
 
+// scheduleNoteWindowSize は api.noteWindowSize() を間引いて呼ぶ（IMP-246。BUG-032）。
+//
+// 最初の resize ですぐ呼び、その後は NOTE_INTERVAL_MS に 1 回とし、**間に届いた resize があれば、間隔の終わりに
+// もう 1 回呼ぶ**——連続するリサイズの最後に必ず 1 回呼ぶ。大きさを変えてすぐ最大化しても、最大化の前の大きさを
+// 取りこぼさない（最大化した後の呼び出しは Go 側が控えない。IMP-194）。
+// **値は渡さない**（大きさは Go 側が Wails のランタイムから読む。innerWidth はウィンドウの外枠を含まない。IMP-300 の 2）。
+// requestAnimationFrame を使わない——最小化している間は呼ばれない（最小化を解いたときの resize で呼ぶ）。
+function scheduleNoteWindowSize() {
+  if (noteTimer) {
+    notePending = true;
+    return;
+  }
+
+  // 失敗しても何もしない（戻り値に失敗の欄が無い。13 章の回復の決まり）
+  noteWindowSize().catch(() => {});
+  noteTimer = setTimeout(() => {
+    noteTimer = 0;
+    if (!notePending) return;
+    notePending = false;
+    scheduleNoteWindowSize();
+  }, NOTE_INTERVAL_MS);
+}
+
 // refresh は状態を DOM へ書き出す。**表示に関わる変更は必ずここを通す。**
 function refresh() {
   applyPane("outline", state.outlineVisible && !outlineSuppressed, state.outlineVisible);
   applyPane("filetree", state.fileTreeVisible, state.fileTreeVisible);
 
-  const app = $("app");
-  app.style.setProperty("--pane-outline-width", `${effectiveWidth("outline")}px`);
-  app.style.setProperty("--pane-filetree-width", `${effectiveWidth("filetree")}px`);
+  writeWidth("outline", effectiveWidth("outline"));
+  writeWidth("filetree", effectiveWidth("filetree"));
+}
+
+// writeWidth はペインの幅の変数を、**そのペインにだけ**書く（IMP-240, IMP-246, NFR-012。BUG-121）。#app や :root に書くと、
+// 変えるたびに、変数を継承する本文の全体の体裁が計算し直される（L1 の約 1 MB の文書で 1 回 2.6 秒）。値が変わらなければ書かない。
+function writeWidth(name, px) {
+  const { style } = $(`pane-${name}`);
+  const width = `${px}px`;
+  if (style.getPropertyValue(`--pane-${name}-width`) !== width) style.setProperty(`--pane-${name}-width`, width);
 }
 
 // applyPane はペイン・リサイザ・トグルボタンをまとめて更新する。
 //
 // shown は実際に見えるか、pressed は利用者の意思。**抑制中は両者が食い違う。**
 // ボタンは ON のままにする（UI-021, UI-026, DSP-311）。
+//
+// **隠すペインの中にフォーカスがあれば、隠す前に本文ペインへ移す**（UI-051。4.132.0）。隠した後ではフォーカスが body へ
+// 落ち、PageUp / PageDown と Tab の起点が失われる。**契機ごとに書かず、hidden を書くここで行う**——ショートカット・
+// ボタン・幅の不足（UI-026）のすべてに効く。
 function applyPane(name, shown, pressed) {
-  $(`pane-${name}`).hidden = !shown;
+  const pane = $(`pane-${name}`);
+  if (!shown && pane.contains(document.activeElement)) deps.focusViewer();
+
+  pane.hidden = !shown;
   $(`resizer-${name}`).hidden = !shown;
   $(`btn-${name}`).setAttribute("aria-pressed", String(pressed));
 }
@@ -169,7 +224,15 @@ function clampWidth(px) {
 // keepScroll は本文のスクロール位置を相対位置で維持する（IMP-240, DSP-311）。
 //
 // 幅が変わると折り返し位置が変わるため、絶対座標では読んでいた箇所がずれる。
+//
+// **図を描き終えるのを待って位置を保っている間は、その行き先を保つ**（IMP-267。4.196.0）——描きかけの本文での相対位置は、描き終えた後と違う。
 function keepScroll(mutate) {
+  if (isHoldingPlace()) {
+    keepReadingPosition(mutate);
+    syncActive();
+    return;
+  }
+
   const viewer = $("viewer");
   const before = viewer.scrollHeight - viewer.clientHeight;
   const ratio = before > 0 ? viewer.scrollTop / before : 0;
@@ -202,6 +265,10 @@ function startDrag(name, event) {
   const before = viewer.scrollHeight - viewer.clientHeight;
   const ratio = before > 0 ? viewer.scrollTop / before : 0;
 
+  // 図を描き終えるのを待って位置を保っている間に始めたら、幅を変えるたびに保つ（keepScroll と同じ理由）。途中で描き終えても続ける
+  const held = isHoldingPlace();
+  const apply = held ? keepReadingPosition : (change) => change();
+
   let latest = startWidth;
   let frame = 0;
 
@@ -212,7 +279,7 @@ function startDrag(name, event) {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      $("app").style.setProperty(`--pane-${name}-width`, `${clampWidth(latest)}px`);
+      apply(() => writeWidth(name, clampWidth(latest)));
     });
   };
 
@@ -224,12 +291,14 @@ function startDrag(name, event) {
     $("app").classList.remove("dragging");
 
     // **通知は pointerup で 1 回だけ**（UI-114）。ドラッグ中は Go を呼ばない。
-    setPaneWidth(name, latest);
-    applyResponsive();
-    refresh();
+    apply(() => {
+      setPaneWidth(name, latest);
+      applyResponsive();
+      refresh();
+    });
 
     const after = viewer.scrollHeight - viewer.clientHeight;
-    viewer.scrollTop = Math.round(ratio * after);
+    if (!held) viewer.scrollTop = Math.round(ratio * after);
     syncActive();
   };
 

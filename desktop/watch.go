@@ -129,6 +129,17 @@ func (a *App) watchedCurrent(path string) (*document.Document, bool) {
 	return current, true
 }
 
+// keepWatch は、表示中の文書の監視が終わっていれば付け直す（FR-014, IMP-140 の「監視の付け直し」）。
+//
+// 続いていれば何も起きない（Watch が見分ける）。**呼び出し元は ioMu を持っていること。**
+func (a *App) keepWatch(path string) {
+	a.mu.Lock()
+	w := a.watcher
+	a.mu.Unlock()
+
+	switchWatch(w, outcomeShown, path)
+}
+
 // switchWatch は監視を結果に合わせる（FR-014, FR-016, IMP-140, IMP-192）。
 //
 // **mu の外で呼ぶ**（ioMu の内側ではある）。監視は常に 1 つ以下とする。Watch が切り替えまで

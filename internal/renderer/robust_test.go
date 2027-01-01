@@ -10,7 +10,7 @@ import (
 //
 // UT-213 は「panic しないこと」と「時間内に完了すること」の両方を求める。
 // time.Sleep で待つのではなく、チャネルと select で待ち合わせる。
-func renderWithin(t *testing.T, source string, limit time.Duration) (Result, error) {
+func renderWithin(t *testing.T, source string, opts Options, limit time.Duration) (Result, error) {
 	t.Helper()
 
 	type outcome struct {
@@ -20,7 +20,7 @@ func renderWithin(t *testing.T, source string, limit time.Duration) (Result, err
 	done := make(chan outcome, 1)
 
 	go func() {
-		res, err := New().Render([]byte(source), "", "")
+		res, err := New().Render([]byte(source), opts)
 		done <- outcome{res, err}
 	}()
 
@@ -39,10 +39,28 @@ func renderWithin(t *testing.T, source string, limit time.Duration) (Result, err
 // 変換時間は入力量におおむね比例し、二乗で増える箇所はない。予算はその
 // 数倍を取り、CI の負荷で揺れても落ちないようにする（UT-019）。
 func renderLimit() time.Duration {
+	return longLimit(10 * time.Second)
+}
+
+// longLimit は、時間の上限 d を返す。`-race` では、どれも 90 秒にする（UT-213 の「時間を見るケースの決まり」）。
+//
+// 上限を直に書かず、必ずこれを通す。`-race` は 6〜15 倍の時間がかかり、直に書いた 16 か所のうち 6 つのテストが、Linux の CI で落ちた（4.301.0）。
+func longLimit(d time.Duration) time.Duration {
 	if raceEnabled {
 		return 90 * time.Second
 	}
-	return 10 * time.Second
+	return d
+}
+
+// longCount は、長い入力を作る繰り返しの数 n を返す。`-race` では 8 分の 1 にする（UT-213 の「時間を見るケースの決まり」）。
+//
+// 時間が 2 乗に伸びないことは、n のまま動かす通常の実行（Windows の CI と手元）で見る。`-race` で見るのは競合であり、
+// 量を減らしても見えるものは変わらない。量そのものが条件のもの（上限の両側・入れ子の深さ）には使わない。
+func longCount(n int) int {
+	if raceEnabled {
+		return n / 8
+	}
+	return n
 }
 
 // TestRender_DoesNotCrash は異常な入力で落ちないことを検証する
@@ -51,6 +69,10 @@ func renderLimit() time.Duration {
 // **この観点に限り「panic しないこと」自体が仕様である**（UT-032 の例外）。
 // Render はパニックを recover してエラーへ変えるため、ここではエラーも
 // 返らないこと（＝そもそも落ちていないこと）まで見る。
+//
+// **各入力を、鍵なし（Options{}）と鍵あり（鍵 testRefKey、TextRefs も真）の両方で変換する**（4.120.0）
+// ——鍵が空なら、目印（IMP-120）・行番号の目印（IMP-129）・Front Matter の器（IMP-125）を付ける処理が
+// 動かず、その中の panic を見られない。
 func TestRender_DoesNotCrash(t *testing.T) {
 	tests := []struct {
 		name string
@@ -87,17 +109,27 @@ func TestRender_DoesNotCrash(t *testing.T) {
 		{"NUL バイトを含む", "a\x00b"},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// パニックがここまで漏れれば、テストはその時点で失敗する。
-			res, err := renderWithin(t, tt.in, renderLimit())
-			if err != nil {
-				t.Errorf("Render がエラーを返した: %v", err)
-			}
-			if res.Headings == nil {
-				t.Error("Headings が nil。空スライスを返す規約（UT-203 ケース 5）に反する")
-			}
-		})
+	modes := []struct {
+		name string
+		opts Options
+	}{
+		{"鍵なし", Options{}},
+		{"鍵あり", Options{RefKey: testRefKey, TextRefs: true}},
+	}
+
+	for _, mode := range modes {
+		for _, tt := range tests {
+			t.Run(mode.name+" "+tt.name, func(t *testing.T) {
+				// パニックがここまで漏れれば、テストはその時点で失敗する。
+				res, err := renderWithin(t, tt.in, mode.opts, renderLimit())
+				if err != nil {
+					t.Errorf("Render がエラーを返した: %v", err)
+				}
+				if res.Headings == nil {
+					t.Error("Headings が nil。空スライスを返す規約（UT-203 ケース 5）に反する")
+				}
+			})
+		}
 	}
 }
 
@@ -162,9 +194,9 @@ func TestRecoverRender_NoPanic(t *testing.T) {
 }
 
 // TestRender_LazyLoadFlags は遅延ロードのフラグの組み合わせを検証する
-// （UT-212。根拠: AR-021, NFR-013 / IMP-113, IMP-115）。
+// （UT-212。根拠: AR-021, NFR-013, MD-061, MD-082, MD-085, MD-090 / IMP-113, IMP-115, IMP-119。WaveDrom は 4.133.0）。
 //
-// **誤って true になると遅延ロードの効果が失われる。** ケース 1 と 5 が要。
+// **誤って true になると遅延ロードの効果が失われる。** ケース 1・6〜8・10・11 が要。
 func TestRender_LazyLoadFlags(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -172,39 +204,50 @@ func TestRender_LazyLoadFlags(t *testing.T) {
 		wantMermaid  bool
 		wantKaTeX    bool
 		wantPlantUML bool
+		wantWaveDrom bool
 	}{
-		// UT-212 ケース 1・6・7・8: 立ってはいけない場合
-		{"プレーンな Markdown", "# H\n\npara と `code`", false, false, false},
-		{"コードブロック内の mermaid という文字列", "```go\nmermaid := 1\n```", false, false, false},
-		{"コードブロック内の plantuml という文字列", "```go\nplantuml := 1\n```", false, false, false},
-		{"本文中の mermaid という語", "mermaid と katex の話", false, false, false},
-		{"本文中の plantuml という語", "plantuml と puml の話", false, false, false},
-		{"通貨表記", "$100 と $200", false, false, false},
+		// UT-212 ケース 1・6・7・8・10・11: 立ってはいけない場合
+		{"プレーンな Markdown", "# H\n\npara と `code`", false, false, false, false},
+		{"コードブロック内の mermaid という文字列", "```go\nmermaid := 1\n```", false, false, false, false},
+		{"コードブロック内の plantuml という文字列", "```go\nplantuml := 1\n```", false, false, false, false},
+		{"本文中の mermaid という語", "mermaid と katex の話", false, false, false, false},
+		{"本文中の plantuml という語", "plantuml と puml の話", false, false, false, false},
+		{"通貨表記", "$100 と $200", false, false, false, false},
+		// UT-212 ケース 10: 言語指定が wavedrom でなければ対象外（別名の wavejson も。MD-088）
+		{"コードブロック内の wavedrom という文字列", "```go\nwavedrom := 1\n```", false, false, false, false},
+		{"wavejson のブロックだけ", "```wavejson\n{ signal: [] }\n```", false, false, false, false},
 		// UT-212 ケース 8: 生 HTML で書いた図のブロックを数えない（NFR-013, BUG-014）
 		{
 			"生 HTML で書いた PlantUML のブロック",
 			`<div class="code-block" data-plantuml="1" data-source="@startuml&#10;a -> b&#10;@enduml"><pre class="plantuml-source"></pre></div>`,
-			false, false, false,
+			false, false, false, false,
+		},
+		// UT-212 ケース 11: ケース 8 と同じ（4.133.0）
+		{
+			"生 HTML で書いた WaveDrom のブロック",
+			`<div class="code-block" data-wavedrom="1" data-source="{ signal: [] }"><pre class="wavedrom-source"></pre></div>`,
+			false, false, false, false,
 		},
 
-		// UT-212 ケース 2〜5
-		{"Mermaid のみ", "```mermaid\ngraph TD\n```", true, false, false},
-		{"数式のみ", "$a+b$", false, true, false},
-		{"ブロック数式のみ", "$$a+b$$", false, true, false},
-		{"math コードブロックのみ", "```math\na+b\n```", false, true, false},
-		{"PlantUML のみ", "```plantuml\n@startuml\n@enduml\n```", false, false, true},
-		{"puml のみ", "```puml\n@startuml\n@enduml\n```", false, false, true},
-		{"Mermaid と数式", "```mermaid\ngraph TD\n```\n\n$a+b$", true, true, false},
+		// UT-212 ケース 2〜5・9
+		{"Mermaid のみ", "```mermaid\ngraph TD\n```", true, false, false, false},
+		{"数式のみ", "$a+b$", false, true, false, false},
+		{"ブロック数式のみ", "$$a+b$$", false, true, false, false},
+		{"math コードブロックのみ", "```math\na+b\n```", false, true, false, false},
+		{"PlantUML のみ", "```plantuml\n@startuml\n@enduml\n```", false, false, true, false},
+		{"puml のみ", "```puml\n@startuml\n@enduml\n```", false, false, true, false},
+		{"WaveDrom のみ", "```wavedrom\n{ signal: [] }\n```", false, false, false, true},
+		{"Mermaid と数式", "```mermaid\ngraph TD\n```\n\n$a+b$", true, true, false, false},
 		{
-			"3 つとも",
-			"```mermaid\ngraph TD\n```\n\n$a+b$\n\n```plantuml\n@startuml\n@enduml\n```",
-			true, true, true,
+			"4 つとも",
+			"```mermaid\ngraph TD\n```\n\n$a+b$\n\n```plantuml\n@startuml\n@enduml\n```\n\n```wavedrom\n{ signal: [] }\n```",
+			true, true, true, true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := New().Render([]byte(tt.in), "", "")
+			res, err := New().Render([]byte(tt.in), Options{})
 			if err != nil {
 				t.Fatalf("Render がエラーを返した: %v", err)
 			}
@@ -216,6 +259,9 @@ func TestRender_LazyLoadFlags(t *testing.T) {
 			}
 			if res.NeedsPlantUML != tt.wantPlantUML {
 				t.Errorf("NeedsPlantUML = %v, want %v", res.NeedsPlantUML, tt.wantPlantUML)
+			}
+			if res.NeedsWaveDrom != tt.wantWaveDrom {
+				t.Errorf("NeedsWaveDrom = %v, want %v", res.NeedsWaveDrom, tt.wantWaveDrom)
 			}
 		})
 	}

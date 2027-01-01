@@ -8,15 +8,24 @@ description: docs/markdown.md に対応する実物の見本。この Front Matt
 [対応する Markdown 記法](./markdown.md) が「どう扱うか」を説明するのに対して、
 この文書は「**こう書くと、こう出る**」を実物で並べたものです。
 
-**MarkView でこのファイルを開いて確かめてください。** GitHub 上でも同じように表示されます。
-違って見える箇所があれば、それは MarkView の不具合です。
-**ただし [PlantUML 図](#plantuml-図) だけは例外です。** GitHub は PlantUML を描画しません。
-また、表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンは
-MarkView の機能であり、GitHub の表示とは違います（[使い方](./usage.md#図と画像を大きく見る)）。
+**MarkView でこのファイルを開いて確かめてください。** GitHub と同じ見た目かどうかは、
+**`GitHub view`**（ツールバーの本のボタンか `Ctrl+Shift+G`。[使い方](./usage.md#github-と同じ見た目で見る)）を入れて、
+GitHub 上の表示と見比べてください。違って見える箇所があれば、それは MarkView の不具合です。
+**ただし、次のものは `GitHub view` でも GitHub と違います**（ほかは [GitHub の表示との違い](./markdown.md#github-の表示との違い)）。
+
+- **[PlantUML 図](#plantuml-図) と [WaveDrom 図](#wavedrom-図)**: GitHub は描画せず、コードブロックのまま表示します。
+  MarkView は図にします（`GitHub view` の間は、GitHub と同じくコードのまま出します）。
+- **[生 HTML](#生-html) の文字色**: GitHub は `style` で付けた文字色を取り除きます。MarkView は色を付けます
+  （`GitHub view` の間は付けません）。
+- 表の見出しの並べ替えのボタンと、図と画像の右上の原寸表示・拡大画面のボタンと、コメントペインの●は
+  MarkView の機能であり、GitHub の表示とは違います（[使い方](./usage.md#図と画像を大きく見る)）。
+
+`GitHub view` を切った既定の表示は、GitHub の見た目をもとに、見づらい所だけを変えています
+（行の高さ・日本語の書体・Mermaid の図の見た目など。[既定の表示が GitHub と違う点](./markdown.md#既定の表示が-github-と違う点)）。
 
 > [!NOTE]
-> この文書の 1 行目には Front Matter があります。MarkView では**本文に出ません**
-> （[Front Matter](#front-matter)）。GitHub では表として表示されるため、そこだけ見え方が違います。
+> この文書の 1 行目には Front Matter があります。MarkView では、既定では**本文に出ません**
+> （[Front Matter](#front-matter)）。GitHub では表として表示されます（`GitHub view` の間は、MarkView も表で出します）。
 
 - [見出しとアンカー](#見出しとアンカー)
 - [リストとタスクリスト](#リストとタスクリスト)
@@ -29,8 +38,10 @@ MarkView の機能であり、GitHub の表示とは違います（[使い方](.
 - [数式](#数式)
 - [Mermaid 図](#mermaid-図)
 - [PlantUML 図](#plantuml-図)
+- [WaveDrom 図](#wavedrom-図)
 - [リンクと画像](#リンクと画像)
 - [生 HTML](#生-html)
+- [コメント](#コメント)
 - [Front Matter](#front-matter)
 - [段落中の改行](#段落中の改行)
 
@@ -71,7 +82,7 @@ MarkView の機能であり、GitHub の表示とは違います（[使い方](.
 - [「Mermaid 図」の節へ](#mermaid-図)
 - [「生 HTML」の節へ](#生-html)
 
-日本語の見出しはそのままアンカーになり、英字は小文字化されて空白がハイフンになります。
+日本語の見出しはそのままアンカーになり、英字は小文字になり、半角空白がハイフンになります。
 HTML の `id` は GitHub と同じく `user-content-` で始まりますが、リンクは上のように `#表` と書けば動きます。
 
 → [対応する Markdown 記法](./markdown.md#見出しとアンカー)
@@ -289,6 +300,25 @@ wails build -platform linux/amd64 -tags webkit2_41 -ldflags "-s -w -X github.com
 > [!SOMETHING]
 > これは Alerts ではなく、ただの引用として表示されます。
 
+**Alerts になるのは、文書の一番外側の引用だけです。** リストの項目や引用の中に書くと、
+GitHub と同じく通常の引用になり、`[!NOTE]` の文字が残ります。こう書くと
+
+```markdown
+- > [!NOTE]
+  > リストの項目の中の引用です。
+
+> > [!WARNING]
+> > 引用の中の引用です。
+```
+
+こう出ます
+
+- > [!NOTE]
+  > リストの項目の中の引用です。
+
+> > [!WARNING]
+> > 引用の中の引用です。
+
 → [対応する Markdown 記法](./markdown.md#github-alerts)
 
 ## 脚注と絵文字
@@ -323,14 +353,14 @@ wails build -platform linux/amd64 -tags webkit2_41 -ldflags "-s -w -X github.com
 こう書くと
 
 ```markdown
-インライン数式は $E = mc^2$ と $x_1 + x_2 = y$ のように書きます。
+インライン数式は $E = mc^2$ と $x_1 + x_2 = y$ のように書きます。日本語の間では、値$`a`$のように囲むと、GitHub でも数式になります。
 
 $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 ```
 
 こう出ます
 
-インライン数式は $E = mc^2$ と $x_1 + x_2 = y$ のように書きます。
+インライン数式は $E = mc^2$ と $x_1 + x_2 = y$ のように書きます。日本語の間では、値$`a`$のように囲むと、GitHub でも数式になります。
 
 $$\int_{0}^{\infty} e^{-x^2} dx = \frac{\sqrt{\pi}}{2}$$
 
@@ -401,6 +431,7 @@ pie title 構成比
 ```
 
 **図はテーマに追従します。** `Ctrl+Shift+T` で切り替えて確かめてください。
+ツールバーの図の見た目のボタンで、白黒（`Mono`）や色を選ぶこともできます（[使い方](./usage.md#図の見た目を選ぶ)）。
 コピーボタンを押すと、描画された図ではなく**元の Mermaid ソース**がコピーされます。
 
 → [対応する Markdown 記法](./markdown.md#mermaid-図)
@@ -458,6 +489,16 @@ Alice -> : 宛先がない
 @enduml
 ```
 
+**`!theme` に名前だけを書くと、PlantUML に組み込まれたテーマで描きます。**
+
+```plantuml
+@startuml
+!theme cerulean
+利用者 -> MarkView : ファイルを開く
+MarkView --> 利用者 : 表示
+@enduml
+```
+
 **取り込み指令（`!include` 系）は使えません。** 図にはならず、理由と元のソースが出ます。
 外部への接続は行いません。
 
@@ -473,6 +514,61 @@ Alice -> Bob : hi
 
 → [対応する Markdown 記法](./markdown.md#plantuml-図)
 
+## WaveDrom 図
+
+> [!IMPORTANT]
+> **この節も GitHub と見え方が違います。** GitHub は WaveDrom を描画せず、
+> コードブロックのまま表示します。**MarkView で図が出て、GitHub で出ないのは正常です。**
+
+信号の波形を、JSON に似た書き方（WaveJSON）で書きます。こう書くと
+
+````markdown
+```wavedrom
+{ signal: [
+  { name: "clk",   wave: "p......" },
+  { name: "data",  wave: "x.345x.", data: ["D0", "D1", "D2"] },
+  { name: "valid", wave: "0.1..0." }
+] }
+```
+````
+
+こう出ます
+
+```wavedrom
+{ signal: [
+  { name: "clk",   wave: "p......" },
+  { name: "data",  wave: "x.345x.", data: ["D0", "D1", "D2"] },
+  { name: "valid", wave: "0.1..0." }
+] }
+```
+
+ビットの配置（`reg`）と論理回路（`assign`）も描けます。
+
+```wavedrom
+{ reg: [
+  { bits: 7, name: "opcode" },
+  { bits: 5, name: "rd" },
+  { bits: 4, name: "func" }
+] }
+```
+
+```wavedrom
+{ assign: [
+  ["out", ["|", ["&", "a", "b"], "c"]]
+] }
+```
+
+**式や関数で書いた原文は描けません。** 原文をプログラムとして実行しないためです。図にはならず、理由と元のソースが出ます。
+
+```wavedrom
+{ signal: [ { name: "clk", wave: "p" + "....." } ] }
+```
+
+**図はテーマに追従します。** `Ctrl+Shift+T` で切り替えて確かめてください。
+コピーボタンを押すと、描画された図ではなく**元の WaveJSON**がコピーされます。
+
+→ [対応する Markdown 記法](./markdown.md#wavedrom-図)
+
 ## リンクと画像
 
 こう書くと
@@ -480,7 +576,7 @@ Alice -> Bob : hi
 ```markdown
 - [同じフォルダの文書へ](./usage.md)（同じウィンドウで開く）
 - [外部サイトへ](https://commonmark.org/)（既定のブラウザで開く）
-- [画像をビューアで開く](./img/sample.png)（OS の既定アプリで開く）
+- [画像を開く](./img/sample.png)（同じウィンドウで、画像のファイルとして開く）
 - <https://github.com/kznagamori/go_MarkView>（自動リンク）
 ```
 
@@ -488,8 +584,10 @@ Alice -> Bob : hi
 
 - [同じフォルダの文書へ](./usage.md)（同じウィンドウで開く）
 - [外部サイトへ](https://commonmark.org/)（既定のブラウザで開く）
-- [画像をビューアで開く](./img/sample.png)（OS の既定アプリで開く）
+- [画像を開く](./img/sample.png)（同じウィンドウで、画像のファイルとして開く）
 - <https://github.com/kznagamori/go_MarkView>（自動リンク）
+
+画像へのリンクは、MarkView では画像のファイルとして開きます（`Alt+←` で戻れます）。GitHub では画像のページが開きます。
 
 画像はこう書くと
 
@@ -524,14 +622,106 @@ H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHu
 
 H<sub>2</sub>O と E = mc<sup>2</sup>、<mark>強調</mark>、<abbr title="GitHub Flavored Markdown">GFM</abbr>。
 
+取り消し線はタグでも書けます。こう書くと
+
+```markdown
+<del>del</del>・<s>s</s>・<strike>strike</strike> のタグで取り消し線になります。
+```
+
+こう出ます。**編集モードで付ける取り消し線は `<del>` です。**
+
+<del>del</del>・<s>s</s>・<strike>strike</strike> のタグで取り消し線になります。
+
+表は、セルの結合（`colspan` / `rowspan`）・寄せ（`align` / `valign`）・幅（`width`）を、GitHub と同じ範囲で書けます。こう書くと
+
+```markdown
+<table>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+<tr><td>りんご</td><td align="right">10</td><td align="right">20</td></tr>
+<tr><td>みかん</td><td colspan="2" align="center">集計中</td></tr>
+</table>
+```
+
+こう出ます
+
+<table>
+<tr><th rowspan="2">品名</th><th colspan="2">数量</th></tr>
+<tr><th>1 月</th><th>2 月</th></tr>
+<tr><td>りんご</td><td align="right">10</td><td align="right">20</td></tr>
+<tr><td>みかん</td><td colspan="2" align="center">集計中</td></tr>
+</table>
+
+画像の大きさは、`width` / `height` に数か `px`・`%` で書けます。こう書くと
+
+```markdown
+<img src="./img/sample.png" alt="本文の幅の半分の画像" width="50%">
+```
+
+こう出ます。`%` は、画像を置いた所の幅に対する割合です。
+
+<img src="./img/sample.png" alt="本文の幅の半分の画像" width="50%">
+
+`<picture>` を使うと、Light と Dark で違う画像を出せます。こう書くと
+
+```markdown
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./img/theme-dark.png">
+  <img src="./img/theme-light.png" alt="テーマの名前を書いた画像">
+</picture>
+```
+
+こう出ます。**`Ctrl+Shift+T` でテーマを切り替えると、`LIGHT` の画像と `DARK` の画像が入れ替わります。**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./img/theme-dark.png">
+  <img src="./img/theme-light.png" alt="テーマの名前を書いた画像">
+</picture>
+
+文字色は、`span` の `color` に決まった 7 色の値を書いたものだけが付きます。こう書くと
+
+```markdown
+<span style="color: #d1242f">赤</span>・<span style="color: #bc4c00">橙</span>・<span style="color: #9a6700">黄</span>・<span style="color: #1a7f37">緑</span>・<span style="color: #0969da">青</span>・<span style="color: #8250df">紫</span>・<span style="color: #59636e">灰</span>
+```
+
+こう出ます。**Dark テーマでは Dark 向けの色で描きます。GitHub では色が付かず、文字だけが残ります**
+（GitHub は `style` を取り除くため）。
+
+<span style="color: #d1242f">赤</span>・<span style="color: #bc4c00">橙</span>・<span style="color: #9a6700">黄</span>・<span style="color: #1a7f37">緑</span>・<span style="color: #0969da">青</span>・<span style="color: #8250df">紫</span>・<span style="color: #59636e">灰</span>
+
 危険な要素と属性は**黙って取り除きます**。次の 2 行のソースには `<script>` と
-`onclick` 属性が書かれていますが、**表示には何も出ません**（エラーにもなりません）。
+`onclick` 属性が書かれていますが、**どちらも働きません**（エラーにもなりません）。`<script>` は、GitHub と同じく、
+タグごと文字として出ます。
 
 <script>console.log("これは実行されません");</script>
 
 <span onclick="alert(1)">この文字は残りますが、クリックしても何も起きません。</span>
 
+`lang` を付けた `<pre>` は、その言語のコードブロックと同じに出ます。
+
+<pre lang="go">fmt.Println("pre lang の見本")</pre>
+
+生 HTML の目印へ移れます: [この下の目印へ](#showcase-mark)
+
+<a id="showcase-mark"></a>ここが `<a id>` で付けた目印です。
+
 → [対応する Markdown 記法](./markdown.md#生-html)
+
+## コメント
+
+HTML のコメントは、本文に出ません。**決まった形のものは、MarkView ではコメントとして読めます。** この文書のファイルの末尾には、こう書いてあります
+
+```markdown
+<!-- L720 [yellow] "この段落の「[印を付けた文字]」に": これがコメントの文です。 -->
+```
+
+`Ctrl+Shift+K` かツールバーのコメントのボタン（吹き出し）を押すと、本文の右端に黄色い●が出ます。●を押すと、コメントの文が読めます。
+
+この段落の「印を付けた文字」に、コメントが付いています。
+
+**GitHub では何も出ません。** ただし、ファイルの原文を見れば誰でも読めます。
+
+→ [対応する Markdown 記法](./markdown.md#コメント)
 
 ## Front Matter
 
@@ -546,7 +736,9 @@ description: docs/markdown.md に対応する実物の見本
 # 記法の見本
 ```
 
-**本文には何も出ません。** この文書の 1 行目がまさにそれです。
+**既定では、本文には何も出ません。** この文書の 1 行目がまさにそれです。
+ツールバーの Front Matter のボタン（`Ctrl+Shift+F`）を押すと、表 → 原文 の順に見せ方が変わります。
+`GitHub view` の間は、GitHub と同じく表で出ます。
 `title` があってもウィンドウタイトルには使わず、タイトルは常にファイル名（`showcase.md`）です。
 
 → [対応する Markdown 記法](./markdown.md#front-matter)
@@ -597,3 +789,5 @@ description: docs/markdown.md に対応する実物の見本
 
 [^1]: 1 つ目の脚注です。本文の `[1]` から飛んできて、`↩` で戻れます。
 [^note]: 2 つ目の脚注です。ソースでは `[^note]` と名前を付けていますが、**表示は出現順の `[2]`** になります。
+
+<!-- L720 [yellow] "この段落の「[印を付けた文字]」に": これがコメントの文です。 -->

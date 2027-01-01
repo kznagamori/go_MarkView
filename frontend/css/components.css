@@ -6,7 +6,7 @@
   コードブロック・Alerts・Mermaid・数式（DSP-250〜271）は T5-5 で揃えた。
 
   状態画面・情報ダイアログ・ドロップオーバーレイ（DSP-170〜190）は T5-6 で
-  揃えた。z-index は tokens.css の 9 段階だけを使う（DSP-015）。
+  揃えた。z-index は tokens.css の 10 段階だけを使う（DSP-015。4.75.0 でフィルターの枚の 50 を足した）。
 */
 
 /* --- ツールバー（DSP-100, DSP-101） --- */
@@ -36,8 +36,10 @@
 }
 
 /* トグル ON。**:hover より後に置く。** 同じ詳細度のため、先に置くと
-   ホバーした瞬間に ON の色が消える（DSP-101, UI-021）。 */
-.tb-btn[aria-pressed="true"] {
+   ホバーした瞬間に ON の色が消える（DSP-101, UI-021）。
+   文字色のボタンが一覧を開いている間（aria-expanded="true"）も同じ見た目にする（DSP-101, DSP-141）。 */
+.tb-btn[aria-pressed="true"],
+.tb-btn[aria-expanded="true"] {
   color: var(--accent-fg);
   background: var(--accent-subtle);
 }
@@ -46,6 +48,24 @@
   color: var(--fg-subtle);
   background: transparent;
   cursor: default;
+}
+
+/* コメントのボタンの黄色い点（DSP-101, UI-021。4.169.0）。ペインを隠していて、文書にコメントがある間だけ（comments.js が印を付ける） */
+#btn-comments {
+  position: relative;
+}
+
+#btn-comments[data-has-comments]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  background: var(--comment-dot);
+  border: 1px solid var(--comment-dot-border);
+  border-radius: 50%;
 }
 
 /* --- ツールチップ（DSP-102） ---
@@ -81,10 +101,13 @@
 /* **先頭を省略する**（DSP-150）。末尾のファイル名が識別に最も重要。
 
    direction: rtl にすると、行が溢れる側が左になり、省略記号も左へ付く。
-   パスは英数字と区切り記号だけで構成され、区切りは前後を英数字に挟まれる
-   ため、文字の並び自体は左から右のまま保たれる。 */
+   文字の並びを左から右に保つのは、status.js がパスを挟む見えない印（LRM）である（BUG-048）。
+
+   **字間の詰め（カーニング）を切る。** WebKitGTK は省略記号の位置を詰める前の幅で決めるため、仮名の字間を詰める
+   フォントでは、省略記号が文字に重なる（L1 の長い日本語のパス）。 */
 .status-path-text {
   direction: rtl;
+  font-kerning: none;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -121,43 +144,62 @@
   background: var(--canvas-subtle);
 }
 
+/* パスの上に重ねて出すため、**種別の色は不透明な地の上に重ねる**（DSP-151。BUG-058）。Dark の警告とエラーの色は
+   半透明（DSP-010）で、そのまま背景にすると下のパスが透けて読めない。3 つの種別とも同じ形にする */
 .status-message[data-level="error"] {
   color: var(--danger-fg);
-  background: var(--danger-subtle);
+  background: linear-gradient(var(--danger-subtle), var(--danger-subtle)) var(--canvas-subtle);
 }
 
 .status-message[data-level="warning"] {
   color: var(--attention-fg);
-  background: var(--attention-subtle);
+  background: linear-gradient(var(--attention-subtle), var(--attention-subtle)) var(--canvas-subtle);
 }
 
 .status-message[data-level="info"] {
   color: var(--accent-fg);
-  background: var(--accent-subtle);
+  background: linear-gradient(var(--accent-subtle), var(--accent-subtle)) var(--canvas-subtle);
 }
 
-/* --- 状態画面（DSP-180, DSP-181） --- */
+/* --- 状態画面（DSP-180, DSP-181） ---
+   **文字とボタンは表示倍率（--zoom。zoom.js が入れる）に追随する**（FR-081, UI-052。BUG-102）。アイコンは変えない。
+
+   **収まらないときは上からそろえ、本文ペイン（#viewer）でスクロールする**——フォーカスがそこにあり、PageDown が効く。高さは
+   中身に合わせて伸ばし、収まるときだけ前後の余白（auto）で中央に置く。高さを本文ペインに固定して中央ぞろえにすると、上に
+   はみ出した分（ファイル名）に届かない */
 
 .state-screen {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-8);
+  padding: var(--space-8) var(--space-4);
   text-align: center;
   z-index: var(--z-state-screen);
   /* オーバーレイにしない。本文と同じ地にする（DSP-180） */
   background: var(--canvas-default);
 }
 
-/* 最大幅 420px（DSP-180）。**中身に効かせる。**
+/* 最大幅 420px（倍率に追随し、本文ペインの幅 − 32px を超えない。DSP-180）。**中身に効かせる。**
    状態画面そのものは本文ペイン全体を覆うため、ここを狭めると
-   本文が透けて見えてしまう。 */
+   本文が透けて見えてしまう。長いファイル名は途中で折り返す（本文ペインは横にスクロールしない。UI-050） */
 .state-screen > * {
-  max-width: 420px;
+  flex: none;
+  max-width: min(calc(420px * var(--zoom, 100) / 100), 100%);
+  overflow-wrap: anywhere;
+}
+
+.state-screen > :first-child {
+  margin-top: auto;
+}
+
+.state-screen > :last-child {
+  margin-bottom: auto;
 }
 
 .state-icon {
@@ -177,32 +219,34 @@
 
 .state-title {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--zoom, 100) / 100);
   color: var(--fg-default);
 }
 
 .state-hint {
   margin: 0;
+  font-size: calc(13px * var(--zoom, 100) / 100);
   color: var(--fg-muted);
 }
 
 .state-detail {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--zoom, 100) / 100);
   color: var(--fg-muted);
 }
 
 /* DSP-182 */
 .state-button {
-  height: 32px;
-  padding: 0 var(--space-4);
+  min-height: calc(32px * var(--zoom, 100) / 100);
+  padding: 0 calc(16px * var(--zoom, 100) / 100);
   margin-top: var(--space-2);
   border: none;
   border-radius: var(--radius-control);
   background: var(--accent-emphasis);
   color: var(--fg-on-emphasis);
   font: inherit;
+  font-size: calc(13px * var(--zoom, 100) / 100);
   cursor: pointer;
   transition: filter var(--motion-hover) ease;
 }
@@ -210,28 +254,509 @@
 /* ホバーで明度を 8 % 下げる（DSP-182）。
    **色を別に持たない。** --accent-emphasis は Light / Dark で違う値であり、
    暗くした色をもう 1 組トークンに増やすと、片方だけずれる余地が生まれる。 */
-.state-button:hover {
+.state-button:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+/* 押した後（Rendering...。DSP-182。BUG-044）。エディタ選択ダイアログの Open の無効時と同じ。**塗りを消して
+   透明にはしない** */
+.state-button:disabled {
+  color: var(--fg-subtle);
+  background: var(--neutral-muted);
+  cursor: default;
 }
 
 /* --- ペイン見出し（DSP-111） --- */
 
+/* 見出しの文字（Files / Outline）。 */
 .pane-title {
-  height: 28px;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-3);
   font-size: var(--font-size-pane-title);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--fg-muted);
+  white-space: nowrap;
 }
 
-.pane-subtitle {
-  padding: 0 var(--space-3) var(--space-1);
+/* 見出しの行の高さ・パディング・背景は、**アウトラインでは .pane-title、ファイルツリーでは見出しの行
+   （.pane-head）に与え、.pane-head の中の .pane-title は余白を持たない**（DSP-111。二重に取らない。4.76.0）。
+   **一覧がどれだけ長くても縮めない**（flex: none。4.130.0。BUG-060） */
+.pane-outline > .pane-title,
+.pane-head {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  background: var(--canvas-subtle);
+}
+
+/* ファイルツリーの見出しの行は、右端のボタンを端に寄せる（パディング 0 4px 0 12px。DSP-111）。
+   スクロールする器（.pane-body）の外にあり、ツリーを横にスクロールしても動かない（DSP-110）。 */
+.pane-head {
+  padding: 0 var(--space-1) 0 var(--space-3);
+}
+
+/* ペインの機能のボタンを右端から右から左へ並べる（UI-030, DSP-111, DSP-115）。 */
+.pane-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* ツリールートの名前の行（DSP-112, DSP-117）。「上へ」のボタンと名前を横に並べる。高さ 26px（ボタン 24px）。
+   スクロールする器の外にあり、ツリーの横スクロールでは動かない（DSP-110）。 */
+.tree-root-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 26px;
+  padding: 0 var(--space-3) 2px 6px;
+}
+
+/* 名前。残りの幅を取り、**収まらなければ末尾を省略する**（DSP-112。4.75.0） */
+.tree-root-name {
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   color: var(--fg-muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ペインの見出しのボタン（DSP-115）。24 × 24px・アイコン 16px（検索バーのボタンと同じ。DSP-160）。
+   状態は DSP-101 と同じ（.tb-btn と同じ形で書く）。**枚を開いている間（aria-expanded="true"）は
+   トグル ON の見た目**にし、閉じている間は表示している種類で見た目を変えない（UI-033）。 */
+.pane-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--pane-btn-size);
+  height: var(--pane-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: background-color var(--motion-hover) ease;
+}
+
+.pane-btn:hover {
+  color: var(--fg-default);
+  background: var(--neutral-muted);
+}
+
+.pane-btn:active {
+  color: var(--fg-default);
+  background: var(--neutral-muted-strong);
+}
+
+.pane-btn:focus-visible {
+  color: var(--fg-default);
+}
+
+/* :hover より後に置く（.tb-btn[aria-pressed="true"] と同じ理由） */
+.pane-btn[aria-expanded="true"] {
+  color: var(--accent-fg);
+  background: var(--accent-subtle);
+}
+
+/* 無効（DSP-101 と同じ）。「上へ」のボタンが、ファイルシステムの根・ドライブの根・共有の根で淡色になる（UI-035） */
+.pane-btn:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* --- ファイルツリーのフィルターの枚（DSP-115, UI-033, IMP-271）と並べ替えの枚（DSP-116, UI-034, IMP-272。4.116.0） ---
+   位置（left / top）は treefilter.js / treesort.js がボタンから求める（右端をボタンの右端に・ボタンの下 4px）。ツリーと
+   一緒にスクロールしない。**トランジションなし**（DSP-050。検索バーと同じ）。状態画面より上、ダイアログより下（DSP-015）。
+   **並べ替えの枚の外観はフィルターの枚と同じ**（DSP-116。同じ層。同時には開かない） */
+.treefilter,
+.treesort {
+  position: fixed;
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  /* 320px。ウィンドウ幅が 320 + 16px より狭いときは、ウィンドウ幅 − 16px */
+  width: min(320px, calc(100vw - 16px));
+  padding: var(--space-2) 12px;
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+}
+
+.treefilter-head,
+.treesort-head {
+  display: flex;
+  align-items: center;
+  height: var(--pane-btn-size);
+}
+
+.treefilter-title,
+.treesort-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: var(--pane-btn-size);
+  color: var(--fg-default);
+}
+
+/* 選択肢は 1 つずつ行に並べ、行の間 4px。チェックボックスと文言の間 6px。**括弧の中の拡張子は枚の幅で
+   折り返し**（/ の後ろでも折り返してよい）、折り返した行は文言の頭にそろえる */
+.treefilter-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--fg-default);
+  overflow-wrap: anywhere;
+}
+
+.treefilter-option > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* チェックボックスの見た目はエンジンの既定に委ねる。色は base.css がまとめて指定する（DSP-011） */
+.treefilter-option > input {
+  flex: none;
+  margin: 2px 0 0;
+}
+
+/* Markdown（外せない）。チェックボックスは W1 と L1 のどちらでも灰色にする（DSP-115。本文の読み取り専用のものと同じ。
+   BUG-046）。**文言は読める濃さの --fg-muted**（UI-033。--fg-subtle にしない） */
+.treefilter-option > input:disabled {
+  accent-color: var(--fg-subtle);
+}
+
+.treefilter-option > input:disabled + span {
+  color: var(--fg-muted);
+}
+
+/* 並べ替えの基準のラジオボタン（DSP-116）。1 つずつ行に並べ、**各行の高さ 28px**（保存の枚と同じ）・行の間 4px・
+   ラジオボタンと文言の間 6px・文言は 13px。ラジオボタンの見た目はエンジンの既定に委ねる（色は base.css。DSP-011） */
+.treesort-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.treesort-option > input {
+  flex: none;
+  margin: 0;
+}
+
+/* 向きのボタン（DSP-116）。基準の下に 8px 空けて 2 つを横に並べる（間隔 4px）。アイコン 16px と文言 13px を 6px
+   空けて並べ、高さ 28px・padding 0 8px・枠 1px・角丸 6px。状態表現は DSP-101（.tb-btn と同じ形）で、
+   **選んでいる向き（aria-pressed="true"）はトグル ON**（背景 --accent-subtle、アイコンと文言 --accent-fg） */
+.treesort-dirs {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.treesort-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-default);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--motion-hover) ease;
+}
+
+.treesort-dir:hover {
+  background: var(--neutral-muted);
+}
+
+.treesort-dir:active {
+  background: var(--neutral-muted-strong);
+}
+
+/* :hover より後に置く（.pane-btn[aria-expanded="true"] と同じ理由） */
+.treesort-dir[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent-subtle);
+}
+
+/* --- 図の見た目の枚（DSP-175, UI-028, IMP-256。4.169.0） ---
+   外観はフィルターの枚（DSP-115）と同じで、幅と位置と中身だけが違う。位置は diagramstyle.js がボタンから求める（左端を
+   ボタンの左端に）。種類ごとの組を、境の線と上下 8px で分ける */
+.diagramstyle {
+  position: fixed;
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  padding: var(--space-2) 12px;
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.ds-head {
+  display: flex;
+  align-items: center;
+  height: var(--pane-btn-size);
+}
+
+.ds-title {
+  flex: 1;
+  font-weight: 600;
+  line-height: var(--pane-btn-size);
+}
+
+.ds-group + .ds-group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-muted);
+}
+
+.ds-name {
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.ds-styles,
+.ds-colors {
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+
+.ds-styles {
+  gap: 16px;
+}
+
+.ds-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-style > input {
+  flex: none;
+  margin: 0;
+}
+
+.ds-colors {
+  gap: var(--space-2);
+}
+
+.ds-color-label {
+  flex: none;
+  width: 48px;
+  color: var(--fg-muted);
+}
+
+/* 色の見本。塗りは箱の地、枠は箱の枠（DSP-275）。両方のテーマの値を diagramstyle.js が変数に置き、ここで選ぶ */
+.ds-swatch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ds-light-border);
+  border-radius: 4px;
+  background: var(--ds-light-box);
+}
+
+[data-theme="dark"] .ds-swatch {
+  border-color: var(--ds-dark-border);
+  background: var(--ds-dark-box);
+}
+
+/* 色を選ばない: 左下から右上への斜線。テーマの規則より後に置く */
+.ds-swatch.is-none,
+[data-theme="dark"] .ds-swatch.is-none {
+  border: 1px solid var(--border-default);
+  background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--danger-fg) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) var(--canvas-default);
+}
+
+.ds-swatch:hover {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+/* 選んでいる見本の輪（2px 離す）。色だけに頼らない——名前も右に出る（UI-028） */
+.ds-swatch:has(> input:checked) {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 2px;
+}
+
+/* フォーカスは、輪のさらに外側に出す（DSP-016。選んでいる見本と重ねても見分けられるように） */
+.ds-swatch:has(> input:focus-visible) {
+  box-shadow: 0 0 0 4px var(--canvas-overlay), 0 0 0 7px var(--accent-emphasis);
+}
+
+/* ラジオボタンそのものは見せない。見本の全面に重ねて、押す・Tab・方向キーを受ける */
+.ds-swatch > input {
+  position: absolute;
+  inset: -2px;
+  margin: 0;
+  opacity: 0;
+}
+
+.ds-color-name {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+/* 見た目が Default でない間は押せない。**選んでいた色の輪は残す**（戻すとその色になる。FR-073） */
+.ds-swatch:has(> input:disabled) {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+.ds-colors:has(input:disabled) > .ds-color-name {
+  color: var(--fg-subtle);
+}
+
+/* --- 図の保存の枚（DSP-174, UI-058, IMP-254。4.116.0） ---
+   外観はフィルターの枚（DSP-115）と同じ。**本文から開いたら #viewer の中、拡大画面から開いたら #expand-view の中に
+   置く**（pngpanel.js が移す）。位置（--pngpanel-left / --pngpanel-top）は pngpanel.js が器の内容の座標で求め、
+   本文のスクロールでは求め直さない（#viewer の中にあり、ボタンと一緒に流れる）。幅は器の内容の幅 − 16px まで
+   （#viewer は横にスクロールしない）。本文から開いたときは 50（DSP-015）、拡大画面の中では操作バーと舞台より手前。
+   **トランジションなし**（DSP-050） */
+.pngpanel {
+  position: absolute;
+  left: var(--pngpanel-left, 8px);
+  top: var(--pngpanel-top, 8px);
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 16px));
+  padding: var(--space-2) 12px;
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 13px;
+  color: var(--fg-default);
+}
+
+.pngpanel-head {
+  display: flex;
+  align-items: center;
+  height: var(--pane-btn-size);
+}
+
+.pngpanel-title {
+  flex: 1;
+  font-weight: 600;
+  line-height: var(--pane-btn-size);
+}
+
+/* 閉じるボタンは保存の途中は disabled（DSP-101 の「無効」） */
+.pngpanel-close:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* 3 つの組（Scale / Colors / Background）を 1 組 1 行に（行の高さ 28px・行の間 4px）。左に組の名前（幅 88px・
+   --fg-muted）、右にラジオボタンを横に並べる（ラジオボタンと文言の間 6px・選択肢の間 12px）。**中身の幅が足りなければ
+   ラジオボタンの行を折り返す**（約 256px が要る） */
+.pngpanel-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: var(--space-1);
+}
+
+.pngpanel-group-name {
+  flex: none;
+  width: 88px;
+  margin-right: -12px;
+  color: var(--fg-muted);
+}
+
+.pngpanel-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+}
+
+/* ラジオボタンの見た目はエンジンの既定に委ねる（色は base.css。DSP-011） */
+.pngpanel-option > input {
+  margin: 0;
+}
+
+/* 作れない倍率（DSP-174）。ラジオボタンは disabled（エンジンの既定の淡色）、文言は --fg-subtle（DSP-101 の「無効」） */
+.pngpanel-option > input:disabled + span {
+  color: var(--fg-subtle);
+}
+
+/* 1x でも作れない図の注意の行（12px・--attention-fg。UI-058） */
+.pngpanel-note {
+  margin: var(--space-2) 0 0;
+  font-size: 12px;
+  color: var(--attention-fg);
+}
+
+/* 下の行: 項目の下に 8px 空けて、左に出来上がりの画素数、右に Save... */
+.pngpanel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.pngpanel-size {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Save... は文字のボタン。状態表現は DSP-101 とし、**「通常」と「無効」の地だけを --canvas-subtle に上書きする**
+   （DSP-174）。押せないとき（1x でも作れない図・保存の途中）は aria-disabled（disabled にしない——フォーカスが body へ
+   落ちる。IMP-254） */
+.pngpanel-save {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--canvas-subtle);
+  color: var(--fg-default);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--motion-hover) ease;
+}
+
+.pngpanel-save:hover {
+  background: var(--neutral-muted);
+}
+
+.pngpanel-save:active {
+  background: var(--neutral-muted-strong);
+}
+
+.pngpanel-save[aria-disabled="true"],
+.pngpanel-save[aria-disabled="true"]:hover {
+  color: var(--fg-subtle);
+  background: var(--canvas-subtle);
+  cursor: default;
 }
 
 /* --- ファイルツリー（DSP-112, DSP-330） --- */
@@ -278,7 +803,8 @@
   box-shadow: inset 2px 0 0 var(--accent-fg);
 }
 
-/* キーボードで移動したときのフォーカスリング（DSP-016, DSP-330, IMP-248）。
+/* キーボードで移動したときのフォーカスリング（DSP-016, DSP-330, IMP-248）。**キーで選んだ項目の印（is-key-active。
+   treekeys.js）でも出す**——WebKitGTK は、マウスで押した後にキーで移った項目へ :focus-visible を立てない（BUG-054）。
 
    **li ではなく行に出す。** li は配下の <ul> を含むため、展開中にリングを
    出すと木全体が囲まれる。base.css の :focus-visible が全要素にリングを
@@ -288,7 +814,8 @@
   outline: none;
 }
 
-.tree-item:focus-visible > .tree-row {
+.tree-item:focus-visible > .tree-row,
+.tree-item.is-key-active > .tree-row {
   outline: 2px solid var(--accent-fg);
   outline-offset: -1px;
 }
@@ -315,6 +842,7 @@
   display: flex;
   align-items: center;
   height: 24px; /* 行の高さ（DSP-113） */
+  scroll-margin-top: 28px; /* 上に留まる見出しの行（28px）の下に来るようにする（DSP-113。BUG-060） */
   /* 1 レベルあたり 12px のインデント（UI-040, DSP-113） */
   padding-left: calc(var(--space-2) + var(--depth, 0) * var(--space-3));
   padding-right: var(--space-2);
@@ -363,8 +891,10 @@
 
 .code-block {
   position: relative;
-  margin: var(--md-16) 0;
+  /* 上 0・下 16px（GitHub の .highlight。DSP-250。BUG-076——上下 16px だと、リストの項目の先頭で上に隙間ができた） */
+  margin: 0 0 var(--md-16);
 
+  color: var(--fg-default); /* 引用（--fg-muted）の中でも本文の色にする（DSP-250。BUG-069） */
   background: var(--canvas-subtle);
   border-radius: var(--radius-block);
 
@@ -381,6 +911,69 @@
   padding: var(--md-16);
   /* 溢れたら**折り返さずに**横スクロールさせる（MD-032, DSP-250） */
   overflow-x: auto;
+}
+
+/* 右の余白は、右上に重ねて置くボタンの分だけ空ける（DSP-250。BUG-232）。空けないと、1 行目が長いとき、右端まで動かしても終わりの文字が
+   ボタンの下に残る。コピーだけなら 8 ＋ 28 ＋ 8、編集モードの編集か図の切り替えが並べば 4 ＋ 28 ずつ足す。ボタンは倍率に追随しない
+   （DSP-021）ので px で、16px の余白のほうが広くなる倍率ではそちらを使う。.raw-code は、既定の表示ではボタンを出さない。
+   GitHub view では、MarkView だけのボタンが並ぶ Mermaid にだけ当てる（ほかはコピーボタンがコードの右の列に出る。github.css） */
+.markdown-body .code-block:not(.raw-code) > pre {
+  padding-right: max(var(--md-16), 44px);
+}
+
+.markdown-body .code-block:is(.is-code-shown, :has(> .media-actions > .media-btn-edit)) > pre {
+  padding-right: max(var(--md-16), 76px);
+}
+
+.markdown-body .code-block.is-code-shown:has(> .media-actions > .media-btn-edit) > pre {
+  padding-right: max(var(--md-16), 108px);
+}
+
+/* 中身が空のコードブロックは、コピーボタンの収まる高さにする（DSP-250。BUG-193）。倍率 100 % で、上下のパディング 16px と合わせて 44px
+   （ボタン 28px ＋ 上下 8px。GitHub の、色の付かない空のブロックと同じ）。空の code は行を持たず、pre がパディングだけの 32px になる */
+.markdown-body .code-block > pre > code:empty {
+  display: block;
+  min-height: var(--md-12);
+}
+
+/* リストの項目の中のコードの器の先頭に、項目の印（黒丸と番号）を置く、高さ 0 の行を足す（DSP-250。BUG-192）。WebKitGTK は、項目の印を、
+   項目の中の最初の行がある器の中に置く。項目がコードブロックから始まると、横に動く pre の中に入り、はみ出した印が切り取られて見えず、
+   行も印の分だけ高くなる。**pre の外に行があれば、印はそこに付く。** Chromium は印の位置が変わらない。
+   行の高さは、コードの 1 行に、pre の上下の内側の余白を足したもの——行の真ん中がコードの 1 行目と重なり、印（本文の大きさ）が行に
+   収まって、行を押し広げない。.raw-pre は、コピーのボタンを置かない生の pre の器（decorate.js の wrapListPre） */
+.markdown-body li :is(.code-block, .raw-pre)::before {
+  content: "\200b";
+  display: block;
+  height: 0;
+  line-height: calc(1em * var(--line-height-code) + 2 * var(--md-16));
+}
+
+.markdown-body li .raw-pre::before {
+  font-family: var(--font-mono);
+  font-size: 85%;
+}
+
+/* 描けなかった図では、上に出す理由の行（余白 8px・12px の文字。DSP-270）に合わせる */
+.markdown-body li .code-block:has(> :is(.mermaid-error, .plantuml-error, .wavedrom-error):not([hidden]))::before {
+  font-size: var(--md-12);
+  line-height: calc(1em * var(--line-height-code) + 2 * var(--md-8));
+}
+
+/* 描いた図では、本文の 1 行と同じ行にして、印を図の上端の 1 行目に出す（DSP-250。4.340.0。BUG-249）。行が無いと、印は図を置いた
+   行の下端に付く。**器の書体（等幅）のままにしない**——文字の基準線がずれて、図が 1px 下がる */
+.markdown-body li .code-block:has(> :is(.mermaid-rendered, .plantuml-rendered, .wavedrom-rendered):not([hidden]))::before {
+  font-family: var(--font-ui);
+  font-size: var(--md-em);
+  line-height: var(--line-height-body);
+}
+
+/* 下の余白は、.code-block と同じく器が持つ */
+.markdown-body .raw-pre {
+  margin: 0 0 var(--md-16);
+}
+
+.markdown-body .raw-pre > pre {
+  margin: 0;
 }
 
 /* --- コピーボタン（DSP-251, DSP-252） --- */
@@ -419,35 +1012,40 @@
 
 /* --- GitHub Alerts（DSP-260, DSP-261） --- */
 
-/* 種別ごとの色は --alert-color に入れ、枠とラベルの両方から参照する
+/* 種別ごとの色は --alert-color（ラベル）と --alert-border（左の線。GitHub と同じ。4.150.0）に入れる
    （DSP-261）。**この宣言は #app の内側で行うため**、var() はテーマの
    切り替わった値に解決される（:root に置くと Light に固定される）。 */
 .markdown-alert-note {
   --alert-color: var(--accent-fg);
+  --alert-border: var(--alert-note-border);
 }
 
 .markdown-alert-tip {
   --alert-color: var(--success-fg);
+  --alert-border: var(--alert-tip-border);
 }
 
 .markdown-alert-important {
   --alert-color: var(--done-fg);
+  --alert-border: var(--alert-important-border);
 }
 
 .markdown-alert-warning {
   --alert-color: var(--attention-fg);
+  --alert-border: var(--alert-warning-border);
 }
 
 .markdown-alert-caution {
   --alert-color: var(--danger-fg);
+  --alert-border: var(--alert-caution-border);
 }
 
 .markdown-alert {
-  margin: var(--md-16) 0;
+  margin: 0 0 var(--md-16); /* 上 0・下 16px（GitHub と同じ。DSP-260。BUG-076） */
   padding: var(--md-8) var(--md-16);
 
   /* 左だけ角丸にしない。色の帯を途切れさせないため（DSP-260） */
-  border-left: var(--md-4) solid var(--alert-color);
+  border-left: var(--md-4) solid var(--alert-border);
   border-radius: 0 var(--radius-block) var(--radius-block) 0;
 
   /* 背景は敷かない（DSP-260）。本文と地続きに見せる */
@@ -462,7 +1060,10 @@
   margin-top: 0;
 }
 
-.markdown-body .markdown-alert > :last-child {
+/* 末尾は行の目印（span.line-mark。IMP-129）を数えない（DSP-121。4.117.0。書き方は markdown.css の本文の末尾と同じ）。
+   見出しかコードブロックで終わるときは 0 にしない（GitHub と同じ 16px。表と Mermaid の図と、中が文字だけの生 HTML の pre は 0。DSP-260。
+   4.227.0 / 4.230.0） */
+.markdown-body .markdown-alert > .is-tail.is-tail:not(:where(h1, h2, h3, h4, h5, h6, .code-block:not([data-mermaid]))) {
   margin-bottom: 0;
 }
 
@@ -483,6 +1084,26 @@
 
 /* 描画が済んだブロックは図として見せる。コードブロックの地を外す。
    コピーボタンは残す（FR-060, IMP-115）。 */
+/* 図の中の SVG のリンクの、フォーカスの枠（DSP-016, IMP-296, UI-021。4.326.0。BUG-237）。WebKitGTK は、SVG の中の要素の outline を
+   描かないので、linkring.js がリンクの中に置いた四角を、:focus-visible の間だけ見せる。**両方の環境で同じにし**、四角のある
+   リンクの outline は消す */
+.link-ring {
+  display: none;
+  fill: none;
+  stroke: var(--accent-fg);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke; /* 図を縮めて表示していても 2px */
+  pointer-events: none;
+}
+
+svg a:focus-visible > .link-ring {
+  display: inline;
+}
+
+svg a:has(> .link-ring) {
+  outline: none;
+}
+
 .code-block:has(> .mermaid-rendered) {
   background: var(--canvas-default);
   border-radius: 0;
@@ -495,6 +1116,30 @@
 .mermaid-rendered svg {
   max-width: 100%;
   height: auto;
+}
+
+/* 本文の文字の決まりを、図のラベルに及ぼさない（MD-080, DSP-270, IMP-231。4.168.0）。Mermaid 13 はラベルの幅を body の直下で
+   測る。本文の overflow-wrap などを引き継ぐと、描いた後に折り返しが増え、文字が箱からはみ出して切れる。
+   **図を中央に置く text-align（上の .mermaid-rendered）も引き継がせない**（4.293.0。BUG-218）——折り返しの幅（120px）より長い
+   語のラベルは、幅 120px の要素から右へあふれる形で測られる。その要素を箱の中央に置くと、あふれた文字が箱の外へ出て切れる。
+   ラベルの行の中央寄せは、Mermaid が中の要素に付けている。left と書かない（dir="rtl" の中では、左へあふれる） */
+.mermaid-rendered foreignObject {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: auto;
+  letter-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+}
+
+/* 図の PNG 保存で、色を変えて描き直す間だけ使う、画面の外の見えない器（lazy.js の renderMermaidImage。4.168.0）。
+   display: none にしない——ラベルを差し込めても、大きさを測れなくなる */
+.mermaid-offscreen {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* テーマの切り替えで描き直す間は、描き直す前の高さを保つ（DSP-370）。値は drawing.js の holdHeight が
@@ -521,8 +1166,11 @@
 
 /* --- PlantUML（DSP-272） --- */
 
-/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。 */
-.code-block:has(> .plantuml-rendered) {
+/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。
+   **図の地と角丸は、描き終えた器（描いている印 data-pending の無いもの）を持つブロックにだけ当てる**（DSP-272,
+   IMP-233。BUG-037）。描いている間は、原文の後ろに隠した器があっても DSP-250 のコードブロックの見た目のまま。
+   **hidden の有無で選ばない**——描き終えた図を編集する間も器は hidden で隠れ、そのときは図の地のまま（Mermaid と同じ） */
+.code-block:has(> .plantuml-rendered:not([data-pending])) {
   background: var(--canvas-default);
   border-radius: 0;
 }
@@ -536,6 +1184,18 @@
   height: auto;
 }
 
+/* 見た目の設定が Classic の図を Dark で描いたとき（FR-073, MD-092, DSP-272。4.169.0）。この見た目に暗い色の版は無く、明るい色で
+   描くので、図の地だけを白くする。**印は puml.js が付け、SVG は変えない**（PNG 保存の Transparent に地を残さない）。器の幅は
+   図に合わせる（本文の幅まで） */
+.plantuml-rendered.is-light-ground {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
 /* 描画しなかった理由。ソースはコードブロックのまま残す（FR-110, DSP-272）。
    **構文エラーはここへ来ない。** PlantUML 自身がエラー図を返すため、
    図として表示する（FR-024）。 */
@@ -546,6 +1206,53 @@
   color: var(--danger-fg);
 }
 
+/* --- WaveDrom（DSP-274。4.131.0） --- */
+
+/* DSP-270（Mermaid）と同じ枠に収める。値の違うところだけを書く。図は data: URL の img で出す（IMP-234, MD-089）。
+   描いている間は原文がコードブロックの見た目のまま（Mermaid と同じく、描き終えてから原文と入れ替える） */
+.code-block:has(> .wavedrom-rendered) {
+  background: var(--canvas-default);
+  border-radius: 0;
+}
+
+.wavedrom-rendered {
+  text-align: center; /* 本文幅の中央（DSP-274） */
+}
+
+/* 本文幅に収まるよう縦横比を保って縮める（原寸表示中を除く。DSP-124）。大きさは img の width / height の属性（できた図の
+   大きさ）から決まる。**図は地を塗らない**（ページの色を見せる。DSP-274）——画像の地（DSP-123）を当てない */
+.markdown-body .wavedrom-rendered img {
+  max-width: 100%;
+  height: auto;
+  background-color: transparent;
+}
+
+/* 描けなかった理由。原文はコードブロックのまま残す（FR-150, DSP-274。DSP-270 と同じ見た目） */
+.markdown-body .wavedrom-error {
+  margin: 0;
+  padding: var(--md-8) var(--md-16) 0;
+  font-size: var(--md-12);
+  color: var(--danger-fg);
+}
+
+/* コードの表示の図（FR-124, DSP-270, DSP-272, DSP-274。4.186.0）。描いた図の器は隠れて残っているので、上の 3 つの「図の地と角丸」を
+   コードブロック（DSP-250）のものに戻す。**上の 3 つより強く、後に置く**（PlantUML の規則は印の否定の分だけ強い） */
+.markdown-body .code-block.is-code-shown {
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+}
+
+/* 理由の行を、右上に重ねて置くボタン（コピーと、編集モードの編集）の下に入れない（DSP-128。4.186.0。BUG-126）。右の余白を、並んで
+   いるボタンの分だけ空ける——コピーだけなら 8 ＋ 28 ＋ 8、編集も並べば 8 ＋ 28 ＋ 4 ＋ 28 ＋ 8。**1 行目だけにせず、すべての行に
+   効かせる**（折り返しの位置をそろえる）。ボタンは倍率に追随しない（DSP-021）ので、この余白も px。上の 3 つの規則より後に置く */
+.markdown-body :is(.mermaid-error, .plantuml-error, .wavedrom-error) {
+  padding-right: 44px;
+}
+
+.markdown-body .code-block:has(> .media-actions > .media-btn-edit) > :is(.mermaid-error, .plantuml-error, .wavedrom-error) {
+  padding-right: 76px;
+}
+
 /* --- 数式（DSP-271） --- */
 
 /* KaTeX の既定色を上書きし、テーマに追従させる（DSP-271） */
@@ -554,11 +1261,30 @@
   color: var(--fg-default);
 }
 
-.math-block {
+/* data-display は、段落の途中の、独立した行に描く数式（IMP-113。BUG-145） */
+.math-block,
+.math-inline[data-display] {
+  display: block;
   margin: var(--md-16) 0;
   text-align: center;
-  /* 横に溢れる場合はその要素の中で横スクロールさせる（DSP-271） */
+}
+
+/* 横に溢れる場合は、その式の中で横スクロールさせる（DSP-271）。**動かすのは、外の器ではなく、中の器（KaTeX の .katex-display）**——
+   WebKitGTK は、リストの項目の印（黒丸と番号）を、項目の最初の行がある器の中に置く。外の器を overflow にすると、器の左の外に出る印が
+   切り取られて見えない。行の中の箱（inline-block）にするのは、印の行と式の行を分けないため（分かれると、式が 1 行分下がる。4.245.0。
+   BUG-174）。上下の余白は、KaTeX の margin と同じ大きさを内側に取る（外側だと、器に縦のスクロールバーが出る） */
+.markdown-body .katex-display {
+  display: inline-block;
+  width: 100%;
+  margin: 0;
+  padding: 1em 0;
   overflow-x: auto;
+  vertical-align: middle;
+}
+
+/* 器の行の高さ（本文と同じ）を式の行に効かせない。効くと、背の低い式の器が 1px ほど高くなる */
+:is(.math-block, .math-inline[data-display]):has(> .katex-display) {
+  line-height: 0;
 }
 
 /* 描画に失敗した数式。元のソースがそのまま残る（MD-060, DSP-271） */
@@ -684,6 +1410,11 @@
   background: var(--canvas-subtle);
 }
 
+/* コメントペインを出している間は、その幅だけ左へ寄せる（●と重ねない。UI-059, DSP-160。4.169.0） */
+.viewer.has-comments .searchbar {
+  right: calc(var(--space-4) + var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px));
+}
+
 /* --- ヒットの強調（DSP-161） --- */
 
 /* **.markdown-body を付けて詳細度を上げる。** markdown.css が
@@ -699,6 +1430,20 @@
 .markdown-body mark.search-hit-current {
   background: var(--search-hit-current);
   box-shadow: 0 0 0 1px var(--attention-fg);
+}
+
+/* コメントのハイライトと重なった文字では、検索のヒットの地を見せる（DSP-161, DSP-132。4.169.0。下線は残る） */
+.markdown-body mark.search-hit::highlight(mv-comment-yellow),
+.markdown-body mark.search-hit::highlight(mv-comment-red),
+.markdown-body mark.search-hit::highlight(mv-comment-blue),
+.markdown-body mark.search-hit::highlight(mv-comment-green),
+.markdown-body mark.search-hit::highlight(mv-comment-gray),
+.markdown-body mark.search-hit::highlight(mv-comment-yellow-current),
+.markdown-body mark.search-hit::highlight(mv-comment-red-current),
+.markdown-body mark.search-hit::highlight(mv-comment-blue-current),
+.markdown-body mark.search-hit::highlight(mv-comment-green-current),
+.markdown-body mark.search-hit::highlight(mv-comment-gray-current) {
+  background-color: transparent;
 }
 
 /* --- 情報ダイアログ（DSP-170, DSP-171） --- */
@@ -805,7 +1550,7 @@
 .about-table {
   display: grid;
   grid-template-columns: 96px 1fr;
-  align-items: center;
+  align-items: start; /* 折り返した Bundled 行でも、ラベルを 1 行目に置く */
   gap: 0 var(--space-2);
   margin: 0;
   font-size: 13px;
@@ -834,10 +1579,12 @@
   text-decoration: underline;
 }
 
-/* Bundled 行。項目を横に並べる（UI-100） */
+/* Bundled 行。項目を横に並べ、入りきらなければ項目の切れ目で折り返す（UI-100, DSP-171）。
+   資産が 5 つになり、最小の幅のウィンドウでは 1 行に入らない。 */
 .about-vendors {
-  display: inline-flex;
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
 }
 
 /* ライセンス欄だけがダイアログの残りを受け持つ。ここが縮むことで、
@@ -949,6 +1696,16 @@
   color: var(--fg-default);
 }
 
+/* 開くファイルの名前（DSP-172, UI-103。4.75.0）。見出しの下の 1 段。ベース名だけで、長ければ末尾を省略する */
+.editor-file {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .editor-list {
   display: flex;
   flex-direction: column;
@@ -1049,7 +1806,7 @@
   pointer-events: none;
 }
 
-/* ラベル: 右下。スクロールバーの内側に置く（幅は editmode.js が測って --viewer-scrollbar-width に入れる。
+/* ラベル: 右下。スクロールバーの内側に置く（幅は editmode.js が測って、このラベルの --viewer-scrollbar-width に入れる。
    測れない間は 0 で、スクロールバーに少し重なることを許容する）。検索バー（右上）と重ならない */
 .editmode-badge {
   position: absolute;
@@ -1070,6 +1827,48 @@
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* コメントペインを出している間は、その幅だけ左へ寄せる（●と重ねない。DSP-126, UI-059。4.169.0） */
+.viewer.has-comments ~ .editmode-badge {
+  right: calc(12px + var(--viewer-scrollbar-width, 0px) + var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px));
+}
+
+/* --- 重ねる横スクロールバー（DSP-135, IMP-258。4.186.0） ---
+
+   本文ペインの下端に重ねる。左右の位置は hscroll.js が、対象の見えている端にそろえる。**溝は透かさず、出している間は薄くしない**
+   （WebKitGTK の元のスクロールバーは薄れて消える。FR-125）。高さは倍率に追随しない（画面の部品） */
+.hscroll {
+  position: absolute;
+  bottom: 0;
+  z-index: var(--z-content);
+  box-sizing: border-box;
+  height: 14px;
+  background: var(--canvas-subtle);
+  border-top: 1px solid var(--border-default);
+  cursor: default;
+}
+
+.hscroll-thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: 8px;
+  background: var(--fg-subtle);
+  border-radius: 4px;
+}
+
+.hscroll-thumb:hover {
+  background: var(--fg-muted);
+}
+
+.hscroll-thumb.is-dragging {
+  background: var(--fg-default);
+}
+
+/* バーを出している間は、編集モードのラベルを上へ寄せる */
+.hscroll:not([hidden]) ~ .editmode-badge {
+  bottom: 26px;
 }
 
 /* --- 拡大画面（DSP-173, UI-104, IMP-253） --- */
@@ -1138,6 +1937,18 @@
   cursor: default;
 }
 
+/* PNG 保存（DSP-173。4.116.0。図のときだけ）。`+` との間は 12px（gap の 4px に 8px を足す）。保存の枚を開いている間は
+   トグル ON（.tb-btn[aria-expanded="true"]）、**保存の途中（#app.is-png-saving。IMP-254）は枚を開いていても「無効」を優先する** */
+.expand-bar .expand-png {
+  margin-left: var(--space-2);
+}
+
+#app.is-png-saving .expand-bar .expand-png {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
 /* 舞台: 操作バーの下の残り全体。ドラッグで文字を選択しない（UI-104） */
 .expand-stage {
   position: relative;
@@ -1165,13 +1976,47 @@
   outline: 1px solid var(--border-muted);
 }
 
-/* 図と画像はその器いっぱいに描く。画像の image-rendering は既定のまま（ぼやけてよい。FR-122） */
+/* Classic の PlantUML を Dark で描いた図（本文の器の is-light-ground。expand.js が引き継ぐ。DSP-272） */
+.expand-content.is-light-ground {
+  background: #ffffff;
+}
+
+/* 図と画像はその器いっぱいに描く。画像の image-rendering は既定のまま（ぼやけてよい。FR-122）。<picture> は要素ごと移し、
+   体裁は中の img に当てる（DSP-124。BUG-100） */
+.expand-content > picture {
+  display: contents;
+}
+
 .expand-content > svg,
-.expand-content > img {
+.expand-content > img,
+.expand-content > picture > img {
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
+}
+
+/* 図の中のリンク（MD-081, DSP-173。4.186.0。BUG-129）。本文のリンクの体裁（markdown.css の .markdown-body a）は、本文の外にある
+   この画面には当たらず、ブラウザの既定の青で出ていた。**色と下線を、本文の中の図と同じにする**（行き先の無い a も。BUG-094）。
+   図は表示倍率に追随しない（DSP-021）ので、下線の位置は倍率 100 % のときの本文の値にする */
+.expand-content a {
+  color: var(--accent-fg);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--font-size-body) * 0.2);
+}
+
+.expand-content a:not([*|href]) {
+  color: inherit;
+}
+
+.expand-content a:not([*|href], [name], [id]) {
+  text-decoration: none;
+}
+
+/* リンクを押しても何も起きない（UI-104）ので、カーソルは舞台のもののままにする。Mermaid は、click を付けたノードに cursor 属性を書く */
+.expand-content a,
+.expand-content [cursor] {
+  cursor: inherit;
 }
 
 /* 本文に残す代わりの要素: 移す前の大きさだけを持ち、何も描かない（本文のレイアウトを動かさない）。
@@ -1181,6 +2026,96 @@
   display: inline-block;
   width: var(--placeholder-width);
   height: var(--placeholder-height);
+}
+
+/* --- 表の拡大画面（DSP-176, UI-104, IMP-259。4.186.0） ---
+
+   同じ #expand-view に、別の操作バーと舞台を入れて使う（is-table）。舞台は .markdown-body も持ち、文字・罫線・しま模様・GitHub view は
+   本文の表の規則がそのまま当たる。ここに書くのは、本文と違う所だけ。文字の大きさ（--table-zoom）は、本文の倍率の代わりに効かせる */
+.expand-view.is-table > .expand-stage {
+  --zoom: var(--table-zoom);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  /* 固定した見出しと列の重なり順を、舞台の中に閉じる */
+  isolation: isolate;
+  user-select: text;
+  cursor: auto;
+  background: var(--canvas-default);
+}
+
+.expand-view.is-table > .expand-stage:focus-visible {
+  outline: none;
+}
+
+/* 重ねる横スクロールバー（L1。DSP-135）を出している間は、最後の行をその下に隠さない */
+.expand-view.is-table:has(> .hscroll:not([hidden])) > .expand-stage {
+  padding-bottom: 14px;
+}
+
+/* 本文では表そのものが横に動く器（DSP-122）。ここでは舞台が動く。**collapse のままでは、固定したセルの線が流れる**ので、セルの右と下に
+   だけ線を引く（見た目は同じ 1px） */
+.expand-view.is-table > .expand-stage > table {
+  display: table;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+  border-collapse: separate;
+}
+
+.expand-view.is-table > .expand-stage > table > * > tr > :is(th, td) {
+  border-width: 0 1px 1px 0;
+}
+
+/* 見出しは、2 行あっても丸ごと上端に固定する。印は tableexpand.js が付ける（thead か、thead の無い表の先頭の行） */
+.expand-view.is-table > .expand-stage .is-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.expand-view.is-table > .expand-stage.is-column-fixed > table > * > tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  border-inline-end: 2px solid var(--border-default);
+}
+
+/* 左上の角。ほかの見出しの並べ替えのボタン（--z-copy）も、その下を流れる */
+.expand-view.is-table > .expand-stage.is-column-fixed :is(thead.is-table-head > tr, tr.is-table-head) > :first-child {
+  z-index: calc(var(--z-copy) + 1);
+}
+
+/* 下を流れる文字を透かさない。しま模様の行では、その行の地 */
+.expand-view.is-table > .expand-stage.is-column-fixed > table > * > tr > td:first-child {
+  background-color: inherit;
+}
+
+/* セルの書き換え・チェックボックス・リンクは、ここでは働かない（FR-126）。押せる見た目にしない */
+.expand-view.is-table > .expand-stage table :is(th, td).is-editable,
+.expand-view.is-table > .expand-stage table :is(th, td).is-editable:hover {
+  outline: none;
+  cursor: auto;
+}
+
+.expand-view.is-table > .expand-stage input[type="checkbox"] {
+  pointer-events: none;
+}
+
+.expand-view.is-table > .expand-stage a {
+  cursor: auto;
+}
+
+/* セルの中の図と画像のボタンは、本文でだけ使う（拡大画面を重ねて開かない） */
+.expand-view.is-table .media-actions {
+  display: none;
+}
+
+/* 本文に残す代わりの要素。表は本文の流れの中のブロックなので、これもブロックにする */
+#app.is-table-expanded .markdown-body .expand-placeholder {
+  display: block;
 }
 
 /* --- 右クリックメニュー（FR-063, UI-085, DSP-140） --- */
@@ -1201,6 +2136,8 @@
 }
 
 .contextmenu-item {
+  /* 印（.contextmenu-check）とサブメニューの矢印（.contextmenu-chevron）の置き場の基準（DSP-141） */
+  position: relative;
   display: block;
   width: 100%;
   height: 28px;
@@ -1217,12 +2154,23 @@
   cursor: pointer;
 }
 
-/* ホバーとキーボードで選んだ項目（DSP-140）。**:focus ではなく :focus-visible で塗る**——マウスで開いたときも
-   最初の項目へフォーカスを移すため、:focus で塗ると選んでいない項目が選ばれて見える。
-   フォーカスリングは base.css の :focus-visible（DSP-016）が重ねる */
-.contextmenu-item:hover:not(:disabled),
-.contextmenu-item:focus-visible {
+/* ホバーと、キーで選んだ項目（is-active。menukeys.js が付け外しする。DSP-140。4.130.0）。**:focus でも :focus-visible
+   でも塗らない**——マウスで開いたときも最初の項目へフォーカスを移すため、:focus で塗ると選んでいない項目が選ばれて
+   見える。:focus-visible は、WebKitGTK がマウスで開いた後のキーの移動に立てない（BUG-054）。
+   **キーで動かしている間は、止まっているマウスの下の項目を塗らない**（2 か所が選ばれて見えないように） */
+.contextmenu:not(:has(.is-active)) .contextmenu-item:hover:not(:disabled),
+.contextmenu-item.is-active {
   background: var(--neutral-muted);
+}
+
+/* リングも印で出す（DSP-016 と同じ体裁）。:focus-visible のリング（base.css）は、印の無い項目では打ち消す */
+.contextmenu-item:focus-visible {
+  outline: none;
+}
+
+.contextmenu-item.is-active {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: -1px;
 }
 
 /* 使えない項目。DSP-101 の「無効」に揃え、文字を淡くし、カーソルは既定のまま、ホバー効果を出さない */
@@ -1235,6 +2183,148 @@
   height: 1px;
   margin: 4px 0;
   background: var(--border-muted);
+}
+
+/* --- サブメニューと文字色の一覧（DSP-141） --- */
+
+/* Text color のサブメニューと、ツールバーから開いた文字色の一覧は、幅の最小値だけが右クリックメニューと違う */
+.contextmenu-sub,
+.contextmenu.is-color-list {
+  min-width: 140px;
+}
+
+/* 印の列。**修飾の項目を含むメニューだけ**、すべての項目が左に 16px の列を取り、印の無い項目も文字の頭をそろえる。
+   含まないメニューは v1.1.0 のまま列を取らない（列 16px と文字の間 8px） */
+.contextmenu:has([role="menuitemcheckbox"], [role="menuitemradio"]:not(.marks-right)) :is(.contextmenu-item, .comment-counts) {
+  padding-left: calc(12px + 16px + 8px);
+}
+
+.contextmenu-check {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-default);
+  transform: translateY(-50%);
+}
+
+/* 印を右端に置く項目（コメントの●のメニューの色。DSP-140。4.186.0） */
+.contextmenu-item.marks-right {
+  padding-right: calc(12px + 16px + 8px);
+}
+
+.contextmenu-item.marks-right > .contextmenu-check {
+  right: 12px;
+  left: auto;
+}
+
+/* 右端のキーの名前（コメントペインの上端のメニュー。DSP-141。4.186.0） */
+.contextmenu-item:has(> .contextmenu-key) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.contextmenu-key {
+  color: var(--fg-subtle);
+}
+
+/* 数の表示の行（コメントペインの上端のメニュー。DSP-141。4.186.0）。押せないので、ホバーの地を付けない */
+.comment-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* 2 行目の Open と Done の間（4.317.0） */
+.comment-counts.is-states {
+  gap: 16px;
+}
+
+.comment-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-count > .comment-swatch {
+  width: 10px;
+  height: 10px;
+}
+
+/* 色の一覧の色の●（コメント）。文字色の見本（.color-swatch）と同じ置き方 */
+.contextmenu-item > .comment-swatch {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* サブメニューを持つ項目（Text color）の右端の矢印 */
+.contextmenu-item.has-submenu {
+  padding-right: calc(12px + 12px + 8px);
+}
+
+.contextmenu-chevron {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 12px;
+  height: 12px;
+  color: var(--fg-muted);
+  transform: translateY(-50%);
+}
+
+/* 色の見本。**塗りはいまのテーマで描く色**。本文の外にあるため、DSP-121 の文字色の規則（.markdown-body の中）に
+   頼らず、ここで背景に当てる。Default は見本を見せずに列を空ける（.is-blank） */
+.color-swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border: 1px solid var(--border-muted);
+  border-radius: 2px;
+}
+
+.color-swatch.is-blank {
+  visibility: hidden;
+}
+
+.color-swatch.md-color-red {
+  background-color: var(--md-color-red);
+}
+
+.color-swatch.md-color-orange {
+  background-color: var(--md-color-orange);
+}
+
+.color-swatch.md-color-yellow {
+  background-color: var(--md-color-yellow);
+}
+
+.color-swatch.md-color-green {
+  background-color: var(--md-color-green);
+}
+
+.color-swatch.md-color-blue {
+  background-color: var(--md-color-blue);
+}
+
+.color-swatch.md-color-purple {
+  background-color: var(--md-color-purple);
+}
+
+.color-swatch.md-color-gray {
+  background-color: var(--md-color-gray);
 }
 
 /* --- ドロップオーバーレイ（DSP-190） --- */
@@ -1287,4 +2377,578 @@
   to {
     opacity: 1;
   }
+}
+
+/* --- 行番号の列（DSP-130, UI-056, IMP-267。4.116.0） ---
+
+   列は #viewer（スクロールする唯一の器。position: relative）の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる
+   （IMP-202）。**幅は JS が桁数と倍率の変わったときに一度測って #markdown-frame と列の --line-col-width に書く**——本文の側の CSS で
+   1ch を使わない（#markdown の書体の 1ch は列の数字の幅と同じにならない）。番号の縦の位置は番号ごとの --line-top
+   （style.top を書かない）。番号は押せず、選べず、読み上げない（pointer-events / user-select。aria-hidden は index.html） */
+
+.linenumbers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-content);
+  width: var(--line-col-width, 0px);
+  pointer-events: none;
+  user-select: none;
+  color: var(--fg-muted);
+  /* コードブロックと同じ大きさ（本文の 85 %。倍率に追随する。--zoom は zoom.js が列にも入れる。DSP-021, IMP-242） */
+  font-family: var(--font-mono);
+  font-size: calc(var(--font-size-body) * var(--zoom, 100) / 100 * 0.85);
+  line-height: var(--line-height-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.linenumbers > .line-number {
+  position: absolute;
+  top: var(--line-top, 0px);
+  right: var(--space-2);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* 本文は今どおり中央（最大幅は --content-max-width）。**本文の左の余白が列の幅より狭いときだけ、本文の左端を列の右端に
+   そろえる**（その分だけ本文が狭まる。UI-056）。左右のパディングは変えない。**余白は、本文を包む器に付ける**（base.css の
+   .markdown-frame。IMP-202。BUG-240） */
+.viewer.has-line-numbers > .markdown-frame {
+  margin-left: max(var(--line-col-width, 0px), (100% - var(--content-max-width)) / 2);
+}
+
+/* --- コメントペインと●・ハイライト（DSP-132, UI-059, IMP-280, IMP-281。4.169.0） ---
+
+   ペインは行番号の列と同じく、#viewer の中・#markdown の外に絶対配置し、本文と一緒に縦に流れる（IMP-202）。**高さは本文の下端まで**
+   （--comment-pane-height は commentdots.js の fitPane が入れる）。本文が短ければ本文ペインの下端まで——絶対配置の 100% は、見えている
+   1 画面分の高さである。
+
+   **WebKitGTK のスクロールバーは本文に重なり、見えていない間も右端の押下を受け取る**ので、その幅（--overlay-scrollbar-width。
+   comments.js が起動時に 1 度測る。場所を取る形のスクロールバーなら 0）だけ左へ寄せる（4.179.0）。幅と●は倍率に追随しない */
+
+.comment-pane {
+  position: absolute;
+  top: 0;
+  right: var(--overlay-scrollbar-width, 0px);
+  z-index: var(--z-content);
+  width: var(--comment-pane-width);
+  height: max(100%, var(--comment-pane-height, 0px));
+  user-select: none;
+  cursor: pointer;
+}
+
+/* コメントを書けない文書（FR-161）。読むことはできる */
+.comment-pane.is-readonly {
+  cursor: default;
+}
+
+/* 本文は今どおり中央。**右の余白がペインの幅より狭いときだけ、その分だけ本文を狭める**（行番号の列と同じ考え方。UI-050, UI-056）。
+   余白を器に付けるのも同じ（BUG-240） */
+.viewer.has-comments > .markdown-frame {
+  margin-right: max(var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px), (100% - var(--content-max-width)) / 2);
+}
+
+/* 上端のボタン（FR-162）。見えている範囲の上端から 4px にとどまり、下を通る●を透かさない */
+.comment-menu {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 4px 0 0 4px;
+  padding: 0;
+  color: var(--fg-muted);
+  background: var(--canvas-default);
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.comment-menu:hover {
+  color: var(--fg-default);
+  background: linear-gradient(var(--neutral-muted), var(--neutral-muted)), var(--canvas-default);
+}
+
+.comment-menu[aria-expanded="true"] {
+  color: var(--accent-fg);
+  background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--canvas-default);
+}
+
+/* 色と完了（FR-163, DSP-134。4.186.0）。--tone-* に、その色の値（DSP-010）を入れる。**黄にも必ず入れる**——入力欄の器の色を、中の黄の●が
+   受け継がないため。●・色の見本・吹き出しのコメント 1 つ・入力欄の器だけに当て、本文へ受け継がせない */
+[data-color="yellow"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-dot);
+  --tone-border: var(--comment-dot-border);
+  --tone-fg: var(--comment-dot-fg);
+  --tone-line: var(--comment-mark-line);
+}
+
+[data-color="red"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-red-dot);
+  --tone-border: var(--comment-red-border);
+  --tone-fg: var(--comment-red-fg);
+  --tone-line: var(--comment-red-line);
+}
+
+[data-color="blue"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-blue-dot);
+  --tone-border: var(--comment-blue-border);
+  --tone-fg: var(--comment-blue-fg);
+  --tone-line: var(--comment-blue-line);
+}
+
+[data-color="green"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-green-dot);
+  --tone-border: var(--comment-green-border);
+  --tone-fg: var(--comment-green-fg);
+  --tone-line: var(--comment-green-line);
+}
+
+[data-color="gray"]:is(.comment-dot, .comment-swatch, .comment-item, .comment-bubble) {
+  --tone-dot: var(--comment-gray-dot);
+  --tone-border: var(--comment-gray-border);
+  --tone-fg: var(--comment-gray-fg);
+  --tone-line: var(--comment-gray-line);
+}
+
+/* ●。中心を、対応する行の中央にそろえる（--dot-top は commentdots.js） */
+.comment-dot,
+.comment-ghost {
+  position: absolute;
+  top: var(--dot-top, 0px);
+  left: 8px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.comment-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--tone-fg);
+  background: var(--tone-dot);
+  border: 1px solid var(--tone-border);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 元の文字が見つからないもの。中が白い（地が見える） */
+.comment-dot.is-lost {
+  color: var(--fg-default);
+  background: transparent;
+}
+
+/* 完了したものの ✓（DSP-134） */
+.comment-dot > .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.comment-dot:hover {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+/* 吹き出しを開いている●の輪（1px 離す） */
+.comment-dot[aria-expanded="true"] {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 1px;
+}
+
+/* マウスを乗せている間、押すと付く高さに出す点線の丸 */
+.comment-ghost {
+  border: 1px dashed var(--comment-dot-border);
+  pointer-events: none;
+}
+
+/* 付けた文字のハイライト（IMP-281。CSS Custom Highlight API）。文字の色は変えない。**効かないエンジンでは何も塗らない**。名前と
+   重なりの順は commentmark.js の LAYERS（完了したものは、吹き出しを開いている間だけ塗る。DSP-134） */
+::highlight(mv-comment-yellow) {
+  background-color: var(--comment-mark);
+  text-decoration: underline 2px var(--comment-mark-line);
+}
+
+::highlight(mv-comment-red) {
+  background-color: var(--comment-red-mark);
+  text-decoration: underline 2px var(--comment-red-line);
+}
+
+::highlight(mv-comment-blue) {
+  background-color: var(--comment-blue-mark);
+  text-decoration: underline 2px var(--comment-blue-line);
+}
+
+::highlight(mv-comment-green) {
+  background-color: var(--comment-green-mark);
+  text-decoration: underline 2px var(--comment-green-line);
+}
+
+::highlight(mv-comment-gray) {
+  background-color: var(--comment-gray-mark);
+  text-decoration: underline 2px var(--comment-gray-line);
+}
+
+::highlight(mv-comment-yellow-current) {
+  background-color: var(--comment-mark-current);
+  text-decoration: underline 2px var(--comment-mark-line);
+}
+
+::highlight(mv-comment-red-current) {
+  background-color: var(--comment-red-current);
+  text-decoration: underline 2px var(--comment-red-line);
+}
+
+::highlight(mv-comment-blue-current) {
+  background-color: var(--comment-blue-current);
+  text-decoration: underline 2px var(--comment-blue-line);
+}
+
+::highlight(mv-comment-green-current) {
+  background-color: var(--comment-green-current);
+  text-decoration: underline 2px var(--comment-green-line);
+}
+
+::highlight(mv-comment-gray-current) {
+  background-color: var(--comment-gray-current);
+  text-decoration: underline 2px var(--comment-gray-line);
+}
+
+/* --- コメントの吹き出し・入力欄・Comment のボタン（DSP-133, UI-059, IMP-280。4.169.0） ---
+
+   どれも #viewer の中に置き、本文の上に重ねて、一緒にスクロールする。大きさは倍率に追随しない（画面の部品）。高さの % は、#viewer の
+   見えている高さに対する割合になる */
+
+.comment-bubble {
+  position: absolute;
+  top: var(--bubble-top, 8px);
+  right: calc(var(--comment-pane-width) + var(--overlay-scrollbar-width, 0px) + 4px);
+  z-index: var(--z-treefilter);
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 48px - var(--overlay-scrollbar-width, 0px)));
+  max-height: 60%;
+  padding: 12px;
+  overflow-y: auto;
+  color: var(--fg-default);
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-size: 14px;
+  line-height: var(--line-height-app);
+}
+
+/* 入力欄は、自分の上限（本文ペインの 40 %）で中をスクロールするので、器の上限は見えている範囲までとする */
+.comment-bubble.is-input {
+  max-height: calc(100% - 16px);
+}
+
+.comment-item + .comment-item,
+.comment-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-muted);
+}
+
+/* 色の●（色の名前・メニュー・入力欄の飾り。DSP-133, DSP-134, DSP-141）。大きさは、置く所で変える */
+.comment-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  background: var(--tone-dot);
+  border: 1px solid var(--tone-border);
+  border-radius: 50%;
+}
+
+/* 1 行目: 色の名前（押すと一覧。FR-163）。書けない文書では、名前は読めるまま、矢印だけを淡くする */
+.comment-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--fg-default);
+  background: none;
+  border: none;
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: var(--line-height-app);
+  cursor: pointer;
+}
+
+.comment-name > .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-muted);
+}
+
+.comment-name:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.comment-name:disabled {
+  cursor: default;
+}
+
+.comment-name:disabled > .icon {
+  color: var(--fg-subtle);
+}
+
+/* 2 行目: 行番号と控えた文字（読む吹き出しでは押せるボタン、入力欄では文字）。控えた文字は残りの幅で 1 行に省略する */
+.comment-where {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.comment-name + .comment-where {
+  margin-top: 4px;
+}
+
+.comment-line,
+.comment-quote {
+  padding: 0;
+  color: var(--fg-muted);
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: var(--line-height-app);
+  text-align: left;
+}
+
+.comment-line {
+  flex: none;
+}
+
+.comment-quote {
+  min-width: 0;
+  padding: 0 4px 0 8px;
+  overflow: hidden;
+  border-left: 3px solid var(--tone-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.comment-line {
+  color: var(--accent-fg);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+button.comment-line:hover {
+  text-decoration: underline;
+}
+
+button.comment-quote {
+  cursor: pointer;
+}
+
+button.comment-quote:hover {
+  background: var(--neutral-muted);
+}
+
+.comment-lost {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--attention-fg);
+}
+
+/* コメントの文は素の文字。改行はそのまま出す（FR-160） */
+.comment-text {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 完了したもの。読み返すことがあるので、取り消し線は引かない（DSP-133） */
+.comment-item.is-done .comment-text {
+  color: var(--fg-muted);
+}
+
+/* 左端に Done（Reopen）、右端に Edit と Delete。幅が足りなければ折り返す（UI-059） */
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 8px;
+}
+
+.comment-done {
+  margin-right: auto;
+}
+
+/* Done・Edit・Delete・Add comment（副次スタイル。DSP-182）。**Delete を赤くしない**（取り消せる） */
+.comment-action {
+  height: 24px;
+  padding: 0 var(--space-2);
+  color: var(--fg-default);
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.comment-action:hover {
+  background: var(--neutral-muted);
+}
+
+.comment-action:disabled {
+  color: var(--fg-subtle);
+  background: transparent;
+  cursor: default;
+}
+
+/* 入力欄の 5 色（DSP-133）。●は 16px で 8px 間隔、押せる範囲は 24px。選んでいるものは、1px 離した輪で囲む */
+.comment-colors {
+  display: flex;
+  align-items: center;
+  margin: 6px 0 0 -4px;
+}
+
+.comment-color {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.comment-color > .comment-swatch {
+  width: 16px;
+  height: 16px;
+}
+
+.comment-color:hover > .comment-swatch {
+  box-shadow: 0 0 0 3px var(--neutral-muted-strong);
+}
+
+.comment-color[aria-checked="true"] > .comment-swatch {
+  outline: 2px solid var(--accent-emphasis);
+  outline-offset: 1px;
+}
+
+.comment-color-name {
+  margin-left: 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+/* 入力欄。最小 3 行。高さは中身に合わせる（commentbubble.js の fitInput） */
+.comment-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(3em * var(--line-height-app) + 12px + 4px);
+  height: var(--comment-input-height, auto);
+  max-height: var(--comment-input-max, none);
+  margin: 8px 0;
+  padding: 6px 8px;
+  color: var(--fg-default);
+  background: var(--canvas-default);
+  border: 2px solid var(--accent-fg);
+  border-radius: var(--radius-control);
+  font: inherit;
+  resize: none;
+}
+
+/* 枠そのものがフォーカスを示すため、フォーカスリングを重ねない（DSP-016 の例外） */
+.comment-input:focus-visible {
+  outline: none;
+}
+
+.comment-input::placeholder {
+  color: var(--fg-subtle);
+}
+
+/* 確定の応答を待つ間 */
+.comment-input:read-only {
+  color: var(--fg-muted);
+}
+
+/* 文字を選ぶと、選択の終わりのそばに浮かぶ Comment のボタン（位置は commentfloat.js） */
+.comment-float {
+  position: absolute;
+  top: var(--float-top, 0px);
+  left: var(--float-left, 0px);
+  z-index: var(--z-treefilter);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--fg-default);
+  background: var(--canvas-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-overlay);
+  font-family: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.comment-float:hover {
+  background: linear-gradient(var(--neutral-muted), var(--neutral-muted)), var(--canvas-overlay);
+}
+
+/* --- Front Matter の表と原文（DSP-131, UI-057, IMP-268。4.116.0） ---
+
+   器は枠も地も持たない。**表は本文の表（DSP-122）と同じ体裁**で、markdown.css の .markdown-body table がそのまま当たる
+   （並べ替えのボタンと編集モードの見た目は付かない——目印が無い。IMP-125）。**原文はコードブロック（DSP-250）と同じ
+   見た目**にし、コピーと編集のボタンを置かない（.code-block ではない。FR-060）。原文は器の先頭に来うるため下マージン
+   だけを持つ（上マージンは器を抜けて本文の先頭の余白になる） */
+
+/* 値の中の表の、そのまた中の表（2 段目から）の下には、一番外の表と同じ余白を残す（DSP-131。4.252.0。BUG-180）。GitHub は 2 段目からの表を div で
+   包むので、セルの中の最後の要素の余白を 0 にする規則（markdown.css の DSP-122）が、表に当たらない。1 段目の表はセルに直に入り、0 になる */
+.markdown-body .front-matter-table td td > table {
+  margin-bottom: var(--md-16);
+}
+
+.markdown-body .front-matter-source {
+  margin: 0 0 var(--md-16);
+  background: var(--canvas-subtle);
+  border-radius: var(--radius-block);
+  font-family: var(--font-mono);
+  font-size: 85%;
+  line-height: var(--line-height-code);
+}
+
+.markdown-body .front-matter-source > pre {
+  margin: 0;
+  padding: var(--md-16);
+  /* 溢れたら折り返さずに横スクロールさせる（DSP-250） */
+  overflow-x: auto;
+}
+
+/* 表の状態で読めないときの理由（UI-057）。本文の段落と同じ大きさ・警告の色・下マージン 8px。アイコンと地を付けない */
+.markdown-body .front-matter-error {
+  margin: 0 0 var(--md-8);
+  color: var(--attention-fg);
+}
+
+/* 別名を使った Front Matter の原文のコピーボタン（IMP-221。4.160.0。BUG-092）は、GitHub view の間だけ見せる（github.css）。
+   **既定の表示では出さない**——原文はコピーと編集のボタンの対象にしない（UI-057）。生 HTML の <pre><code> のもの（.raw-code。FR-060。
+   4.230.0）も同じ */
+.markdown-body :is(.front-matter-source, .raw-code) > .copy-btn {
+  display: none;
 }

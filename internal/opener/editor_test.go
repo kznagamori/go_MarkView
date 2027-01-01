@@ -20,7 +20,7 @@ import (
 // ---------------------------------------------------------------------------
 
 // TestOpenWith_Rejects は起動前の検査を検証する
-// （UT-704 ケース 1〜4, 7, 8。根拠: IMP-171 / NFR-035 の 5）。
+// （UT-704 ケース 1〜4, 7, 8, 13。根拠: FR-090 / IMP-171 / NFR-035 の 5）。
 //
 // **起動しないことを確かめるケースを先に書く**（UT-013）。runCommand を
 // 記録用に差し替え、実際にエディタを起動しない（UT-035, UT-702 と同じ）。
@@ -38,6 +38,16 @@ func TestOpenWith_Rejects(t *testing.T) {
 	if err := os.WriteFile(doc, []byte("# a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// ケース 13: 開ける拡張子の名前のディレクトリ（mdfile.NotFile で拒む。IMP-171 の 4。4.105.0）。
+	dirDoc := filepath.Join(dir, "x.md")
+	if err := os.Mkdir(dirDoc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// ケース 14: エディタの名前のディレクトリ（実行ファイルの検査は Mode().IsRegular() のまま。IMP-171 の 2。4.120.0）。
+	dirEditor := filepath.Join(dir, "editordir"+exeSuffix())
+	if err := os.Mkdir(dirEditor, 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name    string
@@ -52,10 +62,18 @@ func TestOpenWith_Rejects(t *testing.T) {
 
 		// UT-704 ケース 4: エディタが存在しない
 		{"エディタが存在しない絶対パス", filepath.Join(dir, "nosuch"+exeSuffix()), doc, ErrNotFound},
+		// UT-704 ケース 14: エディタが存在するディレクトリ。**存在だけを見る実装を捕まえる**（ケース 4 は存在しない
+		// パスだけで、これを見分けない。IMP-171 の 2。4.120.0）
+		{"エディタが存在するディレクトリ", dirEditor, doc, ErrNotFound},
 
 		// UT-704 ケース 7〜8: 対象が開けない
 		{"対象が空文字", editor, "", ErrNotFound},
 		{"対象が存在しない", editor, filepath.Join(dir, "nosuch.md"), ErrNotFound},
+
+		// UT-704 ケース 13: 対象が存在するディレクトリ（名前は x.md）。**OneDrive のクラウドのファイル
+		// （ModeIrregular）を通すことは単体テストでは見られない**（作れない。判定そのものは UT-105 の
+		// ケース 15・16）。ここで捕まえるのは、判定を外してディレクトリを渡す実装だけである。
+		{"対象が存在するディレクトリ", editor, dirDoc, ErrNotFound},
 	}
 
 	for _, tt := range tests {

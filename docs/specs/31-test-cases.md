@@ -19,9 +19,11 @@
 
 - 「根拠」に挙げた仕様が変わったら、そのケースも見直す（UT-010）。
 - 表の各行は、テーブル駆動テスト（UT-014）の 1 ケースに対応する。行の説明文をそのままサブテスト名にしてよい。
-- ここに挙げたものは**最低限**であり、これで十分という意味ではない。実装中に気づいた境界値は追加してよい。逆に、ここにないケースを削る場合は理由を残す。
+- ここに挙げたものは**最低限**であり、これで十分という意味ではない。実装中に気づいた境界値は追加してよい。逆に、ここに挙げたケースを削る場合は理由を残す（4.105.0 で「ここにないケース」から直した）。
 
 ## 31.2 document パッケージ（UT-1xx）
+
+**UT-105 だけは `internal/mdfile` のケースである**（開けるファイルの種類と、ファイルとして扱えるかの判定。番号帯は [README](README.md) の ID の体系。4.105.0 で書き足した）。
 
 ### UT-101: BOM と改行コードの正規化
 対象: `document.Normalize`　根拠: FR-021 / IMP-103
@@ -49,7 +51,7 @@
 | 4 | 途中で切れたマルチバイト列 | U+FFFD に置換、`replaced=true` |
 
 ### UT-103: 行数の算出
-対象: `document`（`LineCount`）　根拠: FR-021 / IMP-104
+対象: `document`（`LineCount`）　根拠: FR-021, FR-028, UI-060 / IMP-104
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -76,32 +78,56 @@
 > [!NOTE]
 > ケース 2 と 5（閾値ちょうど）、ケース 6（`Confirmed` でも拒否）が、この機能で最も間違えやすい箇所である（UT-013）。
 
-### UT-105: 拡張子の判定
-対象: `mdfile.IsMarkdown`　根拠: FR-010, FR-031, FR-013 / IMP-105
+### UT-105: 開けるファイルの種類の判定
+対象: `mdfile.KindOf` / `IsMarkdown` / `IsDiagram` / `IsImage` / `IsText` / `IsOpenable` / `ImageContentType` / `NotFile` と拡張子の一覧　根拠: FR-010, FR-013, FR-025, FR-026, FR-027, FR-031, FR-037, FR-090, FR-036, FR-050, FR-053, AR-041, FR-151 / IMP-105, IMP-102, IMP-107, IMP-161, IMP-171, IMP-135
+
+**v1.2.0 で、開けるファイルが Markdown・図のファイル・画像ファイルの 3 種類になった**（[1.7](01-overview.md)。4.77.0 で `IsMarkdown` だけの表から改めた）。**4.131.0 で、図のファイルに WaveDrom（`.wavedrom`。FR-151）を足した**（ケース 2・4・12・14・17。4.133.0）。**開けないものを先に置く**（UT-013）。
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
-| 1 | `README.md` | true |
-| 2 | `README.MD` | true（大文字小文字を区別しない） |
-| 3 | `a.markdown` / `a.mdown` / `a.mkd` | いずれも true |
-| 4 | `a.txt` / `a.png` / `a.go` | false |
-| 5 | `md`（拡張子なし、名前が md） | false |
-| 6 | `.md`（名前が拡張子のみ） | false |
-| 7 | `a.md.txt` | false |
-| 8 | 空文字列 | false |
+| 1 | `a.iuml`（PlantUML の取り込み用の断片） | `KindNone`（**図のファイルにしない**。FR-025） |
+| 2 | `a.txt` / `a.go` / `a.uml` / `a.tif` / **`a.json` / `a.json5` / `a.wave`**（4.133.0） | いずれも `KindNone`（**WaveDrom の中身は JSON5 だが、`.json` と `.json5` は開けるファイルにしない**——WaveDrom の図かどうかを拡張子から判断できない。FR-151） |
+| 3 | `md` / `png`（拡張子なし、名前が拡張子の文字） | `KindNone` |
+| 4 | `.md` / `.puml` / `.png` / `.wavedrom` / `docs/.md`（名前が拡張子のみ） | いずれも `KindNone`（**最終要素の名前で見る**。パス全体を拡張子と比べる実装は `docs/.md` を開けるものとして扱う。4.78.0） |
+| 5 | `a.md.txt` / `a.png.txt` | `KindNone`（末尾の拡張子で判定する） |
+| 6 | 空文字列 | `KindNone` |
+| 7 | `README.md` / `README.MD` / `a.markdown` / `a.mdown` / `a.mkd` | いずれも `KindMarkdown`（大文字小文字を区別しない） |
+| 8 | `a.puml` / `a.pu` / `a.wsd` / `a.plantuml` / `A.PUML` | いずれも `KindPlantUML` |
+| 9 | `a.mmd` / `a.mermaid` / `A.MMD` | いずれも `KindMermaid` |
+| 10 | `a.png` / `a.jpg` / `a.jpeg` / `a.gif` / `a.svg` / `a.webp` / `a.avif` / `a.bmp` / `a.ico` / `A.PNG` | いずれも `KindImage`（FR-022 の 9 つ） |
+| 11 | `a.txt.md` / `docs/specs/README.md` / `a.b/c.png` | `KindMarkdown` / `KindMarkdown` / `KindImage`（最終要素の拡張子だけを見る） |
+| 12 | `a.md` / `a.puml` / `a.mmd` / `a.wavedrom` / `a.png` / `a.txt` の、`IsMarkdown` / `IsDiagram` / `IsImage` / `IsText` / `IsOpenable` | `a.md` は `IsMarkdown`・`IsText`・`IsOpenable` だけが真。`a.puml` と `a.mmd` と `a.wavedrom` は `IsDiagram`・`IsText`・`IsOpenable` だけが真。**`a.png` は `IsImage`・`IsOpenable` だけが真で、`IsText` は偽**（画像はエディタで開かない。FR-027, FR-090）。`a.txt` はすべて偽 |
+| 13 | `ImageContentType` に 9 つの画像の拡張子 | `image/png` / `image/jpeg`（`.jpg` と `.jpeg`）/ `image/gif` / `image/svg+xml` / `image/webp` / `image/avif` / `image/bmp` / `image/x-icon`。`A.PNG` も `image/png`。`a.md` と `a.puml` は `ok` が偽 |
+| 14 | `Extensions` / `PlantUMLExtensions` / `MermaidExtensions` / `WaveDromExtensions` / `ImageTypes` の拡張子の並び | `.md` `.markdown` `.mdown` `.mkd` / `.puml` `.pu` `.wsd` `.plantuml` / `.mmd` `.mermaid` / `.wavedrom` / `.png` `.jpg` `.jpeg` `.gif` `.svg` `.webp` `.avif` `.bmp` `.ico`（**FR-037 の表の並び**。ファイルツリーのフィルターの文言とファイル選択ダイアログの絞り込みが、この順で組み立てる。IMP-303, IMP-310） |
+| 15 | `NotFile` に、`Mode()` がディレクトリ（`fs.ModeDir`）/ 名前付きパイプ（`fs.ModeNamedPipe`）/ デバイス（`fs.ModeDevice`）/ キャラクタデバイス（`fs.ModeDevice` と `fs.ModeCharDevice` の両方）/ ソケット（`fs.ModeSocket`）の `fs.FileInfo` | いずれも真（**ファイルとして扱わない**。IMP-102 の読み込み・IMP-107 の書き込み・IMP-161 の配信・IMP-171 のエディタに渡す文書の検査（`opener.OpenWith` の手順 4。FR-090）が拒み、IMP-135 のツリーの判定（`filetree.Classify`。FR-031）が種類なしとする） |
+| 16 | `NotFile` に、`Mode()` が通常のファイル（`0o644`）/ **`fs.ModeIrregular`**（Windows の再解析ポイント）/ `fs.ModeIrregular` に権限 `0o444` を足したもの、の `fs.FileInfo` | いずれも偽（**ファイルとして扱う**。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0） |
+| 17 | `bus.wavedrom` / `BUS.WAVEDROM` / `a.json.wavedrom` | いずれも `KindWaveDrom`（大文字小文字を区別せず、最後の拡張子だけを見る。FR-151。4.133.0） |
+
+- **ケース 15・16 は、実ファイルを作らずに `Mode()` を決めた `fs.FileInfo` の値で見る。** `ModeIrregular` のファイルは CI の Linux でも Windows でも作れない。関数名 `NotFile` は IMP-105 の例であり、実装で決めてよい（判定を `mdfile` に 1 つだけ置き、**文書の読み込みと書き込み（`document`）・画像の配信（`assetsrv`）・エディタに渡す文書の検査（`opener`。IMP-171）・ツリーの判定（`filetree` の `Classify`。IMP-135）の 5 か所**がそれを使うことが要である。IMP-012。4.105.0 で opener と filetree を書き足した）。**呼び出し側が実物のディレクトリ・名前付きパイプ・ソケットを拒むことは、読み込みを UT-106 のケース 5〜7、書き込みを UT-112 のケース 11・13・14、配信を UT-601 のケース 4、エディタを UT-704 のケース 13、ツリーを UT-301 のケース 13 と UT-308 のケース 25 が見る**（**配信とエディタはディレクトリだけで見る**——名前付きパイプは読み込みと書き込み、ソケットは書き込みとツリーで試す。4.120.0）（書き込みとツリーは 4.107.0 で足した。それまでは、呼び出し側から判定を外してもテストが緑のままだった）。書き込み・配信・エディタ・ツリーの呼び出し側が `ModeIrregular` を通すことは、実機でしか見えない（90.6.5）。
+
+> [!IMPORTANT]
+> **ケース 16 の `ModeIrregular` が要である**（[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0）。`Mode().IsRegular()` で判定すると `ModeIrregular` をファイルとして扱わず、**`ModeIrregular` のファイルを、開けるのに書き換えられず（IMP-107）、埋め込み画像としては 404 になる（IMP-161）**（OneDrive のクラウドのファイルで起きると見立てたが、rc.2 の W1 では起きなかった。IMP-105。4.112.0）——`v1.2.0-rc.2` の書き込みと配信の形である（Go 1.23 から。開くとき（IMP-102）は 4.87.0 で `IsRegular` を使わないと決めていた）。ケース 15 だけなら「`IsRegular` でなければ拒む」実装も通る。
+>
+> **ケース 1 と 12 の `IsText` が要である。** `.iuml` を図のファイルにすると、単体で図にならない断片を開いて構文エラーを出す（FR-025）。**`IsText` と `IsOpenable` を取り違えると、画像ファイルをエディタで開く経路ができる**（FR-027, FR-090, NFR-035 の 2）。違いは画像だけであり（IMP-105）、Markdown と図だけで試すと見えない。
+>
+> **ケース 13 と 14 は表の健全性を見る**（UT-705 のケース 4〜6 と同じ考え方）。**画像の拡張子と Content-Type の表は v1.2.0 で `assetsrv` からここへ移した**（IMP-105, IMP-161）。開ける拡張子と配信する拡張子が同じ一覧から作られるため、**1 つ足し忘れると、開けるのに描けない画像か、描けるのに開けない画像が生まれる。** 期待値は FR-022 と FR-037 の表から人が書く（UT-031）。
 
 ### UT-106: 読み込みエラーの種別
 対象: `document.Load`　根拠: FR-110 / IMP-021, IMP-102
 
 | # | 状況 | 期待 |
 | --- | --- | --- |
-| 1 | 存在しないパス | `errors.Is(err, ErrNotFound)` が true |
+| 1 | 存在しないパス（`a.md` / `a.puml` / `a.png`） | `errors.Is(err, ErrNotFound)` が true |
 | 2 | 読み取り権限のないファイル | `errors.Is(err, ErrPermission)` が true |
-| 3 | 拡張子が Markdown でない | `errors.Is(err, ErrNotMarkdown)` が true |
-| 4 | ディレクトリのパス | エラーを返す（`ErrNotMarkdown` または `ErrNotFound`） |
+| 3 | 拡張子が開けるものでない（`a.txt` / `a.iuml`） | `errors.Is(err, ErrNotSupported)` が true（**v1.1.0 の `ErrNotMarkdown` を改名した**。4.75.0） |
+| 4 | **存在しない** `a.txt` | `ErrNotSupported`（`ErrNotFound` ではない。**拡張子の判定が先**。IMP-102 の図） |
+| 5 | ディレクトリのパス（`docs`）/ 名前が `x.md` / `x.puml` / `x.mmd` / `x.wavedrom` のディレクトリ | どれも `ErrNotSupported`（**開ける拡張子の名前でも、ファイルとして扱えないもの（ディレクトリ・名前付きパイプ・デバイス・ソケット。判定は UT-105 のケース 15・16）は開けないファイルとする**。4.77.0 までは「どちらでもよい」としていた。4.78.0。利用者の判断。IMP-102。4.105.0 で「通常のファイルでなければ」から言い換えた——`ModeIrregular` は開ける。BUG-034） |
+| 6 | 名前が `x.png` のディレクトリ | `ErrNotSupported`（**画像も 5 と同じ**。4.77.0 までは `ErrNotFound` としていた。4.78.0。利用者の判断。IMP-102） |
+| 7 | 名前が `x.md` / `x.puml` / `x.png` の名前付きパイプ（FIFO。**Linux のみ**） | `ErrNotSupported`。**5 秒以内に戻る**（FIFO を読まない。待つのはチャネルと `select`。UT-037。IMP-102。4.87.0） |
 
 - エラーメッセージの文字列を比較しない。種別のみを `errors.Is` で判定する（UT-042）。
-- ケース 2 は Windows では再現が難しい。`runtime.GOOS` で分岐し、Linux でのみ実行してよい。
+- ケース 7 は FIFO を作れる Linux でだけ実行する（`_linux_test.go`。CI で見る）。
+- ケース 2 は Windows では再現が難しい。`runtime.GOOS` で分岐し、Linux でのみ実行してよい。**実行ユーザが root なら `t.Skip` し、理由をメッセージに残す**（権限を無視して読める。UT-035）。
 
 ### UT-107: 生バイト列と正規化後の位置の対応
 対象: `document.PlanTask` / `document.PlanCell` / `document.CellSource`（IMP-106 の手順 1 と 3）　根拠: FR-141, FR-142, FR-143, FR-021 / IMP-106
@@ -128,7 +154,7 @@
 > **ケース 2〜6 と 9〜10 を欠かさない。** 対応表を持たない実装（正規化後の位置をそのまま使う実装）は、ケース 1 と 3 を通る。**CRLF の文書で、書き換える位置が前（上）へずれ、別の箇所を書き換える**形で現れ、利用者の Windows の文書で最初に壊れる（FR-143）。**セルの書き換え（ケース 10）も同じ対応表を通る**ことを、タスクとは別に確かめる。
 
 ### UT-108: 目印の値の解読
-対象: `document.ParseRef`　根拠: FR-141, FR-142, NFR-030 / IMP-106, IMP-120
+対象: `document.ParseRef`　根拠: FR-141, FR-142, NFR-030, FR-145, FR-146, FR-147, FR-150 / IMP-106, IMP-120
 
 鍵は `0123456789abcdef` とする。
 
@@ -143,6 +169,12 @@
 | 7 | `0123456789abcdef:cell:1:0`（数が足りない） | `ErrBadRef` |
 | 8 | 空文字 | `ErrBadRef` |
 | 9 | `0123456789abcdef:task:99999999999999999999`（int に収まらない） | `ErrBadRef`。**panic しない** |
+| 10 | `0123456789abcdef:code:0` / `…:mermaid:2` / `…:plantuml:1` / `…:text:4` / `…:wavedrom:3`（4.133.0） | `Kind` が `RefCode` / `RefMermaid` / `RefPlantUML` / `RefText` / `RefWaveDrom`、`Index` が 0 / 2 / 1 / 4 / 3（**v1.2.0 の書き換えの対象**。FR-145〜FR-147） |
+| 11 | `0123456789abcdef:code:` / `…:text:-1` / `…:code:1:2` / `…:text:+3` | `ErrBadRef`（数が無い・負・区切りが多い・符号付き） |
+| 12 | `0123456789abcdef:foo:1`（知らない種類） | `ErrBadRef` |
+| 13 | `0123456789abcdef:frontmatter` / `…:frontmatter:0` | `ErrBadRef`（**Front Matter の器の目印は書き込みの対象ではない**——コードブロックの器と同じ `div` に付くが、書き換えない。FR-029, NFR-030。IMP-120。4.120.0） |
+| 14 | `0123456789abcdef:5`（行番号の目印 `data-line` の値の形） | `ErrBadRef`（行番号の目印は書き込みの目印ではない。IMP-129。4.120.0） |
+| 15 | `0123456789abcdef:code:h0` / `…:mermaid:h1` / `…:plantuml:h2` / `…:wavedrom:h0` | `ErrBadRef`（**生 HTML の `<pre lang>` から作ったブロックの目印は、書き込みの対象ではない**。IMP-115, IMP-120。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)） |
 
 ### UT-109: チェックボックスの書き換え
 対象: `document.PlanTask`　根拠: FR-141, MD-022 / IMP-106, IMP-121
@@ -161,6 +193,42 @@
 | 10 | 生 HTML の `<input type="checkbox">` の後に本物のタスク | 生 HTML を数えない（本物のタスクが 0 番） |
 | 11 | 番号がタスクの数を超える | `ErrRefNotFound` |
 | 12 | `-` とタブの後の `[ ] a` / `- [ ] a` の次の行にタブ 1 つで字下げした `- [ ] b`（入れ子の内側）を、それぞれオンにする | どちらも `raw[Offset-1]` が `[`、`raw[Offset+1]` が `]` で、`Old` が半角空白（**括弧の外を書き換えない**。タブの字下げで位置がずれる実装を捕まえる。IMP-106） |
+| 13 | **脚注の中にタスクがある文書**（下の形 1〜3。[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）を `renderer.Render` で描き、出力の `task:<n>` の目印を `ParseRef` して、その項目をオンにする | **画面で押した項目の行の括弧が書き換わる。** 形 1: `task:0` は `- [ ] 本文のタスク`、`task:1` は脚注のタスク。形 2: `task:0` は本文のタスク A、`task:1` は B（**参照されていない脚注の `見えないタスク` は描かれず、目印も無い。`task:2` は `ErrRefNotFound`**）。形 3: `task:0` は脚注 a のタスク、`task:1` は脚注 b のタスク（**参照の順**） |
+
+ケース 13 の文書（BUG-027 の 1.1 の 3 つの形。**3 つは別々の文書とする**。脚注の中の字下げは半角空白 4 つ）:
+
+```markdown
+<!-- 形 1: 脚注の定義が本文のタスクより前 -->
+本文[^1]
+
+[^1]: 脚注:
+
+    - [ ] 脚注のタスク
+
+- [ ] 本文のタスク
+
+<!-- 形 2: 参照されていない定義が本文のタスクより前 -->
+[^z]: 使っていない脚注:
+
+    - [ ] 見えないタスク
+
+- [ ] 本文のタスク A
+- [ ] 本文のタスク B
+
+<!-- 形 3: 定義の順と参照の順が違う -->
+本文[^a]と[^b]
+
+[^b]: B:
+
+    - [ ] 脚注 b のタスク
+
+[^a]: A:
+
+    - [ ] 脚注 a のタスク
+```
+
+> [!IMPORTANT]
+> **ケース 13 は `Render` の番号と `PlanTask` の位置を同じ入力で突き合わせる**（BUG-027 の分類は「仕様の不足」）。v1.1.0 は目印を脚注の変換（優先度 999）より前の木で振り、`Locate` は後の木で数えていた。**脚注を末尾に参照の順で書いた文書（よくある書き方）では食い違わない**ため、上の 3 つの形を欠かさない。**直す前に、v1.1.0 の実機で症状を確かめた**（利用者の判断。BUG-027 の 7 章。2026-11-08 に W1 で。4.105.0 で過去形にした）。
 
 ### UT-110: セルの書き換えとソースの取得
 対象: `document.PlanCell` / `document.CellSource`　根拠: FR-142, MD-024 / IMP-106, IMP-121
@@ -200,6 +268,8 @@
 | 20 | **空白の無い表**（区切りの縦棒とセルの間に空白を置かない 2 列の表。本体の 1 列目は `1`）の本体 1 列目を `abc\` にする | **末尾に半角空白を 1 つ足して書く**（`\` が区切りの縦棒をエスケープしないように。IMP-106） |
 | 21 | 3〜6・10・11・20 の各ケースで、`Patch` を適用した内容を `renderer.Locate` で解き直す | **表の行数・各行のセルの数が書き換える前と同じで、書き換えたセル以外のセルについて `Content` の区間が指すバイト列が書き換える前と同じ**（区間そのものは、書き換えたセルより後ろでずれてよい） |
 | 22 | 表の番号が表の数以上 / 行が行数以上 / 列が見出しの列数以上 | `ErrRefNotFound`。panic しない |
+| 23 | **脚注の定義の中の表が、本文の表より前にある文書**（UT-109 のケース 13 の形 1 で、タスクの代わりに 1 列の表。脚注の表のセルは `脚注のセル`、本文の表は見出し行の後の本体の 1 行目を `本文のセル` とする）で、`Render` が付けた本文のセルの目印（`cell:0:1:0`）を使う | `CellSource` が `本文のセル`。`PlanCell` が本文の表のセルを書き換える（[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)） |
+| 24 | 頭の `---` の間に `T \| D` の表がある文書で、見出しのセル `T` を `x` に / `x: y` に（4.242.0。[BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md)） | 位置 4 の `T` を `x` に書き換える / **`ErrRejected`**（書くと Front Matter になり、表が本文から消える。FR-143） |
 
 > [!IMPORTANT]
 > **ケース 3〜6・12・20 は、表の形が変わる境界である。** どれか 1 つを落とすと、**書き込んだ後の文書で列がずれ、別のセルの内容が隣へ移る。** 利用者は再描画の結果を見るまで気づけない。
@@ -220,11 +290,11 @@
 | 5 | 長さの違う置き換え（`1` → `123`） | 後ろのバイト列が正しく続く |
 | 6 | 適用した結果に `Inverse` を適用する | **元のバイト列と一致する** |
 | 7 | 適用の前後で、渡したバイト列 | 内容が変わっていない（新しいバイト列を返す） |
-| 8 | `Old` が空で `Offset` が長さと等しい（末尾への挿入） | `New` を末尾に足したバイト列（`Old` が空の形は、`PlanCell` が空のセルに書き込むときに作る。ここでは末尾の境界を見る） |
+| 8 | `Old` が空で `Offset` が長さと等しい（末尾への挿入） | `New` を末尾に足したバイト列（`Old` が空の形は、`PlanCell` が空のセルに書き込むときと、`PlanCode` が文書の終わりの開きの囲いの後ろへ書き込むとき（UT-118 のケース 25）に作る。ここでは末尾の境界を見る） |
 | 9 | `Old` が空で `Offset` が長さを超える | `ErrChanged`。panic しない |
 
 ### UT-112: 置き換えによる書き込み
-対象: `document.Replace`　根拠: FR-143, NFR-031, NFR-033 / IMP-107
+対象: `document.Replace`　根拠: FR-143, NFR-031, NFR-033, FR-123 / IMP-107
 
 **書き込まないことを確かめるケースを先に書く**（UT-013）。すべて `t.TempDir()` の実ファイルで行う。
 
@@ -240,31 +310,49 @@
 | 8 | 権限ビットが `0640` のファイル（Linux） | 書き込みの後も `0640` |
 | 9 | 空のバイト列 | 空のファイルになる |
 | 10 | 宛先の無いシンボリックリンク（Linux） | `ErrNotFound`。**リンクの宛先にファイルを作らない** |
+| 11 | 書き込み先がディレクトリ（名前は `d.md`。中は空） | `ErrNotFound`（IMP-107 の手順 2）。**ディレクトリは空のまま**で、親のディレクトリに一時ファイル（`.d.md.markview-` で始まるもの）が残っていない（4.107.0） |
+| 12 | **書き込めないディレクトリ（Linux。`0555`）に置いたシンボリックリンク**が、書き込めるディレクトリの実体を指す | **置き換えに成功し**、実体の内容が変わる。リンクはシンボリックリンクのまま。どちらのディレクトリにも一時ファイルが残っていない（**一時ファイルはリンクのあるディレクトリではなく、実体のディレクトリに置く**。図の PNG の上書きも同じ `Replace` を使う。FR-123, FR-143。IMP-107 の手順 4。4.118.0） |
+| 13 | **Linux のみ**: 読み手のいない名前付きパイプ（FIFO。`p.md`） | `ErrNotFound`（手順 2 の `mdfile.NotFile`）。**5 秒以内に戻る**（判定を外すと、手順 3 の `os.OpenFile` が読み手を待って戻らない。待つのはチャネルと `select`。UT-037。UT-106 のケース 7 と同じ。4.120.0） |
+| 14 | Unix ドメインソケット（`s.png`。作り方は UT-301 のケース 13） | `ErrNotFound`（判定を外すと番兵が `ErrPermission` に変わる。**図の PNG の上書きでは、保存ダイアログで利用者が選んだ既存のパスが渡る**。FR-123。4.120.0） |
+| 15 | **Linux のみ**: 辿れないディレクトリ（`0000`）の中のファイル | `ErrPermission`（**手順 1 で上位のディレクトリを辿れないときも `ErrNotFound` にしない**——利用者への通知が実態と違う。IMP-107。4.120.0） |
 
 > [!NOTE]
 > **ケース 1 が要である。** ディレクトリに書き込めれば、リネームは読み取り専用のファイルも置き換えてしまう（IMP-107 の手順 3）。**「書き込めた」だけを見るテストでは、読み取り専用を無視する実装が緑になる。**
 >
-> ハードリンクが切れること、Windows でファイル個別に設定したアクセス制御が引き継がれないことは、FR-143 が許容しているため検査しない（UT-042）。ケース 3・7・8・10 は Windows では `t.Skip` し、**Linux の CI で必ず実行する**（BR-052）。**ケース 1 と 3 は root で実行すると成立しない**（root は権限を無視して書ける）ため、実行ユーザが root なら `t.Skip` し、理由をメッセージに残す。
+> ハードリンクが切れること、Windows でファイル個別に設定したアクセス制御が引き継がれないことは、FR-143 が許容しているため検査しない（UT-042）。ケース 3・7・8・10・12・13・15 は Windows では `t.Skip` し、**Linux の CI で必ず実行する**（BR-052）。**ケース 1・3・12・15 は root で実行すると成立しない**（root は権限を無視して書ける）ため、実行ユーザが root なら `t.Skip` し、理由をメッセージに残す。
+>
+> **ケース 14 は Windows でも実行する**（Unix ドメインソケットの作り方とパスの長さの扱いは UT-301 のケース 13 と同じ）。**ケース 15 の `0000` のディレクトリは `t.Cleanup` で `0700` に戻す**（UT-308 のケース 14 と同じ。4.120.0）。
+>
+> **ケース 11 は手順 2 の `mdfile.NotFile` を見る**（4.107.0）。判定を外しても、手順 3 の `os.OpenFile` がディレクトリを開けずに失敗するため書き込みは起きないが、**番兵が `ErrPermission` に変わる**（IMP-107 の表は `ErrNotFound`）。4.106.0 まではこのケースが無く、判定を外してもテストが緑のままだった。Windows でも実行する。
+>
+> **実体がファイルとして扱えるかは、文書を開くときと同じ `mdfile` の判定で決める**（UT-105 のケース 15・16。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0）。`Mode().IsRegular()` で判定すると、再解析ポイントのファイル（`ModeIrregular`）を書き換えられない。**`ModeIrregular` のファイルは CI で作れないため、ここでは見ない**（判定そのものは UT-105、`Replace` がそれを使うことは実機で見る。90.6.5）。
 
 ### UT-113: 取り消し履歴
-対象: `document.EditLog`　根拠: FR-144 / IMP-108
+対象: `document.EditLog`　根拠: FR-144, FR-161 / IMP-108
+
+**4.172.0 で、記録の単位を `Entry` に合わせた**（IMP-108。それまでは `Patch` をそのまま渡していた）。下の `e` は、`p` 1 つだけの `Change` を持ち、`Comment` が偽の `Entry` とする。`c` は `Comment` が真のものとする。
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
 | 1 | 作ったばかり | `Undo` も `Redo` も `ok` が偽。`Known` は作るときに渡した値 |
-| 2 | `Record(p, h1)` の後に `Undo` | `p.Inverse()` と等しい `Patch`、`ok` が真。**`Known` は `h1` のまま**（`Record` が `Known` を `after` へ進め、`Undo` は確定していないため動かさない。IMP-108） |
-| 3 | 2 の後に `CommitUndo(h0)` | `Known` が `h0`。`Redo` で `p` が取り出せる |
-| 4 | `Undo` で取り出して確定せず、もう一度 `Undo` | **同じ `Patch`**（履歴が動いていない） |
+| 2 | `Record(e, h1)` の後に `Undo` | `Change` が `e.Change.Inverse()` と等しい `Entry`、`ok` が真。**`Known` は `h1` のまま**（`Record` が `Known` を `after` へ進め、`Undo` は確定していないため動かさない。IMP-108） |
+| 3 | 2 の後に `CommitUndo(h0)` | `Known` が `h0`。`Redo` で `e` が取り出せる |
+| 4 | `Undo` で取り出して確定せず、もう一度 `Undo` | **同じ `Entry`**（履歴が動いていない） |
 | 5 | 取り消して確定した後に `Record` | `Redo` の `ok` が偽（やり直しの履歴を捨てた） |
 | 6 | ちょうど 100 回 `Record` し、`Undo` と確定を繰り返す | **100 回**取り出せる。101 回目は `ok` が偽 |
 | 7 | 101 回 `Record` し、`Undo` と確定を繰り返す | 100 回取り出せる。**最初に記録したものは取り出せない**（古いものから捨てる） |
 | 8 | `Redo` の後に `CommitRedo(h)` | `Known` が `h`。`Undo` で再び取り出せる |
+| 9 | `e`・`c`・`c` の順に記録して `KeepComments` し、`Undo` と確定を繰り返す | 2 回取り出せる。3 回目は `ok` が偽（**末尾に続くコメントの分だけを残す**。4.172.0） |
+| 10 | `c`・`e` の順に記録して `KeepComments` | `Undo` の `ok` が偽（**途中の本文の書き換えを飛ばせない**。4.172.0） |
+| 11 | `c` を記録し、`Undo` と確定をしてから `KeepComments` | `Redo` の `ok` が偽（やり直しは捨てる。4.172.0） |
+| 12 | 9 の `KeepComments` の前と後 | `Known` が変わらない（4.172.0） |
+| 13 | `Comment`・`Reflow` が真で `Count` が 3 の `Entry` を記録して `Undo`、確定して `Redo` | どちらで取り出しても、3 つの値が記録したときのまま（4.172.0） |
 
 > [!IMPORTANT]
 > **ケース 4 が「取り出す」と「確定する」を分けた理由そのものである**（IMP-108）。書き込みに失敗した取り消しで履歴が動くと、次の `Ctrl+Z` が 1 つ先を取り消す。
 
 ### UT-114: 編集モードの開始と読み込みの後の扱い
-対象: `document.EditSession`（`CanStart` / `Start` / `Stop` / `Loaded` / `Left` / `Removed` / `Seq`）　根拠: FR-014, FR-140, FR-144 / IMP-109
+対象: `document.EditSession`（`On` / `CanStart` / `Start` / `Stop` / `Loaded` / `Left` / `Removed` / `Seq` / `Discard` / `Deleted`）　根拠: FR-014, FR-140, FR-144, FR-027, FR-145 / IMP-109
 
 文書は `document.Load` で `t.TempDir()` のファイルから作る。**開始できないケースを先に書く**（UT-013）。
 
@@ -283,13 +371,14 @@
 | 11 | 編集モードの間に、読み直したら不正なバイト列を含んでいた文書で `Loaded(doc, true)` | `On` が偽 |
 | 12 | 書き込みを 1 回確定した後、同じ内容の文書で `Loaded(doc, true)` | `On` が真のまま。**取り消せる** |
 | 13 | 書き込みを 1 回確定した後、外部で書き換えた文書で `Loaded(doc, true)` | `On` が真のまま。**取り消すものが無く**、新しい内容に対する書き込みは `ErrChanged` にならない |
-| 14 | `Stop` | `On` が偽 |
+| 14 | `Stop` | `On` が偽（**履歴のうち、末尾に続くコメントの操作だけが残る**。UT-131 のケース 19〜21。4.172.0） |
 | 15 | `Stop` / `Loaded` / `Left` / `Removed` のそれぞれの前後、編集モードを始めた `Start` の前後 | `Seq` が**呼ぶたびに大きくなる** |
 | 16 | 偽を返した `Start` の前後 / 編集モードの間の `Start` の前後 | `Seq` が**変わらない**（IMP-109） |
 | 17 | 編集モードの間に `Removed` | `On` が偽。続く `Start` は偽（ケース 5 と同じ） |
 | 18 | 書き込みを 1 回確定した後、編集モードの間にもう一度 `Start` | 真を返し、`On` が真のまま。**取り消せる**（履歴を保つ） |
 | 19 | 書き込みを 1 回確定した後に `Discard` | `On` が真のまま、`Seq` が**変わらない**。**取り消しの `changed` が偽**（履歴を捨てた）。**把握している内容は変わらない**——書き込んだ内容と同じ `raw` への書き込みの `Plan` は `ErrChanged` にならず、違う `raw` への `Plan` は `ErrChanged` のまま（IMP-109, IMP-195 の 4） |
 | 20 | ゼロ値 / `Removed` の後 / 続けて `Left` の後 / 続けて `Loaded(doc, true)` の後の `Deleted` | 偽 / 真 / **真**（`Left` は削除の印を戻さない。ケース 6） / 偽（読み込めた以上、ファイルはある。IMP-192） |
+| 21 | 画像ファイル（`a.png`）を `Load` した文書で `CanStart` / `Start` | どちらも偽（**画像ファイルは編集モードを始められない**。FR-027, FR-140。IMP-100 の `Editable`）。PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル（4.133.0）は真（FR-145） |
 
 > [!IMPORTANT]
 > **ケース 6 と 13 が見落としやすい。** 6 を落とすと、削除の後に状態画面へ移っただけで編集モードを始められる（4.42.0 で塞いだ抜け）。13 を落とすと、**外部の変更の上から古い状態を書き戻す**（FR-144）。
@@ -299,9 +388,9 @@
 > **ケース 19 と 20 は `desktop` が使う判断を見る**（4.46.0 で足した。実装の段階で `Discard` と `Deleted` を壊して確かめたところ、1〜18 と UT-115 はどれも落ちなかった）。`Discard` は書き込みの前の不一致で読み直しに失敗しうるときに呼ぶ（IMP-195 の 4）。**把握している内容まで作り直すと、古い描画のまま次の書き込みが要約の確かめを通る。** `Deleted` は、監視で同じ内容に戻ったときに再描画を送るかを決める（IMP-192）。**立ったままにならなければ、削除の後に同じ内容で戻った文書で編集モードを二度と始められない。**
 
 ### UT-115: 書き込みの判断
-対象: `document.EditSession`（`Check` / `Plan` / `Commit` / `CellSource`）　根拠: FR-141, FR-142, FR-143, FR-144, NFR-030 / IMP-109
+対象: `document.EditSession`（`Check` / `Plan` / `Commit` / `CellSource` / `CodeSource`）　根拠: FR-141, FR-142, FR-143, FR-144, NFR-030, FR-110, FR-145, FR-146, FR-150, FR-151 / IMP-109
 
-文書は `document.Load` で作り、`raw` はそのファイルを読んだバイト列とする。**拒むケースを先に書く**（UT-013）。
+文書は `document.Load` で作り、`raw` はそのファイルを読んだバイト列とする。**拒むケースを先に書く**（UT-013）。**`Check` に渡す `shown`（コメントペインを出す設定か）は、この UT ではどれも偽とする**（4.172.0。コメントの指示と、`shown` が真のときの振る舞いは UT-131 が見る）。`Plan` が返すのは `Entry` であり、下の「`Patch`」は、その `Change` の中のものをいう。
 
 | # | 状況 | 期待 |
 | --- | --- | --- |
@@ -311,13 +400,13 @@
 | 4 | 形の崩れた目印 | `Check` が `ErrStale` |
 | 5 | 鍵の合う目印 | `Check` が nil |
 | 6 | 取り消し（目印を持たない） | `Check` が nil |
-| 7 | `raw` が把握している内容と違う | `Plan` が `ErrChanged`。**`Patch` を返さない** |
+| 7 | `raw` が把握している内容と違う | `Plan` が `ErrChanged`。**`Entry` は空**（書き換えを返さない） |
 | 8 | 番号がタスクの数を超える / 補われたセル | `Plan` が `ErrStale` |
 | 9 | 既にその状態のチェックボックス | `changed` が偽、エラーなし |
 | 10 | 履歴が空の取り消し | `changed` が偽、エラーなし |
 | 11 | `Plan` → 適用 → `Commit(op, p, after)` の後、`after` に対して次の `Plan` | `ErrChanged` にならない（把握している内容が進む） |
 | 12 | `Plan` の後に `Commit` を呼ばない（書き込みに失敗した場合） | 元の `raw` に対する次の `Plan` が通る。取り消しは `changed` が偽 |
-| 13 | **同じ描画の目印で 2 回続けて書き込む。** 1 回目を `Commit` した後、ファイルを `Load(path, LoadOptions{RefKey: doc.RefKey, ExpectDigest: <1 回目に書き込んだ内容の SHA-256>})` で読み直して `Loaded(doc2, true)` を呼び、**1 回目の前の描画で作った目印**で 2 回目を `Check` → `Plan` する | 2 回目も `ErrStale` にならず、**1 回目の後の内容で位置を求め直す**（FR-143。書き込みの直後の読み直しは鍵を引き継ぐ） |
+| 13 | **同じ描画の目印で 2 回続けて書き込む。** 1 回目を `Commit` した後、ファイルを `Load(r, path, LoadOptions{RefKey: doc.RefKey, ExpectDigest: <1 回目に書き込んだ内容の SHA-256>})` で読み直して `Loaded(doc2, true)` を呼び、**1 回目の前の描画で作った目印**で 2 回目を `Check` → `Plan` する | 2 回目も `ErrStale` にならず、**1 回目の後の内容で位置を求め直す**（FR-143。書き込みの直後の読み直しは鍵を引き継ぐ） |
 | 14 | 同じ行のセルを長く書き換えた後、その右のセルを書き換える | 右のセルが正しく書き換わる（前の書き込みでずれた位置を持ち回らない） |
 | 15 | 2 回書き込み、取り消しと確定を 2 回 | 逆順に戻り、**最初の内容と 1 バイトも違わない** |
 | 16 | 取り消した後に新しい書き込みを確定する | やり直しが `changed` 偽 |
@@ -325,16 +414,28 @@
 | 18 | `CellSource` で補われたセル | `ErrStale` |
 | 19 | 種類の違う指示（`OpTask` にセルの目印を渡す / `OpCell` にタスクの目印を渡す） | `Check` が `ErrStale`（**別の要素を書き換えない**。IMP-109 の 2） |
 | 20 | ケース 13 と同じ手順で、読み直しを `LoadOptions` の鍵なし（新しい鍵）で行う | 2 回目の `Check` が `ErrStale`（外部の再読み込みと同じ扱い） |
+| 21 | `OpCode` に、鍵の合う `code:0` / `mermaid:0` / `plantuml:0` / `wavedrom:0`（4.133.0）の目印 | `Check` が nil（IMP-109 の「指示と目印の種類の対応」。v1.2.0） |
+| 22 | `OpCode` に `task:0` / `text:0` の目印、`OpCell` に `code:0` の目印 | `Check` が `ErrStale`（種類が食い違う指示。ケース 19 と同じ） |
+| 23 | `OpFormat` に `text:0` / `cell:0:1:0` の目印。`doc.Kind` が Markdown で、`doc.TextRefs` が真 | `Check` が nil（**表のセルも修飾できる**。FR-146） |
+| 24 | `OpFormat` に `code:0` / `task:0` の目印 | `Check` が `ErrStale` |
+| 25 | `OpFormat` を、`doc.TextRefs` が偽の文書（`LoadOptions.TextRefs` を渡さずに読んだ）に対して `text:0` と `cell:0:1:0` の目印で / **`Kind` が `KindPlantUML` と `KindWaveDrom`（後者は 4.133.0）で `TextRefs` が真の `Document` を直接組み立てて**（`Load` した PlantUML ファイルは `TextRefs` が常に偽であり、`Kind` の確かめを見分けられない。4.78.0） | どれも `Check` が `ErrStale`（**修飾の目印を付けた Markdown の描画に対する指示だけを受け付ける**。セルの目印でも `TextRefs` を見る。IMP-109 の 2） |
+| 26 | `Plan` で、前置きが行ごとに違うコードブロックへの `OpCode`（UT-118 のケース 20）/ PlantUML ファイルの `@enduml` を消す `OpCode`（UT-119 のケース 4）/ Mermaid ファイルを空白だけにする `OpCode`（UT-119 のケース 15）/ 分けられない `OpFormat`（UT-121 のケース 9） | それぞれ `ErrLocked` / `ErrRejected` / `ErrRejected` / `ErrCannotFormat`。**`ErrStale` にしない**（IMP-109 の 5。黙って戻すと、確定した入力が通知も無く消える。FR-145, FR-110） |
+| 27 | `Plan` で、見える文字が 1 文字違う `OpFormat` / `Style` の形が違う `OpFormat`（`Strike` が真で `Color` も `red`） | `ErrStale`（`PlanFormat` の `ErrRefNotFound` を写す。古い指示として扱い、通知しない。FR-146, IMP-109） |
+| 28 | PlantUML ファイル（`kind` が `plantuml`）への `mermaid:0` の `OpCode` / WaveDrom ファイル（`kind` が `wavedrom`）への `mermaid:0` の `OpCode`（4.133.0）/ Markdown への、範囲を超える `code:5` の `OpCode` | `Plan` が `ErrStale` |
+| 29 | 手書きの取り消し線（`~~あいう~~`）の「い」を外す `OpFormat` の `Plan` | `widened` が真（IMP-195 が `format-widened` の警告を出す。FR-146） |
+| 30 | `OpCode` と `OpFormat` を、それぞれ `Plan` → 適用 → `Commit` した後に `OpUndo` の `Plan` | 書き込む前の内容へ戻す `Patch`（**1 回の操作が 1 回の取り消し**。FR-144, FR-146） |
+| 31 | `CodeSource` で `raw` が把握している内容と違う / 前置きが行ごとに違うブロック / 範囲を超える番号 | `ErrChanged` / **`ErrLocked`**（`ErrStale` にしない。IMP-195 が `code-locked` の警告を出す。FR-145）/ `ErrStale` |
+| 32 | `OpCode` に、鍵の合う `frontmatter` の目印 | `Check` が `ErrStale`（**Front Matter は書き換えない**。FR-029, NFR-030。UT-108 のケース 13。4.120.0） |
 
 > [!IMPORTANT]
 > **ケース 3・13・20 は組で意味を持つ。** 3 と 20 だけなら「書き込みの後の指示をすべて拒む」実装で通り、13 だけなら「何も拒まない」実装で通る。**4.40.0 で FR-143 の 2 つの規則がぶつかっていた箇所**である（鍵の引き継ぎ）。
 >
 > **鍵の引き継ぎそのもの（書き込みの直後の読み直しで、前の鍵を使う）は `desktop` にあり、ここでは見ない**（IMP-195, UT-002）。**`LoadOptions.RefKey` が効くことは UT-116 が見る。**呼び出し側が引き継ぎを忘れると、続けてクリックした 2 つ目が黙って戻される——**これを見るのは E2E-383 の確認内容 5 だけである。**
 >
-> **表の形の検査（IMP-106）で拒んだ `ErrNotEditable` を `ErrStale` に写さない（通知する）ことは、ここでは作れない。** 把握している内容と一致する `raw` は、エスケープの規則（UT-110）どおりなら形が変わらず、不正なバイト列も含まないためである。**形の規則そのものは UT-110 のケース 21 が見る。** 写し方は IMP-109 の 5 のレビューで担保する。
+> **セルの確かめ（IMP-106）で拒む `ErrRejected` を `ErrStale` に写さない（通知する）ことは、セルでは作れない。** 把握している内容と一致する `raw` は、エスケープの規則（UT-110）どおりなら形が変わらず、不正なバイト列も含まないためである。**形の規則そのものは UT-110 のケース 21 が見る。** **v1.2.0 で、写してはならない番兵が 3 つ増え、どれも作れる**（ケース 26。前置きが行ごとに違うブロック・図の数が変わる書き込み・分けられない修飾）。**ケース 26 と 27 は対で意味を持つ**——26 だけなら「どれも写さない」実装が、27 だけなら「どれも `ErrStale` に写す」実装が通る（4.77.0）。
 
 ### UT-116: 読み込みの要約と鍵
-対象: `document.Load`　根拠: FR-140, FR-143, NFR-030 / IMP-100, IMP-102, IMP-120
+対象: `document.Load`　根拠: FR-140, FR-143, NFR-030, FR-146, FR-160 / IMP-100, IMP-102, IMP-120, IMP-139
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -349,6 +450,12 @@
 | 9 | 8 のファイルを、ケース 3 と同じく `RefKey` と一致する `ExpectDigest` を渡して `Load` | `doc.HTML` の目印の鍵が、渡した値である |
 | 10 | `RefKey` に値を渡し、`ExpectDigest` に**そのファイルと違う内容**の SHA-256 を渡す（書き込んだ後、読み直す前に外部で書き換えられた場合） | `RefKey` が**渡した値と違う**、16 文字の 16 進の新しい鍵。`doc.HTML` の目印もその新しい鍵である |
 | 11 | `RefKey` に値を渡し、`ExpectDigest` を渡さない（ゼロ値） | `RefKey` が渡した値と違う新しい鍵（**一致を確かめずに鍵を使わない**） |
+| 12 | 段落・タスク・表を含む Markdown を `LoadOptions.TextRefs` を真にして `Load` | **`doc.HTML` に `data-ref="<doc.RefKey>:text:0"` が含まれ**、`doc.TextRefs` が真（`Load` が `TextRefs` を `Render` へ渡し、`Document` に写している。IMP-102） |
+| 13 | 12 の文書を `TextRefs` を偽にして `Load` | `text:` の目印が無く、`doc.TextRefs` が偽。**タスクと表の目印はある** |
+| 14 | 図を含む PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル（4.133.0）を `TextRefs` を真にして `Load` | `text:` の目印が無く、`doc.TextRefs` が**偽**（Markdown 以外は修飾の対象外。FR-146, IMP-102） |
+| 15 | 途中に 1 つ、末尾に 2 つのコメントを持つ Markdown を、YAML の Front Matter 付き・CRLF で書いて `Load` | `doc.Comments` が 3 つで、ファイルに書かれた順。`Line` は書かれたままの値（**`Load` が、Front Matter を含む正規化後のテキストを `ParseComments` に渡している**。FR-160。4.172.0） |
+| 16 | コメントの無い Markdown / 注釈の形の行を含む PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル / 画像ファイル | `doc.Comments` がどれも**空スライス**（`nil` でない。図のファイルではコメントを読まない。4.172.0） |
+| 17 | `TextRefs` を付けて読んだ文書に `AfterComments` で、末尾にコメントを足した内容（BOM と CRLF）を渡す / 不正なバイト列を渡す | `Digest`・`Size`・`LineCount`・`Comments` だけが新しく、**ほかの欄（`HTML`・`RefKey`・`TextRefs` など）は描いたときのまま**。元の文書は変わらない / `ErrNotEditable`（本文を描き直さないコメントの書き込みの後の `current`。IMP-199 の 8。4.178.0） |
 
 > [!NOTE]
 > **ケース 8 と 9 は呼び出し側を見る**（BUG-005 と同じ形の見落としを避ける）。UT-217 は `Render` に鍵を直接渡し、UT-115 は目印を `doc.RefKey` から組み立てるため、**`Load` が `Render` へ空の鍵や別の鍵を渡していても、それらはすべて緑になる。**
@@ -356,11 +463,658 @@
 > **ケース 10 が鍵の引き継ぎの安全弁である**（IMP-102）。書き込みのリネームと読み直しの間に外部の書き込みが入ると、読み直した内容は自分の書き込みではない。そこで鍵を引き継ぐと、**古い描画で作った指示が通り、外部で項目が挿入されていれば別のチェックボックスを書き換える**（FR-143 の「自分の書き込み以外による再描画の後の指示は拒む」）。ケース 3 だけでは「渡された鍵を常に使う」実装が通る。
 >
 > **ケース 4 と 5 は、正規化した後の内容で要約を取る誤りを捕まえる。** その実装では、外部のエディタが改行コードだけを変えて保存したとき「変わっていない」と判断し、**CRLF の文書へ LF の位置で書き込む**（FR-143）。
+>
+> **ケース 12 も呼び出し側を見る**（4.77.0）。`Render` に `TextRefs` を直接渡すテスト（UT-217）だけでは、`Load` が渡し忘れても緑になる。渡し忘れると、編集モードを始めても修飾の目印が付かず、**修飾のボタンとメニューが淡色のまま**になる（IMP-265）。
+
+### UT-117: 開けるファイルの種類ごとの読み込み
+対象: `document.Load`　根拠: FR-014, FR-016, FR-021, FR-025, FR-026, FR-027, FR-140, FR-151 / IMP-100, IMP-102, IMP-118, IMP-128
+
+すべて `t.TempDir()` の実ファイルで行う。**大きな画像は中身を書かずに大きさだけを与えてよい**（`os.File.Truncate`。画像ファイルは中身を読まない）。更新時刻は `os.Chtimes` で秒の単位で変える（NTFS は 100 ナノ秒単位で丸める。UT-210 のケース 8）。**拒むケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 10 MiB + 1 バイトの `a.png`（`Confirmed` が偽） | `ErrNeedsConfirm`。`*SizeError` に実サイズと閾値が入る（**画像も Markdown と同じ閾値**。FR-016, FR-027） |
+| 2 | 1 と同じ（`Confirmed` が真） | 読み込める |
+| 3 | 50 MiB + 1 バイトの `a.png`（`Confirmed` が真） | `ErrTooLarge` |
+| 4 | 中身が画像として壊れている `a.png`（`not a png` の 9 バイトと不正なバイト `0xFF` の、合わせて 10 バイト。`os.Chtimes` で更新時刻を Unix 時刻の 1 秒にする） | 読み込める。`Kind` が `KindImage`、`Warnings` が空（**中身を読まない**。壊れているかは画面が決める。FR-027, IMP-226） |
+| 5 | 4 の `Document` | `HTML` が `div.image-file` の `img` 1 つで、`src` が `/__local/` で始まり、`localurl.Decode` で `a.png` の絶対パスに戻り、クエリが `v=3b9aca00-a`（版。更新時刻 1 秒と大きさ 10 バイトの、小文字の 16 進。**期待値は人が書く**。UT-210 のケース 8、UT-031。4.78.0）、`alt` が `a.png`（IMP-128）。`RefKey` が空、`Editable()` が偽、`LineCount` が 0、`Size` がファイルの大きさ、`Headings` が空、`NeedsMermaid` / `NeedsKaTeX` / `NeedsPlantUML` / `NeedsWaveDrom` がすべて偽 |
+| 6 | 同じ画像を、何も変えずに 2 回 `Load` | `Digest` と `HTML` が同じ（版が同じなら URL も同じ。再描画のたびに取り直さない。IMP-118） |
+| 7 | `os.Chtimes` で更新時刻だけを変えて `Load` | `Digest` が違い、`src` の版が違う（**外部で書き換えられたら、監視の読み直しが再描画を送り、WebView が取り直す**。FR-014, FR-027, [BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)） |
+| 8 | 大きさの違う内容に書き換え、更新時刻を 6 の値に戻して `Load` | `Digest` が違う |
+| 9 | **同じ大きさの別の内容に書き換え、更新時刻を 6 の値に戻して `Load`** | `Digest` が**同じ**（**版が同じなら同じ内容とみなす**。IMP-102。中身を読んでいないことの確かめでもある） |
+| 10 | `LoadOptions.RefKey` と、その画像の `Digest` を `ExpectDigest` に渡して `Load` | `RefKey` が空のまま（**画像には鍵を作らず、渡されても使わない**。FR-027） |
+| 11 | 図が 2 つの `a.puml` | `Kind` が `KindPlantUML`、`HTML` に `data-plantuml` のブロックが 2 つ、`Headings` が 2 つ（`Level` が 2）、`RefKey` が 16 文字の 16 進、`Editable()` が真、`NoDiagrams` が偽、**`HTML` に `data-ref="<doc.RefKey>:plantuml:0"` と `…:plantuml:1"` がある**（4.134.0） |
+| 12 | 図の無い `b.puml` / 空白だけの `c.mmd` / 空白だけの `d.wavedrom`（4.133.0） | どれも `NoDiagrams` が真（`renderer` の結果を写している。IMP-100） |
+| 13 | 図が 1 つの `a.mmd` | `Kind` が `KindMermaid`、`HTML` に `data-mermaid` のブロックが 1 つ、`Headings` が空、`Editable()` が真、**`HTML` に `data-ref="<doc.RefKey>:mermaid:0"` がある**（4.134.0） |
+| 14 | 不正なバイト列を含む `a.puml` | `Editable()` が偽、`Warnings` に `WarnInvalidEncoding`（Markdown と同じ。FR-021, FR-025） |
+| 15 | 中身が `{ signal: [{ name: "a", wave: "01" }] }` の `a.wavedrom` | `Kind` が `KindWaveDrom`、`HTML` に `data-wavedrom` のブロックが 1 つ、`Headings` が空、`NeedsWaveDrom` が真で `NeedsMermaid` が偽、`RefKey` が 16 文字の 16 進、`Editable()` が真、`NoDiagrams` が偽、**`HTML` に `data-ref="<doc.RefKey>:wavedrom:0"` がある**（FR-151。4.133.0。鍵は 4.134.0） |
+| 16 | 15 の中身の後ろに不正なバイト（`0xFF`）を足した `b.wavedrom` | `Editable()` が偽、`Warnings` に `WarnInvalidEncoding`（ケース 14 と同じ規則が WaveDrom ファイルにも効く。FR-021。4.133.0） |
+
+> [!IMPORTANT]
+> **ケース 7〜9 が、画像の `Digest` を版から作る理由そのものである**（IMP-102）。`Digest` を零値のままにすると、監視の読み直しが「同じ内容なら送らない」（IMP-192）で止まり、**外部で画像を書き換えても再描画されない**——ケース 7 で落ちる。中身の要約にすると、50 MB の画像を読むことになり、ケース 9 で落ちる。
+>
+> **ケース 11・13・15 の鍵の照合も、呼び出し側を見る**（4.134.0）。`Load` が図のファイルの変換へ鍵を渡し忘れると、画面は鍵の合うブロックだけを描く（IMP-260）ため、**図のファイルで図が 1 つも出ない。** `RefKey` が 16 文字であることと、ブロックがあることだけを見ていると、それが緑になる。
+>
+> **ケース 5 は呼び出し側を見る**（UT-116 のケース 8 と同じ考え方）。`RenderImageFile` に版を渡すテスト（UT-226）だけでは、`Load` が版を渡し忘れても緑になる。渡し忘れると、**画像を書き換えて `F5` を押しても古い画像が出続ける**（BUG-026 と同じ症状）。
+
+### UT-118: コードブロックと図のソースと書き換え（Markdown の中）
+対象: `document.CodeSource` / `document.PlanCode`（`kind` が Markdown）　根拠: FR-021, FR-143, FR-145, FR-150 / IMP-106, IMP-121, IMP-122
+
+基本の文書は次のとおりとする（LF。生バイト列の上で、中身の行の範囲 `Body` は `[6, 10)`。区間は半開で書く）。表では改行を `\n` と書く。
+
+````
+```go
+a
+b
+```
+````
+
+**編集欄の値（`CodeSource`）は、中身の各行を LF でつないだものとし、最後の行の改行を含めない**（4.77.0。利用者の判断。IMP-122）。書き込むときは、入力の各行の後ろにブロックの改行を付ける。**入力の末尾の改行は、最後の空の行として残る**（範囲の最後に改行が無いブロックでも同じ。ケース 27。4.78.0）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 基本の文書の `CodeSource(code:0)` | `"a\nb"`（**最後の改行を含めない**） |
+| 2 | `PlanCode(code:0, "x")` | `Offset` が 6、`Old` が `"a\nb\n"`、`New` が `"x\n"` |
+| 3 | `PlanCode(code:0, "a\nb")`（1 と同じ） | `changed` が偽 |
+| 4 | `PlanCode(code:0, "a\nb\n")` | `New` が `"a\nb\n\n"`、`changed` が真（**入力の末尾の改行は、最後の空の行として残る**） |
+| 5 | `PlanCode(code:0, "x\r\ny")`（入力が CRLF） | `New` が `"x\ny\n"`（**ブロックの改行コードにそろえる**） |
+| 6 | CRLF の文書（`` "```go\r\na\r\nb\r\n```\r\n" ``）の `CodeSource(code:0)` と `PlanCode(code:0, "x\ny")` | `"a\nb"` / `Offset` が 7、`Old` が `"a\r\nb\r\n"`、`New` が `"x\r\ny\r\n"` |
+| 7 | 先頭に BOM を付けた基本の文書で `PlanCode(code:0, "x")` | `Offset` が 9（BOM の 3 バイトの分だけ後ろ。IMP-106 の対応表） |
+| 8 | TOML の Front Matter の後のブロック（`` "+++\na = 1\n+++\n```\nx\n```\n" ``）で `PlanCode(code:0, "y")` | `Offset` が 18（Front Matter を含めたソース上の位置。UT-218 のケース 5 と同じ補正） |
+| 9 | 空のブロック（`` "```\n```\n" ``）の `CodeSource(code:0)` / `PlanCode(code:0, "x")` / `PlanCode(code:0, "")` | `""` / `Offset` が 4、`Old` が空、`New` が `"x\n"` / `changed` が偽 |
+| 10 | 文書の終わりで閉じたブロック（`` "```\na" ``。閉じの囲いも末尾の改行も無い）で `PlanCode(code:0, "x\ny")` | `Offset` が 4、`Old` が `"a"`、`New` が `"x\ny"`（**範囲の最後に改行が無ければ、最後の行にも付けない**） |
+| 11 | 引用の中のブロック（`` "> ```\n> a\n>\n> b\n> ```\n" ``）の `CodeSource(code:0)` と `PlanCode(code:0, "x\n\ny")` | `"a\n\nb"` / `Offset` が 6、`Old` が `"> a\n>\n> b\n"`、`New` が `"> x\n>\n> y\n"`（**各行に前置き `> ` を付け、空の行には末尾の空白を除いた `>` を付ける**） |
+| 12 | リストの中のブロック（`` "- ```\n  a\n  ```\n" ``）で `PlanCode(code:0, "x\n\ny")` | `Offset` が 6、`New` が `"  x\n\n  y\n"`（前置きは字下げの 2 桁。空の行には何も付けない） |
+| 13 | 基本の文書で `` PlanCode(code:0, "x\n```\ny") ``（中身に囲いと同じ長さの並び） | `Offset` が 0、`Old` が `` "```go\na\nb\n```" ``、`New` が `` "````go\nx\n```\ny\n````" ``（**開きと閉じの囲いを 4 つに延ばす。言語指定 `go` は残す**） |
+| 14 | 基本の文書で、中身に「先頭の半角空白 3 つ + 4 つの並び」/「先頭の半角空白 4 つ + 3 つの並び」/「行の途中の 3 つの並び（`` "a ``` b" ``）」/「囲いより短い 2 つの並びだけの行」 | 囲いを 5 つに延ばす / **延ばさない**（字下げ 4 つは囲いにならない）/ **延ばさない**（行の途中の並びは囲いを閉じない）/ **延ばさない**（囲いの長さ以上の並びだけを数える） |
+| 15 | `~~~` の囲いのブロック（`"~~~\na\n~~~\n"`）に、3 つのバッククォートの行 / `"~~~~"` の行 | 延ばさない（囲いの文字が違う）/ 囲いを 5 つの `~` に延ばす |
+| 16 | 引用の中のブロック（`` "> ```\n> a\n> ```\n" ``）で `` PlanCode(code:0, "```") `` | `Offset` が 2、`Old` が `` "```\n> a\n> ```" ``、`New` が `` "````\n> ```\n> ````" ``（**閉じの囲いの行の前置き `> ` を書き戻してから、延ばした閉じの囲いを書く**。4.76.0） |
+| 17 | 文書の終わりで閉じたブロック（`` "```\na" ``）で `` PlanCode(code:0, "```") `` | `Offset` が 0、`Old` が `` "```\na" ``、`New` が `` "````\n```" ``（閉じが無いので開きだけを延ばす） |
+| 18 | `` "```mermaid\ngraph TD\n```\n" `` で `PlanCode(mermaid:0, "graph LR")` / 同じ文書で `code:0` | `New` が `"graph LR\n"` / `ErrRefNotFound`（コードブロックは無い。図は種類ごとに数える） |
+| 19 | 字下げ形式のコードブロックと ` ```math ` の後に ` ```go ` | `code:0` が ` ```go ` のブロック（字下げ形式と数式は数えない。IMP-120） |
+| 20 | 前置きが行ごとに違うブロック（`` "> ```\n> a\n>b\n> ```\n" ``）/ タブの途中から始まる行を持つブロック（`` "1. ```\n\tz\n   ```\n" ``） | `CodeSource` も `PlanCode` も `ErrLocked`（FR-145。書き換えの規則を手で増やさない。IMP-122 の「前置き」） |
+| 21 | 番号がコードブロックの数以上 | `ErrRefNotFound`。panic しない |
+| 22 | 不正な UTF-8 を含む文書（UT-107 のケース 7 の 2 つ。長さの変わらない並びも含める） | `ErrNotEditable` |
+| 23 | 2・6・10〜13・16・17・25〜32 の `Patch` を適用した結果を正規化し、`renderer.Locate` で解き直す | **`Blocks` の並びと、タスク・表・コードブロック・図・修飾できるブロックの数が変わらない。** 書き換えたブロックの中身（前置きを除き LF にそろえたもの）が入力と一致し、言語指定と他のブロックの中身が変わらない（IMP-122 の 9） |
+| 24 | 2・6・10〜13・16・17・25〜32 の `Patch` を適用した結果 | **`Old` の範囲の外のバイト列が、入力と 1 バイトも違わない**（BOM・CR・末尾の改行を含む。FR-143） |
+| 25 | 開きの囲いの行で終わり、改行も中身も無い文書（`` "```go" ``）の `CodeSource(code:0)` と `PlanCode(code:0, "x\ny")` | `""` / `Offset` が 5、`Old` が空、`New` が `"\nx\ny"`（**中身の前に LF を 1 つ足し、最後の行には改行を付けない**。言語指定は `go` のまま。4.77.0。利用者の判断。IMP-122 の 7） |
+| 26 | CR だけの文書（`` "```\ra\r```\r" ``）で `PlanCode(code:0, "x\ny")` | `Offset` が 4、`Old` が `"a\r"`、`New` が `"x\ry\r"`（ブロックの改行コードが CR） |
+| 27 | 文書の終わりで閉じたブロック（`` "```\na" ``）/ 開きの囲いの行で終わる文書（`` "```go" ``）で `PlanCode(code:0, "x\ny\n")`（入力の末尾に改行） | `New` が `"x\ny\n\n"` / `"\nx\ny\n\n"`（**範囲の最後に改行が無くても、最後の空の行には改行を付ける**。付けないと空の行が消え、ケース 23 の確かめで拒まれる。4.78.0。利用者の判断。IMP-122 の 7） |
+| 28 | 改行コードの混ざった文書（`` "x\r\n\n```\na\n```\n" ``。1 行目だけ CRLF）で `PlanCode(code:0, "b\nc")` | `Offset` が 8、`Old` が `"a\n"`、`New` が `"b\nc\n"`（**開きの囲いの行の終わりの改行コードにそろえる**。ファイルの最初の改行コード（CRLF）にそろえる実装を捕まえる。IMP-122 の 4） |
+| 29 | 引用の中のブロック（ケース 16 の文書）で `` PlanCode(code:0, "\t```") `` / 基本の文書で `` PlanCode(code:0, "\t```") `` | `Offset` が 2、`Old` が `` "```\n> a\n> ```" ``、`New` が `` "````\n> \t```\n> ````" `` / 囲いを 4 つに延ばす（**先頭の空白にタブを含む行も、囲いの延長で数える**。引用の中では `> ` の後ろのタブが 2 桁にしかならず、延ばさないと囲いが早く閉じる。最上位では延ばしすぎになるが害は無い。4.78.0。IMP-122 の 5） |
+| 30 | リストの中の空のブロック（`` "- ```\n  ```\n" ``）で `PlanCode(code:0, "x")` / リストの中で閉じも中身も無いブロック（`` "- ```" ``）の `CodeSource(code:0)` | `Offset` が 6、`Old` が空、`New` が `"  x\n"`（**前置きは閉じの囲いの行から取る**。開きの囲いの行の `- ` はリストの記号であり、前置きにすると項目が 2 つに割れる）/ `ErrLocked`（前置きを決められない。4.78.0。IMP-122 の「前置き」） |
+| 31 | 中身の 1 行目が空の行の、引用の中のブロック（`` "> ```\n>\n> a\n> ```\n" ``）の `CodeSource(code:0)` と `PlanCode(code:0, "\nb")` | `"\na"` / `Offset` が 6、`Old` が `">\n> a\n"`、`New` が `">\n> b\n"`（**前置きは最初の空でない中身の行から取る**。1 行目の `>` を前置きにすると、2 行目の `> ` と違って `ErrLocked` になる。4.78.0。IMP-122 の「前置き」） |
+| 32 | `` "```wavedrom\n{ signal: [] }\n```\n" `` で `PlanCode(wavedrom:0, "{ reg: [] }")` / 同じ文書で `code:0` と `mermaid:0` | `Offset` が 12、`Old` が `"{ signal: [] }\n"`、`New` が `"{ reg: [] }\n"` / どちらも `ErrRefNotFound`（**WaveDrom のブロックは、コードブロックともほかの図とも別に数える**。FR-145, FR-150。4.133.0） |
+
+> [!IMPORTANT]
+> **ケース 3 と 4 は対で意味を持つ。** 編集欄の値に最後の改行を含める実装では、何も変えずに `Save` しただけでブロックの最後に空の行が 1 つ増える（ケース 3 で落ちる）。入力の末尾の改行を捨てる実装では、利用者が書いた空の行が消える（ケース 4 で落ちる）。
+>
+> **ケース 16 は 4.76.0 で直した手順そのものである。** 囲いを延ばすときの範囲は閉じの囲いの行の前置きを含むため、書き戻さないと引用やリストの中で閉じの囲いが前置きを失い、**ケース 23 の確かめで拒まれる**——つまり引用の中では囲いを延ばす書き込みが一度も成功しない。
+>
+> **確かめ（ケース 23）で拒む `ErrRejected` は、ここでは作らない。** 上の規則どおりなら、Markdown の中のブロックの構造は変わらないためである（IMP-106 のセルと同じ）。拒む経路は、図のファイル（UT-119 のケース 4・5・15）で作る。**4.77.0 の規則では、ケース 27・29〜31 の形で正しい入力が拒まれ、またはリストの項目が割れていた**（4.78.0 で IMP-122 を直した）。
+
+### UT-119: 図のファイルのソースと書き換え
+対象: `document.CodeSource` / `document.PlanCode`（`kind` が PlantUML・Mermaid・WaveDrom）　根拠: FR-025, FR-026, FR-143, FR-145, MD-086, MD-087, FR-151, MD-091 / IMP-122, IMP-126
+
+PlantUML ファイルの基本は次のとおりとする（LF。生バイト列の上で、図 0 の範囲は `[0, 26)`、図 1 は `[28, 54)`。**どちらも `@end…` の行の改行を含まない**）。
+
+```
+@startuml a
+A -> B
+@enduml
+
+@startuml b
+C -> D
+@enduml
+```
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `CodeSource(plantuml:1)` | `"@startuml b\nC -> D\n@enduml"`（**`@start…` と `@end…` の行を含み、`@end…` の行の改行を含まない**。FR-145） |
+| 2 | `PlanCode(plantuml:1, "@startuml b\nC -> E\n@enduml")` | `Offset` が 28、`Old` が 1 の値、`New` が入力そのもの |
+| 3 | `PlanCode(plantuml:1, "@startuml c\nC -> D\n@enduml")`（図の名前を直す） | 書き換えられる（FR-145） |
+| 4 | `PlanCode(plantuml:0, "@startuml a\nA -> B")`（`@enduml` を消す） | `ErrRejected`（**図 0 が図 1 の `@enduml` まで続き、図の数が 1 つになる**。FR-145） |
+| 5 | `PlanCode(plantuml:0, "@startuml a\nA -> B\n@enduml\n@startuml z\nX -> Y\n@enduml")`（図を足す） | `ErrRejected`（図の数が 3 つになる） |
+| 6 | 1 と同じ文字列 | `changed` が偽 |
+| 7 | CRLF のファイルの `CodeSource(plantuml:1)` と、LF の入力の `PlanCode` | LF の文字列 / `New` の改行が CRLF（**ファイルの最初の改行コードにそろえる**） |
+| 8 | LF のファイルに CRLF の入力 | `New` の改行が LF |
+| 9 | 先頭に BOM | `CodeSource` が BOM を含まず、`PlanCode(plantuml:0, …)` の `Offset` が 3 |
+| 10 | `@end…` の無い図（`"@startuml\nA -> B\n"`）の `CodeSource(plantuml:0)` | `"@startuml\nA -> B\n"`（**ファイルの終わりまで**。MD-086 の 4） |
+| 11 | `plantuml:2`（範囲を超える）/ `mermaid:0` / `code:0` | `ErrRefNotFound` |
+| 12 | 2 の `Patch` を適用した結果 | 図 0 と、図の外の行（空行）が 1 バイトも変わらない（FR-145 の「図の外の行は変えない」） |
+| 13 | Mermaid ファイル（`"graph TD\r\nA-->B\r\n"`）の `CodeSource(mermaid:0)` | `"graph TD\nA-->B\n"`（**ファイル全体。末尾の改行を含む**） |
+| 14 | 13 で `PlanCode(mermaid:0, "graph LR\nA-->B\n")` | `Offset` が 0、`Old` がファイル全体、`New` が `"graph LR\r\nA-->B\r\n"` |
+| 15 | 13 で `PlanCode(mermaid:0, " \n\t\n")` / `PlanCode(mermaid:0, "")` | どちらも `ErrRejected`（**図が無くなる**。MD-087 の 3） |
+| 16 | 13 と同じ文字列 | `changed` が偽 |
+| 17 | 先頭に空行のあるファイル（`"\n\ngraph TD\n"`）の `CodeSource(mermaid:0)` | `"\n\ngraph TD\n"`（**先頭の空行も含む**。除くのは描画のときだけ。MD-087 の 2） |
+| 18 | 先頭に BOM | `Offset` が 3、`Old` が BOM を含まない |
+| 19 | 改行コードの混ざったファイル（`"a\r\nb\nc"`）で `PlanCode(mermaid:0, "a\nB\nc")` | `New` が `"a\r\nB\r\nc"`（ファイルの最初の改行コードにそろえる） |
+| 20 | 改行の無いファイル（`"graph TD"`）で `PlanCode(mermaid:0, "graph LR\nA")` | `New` が `"graph LR\nA"`（改行が無ければ LF） |
+| 21 | Mermaid ファイルで `mermaid:1` / `plantuml:0` | `ErrRefNotFound` |
+| 22 | 不正な UTF-8 を含む PlantUML ファイル・Mermaid ファイル・WaveDrom ファイル（4.133.0。UT-107 のケース 7 の 2 つの並び） | `ErrNotEditable`（IMP-106 の 1 と同じ。IMP-122） |
+| 23 | `PlanCode(plantuml:1, "@startuml b\nC -> E\n@enduml\n\n")`（入力の末尾に改行） | `New` が `"@startuml b\nC -> E\n@enduml"`（**図の範囲が `@end…` の行の改行の手前で終わるときは、入力の末尾の改行をすべて除いて書く**。拒まない。4.77.0。利用者の判断。IMP-122） |
+| 24 | 1 の文字列の末尾に改行を 1 つ足した入力 | `changed` が偽（除いた後で 1 と同じ） |
+| 25 | `@end…` の無い図（ケース 10 のファイル）で `PlanCode(plantuml:0, "@startuml\nA -> C\n")` | `New` が入力そのもの（範囲が改行で終わるので、末尾の改行を除かない） |
+| 26 | ケース 10 のファイルで `PlanCode(plantuml:0, "@startuml\nA -> B\n@enduml\n")`（`@enduml` を足し、入力の末尾に改行） | 書き込める。`New` が入力そのもの（`Closed` が偽の図は入力をそのまま書く）。**書いた後の図は `@end…` の行の改行の手前で終わるが、確かめは両方の末尾の改行を除いて比べる**——比べないと、最後に `Enter` を押したかどうかで拒まれる（4.78.0。IMP-122） |
+| 27 | 基本のファイルで `PlanCode(plantuml:1, "@startuml b\nC -> E")`（最後の図の `@enduml` を消す）/ 同じことを、最後に改行の無いファイルで | どちらも書き込める（図の数は 2 のまま。**ファイルの最後の改行の有無で結果が変わらない**。4.78.0） |
+| 28 | WaveDrom ファイル（`"\n{ signal: [] }\n"`）の `CodeSource(wavedrom:0)` と `PlanCode(wavedrom:0, "\n{ reg: [] }\n")` | `"\n{ signal: [] }\n"`（**先頭の空行と末尾の改行を含むファイル全体**。MD-091 の 2）/ `Offset` が 0、`Old` がファイル全体、`New` が入力そのもの（Mermaid ファイルと同じ処理。IMP-122。4.133.0） |
+| 29 | 28 で `PlanCode(wavedrom:0, " \n")` / `PlanCode(wavedrom:0, "{ signal: [")`（JSON5 として読めない中身） | `ErrRejected`（図が無くなる。MD-091 の 3）/ **書き込める**（**Go 側は WaveJSON を解かない**。誤りは描画のときに理由で示す。AR-031, FR-150。4.133.0） |
+| 30 | WaveDrom ファイルで `wavedrom:1` / `mermaid:0` / `code:0`、Mermaid ファイルと PlantUML ファイルで `wavedrom:0` | どれも `ErrRefNotFound`（IMP-122。4.133.0） |
+
+> [!IMPORTANT]
+> **ケース 4 が、PlantUML ファイルで書き込む内容を確かめる理由そのものである**（FR-145）。`@enduml` を消しても、図の数え方（MD-086）では次の図の `@enduml` まで 1 つの図になるだけで、構文としては壊れない。**確かめが無いと、2 つの図が 1 つにつながり、図 1 の目印が消える**——開いていた原寸表示や拡大画面を別の図へ引き継ぐ。
+>
+> **Mermaid の構文も WaveJSON も解かない**（AR-031。ケース 29）。ケース 15 は「図が無くなる」ことだけを拒み、構文の誤りは描画のときに処理系が示す（FR-023）。
+
+### UT-120: 修飾の書き込み
+対象: `document.PlanFormat`　根拠: FR-143, FR-146, FR-147, FR-110 / IMP-106, IMP-123, IMP-124
+
+段落 1 つの文書で、目印は `text:0` とする（ケース 18・23 を除く）。選ぶ文字の位置は見える文字の上の符号位置（`Start`〜`End`。半開区間）、`Visible` はそのブロックの見える文字の全体（UT-220 の数え方）。**期待は `Patch` を適用した後のソースで書く**（IMP-124 の例と同じ）。`<red>` は `<span style="color: #d1242f">`、`<blue>` は `<span style="color: #0969da">` の略とする。
+
+| # | 元のソース | 選ぶ文字 | 操作 | 期待（書き込み後） |
+| --- | --- | --- | --- | --- |
+| 1 | `今日は会議です` | 会議（3〜5） | `Strike` | `今日は<del>会議</del>です`。**`Patch` の `Offset` が 9、`Old` が `会議`**（最初の変更から最後の変更までの 1 つ。IMP-124 の 8） |
+| 2 | `**重要**な点` | 要な（1〜3） | `Strike` | `**重<del>要</del>**<del>な</del>点`（境界ごとに分けて差し込む） |
+| 3 | `<del>あいう</del>` | い（1〜2） | `Strike` | `<del>あ</del>い<del>う</del>`（一部を外す） |
+| 4 | `<del>あいう</del>` | あ（0〜1） | `Strike` | `あ<del>いう</del>`（**空のタグを作らない**） |
+| 5 | `~~あいう~~` | い（1〜2） | `Strike` | `あいう`、`widened` が真（**手書きの取り消し線は全体を外す**） |
+| 6 | `<s>あいう</s>` / `<strike>あいう</strike>` / `~あいう~` | い（1〜2） | `Strike` | どれも `あいう`、`widened` が真 |
+| 7 | `<red>赤い文字</span>` | 文字（2〜4） | `Color: blue` | `<red>赤い</span><blue>文字</span>` |
+| 8 | `<red>赤い文字</span>` | 赤い（0〜2） | `Color: default` | `赤い<red>文字</span>` |
+| 9 | `` `code` と文字 `` | de と（2〜6） | `Strike` | `` <del>`code` と</del>文字 ``（**インラインコードの一部にかかったら全体まで広げる**） |
+| 10 | `日本語**重要**です` | 重要（3〜5） | `Strike` | `日本語<del>**重要**</del>です`（**中身の全体と一致したら外側に差し込む**） |
+| 11 | `あ<del>い</del>う` | あいう（0〜3） | `Strike` | `<del>あ</del><del>い</del><del>う</del>`（**判定は選択の全体で行う**。すべては取り消し線でないので付ける。4.76.0） |
+| 12 | 11 の書き込み後 | あいう（0〜3） | `Strike` | `あいう`（すべて取り消し線なので外す） |
+| 13 | `あいう` | あいう（0〜3） | `Color: red` | `<span style="color: #d1242f">あいう</span>`（**書く形を 1 つに固定する**: コロンの後に半角空白 1 つ、小文字の 16 進。FR-147） |
+| 14 | `<span style="color:#D1242F">赤い</span>`（手で書いた揺れ） | 赤い（0〜2） | `Color: blue` | `<span style="color: #0969da">赤い</span>`（MarkView の形として読み、**決めた形で書き直す**。FR-147）。**ほかの属性は残す**——`<span title="t" style="color:#D1242F">赤い</span>` は `<span title="t" style="color: #0969da">赤い</span>`（`style` の値だけを書き直す。タグごと置き換える実装を捕まえる。IMP-124 の 6。4.87.0）。**名前や値に `style` を含むほかの属性に当たらない**——`<span data-style="x" title="a style=b" style="color:#D1242F">赤い</span>` は `data-style` と `title` を残して `style` だけが `color: #0969da` になる（正規表現で `style=` を探す実装を捕まえる。P24 の独立したレビューの指摘。4.87.0） |
+| 15 | `<red>あ**いうえ**お</span>` | う（2〜3） | `Color: blue` | `<red>あ**い<blue>う</span>え**お</span>`（**分けられないときは入れ子で替える**。内側の色が勝つ。太字の両端の記号の隣は日本語のまま） |
+| 16 | `今日は 会議 です` | 前後の空白を含む会議（3〜7） | `Strike` | `今日は <del>会議</del> です`（**両端の空白を除く**） |
+| 17 | `:sparkles:と` | ✨（0〜1） | `Strike` | `<del>:sparkles:</del>と`（絵文字は部品） |
+| 18 | 見出し `# 見出し`（`text:0`）/ タスク `- [ ] 買い物`（`text:0`）/ UT-110 の基本の文書と同じ形で、本体 1 行目 2 列目が `会議` の表（`cell:0:1:1`） | 見出し（0〜3）/ 買い物（0〜3）/ 会議（0〜2） | `Strike` | `# <del>見出し</del>` / `- [ ] <del>買い物</del>` / そのセルの内容が `<del>会議</del>` になり、表の形が変わらない |
+| 19 | `😀あい` | い（**2〜3**） | `Strike` | `😀あ<del>い</del>`（**符号位置で数える**。UTF-16 の位置なら 3〜4 になる） |
+| 20 | 先頭に BOM、`a`・CRLF・`会議`（段落の中のソフト改行） | 会議（2〜4） | `Strike` | `Patch` の `Offset` が 6、`Old` が `会議`（BOM と CR の分の対応。IMP-106） |
+| 21 | 1〜20・22〜28 の書き込み後のソースを `renderer.Visible` で解き直す | — | — | **見える文字が書き込みの前と 1 文字も違わない**（IMP-124 の 9。取り消し線の直後に続けて色を付けられる） |
+| 22 | `~~あいう~~` | あいう（0〜3） | `Strike` | `あいう`、**`widened` が偽**（手書きの取り消し線の全体をちょうど選んだので、選んだ範囲より広くは外れていない。ケース 5 と対） |
+| 23 | `本文[^1]`・空行・`[^1]: 注`（目印は脚注の段落の `text:1`。見える文字は `注`・U+00A0・`↩`） | `注 ↩` の全体（0〜3）/ `↩` だけ（2〜3） | `Strike` | `[^1]: <del>注</del>`（**戻りリンクの 2 文字は選択から外し**、外した後の端の U+00A0 も除く）/ `changed` が偽（外すと何も残らない）（4.78.0。利用者の判断。IMP-124 の 3） |
+| 24 | `<del>項目</del>` | 項目（0〜2） | `Color: purple` | `<span style="color: #8250df"><del>項目</del></span>`（**`<del>` の中身の全体と一致したら、色の `span` を外側に差し込む**。IMP-124 の 4。4.80.0。利用者の判断） |
+| 25 | `<red>赤い</span>` | 赤い（0〜2） | `Strike` | `<red><del>赤い</del></span>`（**色の `span` の中身の全体と一致しても、`<del>` は内側に差し込む**。ケース 24 と対で、入れ子の順を「色が外、取り消し線が内」にそろえる） |
+| 26 | `<https://example.com> と文字` / `文字と <https://example.com>`（角括弧の自動リンク） | URL の全体（0〜19 / 4〜23） | `Strike` | `<del><https://example.com></del> と文字` / `文字と <del><https://example.com></del>`（**区間の端が自動リンクなら `<` と `>` の外側に差し込む**。IMP-123 は自動リンクの中の文字だけに区間を付けるため、文字の区間に差し込むと `<<del>https://…</del>>` になり自動リンクでなくなる。IMP-124 の 4。4.87.0。**2 つ目の位置は 4.105.0 で直した**——それまでは 3〜22（前の空白を含み、URL の最後の 1 文字を欠く範囲）と書いていた。両端の空白を除いて部品の全体へ広げる処理（IMP-124 の 3）で同じ結果になるため、テストは緑のまま全体の選択を見ていなかった） |
+| 27 | `<red>赤い文字</span>` | 赤い文字（0〜4） | `Color: default` | `赤い文字`（**中身の全体の色を外すときはタグを取り除く**。`style` を空の色で書き直す実装を捕まえる。IMP-124 の 6。4.87.0） |
+| 28 | 引用の中の 2 行の段落 `> a`・`> **b**` / リストの項目の 2 行 `- a`・`  **b**` | 全体（0〜3。見える文字は `a`・改行・`b`） | `Strike` | `> <del>a\n> </del><del>**b**</del>` / `- <del>a\n  </del><del>**b**</del>`（**改行で終わる区間の閉じは、次の行の前置きの後ろに置く**。行の頭に置くと前置きを失い、確かめで拒まれていた。P24 の独立したレビューの指摘。IMP-124 の 4。4.87.0） |
+| 29 | `サイト：https://a.b/cを見る` / `連絡：foo@a.com x` / `[www.a.b] x`（裸の URL とメールアドレス。4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)） | URL の一部（6〜9 / 4〜6 / 2〜3） | `Strike` | `サイト：<del>https://a.b/c</del>を見る` / `連絡：<del>foo@a.com</del> x` / `[<del>www.a.b</del>] x`（**全体まで広げる**。日本語は含めない） |
+| 30 | `> [!NOTE]<br>ab`（種別と同じ行の本文。4.221.0。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)） | ab（0〜2） | `Strike` | `> [!NOTE]<br><del>ab</del>` |
+
+> [!IMPORTANT]
+> **ケース 2・10・11 を欠かさない。** 2 は「選択の両端にだけ差し込む」実装を（`**重<del>要**な</del>点` は入れ子が壊れる）、10 は「常に内側に差し込む」実装を（`日本語**<del>重要</del>**です` は太字が効かない。GitHub でも同じ）、11 は「区間ごとに判定する」実装を捕まえる（一部が取り消し線の選択で、取り消し線の区間を外し、ほかに付けてしまう。4.76.0）。**ケース 24・25 は、操作の順で入れ子の順が変わる実装を捕まえる**（E2E-405 は手順 7 で取り消し線の後に色を付け、その結果を手順 10 でバイト単位で比べる。4.80.0。手順の番号は 4.105.0 で直した）。
+>
+> **ケース 18 のタスクは、見える文字の数え方が画面側と食い違っていた形である**（4.76.0 で IMP-266 を直した）。チェックボックスの後ろの空白を数えると、タスクの項目の修飾が黙って効かなくなる。**画面側との一致は描画スモーク（UT-817）が見る。**
+
+### UT-121: 修飾を書き込まない場合
+対象: `document.PlanFormat`　根拠: FR-143, FR-146, FR-147, NFR-030 / IMP-124
+
+**書き込まないことを確かめる。** どのケースも `Patch` を返さない（`changed` が偽のケースはエラーを返さない）。UT-120 と同じ略記を使う。
+
+| # | 状況 | 期待 |
+| --- | --- | --- |
+| 1 | `Visible` が実際の見える文字と違う（`今日は会議です` の文書に `今日は会議でした` / **長さの同じ 1 文字違いの `今日は会談です`**） | どちらも `ErrRefNotFound`（IMP-109 が `ErrStale` にする。古い指示として扱い、通知しない。FR-146）。**2 つ目は、長さだけで照合する実装を捕まえる**（IMP-124 の手順 2 の「1 文字でも違えば」。4.120.0） |
+| 2 | `Start` と `End` が等しい / `Start` が `End` より大きい / `End` が見える文字の数を超える / `Start` が負 | `ErrRefNotFound`。panic しない |
+| 3 | `Style` の `Strike` が真で `Color` が `red` / `Strike` が偽で `Color` が空 | `ErrRefNotFound`（**フロントエンドが送る 2 つの形のどちらでもない**。IMP-124 の 2。4.76.0） |
+| 4 | `Color` が `pink` / `Red`（大文字）/ `#d1242f`（値そのもの） | `ErrRefNotFound`（一覧の名前と `default` だけを受け付ける） |
+| 5 | 空白だけを選ぶ（`今日は 会議 です` の 3〜4） | `changed` が偽 |
+| 6 | 赤い文字（`<red>赤</span>`）に `Color: red` | `changed` が偽（何も変えない） |
+| 7 | 色の無い文字に `Color: default` | `changed` が偽 |
+| 8 | 番号が修飾できるブロックの数以上の `text:` / 補われたセルの `cell:` | `ErrRefNotFound` |
+| 9 | `<del>あ**いう**え</del>` の う（2〜3）に `Strike` | `ErrCannotFormat`（外すには `</del>` を `**` の内側に置くことになり、入れ子が壊れる。IMP-124 の 7） |
+| 10 | `<red>あ**いうえ**お</span>` の う（2〜3）に `Color: default` | `ErrCannotFormat`（**色を外すときは入れ子にできない**。UT-120 のケース 15 と対） |
+| 11 | `日本語**重要**です` の 重（3〜4）に `Strike` | `ErrCannotFormat`（**内側に差し込むと太字が効かなくなる。** 閉じの `**` の直前が `>` になって対にならず、`**` が文字として現れる。見える文字の照合（UT-120 のケース 21）で捕まる。IMP-124 の 9。4.87.0 で直した——それまでは「見える文字は同じまま」と書いていた） |
+| 12 | 不正な UTF-8 を含む文書（UT-107 のケース 7 の 2 つ） | `ErrNotEditable` |
+| 13 | `<red>あ**いう**え</span>` の う（2〜3）に `Color: blue` | `ErrCannotFormat`（入れ子で替えると、閉じの `**` の直前が `</span>` の `>` になり、日本語に接した太字が効かなくなる（`**` が文字として現れ、見える文字の照合で捕まる。4.87.0）。4.77.0 のレビューで、UT-120 のケース 15 から移した） |
+| 14 | `**重要**と**重要**` の 要（1〜2）に `Strike` | `ErrCannotFormat`（**記号の組み合わせが変わる**: 閉じの `**` の直前が `</del>` の `>` になって対にならず、2 つの太字が 1 つの外側の太字に組み替わる。**見える文字は同じ**であり、確かめのインラインの要素の並びだけが捕まえる。IMP-124 の 9。4.87.0） |
+| 15 | `祝:tada: a` の 祝（0〜1）/ `:tada: 祝:tada:` の 1 つ目の絵文字（0〜1）に `Strike`（4.208.0。[BUG-147](../bugs/2026-12-27-bug-147-markdown-shortcode-rule.md)） | `ErrCannotFormat`（差し込むタグで続いた文字が分かれ、文字のままだった `:tada:` が絵文字に / 絵文字だった 2 つ目が文字に変わる。MD-051） |
+
+> [!IMPORTANT]
+> **ケース 14 は、見える文字の照合（UT-120 のケース 21）では捕まらない。** 記号が対になる相手を変えただけで、文字として現れる記号は無い。**確かめにインラインの要素の並びを入れたのはこのためである**（IMP-124 の 9。実現性検討の試作で足した）。**ケース 11 と 13 は見える文字の照合でも捕まる**——日本語に接した太字の記号が対にならないと、`**` が文字として現れる（4.87.0 で直した。それまでは「太字の記号は見える文字に入らないため、見える文字は同じ」と書いていたが、実装の確かめでインラインの要素の並びを外しても 11・13 は赤くならず、並びだけが捕まえる入力をファズで探してケース 14 を足した）。
+>
+> **ケース 1〜4 は、Go 側がフロントエンドの値を信じないことを見る**（IMP-300, NFR-030）。照合を外すと、画面とソースの対応がずれた指示で、選んでいない文字に修飾が付く。
+
+### UT-122: 新しいファイルの作成
+対象: `document.Create`　根拠: FR-123, NFR-031, NFR-033 / IMP-107（4.118.0）
+
+**作らないことを確かめるケースを先に書く**（UT-013）。すべて `t.TempDir()` の実ファイルで行う。図の PNG 保存（FR-123）が、置き先に何も無いときに使う（何かあれば `Replace`。UT-112。どちらを選ぶかは `pngsave.Plan`。UT-823）。
+
+| # | 状況 | 期待 |
+| --- | --- | --- |
+| 1 | 置き先の名前に通常のファイルがある | `ErrExists`。**内容が変わらない** |
+| 2 | 置き先の名前にディレクトリがある | `ErrExists`。ディレクトリは空のまま |
+| 3 | **Linux のみ**: 置き先の名前に宛先の無いシンボリックリンクがある | `ErrExists`（**リンクも「ある」とする**。`os.Lstat`）。リンクの宛先にファイルを作らない |
+| 4 | 置き先のディレクトリが無い | `ErrNotFound`。何も作らない |
+| 5 | **Linux のみ**: 置き先のディレクトリに書き込めない（`0555`） | `ErrPermission`。何も作らない |
+| 6 | 1〜5 の後の各ディレクトリ | 一時ファイル（`.<名前>.markview-` で始まるもの）が残っていない |
+| 7 | 何も無い名前 `a.png` | 作られ、内容が渡したバイト列と一致する。ディレクトリにあるのは `a.png` だけ（一時ファイルが残っていない） |
+| 8 | 空のバイト列 | 空のファイルができる |
+| 9 | **Linux のみ**: テストの中で umask を `022` にして作る / `077` にして作る | 権限ビットが `0644` / `0600`（**一時ファイルを `0666` で作り、umask を引いた権限を残す**。FR-123） |
+| 10 | **Linux のみ**: 辿れないディレクトリ（`0000`）の中の `a.png` | `ErrPermission`（**`ErrExists` にしない**——手順 1 の `os.Lstat` が「存在しない」以外の理由で失敗したときは、`Replace` と同じ分け方。IMP-107。4.120.0）。何も作らない |
+
+> [!IMPORTANT]
+> **ケース 9 が要である**（FR-123。実現性検討の試作の発見 13）。`os.CreateTemp` で一時ファイルを作ると `0600` のまま名前が変わり、**保存した PNG を同じ PC のほかの利用者やプログラムが読めない**。umask を `022` にしたケースだけでは、「`0644` に `Chmod` する」実装も通るため、`077` のケースと対で書く。**テストは umask を書き換えるため、`t.Parallel` を付けず、`t.Cleanup` で元へ戻す**（UT-017。途中で `t.Fatal` しても戻る）（umask はプロセス全体の値である。実装が `syscall.Umask` を呼ばない理由と同じ。IMP-107）。
+>
+> **ケース 1〜3 は、上書きを `Create` で行わないことを見る**（IMP-107）。既にあるファイルを置き換えるのは `Replace` であり、読み取り専用とリンクの扱いは UT-112 が見る。ケース 3・5・9・10 は Windows では `t.Skip` し、Linux の CI で必ず実行する（BR-052）。ケース 5・10 は root で実行すると成立しないため、実行ユーザが root なら `t.Skip` する（UT-035）。ケース 10 の `0000` のディレクトリは `t.Cleanup` で `0700` に戻す。
+>
+> **手順 4 と 5 の間に別のプログラムが同じ名前を作る競合**（IMP-107）は、テストで作れず、受け入れている（Claude の案）。
+
+### UT-123: 書き換えの並びの適用と逆
+対象: `document.Change`（`Apply` / `Inverse` / `Reflows`）　根拠: FR-143, FR-144, FR-145, FR-161, FR-162 / IMP-106, IMP-139（4.172.0）
+
+`Apply` と `Inverse` の入力は `"aaa\nbbb\nccc\n"`（12 バイト）とし、`Patch` を `{Offset, Old, New}` と書く。**後の `Patch` の `Offset` は、前の `Patch` を当てた後の内容の上の位置である**（IMP-106）。拒むケースを先に書く（UT-013）。
+
+| # | 操作 | 期待 |
+| --- | --- | --- |
+| 1 | `{0,"aaa","a"}` `{4,"bbb","bb"}`（2 つ目の位置を、元の内容の上で書いたもの） | `ErrChanged`。**1 つ目だけを当てた途中の内容を返さない** |
+| 2 | `Offset` が負 / `Offset + len(Old)` が長さを超える `Patch` が 2 つ目にある | `ErrChanged`。panic しない |
+| 3 | `{4,"bbb","B"}` だけ | `"aaa\nB\nccc\n"`（`Patch` 1 つと同じ。UT-111） |
+| 4 | `{0,"aaa","a"}` `{2,"bbb","bb"}` | `"a\nbb\nccc\n"` |
+| 5 | `{8,"ccc","c"}` `{0,"aaa","AAAA"}`（後の `Patch` が前にある） | `"AAAA\nbbb\nc\n"` |
+| 6 | `{12,"","x\n"}` `{14,"","y\n"}`（同じ所へ続けて足す） | `"aaa\nbbb\nccc\nx\ny\n"` |
+| 7 | 空の `Change` | 入力と同じ内容 |
+| 8 | 4・5・6 の結果に、それぞれの `Inverse` を当てる | **元のバイト列と一致する**（並びを逆にし、1 つずつを `Inverse` にする） |
+| 9 | 適用の前後で、渡したバイト列 | 変わっていない |
+| 18 | `{4,"bbb","xyz"}` `{2,"a\nx","-"}` `{3,"y","YY"}`（前の `Patch` が書いた所に重なる。4.178.0） | `"aa-YYz\nccc\n"`。逆も元へ戻る |
+
+`Reflows` は、次の 2 つの文書で見る（行番号は説明のために付けた。注釈の範囲は `renderer.Locate` の `Comments` から取る）。
+
+```
+文書 M（途中にコメント）        文書 T（末尾にコメント）
+ 1  # T                          1  # T
+ 2                               2
+ 3  p1                           3  p1
+ 4                               4
+ 5  <!-- L3 "p1": a -->          5  <!-- L3 "p1": a -->
+ 6                               6  <!-- L1: b -->
+ 7  p2
+```
+
+| # | 書き換え | `Reflows` の期待 |
+| --- | --- | --- |
+| 10 | 文書 T の最後に注釈を 1 つ足す（**10〜17 は、BOM と CRLF の文書でも同じ結果になることを見る**。4.173.0） | 偽（**本文の行番号は動かない**。描き直さなくてよい。FR-161） |
+| 11 | 文書 T の注釈を 2 つとも、直前の空行ごと取り除く | 偽（後ろに本文が無い） |
+| 12 | 文書 T の 5 行目の注釈だけを取り除く | 偽（後ろにあるのは注釈だけ） |
+| 13 | 文書 T の 5 行目の注釈の文を 2 行にする | 偽（同上） |
+| 14 | 文書 M の 5 行目の注釈を、行ごと取り除く | **真**（`p2` の行番号が動く） |
+| 15 | 文書 M の 5 行目の注釈を `<!-- -->` に替える / **文書 M の 5 行目を 2 行の注釈にしたものの、その 2 行を `<!-- -->` に替える** | 偽（行数が変わらない。MD-093 の「取り除き方」の 2）/ **真**（行数が 1 減る。「`<!-- -->` を残したら行数は変わらない」と決め打ちしない） |
+| 16 | 文書 M の 5 行目の注釈の文を 2 行にする | 真 |
+| 17 | 文書 M の 5 行目の注釈の、行番号の数字だけを替える | 偽 |
+
+> [!IMPORTANT]
+> **ケース 1 が要である。** `Offset` を元の内容の上の位置として扱う実装は、`Patch` が 1 つのときと、後ろから順に並べたとき（ケース 5）には正しく動き、**コードブロックとコメントの行番号を一緒に書く（UT-130）ときだけ、ずれた所を書き換える。** `Old` の照合で止まるはずだが、途中まで当てたものを返すと、そのまま書き込まれる。
+>
+> **ケース 10〜17 は両方向である**（FR-161, NFR-012）。いつも真を返すと、コメントを 1 つ付けるたびに本文が描き直され、いつも偽を返すと、途中のコメントを消した後に行番号が古いまま残る。
+
+### UT-124: コメントの読み取り
+対象: `document.ParseComments`　根拠: FR-160, FR-163, MD-093, NFR-030 / IMP-139（4.172.0。色と完了の印は 4.187.0）
+
+どのケースも、段落 `本文` と空行の後ろに注釈を置いた文書（LF）を `renderer.Locate` に通し、その `Comments` を渡す。**注釈がどこにあれば読むか（一番外側に単独で置かれたもの）は UT-233 が見る。** ここで見るのは、注釈の中身の読み方である。**読まないものを先に書く**（UT-013）。期待の `Comment` は、書いていない欄を空とする。
+
+| # | 注釈 | 期待 |
+| --- | --- | --- |
+| 1 | `<!-- TODO: x -->` / `<!-- -->` / `<!-- L3 -->` | 読まない（ほかの形の注釈） |
+| 2 | `<!-- L0: x -->` / `<!-- L-1: x -->` / `<!-- Lx: x -->` / `<!-- l3: x -->` / `<!-- L99999999999999999999: x -->` | 読まない（行番号が 0・負・数字でない・小文字・`int` に収まらない）。**panic しない** |
+| 3 | `<!--L3: x-->` / `<!--  L3: x -->`（空白 2 つ）/ `<!-- L3 : x -->` / `<!-- L3:x -->` / `<!-- L3: -->` / `<!-- L3:   -->`（文が空白だけ。4.178.0） | 読まない（空白の数が違う・文が無い。MD-093 の「読み方」の 3） |
+| 4 | `<!-- L3 "a: x -->` / `<!-- L3 "": x -->` / `<!-- L3 "a"x: y -->` | 読まない（`"` が閉じていない・控えた文字が空・`:` の前に余分な文字） |
+| 5 | `<!-- L3 "a[b": x -->` / `<!-- L3 "a]b": x -->` / `<!-- L3 "a[b]c[d]": x -->` / `<!-- L3 "a[]b": x -->` | 読まない（`[ ]` の組が崩れている・中が空） |
+| 6 | `<!-- L38: コメント -->` | `Line` 38、`Kind` が `AnchorNone`、`Text` が `コメント` |
+| 7 | `<!-- L38 "選んだ文字": コメント -->` | `AnchorText`、`Quote` が `選んだ文字` |
+| 8 | `<!-- L38 "日本語の[選んだ文字]を書く": コメント -->` | `AnchorText`、`Before` が `日本語の`、`Quote` が `選んだ文字`、`After` が `を書く` |
+| 9 | `<!-- L38 "行の頭の文字…": コメント -->` | `AnchorLine`、`Quote` が `行の頭の文字`（`…` を除く） |
+| 10 | `<!-- L38 "[続きは…]": コメント -->` | `AnchorText`、`Quote` が `続きは…`（**選んだ文字が `…` で終わるものを、行全体へのコメントと取り違えない**） |
+| 11 | `<!-- L38 "a\"b\\c\[d\]e": x -->` | `AnchorText`、`Quote` が `a"b\c[d]e`（**`\` の付いた `"` と `[ ]` を区切りとして読まない**） |
+| 12 | `<!-- L38 "a": b "c": d -->` | `Quote` が `a`、`Text` が `b "c": d`（引用の終わりは、最初の `"`） |
+| 13 | 文が `1 行目`・改行・空行・`3 行目` の注釈 | `Text` が `"1 行目\n\n3 行目"`（文の中の改行と空行をそのまま） |
+| 14 | 文が `a --&gt; b` / `a --!&gt; b` / `a --&amp;gt; b` / `a &amp;amp; b` | `a --> b` / `a --!> b` / `a --&gt; b` / `a &amp; b`（自分が書いた形だけを解く。MD-093 の「文字の書き方」の 4） |
+| 15 | 文が `a &gt; b` / `a &lt;b&gt;` / `a & b` | **どれも書かれたまま**（手で書いたものを解かない。14 と両方向） |
+| 16 | 控えた文字に全角の空白と、改行しない空白（U+00A0）を含むもの | そのまま残る（半角空白に替えない） |
+| 17 | 上から `<!-- L9: a -->`・`<!-- TODO -->`・`<!-- L2: b -->` | 一覧が `L9: a`・`L2: b` の順（**ファイルに書かれた順。行番号の順に並べ替えない**）。`at` が `0`・`2`（飛ばしたものも数えた、注釈の並びの中の番号） |
+| 18 | 注釈の無い文書 / 1〜5 の注釈だけの文書 | **空スライス**（`nil` にしない。画面の走査が止まる。IMP-302） |
+| 19 | `<!-- L38 "C:\dir\\\"x": y -->` | `Quote` が `C:\dir\"x`（**`"`・`\`・`[`・`]` のほかの文字の前の `\` は、書かれたまま**。手で書いたパスなど。4.178.0） |
+| 20 | 4 つの形（6・7・8・9）のそれぞれの行番号の後ろに、` [red]` / ` [blue]` / ` [green]` / ` [done]` / ` [red, done]`（4.187.0）/ ` [yellow]` / ` [gray]` / ` [gray, done]`（4.317.0）を入れたもの | 色（`ColorRed` / `ColorBlue` / `ColorGreen` / 黄 / `ColorRed` / 黄 / `ColorGray` / `ColorGray`）と完了（偽 / 偽 / 偽 / 真 / 真 / 偽 / 偽 / 真）が入り、**ほかの欄は印の無いものと同じ** |
+| 21 | 印が無い / `[yellow]` / `[yellow, done]` | どれも黄（`ColorYellow`）。3 つ目だけ完了（**`v1.2.0-rc.8` までに書いた、印の無いものも黄**。4.317.0） |
+| 22 | `[RED]` / `[ red ]` / `[done,red]` / `[ Done , Blue ]` / `[Done,GRAY]`（4.317.0） | 赤 / 赤 / 赤・完了 / 青・完了 / 灰・完了（大文字と小文字・語の前後の空白・語の順を問わない） |
+| 23 | 語が決まりに合わない印: `[orange]` / `[grey]`（4.317.0）/ `[red, blue]` / `[red, gray]`（4.317.0）/ `[yellow, gray]`（4.317.0）/ `[red, red]` / `[done, done]` / `[]` / `[ ]` / `[red,]` / `[red done]` / `[赤]` / 全角の空白を含む `[red　]` / 語の間に改行のある `[red,`・改行・`done]` | どれも無し（ほかの形の注釈として、触らない） |
+| 24 | 印の場所と区切りが違うもの: `L38[red]: x` / `L38  [red]: x` / `L38 [red] : x` / `L38 [red]"a": x` / `L38 [red]  "a": x` / `L38 "a" [red]: x` / `L38 [red: x` / `L38 [red] [done]: x` | どれも無し |
+| 25 | `<!-- L38 "前[red]後": x -->` / `<!-- L38: [red] x -->` | 黄で、控えた文字が `red`、前後が `前` と `後` / 黄で、文が `[red] x`（**印として読むのは、行番号のすぐ後ろの `[ ]` だけ**） |
+| 26 | `<!-- L38 [red] "前[done]後": x -->` | 赤で**未完了**、控えた文字が `done` |
+
+> [!IMPORTANT]
+> **1〜5 と 6〜17、23・24 と 20〜22 は、どちらも両方向である。** 形を緩く読むと、書き手のほかの注釈（`<!-- TODO: … -->` など）に●が付くだけでなく、**「すべて削除」（FR-162）が書き手の注釈を消す。** 厳しすぎると、手で書いたコメントが黙って出ない。
+>
+> **ケース 23・24 を緩めると、書き手が `[ ]` を使った別の注釈（`<!-- L3 [TODO]: … -->` など）を MarkView のコメントとして書き換えたり消したりする。** ケース 25・26 は、文書の中の `[red]` を色と取り違える実装を捕まえる。
+>
+> **ケース 11 は、正規表現 1 本で読む実装を捕まえる**（IMP-139）。`"` と `[ ]` が区切りかどうかは、前の `\` の数で決まる。
+
+### UT-125: コメントを書く形
+対象: `document.Comment` の `Encode`　根拠: FR-161, FR-163, MD-093, NFR-030 / IMP-139（4.172.0。印は 4.187.0）
+
+断りが無ければ `newline` は `"\n"`、`Line` は 38 とする。
+
+| # | `Comment` | 期待 |
+| --- | --- | --- |
+| 1 | `AnchorNone`、文 `コメント` | `<!-- L38 [yellow]: コメント -->`（**色を選んでいなくても、印を書く**。4.317.0） |
+| 2 | `AnchorText`、`Quote` が `選んだ文字`（前後は空） | `<!-- L38 [yellow] "選んだ文字": コメント -->` |
+| 3 | 2 に `Before` `日本語の`・`After` `を書く` / `Before` だけ / `After` だけ | `"日本語の[選んだ文字]を書く"` / `"日本語の[選んだ文字]"` / `"[選んだ文字]を書く"` |
+| 4 | `AnchorLine`、`Quote` が `行の頭の文字` | `<!-- L38 [yellow] "行の頭の文字…": コメント -->` |
+| 5 | `AnchorText`、`Quote` が `続きは…`（前後は空） | `"[続きは…]"`（**4 の形と紛れないように `[ ]` を付ける**） |
+| 6 | `Quote` が `a"b\c[d]` | `"a\"b\\c\[d\]"` |
+| 7 | 文と `Quote` の中の `-->` と `--!>` | `--&gt;` / `--!&gt;`（**そのまま書くと注釈がそこで終わり、残りが本文に出る**） |
+| 8 | 文の中の `&gt;` / `&amp;` / `<b>` / `a > b` / `a & b` | `&amp;gt;` / `&amp;amp;` / `<b>` / `a > b` / `a & b`（後の 3 つは変えない） |
+| 9 | 文が `"\n\n  a\n\nb  \n"` | `a`・空行・`b`（前後の空白と空行だけを除き、中の空行は残す） |
+| 10 | 9 を `newline` が `"\r\n"` で | 文の中の改行がどちらも CRLF |
+| 11 | **往復**: 1〜9 と、次の文と控えた文字の組み合わせのすべてを、段落の後ろに置いた文書にして読み直す（UT-124 と同じ手順）。文: `--`・`-->`・`--!>`・`<!--`・`&gt;`・`&amp;gt;`・`]: "x`・`L3: y`・末尾が `-` の文・複数行の文。控えた文字: `"`・`\`・`\"`・`[`・`]`・`…`・`-->`・`:`・絵文字 | 読んだ `Comment` が、書いたもの（9 は前後を除いたもの）と**どの欄も同じ**。**注釈の後ろに置いた段落が、段落のまま残る**（注釈が途中で終わっていない） |
+| 12 | `AnchorNone`・文 `x` の、黄 / 赤 / 青 / 緑 / 灰 と、それぞれを完了にしたもの（4.187.0。灰と `yellow` は 4.317.0） | `<!-- L38 [yellow]: x -->` / `<!-- L38 [red]: x -->` / `<!-- L38 [blue]: x -->` / `<!-- L38 [green]: x -->` / `<!-- L38 [gray]: x -->` と、`<!-- L38 [yellow, done]: x -->` / `<!-- L38 [red, done]: x -->` / `<!-- L38 [blue, done]: x -->` / `<!-- L38 [green, done]: x -->` / `<!-- L38 [gray, done]: x -->`（**色を省かない**。4.316.0 までは、黄を書かなかった） |
+| 13 | 赤・完了を、控えた文字のある 3 つの形（2・3・4）に | `<!-- L38 [red, done] "選んだ文字": x -->` / `<!-- L38 [red, done] "日本語の[選んだ文字]を書く": x -->` / `<!-- L38 [red, done] "行の頭の文字…": x -->`（印は行番号と控えた文字の間） |
+| 14 | **往復**: 12 の 10 通りの印を、4 つの形と、文（`x`・`[red] x`・`]: "x`・`a --> b`）と控えた文字（`a`・`[red]`・`done]`）の組み合わせに | 読んだ `Comment` が、書いたものと**どの欄も同じ**（11 と同じ手順） |
+
+> [!IMPORTANT]
+> **ケース 11 が要である。** 1〜10 だけなら、書く側と読む側が同じ取り違えをしていても通らないが、**組み合わせ（`\` の後ろの `"`、`&amp;gt;` の二重の解き方など）は、1 つずつの例では漏れる。** 実現性検討の試作で、8 通りの中身を同じ形で確かめた。
+
+### UT-126: コメントを付ける
+対象: `document.PlanAddComment`　根拠: FR-161, FR-163, MD-093, FR-143, FR-110 / IMP-139（4.172.0。色は 4.187.0）
+
+断りが無ければ、付けるコメントは `{Line: 1, Text: "c"}`（書く形は `<!-- L1 [yellow]: c -->`。4.317.0。下の表では `C` と書く）。`X` は、もうある `<!-- L1: x -->` とする（**印の無い、`v1.2.0-rc.8` までの形**。付けた後も印を書き足さないことを、どのケースでも見る。MD-093）。改行を `\n` / `\r\n` と書く。**書かないケースを先に書く**（UT-013）。
+
+| # | 文書（または条件） | 期待 |
+| --- | --- | --- |
+| 1 | 不正な UTF-8 を含む文書（UT-107 のケース 7 の 2 つ） | `ErrNotEditable` |
+| 2 | 文が空 / 半角空白とタブと改行だけ | `ErrBadComment` |
+| 3 | `Line` が 0 / 負 / 文書の行数 + 1 | `ErrBadComment`（行数ちょうどは書ける。境界値） |
+| 4 | `Quote` が 201 字 / `Before` が 41 字 / `After` が 41 字 | `ErrBadComment`。**200 字・40 字・40 字ちょうどは書ける**（**符号位置で数える**——絵文字 200 個も書ける。境界値） |
+| 5 | 閉じていない ` ``` ` で終わる文書（途中に、リストの項目の中の閉じていないコードもあるものも。4.189.0） / 閉じていない `~~~` / 引用の外の、閉じていない `<pre>` / 閉じていない `<!--` | `ErrNoCommentPlace`（**書いたコメントがコードや HTML の中に入り、一覧に現れない**。FR-110。4.178.0〜4.188.0 にあった、リストの項目の中のものと脚注を隠すものは、書けるようにした。ケース 23〜26。[BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)） |
+| 6 | `p\n` | `p\n\nC\n`（空行を 1 つ挟む） |
+| 7 | `p`（改行で終わらない） | `p\n\nC\n` |
+| 8 | `p\n\n` / `p\n\n\n` | `p\n\nC\n` / `p\n\n\nC\n`（**もう空行で終わっていれば、空行を足さない**） |
+| 9 | `p\n\nX\n` | `p\n\nX\nC\n`（コメントの間に空行を置かない） |
+| 10 | `p\n\nX`（コメントの行が改行で終わらない） | `p\n\nX\nC\n` |
+| 11 | `p\n\nX\n\n\n` | `p\n\nX\nC\n\n\n`（**元からあった空行を、足した注釈の後ろにそのまま残す**） |
+| 12 | `p\n\n<!-- TODO -->\n` | `p\n\n<!-- TODO -->\n\nC\n`（末尾が形の合わない注釈なら、空行を挟む） |
+| 13 | `X\n\np\n`（途中にだけコメントがある） | `X\n\np\n\nC\n`（途中の並びに足さない） |
+| 14 | `p\r\n` / `p\r` / `a\nb\r\n`（最後の改行だけ CRLF） / BOM と `p\r\n` | `p\r\n\r\nC\r\n` / `p\r\rC\r` / `a\nb\r\n\r\nC\r\n` / BOM が残り、3 バイト後ろへずれた同じ形（**最後の改行コードにそろえる**） |
+| 15 | 文が `a\nb` で、文書が `p\r\n` | 注釈の中の改行も CRLF |
+| 16 | `Quote` が `a`・改行・空白 2 つ・`b` / `a`・全角の空白・`b` / `a`・U+00A0・`b` | `"a b"` / そのまま / そのまま（**空白とみなすのは 5 つだけ**。MD-093） |
+| 17 | 次の終わり方の文書のそれぞれに付ける: 段落・見出し・詰まったリスト・広いリスト・入れ子のリスト・引用・表・閉じたフェンス・字下げのコード・水平線・`<div>` のブロック・`<details>`・脚注の定義・リンク参照の定義・ブロックの数式・閉じた `<pre>`・引用の中の閉じていない ` ``` `（中身が 1 行 / 無い）・隠すものの無い閉じていない `<!--`（後の 2 つは 4.178.0）。**それぞれ、最後の改行が無いものも**（4.178.0） | どれも書ける。**`Render` の `HTML` が、ブロックの間の空白を除いて書く前と同じ**（本文を描き直さなくてよい根拠。FR-161）。読み直した一覧の最後が、付けたコメントである |
+| 18 | 6〜17 の `Change` | `Old` が空の `Patch` 1 つだけ。**足した所のほかのバイト列が 1 バイトも違わない**（FR-143） |
+| 19 | 種類と控えた文字が合わないもの: `AnchorNone` に `Quote` / `AnchorText` の `Quote` が空（`Before` だけあるものも） / `AnchorLine` の `Quote` が空・`After` がある / 知らない種類 | `ErrBadComment`（書けば別の形として読まれる。4.178.0） |
+| 20 | 空のファイル / `\n` だけ / `p\n  `（空白だけの行で終わり、改行が無い） / `p\n\nX\n<!-- TODO -->\n`（コメントの後ろの、形の合わない注釈で終わる） | `C\n` / `\nC\n` / `p\n  \nC\n` / `p\n\nX\n<!-- TODO -->\n\nC\n`（4.178.0） |
+| 21 | 色が赤・青・緑・灰（4.317.0）のもの。完了を真で渡す（4.187.0） | `<!-- L1 [red]: c -->` など。**完了は書かない**（新しいコメントは、いつも未完了。渡されたものを見ない。FR-163） |
+| 22 | 色が `orange`（4.187.0） | `ErrBadComment`（書けば、MarkView のコメントとして読めないものになる） |
+| 23 | 空行を挟むとコードの中身が増える文書（どれもリストの項目か脚注の定義の中の、閉じていないコード。4.189.0。[BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)）: ` - ```\n  a\n ` / ` - ``` `（中身も改行も無い） / ` - ~~~\n  a\n ` / 入れ子のリスト / 中身の途中に空行 / リストの項目の中の `<pre>` / 脚注の定義の中 / CRLF | 書ける。**空行を挟まず、最後の行の次の行に `C`**（MD-093 の「置き場所」の 5）。`HTML` は 17 と同じく変わらない |
+| 24 | 空行を挟んでも見え方が変わらない文書: ` - ```\n  a\n\n `（もう空行で終わる） / ` > ```\n> a\n ` / ` 1. ```mermaid\n   graph TD\n `（4.189.0） | 空行を挟んで `C`（**23 と両方向**。いつも挟まない実装では落ちる） |
+| 25 | 閉じていない `<!--` が、23 の形を画面から隠している文書: `</div>`・`<!-- x`・空行・`y`・空行・` - ``` `（4.189.0） | 書ける（空行を挟まない） |
+| 26 | 脚注のある文書の、閉じていない `<!--`: リストの項目の中 / 引用の中と、その後ろに段落 / 一番外側の `</div>`・`<!-- x`・空行・`y`（4.189.0） | 書ける。リストのものは空行を挟まず、ほかは挟む。`HTML` が変わらない（**脚注の一覧が、書く前から出ている**。UT-209 のケース 103） |
+
+> [!IMPORTANT]
+> **ケース 5 と 17・23 は両方向である**（実現性検討で、終わり方 16 通りのうち問題になったのは、閉じていないコードブロックだけだった）。確かめ（IMP-139 の 4）を `Blocks` の比較だけにすると、ケース 5 が通ってしまう——コードブロックの中に行が増えても、ブロックの数と種類は変わらない。**「読み直した一覧が、書こうとした一覧と同じ」を外さない。**
+
+### UT-127: コメントを直す・消す
+対象: `document.PlanUpdateComment` / `document.PlanDeleteComment`　根拠: FR-161, FR-163, MD-093, FR-143 / IMP-139（4.172.0。色と完了は 4.187.0）
+
+基本の文書は次の 12 行とする（LF）。一覧は上から `a`（0）・`b`（1）・`c`（2）である。
+
+```
+ 1  # T
+ 2
+ 3  p1
+ 4
+ 5  <!-- L3 "p1": a -->
+ 6
+ 7  p2
+ 8
+ 9  p3
+10
+11  <!-- L7 "p2": b -->
+12  <!-- L9 "p3": c -->
+```
+
+3 つとも、印の無い `v1.2.0-rc.8` までの形とする。**直した 1 つにだけ印が付き、ほかの 2 つには書き足さない**（MD-093。4.317.0）。
+
+| # | 操作 | 期待 |
+| --- | --- | --- |
+| 1 | `index` が 3 / −1 で、直す・消す | `ErrBadComment`。panic しない |
+| 2 | 直す: `index` 1 に、今と同じ中身 | `changed` が偽（**印を書き足すためだけに書かない**。4.317.0） |
+| 3 | 直す: `index` 1 の文を `b2` に | 11 行目が `<!-- L7 [yellow] "p2": b2 -->`。**ほかの 11 行は 1 バイトも変わらない** |
+| 4 | 直す: `index` 1 の行番号を 9、控えた文字を `p3` に | 11 行目だけが `<!-- L9 [yellow] "p3": b -->` |
+| 5 | 直す: `index` 0（途中）の文を 2 行に | 5〜6 行目が 2 行の注釈になり、**下を指すほかの 2 つが `L8`・`L10` になる**（同じ `Change` の中で。FR-161）。`a` 自身の行番号は、渡した値 |
+| 6 | 直す: `index` 2（末尾）の文を 2 行に | ほかのコメントの行番号は変わらない（下に本文が無く、指すものも無い） |
+| 7 | 直す: 手で書いた `<!-- L99 "無い文字": x -->`（行数を超える）と、控えた文字が 201 字のものの、文だけを替える（行番号と控えた文字は今と同じ値を渡す） | **どちらも書ける**（元の文字が見つからないものは、そのまま残して文だけを直す。FR-161） |
+| 8 | 7 の `L99` を `L98` に替える | `ErrBadComment`（今と同じ値のときだけ、範囲を見ない） |
+| 9 | 直す: 文を空白だけに | `ErrBadComment` |
+| 10 | 消す: `index` 1（末尾の 2 つのうち 1 つ目） | 11 行目だけが消え、12 行目はそのまま。10 行目の空行も残る |
+| 11 | 消す: `index` 1 を 2 回続けて（1 回目の後は、`c` が 1 に繰り上がる） | 11・12 行目と、**並びの直前の空行 1 つ**が消え、9 行目の `p3` の改行で終わる（MD-093 の「取り除き方」の 1） |
+| 12 | 消す: `index` 0（途中） | 5 行目と空行 1 つが消えて `p1`・空行・`p2` になり、**下を指すほかの 2 つが `L5`・`L7` になる** |
+| 13 | 消す: 途中のコメントで、`<!-- -->` が 1 行残るもの（UT-128 のケース 3）。下を指すコメントがある。消すものが 1 行 / **文が 2 行で、注釈が 2 行にわたるもの** | 行数が変わらないので、ほかのコメントの行番号も変わらない / **行数が 1 減るので、下を指す番号が 1 ずつ小さくなる** |
+| 14 | 3・10・12 を、基本の文書を BOM と CRLF にしたもので | BOM と、書き換えない行の CRLF がすべて残る |
+| 15 | 5・12 の結果に、その `Change` の `Inverse` を当てる | 元の文書と 1 バイトも違わない |
+| 16 | 不正な UTF-8 を含む文書で、直す・消す | `ErrNotEditable` |
+| 17 | 基本の文書の `b` の番号を 5（`a` のコメントの行）、`c` の番号を 6（後ろの空行）にしたもので、`index` 0 を消す | **どちらも `L5`**（取り除く行を指すものは、その下の最初に残る行 `p2`。後ろの空行を取り除くので、1 つに決まる。IMP-139 の「行番号のずらし」） |
+| 18 | 直す: 手で書いた `<!-- L9 "a`・改行・`  b":  x -->`（控えた文字の中に改行、文の前に空白 2 つ。CRLF）に、同じ控えた文字と文 `x` / 文 `y` | `changed` が偽 / 文だけが変わり、**控えた文字は書かれたまま**（空白を詰め直さない。4.178.0） |
+| 19 | 消す: ファイルの最後の行にあるコメントで、ほかのコメントがその行を指している | 指していたものが、最後に残る行になる（4.178.0） |
+| 20 | 直す: 途中のコメントで、自身もほかも下の画像（6 行目）を `L6` で指しているものの文を、1 行 → 3 行 / 3 行 → 1 行（4.178.0） | **自身もほかも** `L8` / `L6`（控えた文字の無いコメントは、番号だけが頼り） |
+| 21 | 直す: `<!-- L1 "a b": c -->` に、空白の数だけが違う控え（`a  b`）と同じ文（4.178.0） | `changed` が偽（詰めると同じ。同じバイト列を書かない。FR-143） |
+| 22 | 直す: `index` 1 の、色だけを赤に（4.187.0） | `changed` が真で、11 行目が `<!-- L7 [red] "p2": b -->`。ほかの 11 行は 1 バイトも変わらない |
+| 23 | 直す: `<!-- L7 [red, done] "p2": b -->` の文を `b2`、色を青に。完了は偽で渡す（4.187.0） | `<!-- L7 [blue, done] "p2": b2 -->`（**完了は、今のコメントのものを保つ**。FR-163） |
+| 24 | 直す: 未完了のコメントに、完了を真で渡す（ほかは今と同じ。4.187.0） | `changed` が偽（23 と両方向。渡された完了を見ない） |
+| 25 | 直す: 手で書いた `<!-- L7 [ Done , RED ] "p2": b -->` に、同じ中身 / 文だけ `b2`（4.187.0） | `changed` が偽（印の書き方をそろえるためだけに書かない） / `<!-- L7 [red, done] "p2": b2 -->`（直すときに、決まった形にそろえる。MD-093） |
+| 26 | 直す: 7 の `L99` のものと 201 字のものの、色だけを赤に（4.187.0） | **どちらも書ける**（行番号と控えた文字が今と同じなら、範囲も長さも見ない。**色の違いで、その検査に入らない**） |
+| 27 | 直す: 色が `orange`（4.187.0） | `ErrBadComment` |
+
+### UT-128: コメントの取り除き方
+対象: `document.PlanDeleteComment` / `document.PlanDeleteAllComments`（`commentmove.go` の取り除き方）　根拠: FR-161, FR-162, FR-028, MD-093 / IMP-139（4.172.0）
+
+**途中のコメントは、前後のブロックを区切る役目も持っている**（MD-093）。ただ取り除くと、前後の段落が 1 つにつながり、2 つのリストが 1 つになる。この UT は 2 つに分けて見る——決めた例（書かれる文字そのもの）と、組み合わせ（見え方が変わらないこと）である。`C` は `<!-- L1: c -->` の 1 行とする。
+
+| # | 文書 | 取り除いた後 |
+| --- | --- | --- |
+| 1 | `p\n\nC\n` | `p\n`（末尾の並びのすべてを取り除くときは、直前の空行 1 つも） |
+| 2 | `p\n\nC\nC\n\n\n` を、すべて | `p\n\n\n`（後ろにあった空行は残す） |
+| 3 | `- a\n\nC\n- b\n` | `- a\n\n<!-- -->\n- b\n`（**前がリストで、次の行がリストの記号**。ただ取り除くと 1 つのリストになる） |
+| 4 | `- a\n\nC\n\n  b\n` / `p\n\nC\n\n    code\n` | `- a\n\n<!-- -->\n\n  b\n` / `p\n\n<!-- -->\n\n    code\n`（**次の行が空白で始まる**。ただ取り除くと前のリストの中へ入りうる） |
+| 5 | `- a\n\nC\nC\n\nC\n- b\n` を、すべて | `- a\n\n<!-- -->\n- b\n`（まとまりを 1 行に替える） |
+| 6 | `p1\n\nC\n\np2\n` | `p1\n\np2\n`（前後がどちらも空行なら、1 つ減らす） |
+| 7 | `p1\nC\np2\n` | `p1\n\np2\n`（どちらも空行でなければ、1 つ残す） |
+| 8 | `p1\n\nC\np2\n` / `p1\nC\n\np2\n` | どちらも `p1\n\np2\n` |
+| 9 | `p\n\nC\n- b\n`（前がリストでない） | `p\n\n- b\n`（**`<!-- -->` を残さない**。3 と両方向） |
+| 10 | `p\n\n<!-- TODO -->\nC\nq\n` | `p\n\n<!-- TODO -->\nq\n`（**隣がほかの注釈なら、空行を残さない**）。ほかの注釈は変わらない |
+| 11 | 6 を CRLF で / BOM を付けて | 同じ形で、CRLF と BOM が残る |
+| 17 | `C\n\np\n` / `C\np\n` / `C\n\n    code\n` / Front Matter・空行・`C`・空行・`    code`（4.178.0） | `p\n` / `p\n` / `    code\n` / Front Matter・空行・`    code`（**前に何も無ければ、つながる相手が無い**。`<!-- -->` も空行も残さない） |
+| 18 | `C\n---\na: 1\n---\n` / `C\n+++\na = 1\n+++\nfoo\n`（4.178.0） | `C` を `<!-- -->` に替えたもの（**ただ取り除くと、後ろが Front Matter になって本文から消える**。確かめで見つけて、中身の無い注釈に替える） |
+| 19 | `- a\n\nC\n- b\n\np1\n\nC\n\np2\n` を、すべて / `p\nC\n<!-- TODO -->\nq\n`（4.178.0） | `- a\n\n<!-- -->\n- b\n\np1\n\np2\n`（**要るまとまりだけに残す**） / `p\n<!-- TODO -->\nq\n`（次の行がほかの注釈でも、空行を残さない） |
+| 20 | `</div>\n<!-- x\n\ny -->\n\nC\n\nbody\n` / リストの項目の中の `<!-- x` と、次の行の `y -->`・空行・`C`・空行・`body` / 1 つ目の注釈が閉じているもの（4.178.0） | `C` を `<!-- -->` に替えたもの / 同じ / `C` と空行 1 つを取り除いたもの（**前の `<!--` を、取り除く `-->` が閉じていた**。ただ取り除くと、後ろの本文がすべて画面から消える。3 つ目は両方向） |
+| 21 | CR だけの改行と LF の混ざった文書: `# a\rC\nb\n` / `# a\rC\n\nb\n` / `1. a\rC\n` と表 / 前後が空行で、下を指すコメントのあるもの / `# a\nC\rb\n`（4.178.0） | 前の 4 つは `C` を `<!-- -->` に替えたもの（**取り除くと、CR と LF が 1 つの CRLF につながる**。下を指す番号も動かない） / `# a\n\rb\n`（つながらない） |
+| 22 | `- a\n\n  <!-- x\ny -->\n<!-- L1: c -->\n<!-- n -->z\n` のコメントを、消す / まとめ直す / すべて消す / 完了したものだけを消す（印は `[done]`）（4.189.0。[BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)） | `C` を `<!-- -->` に替えたもの（まとめ直しは、末尾に空行を挟んで `<!-- L1 [yellow]: c -->`。4.317.0）。**描いた `HTML` に、最後の行の行番号の目印が残る**（前の `<!-- x` を閉じていたのがこのコメントで、ただ取り除くと、次の注釈の `-->` が代わりに閉じ、目印だけが消える。見える文字は変わらない） |
+| 23 | 22 の `<!-- x` が、その行で閉じているもの（4.189.0） | `C` を空行 1 つに替えたもの（**`<!-- -->` を残さない**。22 と両方向） |
+
+**組み合わせ**（12）: 前のブロックと後のブロックの、次の一覧のすべての組み合わせに、前後の空行の有無（2 × 2）を掛けて文書を作り、間の `C` を取り除く。**`C` が一番外側の単独のブロックにならない組み合わせ（`Locate` の `Comments` に現れないもの）は飛ばす。**
+
+| 側 | 一覧 |
+| --- | --- |
+| 前（27） | 無し・段落・詰まったリスト・広いリスト・番号のリスト・タスク・入れ子のリスト・中にフェンスのあるリスト・引用・Alert・表・` ```go `・` ```mermaid `・字下げのコード・`##` の見出し・Setext 見出し・水平線・`<div>` 1 行・閉じていない `<div>` と段落・`<details>`・脚注の参照と定義・リンク参照と定義・ブロックの数式・`<!-- TODO -->`・行末が空白 2 つの段落・URL だけの段落・`<pre>` |
+| 後（26） | 無し・段落・`-` のリスト・`*` のリスト・`3.` のリスト・`1.` のリスト・タスク・引用・Alert・表・` ```go `・字下げのコード・空白 2 つで始まる段落・空白 3 つで始まるリスト・`##` の見出し・水平線・`===` だけの行・`<div>`・`</div>`・脚注の定義・リンク参照の定義・`"title"` だけの行・ブロックの数式・`<!-- TODO2 -->`・`<b>` で始まる段落・空白 4 つで始まるフェンス |
+
+| # | 期待 |
+| --- | --- |
+| 13 | どの組み合わせでも、**取り除く前と後の `Render` の `HTML` が同じ**（鍵・`data-line`・`span.line-mark` を除き、続く改行を 1 つに詰めて比べる）。違えば、組み合わせの名前と 2 つの HTML を出す |
+| 14 | どの組み合わせでも `ErrNoCommentPlace` にならない |
+| 15 | **確かめた組み合わせが 2,000 通りより少なければ失敗**（飛ばしすぎて、何も見ないまま通らない。仕様を書くときの試作では 2,597 通りあった） |
+| 16 | `<!-- -->` が残るのは、次の行が空白かタブで始まるか、前がリストで次の行がリストの記号で始まる組み合わせだけである |
+
+> [!IMPORTANT]
+> **組み合わせ（12〜16）を、決めた例だけに減らさない。** 仕様を書くときの試作では、空行で詰めるだけの実装は 156 通りで見え方が変わり、**そのうち 16 通りはブロックの並び（`Blocks`）の比較では見つからなかった**（間の空いたリストの後ろに、字下げした段落が続く形）。書き込む前の確かめ（IMP-139 の 4）は `Blocks` しか見ないため、**`HTML` を比べるのはこのテストだけである。**
+>
+> **goldmark の規則を試しているのではない**（UT-034）。比べているのは、MarkView が決めた取り除き方（MD-093 の表）の前と後である。goldmark の版が上がって落ちたら、取り除き方の規則を見直す。
+
+### UT-129: まとめ直しとすべて削除
+対象: `document.PlanMoveComments` / `document.PlanDeleteAllComments`　根拠: FR-162, FR-163, MD-093, FR-143, FR-110 / IMP-139（4.172.0。完了したものの削除は 4.187.0）
+
+基本の文書は UT-127 のものとする（途中に `a`、末尾に `b`・`c`）。`lines` は、一覧の順の「いま●が出ている行」である。**断りの無い「すべて削除」は、`onlyDone` が偽のものである**（4.187.0）。
+
+| # | 操作 | 期待 |
+| --- | --- | --- |
+| 1 | まとめ直し: `lines` が 2 つ / 4 つ / `[0,7,9]` / 行数を超える値を含む | `ErrBadComment`。panic しない |
+| 2 | 途中にコメントがあり、閉じていない ` ``` ` で終わる文書を、まとめ直す | `ErrNoCommentPlace`（末尾に書けない。FR-162 の表） |
+| 3 | 2 の文書を、すべて消す | **書ける**（取り除くだけ）。`n` が 1 |
+| 4 | 途中に無く、`lines` がどれも書いてある番号と同じで、**どれにも色が書かれている**（`[yellow]` と `[RED , done]`。4.317.0） | `changed` が偽、`moved` が 0 |
+| 5 | 4 と同じで、`lines` の 1 つだけが違う | その数字だけが変わる（**手で書いた `[RED , done]` はそのまま**）。`moved` が 0、`changed` が真。**控えた文字と文は変わらない** |
+| 6 | 基本の文書を `[3,7,9]` で | 下の形になる（**動かしたものにも、動かさないものにも `[yellow]` が付く**。4.317.0）。`moved` が 1。**動かしたものは、末尾の並びの先頭の直前に入る**（書かれていた順のまま） |
+| 7 | 基本の文書の `c` が、実際には 3 行目の文字に付いていた（`[3,7,3]`） | `c` の番号が `L3`（**動かさないものの番号も、`lines` の値に直す**） |
+| 8 | 基本の文書の `b` の `lines` が 5（取り除く行そのもの） | 取り除いた後の、**その下の最初に残る行**（`p2`。5 行目）の番号（**取り除くのは後ろの空行**なので、5・6 行目が消え、7 行目が 5 行目になる。前の空行を取り除く実装では 4 になる。IMP-139 の「取り除き方」） |
+| 9 | 末尾にコメントが無い文書（途中に 2 つ） | ファイルの末尾に、空行を 1 つ挟んで 2 つが書かれた順に並ぶ。`moved` が 2 |
+| 10 | 途中のコメントを取り除いた所に `<!-- -->` が残る文書（UT-128 のケース 3）。コメントが 1 行のもの / 2 行にわたるもの | **残した 1 行の分は、行番号から引かない** / 2 行のものでは、減った 1 行だけを引く |
+| 11 | 末尾が `C1`・`<!-- TODO -->`・`C2` の並び | `C1` が `C2` の直前へ移る（**形の合うコメントだけが最後まで続く部分**を、動かさない。IMP-139 の「まとめ直し」の 2）。`<!-- TODO -->` は動かない |
+| 12 | 途中のコメントが、手で書いた `<!-- L3 "p1": a &lt;b&gt; -->` と、文が 2 行のもの | 移した後も、**行番号の数字と、書き足した `[yellow]` のほかは元のバイト列のまま**（組み立て直さない） |
+| 13 | すべて削除: 基本の文書 | コメントが 1 つも残らず、`n` が 3。`p1`・`p2`・`p3` の間の空行は 1 つずつで、`p3` の改行で終わる |
+| 14 | すべて削除: `<!-- TODO -->` が混ざった文書 / コメントが 1 つも無い文書 | `<!-- TODO -->` は残る / `n` が 0 で、`Change` が空 |
+| 15 | 6・9・10・13 の前と後 | `Render` の `HTML` が同じ（UT-128 のケース 13 と同じ比べ方） |
+| 16 | 6・9・13 の結果に、その `Change` の `Inverse` を当てる | 元の文書と 1 バイトも違わない（**1 回の `Ctrl+Z` で全部戻る**。FR-162, FR-144） |
+| 17 | 6・13 を、BOM と CRLF の文書で | BOM と CRLF が残る |
+| 18 | 途中に、字下げした `  <!-- L1: a -->` がある、リストで終わる文書（4.178.0） | 末尾に `<!-- L1 [yellow]: a -->`（**行の頭の空白を除く**。字下げしたままでは、リストの中へ入って書けない） |
+| 19 | 完了したものだけを削除（`onlyDone` が真）: 基本の文書の `a` を `[done]`、`c` を `[red, done]` にしたもの（4.187.0） | `b` だけが `<!-- L5 "p2": b -->` で残る（途中の `a` と空行 1 つが消えた分、番号が 2 小さい）。`n` が 2 |
+| 20 | 完了したものだけを削除: 完了したものが無い文書（未完了のコメントが 3 つ）（4.187.0） | `n` が 0 で、`Change` が空（**未完了のものを 1 つも消さない**） |
+| 21 | すべて削除: 19 の文書（4.187.0） | 3 つとも消え、`n` が 3（20 と両方向） |
+| 22 | まとめ直し: 途中のコメントが、手で書いた `<!-- L3 [DONE , red] "p1": a -->` のもの（4.187.0） | 移した後も、**印は元のバイト列のまま**（12 と同じ） |
+| 23 | 19 を BOM と CRLF の文書で。19 の `Inverse`（4.187.0） | BOM と CRLF が残る / 元の文書と 1 バイトも違わない |
+| 24 | まとめ直し: `X`・空行と、UT-126 のケース 23 の ` - ```\n  a\n `（4.189.0。[BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)） | 末尾に、空行を挟まずに `<!-- L1 [yellow]: x -->`（ケース 2 と両方向。一番外側のものは断る） |
+| 25 | まとめ直し: `X`・空行と、UT-126 のケース 26 の引用のもの（4.189.0） | 末尾に、空行を挟んで `<!-- L1 [yellow]: x -->` |
+| 26 | まとめ直し: 途中に無く、`lines` も書いてある番号と同じだが、印の無いもの・`[done]`・`[ DONE ]`・`[red]`・`[YELLOW]` が並ぶ文書（4.317.0） | `changed` が真、`moved` が 0。順に ` [yellow]`・` [yellow, done]`・` [yellow, done]` になり、**後の 2 つは元のバイト列のまま**。行番号・控えた文字・文は変わらない |
+| 27 | 6 と 26 の結果を、もう一度まとめ直す（`lines` は書いてある番号。4.317.0） | `changed` が偽（書き続けない） |
+| 28 | 26 の `Change`。BOM と CRLF の文書でも（4.317.0） | 読み直した一覧は書く前と同じ（色も完了も）。`Render` の `HTML` が同じ。`Inverse` を当てると、元の文書と 1 バイトも違わない |
+
+6 の結果:
+
+```
+ 1  # T
+ 2
+ 3  p1
+ 4
+ 5  p2
+ 6
+ 7  p3
+ 8
+ 9  <!-- L3 [yellow] "p1": a -->
+10  <!-- L5 [yellow] "p2": b -->
+11  <!-- L7 [yellow] "p3": c -->
+```
+
+> [!IMPORTANT]
+> **ケース 5 と 6 は、番号の数え方が違う。** 6 は、`lines` の値（取り除く前の行）から、上で減った 2 行（コメントと空行 1 つ）を引く。引き忘れた実装は、まとめ直すたびに番号が 2 ずつ先へ進み、**控えた文字の無いコメントが違う行に付く。**
+
+### UT-130: コードブロックの書き換えに伴う行番号のずらし
+対象: `document.ShiftComments`　根拠: FR-145, FR-161, FR-143 / IMP-139, IMP-122（4.172.0）
+
+基本の文書は次の 12 行とする（LF）。`p` は `PlanCode(code:0, …)` が作る `Patch`（範囲は 2〜3 行目）である。
+
+```
+ 1  ```go
+ 2  a
+ 3  b
+ 4  ```
+ 5
+ 6  p1
+ 7
+ 8  <!-- L1: s -->
+ 9  <!-- L2: t -->
+10  <!-- L3: u -->
+11  <!-- L6 "p1": v -->
+12  <!-- L99 "L6": w -->
+```
+
+| # | 書き換え | 期待 |
+| --- | --- | --- |
+| 1 | 中身を `x`・`y` に（行数が同じ） | `Change` が `p` だけ |
+| 2 | 中身を 4 行に | `v` が `L8`、`w` が `L101`。**`s`・`t`・`u` は変わらない**（範囲より上と、範囲の中） |
+| 3 | 中身を 1 行に | `v` が `L5`、`w` が `L98`。`u` が `L2`（**範囲の中を指していて、新しい範囲の最後の行を超えたものは、最後の行に直す**）。`s`・`t` は変わらない |
+| 4 | 2 の結果 | 変わったのは、コードブロックと行番号の数字だけ。**`w` の控えた文字の `L6` は変わらない**（数字だけを書き換える） |
+| 5 | `L9` を指すコメントのある文書で、1 行増やす | `L10`（**桁が増えても、後ろのコメントの書き換える所がずれない**。2 つ以上あるコメントで見る） |
+| 6 | 中身に ` ``` ` の行を入れる（囲いが 4 つに延びる。UT-118 のケース 13） | `p` の範囲が囲いの行から始まる形でも、2 と同じ規則で番号が動く |
+| 7 | 実際には 6 行目の文字に付いているのに、`L2` と書かれているコメント | 書かれている番号（2）で判断する（動かさない） |
+| 8 | 途中（コードブロックより上と下）にもコメントがある文書 | どれも番号が動き、`p` の書き換えも正しい（`p` より前の `Patch` と後ろの `Patch` が混ざる） |
+| 9 | コメントの無い文書 | `p` だけ |
+| 10 | CRLF の文書 / CR だけの文書 | 2 と同じ（改行は種類に関わらず 1 つと数える） |
+| 11 | 2 の `Change` の `Inverse` | 元の文書と 1 バイトも違わない（コードブロックと番号が 1 回で戻る。FR-144） |
+| 12 | 囲いが延びる書き換えで、閉じの囲いの行（`p` の範囲の最後の行）を指すコメントがある文書（4.178.0） | 範囲の中なので動かない。その下を指すものは動く |
+| 13 | 中身が無く、改行なしで終わるコードブロック（``a``・空行・`<!-- L5 "x": c -->`・空行・` ``` `）に `foo`（4.178.0） | `L5` のまま（囲いの行は動いていない） |
+| 14 | `<!-- L9223372036854775807: c -->` のある文書で、1 行増やす（4.178.0） | その番号は変わらず、ほかは動く（**桁があふれて、書き換えの全体が拒まれない**） |
+| 15 | 中身の無い、閉じたコードブロックに 1 行（4.178.0） | 下を指す番号が 1 増える（13 と両方向。行の頭への挿入） |
+| 16 | `v` が `<!-- L6 [red, done] "p1": v -->` の文書で、中身を 4 行に（4.187.0） | `L8` になり、**印は変わらない** |
+
+### UT-131: コメントの判断
+対象: `document.EditSession`（`CanComment` / `CommentRev` / `Check` / `Plan` / `Commit` / `Start` / `Stop` / `Loaded` / `Left` / `Removed`）　根拠: FR-140, FR-143, FR-144, FR-145, FR-160, FR-161, FR-162, FR-163, NFR-030 / IMP-109, IMP-139, IMP-108（4.172.0。指示 2 つは 4.187.0）
+
+文書は `document.Load` で `t.TempDir()` のファイルから作る（UT-115 と同じ）。**断りが無ければ、`Loaded(doc, false)` を呼んだ状態から始める**（`CommentRev` は 1 以上。編集モードを始めないケースが多いので、呼び忘れると履歴も把握している内容も無い）。`shown` は、コメントペインを出す設定である。「コメントの 7 つ」は `OpAddComment` / `OpUpdateComment` / `OpDeleteComment` / `OpMoveComments` / `OpDeleteAllComments` / `OpMarkComment` / `OpDeleteDoneComments` をいう（後の 2 つは 4.187.0。それまでは 5 つ）。**拒むケースを先に書く**（UT-013）。
+
+| # | 状況 | 期待 |
+| --- | --- | --- |
+| 1 | `CanComment` に `nil` / `showing` が偽 / `shown` が偽 / PlantUML・Mermaid・WaveDrom・画像のファイル / 不正なバイト列を置き換えた文書 / `Removed` の後 | どれも偽（FR-161 の表） |
+| 2 | Markdown の文書で `showing` と `shown` が真。編集モードを始めていない | `CanComment` が真（**編集モードでなくてよい**） |
+| 3 | 2 で、コメントの 7 つの `Check`（`CommentRev` は今の値） | どれも nil |
+| 4 | 3 で、`CommentRev` が 1 つ小さい / 1 つ大きい / 0 | どれも `ErrStale` |
+| 5 | `shown` が偽で、コメントの 7 つの `Check`（編集モードでない / 編集モードの間） | どれも `ErrStale`（**ペインを隠している間は、書き込む経路が働かない**。FR-161） |
+| 6 | 2 で、`OpTask` / `OpCell` / `OpCode` / `OpFormat` の `Check` と `Plan`（`Plan` は 4.173.0） | どれも `ErrStale`（**ペインを出しても、本文は書き換えられない**。FR-140） |
+| 7 | 取り消しとやり直しの `Check`: 編集モードでなく `shown` が真 / 編集モードでなく `shown` が偽 / 編集モードで `shown` が偽 | nil / `ErrStale` / nil（FR-144 の表） |
+| 8 | `raw` が把握している内容と違う（コメントの 7 つ） | `Plan` が `ErrChanged` |
+| 9 | 範囲外の `Index` / 数の違う `Lines` の `Plan` | `ErrStale`（`ErrBadComment` を写す。通知しない。IMP-315） |
+| 10 | 閉じていないコードブロックで終わる文書への `OpAddComment` の `Plan` | **`ErrNoCommentPlace` のまま**（`ErrStale` に写さない。理由を出す。FR-110） |
+| 11 | 直す内容が今と同じ / まとめ直すものが無い / 消すものが無い `OpDeleteAllComments` / 印が今と同じ `OpMarkComment` / **未完了のコメントだけがある** `OpDeleteDoneComments`（後の 2 つは 4.187.0） | `changed` が偽、エラーなし |
+| 12 | コメントの 7 つの `Plan` が返す `Entry` | `Comment` が真。`Reflow` は、末尾に足す・末尾のものを消すとき偽、途中のものを行ごと消す・途中のものを**行ごと取り除いて**まとめ直すとき真、**途中の 1 行のコメントが `<!-- -->` 1 行に替わるだけのとき（消す・まとめ直す）偽**。**`OpMarkComment` はいつも偽**（行数が変わらない。4.187.0）。`Count` は、まとめ直しとすべて削除と、完了したものの削除（4.187.0）でだけ 0 でない |
+| 13 | コメントの 7 つを `Commit` する前と後 | **`CommentRev` が 1 大きくなり、`Seq` は変わらない**（編集モードの指示が有効なまま残る。FR-143） |
+| 14 | 途中の 1 つを消して `Commit` した後、**古い `CommentRev` のまま**で次の 1 つを消す | `Check` が `ErrStale`（一覧の番号がずれており、別のコメントを消すところだった） |
+| 15 | コメントのある文書で、行数の変わる `OpCode` / 行数の変わらない `OpCode` を `Commit` | `Entry` の `Change` が 2 つ以上で、コメントの行番号も直る。`Comment` は偽。`CommentRev` が増える / `Change` が 1 つで、`CommentRev` は変わらない |
+| 16 | 15 の後に `OpUndo` | **1 回でコードブロックと行番号の両方が戻る**。`CommentRev` も進む（古い一覧の番号で消さない。4.173.0）（FR-144, FR-145） |
+| 17 | PlantUML ファイル（図の中の注釈の形の行 `<!-- L9: x -->` を含む）の `OpCode` で、行数を変える | その行が変わらない（**図のファイルではコメントを読まない**。FR-160） |
+| 18 | 編集モードでなく、コメントを 2 つ付けて `OpUndo` を 3 回 / 続けて `OpRedo` を 2 回 | 2 つとも消え、3 回目は `changed` が偽 / 2 つとも戻る |
+| 19 | 編集モードで、タスク・コメント・コメントの順に書いて `Stop`。続けて `OpUndo` を 3 回 | **2 回はコメントが戻り、3 回目は `changed` が偽**（本文の書き換えは、編集モードの外では戻せない。FR-144） |
+| 20 | 編集モードで、コメント・タスクの順に書いて `Stop` し、`OpUndo` | `changed` が偽（最後の本文の書き換えより前のコメントは、飛ばして戻せない。`KeepComments`） |
+| 21 | 編集モードで、コメントを 1 つ付けて `OpUndo` し、`Stop` した後に `OpRedo` | `changed` が偽（やり直しの履歴は捨てる） |
+| 22 | 編集モードでなくコメントを 1 つ付け、`Start`（同じ内容の文書）し、タスクを 1 つ切り替えて `OpUndo` を 2 回 | タスク・コメントの順に戻る（**始めたときに、履歴を作り直さない**。「行った順に 1 つずつ」） |
+| 23 | コメントを付けた後に、`Loaded(別の文書, false)` / `Left` / `Removed` / 不正なバイト列を含む文書で `Loaded(doc, true)` | どれも、続く `OpUndo` で戻せない（コメントの分も含めて捨てる。FR-144） |
+| 24 | コメントを付けた後に、同じ内容で `Loaded(doc, true)` | 取り消せる。`CommentRev` は変わらない |
+| 25 | 外部で書き換えた内容で `Loaded(doc, true)` | 取り消すものが無い。`CommentRev` が増える |
+| 26 | `Start` / `Stop` / 自分の書き込みの直後の `Loaded(doc, true)` の前と後 | `CommentRev` が変わらない（**増やすと、開いている入力欄の指示が、知らせも無くずっと `ErrStale` になる**。IMP-109） |
+| 27 | `Left` / `Removed` / `Loaded(別の文書, false)` の前と後 | `CommentRev` が増える。**続けて元の文書へ戻っても、前の値に戻らない** |
+| 28 | まとめ直しを `Commit` し、`OpUndo` の `Plan` を見る | `Entry` の `Reflow` と `Count` が、記録したときの値のまま |
+| 29 | `OpMarkComment` に、色（赤）と完了（真）のほかの欄（行番号・控えた文字・文）を、今と違う値で渡す（4.187.0） | **印だけが変わる**（ほかの欄は見ない。IMP-109。画面が古い文を送っても、書き換えない） |
+| 30 | 編集モードでなく、`OpMarkComment` で完了にして `OpUndo`（4.187.0） | 元の文書に戻る（FR-144 の 1 回の操作） |
+
+> [!IMPORTANT]
+> **ケース 3〜7 は組で意味を持つ。** 3 と 7 の 1 つ目だけなら「何も拒まない」実装が、4〜6 だけなら「編集モードの外では何も書かせない」実装が通る。**6 を落とすと、編集モードの約束（FR-140。始めていなければ本文は変わらない）が、コメントペインを出しただけで崩れる。**
+>
+> **ケース 26 と 27 も両方向である。** 26 だけなら版を 1 度も増やさない実装が、27 だけなら読み直しのたびに増やす実装が通る。前者は古い一覧の番号で別のコメントを消し、後者は確定したコメントが黙って書かれない。
+>
+> **呼び出し側（`desktop/comment.go`）は、ここでは見ない**（UT-002, IMP-199）。戻り値の一覧と版を載せること・`Reflow` が真のときだけ描き直すこと・`cfg.CommentsVisible` を渡すことは、手動テスト（G26）だけが見る。
+
+### UT-132: コメントの色と完了だけを変える
+対象: `document.PlanMarkComment`　根拠: FR-163, MD-093, FR-143 / IMP-139（4.187.0）
+
+基本の文書は UT-127 のものとする。**書かないケースを先に書く**（UT-013）。
+
+| # | 操作 | 期待 |
+| --- | --- | --- |
+| 1 | 不正な UTF-8 を含む文書 | `ErrNotEditable` |
+| 2 | `index` が 3 / −1 | `ErrBadComment`。panic しない |
+| 3 | 色が `orange` / `RED` | `ErrBadComment` |
+| 4 | 印が今と同じ: 印の無いものに黄・未完了 / 手で書いた `[ Done , RED ]` に赤・完了 / 手で書いた `[yellow]` に黄・未完了 | どれも `changed` が偽（**書き方をそろえるためだけに書かない**） |
+| 5 | `index` 1 が 4 つの形（`<!-- L7: b -->`・`<!-- L7 "p2": b -->`・`<!-- L7 "前[p2]後": b -->`・`<!-- L7 "p2…": b -->`）のそれぞれに、赤・未完了 | 行番号のすぐ後ろに ` [red]` が入るだけ |
+| 6 | 5 の結果に、赤・完了 → 青・完了 → 灰・完了 → 黄・完了 → 黄・未完了 を続けて | `[red, done]` → `[blue, done]` → `[gray, done]` → `[yellow, done]` → `[yellow]`（**黄に戻しても、印は消えない**。4.317.0） |
+| 7 | 手で書いた `<!-- L007 [ Done , RED ] "a`・改行・`  b":  x &lt;y&gt; -->`（CRLF）に、青・未完了 | `[ Done , RED ]` だけが `[blue]` に替わる（**行番号の頭の 0・控えた文字の中の改行と空白・文の前の余分な空白・手で書いた `&lt;` は、どれも書かれたまま**） |
+| 8 | 手で書いた `<!-- L99 "無い文字": x -->`（行数を超える）と、控えた文字が 201 字のもの | どちらも書ける（控えの検査も取り直しもしない。FR-163） |
+| 9 | 途中のコメント `a` で、文が 3 行のもの | 注釈の行数は変わらず、`b` と `c` の番号も変わらない。`Reflows` が偽 |
+| 10 | 閉じていない ` ``` ` で終わる文書の、途中のコメント | 書ける（末尾に足すのではないので、`ErrNoCommentPlace` にしない） |
+| 11 | 5 を、BOM と CRLF の文書で | BOM と CRLF が残る |
+| 12 | 5〜10 の `Change` | `Patch` が 1 つだけで、`Render` の `HTML` が書く前と同じ（本文を描き直さなくてよい根拠）。`Inverse` を当てると、元の文書と 1 バイトも違わない |
+
+> [!IMPORTANT]
+> **ケース 4 と 7 は、注釈を組み立て直す実装（`Encode` で書き直す）を捕まえる。** 片付いた印を付けただけで、手で書いたコメントの文や控えた文字が変わってはならない（FR-163。色と完了を変えるときは、画面も文を送り直さない）。
 
 ## 31.3 renderer パッケージ（UT-2xx）
 
 ### UT-201: GFM 拡張が有効であること
-対象: `renderer.Render`　根拠: MD-022, MD-024, MD-025 / IMP-111
+対象: `renderer.Render`　根拠: MD-022, MD-024, MD-025, FR-020, MD-050, MD-051, MD-070, AR-030, AR-032 / IMP-111
 
 **goldmark 自体の網羅的な検証は行わない**（UT-034）。拡張の登録漏れを検出するため、各機能を代表する 1 記法のみを確認する。
 
@@ -372,6 +1126,46 @@
 | 4 | `https://example.com`（裸の URL） | `<a href="https://example.com"` |
 | 5 | `[^1]` と `[^1]: note` | 脚注の参照と定義がリンクされる |
 | 6 | `:sparkles:` | 絵文字に変換される（`:sparkles:` の文字列が残らない） |
+| 7 | 見出しの列が区切りの行より少ない: 両端の `\|` あり / 片側だけ / `\|` の無い見出し / `\|` 1 つだけの見出し | 表にならない（4.276.0。[BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md)） |
+| 8 | 見出しに空のセル: 終わり（空白なし・あり・2 つ・NBSP だけ） / 初め / 空のセルだけ / 行の終わりの空白とタブ / 空のセルの分だけ多い / 空のセルを足しても足りない | 空のセルも 1 列に数える。行の終わりの空白は数えない。後の 2 つは表にならない |
+| 9 | 見出しに `\\|`（1 列として合う・2 列とみなすと合う） / バックスラッシュ 2 つと縦棒 / 行の頭の `\\|` / コードの中の縦棒 | `\\|` は区切りに数えず、コードの中の縦棒は数える |
+| 10 | 上に文字のある段落（足りない・合う） / リンクの定義のすぐ下 / 足りない区切りの後ろの、合う区切り / その間に空行 | 段落のどこにあっても同じ。一番上の区切りの行だけを見る |
+| 11 | 足りない段落の全体 / そのすぐ次の `<br>` / 項目の中 / 引用の中 | 書いた文字のままの段落。`<br>` は段落の続き（表にならないので、UT-209 のケース 134 の形にならない）。中の太字は効く |
+| 12 | TOML の Front Matter の中の表（合う・足りない） / 見出しと本文の行にまたがる `*` を持つ数式（合う・足りない） | 本文と別に組み立てる 2 つの構文解析器も同じ判定。足りないものだけ、行をまたいだ斜体になり、`data-math-github` が付く |
+| 13 | 表のすぐ次の行の `3. c` / `2) c` / `0. c` / 3 つの字下げと `10. c` / 見出しの行だけの表 / `\|` を含む項目 / 続く項目 / 続く表の行 / `1. c` | 表が終わり、その番号から始まるリスト。続く表の行は項目の文字の続き（4.277.0。[BUG-203](../bugs/2026-12-30-bug-203-block-after-table.md)） |
+| 14 | 同じく `*` / `+` / `1.` / `-` | 中身の無い項目 |
+| 15 | 同じく 4 つの空白 / 両端に `\|` のある行 / タブ / 続く行 / その後ろの表の行 / 見出しの行だけの表 / 3 つの空白 | コードブロック。後ろの表の行は段落。3 つの空白は表の行のまま |
+| 16 | 同じく `===` / `=` / `--` / 字下げと行の終わりの空白 / `---` / `===` の後ろの `2. c` | 表の行。`---` は水平線 |
+| 17 | 項目の中の表と引用の中の表の次の、`2. c`・4 つの字下げ / 項目の分だけの字下げ / 引用の中の表の次の、`>` の無い字下げ / 外側のリストの次の番号 | 届いている入れ物の中で、13・15 と同じ。項目の分だけの字下げは表の行。`>` の無い字下げは引用の外のコード |
+| 18 | 段落・列の数が合わない段落・項目の中の段落・引用の中の段落の次の、`2. c`・`*`・4 つの字下げ・`===`・`--` | 今までどおり、段落の続きか Setext の見出し（13〜17 と両方向） |
+| 19 | `2. c` か 4 つの字下げの行が 2 万行続く段落（列の数が合わない区切りの後ろも）/ `===` と文字が 2 万組並ぶ表 | どれも 5 秒以内に終わる（NFR-011） |
+| 20 | 太字のすぐ内側の太字: 文字の間 / 記号が 4 つ / 3 段 / `__` / 並んだ 2 つ / 中にコード・斜体・リンク | `<strong>` は一番外の 1 つだけ。中の書式は残る（4.283.0。[BUG-208](../bugs/2026-12-30-bug-208-nested-strong.md)） |
+| 21 | 並んだ 2 つの太字 / 間にリンク・斜体 / 生 HTML どうし / 生 HTML の内側と外側 / 斜体の中の斜体 / `***文字***` | どのタグも、書かれたとおり残る（20 と両方向） |
+| 22 | TOML の Front Matter の中の、20 の形 | 本文と別に組み立てる goldmark でも同じ |
+| 23 | 引用と項目の中の見出しの行と、届いていない区切りの行: 引用 / 両端の `\|` が無い / 1 列 / 入れ子の引用で `>` が 1 つ足りない / 項目の文字のすぐ次の表 / 同じく `--` だけの行 / 引用の中の項目のすぐ次の表 / 項目の頭の見出し / 字下げが 1 つ足りない / 番号の項目 / 入れ子の項目 / 項目の中の引用 / 引用の中の項目 / 上にリンクの定義 | 表にならず、項目か引用の中の文字（4.287.0。[BUG-212](../bugs/2026-12-30-bug-212-lazy-table-delimiter.md)） |
+| 24 | 23 の区切りの行の次の、`2. c`・`<br>`・4 つの字下げ・空行と表（引用の外と中）・届いた `===` | 段落のすぐ次と同じ: 項目 / 引用の外のタグ / 段落の続き / 後ろの表は表 / 見出し |
+| 25 | 区切りの行が届いている: 引用 / `>` の後ろの空白が無い / `>` の前に 3 つの空白 / 項目 / タブの字下げ / **見出しの行だけが届いていない** / 入れ物の外 | 今までどおり、表（23 と両方向） |
+| 26 | 届いていない行が 2 万行続く段落: 区切りの行だけ / 文字の後ろの区切り / 見出しと区切りの組 | どれも 5 秒以内に終わる（NFR-011） |
+| 27 | 引用と項目の中の表のすぐ次の、届いていない行: `\| 1 \| 2 \|` / 本文の行の後ろの文字 / 3 つの字下げ / `===` / `--` / 字下げが 1 つ足りない / 番号の項目 / 入れ子の引用で `>` が 1 つ足りない / 引用の中の項目 / 項目の中の引用 | 表が終わり、届いた入れ物の中の段落（4.288.0。[BUG-213](../bugs/2026-12-30-bug-213-row-outside-container.md)） |
+| 28 | 27 の行の後ろの、文字 / 字下げのある表の行 / `>` のある表の行 / 項目 / 見出しと区切りの行（外の新しい表）/ 太字とコード | 段落の続き / 段落の続き / 新しい引用 / 新しい項目 / 外の表 / 書式が効く |
+| 29 | 表のすぐ次の、届いていない見出し・`***`・`2. c`・`<br>` / 届いている文字（引用・項目・入れ物の外）/ 段落の続き（引用・項目）/ 列の数が合わない段落と、区切りの行が届いていない段落の続き | 外でそのブロック / 表の行 / 今までどおり中に入る（27 と両方向） |
+| 30 | 外に出た行が 2 万行 / 2 万行の表の後ろ / 表と外の行の組が 1 万 | どれも 5 秒以内に終わる（NFR-011） |
+| 31 | 見出しの行だけの表の項目と、次の項目: すぐ次 / 前にも項目 / 後ろに 2 つ / 番号の項目 / 表の前に文字 / 引用の中のリスト | どれも広いリスト（項目の文字が `<p>` の中。4.289.0。[BUG-214](../bugs/2026-12-30-bug-214-list-spacing-bare-table.md)） |
+| 32 | 入れ子の最後が見出しの行だけの表（1 段・2 段）/ 入れ子の途中の表 / 表の後ろの水平線・入れ子のリスト・外に出た文字（BUG-213） | 外のリストだけが広い / 内のリストだけが広い / 広いリスト |
+| 33 | 本文の行がある表 / リストの最後の表（入れ子も）/ 引用の中の表 / 記号の違う次のリスト / 列の数が合わない段落 / 区切りの行が届いていない段落 / 表の無いリスト | 今までどおり詰まったリスト（31・32 と両方向） |
+| 34 | 本文の行のある表の項目が 1 万 / 2 万項目の最後だけが見出しの行だけの表 / 300 段の入れ子が 5 つ | どれも 5 秒以内に終わる（NFR-011） |
+
+ケース 13〜19 は 4.277.0 で足した（[BUG-203](../bugs/2026-12-30-bug-203-block-after-table.md)。MD-024）。**13〜17 と 18 は対で書く**——13〜17 だけなら、どの段落でも切る実装が通る。
+
+ケース 20〜22 は 4.283.0 で足した（[BUG-208](../bugs/2026-12-30-bug-208-nested-strong.md)。MD-025, MD-073 / IMP-111, IMP-125）。**20 と 21 は対で書く**——20 だけなら「太字の中の太字をすべて外す」実装が通る。
+
+ケース 23〜26 は 4.287.0 で足した（[BUG-212](../bugs/2026-12-30-bug-212-lazy-table-delimiter.md)。MD-024）。**23 と 25 は対で書く**——23 だけなら「引用と項目の中では表にしない」実装が通る。
+
+ケース 27〜30 は 4.288.0 で足した（[BUG-213](../bugs/2026-12-30-bug-213-row-outside-container.md)。MD-024）。**27 と 29 は対で書く**——27 だけなら「届いていない行をいつも外に出す」実装が通る。
+
+ケース 31〜34 は 4.289.0 で足した（[BUG-214](../bugs/2026-12-30-bug-214-list-spacing-bare-table.md)。MD-022）。**31・32 と 33 は対で書く**——31・32 だけなら「表のあるリストはいつも広い」実装が通る。期待値は cmark-gfm を手元で動かして見当を付けたもので、push した後に、見本（`testdata/showcase.md`）で GitHub の実物も同じだと確かめた（2026-12-30）。
+
+ケース 7〜12 は 4.276.0 で足した（[BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md)。MD-024）。**表になるものと、ならないものを対で書く**——片方だけなら、空のセルを数えない実装や、`\|` を区切りに数える実装が通る。
 
 ### UT-202: 見出しアンカーの生成
 対象: `renderer`（スラッグ生成）　根拠: MD-021 / IMP-117
@@ -389,14 +1183,31 @@
 | 9 | `` `code` を含む `` | `code-を含む` |
 | 10 | `正引き（要求 → 実装・表示）` | `正引き要求--実装表示`（**全角の括弧・矢印・中黒は除去される**。MD-021 の 4）。**`→` を落とした跡に空白が 2 つ並ぶため、ハイフンも 2 つになる** |
 | 11 | `a ! b` | `a--b`（同上。記号を落とした跡の空白は詰めない） |
-| 12 | `概要　詳細`（全角空白） | `概要-詳細`（全角空白も区切りとして扱う） |
-| 13 | 空の見出し | 空文字または連番のみ（実装の定義に従い、固定する） |
+| 12 | `概要　詳細`（全角空白） | `概要詳細`（**ハイフンにするのは半角空白だけ**。4.199.0 で改めた。それまでは `概要-詳細`。[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)） |
+| 13 | 空の見出しが 2 つ | どちらも空文字（**2 つ目にも連番を付けない**。IMP-117 の 5・6。`id` 属性を出さないことは UT-219 のケース 10。4.78.0 で「実装の定義に従う」から改めた） |
+| 14 | `a<del>b</del>c` / `<span style="color: #d1242f">赤</span>い` | `abc` / `赤い`（**生 HTML のタグを除き、中の文字だけを残す**。MD-021 の 1。修飾（FR-146, FR-147）を付けてもアンカーが変わらない。4.78.0） |
+| 15 | `A &amp; B` / `a\*b` | `a--b` / `ab`（**文字参照とエスケープを解いてから**記号を除く。`&` を落とした跡の空白は詰めない。MD-021 の 1・3・4。4.78.0） |
+| 16 | `` `&amp;` `` / `` a `&lt;b&gt;` c `` | `amp` / `a-ltbgt-c`（**インラインコードの中の文字参照は解かない**。見出しの文字（`Heading.Text`）も `&amp;` / `a &lt;b&gt; c` のまま。本文で文字どおりに表示されるものと同じ文字にする。MD-021 の 1。4.84.0。利用者の判断） |
+| 17 | `???` / `→`（記号だけ） | どちらも空文字（記号を除くとスラッグが空になる。連番も付けない。MD-021 の末尾。実装のテストには前からあり、4.105.0 で表に書き足した） |
+| 18 | `İçindekiler` / `ΟΔΟΣ ΑΒΓ` | `i` + U+0307 + `çindekiler`（**2 文字になる**。MD-021 の 2） / `οδοσ-αβγ`（語の終わりでも `σ`） |
+| 19 | `⚠️ 注意` / `1️⃣ 初め` / 濁点を分けた `がく` / `การติดตั้ง` / `हिन्दी` | 結合文字がどれも残る。1 つ目は U+FE0F + `-注意`、2 つ目は `1` + U+FE0F + U+20E3 + `-初め`（MD-021 の 4） |
+| 20 | `Ⅰ 概要` / `二〇二六年` / `Ⓐ 案` / `全角＿下線` / `👨‍💻 開発` / U+200C を含むペルシア語 | `ⅰ-概要` / `二〇二六年` / `ⓐ-案` / `全角＿下線` / U+200D + `-開発` / U+200C が残る |
+| 21 | `① 手順` / `m² と ½` | `-手順` / `m-と-`（**逆向き**。20 を「数なら残す」と広げた実装を落とす） |
+| 22 | 語の間にタブ / U+00A0 / U+2003 | どれも除く（ハイフンにしない。MD-021 の 3） |
+| 23 | 前に半角空白 2 つ・後ろに 1 つを付けた `a`（スラッグの関数に直に渡す） / `![logo](a.png) Bar` / `Bar ![Build Status](a.png)` | `--a-` / `-bar` / `bar-`（**前後の空白を落とさない**。Markdown の見出しでは、画像や絵文字の隣にだけ残る） |
+| 24 | リンクで包んだ画像と `Bar` / 画像 2 つだけ / 画像 1 つだけ / 生 HTML の `<img alt="logo">` と `Bar` | `-bar` / `-` / 空文字（`id` を出さない） / `-bar`（**代替テキストを数えない**。MD-021 の 1） |
+| 25 | `:rocket: Foo` / `:+1: Foo` / `:no_such_emoji: Foo` | `rocket-foo` / `1-foo` / `no_such_emoji-foo` |
+| 26 | `$O(\log N)$ の話` | `olog-n-の話`（数式の中身を、書かれたとおりに数える） |
+| 27 | `[^b]` を先に参照した文書の `Usage[^a][^b]` | `usage21`（**番号は参照の順**。書いた名前ではない） |
+| 28 | `The <title> element` / `<script></script>` / `x <script src="a.js"></script> y` / `a </STYLE > b`（4.299.0。[BUG-222](../bugs/2026-12-30-bug-222-heading-filtered-tag-text.md)） | `the-title-element` / `scriptscript` / `x-script-srcajsscript-y` / `a-style--b`（**文字で出すタグは、タグの文字も数える**） |
+
+ケース 18〜27 は 4.199.0 で足した（[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)）。GitHub の側は、公開ファイルの見出しで確かめた（BR-055）。
 
 > [!IMPORTANT]
-> **ケース 4・10・11 を欠かさない。** 「非 ASCII をすべて残す」実装でもケース 3・5・8・9 は通り、「連続する空白をまとめる」実装でもケース 1・2・5 は通る。**どちらの誤りも、全角記号を含む見出しへのリンクが GitHub と食い違う形で現れる。** 本仕様書 90 章のアンカー（`#903-正引き要求--実装表示` ほか 3 本）が実際にこれに当たり、**2 つの規則が両方そろって初めて解決する**（MD-021）。
+> **ケース 4・10・11 を欠かさない。** 「非 ASCII をすべて残す」実装でもケース 3・5・8・9 は通り、「連続する空白をまとめる」実装でもケース 1・2・5 は通る。**どちらの誤りも、全角記号を含む見出しへのリンクが GitHub と食い違う形で現れる。** 本仕様書 90 章のアンカー（`#903-正引き要求--実装表示` ほか 2 本。90.3〜90.5 の 3 本）が実際にこれに当たり、**2 つの規則が両方そろって初めて解決する**（MD-021）。
 
 ### UT-203: 見出しの抽出
-対象: `renderer.Render` の `Headings`　根拠: FR-040 / IMP-110, IMP-117
+対象: `renderer.Render` の `Headings`　根拠: FR-040, MD-020, MD-021 / IMP-110, IMP-117
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -404,12 +1215,44 @@
 | 2 | `# A` の次に `### C`（レベル飛び） | 2 件、Level は 1 と 3（補正しない） |
 | 3 | コードブロック内の `# not heading` | 0 件（**見出しとして扱わない**） |
 | 4 | `## **強調**見出し` | Text は `強調見出し`（プレーンテキスト化） |
-| 5 | 見出しのない文書 | 空スライス（nil でも可。どちらかに固定する） |
+| 5 | 見出しのない文書 | 長さ 0 の空スライス（**nil にしない**。IMP-110。図のファイルの IMP-127 と、`DocumentDTO` の空配列（13 章）と同じ。4.105.0 で固定した——それまでは「nil でも可。どちらかに固定する」と書いており、仕様にない振る舞いをテストで決めさせていた。UT-010, UT-042） |
 | 6 | Setext 形式（`A` + `===`） | 1 件、Level 1 |
 | 7 | 各見出しの ID | `user-content-` に続く部分が UT-202 の規則と一致する（接頭辞は AR-053。UT-219） |
+| 8 | `## <del>a</del> &amp; b` / `## a\*b` | Text は `a & b` / `a*b`（**生 HTML のタグを除き、文字参照とエスケープを解く**。アウトラインに `&amp;` や `\*` を出さない。MD-021 の 1、IMP-117。4.78.0。**エスケープの例は 4.84.0 で足した**——スラッグは記号を落とすため UT-202 のケース 15 では見えず、見出しの文字にだけ出る） |
+| 9 | `## &#065;bc &#x0000041;` / インラインコードの中に改行がある Setext 形式の見出し（`` `a ``・改行・`` b` ``・改行・`===`） | Text は `Abc &#x0000041;`、ID は `user-content-abc-x0000041`（**数値の文字参照は描画と同じ規則で解く**——10 進は基数 10、16 進は 6 桁まで。4.86.0。独立したレビューの指摘）/ Text は `a b`（**インラインコードの中の改行は半角空白 1 つ**。4.86.0。IMP-117 の 1） |
+| 10 | `## ![logo](a.png) Bar` / `## :sparkles: A` / `## :warning: A` | Text は `Bar`（4.215.0 で `logo Bar` から改めた。ケース 28）、ID は `user-content--bar` / Text は `✨ A`、ID は `user-content-sparkles-a` / Text は `⚠️ A`、ID は `user-content-warning-a`（字の後ろの U+FE0F がスラッグに残らない）（**見出しの文字とスラッグの元を別に組み立てる**。IMP-117 の 1。4.199.0。[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)。Text の絵文字は 4.201.0 で足した。[BUG-140](../bugs/2026-12-27-bug-140-outline-emoji-math.md)） |
+| 11 | `<h1 align="center">Foo Bar</h1>` / 段落の途中の `<h3>` / `<H2>` | 1 件ずつ。Level・Text・ID は Markdown の見出しと同じ決まり（`Foo Bar`・`user-content-foo-bar`） |
+| 12 | `## Foo`・`<h2>Foo</h2>`・`## Foo`・`<h3>Foo</h3>` / 生 HTML が先 | `foo`・`foo-1`・`foo-2`・`foo-3`（**Markdown の見出しと合わせて、文書の順に数える**） |
+| 13 | `<h1>`・改行・`  Foo Bar`・改行・`</h1>` / 中に `<br>` | ID は `user-content---foo-bar`、Text は `Foo Bar`（**改行は消え、空白は 1 つずつハイフンになる。一覧の文字は詰める**）/ `<br>` は Text で半角空白、スラッグには入らない |
+| 14 | `<h2 id="custom">Foo</h2>` / `<h2 id="foo">Foo</h2>` / `<h2 id="custom">→</h2>` | 見出しの `id` はスラッグで、**書き手の `id` は中の先頭の空の `span` に残る** / 何も足さない / 書き手の `id` を残し、一覧の ID も同じ |
+| 15 | `<summary>`・`<details>`・表のセル・リンク・引用・リストの項目の中の見出し | すべて並び、すべて `id` を持つ |
+| 16 | 画像と文字 / 代替テキストのある画像だけ（1 つ・2 つ）/ 代替テキストの無い画像だけ / 中身の無い `<h2></h2>` | 代替テキストは、Text にもスラッグにも入らない（4.215.0 で「Text に入る」から改めた）/ Text は代替テキスト（2 つは半角空白でつながる）で、スラッグには入らない / **並べない**（`id` は GitHub と同じく付く）/ 並べず、`id` も付けない |
+| 17 | `A &amp; <b>b</b> <code>&lt;c&gt;</code>` / `:rocket: Foo` | Text は `A & b <c>`、ID は `a--b-c` / Text は `🚀 Foo`、ID は `rocket-foo`（文字は 4.207.0 で絵文字に改めた。UT-237） |
+| 18 | 空行をはさんで Markdown を書いた `<h1>` | 中の文字から作る（`Foo bar`・`foo-bar`） |
+| 19 | `<h3>Foo</h2>` / 閉じ忘れた `<h2>` の後ろの `## Bar` / `## <h2 id="faq">Foo</h2>` / `<h1>A <b><h2>B</h2></b> C</h1>` | 見出しの範囲が、ブラウザと同じ（3 つ目は、内側だけが見出しになる）/ 内側の文字は内側にだけ入る（`A C` と `B`） |
+| 20 | コードブロック・インラインコード・注釈の中の `<h1>` | 並べない |
+| 21 | 生 HTML の見出しがある文書の `## :rocket: Foo`・`## ???`・`## ![logo](a.png) Bar`・`## 計算量 $O(n)$` | 生 HTML の見出しが無いときと同じ（ケース 10・24、UT-202 の 13） |
+| 22 | 見出しが、閉じていない引用符の属性や注釈に飲み込まれる文書 / 入れ子が 600 段の文書 | **途中で使う印が出力に残らず、2 回描いて同じ** / Markdown の見出しは番号を保つ |
+| 23 | TOML の Front Matter の中に `<h2>Foo</h2>`、本文に `<h1>Foo</h1>` / 書き手が `<div class="front-matter-body">` の中に書いた `## A` | 本文の 1 件だけ（ID は `foo`）。Front Matter の見出しは `id` を持たない / Markdown の見出しはアンカーを失わない |
+| 24 | `## 計算量 $O(n)$` / `` ## $a<b$ と `$x$` `` / `## [:rocket: $x$](a.md)` | Text は `計算量 O(n)` / `a<b と $x$`（インラインコードの中は数式ではない）/ `🚀 x` |
+| 25 | `## ![:rocket: $x$ logo](a.png)` / `## 使い方[^1]` | Text は `:rocket: logo`（画像だけの見出しで見る。4.215.0。**代替テキストの中の数式は、本文の `alt` にも無いので入れない。ショートコードは、`alt` と同じ文字のまま**。4.208.0。[BUG-147](../bugs/2026-12-27-bug-147-markdown-shortcode-rule.md)）/ `使い方`（脚注の番号は入れない） |
+| 26 | `Foo`・改行・`bar`・改行・`===` / `A $x$`・改行・`:rocket:`・改行・`B`・改行・`---` / 行の終わりに空白 2 つのある `Foo` と `bar` / `## A $x$<br>B<BR/>C` | Text は `Foo bar` / `A x 🚀 B` / `Foo bar` / `A x B C`（**行のつなぎ目は半角空白 1 つ**）。ID は `user-content-foobar` / `user-content-a-xrocketb` / `user-content-foobar-1` / `user-content-a-xbc`（スラッグは変えない） |
+| 27 | `# <img alt="ロゴ" src="a.png">` / 大文字のタグと文字参照と `/>` / リンクで包んだ `<img>` が 2 つ / `<image src alt>` / 代替テキストの中の `:rocket: $x$` / 途中で改行した `<img>` の下線の見出し / `![a](a.png)` と `<img>` と脚注の参照 / `&nbsp;` と `<img>` | Text は代替テキスト（`ロゴ` / `A & "B"` / `x y` / `z` / 書いたとおり / `a b` / `a b` / U+00A0 と `c`）。**スラッグには入らない**（画像が 1 つだけなら ID は空） |
+| 28 | `<img alt>` と `A` / `A ![x](a.png) B` / `14.1<img alt="Spacer">An overview` / 絵文字・数式・インラインコードと画像 | Text は `A` / `A B`（跡の空白を詰める）/ `14.1An overview` / `🚀`・`x`・`c`（**ほかに文字があれば、代替テキストを出さない**） |
+| 29 | 注釈の中の `<img alt>` / `src` の無い `<image alt>` / `<span alt>` と `</img>` / 代替テキストの無い `<img>` / 画像の記法の代替テキストの中の `<img alt>` | Text は空 / 空 / 空 / 空 / `a b`（本文の `alt` と同じ） |
+| 30 | 生 HTML の見出しがある文書で、同じ画像を `# <img>`・`<h2><img></h2>`・`# ![]()` で書く（文字のある形と無い形） | 3 つとも `A` / 3 つとも `ロゴ` |
+| 31 | `### <!DOCTYPE> declaration` / `### <!DOCTYPE html> declaration`（4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)） | 文字が `<!DOCTYPE> declaration`、ID が `user-content-doctype-declaration`（GitHub の公開ファイルと同じ） / `declaration`、`user-content--declaration` |
+| 32 | UT-202 のケース 28 の初めの 2 つ / インラインコードの `<title>` と、属性に文字参照と `\*` のある `<title x="&amp;\*">:rocket:</title>` / 途中で改行した `<title>` の下線の見出し / `<title x="<b>">c` / 代替テキスト・`<span title>` の値・注釈の中の `<title>` / 代替テキストが `<title>` の `<img>` だけ（4.299.0。[BUG-222](../bugs/2026-12-30-bug-222-heading-filtered-tag-text.md)） | Text は画面の文字のとおり（文字参照だけを解き、改行は半角空白 1 つ。`<b>` は要素なので入らない）/ **画面に出ない所のものは入れない** / Text は `<title>`、ID は空 |
+| 33 | 9 種のタグのそれぞれで、同じ中身を `##` と `<h2>` で書く（4.299.0） | 2 つの文字が同じで、アンカーは 2 つ目に `-1` が付くだけ |
+
+ケース 11〜23 は 4.200.0 で足した（[BUG-139](../bugs/2026-12-27-bug-139-raw-html-heading-anchor.md)。`rawheading_test.go`）。ケース 11〜20 は、見出しの要素が、一覧と同じ順に同じ `id` で本文にあることも見る（アウトラインの移動。IMP-224）。**期待値の形は、GitHub の公開ファイルで確かめた**（BR-055。ケース 14 の 3 つ目・16 の一覧・20〜23 は、MarkView の決まり）。
+
+ケース 24〜26 は 4.201.0 で足した（[BUG-140](../bugs/2026-12-27-bug-140-outline-emoji-math.md)）。生 HTML の見出しがある文書でも同じになることは、ケース 21 で見る。
+
+ケース 27〜30 は 4.215.0 で足し、ケース 10・16・25 の画像の期待値を改めた（[BUG-154](../bugs/2026-12-27-bug-154-outline-image-alt.md)）。
 
 ### UT-204: GitHub Alerts
-対象: `renderer.Render`　根拠: MD-040 / IMP-112
+対象: `renderer.Render`　根拠: MD-040, MD-023 / IMP-112
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -417,30 +1260,197 @@
 | 2 | `> [!tip]`（小文字） | `markdown-alert-tip`（大文字小文字を区別しない） |
 | 3 | `> [!IMPORTANT]` / `[!WARNING]` / `[!CAUTION]` | それぞれ対応するクラス |
 | 4 | `> [!FOO]`（未知の種別） | **通常の `<blockquote>`**。alert に変換しない |
-| 5 | `> [!NOTE]` のみ（本文なし） | alert として描画。本文は空 |
+| 5 | `> [!NOTE]` のみ（本文なし） | **通常の `<blockquote>`**。`[!NOTE]` の文字が残る（4.248.0 で改めた。[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)。それまでは、本文の空の alert としていた） |
 | 6 | 通常の引用（`> text`） | `<blockquote>`。alert クラスを付けない |
 | 7 | 出力 HTML | **`<svg>` を含まない**（アイコンはフロント側で付与。IMP-112） |
+| 8 | リストの項目の中の引用（`- > [!NOTE]` と、次の行に字下げした `> 本文`） | **通常の `<blockquote>`**。`markdown-alert` を持たず、`[!NOTE]` の文字が本文に残る（MD-040。GitHub と同じ。[BUG-025](../bugs/2026-11-08-bug-025-nested-alerts.md)） |
+| 9 | 引用の中の引用（`> > [!NOTE]`） | 外側も内側も通常の `<blockquote>` |
+| 10 | 本文から参照する脚注の定義の中の引用（本文に `[^1]`、定義の中に字下げして書いた `> [!TIP]`。**参照されていない定義は goldmark が出力から除く**） | 通常の `<blockquote>` |
+| 11 | 8〜10 と同じ文書の、文書の一番外側の `> [!WARNING]` | **alert になる**（入れ子だけを外す。**過検出の検査**） |
+| 12 | `> [!NOTE]\` と本文（CRLF・`>` の後ろの空白なし・小文字も）（ケース 12〜30 は 4.221.0。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)） | Alert。**出力の全体を比べる**（`\` も `<br>` も残らない） |
+| 13 | 行の終わりが空白 1 つ・2 つ・タブ・タブ 2 つ・空白とタブ | Alert |
+| 14 | `<br>`・`<br/>`・`<BR />`・属性付きと、行の終わりの空白とタブ | Alert。`<br>` は残らない |
+| 15 | `> [!NOTE]<br>本文`（`<br>` の後ろに空白のあるもの・本文が 2 行のもの） | Alert。本文は同じ行から |
+| 16 | 注釈と改行（空白を挟むもの・2 つ・2 行にわたるもの） / 注釈と `<br>`・`\`（**未確認**） | Alert |
+| 17 | `\[!NOTE]` / `[!NOTE\]`・`&#91;!NOTE]` | Alert（GitHub の実物も同じ。見本。2026-12-30） |
+| 18 | `<br><br>` / `<br>` と `\` / `<br>` と空白 2 つ | Alert。**取り除く改行は 1 つだけ**で、残りは本文に出る |
+| 19 | `<h4>`・`<div>`・`<hr>`・`<article>`・`<section>` など、段落を終わらせるタグ | Alert。本文はそのタグから。前に `<p>` を書かない（4.306.0。BUG-226）（サニタイズで消えるタグも。`<section>` は 4.270.0 から残る。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)） |
+| 20 | `<br>` か注釈の次の行がリスト・空行の後の段落 | Alert。空の段落を残さない |
+| 21 / 22 | 本文が太字で始まる / 本文の中の強制改行 | Alert。本文は変わらない |
+| 23 | `[!NOTE]\` の次の行がリスト・後ろに何も無い | **通常の引用**（`\` が文字として残る） |
+| 24 | `[!NOTE]<br>` だけ / `[!NOTE]<!-- x -->` だけ（**未確認**。注釈を次の行に書いたものは、見本で引用だった） | 通常の引用 |
+| 25 / 26 | 種別の後ろに文字・注釈の後ろに文字 / 空白と `<br>`・注釈と空白と `<br>` | 通常の引用 |
+| 27 / 28 | 後ろが太字・`<strong>`・コード / 種別が太字の中・種別の前に `<br>` | 通常の引用 |
+| 29 / 30 | 知らない種別に `\` や `<br>` / `<meta>` と文字、リストと引用の中 | 通常の引用 |
+| 31 | HTML の `<details>`（`open` 付きも）・`<div>`（大文字も）・`<li>`・`<blockquote>`・`<h1>`・`<h6>` の中に、空行をはさんで書いた `> [!NOTE]`（ケース 31〜41 は 4.247.0。[BUG-175](../bugs/2026-12-29-bug-175-alert-inside-html-element.md)。`alertplace_test.go`） | **通常の引用**。`[!NOTE]` の文字が残る |
+| 32 | `<td>`・`<th>`・`<dd>`・`<dt>`・`<dl>`・`<section>`、閉じていない `<span>`・`<em>`、サニタイズで消える `<main>` の中 | **Alert**（過検出の検査） |
+| 33 | `<details>` か `<div>` の中の表のセル / 表のセルの中の `<details>` | Alert / 通常の引用（見るのは、すぐ外の要素だけ） |
+| 34 | 閉じた `</details>` の後ろ・空の `<div></div>` の後ろ・閉じのタグだけの後ろ・コードブロックや注釈の中のタグの後ろ | Alert |
+| 35 | 閉じ忘れた `<div>`・段落の中で開いた `<div>` / 閉じ忘れた `<p>`・表・引用の中の閉じ忘れ | 後ろの引用も通常の引用 / Alert |
+| 36 | Alert の中の表のセル（4.302.0 までは、リストの項目の中の表のセルもここで見ていた。ケース 54） | 外だけが Alert |
+| 37 | `<details>` の中の引用の前に、`</details>` を含む脚注の定義 | 通常の引用（脚注は文書の終わりに出る） |
+| 38 | 木にできないほど深い入れ子（`<div>` 600 個） | Alert（落ちない） |
+| 39 | `<details>` の中の消える要素・`<div>` の中の `<center>` / `<div>` の中の `<section>`（**未確認**）・一番外側の `<center>` | 通常の引用 / Alert |
+| 40 | `<details>` の中で `<a>` を閉じ忘れ、後ろに Markdown のリンク・裸の URL・引用の中のリンク | 通常の引用 |
+| 41 | `<details>` の中の `<pre><code>` の中 / `<samp>`・`<tt>` の中（`tt` は 4.279.0） | 通常の引用 / Alert |
+| 42 | 種別の行のほかに何も無いもの（`>` だけの行・空白だけの行・後ろに引用でない段落・空行をはさんだ別の引用・小文字）（ケース 42〜45 は 4.248.0。[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)。`alertbody_test.go`） | 通常の引用。後ろの段落は、引用の外に出る |
+| 43 | 画面に出ないものだけの本文（消えるタグ・中身の無い消える要素・`<br>` か `\` とその後の消えるもの・注釈・文字参照の空白・相手の無い閉じのタグ・リンクの定義・脚注の定義） | 通常の引用 |
+| 44 | 文字は無いが、画面に残るものがある本文（2 つ続く `<br>`・`<hr>`・空の見出し・`[!NOTE]<main>`・次の行の `<br>`・画像・`<image src>`・空の `<div>`・`<section>`・空の項目・空のコードブロック・NBSP・`<script>`・`</p>`） | Alert（過検出の検査） |
+| 45 | 画面に出ないものに続く本文（消える要素の中の文字・注釈の次の段落・リンクの定義の次の段落・数式だけ） | Alert（過検出の検査） |
+| 46 | `> [!TIP]` の中で `<div>` を閉じ忘れ、後ろに見出しと段落 / `> [!NOTE]<div>` / 2 つ重ねて閉じ忘れる / 2 つの Alert で閉じ忘れる（ケース 46〜53 は 4.261.0。[BUG-189](../bugs/2026-12-29-bug-189-alert-box-end.md)。`alertbox_test.go`。出力を木に組んで比べる） | 後ろの本文は、どれも箱の外。題との間に空の段落も無い（4.306.0。BUG-226） |
+| 47 | 1 つの表を 3 つの引用に分け、2 つ目の引用が `[!TIP]`（公開ファイルの形） | 1 つの箱の中に表が入り、`[!TIP]` はセルの中の通常の引用。後ろの見出しは箱の外 |
+| 48 | 中に余分な `</div>` / 余分な `</blockquote>`（未確認） | 箱が続く / そこで終わる |
+| 49 | 閉じた `<div>` / 閉じ忘れた `<details>` / 閉じ忘れた `<b>` / 通常の引用の中の閉じ忘れ / 最後まで閉じない表のセル（未確認） / Alert の後ろの閉じ忘れた `<div>` | 4.260.0 までと同じ木（過検出の検査）。`<details>` には題が無いので、4.274.0 から `Details` の題が入る（MD-026） |
+| 50 | 閉じ忘れのある Alert の後ろに、見出し・段落の無い画像・絵文字・数式・脚注・コード・生 HTML の中の URL。閉じのタグを書いた文書と比べる | 木と見出しの一覧が同じ。行番号の目印が `div` と `h2` に付く。2 回描いて同じ HTML |
+| 51 | 閉じ忘れのある Alert 5,000 個 / 600 段の入れ子の後ろの閉じ忘れ | 10 秒以内で、箱の外の段落が 5,000 個 / 落ちずに、箱が `<div>` で出る |
+| 52 | 閉じた表のある Alert | 表の HTML が、書いたとおり（作り直さない。`<tbody>` が付かない） |
+| 53 | Alert の中の閉じ忘れた `<details>` と余分な `</div>` の後ろの `$$x$$` | `data-display="default"`（折りたたみの中のまま。MD-060） |
+| 54 | リストの項目（`-`・番号・入れ子・2 つ目の項目・表から始まる項目・`<details>` の中のリスト）の中の、HTML の表のセル（`td`・`th`）に書いた `> [!NOTE]`。1 つのセルに 2 つ・文書の直下の Alert と一緒のものも（ケース 54〜57 は 4.303.0。[BUG-224](../bugs/2026-12-30-bug-224-alert-in-list-item-table-cell.md)。`alertitem_test.go`） | **Alert** |
+| 55 | 項目のすぐ中・閉じた表の後ろ・項目の中の `<div>`・`<dd>`（未確認）・セルの中の `<details>` とリスト・引用や脚注の中の項目のセル（未確認）・本文の無いもの・木にできないほど深い入れ子 | **通常の引用**（過検出の検査。54 と対で見る） |
+| 56 | 項目の中の Alert で `<div>` を閉じ忘れる / 余分な `</div>` / 文書の直下の Alert の閉じ忘れと一緒 / 通常の引用のままのものの中で閉じない表と、後ろの引用（未確認） / 開きと閉じがそろったもの | 箱が引用の終わりで終わる（ケース 46〜49 と同じ） / 同じ / 同じ / 後ろの引用の描き方が、直す前と同じ / 作り直さない（`<tbody>` が付かない） |
+| 57 | 項目の中の Alert の行番号の目印 | 箱に `> [!NOTE]` の行、本文の段落に次の行 |
+| 58 | 種別の後ろが、段落を終わらせるタグから始まるもの 12 通り（`<div>`・間に `<br>` か注釈・見出し・段落・`<hr>`・表・`<article>`・次の行の `<hgroup>`・閉じ忘れた `<div>`・項目の中の表のセルの中）（ケース 58〜61 は 4.306.0。[BUG-226](../bugs/2026-12-30-bug-226-alert-empty-paragraph.md)。`alertempty_test.go`。出力を木に組んで比べる） | 題の次が、そのタグの要素。空の段落は、本文の後ろだけ |
+| 59 | 種別の段落に、注釈か消えるタグしか残らず、空行の後ろに段落が続くもの（未確認） | 題の次が、後ろの段落 |
+| 60 | 前に文字・2 つ目の `<br>`・空の `<span>`（未確認）があるもの / 段落を終わらせないタグ / 2 つ目の段落 / 普通の引用 | 段落のまま（過検出の検査。58 と対で見る） |
+| 61 | 58・59 の、行番号と書き換えの目印 | 次の行の番号が 1 つ出る / 種別と同じ行なら付かない / 後ろの段落の番号がずれない |
+| 62 | 種別の後ろに空白（1 つ・2 つ・タブ・文字参照（未確認））をはさんだ、段落を終わらせるタグ 13 通り（`<div>`・`<details>`・`<h3>`・`<p>`・`<article>`（未確認）・空白と注釈（GitHub の実物も同じ。見本。2026-12-30）・項目の中の表のセルの中）（ケース 62〜64 は 4.308.0。[BUG-227](../bugs/2026-12-30-bug-227-alert-space-before-block-tag.md)。`alertspace_test.go`。出力を木に組んで比べる） | **Alert**。空白は残らず、題の次がそのタグの要素 |
+| 63 | 空白の後ろが `<br>`・段落を終わらせないタグ・太字・文字 / 空白と注釈の次の行に本文・空白と注釈だけの段落・NBSP・種別の前の空白（どれも未確認） / 知らない種別・リストの項目の中 | **通常の引用**（過検出の検査。62 と対で見る） |
+| 64 | 62 の、行番号と書き換えの目印 | 種別の行の番号が 1 つだけ / 後ろの段落の番号がずれない |
+
+> [!IMPORTANT]
+> **ケース 8〜10 は v1.1.0 の `alerts_test.go` の期待値を改めたものである**（BUG-025。4.75.0 で MD-040 を改訂し、v1.2.0 の P23 で改めた。4.105.0 で過去形にした）。v1.0.0 から、入れ子の引用も Alert にしていた。**ケース 11 と対で書く**——8〜10 だけなら「Alert を一切作らない」実装が通る。
 
 ### UT-205: 数式の保護
-対象: `renderer.Render`　根拠: MD-060 / IMP-113
+対象: `renderer.Render`　根拠: MD-060, MD-003, NFR-030 / IMP-113, IMP-146（ケース 20〜29。4.204.0。ケース 46 は 4.206.0。ケース 50〜57 は 4.213.0）, IMP-148（ケース 58〜66。4.214.0）、MD-021, FR-040 / IMP-117（ケース 78・87。4.233.0）
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
 | 1 | `$a+b$` | `math-inline` クラスの要素、中身は `a+b` |
-| 2 | `$$a+b$$` | `math-block` クラスの要素 |
-| 3 | ` ```math ` ブロック | `math-block` として出力 |
+| 2 | `$$a+b$$` | `math-block` クラスの要素。**`data-fence` を付けない**（4.146.0） |
+| 3 | ` ```math ` ブロック | `math-block` として出力し、**サニタイズの後も `data-fence="1"` が残る**（IMP-113。`GitHub view` が余白を合わせる印。DSP-024。4.146.0） |
 | 4 | `$100 と $200` | **数式にしない**（通貨表記。`$` の直後・直前の空白規則） |
 | 5 | `$x_1 + x_2$` | `_` が強調として解釈されず、`x_1 + x_2` がそのまま保持される |
 | 6 | `` `$a$` ``（インラインコード内） | 数式にしない |
 | 7 | ` ```go ` ブロック内の `$var` | 数式にしない |
 | 8 | 数式を含む文書 | `Result.NeedsKaTeX` が true |
 | 9 | 数式を含まない文書 | `Result.NeedsKaTeX` が **false** |
+| 10 | `$$`・`a+b`・`$$`（3 行）/ 生 HTML の `<div class="math-block" data-fence="2">a</div>` | `math-block` の要素で、`data-fence` を付けない / `data-fence` が落ちる（値は `1` だけを通す。IMP-116）（4.146.0） |
+| 11 | `$_GET,$_POST,$_COOKIE和$_REQUEST`（`_` を `\_` と書いたものも） / `$HOME/bin:$PATH を足す` / `a $k$NN graph` / `a $k$Z` | **どれも数式にせず、書いたとおりの文字**（閉じの `$` の直後が `_`・英字）。`NeedsKaTeX` は false（4.203.0。BUG-142） |
+| 12 | `it costs $5-$10 now` / `$9.70 per month ($116 annually)` / `$1-$0` / `$1-$9` | 同上（直後が数字） |
+| 13 | `$5 and $x$` / `$HOME,$x$ です` / `$a $b$ c` | 閉じられない `$` は文字になり、後ろの `x` / `x` / `b` だけが数式 |
+| 14 | `変数 $x$は` / `変数 $x$、$y$。` / `$a$, $b$. $c$) $d$-names $e$: $f$; $g$'s` / 行の終わりの `$a$` | 数式（閉じの `$` の直後が日本語・全角の記号・ASCII の記号・行の終わり） |
+| 15 | `$x$$y$` | 2 つの数式（4.86.0 と同じ） |
+| 16 | `関数$f(x)$は` / `*Let $x$ be*` / `ERL-Re$^2$: x` | 数式（開きの直前とまわりの修飾は見ない。MD-060） |
+| 17 | `## $_GET,$_POST の違い` | アウトラインの文字が書いたとおりで、`id` が `user-content-_get_post-の違い` |
+| 18 | `$a ` と `$a,` を、それぞれ 20 万個並べた 1 行 | どの `$a` も文字のまま。**`$` ごとに行の終わりまで見に行く書き方では、`go test` の時間の上限を超える** |
+| 19 | `costs $5 or 5\$ today` / `$5\$, $x$` / `$a\\$ b` | 数式にしない（`\$` は文字の `$`）/ `x` だけが数式 / 数式（`\` が 2 つなら、`$` はエスケープされていない） |
+| 20 | `関数$f(x)$は` / `値は、$a$（$b$）「$c$」` / `ERL-Re$^2$: k8$n$` / `-$a$ "$b$" /$c$ =$d$ {$e$}` / 全角の空白と改行しない空白の後ろ / `$x$$y$` の 2 つ目 / `a*$x$ と b]$y$` | 数式の要素に、その文字の目印（`data-math-github`）が付く（開きの直前が、行の頭・空白・`(` のどれでもない。4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)） |
+| 21 | `*Let $x$ be*` / `*$x$*` / `***a $x$***` / `*a **b $x$***` / リンクの文字の中 / 脚注の中（定義が参照より先にあるものも） | 目印が付く |
+| 22 | `($f(x)$)` / `the $\Delta^-$-entries, $a-b$, $c-d$- e` / `$\begin{cases} 1 \end{cases}$` | 閉じの `$` が同じ記号にはさまれたものと `\begin{` を含むものに、目印が付く。`$a-b$` と `$c-d$` には付かない |
+| 23 | `集合$\{a\\b\}$と$x&lt;y$と$a"b$` | 目印の文字は、エスケープと文字参照を解いたもの（`${a\b}$` / `$x<y$` / `$a"b$`） |
+| 24 | `$a$ b $c$ ($d$)` とタブの後ろ / 改行・強制改行の後ろ / 太字の中と、太字のすぐ後ろ / 見出し・リスト・表・引用の頭 / `` $`…`$ `` の形（空白・`(`・`-` の後ろ） | **目印が付かない**（GitHub も数式にする） |
+| 25 | `the $\text{S}_{F}$ model and $\Sigma_{F}$ here` / `$p^*$ と $q^*$ と $r^*$` / `$\{x_i\}_{i=1}\}_{n}$` / `_a $x}_$ b_` / `a $x~~y$ と $z~~w$ c` / `$x_1 + x_2 = y$ と $a_i$` | `_`・`*`・`~~` が数式をまたいで（中で）組になるものに、**記号の消えた文字**の目印が付く。3 つ目の `$r^*$` と、最後の 2 つには付かない |
+| 26 | `a $x <b>y$ c` / `a $x <b title="$"> c`（閉じのタグが無いもの） / 途中にコードがあるもの・片方の端だけがコードのもの / 閉じのタグもあるもの（4.291.0 で分けた） / `**$p^*$** と **$q$**` | 途中で切れるものに目印が付く（公開ファイルに例が無い。25 と同じ読み方からの見立て）。閉じのタグもあるものは、どちらの表示でも文字なので付かない（ケース 113）。太字の中の 2 つには付かない（後ろの `*` は太字の終わり） |
+| 27 | `~~a $x$~~` | 目印が付かない（GitHub の振る舞いを確かめていない形） |
+| 28 | 鍵の無い変換 / 生 HTML の `<p data-math-github="…">` と、値が鍵の形でない `span` | 目印の属性が無い / 落ちる（IMP-116） |
+| 29 | Front Matter のある文書の `関数$f$は $g$` | 1 つ目にだけ目印が付く（Front Matter を除いた後の位置で判断する） |
+| 30 | `` $`x_1 + x_2 = y_1`$ `` / 中に `\{` `\,` `\_` `*` があるもの / `` $`\sqrt{\$4}`$ `` / `` $`0<a & b`$ `` | 数式で、中身はバッククォートの中のとおり（4.205.0。[BUG-144](../bugs/2026-12-27-bug-144-math-in-backticks.md)） |
+| 31 | `` 関数$`f(x)`$は、$`g`$。「$`h`$」 `` / `` $`i`$th `` と `` $`x`$2 `` / `-`・`(`・`/` のとなり / 太字・見出し・表の中 | どれも数式（前後の文字とまわりの修飾を見ない。`$...$` と違い、英数字が続いても数式） |
+| 32 | 途中に改行のあるもの / 引用の中で行をまたぐもの | 改行は空白になる / **引用の記号（`>`）が中身に入らない** |
+| 33 | `` $` and `$ `` | 中身は `and`（両端の空白をコードと同じく 1 つずつ落とす） |
+| 34 | ``` $``a`b``$ ``` | 中身は `` a`b ``（コードの書き方からの見立て。公開ファイルに例が無い） |
+| 35 | `` $`a` と $`b`, `` / `` `$`x`$` `` / `` \$`x`$ と $`y`\$ `` / `` $` `$ `` / `` $`x` y$ です `` | 前の 4 つは数式にせず、`$` とコードのまま。最後は `$...$` として読み（今までと同じ）、**後ろの文字が欠けない** |
+| 36 | `` ## 式 $`a_1 + b`$ の話 `` | アウトラインは `式 a_1 + b の話`、`id` は `user-content-式-a_1--b-の話` |
+| 37 | `` $`a`␣ `` / `` $`a␣ `` / `` $`a`$は `` を、それぞれ 10 万個並べた 1 行 | 時間が 2 乗に伸びない。数式の数は 0 / 0 / 10 万 |
+| 38 | `text $$a+b$$ more` / `($$f(x)$$)` / 行の頭で後ろに文が続く / 行の終わりの `$$a$$.` / 閉じの直前が空白 / 途中に改行 / 中に `$` か `\$` がある | 文の中の数式（`data-display` を付けない）。前後の文字はそのまま（4.206.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)） |
+| 39 | 自分の行だけの `$$a+b$$`（段落の途中・頭・終わり・2 行に分けたもの・内側に空白・字下げ・行の終わりに空白） / `$$` だけの行で囲んだもの / 引用とリストの中 | `data-display="default"`。`$$` だけの行で囲んだものには、GitHub の文字（`$$ a +b $$`）の目印も付く。**閉じの後ろに句点だけがあれば文の中に描き、その `$$` を次の数式の開きと取り違えない。** 番号（`$$ (1)`）が続くものは文字のまま |
+| 40 | `$$a$$` と `$$b$$` を並べた段落（2 行・1 行・`$$` だけの行で囲んだ 2 つ・間に文があるもの・引用の中・`_` がまたいで組になるもの・間が強制改行のもの（空白 2 つ。`\` は未確認。4.243.0 まで `default`）） / リストの中 / 中がリンクになるもの / 間にコードがあるもの | どれも `data-display="block"` / `default` / `default` と、切れた側に GitHub の文字の目印 / 印を付けず、文の中に描く |
+| 41 | `a $$ b $$ c` / `$$b$$c` / `$$b$$_c` / 開きが文の終わり / 閉じが無い / 段落をまたぐ / 中身が無い / `$$$` / 閉じの後ろに `$` / `\$$` / `kill $$; echo $$PPID` / コードの中の `$$` | **数式にせず、書いたとおりの文字** |
+| 42 | 見出し / 表のセル / 太字の中 | 文の中の数式（`data-display` を付けない） |
+| 43 | 段落の全体が 1 組の `$$…$$` / 中に `$` がある 1 組 / リストの項目の 2 つ目の段落 / `$$a$$b$$` | `div.math-block`（今までと同じ） / 〃 / 〃 / 1 つ目の `$$` は文字で、`b` が数式 |
+| 44 | `$h: W \times` と `W' \to Z$` の 2 行 / 3 行 / 引用の中 / リストの続きの行 / 日本語のすぐ後ろ・斜体の中・`_` が組になるもの・強制改行 | 数式。**引用の記号と字下げが中身に入らない。** 最後の 4 つには GitHub の文字の目印が付く |
+| 45 | `sed 's/.$//' a` と `sed 's/^M$//'` の 2 行 / 間にバッククォート / 閉じが行の頭 / 閉じの直後が英字か `$` / 金額の次の行に `$x$` / 段落をまたぐ / 次の行が `$$c$$` | 離れた行の `$` を組にしない（文字のまま。後ろの `$x$` と `$$c$$` だけが数式） |
+| 46 | `式は$$a$$です` / 全角の記号・ASCII の記号の後ろ / `\begin{` / 斜体・脚注の中 / `$$\{a\}$$` // 空白・`(`・行の頭の後ろ / `($$f(x)$$)` / 太字の中 | 前半は GitHub の文字の目印が付く（エスケープを解いたもの）。後半は付かない |
+| 47 | `## 式 $$a_1$$ の話` / 行をまたぐ `$a` と `+b$` の見出し | アウトラインは `式 a_1 の話` / `a +b の話`（1 行） |
+| 48 | 生 HTML の `<p data-display="block">` / `<span data-display="flex">` / 空の値 | 属性が落ちる（IMP-116） |
+| 49 | `$$a `・`$$a$$ `・`文$$a$$`・`$a` の改行・コードの中の `$$` など 9 通りを、それぞれ 10 万個並べた段落 | 時間が 2 乗に伸びない。数式の数が決めたとおり |
+| 50 | `$\{x_i\}$` / `$…\,m\;n\!p$` / `$100\%$`・`$n\_h$`・`$\#S$`・`\` 付きの縦棒ではさんだ `x` / `$a \\ b$` / `$\\{x\\}$` / 文の中・自分の行だけ・ブロック・引用・リスト・2 つ並べた `$$…$$` / 行をまたぐ `$…$` | GitHub の TeX の目印（`data-tex-github`）が付く: `{x_i}` / `,m;n!p` / `100%`・`n_h`・`#S`・縦棒だけではさんだ `x` / `a \ b` / `\{x\}` / どれも `{a}` の形 / 改行は残る（4.213.0。[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)） |
+| 51 | 独立した行の数式の、行の終わりの `\\`（ほかに変わる記号の無いもの・あるもの） / 行の途中の `\\` / 行の終わりの `\`・`\\\`・`\\\\` / 後ろに空白 / 最後の行の `\\` / 2 つ並べたもの / ` ```math ` / 文の中の 2 行の数式 | 目印無し・`\\` のまま / `\` / 無し・`\\`・`\\\` / 目印無し / 無くなる / `\\` のまま / `\\\` / `\`（増やさない。未確認） |
+| 52 | 独立した行の数式の `*` の組（`e^*…g_{e^*}` / `\phi^*_{t+1}…\phi^*_t`） / `~~` の組 / `_` の組 / `**` の組 | `e^_…` / `\phi^__{t+1}…` / 記号が無くなる / 目印無し / `**` のまま（未確認） |
+| 53 | `$x &lt; y$`・`$$a &amp; b$$` / ブロック / `$\{x\} &lt; y$` / 表のセルの、`\` 付きの縦棒 | 目印無し（**既定の表示でも解くので、違わない**。4.233.0。[BUG-163](../bugs/2026-12-28-bug-163-math-character-reference.md)。それまでは目印が付いていた） / 〃 / `{x} < y` / 縦棒 1 つ |
+| 54 | 命令と添え字だけ / 引用の記号と空白だけが違う / ` ```math ` の `\{` / `` $`\{a\}`$ `` / `関数$\{x\}$は`（文字のまま出すもの） / タグ・リンク・コードで切れるブロック | どれも目印が付かない |
+| 55 | Front Matter のある文書 | ケース 50 と同じ（除いた後の位置で読む） |
+| 56 | 要素の中身 / 鍵の無い変換 / 生 HTML の `<p data-tex-github>` と、値が鍵の形でない `span` | 書いたとおりの TeX のまま / 目印が無い / 落ちる（IMP-116） |
+| 57 | `$$\{a\}$$` のブロック・1 つの段落に並べた `$$…$$`・1 行に並べた `$\{a\}$`・1 つのブロックの行を、それぞれ 4 万個 | 時間が 2 乗に伸びない。目印の数が決めたとおり |
+| 58 | `<td>$a$</td>`・`<p>`・`<li>`・`<th>`・`<details>`・`<summary>`・`<h2>`・`<strong>` の中・後ろの行 | 数式になる。GitHub の目印は付かない（4.214.0。[BUG-153](../bugs/2026-12-27-bug-153-html-math.md)） |
+| 59 | HTML の中の `$\{x_1\}\,\_a*b*$` / `$x &lt; y$`・`&amp;` / `` $`…`$ ``（未確認） / 行をまたぐもの（未確認） | 中身は書いたとおり（`\` も `_` も `*` も残る） / 文字参照は解く / 中身だけ / 改行を残し、後ろの行の字下げを除く |
+| 60 | 一番外側・`div`・引用・定義リスト / `em`・`b`・`a` の中 / 行き先が落ちる `a` の中 / 前の文字・閉じの前後が同じ記号・`\begin{`・中に `$` のある `$$…$$`（未確認） | 数式になり、GitHub が出す文字の目印が付く / 〃 / 目印無し / 目印が付く |
+| 61 | 金額・エスケープした `\$`・`&#36;`・`<code>`・`<pre>`・属性・注釈・文字で出す `<script>` と `<style>` / 途中にタグ・別の要素にまたがる / 閉じられない `$` の次の行の数式 / `<div>$a$</div>` の後ろの Markdown の `\$b$` | 数式にならない / 〃 / その行の数式だけ / 数式にならない（印の外を見ない） |
+| 62 | `$$…$$` が `<p>` の全体（`<span>` で包んだもの・`$$` だけの行・`\begin{` を含む） / `<b>` で包んだもの（未確認） / `<details>` の中の `<p>` の全体 / セル・見出し・題の全体 / 自分の行だけ（`<li>`・`<div>`・`<details>`。前後が `<br>` やブロックの要素） / 文の途中・段落の一部を包んだもの | `block` / `default` と文字の目印 / `default`（`\begin{` があれば文字の目印） / 付けない / `default` / 付けない |
+| 63 | `<p>` の全体の、2 行の `$$…$$`（1 行目が `\\` で終わる） / 〃 1 行の `\\` と `\{` / 文の中の `$\{a\}$` / セルの全体の 2 行 | GitHub の TeX の目印が付き、行の終わりだけ `\\\` になる / どれも目印無し |
+| 64 | `<h2>式 $a_1$ の話</h2>` と、同じ名前の Markdown の見出し | アウトラインの文字はどちらも `式 a_1 の話`、アンカーは `式-a_1-の話` と、連番の付いた `式-a_1-の話-1` |
+| 65 | 数式の中の `:b:` と URL、外の `:tada:` と URL / 生 HTML の `<span class="math-inline">$a$ $b$</span>` / 鍵の無い変換 | 中は替えず、外は絵文字とリンクになる / 書いたとおりに残す / 数式になり、目印は無い |
+| 66 | `$a$`・自分の行だけの `$$a$$`・数式のあるセル・閉じられない `$` と `$$`・エスケープした `$`・1 つずつの `<div>` を、それぞれ 4 万個 / 閉じ忘れた `<b>` 400 個 / 2,000 段の入れ子 | 時間が 2 乗に伸びない。数が決めたとおり |
+| 67 | `文 <!A($x$)> 文`（4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)） | 数式が 1 つで、GitHub が文字のまま出すという目印が無い（**宣言の読み方が、数式を守らない構文解析器でも同じ**。IMP-146） |
+| 68 | 段落の全体が `$$…$$` のもの: リストの項目（番号・入れ子・初めと 2 つ目の段落）・HTML の `<details>`（大文字も）・`<td>`・`<li>` の中（空行をはさんだ Markdown）・それらの中の引用と `<div>`・文字で出す `<script>` の中の `<details>`・何行も続く注釈の後ろの `<details>`・段落の途中で開いた `<div>` の中・生 HTML もある文書の項目・Markdown のリストを挟んだ HTML の `<li>`・番号付きのリストの中の合わない `</ul>` の後ろ・`<b>` と `<h2>` を閉じ忘れた段落の後ろ（4.220.0。[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)） | `div.math-block` に `data-display="default"` が付く。1 行に書いたものに、文字のまま出す目印は付かない |
+| 69 | 文書の一番外側・引用・Alert・`<div>`・閉じた `<details>` とリストの後ろ・閉じ忘れたタグが見出し・引用・リスト・セル・Alert の中で閉じられた後・項目の中に書いた生の `</li>` の後ろ・注釈と属性の値とコードの中の `<details>`・書き手が書いた骨組みの印 / ` ```math `（リストの中） | 印が付かない（GitHub も独立した行。**68 と両方向**） |
+| 70 | 68 と同じ場所で、`$$` だけの行で囲んだもの・開きの直後が空白のもの・`_` が組になるもの・中に `$` のあるもの・`\begin{` のあるもの / 脚注の中 | 印に加えて、文字のまま出す目印（`data-math-github`）が付く。値は、改行を空白にした GitHub の文字 |
+| 71 | 68 と同じ場所で、`\{a\}`・2 行に分けたもの・1 行目が `\\` で終わるもの・閉じの直前の空白（**2 行のものは未確認**。公開ファイルの 11 か所は、どれも別の理由で文字） | GitHub の TeX の目印（`data-tex-github`）が、**文の中の決まり**で付く（`{a}`。行の終わりの `\\` は `\` になり、独立した行のものと違って元に戻らない） / 目印無し / 〃 / 目印無し |
+| 72 | `$$…$$` を 2 つ並べた段落 / HTML の `<p>$$…$$</p>` を、一番外側・引用と、リスト・折りたたみ・セルの中に書いたもの（**中のものは未確認**） | 一番外側と引用は `block`、中は `default` |
+| 73 | 印と目印を外した HTML / 鍵の無い変換 / 生 HTML の `<div data-math-github>`（値が鍵の形でない）と `<p data-math-github>` | 印の無い版と同じ（既定の表示は変わらない） / 印も目印も無い / 属性が落ちる（IMP-116） |
+| 74 | リストの項目・折りたたみの中・閉じ忘れたタグの後ろの数式の段落を、それぞれ 2 万個 / 閉じ忘れた `<details>` 400 個 / 2,000 段の入れ子 | 時間が 2 乗に伸びない。印の数が決めたとおり |
+| 75 | `$a &lt; b$`・`$a &amp; b$`・`$x &gt; 0$` / ブロック（引用とリストの中も）・行列の区切りの `&amp;` / 段落の途中の `$$…$$`・行をまたぐ `$…$`・表のセル / `&#60;`・`&#x3E;`・`&alpha;`（未確認）（4.233.0。[BUG-163](../bugs/2026-12-28-bug-163-math-character-reference.md)） | KaTeX へ渡す中身が、どれも文字に戻っている |
+| 76 | `$\{x\} &lt; y\,z \\ w$` / `\&amp;`（未確認） / `&amp;lt;`（HTML の `<p>` の中も。未確認） / `&b;`・`;` の無い `&lt`・`&=` / `&#36;a と $b$` | `\` は残る / `\&` / `&lt;`（**1 回だけ解く**） / そのまま / 数式は `b` だけ |
+| 77 | `` $`a &lt; b`$ `` と ` ```math ` / `$$&nbsp;$$`（ブロックと文の途中）（どちらも未確認） | 書いたとおり（**75 と両方向**） / 数式にしない |
+| 78 | `## 式 $a &lt; b$ の話` | アウトラインの文字は `式 a < b の話`、アンカーは `式-a--b-の話`（見出しは未確認） |
+| 79 | `<em>Let $x$ be</em>`・`文 <b>$x$</b>`・`<a href="…">$k$-th value</a>`（`name` だけの `a` と大文字は未確認）・行をまたぐもの・中や外にほかの要素のあるもの・重ねたもの・リスト・見出し・セル・引用の中・`$$…$$`・エスケープと文字参照（4.234.0。[BUG-164](../bugs/2026-12-28-bug-164-github-view-math-in-raw-tags.md)） | GitHub が文字のまま出すという目印が付く。要素の外の数式には付かない |
+| 80 | `i`・`strong`・`sub`・`span` の中 / `br`・`bdi`・`abbr`・`embed`（未確認） / 閉じた後ろ / 行き先の無い `a` と `javascript:`（未確認） / 注釈・コード・エスケープ・属性の値の中のタグ / `` <em>$`a`$</em> ``（未確認） | どれも目印が付かない（**79 と両方向**） |
+| 81 | `# <a name="x"/>The Model` の次の段落 / 閉じ忘れた段落・セルの次（未確認） / 開いていないものを閉じる・Markdown の斜体と食い違う・`a` の中の `a`・Markdown のリンク・自動リンク（未確認） | 目印が付かない / 〃 / ブラウザと同じ決まりで、中のものにだけ付く |
+| 82 | `文 <em>注`・`$$a$$`・`の式</em>` の 3 行 | 置き方の印は `default` のまま（既定の表示は変わらない）で、文字の目印が付く |
+| 83 | `<b>$a$</b> $b$`・閉じ忘れた `<b>$a$`・閉じ忘れた `<a href="x">$a$` を、それぞれ 4 万個並べた段落 | 時間が 2 乗に伸びない。目印の数が決めたとおり |
+| 84 | `文 <code>$a$</code>`・`$$…$$`・行をまたぐもの・中や外にほかの要素のあるもの・リスト・セル・引用の中・`` $\`a\`$ `` / 属性と大文字・重ねたもの・`pre`・`` $`a`$ ``（未確認）（4.235.0。[BUG-165](../bugs/2026-12-28-bug-165-math-in-raw-code.md)） | 書いたとおりの文字。外の数式は数式のまま。文書に数式が 1 つも無ければ `NeedsKaTeX` も偽 |
+| 85 | `<code>$</code> and <code>$</code>`・`$$`・`&#x0060;` と `$`・改行をはさむもの / `$, … <code>$$</code>` / 外から中へ・行をまたぐ・数式の中で開いて閉じる・段落の全体（未確認） | `$` どうしを組にしない（タグも `$` もそのまま残る） |
+| 86 | 閉じた後ろ / 注釈・コード・エスケープ・属性の値の中の `<code>` / `$a<b$` と `$c <code$` / 閉じ忘れたセルの次、開いていないものを閉じる、`kbd`・`samp`・`var`、`<codex>` と `<prefix>`（未確認） / `<tt>` の中と、空行をまたぐ `<tt>` の中（4.279.0） | どれも数式のまま（**84 と両方向**） |
+| 87 | `## 式 <code>$a_1$</code> の話` | アウトラインの文字は `式 $a_1$ の話`、アンカーは `式-a_1-の話` |
+| 88 | `<code>$a$</code> $b$`・閉じ忘れた `<code>$a$`・`$a <code>$</code>`（行をまたぐものも）を、それぞれ 4 万個並べた段落、1 つの数式の中にタグと `<code ` を 4 万個 | 時間が 2 乗に伸びない。数式の数が決めたとおり |
+| 89 | `<div><pre><code>$a$`・空行・`$$b$$ と $c$</code></pre></div>` / 段落のタグの次の行の `pre` / 間に段落がいくつかあるもの（4.236.0。[BUG-166](../bugs/2026-12-29-bug-166-math-in-code-across-blank-line.md)） / 段落の全体・`code` だけ・`pre` だけ・大文字・閉じと閉じの間・重なるもの・余分な閉じの後ろで開いたもの・リストと引用とセル・文の中で開いたもの・閉じた後でまた開くもの（未確認） | 間の `$` は書いたとおりの文字。閉じた後ろの数式は数式のまま |
+| 90 | 閉じのタグが無い `<code>`（段落・項目・`<div><pre><code>`・外の要素だけを閉じたもの） / 閉じの形の文字（コード・エスケープ・注釈） / 別の `code` の閉じと、名前の違う閉じ / 文字で出すタグ（`<textarea>`）の後ろ・脚注の中身（未確認）（4.239.0。[BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md)。4.238.0 までは、どれも数式のままとしていた）。**逆向き**: 開きの形の文字 / 同じブロックで閉じたもの / 閉じ忘れより前と、余分な閉じの後ろ | 後ろの `$` は、離れた段落・リスト・段落の全体の `$$…$$` も文字。**逆向き**は数式 |
+| 91 | Front Matter の後ろの、89 の形 | 同じ（前処理で行が動いても、範囲がずれない） |
+| 92 | 89 の形・入れ子が深すぎて木にできないもの・項目ごとに閉じ忘れた `<pre>` を 1 万個、閉じ忘れた `<code>` を 200 個、1 つの範囲に `$a$` を 1 万個 | 時間が 2 乗に伸びない。数式の数が決めたとおり |
+| 93 | 閉じのタグが無い `<pre>`: 一番外側の段落 / 項目・見出し・引用・`<div>`・HTML の表のセル・Markdown の表のセル（引用と `<div>` は未確認）（4.239.0。[BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md)） | 段落のものは、後ろがすべて文字。ほかは、外の要素の終わりまでが文字で、その後ろは数式 |
+| 94 | 閉じ忘れた `<pre>` の後ろの見出し / `<div><code>` の中の見出し（`#` と下線） / 生 HTML の `<h2>` の中の段落・見出しの中で開いた `<code>`（未確認）（4.239.0。[BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md)） | 見出しの中は数式。見出しの中で開いた `<code>` の中と、見出しの後ろの段落は文字 |
+| 95 | 自分の行だけの `$$x$$`（1 行・`$$` だけの行で囲んだもの）の次の行に、`<Eq …/>`・`<Eq></Eq>`（未確認）・`<br>`・`<br><br>`・`<BR/>`（未確認）・中身の無い `<span>`・`</span>`・`<img>`・`<br> <!-- c -->`（未確認） / 間に `<br>` のある 2 つ・引用の中（未確認）（4.243.0。[BUG-172](../bugs/2026-12-29-bug-172-github-view-math-with-tags.md)） | どれも `data-display="block"` で、GitHub の文字の目印は付かない |
+| 96 | `<a id>`・`<a name>` が前か後ろ / `<b></b>`・`<code></code>`（未確認） / `<script></script>` / タグの中・後ろ・前に文字 / `$y$` もある / リスト・折りたたみの中（4.243.0） | `default` のまま（`$$` だけの行で囲んだものは、GitHub の文字の目印も付いたまま。**95 と両方向**） |
+| 97 | 閉じの `$$` と同じ行に、`<br>`・`<br><br>`・注釈・`<Eq/>`（未確認）・`</span>`（未確認）。1 行のもの・`$$` だけの行で囲んだもの・内側に空白のあるもの / 行をまたぐ注釈とタグ・引用の中（どれも未確認） / 1 つ目だけが同じ行（未確認）・どれも同じ行（4.244.0 で改めた。[BUG-173](../bugs/2026-12-29-bug-173-math-followed-by-tag-on-same-line.md)。4.243.0 までは、印を付けないか文字のまま） | どれも `data-display="block"` で、GitHub の文字の目印は付かない |
+| 98 | `$$\{x\}$$` と `<br>` / 1 行目が `\\` で終わる 2 行のブロックと `<Eq/>`（4.243.0） | GitHub の TeX の目印が付く（`{x}`） / 付かない（独立した行の決まり。ケース 51 と同じ） |
+| 99 | `$$a$$` と `<br>`・`<Eq/>`・`<a id>`・`![](b)`（4.262.0）を、それぞれ 4 万回並べた段落（4.243.0） | 時間が 2 乗に伸びない。`block` の数が決めたとおり（`<a id>` は 0） |
+| 100 | 閉じの `$$` と同じ行に `<br>`・注釈・`</li>`・`<a id></a>`（未確認）・`<b></b>`（未確認）があり、同じ段落に文がある / リストの項目の中（4.244.0。[BUG-173](../bugs/2026-12-29-bug-173-math-followed-by-tag-on-same-line.md)） | `default`。`$$` だけの行で囲んだものには、GitHub の文字の目印も付く |
+| 101 | タグの前・中・後ろに文字 / `<script></script>` / 閉じていない注釈（間に空白があるものと無いもの。次の段落と、次の行の別の注釈には及ばない） / `< y` / 開きの前にタグ（未確認）・文の途中・見出し・表のセル（4.244.0） | 前と同じ（印を付けない。`$$` だけの行で囲んだものは文字のまま。**97・100 と両方向**） |
+| 102 | `$$` で始まり `$$` で終わる段落の途中か終わり（同じ行・次の行・引用の中）に `<br>`。文があるものと、式が並ぶだけのもの（未確認） / 終わりに注釈（未確認） / 終わりが `$y$$` / 途中か終わりに `<a id></a>`（未確認） / 終わりの `<br>` の後ろに文字 / 始まりが文字（4.244.0） | 前の 3 つは、どれも `block` / 後ろの 3 つは、段落の全体としては扱わない（自分の行だけのものが `default`、ほかは無し） |
+| 103 | 閉じの `$$` の後ろに句読点とタグ（`$$x$$. <!-- c -->` など。未確認）（4.244.0） | 句読点だけのものと同じ（文の中） |
+| 104 | `$$a$$ <br>` の行・1 行に並べたもの・数式 1 つと `<br>` の列・行をまたぐ注釈を、2 万〜4 万回並べた段落（4.244.0） | 時間が 2 乗に伸びない。`block` の数が決めたとおり |
+| 105 | `> [!NOTE]` の次の行の `$$x$$`・`$$ x $$`・`$$` だけの行で囲んだもの / `> [!NOTE]<br>$$x$$` / 〃 の、内側に空白・3 行・空白をはさむ・次の行（未確認） / 種別の行の終わりが `\`・注釈（未確認） / 後ろに段落が続く（未確認） / `$$\{x\}$$`（4.260.0。[BUG-188](../bugs/2026-12-29-bug-188-display-math-in-alert.md)） | `math-block` で、`data-display` も GitHub の文字の目印も無い。最後だけ `data-tex-github` が `{x}` |
+| 106 | 種別の行の後ろに、`$$x$$` と `$$y$$` を並べたもの（次の行・`<br>` の後ろ） / `$$x$$` の前か後ろの行に `<br>`（どれも未確認。4.260.0） | どれも `block` |
+| 107 | `$$x$$` の前の行に文（`\` で終わるもの・式が 3 行のものも） / `[!NOTE]<br>文<br>$$x$$` / `Here is $$x$$.`（次の行・`<br>` の後ろ） / 次の行に文（未確認） / 後ろに句読点（未確認） / `$$<code>x</code>$$`（未確認） / 種別の無い引用 / 知らない種別（未確認） / `<details>` の中（4.260.0） | 4.259.0 と同じ（`default`・印なし・文字。**105・106 と両方向**） |
+| 108 | HTML の表のセルの中の Alert に、105 の 1 行・`<br>` の後ろ・3 行と、106 の並べたもの（4.260.0。並べたものは未確認） | `default`。3 行のものには、GitHub の文字の目印も付く |
+| 109 | 鍵ありで、`[!NOTE]` の次の行の `$$x$$` / `[!NOTE]<br>$$x$$` / `[!NOTE]<br>$$` から 3 行 / `[!NOTE]<br>` の次の行の `$$x$$` / 3 行目の別の段落の `$$x$$`（4.260.0。IMP-129） | 数式の行番号の目印が、2 / 無し / 2 / 2 / 3。1 行目の目印は、どれも Alert の 1 つだけ |
+| 110 | 自分の行だけの `$$x$$` と Markdown の画像: 後ろの行 / 前の行（`$$` だけの行で囲み、後ろに `<br>`） / 画像の後ろに注釈 / 代替テキストに斜体・参照の形・2 つの式の間・引用の中（後ろの 4 つは未確認）（4.262.0。[BUG-190](../bugs/2026-12-29-bug-190-github-view-math-with-image.md)。ケース 96 から移した。`mathtag_test.go`） | どれも `data-display="block"` で、GitHub の文字の目印は付かない |
+| 111 | リンクの中の画像（未確認） / 画像の後ろに文字 / `![[a.png]]` / リスト・折りたたみの中 / 1 行に並べた 2 つの `$$…$$` と画像（未確認）（4.262.0） | 4.261.0 までと同じ（`default`。並べたものは印なし。**110 と両方向**） |
+| 112 | 文の後ろに、`$$x$$ <!-a` と、次の行の `$$y$$ <!-- c -->` / 〃 の `y` が 3 行 / `$$x$$ <![a` と、次の行の `$$y$$ <![CDATA[c]]>`（4.263.0。[BUG-191](../bugs/2026-12-29-bug-191-unclosed-comment-slow.md)） | `y` が `default`（`<!-a`・`<![a` は注釈などの始まりではない）。`x` は印なし |
+| 113 | 間にタグの切れ目がある `$…$`（4.291.0。[BUG-216](../bugs/2026-12-30-bug-216-math-across-tags.md)）: `<tt>$NAME</tt>, <tt>${NAME}</tt>`・`<b>$</b> 3, to <b>$</b> 5`・`“$”: <em>$</em>`（どれも公開ファイルの形） / 間で開いて閉じるもの・閉じだけのもの・大文字・属性のあるもの / 見出し・引用の中の項目・2 つ目の段落 | 数式にせず、`$` もタグもそのまま出る。後ろの `$x$` は数式 |
+| 114 | 同じものが行をまたぐ: 閉じのタグが次の行 / 数式が次の行へ続く / タグの中で行が変わる / 引用の中 | 同じ |
+| 115 | 切れ目の無いもの: `$G/<a>$`・`$s^{<t>}$`・`$a <b > c$`・`$x<y$`・`$a<br>b$` / 閉じのタグの形でないもの（`</ b>`・`</b/>`） / エスケープした `\</b>` / `$$…$$` / `` $`…`$ `` | 今までどおり数式（113 と両方向） |
+| 116 | `$G/<a>$` の後ろの、別の組のリンク・コードの中の `</a>`・次の段落と隣のセルの `</a>` / `<b>` の中だけの数式 | 今までどおり数式 |
+| 117 | 113 の形・閉じの無い山括弧・行をまたぐもの・開いたままのタグと閉じ・閉じの無いコードの記号を、2 万個並べた段落 | 時間が 2 乗に伸びない。数式の数が決めたとおり |
+
+> [!IMPORTANT]
+> ケース 11〜13・19 の形は、どれも GitHub の公開ファイルで、書いたとおりの文字で出ていたものである（BR-055）。**ケース 20〜25 も同じ**（4.204.0）。**ケース 30〜33 も、34 を除いて同じ**（4.205.0）。**ケース 40 の `block` と、39・44・46 の目印も同じ**（4.206.0）。**ケース 50〜53 の形も、「未確認」と書いた 2 つを除いて同じ**（4.213.0）。**ケース 58〜63 の形も、「未確認」と書いたものを除いて同じ**（4.214.0。58 と 60 は両方向である）。**ケース 75 の、文の中とブロックの `&lt;`・`&gt;`・`&amp;` も同じ**（4.233.0）。**ケース 79〜81 の形も、「未確認」と書いたものを除いて同じ**（4.234.0。79 と 80 は両方向である）。**ケース 84〜86 の形も、「未確認」と書いたものを除いて同じ**（4.235.0。84 と 86 は両方向である）。**ケース 89 の形も、「未確認」と書いたものを除いて同じ**（4.236.0。89 と 90 は両方向である）。**ケース 95 と、96 の `a` の形も、「未確認」と書いたものを除いて同じ**（4.243.0。95 と 96 は両方向である）。**ケース 97・100・102 の形も、「未確認」と書いたものを除いて同じ**（4.244.0。97・100 と 101 は両方向である）。**ケース 68〜71 の形も、「未確認」と書いたものを除いて同じ**（4.220.0。68 と 69 は両方向である）。50〜53 と 54 も両方向である。20〜23・25 と 24 は両方向である——片方だけなら、すべてに付ける実装か、1 つも付けない実装が通る。
 
 > [!IMPORTANT]
 > ケース 5 は、数式保護を実装する動機そのものである（IMP-113）。`_` が `<em>` になってしまう実装は、このケースで落ちる。
 
 ### UT-206: コードブロックのラッパ
-対象: `renderer.Render`　根拠: MD-032 / IMP-115
+対象: `renderer.Render`　根拠: MD-002, MD-032, FR-028 / IMP-114, IMP-115, IMP-129
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -449,22 +1459,30 @@
 | 3 | インデント形式のコードブロック | `code-block` で包まれる |
 | 4 | 未知の言語（` ```nosuchlang `） | エラーにせず、ハイライトなしで出力 |
 | 5 | 出力 | 行番号の要素を含まない（MD-032） |
+| 6 | ` ```go {nohl=true} ` / ` ```go {hl_lines=[1]} ` / 言語指定の後ろに `{data-ref="<鍵>:code:7" data-locked="1"}`（**鍵が空のときと、鍵があるときの両方**） | ハイライトされる / `line hl` を出さない / `code:7` と `data-locked` を出さない（**言語指定の後ろの属性を読まない**。GitHub と同じ。4.86.0。利用者の判断。IMP-114）。属性を読ませないために置くノードの属性も出さない |
+| 7 | 言語指定の無いフェンスで、中身が `a`・空行・`b` の 3 行 | `pre code` の中が `<span class="line"><span class="cl">…</span></span>` の 3 つ（**中身の空行も 1 つとして包む**。行の終わりの改行は `cl` の中）。`pre` に `chroma` のクラスが**無い**（ハイライトしていない印は変えない）。`code` の `textContent` は `"a\n\nb\n"`（**包んでも文字は変わらない**。コピー・検索・編集欄の中身が変わらない。FR-028。4.116.0。利用者の判断。IMP-115） |
+| 8 | 7 と同じ中身の ` ```nosuchlang `（chroma の知らない言語）と、字下げ形式のコードブロック | どちらも 7 と同じく 3 つの `span.line` で包む |
+| 9 | 7 と同じ中身の ` ```go ` | chroma が出す形のまま、`span.line` が 3 つ（**ハイライトしたブロックも 1 行が `span.line` 1 つ**。行番号（IMP-129）が各行の位置を読む形がそろう） |
+| 10 | 中身の無いフェンス（` ``` ` の次の行が ` ``` `） | `span.line` が無い |
 
 ### UT-207: Mermaid ブロック
-対象: `renderer.Render`　根拠: MD-080 / IMP-115
+対象: `renderer.Render`　根拠: MD-080, FR-023, FR-060, FR-061, FR-028 / IMP-115, IMP-129
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
 | 1 | ` ```mermaid ` ブロック | `data-mermaid` 属性を持つ |
 | 2 | 同上 | **`data-source` 属性に元のソースが入る**（IMP-115） |
-| 3 | 同上 | `<pre class="mermaid-source">` に元のソースが入る |
-| 4 | ソースに `<` `>` `&` を含む | 属性・本文とも正しくエスケープされる |
+| 3 | 同上 | `pre.mermaid-source` の文字（`textContent`）から末尾の改行を除いたものが、元のソース（`data-source` と同じ）である（**4.116.0 から各行が `span.line` で包まれる**ため、HTML の文字列ではなく文字で比べる。最後の行の終わりの改行を `span.cl` に入れるかは問わない。ケース 8。4.120.0） |
+| 4 | ソースに `<` `>` `&` を含む | `data-source` の値と、原文の各 `span.cl` の中身が、どちらも正しくエスケープされる |
 | 5 | Mermaid を含む文書 | `Result.NeedsMermaid` が true |
 | 6 | Mermaid を含まない文書 | `Result.NeedsMermaid` が **false** |
 | 7 | ` ```math ` ブロック | Mermaid として扱わない（数式。UT-205 の 3） |
+| 8 | 中身が `graph TD`・空行・`A-->B` の ` ```mermaid ` ブロック | `pre.mermaid-source` の中が `span.line` の 3 つ（空行も包む）。**`data-source` は `"graph TD\n\nA-->B"`**（タグを含まない。末尾の改行は今どおり落とす。描画は `data-source` を使う。FR-028。IMP-115, IMP-129。4.118.0） |
+
+WaveDrom のブロックは UT-231、取り込む資産の判定は UT-212 が見る（4.133.0）。
 
 ### UT-208: シンタックスハイライト
-対象: `renderer.Render`　根拠: MD-030 / IMP-114
+対象: `renderer.Render`　根拠: MD-030, FR-070, UI-105, MD-031, AR-031, AR-033, NFR-011, FR-111 / IMP-114, IMP-022
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -472,40 +1490,193 @@
 | 2 | 出力 | **`style` 属性を含まない**（`WithClasses(true)` の確認。IMP-114） |
 | 3 | ` ```sh ` / ` ```bash ` | どちらも解決される（エイリアス） |
 | 4 | 未登録の言語 | ハイライトなし。エラーにしない |
+| 5 | ` ```yaml ` の 1 行に `[` が 2,826 個 / 2,827 個 / `[1,1,…]` の数の並びが 3,200 字（前後に短い行）（4.256.0。[BUG-184](../bugs/2026-12-29-bug-184-long-yaml-line-highlight.md)） | 色が付く（手間 3,997,378） / 付かない（4,000,206） / 付かない（前後の行も） |
+| 6 | 証明書の形の 6,400 字の 1 語 / 1 万字の文章 | **どちらも色が付く**（長くても遅くない） |
+| 7 | 200 字の行が 200 本 / 201 字の行が 200 本（どれも `[` だけ） | 色が付く（200 字以下の行は数えない） / 付かない（行ごとの手間を足す） |
+| 8 | `yml` / `YAML` / 生 HTML の `<pre lang="yaml">` / `json`（どれも `[` が 3,000 個） | 付かない / 付かない / 付かない / **付く**（ほかの言語は変えない） |
+| 9 | 10 万字の数の並び（前後に短い行） | 10 秒以内（`-race` は 90 秒。直す前は 10 分を超える見込み）。文字・`data-lang`・`data-ref`・`span.line`（3 個）は今までどおりで、色が付かない |
+| 10 | `makefile` / `java` / `typescript` / `tsx` / `ps1` で、1 字か 2 字ごとに字句になる 3,000 字の行（4.257.0。[BUG-185](../bugs/2026-12-29-bug-185-long-line-highlight-other-languages.md)） | どれも色が付かない |
+| 11 | `java` の 6,000 字の 1 つの注釈 / `makefile` の短い行が 600 本 | どちらも色が付く |
+| 12 | `markdown` / `md` のコードブロックの中の、YAML（`[` が 3,000 個） / Java（3,000 字） / YAML の証明書の長い行 / JSON（`[` が 3,000 個） / 中のブロックの無い 8,000 字の文章 | 付かない / 付かない / 付く / 付く / 付く |
+| 13 | 色付けの部品が回り続ける中身: `jungle` の `'` で始まる行と数字で始まる行 / `squid` の `::\|` / `sml` の名前の続かない `exception` と、注釈の続く `exception` / `<pre lang="jungle">`（4.258.0。[BUG-186](../bugs/2026-12-29-bug-186-endless-highlight.md)） | **10 秒以内に終わる**（直す前は終わらない）。`jungle` と `squid` は色が付かない。`sml` は付く。文字と、後ろの段落は残る |
+| 14 | `jungle`・`squid`・`sml` のふつうの行 / 別の書き方（`Jungle`・`monkey.jungle`・`squid.conf`・`squidconf`） / `sml` の `exception Empty` と `exception !!` | `jungle` と `squid` は付かない。`sml` は付き、名前は `nc` のまま |
+| 15 | `markdown` の中の `jungle` と `squid` / `org` の中の `jungle` | 終わる。**外側の色は残る** |
+| 16 | 注釈の中に `/*` のある `yang` / ふつうの `yang` / `markdown` の中の、注釈の中に `/*` のある `yang`（直す前は変換がエラーになる） | 付かない / 付く / 付かない。`span.line` は行の数、`pre` は 1 つだけ（途中まで書いた分が残らない）。後ろのリストも出る |
 
 ケース 2 は、テーマ切り替えの前提（インラインスタイルを出さない）を守るためのもので、**この 1 行が崩れると FR-070 が成立しなくなる**。
 
+> [!NOTE]
+> **UT-206 のケース 5（行番号の要素を含まない。MD-032）と 7〜10（行を `span.line` で包む）は両立する**（4.118.0）。`span.line` は行を包むだけで数字を持たず、番号は本文の外の列に出る（FR-028, IMP-267）。**ケース 7 の `textContent` を欠くと、包むときに改行を落とす実装が通り、コピーした中身から改行が消える**（IMP-221）。
+
 ### UT-209: サニタイズ
-対象: `renderer.Render`（`Policy`）　根拠: MD-072 / IMP-116, NFR-030
+対象: `renderer.Render`（`Policy`）　根拠: MD-072, MD-071, MD-070, MD-050, FR-022, FR-050, FR-070, FR-146, FR-147, UI-105, MD-026, MD-024, AR-030, AR-031, NFR-030, NFR-011, FR-028, FR-029, FR-150 / IMP-111, IMP-116, IMP-120, IMP-128, IMP-125, IMP-129
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
-| 1 | `<script>alert(1)</script>` | 出力に `<script` を含まない |
+| 1 | `<script>alert(1)</script>` | 出力に `<script` の要素が無い（**4.160.0 から、タグごと文字として出る**——`&lt;script>alert(1)&lt;/script>`。ケース 61。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)） |
 | 2 | `<img src=x onerror="alert(1)">` | `onerror` が除去される |
 | 3 | `<a href="javascript:alert(1)">x</a>` | `href` が除去されるか、リンクにならない |
 | 4 | `<details><summary>s</summary>b</details>` | **保持される**（MD-072 の許可要素） |
 | 5 | `<br>` / `<kbd>` / `<sub>` / `<sup>` | 保持される |
-| 6 | `<iframe src="...">` | 除去される |
+| 6 | `<iframe src="...">` | `iframe` の要素が無い（4.160.0 から、タグごと文字として出る。ケース 61） |
 | 7 | `<svg><script>…</script></svg>` | `svg` ごと除去される |
 | 8 | `<table>` を含む生 HTML | 保持される |
-| 9 | `<div class="attacker-defined">` | `class` が除去されるか、許可接頭辞でないため落ちる |
+| 9 | `<div class="attacker-defined">` | `class` が除去される（許可した語でない。IMP-116 は語の完全一致で、接頭辞で許可しない。4.105.0 で「許可接頭辞」から直した） |
 | 10 | 正常な変換結果 | `code-block` / `markdown-alert` / `math-*` / `chroma` のクラスが**残る** |
 | 11 | 見出しの `id` 属性 | 残る（アンカーのため） |
 | 12 | `data-mermaid` / `data-plantuml` / `data-puml-error` / `data-source` / `data-lang` | 残る |
-| 13 | `pre class="mermaid-source"` / `pre class="plantuml-source"` | `class` が**残る**（IMP-116 の接頭辞） |
+| 13 | `pre class="mermaid-source"` / `pre class="plantuml-source"` | `class` が**残る**（IMP-116 の許可する語） |
 | 14 | `<input data-ref="0123456789abcdef:task:0">`（`type` なし） | **`input` ごと残らない**（文字の入力欄にならない。IMP-116） |
 | 15 | `<input disabled>` / `<input type="text" checked>` | **`input` ごと残らない** |
 | 16 | GFM のタスクのチェックボックス | `type="checkbox"` の `input` として**残る**（14・15 の過検出の検査） |
-| 17 | `data-ref` の値の形が違う（`bad`、鍵が 15 文字）/ `p` 要素の `data-ref` | 属性が落ちる |
+| 17 | `data-ref` の値の形が違う（`bad`、鍵が 15 文字）/ `p` 要素の `data-ref="0123456789abcdef:task:0"` | 属性が落ちる（`p` が通すのは `text:` だけ。ケース 31） |
 | 18 | `a` 要素の `data-link="0123456789abcdef:x"` / `div` 要素の `data-link` | `a` では残る / `div` では落ちる |
 | 19 | `data-foo` | 落ちる（目印以外の `data-` 属性を通さない） |
 | 20 | 段落の中に書いた `<input disabled>`（行の中の生 HTML）と、GFM のタスクが同じ文書にある | 段落の中の `input` は残らず、GFM のタスクのチェックボックスは残る（**`HTMLBlock` だけを見て走査を省く実装を捕まえる**。IMP-116） |
 | 21 | `div` 要素の `data-ref="0123456789abcdef:mermaid:0"` / `data-ref="0123456789abcdef:plantuml:2"` | 残る（図のブロックの目印。IMP-116, IMP-120） |
-| 22 | `div` 要素の `data-ref="0123456789abcdef:task:0"` / `…:code:0` / `…:mermaid:x` / `…:mermaid:`、`input` 要素の `data-ref="0123456789abcdef:mermaid:0"`、`span` 要素の `data-ref="0123456789abcdef:plantuml:0"` | 属性が落ちる（**要素と種類の組み合わせを縛る**。`input` では `input` ごと残らない。ケース 14） |
+| 22 | `div` 要素の `data-ref="0123456789abcdef:task:0"` / `…:mermaid:x` / `…:mermaid:`、`input` 要素の `data-ref="0123456789abcdef:mermaid:0"`、`span` 要素の `data-ref="0123456789abcdef:plantuml:0"` | 属性が落ちる（**要素と種類の組み合わせを縛る**。`input` では `input` ごと残らない。ケース 14） |
 | 23 | 自己終了タグで書いた `<input disabled/>` / `<input data-ref="0123456789abcdef:task:0"/>` | **`input` ごと残らない**（bluemonday は自己終了タグのまま出す。**開始タグだけを調べる走査を捕まえる**。IMP-116） |
-| 24 | 生 HTML の `<object>` の中に `- [ ] a`（`<object>` の行・空行・`- [ ] a`・空行・`</object>` の行）を書き、その後に `<input disabled>` を書く | 出力に `input` が 1 つも残らない（**`<input` の数を数えて走査を省く実装を捕まえる**。bluemonday は `object` を中身ごと捨てるため、GFM のタスク 1 つが消え、生 HTML の `input` 1 つと数が合う。IMP-116） |
+| 24 | 段落の `a <pre lang="go">`・空行・`- [ ] t`・空行・段落の `b </pre>`・空行・`<input disabled>` | 出力に `input` が**無い**（**`<input` の数を数えて走査を省く実装を捕まえる**。`<pre lang>` の置き換え（IMP-115）が Go の出した GFM のタスクを飲み込み、生 HTML の `input` 1 つと数が合う。IMP-116。4.161.0 で入力を替えた——4.160.0 までは `<object>` で飲み込ませていたが、4.160.0 から `object` の中身を残すため数が合わなくなり、この実装を捕まえなくなっていた。レビューの指摘） |
+| 25 | `<span style="color: #d1242f">x</span>` | **`style` が無く**、`span` に `class="md-color-red"` がある（IMP-116 の後処理。Dark では CSS が別の色で描く。FR-147） |
+| 26 | `<span style="color:#D1242F">x</span>`（コロンの後の空白が無い・大文字） | 25 と同じく `md-color-red`（揺れを許す。MD-072） |
+| 27 | FR-147 の 7 色の Light の値（`#d1242f` … `#59636e`）をそれぞれ `span` の `color` に書く | それぞれ `md-color-red` … `md-color-gray`（7 つとも。名前は UT-221 の一覧） |
+| 28 | 一覧に無い値（`color: #123456`）/ `color` 以外を含む（`color: #d1242f; font-weight: bold`）/ `span` 以外（`<p style="color: #d1242f">`）/ Dark の値（`color: #f85149`） | **`style` が落ち、`md-color-` のクラスも付かない**（ファイルに書くのは Light の値だけ。FR-147）。**2 つ目は `color` の指定も含めて落とす**——bluemonday は宣言ごとに絞って `color` だけを残すため、サニタイズの前に落とす（4.77.0。利用者の判断。MD-072, IMP-116） |
+| 29 | 生 HTML で直接書いた `<span class="md-color-red">x</span>` | `class` が落ちる（**クラスでは色を付けられない**。色が付くのは許可した `style` を書いた `span` だけ。IMP-116） |
+| 30 | `<strike>x</strike>` / `<s>x</s>` / `<del>x</del>` | どれも残る（`strike` は 4.74.0 で許可した。MD-072） |
+| 31 | `p` / `h2` / `li` の `data-ref="0123456789abcdef:text:3"` | 残る（修飾の目印。IMP-116, IMP-120） |
+| 32 | `div` / `span` の `…:text:3`、`p` の `…:code:0`、`td` の `…:text:0` | 属性が落ちる（要素と種類の組み合わせを縛る） |
+| 33 | `div` の `data-ref="0123456789abcdef:code:0"` と `data-locked="1"` / `div` の `data-locked="2"` / `span` の `data-locked="1"` | 残る / 落ちる / 落ちる（`data-locked` の値は `1` だけ。IMP-115, IMP-116） |
+| 34 | `<div class="image-file">` | `class` が残る（画像ファイルの表示。IMP-128） |
+| 35 | `<span style="color: #d1242f;">x</span>`（末尾の `;`） | `md-color-red`（**末尾の `;` は「`color` だけ」に含める**。IMP-116, IMP-123） |
+| 36 | `color: #d1242f !important` / `color: #d1242f; color: #0969da`（`color` が 2 つ） | `style` が落ち、`md-color-` のクラスも付かない（「一覧の色の `color` の宣言 1 つだけ」ではない） |
+| 37 | 生 HTML の `<p align="center">x</p>` / `<div align="right">x</div>` / `<h1 align="center">x</h1>` / `<img src="a.png" align="left">` / `<table align="center">`（1 行 1 セルの表） | どれも `align` が値のまま残る（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。MD-072, IMP-116。4.105.0） |
+| 38 | `<div align="up">` / `<img src="a.png" align="justify">` / `<p align="centre">` / `<p align=" center">`（一覧に無い値。前後に空白のある値も通さない） | `align` が落ちる（要素と他の属性は残る。**4.160.0 で、`div` の `justify` と `img` の `top` を通すことにしたため、例を替えた**——ケース 67。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。**4.212.0 で `<p align="middle">` をここから外した**——落ちることを正しい動きとしていた。ケース 111。[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)） |
+| 39 | `<hr width="50%" align="left">` / `<br align="center">` / `<figure align="center">` と `<figcaption align="center">` / `<u align="center">`（寄せない要素と、GitHub がタグごと落とす要素。4.212.0。それまでは `span` と `li` で、落ちることを正しい動きとしていた。ケース 110。[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)）と、GFM の表の桁揃え（`:---:` と `---:`）の `th` / `td` | 初めの 4 つの `align` は落ちる。`th` / `td` の `align="center"` / `align="right"` は残る（v1.0.0 からの表の桁揃え。IMP-111） |
+| 40 | `data-line="0123456789abcdef:3"` を `p` / `h2` / `li` / `hr` / `thead` / `tr` / `div` / `span` に書く | どれも残る（行番号の目印。IMP-116, IMP-129。4.118.0） |
+| 41 | `data-line="0123456789abcdef:3"` を `td` / `a` / `img` / `table` / `pre` に書く。`p` の `data-line` の値が `0123456789abcdef:0` / `…:03` / `…:x` / `0123456789abcde:3`（鍵が 15 文字）/ `0123456789abcdef:3:4` | どれも `data-line` が落ちる（要素と値の形を縛る。行は 1 以上で、先頭に 0 を付けない。要素は残る） |
+| 42 | `<span class="line-mark">`・`<div class="front-matter">`・`<div class="front-matter-table">`・`<div class="front-matter-source">` | `class` が残る（IMP-116 の許可する語。IMP-125, IMP-129） |
+| 43 | `div` の `data-ref="0123456789abcdef:frontmatter"`・`data-format="yaml"` / `"toml"`・`data-error="12"` / `data-error=""` | どれも残る（Front Matter の器。IMP-125） |
+| 44 | `div` の `data-ref="0123456789abcdef:frontmatter:0"`、`span` / `table` の `…:frontmatter`、`div` の `data-format="json"`、`data-error="x"`、`p` の `data-format="yaml"` | 属性が落ちる |
+| 45 | `<div hidden>x</div>` / `<p hidden>x</p>` | `hidden` が落ち、要素と文字は残る（**書き手が生 HTML で本文の一部を隠せない**——検索に当たるのに見えない文字を作れない。Front Matter の表と原文を隠すのはフロントエンドで、Go の出力に `hidden` は付けない。IMP-116, IMP-125。4.116.0） |
+| 46 | `<p align="CENTER">x</p>` / `<td align="Right">` / `<img src="a.png" align="LEFT">` | どれも `align` が残る（**値の大文字と小文字を区別しない**。GitHub と同じ。`v1.2.0-rc.5` までは小文字だけを通し、`CENTER` が落ちていた。MD-072, IMP-116。4.133.0） |
+| 47 | 生 HTML の表の `<td colspan="1">` / `<th colspan="1000">` / `<td rowspan="0">` / `<th rowspan="99999">` | どれも値のまま残る（**境界値**。`rowspan="0"` は「その区画の終わりまで」。MD-072 の表。4.133.0） |
+| 48 | `colspan="0"` / `"1001"` / `"01"` / `"-1"` / `"2.5"` / `"x"` / 空文字、`rowspan="100000"` / `"-1"` / `"x"` / 空文字 | **属性だけが落ち**、セルとその中身は残る（値の範囲を絞るのは、極端な値で描画を重くさせないためでもある。MD-072。4.133.0） |
+| 49 | `<table colspan="2">` / `<tr rowspan="2">` / `<p colspan="2">x</p>` / `<col colspan="2">` | `colspan` / `rowspan` が落ちる（通すのは `th` と `td` だけ。4.133.0） |
+| 50 | `valign` の `top` / `middle` / `bottom` / `baseline` を `th` `td` `tr` `thead` `tbody` `tfoot` に / `valign="TOP"` | どれも残る（大文字と小文字を区別しない。4.133.0） |
+| 51 | `<td valign="super">` / `<td valign=" middle">` / `<table valign="top">` / `<p valign="top">x</p>` | `valign` が落ちる（**前後に空白のある値も通さない**——ケース 38 と同じ。正規表現の囲みの括弧を忘れた実装は、これでだけ落ちる。4.133.0。空白の値は 4.134.0） |
+| 52 | `align="center"` を `tr` / `thead` / `tbody` / `tfoot` に | 残る（`v1.2.0-rc.5` までは表のセルと `table` だけ。MD-072。4.133.0） |
+| 53 | `<table width="100%">` / `<td width="1">` / `<th height="9999%">` / `<td width="9999">` | どれも残る（**整数の部分は 4 桁まで**。境界値。4.133.0） |
+| 54 | `<td width="10000">` / `"10000%"` / `"10000.5%"` / `"-5"` / `".5"` / `"50*"` / `"%"` / `"%50"` / `"auto"` / 空文字、`<tr width="50">` / `<p height="50">x</p>` | `width` / `height` が落ちる（4.133.0。4.172.0 で `<img width="50%">` を、**4.210.0 で `"50px"` と `"1.5"` をここから外した**——どちらも、落ちることを正しい動きとして確かめており、[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md) と [BUG-149](../bugs/2026-12-27-bug-149-table-cell-size.md) を見逃していた。残る値はケース 107） |
+| 55 | `<table cellpadding="8" cellspacing="0" border="1">` / `<th scope="col" headers="h1">` / `<td bgcolor="red">` | どの属性も落ち、要素は残る（GitHub の実物で見た目が変わらないか、GitHub が落とす。MD-072。4.133.0。**`nowrap` は 4.160.0 から通す**——ケース 67。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)） |
+| 56 | `div` の `data-wavedrom="1"` と `data-ref="0123456789abcdef:wavedrom:0"`、`pre class="wavedrom-source"` / `span` の `data-ref="0123456789abcdef:wavedrom:0"`、`div` の `data-ref="0123456789abcdef:wavedrom:x"` | 残る / 落ちる（WaveDrom のブロックの目印。ケース 21・22 と同じ。FR-150, IMP-116。4.133.0） |
+| 57 | Markdown のリンク `[a](C:/docs/a.md)` / `[a](c:\docs\a.md)` / `[a][r]` と `[r]: C:/docs/a.md#x` | `href` が `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/C:/docs/a.md#x`。**`data-link` は書かれたとおり**で、先頭に `/` が付かない（IMP-120。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)） |
+| 58 | `[a](C:foo.md)` / `[a](javascript:alert(1))` / `[a](CC:/x.md)`、生 HTML の `<a href="C:/docs/a.md">a</a>` | どれも `href` が無い（**57 と両方向**。スキームの許可を広げた実装では落ちる。生 HTML は MD-072 の制限。4.141.0） |
+| 59 | `<details open>` / `<details OPEN>` / `<details open="open">` / `<details open="false">` / `<details open ontoggle="alert(1)">` | どれも `open` が残る（値は見ない。MD-026, MD-072。4.157.0。[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)） |
+| 60 | `open` の無い `<details>` / `<summary open>` / `<p open>` / `<div open>`、`<details open ontoggle="alert(1)">` / `<details ONTOGGLE=alert(1) open>` | 1 つ目に `open` を足さない。`summary`・`p`・`div` の `open` が落ちる。**`ontoggle` が落ちる**（**59 と両方向**。4.157.0） |
+| 61 | 段落の中の `A <script>alert(1)</script> B` / HTML ブロックの `<style>`・改行・`p {}`・改行・`</style>` / `<TITLE>t</TITLE>` / 9 つのタグ（`title` `textarea` `style` `xmp` `iframe` `noembed` `noframes` `script` `plaintext`）それぞれの開きと閉じ | **タグごと文字になる**（出力に `&lt;script>` などがあり、その要素は無い。中の文字も残る）。大文字も同じ（tagfilter。MD-072, IMP-111。4.160.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)） |
+| 62 | 段落の中の `HTML の <title> 要素と <style> 要素` の後ろに `## 次の節` と段落 / `<frame>` の後ろに見出しと段落 / 閉じの無い `<noscript>`・`<object>`・`<frameset>` の後ろに見出しと段落 | **後ろの見出しと段落が残る**（中身ごと消さない。4.159.0 までは文書の終わりまで消えた） |
+| 63 | `<object>x <b>y</b></object>` / `<noscript><b>y</b></noscript>` / `<frameset>z</frameset>` / `<nostyle>w</nostyle>` / `<noscript><img src="a.png" onerror="alert(1)"></noscript>` | タグが落ち、`x`・`b` の要素の `y`・`z`・`w` が残る。**中の要素もサニタイズされる**（`onerror` が落ちる。`noscript` の中が文字にならない） |
+| 64 | `<scripts>x</scripts>` / `<scriptx>` / `<script-a>` / `<titles>` / `<s>x</s>` | 文字にしない（**名前の後ろが空白・`>`・`/>` のときだけ**当てる。上の 3 つと両方向）。`<s>` は取り消し線のまま |
+| 65 | Markdown の段落で区切った後の `3. c` / 生 HTML の `<ol start="5">` / `<ol start="-2">` / `<li value="9">` / `<ol type="a">` / `<ol type="I">` / `<ul type="square">` / `<ul type="CIRCLE">` | どれも残る（`3.` は goldmark が出す `start="3"`。MD-022, MD-072。4.160.0。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)） |
+| 66 | `<ol start="1.5">` / `"x"` / `"1234567890"`、`<ul start="3">`、`<ol type="b">` / `"disc"` / `"A "`、`<ul type="a">`、`<p type="a">`、`<p value="1">` | その属性が落ち、要素は残る（上と両方向） |
+| 67 | `dir="rtl"` / `"AUTO"` を `p` `span` `td` に、`lang="zh-Hant"`、`title="t"` を `p` `td` `span` に、`<img src="a.png" hspace="20">`、`<img src="a.png" align="middle">` / `"ABSMIDDLE"`、`<p align="justify">` / `<td align="Justify">`、`<hr width="50%">` / `"300"`、`<br clear="all">`、`<td nowrap>`、`<table frame="box" rules="none">` | どれも残る |
+| 68 | `dir="up"`、`lang="ja jp"` / `"<x>"`、`<img hspace="100">` / `"2px"`、`<img align="justify">`、`<table align="justify">`、`<hr width="101%">` / `"1000"`、`<br clear="top">`、`<table frame="x" rules="y">`、`<img vspace="20">`、`<hr size="5" noshade>`、`<dl compact>`、`<p hspace="2">` | その属性が落ち、要素は残る（上と両方向） |
+| 69 | `<table><caption>cap</caption><tr><td>a</td></tr></table>` | `caption` の要素が無く、`cap` の文字は残る（GitHub と同じ） |
+| 70 | `<a href="dir/a b.md">x</a>` / `<a href=" dir/a b.md ">` / `<a href="https://example.com/a b">` / `<a href="dir/a%20b.md">` | `href` が `dir/a%20b.md` / `dir/a%20b.md` / `https://example.com/a%20b` / `dir/a%20b.md`（**空白だけを `%20` に。二重にしない**。MD-072, IMP-116。4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)） |
+| 71 | `<a href="java script:alert(1)">x</a>` / `<a href=" javascript:alert(1)">x</a>` / `<a href="javascript:alert(1) x">x</a>` | `href` が無い（**空白を置き換えても、スキームの検査は今どおり**。上と両方向） |
+| 72 | `<a id="readme-top"></a>` / `<a name="nm">x</a>` / `<span id="s">x</span>` / `<p id="p">x</p>` / `<img src="a.png" id="i">` / `<td id="c">` | `id` と `name` が残る（接頭辞は UT-219。MD-072。4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)） |
+| 73 | `<span name="x">` / `<p name="x">` / `<a name="a b">` | `name` が落ちる（`a` だけ・空白を含む値は通さない。上と両方向） |
+| 74 | `div` の `data-ref="0123456789abcdef:code:h0"` / `…:mermaid:h12`、`div` の `data-alias="1"`、`div` の `class="front-matter-body"` | 残る（IMP-115, IMP-120, IMP-125。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)） |
+| 75 | `div` の `data-ref="0123456789abcdef:code:h"` / `…:text:h0` / `…:code:hh0`、`div` の `data-alias="true"`、`span` の `data-alias="1"` | その属性が落ちる（上と両方向） |
+| 76 | 生 HTML の `<pre lang="go">fmt.Println(1)</pre>` / `<pre lang="GO">…` / `<pre lang="go"><code>x</code></pre>` / `<div>`・改行・`<pre lang="python">`…`</pre>`・改行・`</div>` | フェンス付きの ` ```go ` と同じ形の `div.code-block`（`data-lang="go"`・chroma の色付け）になり、`data-ref` が `<鍵>:code:h0`（MD-030, IMP-115。4.160.0。[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)） |
+| 77 | `<pre lang="math">x^2</pre>` / `<pre lang="mermaid">graph TD; A-->B</pre>` / 取り込み指令を書いた `<pre lang="plantuml">` / `<pre lang="wavedrom">{signal: []}</pre>` | ` ```math ` と同じ `div.math-block`（`data-fence="1"`。`NeedsKaTeX`）/ Mermaid のブロック（`data-ref` が `…:mermaid:h0`。`NeedsMermaid`）/ 取り込み指令で拒んだ PlantUML のブロック（`data-puml-error`）/ WaveDrom のブロック |
+| 78 | `<pre lang="go"><b>x</b> &amp;&lt;</pre>` / `<pre lang="unknownlang">x</pre>` / `<pre lang="go linenums">x</pre>` / `<pre lang="">x</pre>` / `<pre>x</pre>` / 閉じの無い `<pre lang="go">x` / ` ```html ` のフェンスの中の `<pre lang="go">` | 中のタグを落として `x &<` を色付け / 色の無いコードブロック / 言語指定の無いコードブロック / 置き換えない / 置き換えない / 置き換えない / 置き換えない（文字のまま） |
+| 79 | ` ```go ` のフェンスのブロック 2 つの間に `<pre lang="go">` | フェンスのブロックの目印は `code:0` と `code:1` のまま（**`h` の番号は別に数え、`walkRefs` の番号を動かさない**。IMP-120） |
+| 80 | `<div>`・改行・`<script/x>`（9 つのタグと `noscript` それぞれ。小文字と、大文字で属性の付いた `<SCRIPT/x y="1">`）・空行・`## Next`・空行・`text` / 段落の中の `a <script/x> b` | 後ろの `h2`（`Next`）と段落（`text`）が残り、その要素が無く、**Go の出力（`<h2` と鍵）が文字で出ない**。9 つのタグは `<script/x>` の文字が出る（**名前の後ろの `/` で名前を切る**。トークナイザと同じ。GFM は `/>` のときだけ当て、GitHub は後ろを消す。MD-072, MD-003, IMP-111。4.161.0。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md) の直しのレビューの指摘）。段落の中は今までどおり文字 |
+| 81 | 段落の中の `<span title="Use <noscript> here">` / `<img src="https://example.com/a.png" alt='<noscript>x</noscript>'>`、HTML ブロックの `<div title="a`・改行・`<noscript> b">x</div>` / `<div title=<noscript>>x</div>` | `title` / `alt` の値が書かれたとおり（`Use <noscript> here`・`<noscript>x</noscript>`・`a`＋改行＋`<noscript> b`・`<noscript`。**属性の値の中は読み替えない**。行をまたぐ値は、ブロックをつないで 1 回だけ当てるから。IMP-111。4.161.0） |
+| 82 | 段落の `It's "<noscript>" z` / HTML ブロックの `<span title="a">x</span><noscript>y` / `<!-- <a title=" -->`・改行・`<noscript>y` / `<! <a title=" ><noscript>y` / `</span title="a>"><noscript>y`（どれも後ろに `## After`） | `h2`（`After`）が残り、`noscript` のタグの文字も `<h2` の文字も出ない（**本物の `noscript` のタグは今までどおり読み替える**。文の中の引用符・属性の値・注釈・`<!` から `>` まで・終了タグの属性の後ろ。**81 と両方向**——81 だけなら「読み替えない」実装が、82 だけなら 4.160.0 の「どこでも読み替える」実装が通る。注釈の 2 つは、注釈をタグと読み違える実装を捕まえる） |
+| 83 | `<img src="a.png" width="50%">` / `"200px"` / `"200"` / `"12.5%"` / `"99999"` / `"50%/"`（`width=50%/>` と書いたときに値へ入る形）、同じ値の `height` | どれも値のまま残る（GitHub と同じ。MD-072, FR-022。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)） |
+| 84 | `<img src="a.png" width="100000">` / `"100000px;"` / `"-5"` / `"+5"` / `".5"` / `"50*"` / `"%"` / `"%50"` / 空文字 / 空白だけ / `"auto"` / 全角の数字 / `"calc(50%)"`、同じ値の `height` | `width` / `height` が落ちる（上と両方向。どれもブラウザが読まない値か、大きすぎる値。表のセルはケース 54。4.209.0 で、`"50em"`・`"50 %"`・`"1.2345%"` を 106 へ移した——GitHub は落とさない） |
+| 85 | `<picture><source media="(prefers-color-scheme: dark)" srcset="d.png" type="image/png"><img src="l.png"></picture>` | `picture`・`source` が残り、`media`・`type` が値のまま残る（`srcset` の値は UT-210。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)） |
+| 86 | `<source media="(min-width: 600px) and (max-width: 900px)" srcset="d.png">` / `<source srcset="d.png" type="IMAGE/SVG+XML">` | 残る（大文字の `type` も。幅の条件を組み合わせたもの） |
+| 87 | `media` が `"url(x);{"` / 201 字 / 空文字、`type` が `"text/html"` / `"image/"` の `<source … srcset="d.png">` | **`source` の要素ごと落ちる**（属性だけが落ちると、条件の無い `source` になって、いつも選ばれる。IMP-116）。`img` は残る |
+| 88 | `<source srcset="d.png" sizes="50vw" width="100" onload="alert(1)">` / `<img src="a.png" srcset="b.png 2x" sizes="50vw">` | `source` の `srcset` だけが残る / `img` の `srcset` と `sizes` が落ちる（GitHub も `img` の `srcset` を落とす。MD-072） |
+| 89 | `[文字]()` / `[文字](<>)` / 行き先が空の参照リンク / 題のある `[文字](<> "題")` / `<a href="">` / `<a href="  ">` / 値の無い `<a href>` / 生 HTML のある文書の中の `[文字]()` | どれも `a` が `href=""` を持つ（MD-070。4.175.0。[BUG-106](../bugs/2026-12-20-bug-106-empty-link-destination.md)） |
+| 90 | `[先頭へ](#)` / `<a href="#">` / 生 HTML のある文書の中の `[先頭へ](#)` / 画像を囲んだ `[![x](…)](#)` | どれも `a` が `href="#"` を持つ（4.175.0。BUG-106） |
+| 91 | `<a name="x">` / `<a name="x" href="javascript:alert(1)">` / `[文字](#x)` / `[文字](https://example.com/?a=1)` | 前の 2 つは `href` が無い。後の 2 つは書かれたとおり（**過検出の検査**。89・90 と両方向） |
+| 92 | 89・90 を、生 HTML の無い文書・生 HTML の中（`<textarea>`・`<title>` の中にも書く）・TOML の Front Matter の中で、2 回ずつ変換する | 2 回とも同じ出力で、印（`#mv-`）がどこにも残らない（印は変換ごとの乱数。IMP-116） |
+| 93 | 脚注のある文書が、`<div>` の次の行の `<script` / `<title` / `</xmp` で、**改行なしで**終わる | 書きかけのタグが文字で出て、脚注の一覧（`class="footnotes"`）と注の文が残る（MD-051, IMP-111。4.175.0。[BUG-107](../bugs/2026-12-20-bug-107-unfinished-html-at-end.md)） |
+| 94 | 93 の `<script` の後ろに改行のある文書 / 書き終えた `文字</div>` で改行なしで終わる文書 | 93 と同じく残る / 生 HTML も脚注も残る（**直す前から変わらないこと**） |
+| 95 | 脚注のある文書が、閉じていない `<!-- 書きかけ`（改行なし / 空行を挟む / `--` で終わる / ブロックの途中から / 文字にした `<title>` の後ろ）か `<?php 書きかけ` で終わる | 脚注の一覧と注の文が残り、`書きかけ` の文字は出ない（IMP-111。4.175.0。[BUG-107](../bugs/2026-12-20-bug-107-unfinished-html-at-end.md)） |
+| 96 | 閉じた `<!-- 注釈 -->` で終わる / 属性の値の中に `<!--` のある `<b title="<!-- x">` で終わる / 引用の中の閉じていない `> <!-- 書きかけ` の後ろに段落 | 余計な `-->` の文字が出ない / 生 HTML も脚注も残る / 段落は出ない（書かれたとおり。**どれも過検出の検査**） |
+| 97 | `<img>` だけの行が 1 つ / 空行で分けて 2 つ / 続けて 2 行 / `align="right"` のもの / `<img … />` の形 | **1 枚ずつ `<p>` の中にある**（MD-071。4.181.0。[BUG-113](../bugs/2026-12-20-bug-113-image-only-line.md)） |
+| 98 | `<img>` のすぐ次の行に文字 / `<center>` の中 / `<!-- 注釈 -->` のすぐ次の行 | 画像だけが `<p>` の中にある（次の行の文字は包まない） |
+| 99 | `<img>` の前に、閉じていない `<p align="center">`（間に段落がある） / 閉じていない `<div>` / 閉じていない `<b>` / 余分な `</div>` | 包む / 包まない / 包まない / 包む（**木で決まる。開いたタグを数えるだけの実装では落ちる**） |
+| 100 | `<div>`・`<p>`・引用・リスト・`<details>`・表のセル・複数行のリンク・`<picture>`・段落の中の `<img>` / 生 HTML のある文書の中の画像の記法 / **一番外側の画像と `<div>` の中の画像の両方がある文書** | 包まない（97 と両方向） / 段落は 1 つのまま / 一番外側のものだけを包む |
+| 101 | `src` が `https://github.com/user-attachments/assets/…` の `<img>` / それと続けて書いたほかの画像 / 頭の違う場所（`https://github.com.example.com/user-attachments/…`）・途中に含む場所・`https://user-images.githubusercontent.com/…` | 包まない（GitHub と同じ） / ほかの画像だけを包む / どれも包む |
+| 102 | 97・98 を、鍵ありで変換する | 行の目印は `<p>` の外（前）に残り、文字の実体参照と属性は書かれたとおり。空の `<p>` が無い |
+| 103 | 脚注のある文書に、閉じていない `<!-- 書きかけ`: リストの項目の中 / 引用の中と、その後ろに段落 / 入れ子のリストの中 / 一番外側で、空行の後ろに段落 / 引用の中の `<?php 書きかけ`（4.189.0。[BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)） | 脚注の一覧と注の文が出る。**一覧は本文の一番外側にある**（木に組んで見る。引用やリストの中に入らない）。`書きかけ` と、注釈の後ろの段落の文字は出ない（`<?php` のものは、引用の閉じのタグの `>` で終わるので、段落は出る。**引用だけが閉じない**）（MD-050, IMP-111） |
+| 104 | 103 の文書の末尾に `<!-- L1: c -->` を書いたもの（4.189.0） | 空白だけの行を除いて、103 と同じ `HTML`（**本文の終わりが注釈の途中かだけで閉じる実装では、一覧が引用の中に入って落ちる**） |
+| 105 | 脚注のある文書に、閉じた注釈: 引用の中 / 閉じていない `<div>` と一緒に（4.189.0） | 引用の閉じのタグは 1 つだけ / `<div>` を閉じない（一覧は書き手の `<div>` の中のまま。**過検出の検査**） |
+| 106 | `<img src="a.png" width="100px;">` / `"100;"` / `"50%;"` / `"280em"` / `128"` / `"100 px"` / `"50 %"` / 頭に空白のある `" 50%"` / `"1.2345%"` / `"33.333333%"` / `"50.%"` / `"100."` / 改行を含む値、同じ値の `height`（4.209.0。[BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)） | どれも値のまま残る（GitHub と同じ。ブラウザは頭の数だけを読む） |
+| 107 | `<td width="14.28%">` / `"300px"` / `"1.5"` / `"33.333333%"` / `"50%;"` / `"100px;"` / `"20em"` / `"50 %"` / `" 50%"` / `"50.%"` / `"9999.9%"`、同じ値の `th` の `height` と `table` の `width`（4.210.0。[BUG-149](../bugs/2026-12-27-bug-149-table-cell-size.md)） | どれも値のまま残る（GitHub と同じ） |
+| 108 | `<image src="https://example.com/a.png" …>`: 段落の中 / 大文字で自己終了 / 1 行だけ / `<div>` の中 / リンクの中 / `<picture>` の中 / 後ろに `</image>` / `onerror` と `style` 付き（4.211.0。[BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)） | `img` が 1 個で、`src`・`alt`・`width`・`height`・`align` が残る。1 行だけのものは `<p>` の中（ケース 97 と同じ）。`image` の文字が出力に無い。`onerror` と `style` は落ちる |
+| 109 | `docker run <image> bash` / `books/<image path.png>` / `<image alt="説明">` / `<svg><image href="…"/></svg>` / `<imagex src="…">` / `<image src="javascript:alert(1)">` / `</image>` だけ / コードの中の `<image src="a.png">` | `img` が 1 つも無く、まわりの文字がそのまま残る。コードの中は文字のまま |
+| 110 | `align="center"` を `a` `b` `i` `strong` `em` `s` `del` `strike` `ins` `mark` `sub` `sup` `span` `code` `kbd` `samp` `var` `q` `ruby` `rt` `rp` `blockquote` `pre` `ul` `ol` `li` `dl` `dt` `dd` `details` `summary` に / 段落の中の `<a … align="right">` / 段落を囲んだ `<strong align="center">` / 引用符の無い `align=center` / `<li align="justify">` / `<span align="LEFT">`（4.212.0。[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)） | どれも値のまま残る |
+| 111 | `align="middle"` を `p` `h2` `td` `th` `tr` `pre` `summary` に / `<div align="MIDDLE">`（4.212.0） | どれも値のまま残る（中央と読まれる） |
+| 112 | `<table align="middle">` / `<pre align="top">` / `<li align=" center">` / `<strong align="centre">` / `<blockquote align="char">` / `<td align="absmiddle">`（4.212.0） | `align` が落ちる（要素は残る） |
+| 113 | `<pre align="center"><code>x</code></pre>` / 間が改行と字下げだけのもの / `dir` も書いたもの / 中が文字だけのもの / `x <code>y</code>` のもの / 間に `<b>` をはさんだもの / 空の `<pre>` の後ろに `<code>` / 2 つ続けたもの（4.212.0） | 初めの 3 つだけ `align` が落ち、`dir` は残る。残りは `align` が残る。中身は変わらない |
+| 114 | 段落の中の `<!DOCTYPE>` / リンクの文字・太字・表のセルの中 / `<!X>` / `<!AB-C d>` と `<!A1 b>` / `<!DOCTYPEhtml>` / 名前の後ろに全角の空白 / `<!DOCTYPE*b*>` / 閉じていない `<!DOCTYPE`（4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)） | どれも書いたとおりの文字で出る（中の Markdown は効く） |
+| 115 | `文 <!DOCTYPE html> 文` / 空白だけ・タブ・改行が続くもの / `<!DOCTYPE a *b* c>`（4.218.0） | 宣言が出ず、まわりの文字だけが残る |
+| 116 | `<!doctype html>` と `<!here>` / 注釈・処理命令・CDATA / `\<!DOCTYPE html>` / 行の頭の `<!DOCTYPE> 後`（段落の後ろ・引用・リスト・`<div>` の中も）（4.218.0） | 文字で出る / 出ない / 文字で出る / 宣言は出ず、`後` が残る（**どれも直す前から変わらない**） |
+| 117 | 引用符を閉じ忘れた `<p title='` が、空行をはさんで後ろの `<div><noscript>x</noscript></div>`・段落の中の `<noscript>`・`<NoScript id="n">x</NOSCRIPT >`・書き手が書いた `<mv-noscript>` を飲み込むもの / 文字とコードで書いた `mv-noscript`（4.241.0） | `title` の値に、書いたとおりの綴りで入る（**読み替えの印が残らない**） / 書いたとおり |
+| 118 | リストの項目・番号の項目・引用の次の行に、字下げも `>` も無しで書いた `<br>`・`<br/>`・`</br>`・`<img>`・`</grid>` / 項目の 2 つ目の段落の次 / 3 つの字下げと行の終わりの空白 / 入れ子のリスト・引用の中のリスト・リストの中の引用で、外側にだけ届いた行（ケース 118〜122 は 4.249.0。[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)。`lazytag_test.go`） | リストや引用が終わり、タグが外に出る（`<img>` は段落で包む）。入れ子では、届いた入れ物の中に出る |
+| 119 | ケース 118 の行のすぐ次の行の、太字・引用・項目・タグだけの行 | 次の空行まで、記号が文字のまま。空行の後ろは Markdown |
+| 120 | 項目の字下げのある `<br>` / `>` のある `<br>` / リストや引用の外の段落の次の `<br>` | 文字の続きのまま（過検出の検査） |
+| 121 | タグの後ろか前に文字のある行・`<br><br>`・`<b>b</b>`・4 つの字下げの `<br>`・タグの無い行 | 項目や引用の続きのまま（過検出の検査） |
+| 122 | TOML の Front Matter の中の `- b` と `<br>`（`GitHub view` の本文の部分） | リストの外に `<br>` が出る |
+| 123 | 書き手が書いた `data-no-link-github`: 値が鍵の形でない `a`・鍵の形の値の `b`（4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)） | どちらも属性が落ちる |
+| 124 | 書き手が脚注のクラスを書いた `<ol class="footnotes">`・goldmark の出力と同じ綴りの `<div class="footnotes" role="doc-endnotes">`・`<a class="footnote-ref">`・`<sup class="footnote-ref">`・`<a class="footnote-backref">`（ケース 124〜128 は 4.251.0。[BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md)。`footnoteclass_test.go`） | `class` だけが落ち、要素とほかの属性と中の文字は残る |
+| 125 | ほかの許す語と並べた `class="footnote-ref chroma"` | `class` ごと落ちる |
+| 126 | `<ol class="footnotes"` と `title=x>` の間に空行（タグが 2 つのブロックに分かれる） | クラスが残らない |
+| 127 | 脚注の記法のある文書: 生 HTML の無いもの・あるもの・同じ綴りの生 HTML が並ぶもの・TOML の Front Matter に同じ綴りを書いたもの（鍵のあるときと、空のとき） | 一覧・参照・戻るリンクのクラスが、記法から作った 1 つずつにだけ残る。出力に印が残らない |
+| 128 | 引用符を閉じ忘れた `<p title='x>` の後ろに脚注の参照（値が参照の HTML を飲み込む） | 飲み込んだ値の中にも印が残らない |
+| 129 | `<div data-escape="7:32">`（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)） | 残る（IMP-125, IMP-116） |
+| 130 | `div` の `data-escape="7"` / `"0:1"` / `"7:32 x"`、`span` の `data-escape="7:32"` | その属性が落ちる（129 と両方向） |
+| 131 | `a <!-- b`・`a <? b`・`a <![CDATA[ b`・`a <!D b` の行、4 つを 1 行に並べたもの、`$$a$$ <!-- b` の行を、それぞれ 2 万行（4.263.0。[BUG-191](../bugs/2026-12-29-bug-191-unclosed-comment-slow.md)） | どれも 5 秒以内（2 乗に伸びない）。始まりはすべて文字で出る |
+| 132 | 閉じの無い始まりの後ろの、閉じのあるもの: 次の段落・表の次のセル・同じ段落の別の種類（注釈と処理命令・CDATA）・ふつうのタグ / 後ろの行で閉じる注釈 / 始まりではない `<!-`・`<![`・`<!b` の後ろの注釈・CDATA・宣言 / `<!-->`・`<!--->` の後ろの閉じの無い注釈（4.263.0） | 閉じのあるものは、今までどおり出ない |
+| 133 | `$$x$$ <!-- a --> <!-- b` / 〃 の後ろの行にも閉じの無い注釈 / 1 つ目が行をまたぐもの（4.263.0） | 1 つ目は出ず、2 つ目だけが文字で出る |
+| 134 | 表のすぐ次の行の `<br>`・`<br/>`・`</br>`・`<img>` / 見出しの行だけの表 / 両端の `\|` の無い表 / 3 つの字下げと行の終わりの空白 / 上に文字のある表 / リンクの定義のすぐ下の表 / 見出しに `\|` を書いたコードがある表 / 項目の中・引用の中の表（ケース 134〜137 は 4.268.0。[BUG-195](../bugs/2026-12-29-bug-195-tag-line-after-table.md)。`lazytag_table_test.go`） | 表が終わり、タグが外に出る（`<img>` は段落で包む）。項目と引用の中では、その中に出る |
+| 135 | ケース 134 の行のすぐ次の、太字の行・表の行・`<div>` / 空行の後ろの次の表 | 次の空行まで、記号が文字のまま出る。次の表も同じに終わる |
+| 136 | `<br> c`・`<br> \| c`・`\| <br> \|`・`<br><br>`・`<b>c</b>`・タグの無い行 / 列の数が合わない段落・区切りの行の無い段落・区切りの行だけの段落・リンクの定義を除くと見出しの行が無い段落 / 表と、ふつうの段落が前後に並ぶもの | 表の行のまま / 段落の続きのまま（表にならない）/ それぞれの決まりのとおり |
+| 137 | タグだけの行が 2 万行続く段落（区切りの行が無いもの・`-:-` の行をはさむもの・列の数が合わないもの・列の数が合わない区切りの行が何度も並ぶもの） | 5 秒以内に終わり、`<br>` が 2 万個ある（NFR-011。行のたびに初めから探す実装は、100 秒でも終わらない） |
+| 138 | `</style>`・`</script>`・`</pre>`・`</STYLE >`・3 つの字下げ・空行の後ろ・字下げのコードのすぐ次・`<style>` から始まるブロックのすぐ次・見出しのすぐ次（ケース 138〜140 は 4.269.0。[BUG-196](../bugs/2026-12-29-bug-196-raw-close-tag-line.md)。`lazytag_close_test.go`） | 段落に包まれず、次の空行まで、記号が文字のまま出る。`</style>` と `</script>` はタグごと文字になる |
+| 139 | 引用と項目の中の `</style>` / 引用・項目・表のすぐ次の `</style>` | 引用と項目の中で、生 HTML になる / 引用・項目・表が終わり、その外に出る |
+| 140 | 段落の途中の `</script>`・`</style>`（項目の中も）・`</style> **b**`・`</style></style>`・`</style x>`・4 つの字下げ・`<style>` から始まるブロックの終わり | 今までどおり（段落の続き・段落・字下げのコード・ブロックはそこで終わる） |
+| 141 | `<section>` を、空行で区切った中身・`id`・`align="center"`・大文字・`class`（自分のクラス名）と `style` と `data-` とイベント・リストの項目の中で（ケース 141〜143 は 4.270.0。[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)。`sectiontag_test.go`） | タグが残る。`id` は `user-content-` を付け、`align` はそのまま。ほかの属性は落ちる |
+| 142 | `<header>`・`<footer>`・`<nav>`・`<article>`・`<aside>`・`<main>`・`<center>` | 今までどおり、タグだけを落とす（**141 と両方向**） |
+| 143 | `<section>` の中に直に書いた画像 / `</section>` の後ろの画像 | 段落で包まない / 包む |
+| 144 | `<div data-tail="12">`（4.273.0。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)） | 残る（IMP-125, IMP-116） |
+| 145 | `div` の `data-tail="0"` / `"10000"` / `"2 x"`、`span` の `data-tail="2"` | その属性が落ちる（144 と両方向） |
+| 146 | 題から始まらない `<details>`（4.274.0。[BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md)）: 空行で区切った中身 / `open` / 大文字 / 空 / 文の中 / 題が段落の後ろ / 題が `<p>` の中 / 題が太字の中 / 題のある折りたたみの中 / 並んだ 2 つ / 足した折りたたみの中の、題が 1 つも無いもの | 開始タグのすぐ後ろに `<summary class="details-title">Details</summary>` が 1 つ入り、ほかは変わらない（MD-026, IMP-116） |
+| 147 | 題から始まる `<details>` / 空行の後ろの題（行の目印の後ろも）/ 文字の後ろの題 / 空の題 / 題を足した折りたたみの中の、題が段落の後ろにあるもの / コードの中の `<details>` / 書き手が書いた `class="details-title"` | 題を足さない。書き手のクラスは落ちる（146 と両方向） |
+| 148 | 表のセルの中の `<details>` | 足す。見える文字に数えないことは描画スモークが見る（UT-817。`testdata/smoke.md` の終わりの表） |
+| 149 | 閉じない `<details>` を 2,000 個重ねた文書 / 題の無い折りたたみを 20,000 個並べた文書 | どちらも変換でき、後者はどれにも題が入り、10 秒以内に終わる（NFR-011） |
+| 150 | 段落の外の `<pre/>`・`<style/>`・`<script/>`・`<textarea/>` だけの行 / 大文字・3 つの字下げ・行の終わりの空白 / 見出しのすぐ次 / 空行の前や、すぐ次の行に閉じのタグがあるもの（ケース 150〜153 は 4.278.0。[BUG-204](../bugs/2026-12-30-bug-204-self-closed-raw-tag.md)。`lazytag_slash_test.go`） | 次の空行まで、記号が文字のまま出る。空行の後ろは Markdown。閉じのタグでは終わらない |
+| 151 | 引用と項目の中のその行 / 引用・項目・表のすぐ次のその行 | 中で、次の空行まで / 引用・項目・表が終わり、その外に出る |
+| 152 | `<pre/>a</pre>`・`<script/> **b**`・`<style/><style/>` / 段落のすぐ次と、項目の中の段落のすぐ次の `<pre/>` / 項目のすぐ次の `<pre/> **b** </pre>` | 段落（項目）の文字になり、記号が効く（**150・151 と両方向**） |
+| 153 | `<style />`・`<script src="x"/>`・`<pre>` / 段落のすぐ次の `<style>` | 今までどおり、空行では終わらず、閉じのタグか文書の終わりまで / 段落を切る |
+| 154 | `<tt>` を、文の中・見出し・`pre` の中・`code` の中に書いたもの / 中の Markdown の記号と `<br>` / 大文字 / コードスパンの中の `<tt>`（ケース 154・155 は 4.279.0。[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)。`ttelement_test.go`） | 残る / 記号が効き、`<br>` が残る / 残る / 文字 |
+| 155 | `<tt>` の `align`・`id`・`dir`・`lang`・`title` / `class`・`style`・`onclick`・知らない値の `align` | 残る（`id` は `user-content-` が付く） / 落ちる |
+| 156 | `div` の `data-problem="did not find expected ',' or ']'"` / `<` と `>` を含む語（4.282.0。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)） | 残る（IMP-125, IMP-116） |
+| 157 | `div` の `data-problem` が空 / 日本語 / 101 文字、`span` の `data-problem` | その属性が落ちる（156 と両方向） |
+| 158 | `</br/>`・`</ br>`・`</a/>`・`</textarea/>`・`</ div>` だけの行 / 大文字・3 つの字下げ・名前の後ろの空白 / 見出しのすぐ次（4.290.0。[BUG-215](../bugs/2026-12-30-bug-215-not-a-close-tag-line.md)） | 段落の文字になり、次の行の `**` も効く |
+| 159 | 158 の行を、段落・項目・引用のすぐ次と、引用・項目の中と、表のすぐ次に書いたもの | 続きの文字になる / 中の段落になる / 表の行になる |
+| 160 | `</br>`・`</br >`・`<br/>`・`</a>` / `</div/>`（段落のすぐ次も）・`</p />` / `</style>`・`<pre/>` / `<div>` の中の `</br/>` | 今までどおり、次の空行までの生 HTML（158・159 と両方向） |
 
 > [!IMPORTANT]
+> **ケース 37 と 38・39 も両方向である**（[BUG-041](../bugs/2026-11-30-bug-041-raw-html-align.md)。4.105.0）。37 だけなら「`align` をどの要素にも通す」実装が通り、値を絞らないと寄せ以外の指定まで通る。38・39 だけなら v1.0.0〜`v1.2.0-rc.2` の「`th` / `td` だけ」の実装が通り、**README でよく書かれる `<p align="center">` の中央寄せが効かない**（GitHub は寄せる）。39 の表の桁揃えを欠くと、`align` の許可を作り直したときに GFM の表の桁揃え（MD-024）が消えても気づかない。
+>
 > ケース 10〜12 は、サニタイズを厳しくしすぎて自前の出力まで落としていないかの確認である。1〜9 だけを書くと、「すべて除去する」実装でもテストが通ってしまう。**両方向を必ず書く。**
 >
 > **ケース 14・15 と 16 も同じ関係にある。** 14・15 は bluemonday v1.0.27 で実測した穴であり（4.42.0）、**属性を 1 つでも許可した要素は、その属性だけで残る。** 16 を欠くと、`input` をすべて落とす実装でタスクリストが消える。
@@ -513,9 +1684,26 @@
 > **ケース 21 と 22 も同じ関係にある。** 21 を欠くと、図のブロックの目印を落とす実装で図が 1 つも描かれない（フロントエンドは鍵の合うブロックだけを描く。IMP-260）。22 を欠くと、どの要素にも図の目印を通す実装が通る。**形を縛っても偽装は防げない**——防ぐのは鍵であり、それはフロントエンドの照合（UT-815）が見る。
 >
 > **ケース 23 と 24 は、走査を省く・短くする実装の穴である**（4.44.0 のレビュー）。どちらも「残ってはならない `input`」が文字の入力欄として本文に出る。
+>
+> **ケース 46・47・50・52・53・107 と 48・49・51・54・55、ケース 110・111 と 39・112・113 も両方向である**（4.133.0。4.131.0 で GitHub が通す表の属性を足した。MD-072）。通す側だけなら「どの要素のどの値も通す」実装が、落とす側だけなら `v1.2.0-rc.5` までの「表の属性をすべて落とす」実装が通る。**48 と 54 の値の境界を欠くと、桁数を絞らない正規表現が通り**、極端な値のセルを並べた文書で表の組み立てが重くなる。**セルの結合で GFM の表のセルやチェックボックスの上に重ねられないこと**は、ブラウザの表の組み方の話であり、ここでは見ない。**56 を欠くと、WaveDrom のブロックの目印を落とす実装で図が 1 つも描かれない**（ケース 21 と同じ）。
+>
+> **ケース 114 と 115 も両方向である**（4.218.0）。114 だけなら、大文字の宣言をどれも文字で出す実装が通り、GitHub で見えない `<!DOCTYPE html>` が画面に出る。115 だけなら、どれも消す実装（`v1.0.0` から）が通る。
+>
+> **ケース 118・119 と 120・121 も両方向である**（4.249.0）。118・119 だけなら「タグだけの行なら、どこの段落でも切る」実装が通り、字下げして書いた `<br>` まで項目の外に出る。120・121 だけなら、切らない実装（`v1.0.0` から）が通る。
+>
+> **ケース 131 と 132・133 も両方向である**（4.263.0）。131 だけなら「閉じの無い始まりが 1 つあれば、文書の残りをすべて文字にする」実装が通り、本物の注釈が画面に出る。132・133 だけなら、始まりのたびに探す実装（`v1.0.0` から）が通る。
+>
+> **ケース 124〜126 と 127 も両方向である**（4.251.0）。124〜126 だけなら「脚注のクラスをすべて落とす」実装が通り、本物の脚注から体裁が消える。127 だけなら、`v1.0.0` からの、どれも通す実装が通る。
+>
+> **ケース 40・42・43 と 41・44・45 も両方向である**（4.118.0）。40・42・43 を欠くと、行番号の目印と Front Matter の器をサニタイズが落とす実装が通り、行番号も Front Matter も一切出ない。41・44 を欠くと、どの要素にもどの値でも `data-line` を通す実装が通る。**形を縛っても偽装は防げない**（鍵の照合は画面の `refs.js` の `lineOf` / `ownFrontMatter`。UT-815）。45 は、書き手が生 HTML で本文の一部を隠せないことを見る。**Front Matter の器もサニタイズを通るため、器の中の `hidden` も同じく落ちる**（UT-227 のケース 5。4.120.0）。
+>
+> **ケース 25〜27 と 28・29 も両方向である**（4.77.0）。28・29 だけなら「`style` をすべて落とす」実装が通り、**編集モードで付けた文字色が画面に出ない。** 25 だけなら「`style` を `span` にそのまま残す」実装も、色が付くので見落とす——**`style` が残ると CSS より勝ち、Dark でも Light の色で描かれる**（FR-147 の「Dark では対応する Dark の色で描く」が崩れる）。**29 を欠くと、Go が色と読まない（IMP-124）のに色が付いた `span` を書き手が作れ、`Default` を選んでも色が外れない。** **ケース 28 の 2 つ目と 36 も同じ穴である**（4.77.0 のレビューで、bluemonday が宣言ごとに絞ることから見つけた）。**色が付く形と Go が色と読む形（UT-220 のケース 16）を、同じ判定でそろえる。**
+
+> [!IMPORTANT]
+> **4.160.0 で足したケース 61〜79 も、通す側と落とす側を対にした**（[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)〜[BUG-088](../bugs/2026-12-19-bug-088-raw-html-pre-lang.md)・[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)）。通す側だけなら「何でも通す」実装が、落とす側だけなら 4.159.0 までの形が通る。tagfilter（61〜64）は、**名前の後ろの文字を見ない実装**（`<scripts>` も文字にする）と、**後ろの本文を消す実装**（4.159.0 まで）の両方を捕まえる。`<pre lang>`（76〜79）は、**フェンス付きのブロックの番号を動かす実装**（編集で別のブロックを書き換える）を 79 で捕まえる。**4.161.0 で足した 80〜82**（レビューの指摘）は、tagfilter の名前の区切り（80。GFM の判定のままの実装を捕まえる）と、`noscript` の読み替えの範囲（81・82。両方向）を見る。**区切りは x/net/html のトークナイザの読み方に合わせる**——ずれると、本物の `noscript` を見落として後ろの本文が文字になる（82）か、属性の値が変わる（81）。
 
 ### UT-210: 画像 URL の書き換え
-対象: `renderer`（画像 src の変換）　根拠: FR-022, AR-042 / IMP-118
+対象: `renderer`（画像 src の変換。生 HTML の `img` は `Render` のサニタイズの後の走査）　根拠: FR-022, AR-042, FR-014, FR-050, MD-070, MD-071, MD-072 / IMP-118, IMP-160, IMP-116
 
 | # | 入力（baseDir = `/docs`） | 期待 |
 | --- | --- | --- |
@@ -526,38 +1714,101 @@
 | 5 | `![](data:image/png;base64,...)` | 書き換えない |
 | 6 | `[link](a.md)` | **リンクは書き換えない**（IMP-118） |
 | 7 | パスに空白や `#` を含む | URL として正しくエスケープされる |
+| 8 | `t.TempDir()` に置いた 3 バイトの `a.png`（`os.Chtimes` で更新時刻を Unix 時刻の 1 秒にしたもの）を、そのディレクトリを `baseDir` にして `![](a.png)` | `src` の末尾が **`?v=3b9aca00-3`**（版。更新時刻のナノ秒の 16 進と大きさの 16 進。IMP-118, IMP-160。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）。**更新時刻は秒の単位で与える**——NTFS は 100 ナノ秒単位でしか持たず、端数のあるナノ秒は丸められる |
+| 9 | 8 の画像を 4 バイトに書き換え、更新時刻を戻して変換し直す | `src` の末尾が `?v=3b9aca00-4`（**URL が変わり、WebView が取り直す**） |
+| 10 | 存在しないローカルの画像（ケース 1〜3 の `/docs` のもの） | `?v=` を**付けない**（`os.Stat` に失敗したら付けない。404 になるだけ） |
+| 11 | 8 と同じディレクトリで、リモートの画像・`data:` の画像・`[link](a.png)` | どれも `?v=` を付けない（版を付けるのはローカルの画像の `src` だけ） |
+| 12 | 生 HTML の `<img src="a.png" alt="x">`（段落の中）/ `<img src="./img/a.png">`（HTML ブロック） | どちらも `src` が `/__local/` で始まり、`/docs/a.png` / `/docs/img/a.png` を指す（**画像の記法と同じ規則**。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0） |
+| 13 | `<p align="center">`・改行・`<img src="a.png" width="200">`・改行・`</p>`（GitHub の README でよく使う形） | `img` の `src` が `/__local/` で始まり `/docs/a.png` を指し、`width="200"` が残る（書き換えるのは `src` の値だけ。MD-072） |
+| 14 | 生 HTML の `<img src="https://example.com/a.png">` / `<img src="data:image/png;base64,iVBORw0KGgo=">` | どちらも書き換えない（そのまま。MD-071, MD-072） |
+| 15 | 生 HTML の `<img src="/__local/x.png">`（書き手が内部の URL の形を書いたもの） | `src` が `/__local/%2F__local%2Fx.png`（`localurl.Decode` で `/__local/x.png` に戻る。**絶対パス `/__local/x.png` として 1 回だけ書き換える**——画像の記法の `![](/__local/x.png)` と同じ。書き手が書いた値を、Go が出した内部の URL として通さない） |
+| 16 | 8 と同じディレクトリで、生 HTML の `<img src="a.png">` と画像の記法の `![](a.png)` を並べた文書 | どちらの `src` も、末尾が `?v=3b9aca00-3` の同じ値（**版も同じ規則で付く。Go が書き換えた画像の記法の URL を、生 HTML の走査がもう一度書き換えない**） |
+| 17 | 生 HTML の `<img src="C:/img/a.png" alt="a">`（ドライブ文字で始まる絶対パス）/ `<img src="my image.png" alt="b">`（空白を含む相対パス）と、百分率エンコードした `<img src="my%20image.png">`、画像の記法の `![a](C:/img/a.png)` | 1 つ目は `img` が `alt` だけで残る（**制限**。MD-072）。**2 つ目と 3 つ目は、どちらも `/docs/my image.png` を指す同じ `src`**（4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)。4.159.0 までは 2 つ目も `alt` だけだった）。画像の記法は表示される |
+| 18 | 段落の中の `<textarea>![](a.png)</textarea>` / `<xmp>![](a.png)</xmp>`（4.108.0。4.160.0 で期待を改めた） | どちらも `textarea` / `xmp` のタグが文字で出て（tagfilter。MD-072, IMP-111。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)）、その間に `img` 要素が 1 つあり、`src` が `/__local/` で始まって `/docs/a.png` を指す。**二重の書き換えを避ける手立て（印）を、出力のどこにも残さない**。4.159.0 までは、中身を文字として読む要素の中にあって画像にならず、`<img src="…">` の文字が出ていた。**HTML ブロックの中の `<textarea>`・`<xmp>`・`<textarea/x>`（`<div>`・改行・タグ・空行・`![](a.png)`・空行・閉じ・`</div>`）も同じく `img` 要素が 1 つ**で、2 回の変換が同じ出力になる（4.161.0。`<textarea/x>` は 4.160.0 では tagfilter が当たらず、画像の記法が書き換えた URL ごと文字になっていた）。**サニタイズの後の走査（`sanitizeAfter`）に、印の付いた URL を含む文字のトークン（`p` と `textarea` の中）を直に渡すと、印だけが外れ、ほかは変わらない**（tagfilter の後は、中身を文字として読む要素が変換を通しては来ない。守りとして残す枝を直に見る。4.161.0。レビューの指摘） |
+| 19 | `ResolveRef` に `c:/docs/a.md` / `c:\docs\a.md`（**Windows だけ**） | どちらも `C:\docs\a.md`（ドライブ文字を大文字にそろえる。ほかの部分の大文字と小文字は変えない。4.141.0。BUG-074）。**相対パスの `b.md` を `c:\docs` を基準に解決すると、`c:\docs\b.md` のまま**（基準の綴りを変えない。4.142.0） |
+| 20 | `WrittenHref` に `/C:/docs/a.md` / `/c:%5Cdocs%5Ca.md` / `/docs/a.md` / `/C` / `C:/docs/a.md` / `./a.md` / 空文字 | 初めの 2 つだけ先頭の `/` が除かれ、ほかは変わらない（4.141.0。BUG-074） |
+| 21 | 生 HTML の `<img src="dir/a b.png">`（HTML ブロック）/ `<img src=" a b.png ">`（前後に空白） | `src` が `/__local/` で始まり、`/docs/dir/a b.png` / `/docs/a b.png` を指す（4.160.0。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)） |
+| 22 | `+++`・`title = "a"`・`+++`・空行・`![x](a.png)`（**TOML の Front Matter があり、生 HTML の無い文書**） | `src` が `/docs/a.png` を指す（`localurl.Decode` で 1 回だけ戻す）。**`/__local/` が 2 度重ならない**（**鍵を渡して変換する**——鍵が無いと Front Matter の器が出ず、形にならない。4.173.0）（4.172.0。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)） |
+| 23 | 22 を YAML の Front Matter に替えたもの / 22 に生 HTML の `<p>q</p>` を足したもの / Front Matter の無いもの | どれも 22 と同じ `src`（3 つがそろうこと。直す前は 22 だけが違った） |
+| 24 | `+++`・`# ![x](b.png)`・`a = "<img src='c.png'>"`・`+++`（TOML の本文の中の画像の記法と生 HTML） | `div.front-matter-body` の中の 2 つの `img` が、`/docs/b.png` と `/docs/c.png` を指す（どちらも 1 回だけ）。出力のどこにも、二重の書き換えを避ける印が残らない（ケース 18 と同じ） |
+| 25 | `<picture><source srcset="d.png"><img src="l.png"></picture>` | `srcset` が `/__local/` で始まり `/docs/d.png` を指す。`img` の `src` は `/docs/l.png`（FR-022, MD-072。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)） |
+| 26 | `srcset` が `a.png, b.png 2x` / `a.png 1x,b.png 1.5x` / `a.png 800w, b.png 1600w` / `  a.png  ,  b.png  2x  ` | 候補が 2 つずつで、場所はどれも書き換わり、添え書きはそのまま（**`a.png,` の末尾の `,` を場所に含めない**） |
+| 27 | `srcset` が `https://example.com/a.png 2x, /img/b.png` | 1 つ目はそのまま、2 つ目は `/img/b.png` を指す |
+| 28 | `srcset` の候補が `data:image/png;base64,AAAA` / `C:/img/a.png` / `a.txt` / `a` / `a.png 2y` / `a.png 100000w` / `a.png 2x 3x` を 1 つと、後ろに `b.png` | **その候補だけが落ち**、`b.png` が残る（配信できない拡張子を残すと、選ばれてから壊れた画像になる。FR-022） |
+| 29 | 28 の候補だけで、`b.png` の無いもの / `srcset` が空文字 / `srcset` の無い `<source>` | **`source` のタグごと無くなり**、`img` は残る |
+| 30 | `srcset` が `javascript:alert(1) 2x` の候補と、後ろに `b.png` / `file:///etc/a.png` | **その候補だけが落ちて `b.png` が残り**、`javascript:` で始まる値が出力に無い（`source` ごと消える形では、何も見ないまま通る。4.173.0）。`file:` は、ローカルのパスとして `/__local/` の形になる（画像の記法と同じ扱い。IMP-116） |
+| 31 | 8 と同じディレクトリ（`a.png` がある）で、`<source srcset="a.png">` | `srcset` の末尾が `?v=3b9aca00-3`（**画像の記法と同じく版が付く**。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)） |
+| 32 | 段落の中の `<image src="a.png">` / 1 行だけの `<image src="./img/a b.png">`（4.211.0。[BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)） | `src` が `/__local/` で始まり、`/docs/a.png` / `/docs/img/a b.png` を指す（`<img>` と同じ） |
+| 33 | 引用符を閉じ忘れたタグ（空行をはさんで `![図](a.png)` と、閉じの引用符）: `<p title='` / `<h2 title='` / `<details open='` / `<div>` の中の `<a title='` と `<img alt='` / `id` のある `<p>` / 空のリンク・見出し・`:rocket:`・数式も一緒に飲み込む `<p title='`（4.216.0。[BUG-155](../bugs/2026-12-27-bug-155-image-mark-in-attribute.md)） | 属性の値の中に `<img src="/__local/%2Fdocs%2Fa.png" alt="図">` の文字が 1 つある（**場所の後ろに何も付かない**）。2 回変換しても出力が同じ（ケース 18 と同じ） |
+| 34 | `<div>` の中の `<img src='`・空行・`![](a.png)![](b.png)'>x`（4.216.0。[BUG-155](../bugs/2026-12-27-bug-155-image-mark-in-attribute.md)） | 後ろの画像を飲み込んだ `src` が URL としてまとめてエスケープされても、2 回の変換で出力が同じ（**印にエスケープされる文字があると、形が変わって取り除けない**） |
 
-### UT-211: Front Matter の除去
-対象: `renderer.Render`　根拠: MD-073 / IMP-111
+> [!IMPORTANT]
+> **ケース 17 は、サニタイズの後に書き換えることの制限を固定する**（**空白は 4.160.0 からサニタイズの前に `%20` へ置き換えるため、制限はドライブ文字だけになった**。[BUG-087](../bugs/2026-12-19-bug-087-raw-html-url-space.md)）（[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.105.0。利用者の判断）。bluemonday v1.0.27 は、`RequireParseableURLs` の下で**空白を含む URL（`data:` を除く）と、スキームとして読めるのに許可していない URL を落とす**——`C:/img/a.png` は `c:` のスキームと読まれる（`sanitize.go` の方針と、bluemonday の `validURL` のコードで確かめた）。落ちた `src` は走査の時点で無く、書き換えられない。**画像の記法の `![](C:/img/a.png)` はサニタイズの前に書き換えるため表示される**——ここは画像の記法と同じにならない。直すときはこのケースを改める。**画像の記法の書き換えをサニタイズの後の走査へ移す実装（IMP-118 が二重の書き換えを避ける手立ての例に挙げる形）は、このケースの 4 つ目で落ちる**——Windows の絶対パスで書いた画像の記法の画像まで壊れた画像になる。
+>
+> **ケース 12〜16 は [BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md) の形である**（4.105.0）。v1.0.0 から、書き換えは画像の記法（`ast.Image`）だけに当たり、**生 HTML の `<img>` の相対パスは書き換えられずに WebView の中の URL として解かれ、壊れた画像になっていた**（`v1.2.0-rc.2` の W1 で確かめた）。**ケース 15 と 16 は対で意味を持つ**——「`/__local/` で始まる `src` は書き換えない」と見分ける実装は、16 を通っても 15 で書き手の値を素通しし、「すべての `src` を書き換える」実装は 15 を通っても 16 で画像の記法の URL を二重に書き換える。**どの経路の画像も、同じ規則で 1 回だけ書き換わる**ことを見る。期待値は人が書く（UT-031）。
+>
+> **ケース 18 は、二重の書き換えを避ける手立てが出力に残らないことを見る**（4.108.0。rc.3 の実装の独立したレビューで見つけた。利用者の判断）。`textarea` / `xmp` の中身は、サニタイズの後の走査で `img` のタグではなく文字として読まれる。手立て（例: 画像の記法の URL に変換ごとの印を付け、走査で外す）が `img` のタグにしか当たらないと、印が本文の文字に残る。**出力を 2 回の変換で比べる**のは、変換ごとに変わる値を、手立ての形に頼らずに捕まえるためである（期待の `src` は人が書く。UT-031）。
+>
+> **ケース 8 と 9 は対で意味を持つ。** 8 だけなら「固定の値を付ける」実装が通るが、版が変わらなければ **WebView は書き換えた画像を取り直さない**（`Cache-Control: no-store` でも、ページの中で一度読んだ画像を使い回す。IMP-162 の NOTE）。**期待値はケースの中で決めた更新時刻と大きさから人が書く**——実行のたびに変わる更新時刻をそのまま使うと、実装と同じ式で期待値を作ることになる（UT-031, UT-035）。
 
-| # | 入力 | 期待 |
+### UT-211: Front Matter の区間
+対象: `renderer.Render`　根拠: MD-073, FR-029 / IMP-111, IMP-125
+
+**区間は前処理が決め、YAML も TOML も本文から除いて goldmark に渡さない**（4.116.0。利用者の判断。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md)）。開きの区切りは 1 行目の `---` か `+++` だけの行、閉じはその後で最初の、開きと同じ区切りだけの行であり、区切りの行の後ろの空白とタブは許す（MD-073, IMP-125）。ここでは**本文に何が出るか**を見る。鍵は空文字とする（Front Matter の器を出さない。器は UT-227）。**Front Matter とみなさないケースを先に書く**（UT-013）。
+
+| # | 入力（LF） | 期待 |
 | --- | --- | --- |
-| 1 | 先頭に `---` で囲まれた YAML | 本文に現れない |
-| 2 | 先頭に `+++` で囲まれた TOML | 本文に現れない |
-| 3 | 文書の途中にある `---` | 水平線として描画（Front Matter として扱わない） |
-| 4 | Front Matter に続く本文 | 正しく描画される |
-| 5 | `---` が閉じていない | **本文として描画する。** `---` の行は水平線になり、続く行も本文に出る（前処理が先頭に空行を 1 つ足し、Front Matter と認識させない。IMP-111, IMP-121。**UT-218 のケース 7 はこの振る舞いに依存する**） |
+| 1 | `---`・`a: 1`（閉じの区切りが無い） | **本文として描く**。`---` の行は水平線、`a: 1` は段落（MD-073）。**4.116.0 から、前処理は先頭に空行を足さない**（`v1.2.0-rc.4` までは goldmark-meta に読ませないために足していた。位置のずれは 0。UT-218 のケース 7） |
+| 2 | `----`・`a: 1`・`---`・`# T`（**1 行目が `-` 4 つ**） | Front Matter としない。`----` は水平線、`a: 1` と `---` は Setext 見出しの `h2`（`a: 1`）、`# T` は `h1`（BUG-042 の (b)。`v1.2.0-rc.4` は Front Matter として読んだ） |
+| 3 | ` ---`・`a: 1`・`---`（行頭に空白 1 つ） | Front Matter としない（行頭の空白は許さない。MD-073） |
+| 4 | `---`・`a: 1`・`...`・`# T` / `---`・`a: 1`・`----`・`# T` | どちらも Front Matter としない（`...` と、文字の数の違う `----` は閉じの区切りではない。閉じが無いので本文として描き、`a: 1` が本文に出る） |
+| 5 | `+++`・`a = 1`・`---`・`# T`（開きと閉じが違う） | Front Matter としない（`+++` と `a = 1` が本文に出る） |
+| 6 | 1 行目が空行で、2 行目から `---`・`a: 1`・`---` | Front Matter としない（開きの区切りは 1 行目だけ） |
+| 7 | 文書の途中にある `---` | 水平線として描く |
+| 8 | `---`・`title: t`・`---`・`# T` | `title` の行が本文に**現れない**。本文は `h1` だけ |
+| 9 | `+++`・`title = "t"`・`+++`・`# T` | 8 と同じ（TOML） |
+| 10 | `---`・`a: [1`（読めない YAML）・`---`・`# T` | `a: [1` が本文に**現れない**。本文は `h1` だけ（**読めなくても本文に出さない**。BUG-042 の (a)。`v1.2.0-rc.4` は文字のまま出した） |
+| 11 | `---`・`-`（`-` だけの行）・`a: 1`・`---`・`# T` | Front Matter は 1〜4 行目（**中の `-` だけの行で閉じない**）。本文は `h1` だけで、`a: 1` と `---` が本文に出ない（BUG-042 の (c)） |
+| 12 | 開きの行が `---` の後ろに空白とタブ（`--- \t`）、閉じの行が `---` の後ろに空白 2 つ・`# T` / **開きの行が `---` ちょうどで、閉じの行の後ろだけに空白 2 つ**（`---`・`a: 1`・`---  `・`# T`） | どちらも Front Matter とみなし、本文は `h1` だけ（**区切りの後ろの空白は開きも閉じも許す**。BUG-042 の (d)。Claude の案。**2 つ目は 4.121.0**——1 つ目は開きの行にも空白があり、`v1.2.0-rc.4` の実装でも Front Matter になって (d) を捕まえない。テストの先行実装で確かめた。利用者の判断） |
+| 13 | `+++ `（後ろに空白）・`a = 1`・`+++\t`（後ろにタブ）・`# T` | 12 と同じ（TOML も区切りの後ろの空白を許す） |
+| 14 | `---`・`---`（中身が無い）・`# T` / 間が空行だけ | **Front Matter としない**。`hr`・`hr`・`h1`（4.242.0 で改めた。[BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md)。4.241.0 までは Front Matter とみなした） |
+| 15 | `++++`・`a = 1`・`++++`・`# T` / ` +++`・`a = 1`・`+++`・`# T`（行頭に空白 1 つ） | どちらも Front Matter としない（`a = 1` が本文に出る。**文字の数の違いと行頭の空白を区切りとしない規則は TOML にも当てる**——YAML と TOML の見分けを 1 つの判定にするため、片方だけの誤りが起きうる。MD-073。4.120.0） |
+| 16 | 間が、空行・`hello`・`world`・空行 / `T \| D` の表 / 引用符で囲んだ `"a: 1"`（4.242.0。[BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md)） | Front Matter としない（水平線の間に段落・表・段落） |
+| 17 | 間が `- a: 1`・`- b: 2` のリスト（4.242.0） | Front Matter としない（水平線の間にリスト） |
+| 18 | 間が `# 注釈だけ`（4.242.0） | Front Matter としない（水平線の間に `h1`） |
+| 19 | 間が、空行と `<div align="center">` の HTML のブロック（4.242.0） | Front Matter としない（水平線の間に `div` と `h1`） |
+| 20 | 間が `a:`（値が空）/ 空行・注釈・`a: 1` / `{}`（空の対応表。GitHub は未確認）（4.242.0） | Front Matter とみなす（**対応表なら、値や中が空でも**。14・16〜19 と両方向） |
+| 21 | 間が、空行・`**a**: b: c`・空行（読めない YAML）（4.242.0） | Front Matter とみなす（10 と同じ。**読めないものは今どおり**） |
+| 22 | `+++`・`+++`・`# T` / 間が `# 注釈`（4.242.0） | Front Matter とみなす（**TOML は中身を見ない**） |
+
+> [!IMPORTANT]
+> **[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の (a) はケース 10、(b) は 2、(c) は 11、(d) は 12 である**（v1.0.0 から。4.116.0 で起票し、v1.2.0 の追加要望の実装（P40）で直した——下の落ちるケースが緑になった。4.129.0 で書き足した）。`v1.2.0-rc.4` までの実装（goldmark-meta）では、2・3・10・11・13 と、12 の 2 つ目が落ちる（**3 は goldmark-meta が区切りの行の前後の空白を除いて見るため**。(b) と同じ原因。4.120.0 で作業用の小さなプログラムで確かめた）。**12 の 1 つ目は落ちない**——開きの行にも空白があるため、前処理が先頭に空行を足さず、goldmark-meta が前後の空白を除いて読み、Front Matter になる。**(d) が出るのは、開きの行が `---` ちょうどで、閉じの行の後ろだけに空白のある 2 つ目の形である**（`v1.2.0-rc.4` は本文に水平線と `a: 1` を出す。4.121.0 でテストの先行実装の確かめで見つけ、12 に入力を足した。4.120.0 までは「12 は閉じの行の空白で落ちる」と誤って書いていた）。**ケース 1〜7 を欠くと、どの `---` でも Front Matter にする実装が通る**——1 行目の水平線や、`---` で始まる文書の本文が消える。
+>
+> **前処理とずれは `Render`・`Locate`・`Visible` が同じ関数を使う**（IMP-111, IMP-121, IMP-123）。位置のずれは UT-218 のケース 5〜7・18 と UT-220 のケース 24 が見る。
 
 ### UT-212: 遅延ロードのフラグ
-対象: `renderer.Render` の `NeedsMermaid` / `NeedsKaTeX` / `NeedsPlantUML`　根拠: AR-021, MD-085, NFR-013 / IMP-113, IMP-115, IMP-119
+対象: `renderer.Render` の `NeedsMermaid` / `NeedsKaTeX` / `NeedsPlantUML` / `NeedsWaveDrom`　根拠: AR-021, MD-085, NFR-013, MD-061, MD-082, MD-090 / IMP-113, IMP-115, IMP-119
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
-| 1 | プレーンな Markdown | 3 つとも false |
+| 1 | プレーンな Markdown | 4 つとも false（`NeedsWaveDrom` は 4.133.0 で足した。下の行も同じ） |
 | 2 | Mermaid のみ | `NeedsMermaid` のみ true |
 | 3 | 数式のみ | `NeedsKaTeX` のみ true |
 | 4 | PlantUML のみ | `NeedsPlantUML` のみ true |
-| 5 | 3 つとも含む | 3 つとも true |
+| 5 | 4 つとも含む | 4 つとも true |
 | 6 | コードブロック内に `mermaid` の文字列 | `NeedsMermaid` は **false**（言語指定でなければ対象外） |
 | 7 | コードブロック内に `plantuml` の文字列 | `NeedsPlantUML` は **false**（同上） |
 | 8 | 生 HTML で `<div class="code-block" data-plantuml="1" data-source="@startuml&#10;a -> b&#10;@enduml"><pre class="plantuml-source"></pre></div>` を書いただけの文書 | `NeedsPlantUML` は **false**（**生 HTML で書いた図のブロックを数えない**。NFR-013, BUG-014） |
+| 9 | WaveDrom のみ | `NeedsWaveDrom` のみ true（4.133.0） |
+| 10 | コードブロック内に `wavedrom` の文字列 / ` ```wavejson ` のブロックだけ | `NeedsWaveDrom` は **false**（言語指定が `wavedrom` でなければ対象外。MD-088。4.133.0） |
+| 11 | 生 HTML で `<div class="code-block" data-wavedrom="1" data-source="{ signal: [] }"><pre class="wavedrom-source"></pre></div>` を書いただけの文書 | `NeedsWaveDrom` は **false**（ケース 8 と同じ。NFR-013。4.133.0） |
 
-このフラグが誤って true になると、遅延ロードの効果（NFR-013）が失われる。ケース 1・6・7・8 が要である。**PlantUML は資産が最も大きいため（MD-085）、誤検知の代償も最も大きい。**
+このフラグが誤って true になると、遅延ロードの効果（NFR-013）が失われる。ケース 1・6・7・8・10・11 が要である。**Mermaid も PlantUML も資産が数 MiB あり（MD-085。`v1.2.0-rc.2` の実測で Mermaid が 5.28 MiB（13.0.0 は 5.85 MiB。4.168.0）、`plantuml.js` と `viz-global.js` の合計が 4.47 MiB）、誤検知の代償が大きい。**（4.105.0 で「PlantUML は資産が最も大きい」を外した。v1.1.0 で取り込んだ Mermaid 12 から成り立たない。）
 
 ### UT-213: 異常入力で落ちないこと
 対象: `renderer.Render`　根拠: FR-111, NFR-050 / IMP-022
 
-**この観点に限り、「panic しないこと」自体が仕様である**（UT-032 の例外）。
+**この観点に限り、「panic しないこと」自体が仕様である**（UT-032 の例外）。**各入力を、鍵なし（`Options{}`）と鍵あり（鍵 `0123456789abcdef`、`TextRefs` も真）の両方で変換する**——鍵が空なら、目印（IMP-120）・行番号の目印（IMP-129）・Front Matter の器（IMP-125）を付ける処理が動かず、その中の panic を見られない（4.120.0）。
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -568,16 +1819,92 @@
 | 5 | 巨大な表（1000 列） | panic しない |
 | 6 | 空入力 | panic しない。空の HTML |
 
+**時間を見るケースの決まり**（4.301.0。`internal/renderer` の「時間内に終わる」「5 秒以内」「10 秒以内」「時間が 2 乗に伸びない」と書いたケースのすべてに当てる。NFR-011, UT-019, BR-052）:
+
+- **表に書いた上限と量は、`-race` を付けない実行（Windows の CI と手元）のものである。** `-race` は 6〜15 倍の時間がかかるので、そのときだけ、上限をどれも 90 秒にし、長い入力を作る繰り返しの数を 8 分の 1 にする。
+- **時間が 2 乗に伸びる退行は、`-race` を付けない実行で捕まえる。** `-race`（Linux の CI）で見るのは競合であり、量を減らしても見えるものは変わらない。
+- **上限はテスト用の関数 `longLimit`（10 秒のものは `renderLimit`）を、量は `longCount` を通し、直に書かない。** 直に書いた上限が 16 か所あり、`-race` を付ける Linux の CI で、そのうち 6 つのテストが 5 秒を超え、`internal/renderer` の全体も 10 分の打ち切りを超えて落ちた（2026-12-30）。
+- **量そのものが条件のケースでは、量を減らさない**——色付けの手間の上限の両側（UT-208 のケース 5〜12）と、同じ決まりを Front Matter で見るもの（UT-227 のケース 32）、位置を決まった値で見るもの（UT-227 のケース 36）、入れ子の深さ、閉じ忘れの数（200・400）、セルの上限の両側。TOML のキー 100,000 個（UT-229 のケース 14）は、12,500 個にしてもセルが 10,000 を超えるので減らす。
+- **長い入力のケースを足したら、手元の `go test ./internal/renderer` の時間も見る。** `-race` の CI では、その 11〜16 倍かかる。
+
 ### UT-214: ゴールデンテスト
-対象: `renderer.Render`　根拠: MD-002, BR-053 / IMP-041
+対象: `renderer.Render`　根拠: MD-002, BR-053, FR-020, MD-001, MD-020, MD-025, MD-033, MD-040 / IMP-041
 
 - `testdata/showcase.md`（全対応記法を含む）を変換し、`testdata/showcase.golden.html` と比較する。
 - 差分がある場合は失敗させ、`-update` フラグで再生成できるようにする。
 - **更新時は差分を必ず読む**（UT-039）。
 - **4.43.0 と 4.44.0 の実装では、出力が 2 種類変わる。** 目印の属性（`data-ref` / `data-link`。IMP-120。**4.44.0 で Mermaid と PlantUML のブロックの `div` にも `data-ref` が付く**。IMP-115, IMP-119）と、見出し・脚注の `id` の接頭辞（`user-content-`。IMP-117, IMP-111）である。**脚注の相互リンクの `href` も接頭辞付きになる**（`#fn:1` → `#user-content-fn:1`。goldmark の `WithFootnoteIDPrefix` は `id` と `href` の両方に付ける）。**`Render` には固定の鍵を渡し**（IMP-110）、**差分がこの 2 種類だけであることを読んでから更新する。** それ以外の差分が混ざっていたら、更新せずに原因を調べる。
+- **v1.2.0 の実装では、出力が 4 種類変わる**（`code:` の目印・入れ子の Alert・`<strike>` が残ること・色の `span` の `class="md-color-<名前>"`。4.80.0 で 2 種類と数え、**4.85.0 で 4 種類に直した**——テストの先行実装で `showcase.md` に取り消し線のタグと 7 色を足し、v1.1.0 の出力のまま更新した（利用者の判断）ため、`<strike>`（v1.1.0 のサニタイズは落としていた）と `md-color-` の class も実装の差分になった。v1.2.0 の実装の T23-12 で、差分がこの 4 種類だけであることを読んでから更新した）。**1 つ目は**、フェンス付きのコードブロック（図と ` ```math ` を除く）の `div.code-block` に `data-ref="<鍵>:code:<n>"` が付く（IMP-115, IMP-120。前置きが行ごとに違うブロックには `data-locked="1"` も）。**`Options.TextRefs` は偽で渡す**（修飾の目印 `text:` を付けない。付けると段落ごとに差分が出る）。**`showcase.md` には脚注の中のタスクや表が無い**ため、BUG-027 の修正では差分が出ない。**4.79.0 で `showcase.md` に入れ子の Alert の例（リストの項目の中の `> [!NOTE]` と、引用の中の `> > [!WARNING]`）を足した**（E2E-233。利用者の判断）ため、**2 つ目は、BUG-025 の修正でその例が普通の引用になる差分である。** **差分が上の 4 種類だけであることを読んでから更新する**（4.77.0。4.79.0 で入れ子の Alert を足した。4.85.0 で 4 種類に直した）。**あわせて `showcase.md` に `<strike>` / `<s>` / `<del>`（`<del>` は 4.79.0。FR-146 が書くタグ）と、FR-147 の 7 色の `<span style="color: …">` を足した**（BR-053 の「対応するすべての記法」。4.78.0。利用者の判断）。足した段落の `span` は `style` が落ちて `class="md-color-<名前>"` になる（IMP-116）。**入力を足した差分と、目印の差分を分けて読む。** GitHub は `style` を落とすため、GitHub の表示では文字色が付かない（見比べ（MD-002）の差は意図どおりであり、`showcase.md` に注として書く）。
+- **4.116.0 の実装（v1.2.0 の次の rc）では、出力が 3 種類変わる**（4.118.0）。**1 つ目は行番号の目印**——段落・見出し・リストの項目・水平線・表の `thead` と `tr`・コードブロックと図の器・数式のブロック・Alert の `div` に `data-line="<鍵>:<行>"` が付き、生 HTML のブロックの前に `span.line-mark` が入る（IMP-129）。**2 つ目は行を包むこと**——言語の無いコードブロック・chroma の知らない言語のコードブロック（`showcase.md` の ` ```nosuchlanguage `）・字下げ形式・図の原文（`pre.mermaid-source` / `pre.plantuml-source`）の各行が `span.line` で包まれる（IMP-115。ハイライトしたブロックは変わらない）。**3 つ目は Front Matter の器**——`showcase.md` の先頭の YAML の Front Matter（`title` と `description`）が、本文の前の `div.front-matter`（表と原文）になる（IMP-125。本文に Front Matter の行が出ないことは変わらない）。**差分がこの 3 種類だけであることを読んでから更新する。** `showcase.md` の Front Matter は区切りが正しく閉じており、[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の直しでは本文の差分が出ない。
+- **4.130.0〜4.132.0 の実装（`v1.2.0-rc.5` の次の rc）では、既にある入力の出力は変わらず、入力を足した分だけが変わる**（4.133.0）。足すのは次の 4 つ（BR-053。コードを直すときに、直す前の出力のまま先に足して、入力の差分と実装の差分を分けて読む。4.85.0 と同じ）: (1) **体裁の拾い漏らしの見本**（[BUG-069](../bugs/2026-12-13-bug-069-github-style-omissions.md)）——項目の間を空行で分けたタスクリスト、生 HTML の `<pre>`・`<dl>`・`<samp>`・行の中の `<sup>` と `<sub>`、引用の中のコードブロック。(2) **生 HTML の表の属性の見本**——`colspan` / `rowspan` / `valign` / `width` と、`align="CENTER"`（大文字）と、`<img align="RIGHT">`（大文字。画像は `testdata/images/sample.png`。4.134.0）。(3) **WaveDrom のブロック 3 つ**（`signal` / `reg` / `assign` の順。どれも短いもの）。**文書の最後（PlantUML の節の後）に置く**——`v1.2.0-rc.5` の実装は普通のコードブロックとして `code:<n>` に数えており、後ろにコードブロックがあると、その番号が実装の差分として 3 つずつ減る（4.134.0）。(4) **GitHub が体裁を付けない要素**（`<u>` `<small>` `<cite>` `<abbr>` `<time>` `<figure>` `<figcaption>`。`GitHub view` との違いを E2E-231 で見る）のうち、まだ無いもの。**実装の差分は 2 種類だけである**——(2) の属性が残ること（MD-072）と、(3) が `div.code-block` の `data-wavedrom="1"`・`data-ref="<鍵>:wavedrom:<n>"` と `pre.wavedrom-source` になること（IMP-115。`v1.2.0-rc.5` の実装では、chroma の知らない言語のコードブロックとして出る）。**(1) は CSS だけの直しであり、HTML は変わらない。** それ以外の差分が混ざっていたら、更新せずに原因を調べる。
+- **4.155.0 で、本文より広い画像を左に寄せた見本の段落を 1 つ足した**（`<img align="left" width="2000" height="40">`。[BUG-078](../bugs/2026-12-17-bug-078-aligned-image-gap.md)）。直しは CSS だけで、実装の差分は無い。ゴールデンの差分は、足した 1 行と、その後ろの `data-line` の値が 2 ずつ増えることだけである。
+- **4.157.0 で、`<details open>` の見本を 1 つ足した**（[BUG-081](../bugs/2026-12-18-bug-081-details-open.md)）。ゴールデンの差分は、足した折りたたみの分（開きと閉じのタグ・段落と、生 HTML のブロックの前の目印）と、その後ろの `data-line` の値が 7 ずつ増えることだけである。
+- **4.163.0 で、裸の URL の見本（リンクの節の 4 行と生 HTML の 1 行、先頭の Front Matter の `link`）を足した**（[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）。ゴールデンの差分は、足した分と、行の番号のずれだけである。
+- **4.164.0 で、行き先の無い `a` の見本（リンクの節の 1 行）を足した**（[BUG-094](../bugs/2026-12-19-bug-094-anchor-without-href-color.md)）。直しは CSS だけで、ゴールデンの差分は、足した分と、行の番号のずれだけである。
+- **4.166.0 で、文字との縦の位置を書いた小さな画像の見本を 3 段落足した**（`middle`・`absmiddle`・`texttop`。16 × 16。[BUG-096](../bugs/2026-12-19-bug-096-inline-image-vertical-position.md)）。直しは画面の側だけで、ゴールデンの差分は、足した分と、行の番号のずれだけである。
+- **4.169.0〜4.171.0 の実装（`v1.2.0-rc.7`）で足す見本は 3 つである**（4.172.0。BR-055）: (1) 生 HTML の画像の節に、`<img src="images/sample.png" width="50%" height="24">`・`width="200px" height="24"` の 2 つと、`<picture>`（`<source media="(prefers-color-scheme: dark)" srcset="images/theme-dark.png">` と `<img src="images/theme-light.png" width="120">`。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）。(2) `コメントの前の段落` と `コメントの後の段落` の 2 つの段落の間の、決まった形のコメント 1 つと、`前のリスト` と `後のリスト`（それぞれの 1 つ目の項目の文字）の間の中身の無い `<!-- -->`（**GitHub がどちらも画面に出さず、2 つのリストが 1 つにならないことを見る**。MD-093）。(3) **文書の末尾**（WaveDrom の節の後）に、空行を 1 つ挟んで、決まった形のコメント 2 つ（文字を選んだ形と、行全体の形）。**直す前の出力のまま先に足して、入力の差分と実装の差分を分けて読む**（4.85.0 と同じ）。**実装の差分は 2 種類だけである**——(1) の `width`・`source` の属性が残ることと、注釈の前の `span.line-mark` が消えること（[BUG-098](../bugs/2026-12-20-bug-098-comment-line-number.md)）。**(2)・(3) の注釈は、直した後の HTML に何も出ない。** **コメントの文に、E2E のケースが検索する語（`引用`・`折りたたみの中にも` など）を書かない。**
+- **4.175.0 で、行き先が空のリンクと `#` だけのリンクの見本の段落を 1 つ足した**（「リンク」の節。[BUG-106](../bugs/2026-12-20-bug-106-empty-link-destination.md)）。直した後の実装の出力で更新した——ゴールデンの差分は、足した 1 行と、その後ろの `data-line` の値が 2 ずつ増えることだけである。
+- **4.181.0 で、画像だけの行の見本を 3 つ足した**（大きさを書いた画像の次。`<img>` のすぐ次の行に文字・`<center>` の中・コメントの直後。[BUG-113](../bugs/2026-12-20-bug-113-image-only-line.md)）。公開ファイルに例が無く、Markdown API で見当を付けただけの形である（BR-055）。ゴールデンの差分は、4.172.0 で足した画像 2 つが `<p>` で包まれることと、足した見本と、その後ろの `data-line` の値が 12 ずつ増えることだけである。
+- **4.186.0 の実装（`v1.2.0-rc.8`）で足す見本は 1 つである**（4.187.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)）: 「絵文字」の節に、大きく出す 26 種のうちの 6 つ（ショートコードの `:warning:` と、直に書いた `⚠️`・`✈️`・`▶️`・`🅰️`・`Ⓜ️`）・U+FE0F の無い `⚠`・`❤️`・操縦士（つないだ絵文字）を並べた段落と、見出しでない太字の中・表のセルの中の `⚠️`。**直す前の出力のまま先に足して、入力の差分と実装の差分を分けて読む**（4.85.0 と同じ）。**実装の差分は、`E(…)`（UT-236）が付くことだけである。**
+- **4.199.0 で、見出しのアンカーの見本を足した**（[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)）: 「見出し」の節に見出し 8 つと、それらへのリンクの一覧、「脚注」の節に脚注の参照のある見出し 1 つと脚注 1 つ。直した後の実装の出力で更新した——ゴールデンの差分は、足した分と、行の番号のずれだけである（**既にある見出しの `id` は変わらない**）。
+- **4.200.0 で、生 HTML の見出しの見本を足した**（[BUG-139](../bugs/2026-12-27-bug-139-raw-html-heading-anchor.md)）: 「見出し」の節に、寄せた `<h4>`・同じ文字の `####`・字下げと書き手の `id` のある `<h5>` と、それらへのリンク。ゴールデンの差分は、足した分と、行の番号のずれだけである。
+- **4.209.0 で、大きさの後ろに `;` を付けた画像の見本を足した**（[BUG-148](../bugs/2026-12-27-bug-148-image-size-trailing-text.md)）: 生 HTML の画像の節の `width="200px"` の次に、`<img src="images/sample.png" width="100px;" height="24px;">`。説明の段落にも 1 文足し、後ろのコメントの行番号を 2 つずつ直した。
+- **4.210.0 で、列の幅を `14.28%` と `300px` で指定した表の見本を足した**（[BUG-149](../bugs/2026-12-27-bug-149-table-cell-size.md)）: 生 HTML の表の属性の見本の次。説明の段落と合わせて 6 行で、後ろのコメントの行番号を 6 つずつ直した。
+- **4.211.0 で、`<image>` と書いた画像の見本を足した**（[BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)）: 大きさを書いた画像の次。説明の段落と合わせて 4 行で、後ろのコメントの行番号を 4 つずつ直した。
+- **4.212.0 で、段落と表のほかの要素に `align` を書いた見本を足した**（[BUG-151](../bugs/2026-12-27-bug-151-align-elements.md)）: 右から左に並ぶ段落の次。説明の段落と合わせて 16 行で、後ろのコメントの行番号も同じだけ直した。
+- **4.213.0 で、`\{` と `\,` と行の終わりの `\\` のある数式の見本を足した**（[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)）: 「数式」の節の、バッククォートで囲んだ数式の次。10 行で、後ろのコメントの行番号も同じだけ直した。
+- **4.214.0 で、HTML の中の数式の見本を足した**（[BUG-153](../bugs/2026-12-27-bug-153-html-math.md)）: 「数式」の節の最後の、表・中央に寄せた段落・段落の全体の `$$…$$`・`<div>` と `<b>` の中の 5 つ。19 行で、後ろのコメントの行番号も同じだけ直した。
+- **4.219.0 で、Front Matter に数式の値の見本を足した**（[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)）: 値の中の数式 2 つの行と、キーの中の数式と文字のままの `$100$` の行。2 行で、後ろのコメントの行番号も同じだけ直した。`GitHub view` でしか見えない目印が、どこに付くかを固定する。
+- **4.220.0 で、リストと折りたたみの中のブロック数式の見本を足した**（[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)）: 「数式」の節の、`リストの中のブロック数式` の次。番号の項目の中に 2 つ（1 行のものと、`$$` だけの行で囲んだもの）、`<details open>` の中に 1 つと 2 つ並べた段落、HTML のリストの `<p>` に 1 つ。22 行で、後ろのコメントの行番号も同じだけ直した。
+- **4.221.0 で、Alert の種別の行の見本を足した**（[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)）: 「GitHub Alerts」の節の最後に、Alert になるもの 7 つと、通常の引用のままのもの 3 つ。31 行で、後ろのコメントの行番号も同じだけ直した。GitHub で確かめていない形（`[!NOTE\]`・`&#91;!NOTE]`・注釈の後ろの文字）も入れた。
+- **4.222.0 で、Markdown のコードブロックの見本を足した**（DSP-013, MD-003）: 「コードブロック」の節の、diff のブロックの次。見出しの行 2 つと水平線 3 つ。14 行で、後ろのコメントの行番号も同じだけ直した。色と太さは CSS が与えるため、**ゴールデンが固定するのは、見出しの行に `gh`・`gu` のクラスが付くことだけ**である。
+- **4.223.0 で、diff のブロックの頭に `@@` の行を足した**（DSP-013, MD-003）。1 行で、後ろのコメントの行番号も同じだけ直した。後ろに文字を続けない——続けると、直さない違いが `ghcompare` に毎回出る。
+- **4.226.0 で、セルの中に空行をはさんで書いた表の見本を足した**（[BUG-161](../bugs/2026-12-28-bug-161-table-cell-tail-margin.md), DSP-122）: 列の幅を指定した表の次。段落・リスト・見出し・コードブロックで終わるセルと、比べるための普通の行。説明の段落と合わせて 28 行で、後ろのコメントの行番号も同じだけ直した。**余白は CSS と画面の印が決めるので、ゴールデンが固定するのは、セルの最後に目印が出ることまでである**（余白そのものは `scripts/ghcompare` と E2E-231 で見る）。
+- **4.229.0 で、`<li>` の間に空行をはさんで書いたリストの見本を足した**（[BUG-162](../bugs/2026-12-28-bug-162-list-item-gap.md), DSP-121）: 上の表の次。空行をはさんだリストと、比べるための詰めて書いたリスト。説明の段落と合わせて 18 行で、後ろのコメントの行番号も同じだけ直した。**余白は CSS が決めるので、ゴールデンが固定するのは、項目の間に目印が 1 つ出ることまでである**（余白そのものは `scripts/ghcompare` と E2E-231 で見る）。
+- **4.230.0 で、生 HTML の `<pre>` の 2 つの形の見本を足した**（FR-060, MD-003, DSP-121, DSP-122, DSP-260）: 上のリストの次。すぐ中が `<code>` のものと、中が文字だけのものを、本文・Alert の最後・引用の最後・表のセルの最後に置く。説明の段落と合わせて 29 行で、後ろのコメントの行番号も同じだけ直した。**ボタンと余白は画面の側が決めるので、ゴールデンが固定するのは `<pre>` がそのまま出ることまでである**（ボタンと余白は `scripts/ghcompare` と E2E-231 で見る）。
+- **4.233.0 で、文字参照で書いた数式の見本を足した**（[BUG-163](../bugs/2026-12-28-bug-163-math-character-reference.md), MD-060）: 「数式」の節の、バッククォートの段落の最後の 1 文。行は増えていない。
+- **4.234.0 で、HTML のタグで書いた `b`・`em`・`a` の中の数式の見本を足した**（[BUG-164](../bugs/2026-12-28-bug-164-github-view-math-in-raw-tags.md), MD-003, MD-060）: 「数式」の節の、`日本語の直後の数式` の段落の最後の 1 文。行は増えていない。
+- **4.235.0 で、HTML のタグで書いた `code` の中の `$` の見本を足した**（[BUG-165](../bugs/2026-12-28-bug-165-math-in-raw-code.md), MD-060）: 「数式」の節の、`変数の名前の` の段落の最後の 1 文。行は増えていない。
+- **4.236.0 で、空行をはさんだ HTML のコードの中の `$` の見本を足した**（[BUG-166](../bugs/2026-12-29-bug-166-math-in-code-across-blank-line.md), MD-060）: 「数式」の節の最後の 1 段落と `<div><pre><code>`。6 行増えたので、後ろの行番号の目印が 6 ずつ動く。
+- **4.238.0 で、空行をはさんだ HTML のコードの中のショートコードの見本を足した**（[BUG-168](../bugs/2026-12-29-bug-168-shortcode-in-code-across-blank-line.md), MD-051）: 「絵文字」の節の、HTML の表の後ろの 1 段落と `<div><pre><code>`。6 行増えたので、後ろの行番号の目印が 6 ずつ動く。
+- **4.240.0 で、セルの中で `<pre>` を閉じ忘れた見本を足した**（[BUG-170](../bugs/2026-12-29-bug-170-html-text-after-unclosed-pre.md), MD-051, MD-060）: 「生 HTML」の節の最後の 1 段落と表。6 行増えたので、後ろの行番号の目印が 6 ずつ動く。文書の末尾と「生 HTML」の節のコメントの行番号（`L733`・`L811`・`L809`）も、いまの行にそろえた（4.236.0 と 4.238.0 で見本を足したときに、直し漏れていた）。
+- **4.243.0 で、`<br>` と強制改行のある `$$…$$` の見本を足した**（[BUG-172](../bugs/2026-12-29-bug-172-github-view-math-with-tags.md), MD-060, MD-003）: 「数式」の節の、`$$x + y = 5$$` の後ろの 1 段落と、式の段落 2 つ。10 行増えたので、後ろの行番号の目印と、コメントの行番号（`L743`・`L821`・`L819`）が 10 ずつ動く。画像と空の `<span>` は、合わせない違いが毎回出るので入れない。
+- **4.244.0 で、閉じの `$$` と同じ行に `<br>` と注釈のある見本を足した**（[BUG-173](../bugs/2026-12-29-bug-173-math-followed-by-tag-on-same-line.md), MD-060）: 「数式」の節の、`$$g_2 = 2$$` の後ろの 1 段落と、式の段落 3 つ。11 行増えたので、後ろの行番号の目印と、コメントの行番号（`L754`・`L832`・`L830`）が 11 ずつ動く。
+- **4.245.0 で、式から始まる項目の見本を足した**（[BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md), DSP-271）: 「数式」の節の、`e` の式のリストの後ろの 1 段落と、項目 3 つのリスト。8 行増えたので、後ろの行番号の目印と、コメントの行番号（`L762`・`L840`・`L838`）が 8 ずつ動く。
+- **4.247.0 で、HTML の要素の中の引用の見本を足した**（[BUG-175](../bugs/2026-12-29-bug-175-alert-inside-html-element.md), MD-040）: 「GitHub Alerts」の節の終わりに、`<details>`・`<div>`・表のセル・`<dd>`・リストの項目の中の表のセルの 5 つ。53 行増えたので、後ろの行番号の目印と、コメントの行番号（`L762`・`L840`・`L838`）が 53 ずつ動く。
+- **4.248.0 で、本文の無い Alert の見本を足した**（[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md), MD-040）: 「GitHub Alerts」の節の終わりに、`> [!NOTE]` だけのもの・注釈だけのもの・次の行の `<br>` だけのものの 3 つ。12 行増えたので、後ろの行番号の目印と、コメントの行番号が 12 ずつ動く。
+- **4.249.0 で、リストや引用のすぐ次のタグだけの行の見本を足した**（[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md), MD-072）: 「生 HTML」の節の終わりに、リストの次の `<img>`・引用の次の `<br>` と文字・字下げした `<img>` の 3 つ。12 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L917`・`L915`）が 12 ずつ動く。
+- **4.250.0 で、行き先の最初の `/` より前に `:` があるリンクの見本を足した**（[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md), MD-070）: 「リンク」の節の、`行き先が空のリンク` の次の段落。2 行増えたので、後ろの行番号の目印と、コメントの行番号（途中の `L829` と末尾の `L919`・`L917`）が 2 ずつ動く。
+- **4.251.0 で、書き手が脚注と同じ `class` を書いた見本を足した**（[BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md), MD-050）: 「生 HTML」の節の終わりに、`<ol class="footnotes">` と `<a class="footnote-ref">`。8 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L927`・`L925`）が 8 ずつ動く。
+- **4.252.0 で、Front Matter に、表の中の表の見本を足した**（[BUG-180](../bugs/2026-12-29-bug-180-front-matter-nested-table-margin.md), DSP-131）: `nested: { outer: { inner: … } }` の 1 行。後ろの行番号の目印と、コメントの行番号（`L830`・`L928`・`L926`）が 1 ずつ動く。余白は CSS だけで決まるので、このゴールデンには出ない。
+- **4.253.0 で、`<code>` の中に `<br>` を書いた見本を足した**（[BUG-181](../bugs/2026-12-29-bug-181-br-inside-code.md), DSP-121）: 「生 HTML」の節の終わりに、文の中の `<code>` と、2 行の `<pre><code>`。5 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L933`・`L931`）が 5 ずつ動く。見せるかは CSS だけで決まるので、このゴールデンでは `<br>` が残る。
+- **4.260.0 で、種別の行の後ろに式だけを書いた Alert の見本を足した**（[BUG-188](../bugs/2026-12-29-bug-188-display-math-in-alert.md), MD-060, MD-040）: 「数式」の節の、式から始まる項目のリストの後ろの 1 段落と、Alert 3 つ（3 つ目は、前に文があるもの）。11 行増えたので、後ろの行番号の目印と、コメントの行番号（`L841`・`L944`・`L942`）が 11 ずつ動く。UT-230 のケース 19 の Alert の数は 20 になる。
+- **4.264.0 で、コードブロックから始まる項目の見本を足した**（[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md), DSP-250）: 「コードブロック」の節の終わりに、説明の段落と、項目 3 つのリスト（囲み・番号の入れ子・生 HTML の `<pre>`）。10 行増えたので、後ろの行番号の目印と、コメントの行番号（`L851`・`L954`・`L952`）が 10 ずつ、後ろのコードブロックの目印の番号が 2 ずつ動く。印と高さは CSS と画面の側で決まるので、このゴールデンには出ない。
+- **4.265.0 で、中身が空のコードブロックの見本を足した**（[BUG-193](../bugs/2026-12-29-bug-193-empty-code-block-height.md), DSP-250）: 「コードブロック」の節の終わりに、説明の段落と、空の囲み 2 つ（言語なし・`sh`）。8 行増えたので、後ろの行番号の目印と、コメントの行番号（`L859`・`L962`・`L960`）が 8 ずつ、後ろのコードブロックの目印の番号が 2 ずつ動く。**空の囲みには、行番号の目印が付かない**（中身の行が無い。IMP-129）。高さは CSS で決まるので、このゴールデンには出ない。
+- **4.268.0 で、表のすぐ次のタグだけの行の見本を足した**（[BUG-195](../bugs/2026-12-29-bug-195-tag-line-after-table.md), MD-072）: 「生 HTML」の節の、リストと引用の見本のすぐ後ろに、説明の段落と、表・`<br>`・文字。8 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L970`・`L968`）が 8 ずつ動く。
+- **4.269.0 で、段落の外の `</style>` だけの行の見本を足した**（[BUG-196](../bugs/2026-12-29-bug-196-raw-close-tag-line.md), MD-072）: 表の見本のすぐ後ろに、説明の段落と、`</style>` と文字。5 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L975`・`L973`）が 5 ずつ動く。
+- **4.270.0 で、`<section>` の見本を足した**（[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md), MD-072）: `</style>` の見本のすぐ後ろに、説明の段落と、`id` と `align` を書いた節。8 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L983`・`L981`）が 8 ずつ動く。
+- **4.271.0 で、`<kbd>` を太字・斜体・下付き・見出しの中に書いた見本を足した**（[BUG-198](../bugs/2026-12-30-bug-198-kbd-size.md), DSP-121）: `<section>` の見本のすぐ後ろに、1 つの段落と、生 HTML の `<h3>`（アウトラインにも出る。FR-040）。4 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L987`・`L985`）が 4 ずつ動く。大きさと太さは CSS の決まりなので、ゴールデンには出ない。
+- **4.274.0 で、題の無い折りたたみの見本を足した**（[BUG-200](../bugs/2026-12-30-bug-200-details-without-summary.md), MD-026）: `<kbd>` の見本のすぐ後ろに、`<details open>` を 1 つ。6 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L993`・`L991`）が 6 ずつ動く
+- **4.276.0 で、列の数が合わない表の見本を足した**（[BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md), MD-024）: 「表」の節の表のすぐ後ろに、説明の段落と、見出しが 1 列だけの 3 行。6 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L999`・`L997`）が 6 ずつ動く。
+- **4.277.0 で、表のすぐ次の番号の項目の見本を足した**（[BUG-203](../bugs/2026-12-30-bug-203-block-after-table.md), MD-024）: 上の見本のすぐ後ろに、説明の段落と、表と、`2.` の項目。7 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1006`・`L1004`）が 7 ずつ、後ろの表の目印の番号が 1 ずつ動く。
+- **4.278.0 で、`<style/>` だけの行の見本を足した**（[BUG-204](../bugs/2026-12-30-bug-204-self-closed-raw-tag.md), MD-072）: 「生 HTML」の節の `</style>` の見本のすぐ後ろに、説明の段落と、`<style/>` と文字の 2 行と、空行の後ろの段落。7 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1013`・`L1011`）が 7 ずつ動く。
+- **4.279.0 で、`<tt>` の見本を足した**（[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md), MD-072）: 「生 HTML」の節の `<kbd>` の見本のすぐ後ろに、段落・見出し・`pre`。7 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1020`・`L1018`）が 7 ずつ動く。
+- **4.283.0 で、太字の中の太字の見本を足した**（[BUG-208](../bugs/2026-12-30-bug-208-nested-strong.md), MD-025）: 「水平線・段落・改行」の節の、バックスラッシュの改行のすぐ後ろに、段落を 1 つ。2 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1022`・`L1020`）が 2 ずつ動く。ゴールデンの差は、その段落と行番号だけである
+- **4.287.0 で、区切りの行が届いていない表の見本を足した**（[BUG-212](../bugs/2026-12-30-bug-212-lazy-table-delimiter.md), MD-024）: 「表」の節の `2. 表の外の 2 番` のすぐ後ろに、説明の段落と、項目のすぐ次の表と、引用の中の表。11 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1033`・`L1031`）が 11 ずつ動く。
+- **4.288.0 で、引用の中の表のすぐ次の、届いていない行の見本を足した**（[BUG-213](../bugs/2026-12-30-bug-213-row-outside-container.md), MD-024）: 上の見本のすぐ後ろに、説明の段落と、引用の中の表と、`>` の無い行。7 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1040`・`L1038`）が 7 ずつ、後ろの表の目印の番号が 1 ずつ動く。
+- **4.289.0 で、見出しの行だけの表のあるリストの見本を足した**（[BUG-214](../bugs/2026-12-30-bug-214-list-spacing-bare-table.md), MD-022）: 上の見本のすぐ後ろに、説明の段落と、表をはさんだ 3 つの項目。7 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1047`・`L1045`）が 7 ずつ、後ろの表の目印の番号が 1 ずつ動く。
+- **4.290.0 で、`</br/>` だけの行の見本を足した**（[BUG-215](../bugs/2026-12-30-bug-215-not-a-close-tag-line.md), MD-072）: 「生 HTML」の節の `<style/>` の見本のすぐ後ろに、説明の段落と、`</br/>` と文字の 2 行。5 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1052`・`L1050`）が 5 ずつ動く。
+- **4.291.0 で、タグをはさんだ `$` の見本を足した**（[BUG-216](../bugs/2026-12-30-bug-216-math-across-tags.md), MD-060）: 「数式」の節の、`変数の名前の` の段落のすぐ後ろに 1 段落。2 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1054`・`L1052`）が 2 ずつ動く。
+- **4.292.0 で、文字で出すタグの中のショートコードの見本を足した**（[BUG-217](../bugs/2026-12-30-bug-217-shortcode-in-escaped-tag.md), MD-051）: 「絵文字」の節の、`文字のすぐ後ろに書いた` の段落の項目のすぐ後ろに、1 段落と 2 項目。5 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1059`・`L1057`）が 5 ずつ動く。
+- **4.299.0 で、文字で出すタグのある見出しの見本を足した**（[BUG-222](../bugs/2026-12-30-bug-222-heading-filtered-tag-text.md), MD-021）: 「アンカー」の節の `数式 $O(\log N)$ の中身` のすぐ後ろに見出しを 1 つと、リンクの一覧に 1 つ。2 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1061`・`L1059`）が 2 ずつ動く。
+- **4.304.0 で、式から始まる項目の見本を 2 つのリストに分けた**（MD-003, MD-060）: 「数式」の節の、`m_1`・`m_2` のリストと、` ```math ` で書いた `m_3` のリスト。間に説明の段落を置く。1 つのリストだと、GitHub は `m_3` をコードのまま出し、`scripts/ghcompare` に毎回違いが出る。3 行増えたので、後ろの行番号の目印と、末尾のコメントの行番号（`L1064`・`L1062`）が 3 ずつ動く。**途中のコメントの行番号も `L911` に直した**——4.265.0 の `L859` のまま、4.276.0 からあとに前へ足した見本の分（49 行）がずれていた。
+- **4.305.0 で、数式の中の空きの見本を足した**（[BUG-225](../bugs/2026-12-30-bug-225-math-space-lost.md), MD-060）: 「数式」の節の、HTML の表に 1 行（`\,`・`\:`・`\;` を含む式）。この表でいちばん広い式なので、空きが 1 つでも消えると列の幅が変わり、`scripts/ghcompare` が見つける。1 行増えたので、後ろの行番号の目印と、コメントの行番号（`L912`・`L1065`・`L1063`）が 1 ずつ動く。
+- **`showcase.md` に行を足す・消すと、その後ろのすべての `data-line` の値が変わる。** 入力を変えた差分を読むときは、`data-line` の値だけが一様にずれているか（足した行の数だけ）を確かめ、それ以外の差分と分けて読む（4.118.0）。
+- **画像の URL には版（`?v=`）が付かない。** 基準のディレクトリを実在しない `/showcase` にしているため、`os.Stat` に失敗して版を付けない（IMP-118。UT-210 のケース 10）。**基準を実在のディレクトリへ変えない**——版は更新時刻で決まり、チェックアウトのたびに変わるため、ゴールデンが実行環境に依存する（UT-035）。
 
 ### UT-215: PlantUML ブロック
-対象: `renderer.Render`　根拠: FR-024, MD-083 / IMP-119
+対象: `renderer.Render`　根拠: FR-024, MD-083, FR-028 / IMP-119, IMP-129
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -587,11 +1914,12 @@
 | 4 | ` ```puml ` ブロック | 同上（別名。MD-083） |
 | 5 | ` ```PlantUML ` ブロック | 同上（大小を区別しない） |
 | 6 | 同上 | **`data-source` 属性に元のソースが入る**（IMP-119） |
-| 7 | 同上 | `<pre class="plantuml-source">` に元のソースが入る |
-| 8 | ソースに `<` `>` `&` を含む | 属性・本文とも正しくエスケープされる |
+| 7 | 同上 | `pre.plantuml-source` の文字（`textContent`）から末尾の改行を除いたものが、元のソース（`data-source` と同じ）である（各行が `span.line` で包まれる。最後の行の終わりの改行を `span.cl` に入れるかは問わない。ケース 12。4.120.0） |
+| 8 | ソースに `<` `>` `&` を含む | `data-source` の値と、原文の各 `span.cl` の中身が、どちらも正しくエスケープされる |
 | 9 | PlantUML を含む文書 | `Result.NeedsPlantUML` が true |
 | 10 | PlantUML を含まない文書 | `Result.NeedsPlantUML` が **false** |
 | 11 | ` ```mermaid ` ブロック | PlantUML として扱わない（`data-plantuml` を持たない） |
+| 12 | 中身が `@startuml`・空行・`A -> B`・`@enduml` の ` ```plantuml ` ブロック | `pre.plantuml-source` の中が `span.line` の 4 つ（空行も包む）。`data-source` は `"@startuml\n\nA -> B\n@enduml"`（タグを含まない。UT-207 のケース 8 と同じ。4.118.0） |
 
 ### UT-216: PlantUML の取り込み指令の検査
 対象: `renderer.Render`　根拠: MD-084, NFR-032 / IMP-119
@@ -611,14 +1939,14 @@
 | 9 | `!import a.puml` | 同上 |
 | 10 | `!theme x from https://example.com/` | 同上（`from` を伴う） |
 | 11 | `!include <C4/C4_Container>`（標準ライブラリ） | 同上（MD-083。描けないものをエラー図ではなく理由で返す） |
-| 12 | 指令を含むブロック**だけ**の文書 | **`NeedsPlantUML` が false**（IMP-119。読む必要の無い 5 MiB を読ませない） |
+| 12 | 指令を含むブロック**だけ**の文書 | **`NeedsPlantUML` が false**（IMP-119。読む必要の無い資産（`plantuml.js` と `viz-global.js`。`v1.2.0-rc.2` の実測で 4.47 MiB）を読ませない。4.105.0 で「5 MiB」から実測に合わせた） |
 | 13 | 指令を含むブロックと正常なブロックの両方 | `NeedsPlantUML` が true。**指令のブロックだけが除外される** |
 
 > [!IMPORTANT]
-> **ケース 1・2・3 を欠かさない。** 「`!include` という文字列があれば拒む」実装でもケース 4〜11 はすべて通る。**拒んではいけないものを拒んだことは、拒む側のケースでは検出できない。**
+> **ケース 1・2・3 を欠かさない。** 「`!include` という文字列があれば拒む」実装でもケース 4〜8 と 11 はすべて通る（`!include` を含まないケース 9・10 では落ちる。4.105.0 で範囲を直した——それまでは「4〜11」と書いていた）。**拒んではいけないものを拒んだことは、拒む側のケースでは検出できない。**
 
 ### UT-217: 目印の属性
-対象: `renderer.Render`（`refKey` を渡す）　根拠: FR-023, FR-024, FR-061, FR-063, FR-130, FR-141, FR-142, MD-084, NFR-030 / IMP-115, IMP-119, IMP-120
+対象: `renderer.Render`（`Options.RefKey` を渡す）　根拠: FR-023, FR-024, FR-061, FR-063, FR-130, FR-141, FR-142, MD-084, NFR-030, FR-145, FR-146, UI-053, MD-070, FR-029, FR-150 / IMP-115, IMP-119, IMP-120, IMP-121, IMP-125
 
 鍵は `0123456789abcdef` とする。**付かないことを確かめるケースを先に書く**（UT-013）。
 
@@ -629,7 +1957,7 @@
 | 3 | 生 HTML の `<a href="./a.md">` | `data-link` が無い |
 | 4 | `refKey` が空文字 | `data-ref` も `data-link` も出ない（図のブロックの `data-ref` も出ない） |
 | 5 | `- [ ] a` と `- [x] b` | `input` に `0123456789abcdef:task:0` と `…:task:1` |
-| 6 | 入れ子のリストの内側と、ゆるいリストのタスク | **文書の中の出現順**で番号が振られる |
+| 6 | 入れ子のリストの内側と、ゆるいリストのタスク | **描画される順**（IMP-120）で番号が振られる |
 | 7 | GFM の表が 2 つ | `table` に `…:table:0` と `…:table:1` |
 | 8 | 見出し行の 1 列目 / 本体の 2 行目 3 列目 | `…:cell:<t>:0:0` / `…:cell:<t>:2:2` |
 | 9 | `[x](./docs/design.md#api)` | `data-link` の鍵の後ろが `./docs/design.md#api` |
@@ -641,20 +1969,44 @@
 | 15 | 山括弧で囲んだ宛先（`[x](<./a b.md>)`） | `data-link` は `./a b.md`（括弧が外れる。IMP-120） |
 | 16 | リンク先に `"` と `<` と `&` を含む | 属性値としてエスケープされる |
 | 17 | 縦棒だけの本体の行（GFM ではセルがすべて補われる） | その行のどのセルにも `data-ref` が無い（並べ替えは行の順を `data-ref` に頼らない。IMP-229） |
-| 18 | 通常のコードブロック（` ```go `）・言語指定なしのフェンス・` ```math ` | `div.code-block` に `data-ref` が**無い**（目印を付けるのは図のブロックだけ。IMP-120） |
-| 19 | 生 HTML の `<div class="code-block" data-plantuml="1" data-source="…">` の後に ` ```plantuml ` のブロック | 生 HTML の `div` に `data-ref` が無い。**GFM の PlantUML のブロックが `…:plantuml:0`**（生 HTML を数えない） |
+| 18 | 字下げ形式のコードブロック・` ```math `・生 HTML の `<pre>` | `data-ref` が**無い**（FR-145 の対象外。IMP-115, IMP-120）。**4.77.0 で改めた**——v1.1.0 は目印を図のブロックにだけ付けていたが、v1.2.0 でフェンス付きのコードブロックにも `code:` を付ける（ケース 22） |
+| 19 | 生 HTML の `<div class="code-block" data-plantuml="1" data-source="…">` の後に ` ```plantuml ` のブロック / 生 HTML の `<div class="code-block" data-wavedrom="1" data-source="…">` の後に ` ```wavedrom ` のブロック（4.133.0） | 生 HTML の `div` に `data-ref` が無い。**GFM の PlantUML のブロックが `…:plantuml:0`、WaveDrom のブロックが `…:wavedrom:0`**（生 HTML を数えない） |
 | 20 | ` ```mermaid `・` ```plantuml `・` ```mermaid ` の順 | `div.code-block` に `…:mermaid:0` / `…:plantuml:0` / `…:mermaid:1`（**種類ごとに数える**） |
 | 21 | ` ```plantuml ` の正常なブロック・`!include` を含み拒むブロック・正常なブロックの順 | `…:plantuml:0` / `…:plantuml:1`（**`data-puml-error` を持つ拒んだブロックにも付く**）/ `…:plantuml:2`（拒んだものも数える。FR-120 の「同じ対象」と同じ数え方） |
+| 22 | ` ```go `・` ```mermaid `・` ```wavedrom `（4.133.0）・` ```math `・字下げ形式のコードブロック・` ```py `・言語指定の無い `~~~` の順 | フェンス付きのコードブロックと図の `div.code-block` に `…:code:0` / `…:mermaid:0` / `…:wavedrom:0` / `…:code:1` / `…:code:2`（**フェンス付きのコードブロックは、図と別に数える**。**数式と字下げ形式には付かず、番号も飛ばない**。FR-145。IMP-115, IMP-120） |
+| 23 | 前置きが行ごとに違うフェンス付きのコードブロックと、タブの途中から始まる行を持つブロック（UT-118 のケース 20 の 2 つ）と、前置きが行ごとに違う **Mermaid・PlantUML・WaveDrom のブロック**（3 つとも。目印を付けるコードが図の種類ごとに分かれているため。後の 2 つは 4.134.0） | どれにも `data-locked="1"` が付く。前置きのそろったブロックには付かない（UI-053 の淡色の編集ボタン。IMP-115） |
+| 24 | `Options.TextRefs` が真で、段落・ATX と Setext 見出し・詰まったリストの項目・広いリストの項目の段落・引用と Alerts の本文の段落・**本文から参照する**脚注の段落を含み、**あわせてタスク・補われたセルを含む GFM の表・フェンス付きのコードブロック・` ```math `・Mermaid と PlantUML のブロック・生 HTML のブロックを含む文書**（25・26 もこの文書を使う。4.78.0 で明記した——26 は比べる目印が無いと何も確かめない） | `p` / `h1`〜`h6` / `li` に `…:text:<n>` が、**描画される順**に付く（詰まったリストの項目は `li` に付く。IMP-120） |
+| 25 | 24 の文書の、Alerts の見出し（`p.markdown-alert-title`）・表のセル・コードブロック・数式のブロック・生 HTML のブロック | `text:` の目印が無い（FR-146 の対象外。セルは `cell:` の目印を使う） |
+| 26 | 24 の文書を `TextRefs` を偽にして描く | `text:` の目印が 1 つも無く、`task:` / `table:` / `cell:` / `code:` / 図の目印は 24 と同じ（**修飾の目印は編集モードの間だけ**。利用者の判断。IMP-120） |
+| 27 | UT-109 のケース 13 の形 1〜3 | `task:<n>` が**描画される順**（脚注の変換の後の木の順）に付く。形 1: 本文のタスクが `task:0`。形 2: 参照されていない脚注のタスクは描かれず、本文のタスク A が `task:0`。形 3: 脚注 a のタスクが `task:0`（[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)） |
+| 28 | 本文から参照する脚注の定義の中の Mermaid のブロック・コードブロック・段落が、本文のものより前に書いてある文書（`TextRefs` が真） | 本文のものが `mermaid:0` / `code:0` / `text:0`、脚注の中のものが後ろの番号（**すべての目印を同じ木で数える**。図の番号も `walkRefs` が振る。IMP-120） |
+| 29 | `refKey` が空文字で `TextRefs` が真 | `code:` も `text:` も出ない（ケース 4 と同じ） |
+| 30 | `Options.TextRefs` が真で、詰まったリストの項目の `TextBlock` の後ろに、字下げしたフェンスと 2 つ目の `TextBlock` が空行なしで続くもの（`` "- a\n  ```\n  x\n  ```\n  b\n" ``）/ 最初の子がフェンス付きのコードブロックの項目（`` "- ```\n  x\n  ```\n  z\n" ``） | `li` に `…:text:<n>` が 1 つ（`a` の分）/ `li` に `text:` の目印が無い（**`ListItem` の最初の子が `TextBlock` のときだけ数え、2 つ目以降は数えない**。`li` には属性を 1 つしか書けない。画面側の「最初のブロック要素の手前まで」と同じ。4.78.0。IMP-120） |
+| 31 | 一番外に `tags: [a, b]` と `rows: {x: 1}` を持つ YAML の Front Matter の後ろに、GFM の表とタスク `- [ ] a` を置き、`Options.TextRefs` を真にする | Front Matter の器（`div.front-matter`）に `…:frontmatter`。**器の中（表と原文）に `table:` / `cell:` / `task:` / `text:` / `code:` の目印が無く**、本文の GFM の表が `table:0`、タスクが `task:0`（**Front Matter の表を番号に数えない**。並べ替えと編集の対象にしない。FR-029。IMP-120, IMP-125。4.118.0） |
+| 32 | 生 HTML の `<div class="front-matter">x</div>`（Front Matter の無い文書） | その `div` に `data-ref` が無い（Go が器に目印を付けるのは、前処理が見つけた Front Matter の器だけ） |
+| 33 | ` ```wavedrom `・` ```mermaid `・` ```WaveDrom `・` ```plantuml ` の順 | `div.code-block` に `…:wavedrom:0` / `…:mermaid:0` / `…:wavedrom:1` / `…:plantuml:0`（**WaveDrom もほかの図と別に数える**。言語指定の大文字と小文字は区別しない。FR-150。4.133.0） |
+| 34 | `<del>www.example.com</del>` / `<span style="color: #d1242f">www.example.com</span>` / `a <b>www.example.com</b> b`（生 HTML のタグの直後の `www.`） | **どれもリンクになり**（`href` が `http://www.example.com`、`data-link` が `0123456789abcdef:www.example.com`）、**`a` の属性はこの 2 つだけ**（見せ方を変える印を付けない。GitHub のファイルの表示と同じ。MD-070。4.162.0。4.160.0〜4.161.0 は `GitHub view` で文字に見せる印を期待していた。[BUG-089](../bugs/2026-12-19-bug-089-github-view-www-autolink.md)） |
+| 35 | Markdown のリンク: `[図](#fig:a)`（見出しの中のような形）・`#図:1`・`#a:b/c`・`dtw.html#eq:rec`・`a.md?q=x:y`・`#a&#58;b`・`#a\:b`・参照リンク・題のあるもの・`C:/docs/a.md`・`c:\docs\a.md`（ケース 35〜39 は 4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)。`nolink_test.go`） | `href` が今までどおり残り、`data-no-link-github` が 1 つ付く |
+| 36 | 生 HTML の `<a>`: 文の中・ブロックの中・`href` の頭に空白・別の鍵の印を書いたもの / 生 HTML のある文書の Markdown のドライブ文字のリンク | 〃（書き手の印は 2 つにならない） |
+| 37 | `../doc/sds.md#sec:a`・`#a/b:c`・`#a%3Ab`・`#図：1`・`#fig-a`・`https://example.com/a:b`・`HTTPS://…`・`mailto:`・裸の URL・生 HTML の `./x.md#a:b` | 付かない（過検出の検査） |
+| 38 | 脚注（生 HTML の無い文書と、ある文書） | 付かない（行き先に `:` を含む） |
+| 39 | 鍵が空 | 付かない |
 
 > [!IMPORTANT]
-> **ケース 1〜4 と 18・19 を欠かさない。** 5〜17 と 20・21 は「すべてに目印を付ける」実装でも通る。**付けてはならないものに付けると、補われたセルへ書き込もうとして表の形を変え**（FR-142）、**生 HTML の要素が編集や並べ替えの対象になる**（NFR-030）。
+> **ケース 31 は、Front Matter の表を GFM の表と同じ目印で数える誤りを捕まえる**（4.118.0）。数えると、本文の表の番号が 1 つずれ、並べ替えと書き換えが別の表に当たる（IMP-121 の `Locate` は Front Matter の表を知らない）。
+>
+> **ケース 1〜4 と 17〜19 を欠かさない。** 5〜16 と 20・21 は「すべてに目印を付ける」実装でも通る（4.78.0 で 17 を入れ替えた。17 は付かないことを見る）。**付けてはならないものに付けると、補われたセルへ書き込もうとして表の形を変え**（FR-142）、**生 HTML の要素が編集や並べ替えの対象になる**（NFR-030）。**v1.2.0 のケース 25 も同じ側にある**——Alerts の見出しに目印を付けると、MarkView が出した文字を修飾しようとし、見える文字の照合で必ず食い違う。
+>
+> **ケース 27 と 28 は、目印を振る木の時点を見る**（BUG-027。4.75.0 で IMP-120 を改めた）。**番号が `Locate` と一致することは UT-218 のケース 15〜17 が、書き換わる行は UT-109 のケース 13 と UT-110 のケース 23 が見る。** 脚注を末尾に参照の順で書いた文書では、どの時点の木で数えても同じになり、食い違いは見えない。
 >
 > **ケース 21 は、図の順番を「描画するものだけ」で数える誤りを捕まえる。** そう数えると、取り込み指令のブロックより後ろの図がすべて 1 つずれ、再描画で原寸表示や拡大画面を別の図へ引き継ぐ（FR-120）。
+>
+> **ケース 35・36 と 37・38 も両方向である**（4.250.0）。35・36 だけなら「`:` があれば付ける」実装が通り、`GitHub view` で `./x.md#a:b` と脚注の番号が文字になる。
 >
 > **ケース 13 は事実確認で見つかった**（4.42.0）。goldmark の `AutoLink.URL` は `www.` に `http://` を足すため、それを使うと「書かれたとおり」にならない。
 
 ### UT-218: 書き換え位置の特定
-対象: `renderer.Locate`　根拠: FR-141, FR-142, AR-031 / IMP-121
+対象: `renderer.Locate`　根拠: FR-141, FR-142, AR-031, MD-073, FR-161 / IMP-121, IMP-120, IMP-125, IMP-139
 
 位置は正規化後のテキストの上のバイト位置である（IMP-121 の NOTE）。
 
@@ -665,8 +2017,8 @@
 | 3 | `> - [x] a`（引用の中） | `Tasks[0]` が `[5, 6)` |
 | 4 | `-  [ ] a`（空白 2 つ）/ `-` とタブの後の `[x] a` | `[4, 5)` / `[3, 4)` |
 | 5 | `+++` / `a = 1` / `+++` / `- [ ] a`（LF） | `[17, 18)`（**Front Matter を含めたソース上の位置**。除いた長さを足し戻す） |
-| 6 | `---` / `a: 1` / `---` / `- [ ] a`（LF） | `[16, 17)`（ずれない） |
-| 7 | **`---` / `- [ ] a`（LF。閉じの無い YAML）** | **`[7, 8)`**（前処理が足した 1 バイトを引く。IMP-121） |
+| 6 | `---` / `a: 1` / `---` / `- [ ] a`（LF） | `[16, 17)`（**4.116.0 から YAML も前処理が除き、除いた長さを足し戻す**。値は 4.115.0 までと同じ。BUG-042） |
+| 7 | **`---` / `- [ ] a`（LF。閉じの無い YAML）** | **`[7, 8)`**（**ずれは 0**。4.116.0 で、前処理は先頭に空行を足さなくなった。値は 4.115.0 までと同じ。IMP-121, IMP-125） |
 | 8 | 空のセル（縦棒 2 つの間に半角空白 2 つ） | `Content` の `Start` と `Stop` が等しく、**閉じる縦棒の位置**を指す。`Between` は前の縦棒の直後から閉じる縦棒の位置まで |
 | 9 | 行頭に縦棒が無い行 | 最初のセルの `Between` が、行の内容の先頭から始まる |
 | 10 | エスケープした縦棒を含むセル | `Content` が `\` を含む |
@@ -674,11 +2026,26 @@
 | 12 | 見出し行より少ないセルを持つ本体の行 | 足りない列が `nil` |
 | 13 | 引用の中の表 | 引用記号は `Between` の外 |
 | 14 | UT-213 の異常入力 | panic しない |
+| 15 | UT-109 のケース 13 の形 1〜3 | **`Render` が付けた `task:<n>` の n 番目の `Tasks` が、同じ項目の括弧の中を指す。** 形 1: `Tasks[0]` が `- [ ] 本文のタスク` の行。形 2: `Tasks` は 2 つで、参照されていない脚注の `見えないタスク` を含まない。形 3: `Tasks[0]` が `脚注 a のタスク` の行（[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)） |
+| 16 | 脚注の定義の中の表が本文の表より前にある文書（UT-110 のケース 23） | `Tables[0]` が本文の表 |
+| 17 | 脚注の定義の中のコードブロックが本文のものより前にある文書（UT-217 のケース 28） | `Codes[0]` が本文のコードブロック |
+| 18 | `---` / `-` / `a: 1` / `---` / `- [ ] a`（LF。**中に `-` だけの行がある読めない YAML**） | `[18, 19)`（Front Matter は 1〜4 行目。**読めなくても区間は同じに除き、その長さを足し戻す**。UT-211 のケース 11。BUG-042。4.118.0） |
+| 19 | 段落・注釈 `<!-- L1: x -->`・表・注釈 `<!-- TODO -->` の文書と、注釈の 2 行を除いた同じ文書 | `Blocks` が同じ（**一番外側に単独で置かれた注釈を数えない**。コメントの書き込みの確かめ（IMP-139）が、本文のブロックの並びだけを比べられる。集めた注釈そのものは UT-233。4.172.0） |
+| 20 | `- [ ] a` / `<br>` / `- [ ] b` / 空行 / `- [ ] c`（4.249.0。[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)） | `Tasks` が 2 つで、2 つ目が `- [ ] c` の行。描画の `task:` の目印も 2 つ（`- [ ] b` は生 HTML の文字であり、どちらも数えない） |
+| 21 | 表・`<br>`・`\| 3 \| 4 \|`・空行・1 列の表（4.268.0。[BUG-195](../bugs/2026-12-29-bug-195-tag-line-after-table.md)） | `Tables` が 2 つで、1 つ目は 2 行、2 つ目の本文のセルが `5`。描画の `cell:` の目印は 6 つ（`\| 3 \| 4 \|` は生 HTML の文字であり、どちらも数えない） |
+| 22 | `</style>` / `- [ ] a` / 空行 / `- [ ] b`（4.269.0。[BUG-196](../bugs/2026-12-29-bug-196-raw-close-tag-line.md)） | `Tasks` が 1 つで、`b` を指す。描画の `task:` の目印も 1 つ |
+| 23 | 見出しの列が足りない段落 / 空行 / 2 列の表（4.276.0。[BUG-202](../bugs/2026-12-30-bug-202-table-column-count.md)） | `Tables` が 1 つで、2 つ目のほうを指す。描画の `cell:` の目印も 4 つ（**数え方が分かれると、別の表のセルを書き換える**） |
+| 24 | 表 / `2. [ ] t` / 空行 / 1 列の表と `===`（4.277.0。[BUG-203](../bugs/2026-12-30-bug-203-block-after-table.md)） | `Tasks` が 1 つ、`Tables` が 2 つで、どちらも 2 行。描画の `task:` の目印は 1 つ、`cell:` は 6 つ |
+| 25 | `<pre/>` / `- [ ] a` / 空行 / `- [ ] b`（4.278.0。[BUG-204](../bugs/2026-12-30-bug-204-self-closed-raw-tag.md)） | `Tasks` が 1 つで、`b` を指す。描画の `task:` の目印も 1 つ |
+| 26 | 引用の中の見出しの行と `>` の無い区切りの行 / 空行 / 1 列の表（4.287.0。[BUG-212](../bugs/2026-12-30-bug-212-lazy-table-delimiter.md)） | `Tables` が 1 つで、後ろの表を指す。描画の `cell:` の目印は 2 つ |
+| 27 | 引用の中の 1 列の表 / すぐ次の `>` の無い `\| 2 \|` / 空行 / 1 列の表（4.288.0。[BUG-213](../bugs/2026-12-30-bug-213-row-outside-container.md)） | `Tables` が 2 つで、どちらも 2 行。描画の `cell:` の目印は 4 つ（外の行は数えない） |
+| 28 | タスクの項目の中の見出しの行だけの表 / 次のタスク（4.289.0。[BUG-214](../bugs/2026-12-30-bug-214-list-spacing-bare-table.md)） | タスクが 2 つ・表が 1 つ。描画では、どちらも `<p>` の中でチェックボックスと `task:` の目印と行の目印が付く |
+| 29 | `</br/>` / `- [ ] a` / 空行 / `</br>` / `- [ ] b`（4.290.0。[BUG-215](../bugs/2026-12-30-bug-215-not-a-close-tag-line.md)） | `Tasks` が 1 つで、`a` を指す。描画の `task:` の目印も 1 つ |
 
 > [!IMPORTANT]
-> **ケース 1 が、`walkRefs` を共有する理由そのものである**（IMP-120）。数え方を 2 か所に書くと、描画で付けた番号と書き込みで探す番号が食い違い、**別のセルを書き換える。** 片方だけのテストでは見えない。
+> **ケース 1 が、`walkRefs` を共有する理由そのものである**（IMP-120）。数え方を 2 か所に書くと、描画で付けた番号と書き込みで探す番号が食い違い、**別のセルを書き換える。** 片方だけのテストでは見えない。**ケース 15〜17 は、ケース 1 を脚注で崩した形である**（BUG-027。v1.1.0 は `walkRefs` を共有していたが、**走らせる時点の木が違った**）。
 >
-> **ケース 7 は事実確認で見つかった**（4.42.0）。「YAML は位置がずれない」と書いていたが、**閉じの無い `---` では前処理が 1 バイト足していた。**
+> **ケース 7 は事実確認で見つかった**（4.42.0）。「YAML は位置がずれない」と書いていたが、**閉じの無い `---` では前処理が 1 バイト足していた。** **4.116.0 で goldmark-meta を外し、前処理は足さなくなった**（ずれは 0。期待値は変わらない）。**ケース 6・7・18 は、YAML の区間の扱いを変えても位置が変わらないことを見る**（4.118.0）——除いた長さを足し戻すのを忘れると 6・18 が、足さなくなった 1 バイトを引き続けると 7 が落ちる。
 
 ### UT-219: 文書の id の接頭辞
 対象: `renderer.Render`　根拠: AR-053, MD-021, MD-050, MD-072 / IMP-111, IMP-116, IMP-117
@@ -694,10 +2061,12 @@
 | 7 | 見出し・脚注・生 HTML の `id` をすべて含む文書 | **出力のすべての `id` 属性の値が `user-content-` で始まる** |
 | 8 | UT-202 の各入力 | スラッグの部分（接頭辞の後ろ）が UT-202 の期待と一致する |
 | 9 | `## user-content-foo`（見出しの文字が接頭辞で始まる） | `user-content-user-content-foo`（**見出しには必ず付ける**。「二重に付けない」は生 HTML だけ。IMP-117） |
-| 10 | 空の見出し（`#` だけ）が 2 つ | **`id` 属性が無く**、`Heading.ID` が空（`user-content-` だけの id を出さない。IMP-117） |
+| 10 | 空の見出し（`#` だけ）が 2 つ / 記号だけの見出し（`# ???`） | **`id` 属性が無く**、`Heading.ID` が空（`user-content-` だけの id を出さない。IMP-117。MD-020 / MD-021 の「スラッグが空の見出しは ID を持たない」。記号だけの形は 4.105.0 で書き足した） |
 | 11 | 段落の中に書いた `<sup id="status">x</sup>`（行の中の生 HTML） | `user-content-status` |
-| 12 | 生 HTML の `<object>` の中に `# A`（`<object>` の行・空行・`# A`・空行・`</object>` の行）を書き、その後に `<div id="statusbar">x</div>` を書く | 出力に `id="statusbar"` が**無く**、`user-content-statusbar` がある（**`id` の数を数えて走査を省く実装を捕まえる**。bluemonday は `object` を中身ごと捨てるため、Go が出した見出しの `id` 1 つが消え、生 HTML の `id` 1 つと数が合う。IMP-116） |
+| 12 | 段落の `a <pre lang="go">`・空行・`# A`・空行・段落の `b </pre>`・空行・`<div id="statusbar">x</div>` | 出力に `id="statusbar"` が**無く**、`user-content-statusbar` がある。`user-content-a` も無い（**`id` の数を数えて走査を省く実装を捕まえる**。`<pre lang>` の置き換え（IMP-115）が Go の出した見出しの `id` 1 つを飲み込み、生 HTML の `id` 1 つと数が合う。IMP-116。4.161.0 で入力を替えた——4.160.0 までは `<object>` で飲み込ませていたが、4.160.0 から `object` の中身を残すため数が合わなくなっていた。UT-209 のケース 24 と同じ。レビューの指摘） |
 | 13 | 自己終了タグで書いた生 HTML の `<div id="status"/>` | `user-content-status`（**開始タグだけを組み立て直す実装を捕まえる**。bluemonday は自己終了タグのまま出し、ブラウザは開始タグとして扱う。IMP-116） |
+| 14 | `<a id="readme-top"></a>` / `<a name="nm">x</a>` / `<span id="s">x</span>` / `<img src="a.png" id="i">` | `id` が `user-content-readme-top` / `name` が `user-content-nm` / `user-content-s` / `user-content-i`（4.160.0。[BUG-086](../bugs/2026-12-19-bug-086-raw-html-id-anchor.md)） |
+| 15 | `<a name="user-content-x">x</a>` | `name` が `user-content-x`（**二重に付けない**） |
 
 > [!IMPORTANT]
 > **ケース 7 が要である。** 1〜6 は経路ごとの確認であり、**接頭辞を付け忘れた経路が 1 つ残っても 7 だけが落ちる。** 画面の要素を乗っ取る id は 1 つあれば足りる（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)）。
@@ -706,41 +2075,662 @@
 >
 > **ケース 12 と 13 は、ケース 7 を通り抜ける。** 7 の文書は数も合わず、自己終了タグも含まないためである。どちらも**接頭辞の無い `id` が 1 つ残る**だけで BUG-011 が再発する（4.44.0 のレビュー）。
 
-## 31.4 filetree パッケージ（UT-3xx）
+### UT-220: 見える文字の対応付け
+対象: `renderer.Visible` / `renderer.VisibleTexts`　根拠: FR-146, FR-147, AR-031 / IMP-120, IMP-123, IMP-121, IMP-111, IMP-125
 
-### UT-301: フィルタ規則
-対象: `filetree.ReadDir`　根拠: FR-031 / IMP-132
+**部品（数式・画像・脚注の参照）は U+FFFC の 1 文字、脚注の戻りリンクは U+00A0 と `↩`（U+21A9）の 2 文字で表す**（4.77.0。利用者の判断。IMP-123, IMP-266）。表では見える文字を Go の文字列の書き方（`"￼"` など）で書く。目印は、断りが無ければ `text:0` とする。
 
-`t.TempDir()` に構造を作って検証する。
-
-| # | ディレクトリの内容 | 期待 |
+| # | 入力（ソース） | 期待 |
 | --- | --- | --- |
-| 1 | `a.md`, `b.txt`, `c.png` | `a.md` のみ |
-| 2 | `.hidden.md` | 含まれない（ドット始まり） |
-| 3 | `.git/` ディレクトリ | 含まれない |
-| 4 | `node_modules/`, `vendor/`, `dist/`, `build/`, `target/` | いずれも含まれない |
-| 5 | `docs/`（Markdown を含む） | 含まれる |
-| 6 | `A.MD` | 含まれる（拡張子は大文字小文字を区別しない） |
-| 7 | 空のディレクトリ | 結果は空スライス。エラーにしない |
+| 1 | `a\*b &amp; c` | `Visible` が `"a*b & c"`。`Source` は `*` が `[1, 3)`（`\*` の 2 バイト）、`&` が `[5, 10)`（`&amp;` の 5 バイト）、`c` が `[11, 12)`（**エスケープと文字参照を解いた文字を、元の区間に対応させる**） |
+| 2 | `a`・改行・`b`（ソフト改行） | `"a\nb"`、`HardBreaks` が 0 |
+| 3 | `a`・半角空白 2 つ・改行・`b` / `a`・`\`・改行・`b`（ハード改行） | どちらも `"a\nb"`、`HardBreaks` が 1 |
+| 4 | ``x `co` y`` | `"x co y"`、`Atoms` に `[2, 4)`（インラインコードは中の文字。部品） |
+| 5 | `x $a+b$ y` | `"x ￼ y"`、`Atoms` に `[2, 3)`（**数式は 1 文字**） |
+| 6 | `x ![alt](a.png) y` / `x <img src="a.png"> y` | どちらも `"x ￼ y"`（**画像は、生 HTML の `<img>` も 1 文字**） |
+| 7 | `本文[^1]` と `[^1]: 注` | `text:0` が `"本文￼"`（脚注の参照は 1 文字）。脚注の段落 `text:1` が `"注 ↩"`（**戻りリンクは 2 文字**。前の `&#160;` は構文木に無い）。**戻りリンクの 2 文字は `Atoms` に入り、`Source` はどちらも長さ 0**（ソースに無い。選択にかかったら外す。IMP-124 の 3。4.78.0） |
+| 8 | `:sparkles:` / 家族の絵文字（ZWJ でつないだ 5 符号位置） | `"✨"`（部品）/ 長さ 5（**符号位置で数える**） |
+| 9 | `<https://a.b>` / 裸の `www.a.b` / `https://a.b/?c=1&amp;d`（4.163.0） | `"https://a.b"` / `"www.a.b"` / 綴りのまま（どれも中の文字。部品） |
+| 10 | `a<b>c</b>d` | `"acd"`（生 HTML のタグは 0 文字。中の文字は数える） |
+| 11 | `- [ ] 買い物`（`li` の `text:0`） | `"買い物"`（**チェックボックスは 0 文字で、後ろの空白も数えない**。4.76.0） |
+| 12 | `- 親` と、その下に字下げした `- 子` | `text:0` が `"親"`（**入れ子の手前で止め、文字の後ろの改行を数えない**。4.76.0）、`text:1` が `"子"` |
+| 13 | `> [!NOTE]` と `> 本文` | `text:0` が `"本文"`（**Alerts の見出しは修飾できるブロックではない**。IMP-120） |
+| 14 | UT-110 の基本の文書の `TextTarget{Cell: true, Table: 0, Row: 1, Col: 0}` | `"1"`（表のセルも対象） |
+| 15 | `` **a**~~b~~[c](u)`d` `` | `Inlines` に `strong`（`Text` が `[0, 1)`、`Open` が `[0, 2)`、`Close` が `[3, 5)`）/ `strike`（`Text` が `[1, 2)`、`Open` が `[5, 7)`、`Close` が `[8, 10)`）/ `link`（`Text` が `[2, 3)`、`Open` が `[10, 11)`、`Close` が `[12, 16)`）/ `code`（`Text` が `[3, 4)`、`Open` が `[16, 17)`、`Close` が `[18, 19)`。4.86.0 でリンクとコードの記号の区間を足した） |
+| 16 | `<del>x</del>` / `<s>x</s>` / `<strike>x</strike>` / `<span style="color: #d1242f">x</span>` / `<span style="color:#D1242F">x</span>` / `<span style="color: #123456">x</span>` | `Inlines` の `Kind` が `del` / `s` / `strike-tag` / `color`（`Color` が `red`）/ `color`（揺れを許す。`red`）/ `html`（**一覧に無い色は色として読まない**。IMP-116 が通すものと同じ）。あわせて `<span style="color: #d1242f;">x</span>`（末尾の `;`）は `color`（`red`）、`<span style="color: #d1242f; font-weight: bold">x</span>` と `<span style="color: #d1242f !important">x</span>` は `html`。`<span style="color: #d1242f; color: #0969da">x</span>`（`color` が 2 つ）も `html`（**UT-209 のケース 28・35・36 と同じ判定**。4.77.0。2 つの形は 4.78.0 で足した） |
+| 17 | `a<del>b`（閉じが無い）/ `a</del>b`（開きが無い）/ 段落をまたぐ `<del>a` と `b</del>` / `<del>a</s>b`（名前が違う。4.85.0） | `Inlines` に `del` も `s` も無い（**同じブロックの中で、同じ名前の開きと閉じがそろったものだけ**） |
+| 18 | `a <script>x</script> b`（行の中の生 HTML）/ 段落の中の `<input type="checkbox"> c` | `"a <script>x</script> b"` / `" c"`（**4.160.0 から、tagfilter で文字にしたタグは見える文字に数える**——画面にもタグの文字が出る。[BUG-084](../bugs/2026-12-19-bug-084-raw-html-disallowed-tags.md)。4.159.0 までは `"a x b"`。後者は画面側がチェックボックスの後ろの空白を数えないため食い違い、修飾できないだけで済む（IMP-266 の表は GFM のタスクと生 HTML を見分けない）） |
+| 19 | 本文から参照する脚注の定義の段落が、本文の段落より前に書いてある文書 | `text:0` が本文の段落（**目印と同じく、脚注の変換の後の木で数える**。IMP-120, BUG-027） |
+| 20 | 段落 1 つ・見出し 1 つ・表 1 つ（補われたセルを含む）の文書の `VisibleTexts` | 鍵を除いた目印（`text:0` / `text:1` / `cell:0:<行>:<列>`）ごとに、`Visible` と同じ文字列。**補われたセルの目印は無い** |
+| 21 | 存在しない `text:` の番号 | エラーを返す。panic しない |
+| 22 | UT-213 の異常入力 | panic しない |
+| 23 | `` x `a\*b&amp;c` y `` / インラインコードの中の改行（`` `a ``・改行・`` b` ``） | 見える文字が `x a\*b&amp;c y`（`\` と `&amp;` をそのまま数える）/ `a b`（**インラインコードの中はエスケープも文字参照も解かず、改行は半角空白 1 つ**。変換器が `code` の中に書く文字と同じ。ケース 1 の規則をインラインコードに当てはめる実装を捕まえる。4.78.0。IMP-123） |
+| 24 | `+++`・`a = 1`・`+++`・`会議`（TOML の Front Matter）/ `---`・`a: 1`・`---`・`会議`（YAML の Front Matter）/ `---`・`会議`（閉じの無い YAML）/ `---`・`会議`・空行・`---`（対応表でない YAML。4.242.0） | どれも `text:0` が `"会議"`。`会` の `Source` が `[14, 17)` / `[13, 16)` / `[4, 7)` / `[4, 7)`（**`Render`・`Locate` と同じ前処理を使い、ずれを戻す**。UT-218 のケース 5〜7 と同じ。4.78.0。YAML の Front Matter は 4.118.0 で足した——4.116.0 から YAML も前処理が除く。IMP-121, IMP-123） |
+| 25 | UT-217 のケース 30 の 2 つの項目 | `text:0` が `"a"`（2 つ目の `TextBlock` の `b` を数えない）/ その項目に `text:` は無い（4.78.0。IMP-120） |
+| 26 | `x ~~**a**~~ y` / `x **~~a~~** y` / `x ~~[a](u)~~ y` / ``x **`c`d** y`` / `x ~~<del>a</del>~~ y` / ``x ~~a `c`~~ y`` / ```x ``a`b`` y``` / `x ***a*** y` / `<del>**a**</del>` | 記号・タグの区間がその要素のもの（**中身の端が別の要素でも**。`~~**a**~~` の `strike` は `[2, 4)` と `[9, 11)`、`strong` は `[4, 6)` と `[7, 9)`）。インラインコードの閉じは開きと同じ長さの並び（`[7, 9)`）。`Inlines` は入れ子の外側から（`***a***` は `emphasis` が先、`<del>**a**</del>` は `del` が先）（4.86.0。独立したレビューの指摘。IMP-123） |
+| 27 | `[a](u)` / `[](u)` / `[x][r]` / `[x][]` / `[x]`（参照の定義あり）/ `![i](s "t")` | `link` の `Open` は `[0, 1)`、`Close` は `]` から構文の終わりまで（`[2, 6)` / `[1, 5)` / `[2, 6)` / `[2, 5)` / `[2, 3)`）。`image` は `Open` が `[0, 2)`、`Close` が `[3, 11)`、画像の 1 文字の `Source` が `[0, 11)`（4.86.0。IMP-111 の記録） |
+| 28 | `*a**` / `~a~~` / `***a****` | 見える文字は `a*` / `a~` / `a*`。残りの記号の `Source` は `[3, 4)` / `[3, 4)` / `[7, 8)`（**使われた閉じの記号の後ろ**。強調の閉じの記号と重ならない）。`***a****` の `Inlines` は `emphasis`（`[0, 1)`・`[6, 7)`）、`strong`（`[1, 3)`・`[4, 6)`）の順（4.86.0） |
+| 29 | `x &#065; &#x0000041; &#09;y &#13;z`・半角空白・NUL・`w`（4.105.0 で入力に半角空白を書き足した。期待と実物のテストには前からある） | `"x A &#x0000041; \ty \nz \uFFFDw"`（**数値の文字参照は描画と同じ規則**——10 進は基数 10、16 進は 6 桁まで。タブは解く。CR は LF。NUL は U+FFFD）。`A` の `Source` が `[2, 8)`（4.86.0。独立したレビューの指摘） |
+| 30 | `$x$$y$` | `Source` が `[0, 3)` と `[3, 6)`（**続けて書いた数式の区間が重ならない**。4.86.0） |
+| 31 | `` > a$`x + `` と `` > y`$b `` の 2 行（4.205.0） | `Source` が `[2, 3)` `[3, 14)` `[14, 15)`。数式は、バッククォートと途中の引用の記号も含めて 1 つの部品 |
+| 32 | `> a$$x$$, $y` と `> +z$.` の 2 行（4.206.0） | `Source` が `[2, 3)` `[3, 8)` `[8, 9)` `[9, 10)` `[10, 18)` `[18, 19)`。どちらの数式も、区切り・途中の改行・引用の記号を含めて 1 つの部品 |
+| 33 | `x <image src="a.png"> y` / `x <IMAGE SRC="a.png"/> y` / `run <image> y` / `x <image alt="a"> y` / `x <svg><image href="a.png"/></svg> y` / `x </image> y`（4.211.0。[BUG-150](../bugs/2026-12-27-bug-150-image-alias.md)） | 初めの 2 つは `"x ￼ y"`（1 文字の部品）。残りは 0 文字（`"run  y"` / `"x  y"`） |
+| 34 | `a <!DOCTYPE> b <!DOCTYPE html> c`（4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)） | `"a <!DOCTYPE> b  c"` |
+| 35 | `> [!NOTE]<br> ab` と `> c` の 2 行 / `> [!NOTE]<!-- [^ --><br>[^1]` と脚注の定義（4.221.0。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)） | `"ab\nc"` で、`Source` が `[14, 15)` `[15, 16)` `[16, 17)` `[19, 20)`（取り除いた `<br>` と空白を数えない） / `Source` が `[24, 28)`（**位置を探し始めるのは本文の頭から**。種別の行の注釈の中の `[^` を拾わない） |
 
-### UT-302: 並び順
-対象: `filetree.ReadDir`　根拠: FR-031 / IMP-132
+> [!IMPORTANT]
+> **画面側（IMP-266）と同じ数え方であることは、ここでは見えない。** 両側が独立に数えて照合するのが FR-146 の求めであり、**一致は描画スモークが見る**（UT-817。Chromium だけ。WebKitGTK との差は手動テスト。NFR-061）。ここで見るのは、Go 側が IMP-123 の表どおりに数えることである。
+>
+> **ケース 5〜7 の文字は、画面側と同じでなければ照合が必ず食い違う**（4.77.0 で決めた。それまでは「1 文字」とだけ書いており、どの文字かが決まっていなかった）。**ケース 11 と 12 は、4.76.0 で画面側を直した 3 か所のうちの 2 つ**であり（残る 1 つは `br`）、Go 側がそれを数えないことを固定する。
+
+### UT-221: 文字色の一覧
+対象: `renderer.TextColors`　根拠: FR-147, MD-072, FR-070, UI-105 / IMP-116, IMP-123, IMP-124
+
+**表の健全性を見る**（UT-105 のケース 13・14、UT-705 のケース 4〜6 と同じ考え方）。期待値は FR-147 の表から人が書く（UT-031）。
+
+| # | 検証 | 期待 |
+| --- | --- | --- |
+| 1 | 並びと値（名前・Light・Dark） | `red` `#d1242f` `#f85149` / `orange` `#bc4c00` `#db6d28` / `yellow` `#9a6700` `#d29922` / `green` `#1a7f37` `#3fb950` / `blue` `#0969da` `#4493f8` / `purple` `#8250df` `#ab7df8` / `gray` `#59636e` `#9198a1`（**FR-147 の表の並び**） |
+| 2 | 名前 | すべて小文字で、重ならない。`default` を含まない（`default` は色を外す指示。IMP-124） |
+| 3 | Light と Dark の値 | すべて `#` と小文字の 16 進 6 桁（ファイルに書く形。FR-147） |
+
+> [!NOTE]
+> **名前と順はフロントエンドの一覧（IMP-265 の `COLORS`）にも、Light と Dark の値は CSS のトークン（DSP-010）にも書く**（IMP-123）。**フロントエンドの一覧は色の値を持たない**——ファイルへ書く値は Go 側が決め（IMP-124）、画面の色は CSS が決める（IMP-265）。4.105.0 で直した——それまでは「同じ値をフロントエンドの一覧にも書く」と書いていた。3 か所の一致は単体テストでは見えない（フロントエンドと CSS は対象外。UT-002）。ここで固定するのは、サニタイズ（UT-209 のケース 27）と書き込み（UT-120）が使う Go 側の値である。
+
+### UT-222: コードブロックと図の位置
+対象: `renderer.Locate`（`Codes` / `Mermaids` / `PlantUMLs` / `WaveDroms` / `Texts` / `Blocks`）　根拠: FR-145, FR-146, AR-031, FR-150 / IMP-111, IMP-121, IMP-122, IMP-120
+
+位置は正規化後のテキストの上のバイト位置である（UT-218 と同じ）。
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
-| 1 | `b.md`, `a.md`, `dir2/`, `dir1/` | `dir1`, `dir2`, `a.md`, `b.md`（ディレクトリ優先、名前昇順） |
+| 1 | UT-118 の基本の文書 | `Codes[0]` の `Open` が `[0, 3)`、`Close` が `[10, 13)`、`Closed` が真、`Body` が `[6, 10)`、`Lines` が `[6, 7)` と `[8, 9)`、`Info` が `go`、`Prefix` が空、`Locked` が偽 |
+| 2 | `"~~~\na\n~~~\n"` | `Open` が `[0, 3)`、`Close` が `[6, 9)`（`~` の囲いも同じ） |
+| 3 | 文書の終わりで閉じたブロック（`` "```\na" ``） | `Closed` が偽、`Close` が `[5, 5)`（中身の終わりで長さ 0）、`Body` が `[4, 5)` |
+| 4 | 空のブロック（`` "```\n```\n" ``） | `Lines` が空、`Body` が `[4, 4)`、`Close` が `[4, 7)`、`Prefix` が空 |
+| 5 | 引用の中のブロック（UT-118 のケース 11） | `Prefix` が `> `、`Lines` が `[8, 9)` / `[11, 11)` / `[14, 15)`（**前置きの後ろから**。空の行は `>` の後ろの長さ 0 の区間）、`Body` が `[6, 16)`、`Close` が `[18, 21)`、`Locked` が偽（空の行の `>` は許す） |
+| 6 | リストの中のブロック（UT-118 のケース 12） | `Prefix` が半角空白 2 つ |
+| 7 | 前置きが行ごとに違うブロック / タブの途中から始まる行を持つブロック（UT-118 のケース 20） | どちらも `Locked` が真（**描画の `data-locked`（UT-217 のケース 23）と書き込み（UT-118）が同じ値を使う**） |
+| 8 | ` ```go `・字下げ形式のコードブロック・` ```math `・` ```mermaid `・` ```plantuml `・` ```wavedrom `（4.133.0）・` ```py ` の順 | `Codes` が 2 つ（`go` と `py`）、`Mermaids` と `PlantUMLs` と `WaveDroms` が 1 つずつ（字下げ形式と数式は数えない） |
+| 9 | TOML の Front Matter の後のブロック（UT-118 のケース 8） | `Body` が `[18, 20)`（Front Matter を含めたソース上の位置。UT-218 のケース 5 と同じ補正） |
+| 10 | コードブロック 2 つ・Mermaid のブロック 2 つ・PlantUML のブロック 1 つ・WaveDrom のブロック 2 つ（4.133.0）を含む文書 | **`Render` が付けた `code:<n>` / `mermaid:<n>` / `plantuml:<n>` / `wavedrom:<n>` と、`Codes[n]` / `Mermaids[n]` / `PlantUMLs[n]` / `WaveDroms[n]` が同じブロックを指す**（`TextRefs` が真のときと偽のときの両方で突き合わせる。4.78.0）（UT-218 のケース 1 と同じ。IMP-120 と IMP-121 が同じ数え方を共有する） |
+| 11 | 段落 2 つ・見出し 1 つ・詰まったリストの項目 2 つ・Alerts（本文の段落 1 つ）・表 1 つの文書 | `Texts` が 6（Alerts の見出しと表のセルを数えない。`TextRefs` を真にした `Render` の `text:` の数と同じ） |
+| 12 | 中の文字だけが違う 2 つの文書（`# a` / `b` / `- c` と `# x` / `y` / `- z`） | `Blocks` が等しい |
+| 13 | 段落 `a b` を `a`・空行・`b` に割った文書（数が違う）/ `> a`・`>`・`> b`（引用と段落 2 つ）を `- a`（リスト・項目・`TextBlock`）に変えた文書（**数は同じ 3 つで、種類が違う**） | どちらも `Blocks` が違う（**数だけでなく種類も比べる**。IMP-121） |
+| 14 | 段落の文字に `<del>` を差し込んだ文書（`a` → `<del>a</del>`） | `Blocks` が等しい（インラインのタグはブロックを変えない。IMP-124 の 9） |
+| 15 | UT-213 の異常入力 | panic しない |
+| 16 | 開きの囲いの行で終わり、改行も中身も無い文書（`` "```go" ``） | `Codes[0]` の `Body` が `[5, 5)`（文書の終わりで長さ 0）、`Closed` が偽、`Lines` が空、`Info` が `go`（UT-118 のケース 25。IMP-121。4.77.0） |
+| 17 | 中身の 1 行目が空の行の、引用の中のブロック（UT-118 のケース 31）/ リストの中の空のブロック（`` "- ```\n  ```\n" ``）/ リストの中で閉じも中身も無いブロック（`` "- ```" ``） | `Prefix` が `> `、`Locked` が偽（**最初の空でない中身の行から取る**）/ `Prefix` が半角空白 2 つ（**閉じの囲いの行から取る**）/ `Locked` が真（開きの囲いの行の前置きにリストの記号がある）（4.78.0。IMP-122 の「前置き」） |
+| 18 | UT-217 のケース 30 の 2 つの項目 | `Texts` がそれぞれ 1 / 0（`TextRefs` を真にした `Render` の `text:` の数と同じ。4.78.0。IMP-120） |
+| 19 | `>`・タブ・` ``` ` で始まり、同じ前置きで `a` と閉じの囲いが続くブロック / 字下げした `   >`・タブ・` ```go ` の同じ形のブロック / 字下げした `   >`・タブ・` ``` ` の空のブロック | `Open` が `[2, 5)` / `[5, 8)` / `[5, 8)`、`Closed` が真、`Close` が `[12, 15)` / `[23, 26)` / `[14, 17)`、`Prefix` が `>\t` / `   >\t` / `   >\t`、`Locked` が偽、描画に `data-locked` が無い（**開きの囲いの位置に `Pos()` を使わない**。タブの残りの桁数だけずれる。4.86.0。独立したレビューの指摘。IMP-111） |
+
+> [!IMPORTANT]
+> **ケース 12〜14 は書き込みの確かめ（IMP-122 と IMP-124 の 9）の土台である。** `Blocks` の比べ方が甘いと（数だけを比べる、など）、引用をリストに変えるような書き込みを「構造を変えない」と判断して通す。**名前（goldmark のノードの種類の名前）そのものは固定しない**（UT-034, UT-042）。等しいか違うかだけを見る。
+
+### UT-223: PlantUML ファイルの切り分け
+対象: `renderer.SplitPlantUML`　根拠: FR-025, MD-086, MD-083 / IMP-126
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | UT-119 の基本のファイル | 図が 2 つ。`Span` が `[0, 26)` と `[28, 54)`、`Name` が `a` と `b`、`Closed` が真 |
+| 2 | `@StartUML` … `@EndUML` | 図が 1 つ（大文字小文字を区別しない） |
+| 3 | 行頭に空白のある `@startuml` と `@enduml`（`"  @startuml\nA\n  @enduml\n"`） | 図が 1 つ。`Span` が `[0, 23)`（**`@start…` の行の頭から、`@end…` の行の改行の手前まで**） |
+| 4 | `@startmindmap` … `@endmindmap` / `@startjson` … `@endjson` | それぞれ図が 1 つ |
+| 5 | `@startuml` で始まり、`@endmindmap` の行しか無い | 図が 1 つで、ファイルの終わりまで。`Closed` が偽（**同じ種類の `@end…` でだけ終わる**） |
+| 6 | `@startuml` の図の中に `@startmindmap` の行がある | 図が 1 つ（**図の中の別の `@start…` は、その図の `@end…` まで図に含める**） |
+| 7 | 図の前後に `title x` やその他の行 | 図の外の行を無視し、図は 1 つ |
+| 8 | `@end…` の無い図（`"@startuml\nA -> B\n"`） | 図が 1 つ。`Span` が `[0, 17)`（**ファイルの終わりまで**。末尾の改行を含む）、`Closed` が偽（MD-086 の 4） |
+| 9 | `@startuml name` / `@startuml(id=foo)` / `@startuml` の後ろに空白を挟んだ `spaced` と末尾の空白 | `Name` が `name` / `foo` / `spaced`（前後の空白を除く） |
+| 10 | 名前の無い `@startuml` の図の中に `title Hello` / 字下げした大文字の `TITLE Hi` | `Name` が `Hello` / `Hi`（**図の中の最初の `title` の行**） |
+| 11 | 名前のある `@startuml a` の中に `title t` | `Name` が `a`（名前が優先） |
+| 12 | 名前も `title` の行も無い図が 2 つ目 | `Name` が `Diagram 2`（1 起点の図の番号） |
+| 13 | `title` が図の外にだけある / 複数行の `title` と `end title` だけがある | `Name` が `Diagram 1`（どちらも使わない） |
+| 14 | 行の途中の `@startuml`（`x @startuml`）/ `@enduml` の行だけ | 図が 0 個（行頭でなければ始まらない。`@end…` だけでは図にならない） |
+| 15 | 空のファイル / 図の無いファイル | 長さ 0 |
+
+> [!IMPORTANT]
+> **ケース 5 と 6 は、`@end…` の数え方の境界である。** 「次の `@end` で終わる」実装はケース 5 で 2 つ目の図の `@end` まで取り込み、「次の `@start` で終わる」実装はケース 6 で図を 2 つに割る。どちらも図の数が変わり、**書き込みの確かめ（UT-119 のケース 4・5）の判断も一緒に変わる。**
+
+### UT-224: PlantUML ファイルの変換
+対象: `renderer.RenderPlantUMLFile`　根拠: FR-025, FR-040, MD-084, MD-085, MD-086, NFR-013, AR-053, FR-146 / IMP-117, IMP-119, IMP-126
+
+鍵は `0123456789abcdef` とする。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | UT-119 の基本のファイル | 上から `h2`（`id="user-content-a"`、文字 `a`）・図のブロック（`data-plantuml="1"`、`data-ref="…:plantuml:0"`、`data-source` が `"@startuml a\nA -> B\n@enduml"`）・`h2`（`b`）・図のブロック（`…:plantuml:1`）。`Headings` が `{2, "a", "user-content-a"}` と `{2, "b", "user-content-b"}`、`NeedsPlantUML` が真、`NoDiagrams` が偽 |
+| 2 | 同じ名前 `x` の図が 2 つ | `id` が `user-content-x` と `user-content-x-1`（IMP-117 の `slugger`） |
+| 3 | 名前が `**x**` / `<b>y</b>` の図 | 見出しの文字が `**x**` のまま（**Markdown として解かない**）/ `<b>` が要素にならず、文字として出る |
+| 4 | 図 0 は正常、図 1 は `!include` を含む | 図 1 のブロックは `data-plantuml` を持たず `data-puml-error="include"` を持ち、`…:plantuml:1` の目印と見出しはある。図 0 は描画の対象で、`NeedsPlantUML` が真（**図ごとに検査する**。MD-086 の 6） |
+| 5 | すべての図が `!include` を含む | `NeedsPlantUML` が**偽**（資産を読まない。NFR-013, MD-085） |
+| 6 | 図の無いファイル（`"Alice -> Bob\n"`） | `div.code-block`（`data-lang="plantuml"`）の `pre code` に原文が出る。**`data-ref` も `data-plantuml` も無い**。`NoDiagrams` が真、`NeedsPlantUML` が偽、`Headings` が空（`No diagrams found.` の文言は Go 側に書かない。IMP-290） |
+| 7 | `Options.TextRefs` が真 | `text:` の目印が無い（FR-146 の対象外） |
+| 8 | 鍵が空 | `data-ref` が無い |
+| 9 | `@end…` の無い最後の図 | その図の `data-source` がファイルの終わりまで |
+| 10 | 原文に `<` `>` `&` を含む | 属性・本文とも正しくエスケープされる（IMP-119 と同じ） |
+| 11 | UT-213 の異常入力（巨大な入力・不正な UTF-8） | panic しない |
+
+> [!IMPORTANT]
+> **ケース 1 の `data-source` が図ごとであることが要である。** 処理系は 1 回の描画で先頭の図しか描かず、ファイル全体を渡すと 2 つ目以降の図が黙って消える（MD-086。実測）。**ケース 4 と 5 は、拒んだ図を「数えるが描かない」ことを両側から見る**（目印の番号は数え、`NeedsPlantUML` は数えない。IMP-119 と同じ）。
+
+### UT-225: Mermaid ファイルの変換
+対象: `renderer.RenderMermaidFile`　根拠: FR-026, FR-040, MD-082, MD-087, AR-031, FR-146, NFR-013, FR-029 / IMP-115, IMP-127, IMP-125
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `"graph TD\nA-->B\n"` | `div.code-block` が 1 つ（`data-lang="mermaid"`、`data-mermaid="1"`、`data-ref="…:mermaid:0"`、`data-source` が `"graph TD\nA-->B\n"`）。`NeedsMermaid` が真、`NeedsWaveDrom` が偽、`Headings` が長さ 0、`NoDiagrams` が偽 |
+| 2 | 先頭に空行と空白だけの行（`"\n  \n\tgraph TD\n"`） | `data-source` が `"\tgraph TD\n"`（**空白とタブだけの先頭の行を除く**。字下げされた最初の行は残す。MD-087 の 2） |
+| 3 | 先頭に空行のある、Front Matter 付きのファイル（`"\n---\ntitle: t\n---\ngraph TD\n"`） | `data-source` が `"---\ntitle: t\n---\ngraph TD\n"`（構文エラーにしない。MD-087 の 2） |
+| 4 | 空白だけのファイル（`" \n\t\n"`）/ 空のファイル | `HTML` が空、`NoDiagrams` が真、`NeedsMermaid` が偽（MD-087 の 3, NFR-013） |
+| 5 | 図が 2 つ書かれたファイル / MultiMarkdown の文書 | どちらもブロックは 1 つ（**構文を解かない**。処理系の構文エラーとして示す。FR-026, AR-031） |
+| 6 | `Options.TextRefs` が真 / 鍵が空 | `text:` の目印が無い / `data-ref` が無い |
+| 7 | 原文に `<` `>` `&` を含む | 正しくエスケープされる |
+| 8 | UT-213 の異常入力 | panic しない |
+| 9 | **1 行目から** Front Matter を書いたファイル（`"---\ntitle: t\n---\ngraph TD\n"`）を鍵ありで変換する | `div.front-matter` が**無く**、`data-source` が `"---\ntitle: t\n---\ngraph TD\n"`（**Mermaid ファイルの Front Matter は図の設定であり、器を作らない**。今どおり `data-source` に入れて処理系に渡す。FR-029, MD-087。IMP-125。4.118.0） |
+
+> [!NOTE]
+> **ケース 9 は 1 行目から Front Matter を書いたファイルで見る**（4.118.0 の独立したレビュー）。ケース 3 のファイルは先頭が空行のため、Markdown の規則（MD-073）でも Front Matter にならず、Mermaid ファイルにも Front Matter の判定をかける誤りを捕まえない。
+
+### UT-226: 画像ファイルの変換
+対象: `renderer.RenderImageFile`　根拠: FR-027, AR-040, AR-041, FR-040, FR-146 / IMP-116, IMP-118, IMP-128
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `RenderImageFile(<a.png の絶対パス>, "3b9aca00-3")` | `HTML` が `div.image-file` の中の `img` 1 つ。`src` が `/__local/` で始まり、`localurl.Decode` で渡したパスに戻り、クエリが `v=3b9aca00-3`（**渡された版をそのまま付ける**）。`alt` が `a.png`（ベース名） |
+| 2 | 名前が `a"b<&.png` | `alt` の値が `a"b<&.png`（属性値としてエスケープされ、解くと元の名前に戻る） |
+| 3 | 名前に空白・`#`・非 ASCII を含む | `src` を `localurl.Decode` で解くと元のパス（`#` で切れない。IMP-118 と同じ規則） |
+| 4 | 出力 | `Headings` が空、`NeedsMermaid` / `NeedsKaTeX` / `NeedsPlantUML` / `NeedsWaveDrom` が偽、`data-ref` が無い |
+| 5 | 出力 | **サニタイズを通った後も** `class="image-file"` と `/__local/` の `src` が残る（IMP-116。迂回経路を作らない） |
+
+### UT-227: Front Matter の器
+対象: `renderer.Render`　根拠: FR-029, MD-073, UI-057, FR-060, AR-031, NFR-030, FR-072, MD-070 / IMP-125, IMP-111, IMP-116, IMP-138
+
+鍵は `0123456789abcdef` とする。**Go は表と原文の両方を出し、どちらを見せるかはフロントエンドが決める**（IMP-125, IMP-268）。表の形と値の書き方は UT-228（YAML）と UT-229（TOML）が見る。**器を出さないケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `---`・`title: t`・`---`・`# T` を**鍵を空文字にして**変換 | `div.front-matter` が無い（**鍵が空なら器を出さない**。目印と同じ。IMP-120）。`title` は本文にも出ない |
+| 2 | Front Matter の無い文書 / 閉じの区切りの無い `---`・`a: 1` / `---` の間が、空・`# 注釈だけ`・`hello`・`- a`（4.242.0） | `div.front-matter` が無い |
+| 3 | `---`・`title: t`・`---`・`# T` | 出力の**先頭**（`h1` より前）に `div.front-matter` が 1 つ。`data-ref="0123456789abcdef:frontmatter"`・`data-format="yaml"`・`data-line="0123456789abcdef:1"`。中に `div.front-matter-table`（`table`）と `div.front-matter-source`（`pre.chroma`）が 1 つずつ。`h1` の `data-line` は `…:4`（Front Matter の行も数える。FR-028） |
+| 4 | `+++`・`title = "t"`・`+++` | 3 と同じ形で `data-format="toml"` |
+| 5 | 3 の出力 | 器の中に **`hidden` 属性が無い**（隠すのはフロントエンド。IMP-268）。`data-error` が無い |
+| 6 | 3 の出力の原文 | `div.front-matter-source` の文字が `---`・`title: t`・`---` の 3 行（**区切りの行を含めて書かれたとおり**。閉じの区切りの行の後ろの改行の有無は問わない——IMP-125 は定めていない）。各行が `span.line` で包まれ（3 つ）、`pre` に `chroma` のクラス（YAML として色を付ける。`style` 属性は無い。IMP-114）。**`div.code-block` で包まれず、`code:` の目印と `data-lang` が無い**（文書の中のコードブロックではない。コピーと編集のボタンの対象にしない。FR-029, FR-060, UI-057） |
+| 7 | `---`・`title: "<b>x</b> & **y**"`・`---` | 表のセルの文字が `<b>x</b> & **y**`（`b` と `strong` の要素が無い。**値の中の HTML と Markdown を描かない**。MD-073） |
+| 8 | `---`・`a: [1`・`---`・`# T`（読めない YAML） | 器に `data-error` があり、値が `2` か `3`（ファイルの行。YAML の解釈器は崩れた行の手前を報告しうる。UI-057）。**`div.front-matter-table` が無く**、原文はある。`tr` の目印は無い。本文は `h1` だけ（UT-211 のケース 10） |
+| 9 | `+++`・`a = `・`+++`（読めない TOML） | `data-error="2"`（TOML の誤りの行に、開きの区切りの 1 行を足したもの。**行は `toml.Unmarshal` の誤り（`*toml.DecodeError`）から取る**。IMP-125。4.120.0）。`div.front-matter-table` が無い |
+| 10 | `---`・`{}`・`---` / `+++`・`+++`（4.242.0 で、`---`・`---` と `---`・`# 注釈だけ`・`---` を外した。Front Matter ではなくなった） | `div.front-matter-table` も `data-error` も無い（**中身が無いときは表を出さない**。MD-073）。原文はあり、`span.line` が 3 / 2 つ |
+| 11 | 3 の出力 | 器の文字が、**表と原文の両方の**文字を含む（`title` と `t` が表のセルに、`title: t` が原文に）。**器が本文の構文木に入っていない**ことの確かめとして、`h1` の `id` と `Headings` が Front Matter の無い `# T` と同じ |
+| 12 | `---`・`base: &b {x: 1}`・`m: *b`・`---` / `---`・`a: &x 1`・`b: *x`・`---` / `---`・`base: &b {x: 1}`・`m: {<<: *b, y: 2}`・`---` | 器に `data-alias="1"`。表は今どおり出る（MD-073, IMP-125。4.160.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md)） |
+| 13 | `---`・`a: &x 1`・`---`（錨だけで別名が無い）/ `---`・`a: '*x'`・`---`（引用符の中の `*`）/ 3 の出力 / 4 の出力 | `data-alias` が無い（上と両方向） |
+| 14 | `+++`・`title = "t"`・`# 注 https://example.com`・`+++`・`# T`（TOML の注釈の行は本文では見出しになる） | 器の中に `div.front-matter-body` が 1 つあり、`+++` と `title = "t"` の段落・**`id` の無い** `h1`（`注 https://example.com`）・その中の `https://example.com` を指す**目印の無い** `a` を持つ（`url = "https://…"` の形は、引用符の後ろなので GFM でもリンクにならない）。`Headings` は本文の `T` だけ（**アウトラインに入れない**。IMP-269） |
+| 15 | 3 の出力（YAML）/ 9 の出力（読めない TOML） | YAML には `div.front-matter-body` が無い。**読めない TOML にはある**（GitHub は TOML を読まない） |
+| 16 | `+++`・`a = "<script>x</script><img src=x onerror=alert(1)>"`・`+++` | `front-matter-body` の中に `script` の要素も `onerror` も無い（**本文と同じくサニタイズを通り、tagfilter も当たる**） |
+| 17 | 別名を何重にも広げて表を組めない YAML（`a: &a [x, …]`（9 つ）から `f: &f [*e, …]`（9 つ）まで 6 行。UT-228 の上限で読めない） | 器に `data-error` と `data-alias="1"` の両方があり、表が無い（**GitHub は最初の別名で拒むので、表を組めるかに関わらず別名のエラーになる**。4.160.0 までは表を組めたときだけ付け、`GitHub view` で MarkView の文言になっていた。MD-073, IMP-125。4.161.0。[BUG-092](../bugs/2026-12-19-bug-092-github-view-front-matter.md) の直しのレビューの指摘） |
+| 18 | `+++`・`# 注 https://example.com/aを見る`・`+++` | `front-matter-body` の中の `a` が **1 つ**で、文字も `href` も `https://example.com/aを見る`（百分率エンコードは問わない）。**`span[data-link-github]` が無い**（この部分は `GitHub view` でしか見せないので、はじめから GitHub の範囲にする。MD-070, FR-072, IMP-138。4.172.0。[BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)） |
+| 19 | 18 と同じ行を、TOML の後ろの本文にも書いた文書 | 本文の側は UT-235 のケース 12 と同じ（既定の表示の範囲の `a` と、それを囲む `span[data-link-github]`）。**TOML の中の決まりを、本文へ広げない** |
+| 20 | 画像の記法を本文に持つ TOML の文書と、その末尾にコメント（`<!-- L5: x -->`）を足したもの | 2 つの `HTML` が、ブロックの間の空白を除いて同じ（**注釈を足しても、画像の URL が変わらない**。IMP-118, IMP-139。4.172.0。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)） |
+| 21 | 18 の URL を替えた TOML: `www.example.com/aを見る` / `https://日本語.jp/a を見る` / `# [注 https://example.com/aを見る`（閉じていない `[` の後ろ）/ 複数行の文字列の中の `<div>https://example.com/aを見る</div>` / `https://example.com/aとhttps://example.com/b`（そのままと、`[` の後ろの 2 つ） | どれも `front-matter-body` の中の `a` が **1 つ**で、文字が GitHub の範囲。`data-link` も `data-link-github` も無い（**18 だけなら、1 段目の `https://` だけを広げる実装が通る**。IMP-138 の 2 段と `www.`。4.174.0） |
+| 22 | 値の中に、開きと閉じのそろわない生 HTML を持つ TOML: 複数行の文字列の中の `<!-- x` / `<div>` / `<details><summary>` / `</div></div></div>` / `<script`、`title = "a <b>x"` | 本文の見出しと段落が、`div.front-matter` の外の一番上にある。器は 1 つで、`+++` の文字が器の外に出ない（MD-073, IMP-125。4.175.0。[BUG-111](../bugs/2026-12-20-bug-111-toml-body-unclosed-html.md)） |
+| 23 | 値の中に、そろっている `<div>x</div>` を持つ TOML | 22 と同じ（**直す前から変わらないこと**） |
+| 24 | 値の中に `<!DOCTYPE>` と `<!DOCTYPE html>` を持つ TOML（4.218.0。[BUG-157](../bugs/2026-12-27-bug-157-doctype-text.md)） | `front-matter-body` に、初めの 1 つだけが文字で出る（**本文と同じ決まり**） |
+| 25 | YAML の値: `inline $x_1$ or $y_2$` / 括弧の中と句読点の前 / `$$i$$` / `` $`…`$ `` / `$\{d\}$` と `$p<2$` / 引用符と `&` を含むもの / `$a &lt; b$`（文字参照。**値は書いたとおりの `a &lt; b`**。4.233.0。未確認） / 折り返した値・改行を残す値 / リストと入れ子 / URL の後ろ / キー（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)） | 表の文字は書かれたとおりのまま、GitHub が数式にする所だけが `span[data-math-only-github]` に入り、値が TeX。`math-inline` が無く、`NeedsKaTeX` が偽。原文に目印が無い |
+| 26 | `$5 と $10` / `name$^*$`・`関数$f(x)$は` / 数式の直後の `$` / 正規表現の `$` / `\begin{` / `($f(x)$)` / `&#36;a&#36;` / URL の中 | 目印が無い（GitHub も文字のまま出す。**25 と両方向**） |
+| 27 | 別名を使った YAML / 読めない YAML / TOML の表 / 本文にも `$y$` のある文書 / 鍵の無い変換 | 目印が無い / 無い / 無い / 本文は今までどおり `math-inline` / 無い |
+| 28 | TOML の本文の部分: 値の中 / `\\` を含むもの / `_` の組が切るもの / 直前が文字か引用符のもの / 見出しになる注釈の行 / コードの中 / 段落の全体の `$$…$$` | 目印と TeX（`\\` は `\`） / 〃 / 無い / 無い / ある / 無い / `data-display="block"`（文の途中と、自分の行だけのものには付かない） |
+| 29 | 生 HTML で書いた目印（鍵の形でない値・`p`・`td`）と `data-as-math` | どれも属性が落ちる（NFR-030, IMP-116） |
+| 30 | 数式を 4 万個並べた値 / 閉じられない `$` / 5,000 個の項目 / TOML の 4 万個 | 5 秒以内（2 乗に伸びない） |
+| 31 | TOML の `a = "[図](#fig:a)"`（4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)） | 本文の部分の `a` に `data-no-link-github` が付く |
+| 32 | YAML の値が `-` 10 万個の 1 行 / 6,400 字の 1 語（4.256.0。[BUG-184](../bugs/2026-12-29-bug-184-long-yaml-line-highlight.md)） | どちらも 10 秒以内（`-race` は 90 秒）で、表に値が出て、原文の文字と `span.line`（4 個）が同じ。原文の色は、前者に付かず、後者に付く |
+| 33 | YAML の二重引用符の中の `\'`: 値 / リストの 2 つ目（公開ファイルの形） / キー / 日本語の後ろ / 2 つあるもの / 行をまたぐ値 / 錨と型の後ろ / 錨の後ろの注釈と改行 / ほかのエスケープの後ろ / U+2028 の後ろ / 別名もあるもの（4.259.0。[BUG-187](../bugs/2026-12-29-bug-187-yaml-quote-escape.md)） | 器に `data-escape`。値は開きの引用符の「行:桁」（`1:8` / `7:32`（GitHub の実物と同じ） / `1:1` / `1:5` / `1:12` / `2:4` / `1:13` / `2:3` / `1:4` / `3:4` / `3:4`）。表は今どおり出る。最後だけ `data-alias` もある |
+| 34 | 引用符の無い `b\'c` / `'b\'` / `"b\\'c"` / `"b'c"` / 注釈の中 / 改行を残す値（`\|`）の中 / 終わりの印（`...`）の後ろ / 読めない YAML / 読めない TOML | `data-escape` が無い（**33 と両方向**） |
+| 35 | `title: "it\'s"` と、値に `$x$` のある YAML | 表の値は `it's` と `式 $x$`。数式の目印は無い（`GitHub view` では原文を見せる。27 の別名と同じ） |
+| 36 | 二重引用符の値を 9,000 個並べ、最後だけ `\'` を含む YAML | 10 秒以内で、位置は `9002:4` |
+| 37 | 閉じの `---` の後ろに空行があり、本文が続く YAML: 別名で 2 行 / `\'` で 3 行 / 読めない YAML で 3 行 / 後ろに本文が無い 2 行 / 2 行目が空白とタブだけ / 2 行の後ろに字下げのコード（4.273.0。[BUG-199](../bugs/2026-12-30-bug-199-front-matter-error-blank-lines.md)） | 器に `data-tail` があり、値は空行の数（`2` / `3` / `3` / `2` / `2` / `2`）。**原文は閉じの `---` で終わる**（既定の表示の原文を変えない） |
+| 38 | 別名で空行が 1 行 / 空行が無い / 空行が 3 行の、表にする YAML / 空行が 3 行の、読めない TOML | `data-tail` が無い（37 と両方向） |
+| 39 | 別名で、空行が 5,000 行 | `data-tail="1000"` |
+| 40 | 読めない YAML（4.282.0。[BUG-207](../bugs/2026-12-30-bug-207-front-matter-yaml-error-look.md)）: 値の中の `: ` / キーだけの行 / `\|` の中のタブ / タブで下げたリスト / 閉じていない `[` / `**` で始まる値 / 制御文字 / 閉じていない型（`!<x y`。語に `>` を含む） | `data-problem` が、順に `mapping values are not allowed in this context` / `could not find expected ':'` / `found a tab character where an indentation space is expected` / `found character that cannot start any token` / `did not find expected ',' or ']'` / `did not find expected alphabetic or numeric character` / `control characters are not allowed` / `did not find the expected '>'`（初めの 4 つは公開ファイルの描画、残りは libyaml の出力から）。`data-error` もあり、`data-alias` は無い |
+| 41 | 錨の無い別名（`name: *who`） | `data-alias="1"` と `data-error`。`data-problem` は無い |
+| 42 | 読める YAML / 別名 / `\'` / 読めない TOML | `data-problem` が無い（40 と両方向） |
+| 43 | 入れ子が MarkView の上限を超える YAML / 読み手の上限（1 万段）を超える YAML | `data-problem` が無い（GitHub のエラーではない） |
+
+> [!IMPORTANT]
+> **ケース 1・2 と 3 は両方向である。** 1・2 だけなら「器を出さない」実装が通り、3 だけなら鍵が無くても出す実装が通る（テストの変換に器が混ざり、目印の無い器を画面が照合できない）。**ケース 5 は、器がサニタイズを通ること（IMP-125。迂回経路を作らない。AR-031）と対である**——器をサニタイズの後に足し、表か原文に `hidden` を付けて出す実装は、ケース 5 で落ちる。**Go が `hidden` を付けても、サニタイズを通れば落ちる**（UT-209 のケース 45）ため、「Go が付けない」こと自体はここでは見えない（レビューで見る。4.120.0 で理屈を直した）。
+>
+> **ケース 8 の行は範囲で書く**（YAML の解釈器（`go.yaml.in/yaml/v3`）は崩れた行の手前を報告しうる。実現性検討の発見 3）。**`data-error` の値に文言を入れない**（理由の文言はフロントエンドの `strings.js` が作る。IMP-125, IMP-290）。値が空文字になるのは、行が分からないとき（UT-229 のケース 10）と、上限を超えたとき・別名を広げすぎたとき（UT-228 のケース 14〜16、UT-229 のケース 11・12）である。
+>
+> **Front Matter の組み立て（表と、原文の色付け）の中のパニックを `recover` して器を出すこと**（IMP-125。原文の色付けを含めることは 4.123.0）は、正しく組み立てる限り起きず、ここでは作れない（レビューで見る）。上限を超える入力が止まらずに読めないとなることは UT-228 のケース 14〜16 が見る。
+
+### UT-228: Front Matter の表（YAML）
+対象: `renderer.Render`（`div.front-matter-table` の中）　根拠: MD-073, FR-029, UI-057, FR-111 / IMP-125
+
+鍵は `0123456789abcdef` とする。**期待の表は MD-073 の表（いまの GitHub の描き方）による。** 入力はどれも `---` で囲む（行番号は開きの区切りを 1 行目と数える）。セルの文字は `textContent` で比べる。
+
+| # | Front Matter の中身 | 期待 |
+| --- | --- | --- |
+| 1 | `b: 1`・`a: 2` | **縦の表**（`tbody` に 2 行。1 行目の `tr` の中に `th` が `b`・`td` が `1`、2 行目に `th` が `a`・`td` が `2`）。**キーはファイルに書かれた順**（並べ替えない）。各行の `tr` の `data-line` が `…:2` / `…:3` |
+| 2 | `author: {name: n, mail: m}` | `author` の `td` の中に**横の表**（`thead` に `name`・`mail`、`tbody` の 1 行に `n`・`m`）。**入れ子の表の `tr` / `thead` に `data-line` が無い**（行の目印は一番外の行だけ。IMP-125） |
+| 3 | `tags: [a, b]` | `tags` の `td` の中に、**見出しの無い 1 行の表**（`thead` が無く、`tbody` の 1 行に `a`・`b`） |
+| 4 | `items: [{a: 1}, {a: 2}]` | 1 行の表の 2 つのセルに、それぞれ横の表（`a` / `1` と `a` / `2`） |
+| 5 | （4.242.0 で外した。一番外がリストか文字だけのものは Front Matter ではない。[BUG-171](../bugs/2026-12-29-bug-171-leading-rule-not-front-matter.md)。UT-211 のケース 16・17） | — |
+| 6 | `base: &b x`・`ref: *b` | `ref` のセルが `x`（**別名は先のノードで描く**） |
+| 7 | `base: &b {x: 1, y: 2}`・`obj: {<<: *b, y: 3, z: 4}` | `obj` の横の表の見出しが `x`・`y`・`z`、値が `1`・`3`・`4`（**合成で足すのは、その対応表に無いキーだけ**。`<<` の位置に足す。上書きされた `y` は `3`） |
+| 8 | `base: &b {x: 1}`・`<<: *b`・`y: 2`（一番外の合成） | 縦の表の行が `base`・`x`・`y` の順。`x` の行の `data-line` が `…:3`（**合成で足したキーの行番号は `<<` のキーの行**） |
+| 9 | 引用符の無い値: `a: 2021-06-03 00:00:00 +09:00` / `b: 2021-06-03T00:00:00Z` / `c: 2021-6-3 1:02:03.456 +9` / `d: 2021-06-03 12:00:00 -05:30` | `2021-06-03 00:00:00 +0900` / `2021-06-03 00:00:00 UTC` / `2021-06-03 01:02:03 +0900` / `2021-06-03 12:00:00 -0530`（**時差の付いた日時だけを書き直す。時刻を UTC に直さない**。秒より細かい部分を落とし、桁をそろえる。MD-073, IMP-125 の値の規則 1） |
+| 10 | 引用符の無い値: `a: 2021-06-03 00:00:00`（時差なし）/ `b: 2021-06-03`（日付だけ）/ `c: 1_000` / `d: 0x1F` / `e: 1e3` / `f: .5` | どれも**書かれたまま**（`2021-06-03 00:00:00` / `2021-06-03` / `1_000` / `0x1F` / `1e3` / `.5`） |
+| 11 | `a: yes` / `b: On` / `c: TRUE` / `d: no` / `e: off` / `f: False` | `true` / `true` / `true` / `false` / `false` / `false`（大文字小文字を問わない。IMP-125 の値の規則 2） |
+| 12 | `a: null` / `b: ~` / `c: NULL` / `d:`（値が無い） | どれも空のセル（IMP-125 の値の規則 3） |
+| 13 | 引用符の付いた値: `a: "yes"` / `b: '2021-06-03T00:00:00Z'` / `c: "null"`、複数行の値 `d: \|`（次の行から `x` と `y`） | `yes` / `2021-06-03T00:00:00Z` / `null`（**引用符の付いた値はいつも書かれたまま**。引用符は出さない）、`d` は `"x\ny\n"`（改行を文字のまま） |
+| 14 | 一番外の `a` の値に、フロー形式のリストを **31 重**に入れたもの（`a: [[[…[x]…]]]`）/ **32 重** | 31 重は表になる（深さ 32）/ **32 重は読めない**（深さ 33。器に `data-error=""`、表が無い。**入れ子の深さが 32 を超えたら読めないとする**。深さは一番外のノードを 1 と数え、対応表とリストに入るたびに 1 足す。MD-073, IMP-125。4.117.0・4.118.0） |
+| 15 | `a` の値がリストで、項目が **9,998 個** / **9,999 個**（`a` の `th` と `td` を足すと 10,000 / 10,001。4.242.0 で、一番外のリストから改めた） | 9,998 個は表になる / **9,999 個は読めない**（`data-error=""`。**表のセルの数が 10,000 を超えたら読めないとする**。セルは表に出す `th` と `td` の数で、入れ子の表の中も数える。MD-073, IMP-125） |
+| 16 | 自分を指す別名（`a: &a [*a]`）と、別名を何重にも広げる入力（`a: &a [x, x, x, x, x, x, x, x, x, x]`・`b: &b [*a, *a, …]`（10 個）・… を 9 段） | **panic せず、止まらずに**読めないとする（`data-error=""`。**上限で打ち切り、別名を広げきらない**。本文は描く。FR-111, NFR-012。IMP-125。`go test` の打ち切り時間の中で終わること） |
+| 17 | 対応表のキーがリスト（`? [a, b]`・`: v`）/ 数（`1: x`） | キーのセルが空文字 / `1`（**キーが文字でなければ `Value` を出す**。Claude の案） |
+| 18 | 引用符の付いた値の中に U+2028（LS）を含む `a: "x<LS>y"`・`b: 2` / 同じ形で U+2029（PS）/ U+0085（NEL）。引用符の無い値の中に LS を含む `a: x<LS>y`・`b: 2` | どれも `b` の `tr` の `data-line` が `…:3` / 引用符の無いものは読めず、`data-error="2"`（**yaml.v3 は LS / PS / NEL も改行と数えるが、行番号は LF だけを数える**。yaml.v3 の行をそのまま使う実装は `…:4` / `"3"` を付ける。IMP-125, IMP-129。4.123.0。P40 の独立したレビュー） |
+| 19 | 終わりの印（4.255.0。[BUG-183](../bugs/2026-12-29-bug-183-yaml-end-marker.md)）: `title: T`・`...` の後ろに、`値: x: y` のある文章 / `` `x` `` で始まる行（印の後ろに空白） / `*x* y`（印の後ろにタブ） / 何も無い。**印ではないもの**: `a: \|` の値の中の字下げした `...` / `...x: 2` / 値の終わりの `...`。`a: [1, 2`・`...`・`b: 2` | どれも `title` だけの表で、印の後ろの文字は原文にだけ出る（表にも本文にも出ない） / どれも切らない（後ろの `b` の行も表に出る） / 読めない（印の手前が読めないため） |
+
+> [!IMPORTANT]
+> **ケース 9 と 10・13 は両方向である**（MD-073 の値の書き方）。9 だけなら「日時らしいものをすべて書き直す」実装が通り、10・13 だけなら「何も書き直さない」実装が通る。**`yaml.v3` の `Tag`（`!!timestamp` / `!!bool`）で見分ける実装は、9 の `a`（時差の前に空白。v3 は `!!str` と読む）と 11 の `a`・`d`（YAML 1.2 では文字）で落ちる**（IMP-125）。
+>
+> **ケース 14〜16 は 4.117.0 の上限である**（利用者の判断。MD-073）。境界の両側を書く。**深さとセルの数の数え方は 4.118.0 で IMP-125 に書いた**（Claude の案）——数え方が実装とテストで違うと、境界の 1 つの差で通る・落ちるが入れ替わる。**16 を欠くと、`yaml.v3` の `Unmarshal` が持つ別名の抑えが `Node` を自分で辿る組み立てには効かないことを見落とす**（IMP-125）。
+>
+> **ここで見るのは表の構造と文字であり、見た目（本文の表と同じ体裁・表の中の横スクロール。UI-057）はフロント側である**（E2E で見る）。
+
+### UT-229: Front Matter の表（TOML）
+対象: `renderer.Render`（`div.front-matter-table` の中）　根拠: MD-073, FR-029, UI-057, FR-111 / IMP-125
+
+鍵は `0123456789abcdef` とする。入力はどれも `+++` で囲む。**go-toml/v2 の `unstable` パッケージは互換を約束しない**（IMP-125）——版を上げてこのテストが落ちたら、組み立てを新しい版に合わせる（AR-032, IMP-010）。
+
+| # | Front Matter の中身 | 期待 |
+| --- | --- | --- |
+| 1 | `b = 1`・`a = "s"` | 縦の表で `b` / `1`、`a` / `s` の順（書かれた順）。`tr` の `data-line` が `…:2` / `…:3` |
+| 2 | `a.b = 1`・`a.c = 2`（点で区切ったキー） | `a` の 1 行だけで、`td` の中に横の表（`b`・`c` / `1`・`2`）。`a` の行の `data-line` は `…:2`（**最初に現れた式の行**） |
+| 3 | `a = { b = 1, c = 2 }`（インラインの表） | 2 と同じ形 |
+| 4 | `x = 1`・`[t]`・`y = 2` | 縦の表が `x`・`t` の順で、`t` の `td` の中に横の表（`y` / `2`）。`t` の行の `data-line` が `…:3`（**`[t]` の行**。表の式は位置を持たないため、その中のキーのノードの位置を使う。IMP-125） |
+| 5 | `a = [1, 2]` | 見出しの無い 1 行の表（`1`・`2`） |
+| 6 | `[[p]]`・`n = 1`・`[[p]]`・`n = 2`（表の配列） | `p` の `td` の中に 1 行の表、その 2 つのセルにそれぞれ横の表（`n` / `1` と `n` / `2`） |
+| 7 | `a = 0x1F`・`b = 1_000`・`c = 1e3`・`d = 1979-05-27 07:32:00`・`e = true`・`f = 1979-05-27T07:32:00Z`・`g = 1979-05-27T00:32:00-07:00` | どれも**書かれたまま**（`0x1F` / `1_000` / `1e3` / `1979-05-27 07:32:00` / `true` / `1979-05-27T07:32:00Z` / `1979-05-27T00:32:00-07:00`。MD-073。値のノードの生のバイト列）。**`f`・`g` は、YAML の時差の付いた日時の書き直し（UT-228 のケース 9）を TOML にも当てる実装を捕まえる**（4.120.0） |
+| 8 | `a = "x\ty"`（エスケープ）/ `b = 'r\n'`（リテラル文字列）/ `c = """`（次の行から `l1`・`l2"""`） | `x` とタブと `y` / `r\n`（`\` と `n` の 2 文字）/ `"l1\nl2"`（**文字列は引用符を外し、エスケープを解いた中身**。Claude の案） |
+| 9 | 引用符の付いたキーにエスケープを含む（`"a\u0062" = 1`）の後ろに `c = 2` | キーが `ab`、`data-line` が `…:2`。`c` の行は `…:3`（**`Range(Data)` を使って panic しない**。キーのノードの `Raw` を使う。IMP-125） |
+| 10 | `a = 1`・`a = 2`（同じキーを 2 度）/ `[t]`・`[t]`（表を 2 度） | どちらも**読めない**（表が無い。`data-error` は `3` か空文字——誤りの種類で行が取れない経路がある。IMP-125）。**構文だけを見る `unstable` の構文解析器は誤りにしない**ため、`toml.Unmarshal` でも確かめる |
+| 11 | 32 段の表の見出し（`[k1.k2.…k32]`）の中の `x = 1` / 31 段の見出しの中の `x = 1` | **32 段は読めない**（`data-error=""`。一番外の縦の表を 1 と数え、見出しの各段の対応表で 1 ずつ足すと深さ 33）/ 31 段は表になる（深さ 32）（**深さの数え方は UT-228 のケース 14 と同じ**。go-toml は点で区切ったキーの深さを抑えない。MD-073, IMP-125。4.117.0・4.118.0） |
+| 12 | 一番外の配列 `a` の項目が 9,998 個 / 9,999 個 | 9,998 個は表になる（セルは `a` の `th`・`td` の 2 つと項目の 9,998 で 10,000）/ **9,999 個は読めない**（10,001。`data-error=""`。**セルの数え方は UT-228 のケース 15 と同じ**） |
+| 13 | `a = `（値の無い式） | 読めない。`data-error="2"`（UT-227 のケース 9） |
+| 14 | 一番外のキーが 100,000 個（`k1 = 1`〜`k100000 = 1`。約 1.1 MB） | `go test` の打ち切り時間の中で終わり、読めない（セルが 10,000 を超える。`data-error=""`）。**キーごとに `Parser.Shape` で行を求める実装と、先に `toml.Unmarshal` で確かめる実装は終わらない**——go-toml v2.4.3 の `Shape` は呼ぶたびに入力の先頭から改行を数え、`toml.Unmarshal` はキーの数のおよそ 2 乗の時間がかかる（キー 50,000 個でそれぞれ 28 秒・4.2 秒。上限を先に見て `toml.Unmarshal` を呼ばない実装は、100,000 個で 2.5 秒。W1。IMP-125。4.123.0。P40 の独立したレビューとその確かめ） |
+
+> [!IMPORTANT]
+> **ケース 7・8 が「書かれたまま」の要である**（MD-073）。`BurntSushi/toml` や `toml.Unmarshal` の結果から書き出す実装は、7 の `0x1F` を `31`、日時を別の形にする（4.116.0 で go-toml/v2 の `unstable` に替えた理由。利用者の判断）。**ケース 9 は `Parser.Range(Data)` を使う実装の panic を捕まえる**（4.116.0 の独立したレビュー）。**ケース 10 を欠くと、`unstable` の構文解析器だけで読める・読めないを決める実装が通る。**
+>
+> **ケース 11・12 の境界の値は、UT-228 のケース 14・15 と同じ数え方から人が数えて書いた**（UT-031）。数え方を変えたら両方を直す。
+
+### UT-230: 行番号の目印
+対象: `renderer.Render` / `renderer.RenderPlantUMLFile` / `renderer.RenderMermaidFile` / `renderer.RenderWaveDromFile` / `renderer.RenderImageFile`　根拠: FR-028, NFR-030, AR-031, FR-150, FR-151, FR-161 / IMP-129, IMP-111, IMP-112, IMP-113, IMP-115, IMP-119, IMP-125, IMP-126, IMP-127, IMP-128
+
+鍵は `0123456789abcdef` とし、期待の行は `data-line` の値の `:` の後ろを書く（`data-line="0123456789abcdef:3"` を「3」）。入力は正規化後の LF のテキストである——**BOM と CRLF / CR の数え方は正規化（UT-101）と行数（UT-103）が見る**（IMP-129 はその後のテキストの LF を数える）。**付かないことを確かめるケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 下の「基本の文書」を**鍵を空文字にして**変換 | `data-line` も `span.line-mark` も 1 つも無い（**鍵が空なら付けない**。IMP-129） |
+| 2 | 基本の文書 | 引用の `blockquote`、脚注の定義の `li` には目印が**無い**。**`data-line` の値に 15（表の区切りの行）・19 と 23（コードブロックの囲いの行）・30（Setext 見出しの下線の行）が無い**（画面に行が無い。FR-028。値で書いたのは 4.120.0）。`thead` の中の `tr` にも無い（見出しの行の目印は `thead`） |
+| 3 | 基本の文書 | 見出しの `h1` が 1、段落の `p` が 3（2 行の段落は先頭の行）、詰まったリストの `li` が 6 と 7、引用の中の `p` が 9、**Alert の `div.markdown-alert` が 11（`> [!NOTE]` の行）、中の `p` が 12**（FR-028 の表。4.117.0。利用者の判断）、表の `thead` が 14、本文の `tr` が 16 と 17、コードブロックの器 `div.code-block` が 20（**中身の 1 行目**）、水平線の `hr` が 25（**goldmark が脚注の一覧の前に出す `hr` には目印が無い**——文書の中のノードではない）、Setext 見出しの `h1` が 29（**文字の行。下線の行ではない**）、脚注を参照する段落の `p` が 32、文書の末尾に描かれる脚注の中の `p` が 34（**定義の行**。脚注は文書の末尾に描かれる。FR-028） |
+| 4 | 基本の文書の 27 行目の `<div>生 HTML</div>` | **`<div>` の直前に**、中身の無い `<span class="line-mark" data-line="0123456789abcdef:27"></span>` があり、`div` 自身には `data-line` が無い（**書き手の要素に属性を足さない**。IMP-129） |
+| 5 | 基本の文書のコードブロック（中身が `x := 1`・空行・`y := 2`） | 器の中の `span.line` が 3 つ（**空行も 1 つ**。番号は器の行 20 から順に 20・21・22 と当たる。FR-028。4.116.0。利用者の判断） |
+| 6 | ` ```mermaid `・`graph TD`・`A-->B`・` ``` ` / 同じ形の ` ```plantuml `（中身 `@startuml`・`a -> b`・`@enduml`）/ 同じ形の ` ```wavedrom `（中身 `{ signal: [`・`] }`。4.133.0）/ ` ```math `・`a`・` ``` ` / `$$`・`a`・`$$` / `$$a$$`（どれも 1 行目から） | 図の器 `div.code-block` が 2、原文の `span.line` が 2 つ / 器が 2、`span.line` が 3 つ / 器が 2、`span.line` が 2 つ / `div.math-block` が 2 / `div.math-block` が 2 / `div.math-block` が 1（**図と数式は中身の 1 行目**。`$$` だけの行で始まるものはその次の行、1 行の `$$a$$` はその行。FR-028。IMP-113。4.115.0。`$$` の 2 つは 4.120.0） |
+| 7 | 字下げ形式のコードブロック（段落・空行の後の 3 行目と 4 行目に `····a`・`····b`）/ 中身の無いフェンス（` ``` `・` ``` `） | 器が 3、`span.line` が 2 つ / 器に `data-line` が無く、`span.line` も無い（中身の行が無ければ付けない） |
+| 8 | `> [!NOTE]` の次の行に `***`（段落の無い Alert） / `> [!NOTE]` だけ | `div.markdown-alert` が 1、`hr` が 2。中に見出しの `p.markdown-alert-title` のほかの `p` が無く、`data-line` を持つ `p` も無い / 通常の引用の `p` が 1（4.248.0 で改めた。[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)。それまでは、`> [!NOTE]` だけのものを 1 つ目の形として見ていた） |
+| 9 | `- a`・空行・`- b`（広いリスト）/ `- a`・`  - b`（入れ子） | `li` が 1・3、その中の `p` が 1・3 / `li` が 1・2 |
+| 10 | `<details>`・`<summary>s</summary>`・空行・`段落`・空行・`</details>` | 段落の `p` が 4。`span.line-mark` が `<details>` の前に 1、`</details>` の前に 6（**閉じのタグだけのブロックにも目印を書く**。番号を出すかは画面が決める。IMP-129, IMP-267） |
+| 11 | `<table>`・`<tr><td>a</td></tr>`・空行・`<tr><td>b</td></tr>`・`</table>`（**空行で分かれた生 HTML の表**） | `span.line-mark` が 2 つ。1 つ目（1）は `<table>` の直前、2 つ目（4）は 2 つ目の HTML のブロック（`<tr><td>b</td></tr>`）の直前（**HTML のブロックごとに 1 つ**。ブラウザはこの 2 つ目を `<table>` の前へ移すが、それは画面の側の振る舞いであり、ここでは Go の出力だけを見る。番号が表の先頭の行に 1 つだけ出ることは手動テストで見る。IMP-129, IMP-267。4.118.0。利用者の判断） |
+| 12 | `---`・`a: 1`・`b: 2`・`---`・`# T`（YAML の Front Matter） | 器 `div.front-matter` が 1、縦の表の `tr` が 2 と 3、原文の `span.line` が 4 つ、**`h1` が 5**（Front Matter の行も数え、本文の番号はその後から。FR-028, IMP-125） |
+| 13 | `+++`・`a = 1`・`+++`・`# T` / `---`・`a: [1`・`---`・`# T`（読めない YAML） | 器が 1、`tr` が 2、`h1` が 4 / 器が 1、`tr` が無く、原文の `span.line` が 3 つ、`h1` が 4（**読めないときは器と原文の各行だけ**。FR-028） |
+| 14 | `RenderPlantUMLFile`: `@startuml a`・`A -> B`・`@enduml`・空行・`@startuml b`・`C -> D`・`@enduml` | 図の器が 1 と 5（**各図の `@start…` の行**）。**Go が作る各図の見出し `h2`（MD-086）には `data-line` が無い**（図の器と同じ行の番号を 2 度出さない。IMP-129。4.120.0）。原文の `span.line` がそれぞれ 3 つ |
+| 15 | `RenderPlantUMLFile`: `Alice -> Bob`・`x`（図の無いファイル） | コードブロックの器が 1、`span.line` が 2 つ（**図が 1 つも無いファイルのソースは、コードブロックとして各行**。FR-028） |
+| 16 | `RenderMermaidFile`: 空行・空白だけの行・`graph TD`・`A-->B` / 空白だけのファイル | 器が 3（**先頭の空行を除いた最初の行**）/ 目印が 1 つも無い（図を出さない） |
+| 17 | `RenderImageFile` | 目印が 1 つも無い（**画像ファイルには付けない**。FR-028。`RenderImageFile` は鍵を受け取らない（IMP-110）。**鍵を渡して目印を付ける変更をしたときに落ちる確かめ**である） |
+| 18 | 生 HTML の `<p data-line="0123456789abcdef:99">x</p>` | 出力に `data-line="0123456789abcdef:99"` が残る（サニタイズは形だけを縛る。UT-209 のケース 40）。**Go はその値を直さない**——偽装を拒むのは画面の `refs.js` の `lineOf` である（鍵は変換のたびに作られ、書き手は知りようがない。NFR-030, IMP-260。照合は UT-815） |
+| 19 | `testdata/showcase.md` を鍵ありと鍵なしで変換し、**両方の出力から** `data-ref` / `data-link` / `data-line` / `data-locked` / `data-math-github`（4.204.0）/ `data-tex-github`（4.213.0）/ `data-display`（4.220.0。GitHub が独立した行に描くかは、鍵のあるときだけ決める）の属性と `span.line-mark` の要素と `div.front-matter` の要素を取り除き、`span[data-link-github]` の囲みを外す（IMP-138。4.163.0） | **2 つが同じ HTML になる**。鍵ありの出力の `div.markdown-alert` が **21**（`testdata/showcase.md` の、Alert になる引用の数。見本を足すと増える。4.303.0 で、リストの項目の中の表のセルの 1 つが Alert になり、20 から増えた。BUG-224。入れ子の例は普通の引用になる。人が書いたリテラル。UT-031）（**目印を付けても構文木の形が変わらない**。Alerts・タスクリスト・脚注を含む。IMP-129 の「目印のノードを差し込まない」。4.118.0。Claude の案）。**取り除くのは要素と属性だけとし、要素の後ろの空白と改行の違いは比べない**（4.120.0） |
+| 20 | ` ```plantuml `・`@startuml`・`!include x.puml`・`@enduml`・` ``` `（取り込み指令で拒むブロック） | 器（`data-puml-error="include"`）の `data-line` が 2（中身の 1 行目）、`pre.plantuml-source` の `span.line` が 3 つ（**検査で拒んだブロックも、描くブロックと同じく包んで目印を付ける**。FR-028 の「描けなかった図は各行」。IMP-119。4.120.0） |
+| 21 | `a`・空行・`#`（文字の無い見出し）・空行・`b` | `h1` が 3、段落の `p` が 1 と 5（**文字の無い見出しは `Lines()` に区間が無いため、`Pos()` の行**。goldmark v1.8.5 で確かめた。IMP-129。4.120.0） |
+| 22 | `RenderWaveDromFile`: 空行・`{ signal: [`・`] }` / 空白だけのファイル | 器が 2（**先頭の空行を除いた最初の行**）、`span.line` が 2 つ / 目印が 1 つも無い（Mermaid ファイルのケース 16 と同じ処理。FR-151, IMP-129。4.133.0） |
+| 23 | `<!-- note -->`・空行・`\| a \| b \|`・`\| - \| - \|`・`\| 1 \| 2 \|` | **`span.line-mark` が無く、`data-line` の値に 1 が無い。** `thead` が 3、本体の `tr` が 5（**直す前は、画面で表の見出しの行の番号が 1 になった**。4.172.0。[BUG-098](../bugs/2026-12-20-bug-098-comment-line-number.md)） |
+| 24 | 23 の表を、`- x` / `> x` / `# x` / 段落 / ` ```go ` のブロックに替えたもの | どれも `span.line-mark` が無い。`li`（と引用の中の `p`・見出し・段落）が 3、コードブロックの器が 4 |
+| 25 | リストの項目の中の注釈（`- a`・空行・`  <!-- n -->`）/ 引用の中の注釈（`> <!-- n -->`・`>`・`> b`） | どちらも `span.line-mark` が無い（一番外側かどうかを見ない） |
+| 26 | 1 行に 2 つの注釈（`<!-- a --><!-- b -->`）/ 3 行にわたる注釈 / 中身の無い `<!-- -->` / `<!-->` と `<!--->`（HTML では中身の無い注釈） | どれも `span.line-mark` が無い（**注釈と空白だけでできているもの**。コメントとして読む形（MD-093）かどうかは見ない） |
+| 27 | `<!-- a --><b>x</b>` / `<div><!-- a --></div>` / `<!-- a --> 文字` / `<!-- a -->` の後ろに全角の空白（4.174.0） / 閉じのタグだけの `</div>` / `<link>`（サニタイズで消えるタグだけ。E2E-412 の確認内容 7 の検証用データが使う形） | どれも `span.line-mark` が **1 つある**（**過検出の検査**。注釈のほかに中身があるもの。23〜26 と両方向） |
+| 28 | 基本の文書の末尾に、空行とコメント `<!-- L3: x -->` を足したもの | 目印の数と値が、足す前と同じ（脚注の一覧の位置に、注釈の行の番号が出ない。FR-161, IMP-139） |
+| 29 | `> [!NOTE]\`・`> [!NOTE]<br>`・`> [!NOTE]<!-- x -->` と本文 / 2 行にわたる注釈と本文（4.221.0。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)） | `div` が 1、段落が 2 / 段落が 3 |
+| 30 | `> [!NOTE]<br>a`・`> b`・`>`・`> c` / `> [!NOTE]<hr>a`（4.221.0） | `div` が 1 で、**最初の段落に目印が無い**（同じ番号を 2 か所に出さない）。後の段落は 4 |
+| 31 | `> [!NOTE]<br>`・`> - a`（4.221.0） | `div` が 1、`li` が 2 |
+
+基本の文書（行番号は説明のために付けた。入力には含めない）:
+
+```
+ 1  # 見出し
+ 2
+ 3  段落の 1 行目
+ 4  段落の 2 行目
+ 5
+ 6  - 項目 a
+ 7  - 項目 b
+ 8
+ 9  > 引用の段落
+10
+11  > [!NOTE]
+12  > 中の段落
+13
+14  | h1 | h2 |
+15  | --- | --- |
+16  | a | b |
+17  | c | d |
+18
+19  ```go
+20  x := 1
+21
+22  y := 2
+23  ```
+24
+25  ---
+26
+27  <div>生 HTML</div>
+28
+29  Setext 見出し
+30  ===
+31
+32  本文[^1]
+33
+34  [^1]: 脚注の段落
+```
+
+> [!IMPORTANT]
+> **ケース 1・2 と 3 は両方向である。** 3 だけなら「すべての要素に付ける」実装が通り、1・2 だけなら「付けない」実装が通る。**3 の Alert の中の `p` が 12 であることは、IMP-112 の手順 5（`[!NOTE]` の行を `Lines()` から外す）と、段落の行を `Lines()` の最初の区間から求めること（IMP-129）を合わせて見る**——`[!NOTE]` の行を外さない実装は、Alert の見出しと同じ 11 を付ける。**段落の行を `Pos()` で求める実装はここでは捕まらない**（goldmark v1.8.5 の `Paragraph.Pos()` も `Lines()` の最初の区間の頭を返し、同じ 12 になる。4.117.0〜4.122.0 は「`Pos()` を使う実装は 11 を付ける」と書いていたが誤りだった。4.123.0）。
+>
+> **ケース 19 が、IMP-129 の「目印を付けても付けなくても、目印を除けば同じ HTML になる」である**（4.118.0。IMP-129 の「テストの段階で決める」を決めた。Claude の案）。実現性検討の試作では、目印のノードを差し込むと `testdata/showcase.md` の Alert 5 つがすべて普通の引用になり、脚注の一覧で goldmark が落ちた。**比べる相手は鍵なしの変換である**——行の目印だけを外す手段は無く、鍵なしの変換は目印（`data-ref` / `data-link` / `data-line` / `data-locked`）も器も出さない（UT-217 のケース 4、UT-227 のケース 1）。**行の目印が `walkRefs` の番号に入らないこと**（IMP-129）は、目印を付けて変換する UT-217 と UT-218 の期待が 4.115.0 までと変わらないことで見る。
+>
+> **ケース 11 は Go の出力だけを見る**（4.118.0。利用者の判断）。ブラウザが 2 つ目の目印を `<table>` の前へ移した後に、番号が表の先頭の行に 1 つだけ出ること（IMP-267 の「後ろの最初のノードを探すとき、ほかの `span.line-mark` を飛ばす」）は、画面の側の処理であり、手動テストで W1 と L1 の両方で見る（40.5）。
+>
+> **番号を置く位置・見えているかの判断・置き直し（IMP-267）はフロント側で対象外である**（E2E で見る）。ここで見るのは、Go が付ける目印の要素と行だけである。
+
+### UT-231: WaveDrom ブロック
+対象: `renderer.Render`　根拠: FR-150, FR-060, FR-061, FR-028, MD-088, AR-031 / IMP-115, IMP-129（4.133.0）
+
+**WaveDrom として扱わないものを先に置く**（UT-013）。目印の番号は UT-217、書き換える位置は UT-222、`NeedsWaveDrom` は UT-212、行番号の目印は UT-230 が見る。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | ` ```wavejson ` / ` ```wave ` / ` ```json `（中身はどれも `{ signal: [] }`） | どれも **WaveDrom として扱わない**（`data-wavedrom` を持たない普通のコードブロック。別名は対象にしない。MD-088。利用者の判断） |
+| 2 | ` ```wavedrom2 ` | 扱わない（前方一致で拾わない） |
+| 3 | ` ```wavedrom ` | `div.code-block` が `data-wavedrom="1"` を持つ |
+| 4 | ` ```WaveDrom ` / ` ```WAVEDROM ` | 3 と同じ（大文字小文字を区別しない。FR-150） |
+| 5 | 3 のブロック | `data-source` に元のソースが入り、`pre.wavedrom-source` の文字（`textContent`）から末尾の改行を除いたものと同じ |
+| 6 | 中身が JSON5 として読めないもの（`{ signal: [`）/ 式（`{ signal: (window.x = 1, []) }`）/ 空 | どれも 3 と同じ形（**Go 側は WaveJSON を解かず、正しいかも見ない**。描けない理由は画面が出す。AR-031, IMP-115） |
+| 7 | ソースに `<` `>` `&` `"` を含む | `data-source` の値と、原文の各 `span.cl` の中身が、どちらも正しくエスケープされる |
+| 8 | 中身が `{ signal: [`・空行・`] }` の 3 行 | `pre.wavedrom-source` の中が `span.line` の 3 つ（空行も包む）。`data-source` はタグを含まない（UT-207 のケース 8 と同じ） |
+| 9 | 3 のブロックの `pre` | `chroma` のクラスが無い（ハイライタに渡らない。IMP-111 の登録の順） |
+
+> [!IMPORTANT]
+> **ケース 6 の式を、Go 側で弾こうとしない。** 式を実行しないことは画面の読み方（JSON5 で読む。MD-089）で守り、描画スモーク（UT-825）が見る。Go 側で文字を見て弾くと、正しい WaveJSON（文字列の中の `(` など）まで拒む。
+
+### UT-232: WaveDrom ファイルの変換
+対象: `renderer.RenderWaveDromFile`　根拠: FR-151, FR-040, FR-146, MD-090, MD-091, AR-031, NFR-013 / IMP-115, IMP-127（4.133.0）
+
+Mermaid ファイル（UT-225）と同じ処理を、種類だけ変えて呼ぶ（IMP-127）。**取り違えを見つけるため、Mermaid の印が出ないことも見る。**
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `"{ signal: [{ name: 'a', wave: '01' }] }\n"` | `div.code-block` が 1 つ（`data-lang="wavedrom"`、`data-wavedrom="1"`、`data-ref="…:wavedrom:0"`、`data-source` が入力そのもの）。`NeedsWaveDrom` が真、`NeedsMermaid` が偽、`data-mermaid` が無い。`Headings` が長さ 0、`NoDiagrams` が偽 |
+| 2 | 先頭に空行と空白だけの行（`"\n  \n\t{ reg: [] }\n"`） | `data-source` が `"\t{ reg: [] }\n"`（**空白とタブだけの先頭の行を除く**。MD-091 の 2） |
+| 3 | 空白だけのファイル（`" \n\t\n"`）/ 空のファイル | `HTML` が空、`NoDiagrams` が真、`NeedsWaveDrom` が偽（MD-091 の 3, NFR-013） |
+| 4 | JSON5 として読めない中身（`"{ signal: ["`）/ 図でない中身（`"{ a: 1 }"`） | どちらもブロックは 1 つ（**中身を解かない**。理由は画面が出す。AR-031, MD-088） |
+| 5 | `Options.TextRefs` が真 / 鍵が空 | `text:` の目印が無い / `data-ref` が無い |
+| 6 | 原文に `<` `>` `&` を含む | 正しくエスケープされる |
+| 7 | 1 行目から `---`・`a: 1`・`---`・`{ signal: [] }` | `div.front-matter` が無く、`data-source` に `---` の行も入る（**WaveDrom ファイルに Front Matter は無い**。IMP-125） |
+| 8 | UT-213 の異常入力 | panic しない |
+
+### UT-233: 注釈の位置
+対象: `renderer.Render` の `Result.Comments` / `renderer.Locate` の `Locations.Comments`　根拠: FR-160, FR-161, MD-093 / IMP-139, IMP-121（4.172.0）
+
+位置（`Span`）は、正規化後のテキストの上のバイト位置（半開）である。**形（MD-093）が合うかは見ない**——中身の読み方は UT-124 が見る。**集めないものを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | ` ``` ` のブロックの中の `<!-- a -->` / 字下げのコードの中 / リストの項目の中（`- x`・空行・`  <!-- a -->`）/ 引用の中（`> <!-- a -->`）/ 脚注の定義の中 | `Items` が空（**一番外側の子だけ**。FR-160） |
+| 2 | `文 <!-- a -->`（文の途中）/ `<!-- a --><!-- b -->`（1 行に 2 つ）/ `<!-- a --> 文` / `<div>`・`<!-- a -->`・`</div>` | `Items` が空 |
+| 3 | `p`・空行・`<!-- a`（閉じの無い注釈）/ **`<!-->`・`<!--->` だけの行**（`<!--` と `-->` が重なるもの）/ `<!---->` だけの行 | `Items` が空 / **`Items` が空**（範囲が逆になるので集めない。IMP-139）/ 1 つ（中身の無い注釈）。**どれも panic しない**——落ちると、その 1 行があるだけで文書が開けなくなる |
+| 4 | `"p\n\n<!-- a -->\n"` | `Items` が 1 つで `Span` が `[3, 13)`（行末の改行を含まない）、`Tail` が 0 |
+| 5 | `"<!-- a -->\n\np\n"` | `Items` が 1 つ、`Tail` が 1（**末尾の並びは無い**。`Tail == len(Items)`） |
+| 6 | `"<!-- a -->\n\np\n\n<!-- b -->\n\n<!-- TODO -->\n\n"` | `Items` が 3 つ（形の合わないものも入る）、`Tail` が 1（**間と後ろが空白だけなら、続けて並ぶものとする**） |
+| 7 | 3 行にわたり、中に空行のある注釈 | `Span` が、1 行目の頭から `-->` までの全体 |
+| 8 | `<!-- a -->`・空行・`[x]: https://example.com` / `<!-- a -->`・空行・`[^1]: 注`（本文に参照がある） | どちらも `Tail` が 1（**脚注の定義は末尾の一覧へ移り、その場所の並びに現れない**。ソースで確かめないと、後ろに定義があるのに「末尾」とし、コメントを定義の前へ書き足す。IMP-139。リンク参照の定義は goldmark v1.8.5 では子として残るので、捕まえるのは主に脚注のほうである） |
+| 9 | `- a`・空行・`<!-- a -->`・`<!-- b -->`・空行・`p`・空行・`<!-- c -->` / `<!-- a -->` だけの文書 | `AfterList` が 真・真・偽 / 偽（**注釈でない直近のブロック**を見る） |
+| 10 | 4 の前に、YAML（`---`・`a: 1`・`---`）/ TOML（`+++`・`a = 1`・`+++`）の Front Matter を付けたもの | `Span` が、Front Matter の長さの分だけ後ろ（IMP-121 のずれ） |
+| 11 | 1〜10 の文書と `testdata/showcase.md` | **`Render` と `Locate` の結果が同じ** |
+| 12 | 次の文書のそれぞれに、空行と `<!-- L1: x -->` を足す前と後: 段落だけ・脚注のある文書・YAML の Front Matter・画像のある TOML の文書・生 HTML のある文書・数式と図 | **`Render` の `HTML` が、ブロックの間の空白を除いて同じ**（本文を描き直さなくてよい根拠。FR-161） |
+| 13 | 空のファイル / 注釈 1 つだけのファイル | `Items` が空 / 1 つ（`Tail` が 0） |
+| 14 | `RenderPlantUMLFile` / `RenderMermaidFile` / `RenderWaveDromFile` / `RenderImageFile` | `Comments.Items` が空（コメントを読むのは Markdown だけ。FR-160） |
+| 15 | リストの後ろの、空白 1 つで字下げした注釈と、続けて空白 3 つで字下げした 2 行の注釈（後ろに空白 2 つ）（4.178.0） | どちらも集め、`Span` は行の頭から行末の空白まで。`AfterList` が真 |
+| 16 | `<!-- a -->` の後ろに全角の空白 / 改行しない空白（U+00A0） / `<!-- a -->`・空行・全角の空白だけの段落（4.178.0） | `Items` が空 / 空 / 1 つで `Tail` が 1（**どちらも画面に 1 行分の高さで出る**。空白とみなすのは MD-093 の 5 つだけ） |
+| 17 | Front Matter の無い文書 / YAML / TOML / 閉じの無い `---`（4.178.0） | `Locations.Body` が 0 / 13 / 14 / 0（本文の始まり。取り除き方の 2 が使う） |
+| 18 | 閉じていない注釈で終わる生 HTML のブロックの有無: `</div>`・`<!-- x`・空行 / リストの項目の中 / `<title><!-- x`（tagfilter の後ろ）/ 文書の終わり / 閉じた注釈・閉じていない要素・閉じていない属性・文の途中の注釈・一番外側の注釈（4.178.0） | `OpenComment` が前の 4 つは真、後ろは偽（**いつも真なら、コメントを付けるたびに文書を 2 回描く**） |
+| 19 | 2 つの文書の `Digest`: 注釈の有無・Front Matter の有無・図の末尾の空の行 / 段落の文字・入れ子の深さ・コードブロックの空の行（中身のあるもの・無いもの）・見出しの段（4.178.0） | 同じ / 違う（**後ろの 3 つは、種類の並びだけでは気づけない**） |
+
+> [!IMPORTANT]
+> **ケース 8 が要である。** 構文木の最後の子だけを見る実装は、参照の定義の前にあるコメントを「末尾」とみなす。次に付けたコメントが定義の前へ入り、**付けた順と、ファイルの順が食い違う。**
+>
+> **ケース 11 は、目印の数え方（UT-218 のケース 1）と同じ理由で置く。** 読むとき（`Render`）と書くとき（`Locate`）が別の数え方になると、`index` が別のコメントを指す。
+
+
+### UT-235: 裸の URL の自動リンク
+対象: `renderer.Render`　根拠: MD-070, MD-003, MD-073, FR-063, FR-072, FR-111 / IMP-138, IMP-120, IMP-116（4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)）
+
+出力を木にして、**既定の表示のリンク**（`a` の文字と `href`）と、**`GitHub view` のリンク**（`span[data-link-github]` の値と、その外の `a`）の 2 つの並びを、入力ごとに人が書いた値と比べる。断りが無ければ 2 つは同じである。`U` は `https://example.com/a`、`W` は `www.example.com/a`。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `U` の直前が、全角の記号・開きの括弧・日本語・引用符・数字・`:`・インラインコード / 太字・表のセル・タスク・脚注の中 | `U` がリンク |
+| 2 | 直前が ASCII の英字（`ahttps://…`） | リンクが無い |
+| 3 | `HTTPS://EXAMPLE.COM/a` | リンク（`href` のスキームはサニタイズが小文字に直す） |
+| 4 | `http://localhost:8080/a` / `http://127.0.0.1:8080` | リンク（**点の無いホスト**） |
+| 5 | `https://example.a_b` / `www.a_b.com` / `https://` / `https://.com` | リンクが無い |
+| 6 | `ftp://example.com/a` | リンクが無い |
+| 7 | `U` の後ろに `;` `'` `"` / `.,:!?*_~` | 記号を含まない |
+| 8 | `(U)` / `https://example.com/a_(b))` | `U` / 対のある `)` は残し、対の無いものを落とす |
+| 9 | `U&amp;` / `https://example.com/?a=1&amp;b=2` | 後ろの文字参照を落とす / 中は綴りのまま |
+| 10 | `https://example.com/__init__.py` / `https://example.com/a**b**` | **中の記号を書式にしない** |
+| 11 | `U\|b`（段落の中の裸の縦棒）/ 表のセルの中で `\` を付けた縦棒 | どちらも縦棒の後ろの `b` まで（セルの `\` は残らない） |
+| 12 | `U` の後ろに空白なしで日本語（`Uを見る`・`（U）`・`U。次`・`U(日本語)`・`/wiki/日本語`・`Wを見る`・行の終わり・太字の中・見出し）/ `https://example.com\n` | **既定の表示は日本語の手前、`GitHub view` は空白まで** / 既定の表示は `\` の手前 |
+| 13 | `https://日本語.jp/a` | 既定の表示はリンクが無い。`GitHub view` は全体 |
+| 14 | `Uとhttps://example.com/b`（後ろが空白 / 後ろに日本語が続く） | 既定の表示は 2 つ、`GitHub view` は 1 つ。**範囲を入れ子にしない** |
+| 15 | `Uを**見る**よ` / `Uを<b>見る</b>よ` | `GitHub view` は `Uを**見る**よ` / `Uを` |
+| 16 | `W` の直前が空白・全角の記号・引用符 / `www.example.com:8080/a` / `www.` だけ | リンク（`href` に `http://`） |
+| 17 | `W` の直前が日本語・`ー`・英数字 | リンクが無い |
+| 18 | `[U]` / `[W]` / `[U）を見る]`（リンクではない角括弧） | リンク（**2 段目**） |
+| 19 | リンクの文字の中・画像の代替テキスト・インラインコード・山括弧の自動リンク | 増えない |
+| 20 | `http\://example.com/a` | リンク（GitHub はエスケープしてもリンクにする） |
+| 21 | メールアドレスの直前が空白・全角の記号・日本語 / 後ろに日本語 / 角括弧の中 / 記号入り / `\_` 入り / `mailto:` 付き / `foo@bar@example.com` | リンク（最後は 2 つ目の `@` から） |
+| 22 | `foo@example` / `foo@example.1` / `foo@example.com-1` / `@example.com` / `xmpp:foo@example.com` | リンクが無い |
+| 23 | リンクの文字の中のメールアドレス | 増えない |
+| 24 | 生 HTML の `<td>`・`<div>`・`<summary>`・段落の中の `<samp>`・`<tt>`（段落の中と `<div>` の中。4.279.0） | リンク |
+| 25 | 生 HTML の `<pre>`・`<code>`・`<kbd>`・`<a>` の中 / 属性の値 / メールアドレス / 点の無いホスト / 日本語のホスト | リンクが増えない |
+| 26 | 生 HTML の中の終わり: `（U）`・`「U」`・`("U."))`・`U(b)`・全角の空白・後ろの記号・`U*_`・文字参照・`&lt;U&gt;` | 対の無い全角の閉じの括弧も落とす。**`*` と `_` は残す** |
+| 27 | 生 HTML の中の `U）を見る` / `Wを見る` / `U、Wを見る` | 既定の表示と `GitHub view` で範囲が違う（最後は 2 つと 1 つ） |
+| 28 | 段落の中の `<iframe src="U" width="1"></iframe>`（文字で出すタグ。MD-072） | `U` がリンク |
+| 29 | `<a href="https://b.example/">U</a>`（段落の中） | 中の `U` がリンクになる（GitHub と同じ） |
+| 30 | YAML の Front Matter の値の URL・`www.`・メールアドレス | 表の URL と `www.` がリンク。メールアドレスと原文は文字 |
+| 31 | TOML の `url = "U"` | 表と本文の部分のどちらもリンク 1 つ |
+| 32 | `Uを見る` / `https://日本語.jp` の出力 | `<span data-link-github="<鍵>:…"><a href="U" data-link="<鍵>:U">U</a>を見る</span>` / `a` の無い `span` |
+| 33 | 生 HTML の中の `Wを見る` の出力 | 32 と同じ形 |
+| 34 | `Uを**見る 強い**よ`（範囲の途中から始まる太字） | `span` は太字の手前で終わる |
+| 35 | 鍵が空 | `span` も `data-link` も無い |
+| 36 | インラインの数式・ブロック数式・インラインコード・Mermaid のブロックの中（生 HTML のある文書） | リンクが無い |
+| 37 | 空白の無い 512 KB の 1 行（`https://a.bあ`・`(www.a.bあ`・`、https://あ` の繰り返し。Markdown と生 HTML） | 時間内に終わる（UT-213 と同じ打ち切り） |
+
+> [!IMPORTANT]
+> **ケース 12・18・26 が要である。** 12 は「始まりだけを直し、終わりを GitHub に合わせた」実装を、18 は 1 段目だけの実装を、26 は 2 段目に 1 段目の終わりを使う実装を捕まえる。**GitHub が本当にこうするかは、ここでは見ない**——公開ファイルと、push した後の `scripts/ghcompare`（BR-055）で見る。
+
+### UT-236: 大きく出す絵文字の包み
+対象: `renderer.Render`（`emojisize.go`）　根拠: MD-010, MD-051, NFR-030, NFR-011 / IMP-145（4.187.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)）
+
+`E(字)` は `<span class="emoji-lg">字</span>` とする。**`⚠️` などは、字のすぐ後ろに異体字セレクタ（U+FE0F）が付いた形**である（下の表の「無い」は、U+FE0F の無い形）。**テストでは `"\u26a0\ufe0f"` のように符号位置で書く**——画面の上では見分けられず、エディタが落とすこともある。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | MD-051 の 26 種を 1 つずつ書いた段落 | どれも `E(…)`。中は字と U+FE0F の 2 つだけ |
+| 2 | `:warning:` / `:airplane:`（ショートコード） | 1 と同じ（絵文字を直に書いたものと区別しない） |
+| 3 | U+FE0F の無い `⚠` と `↔`（**付いた `⚠️` と同じ段落に置く**——付いた字の無い文書は、何もせずに戻るため）、❤️・☝️・ℹ️・✌️・✅（一覧に無い絵文字）、`1️⃣`（字と U+20E3 の間に U+FE0F） | どれも**包まない** |
+| 4 | コードの中: インラインコード / ` ```go ` / ` ```mermaid ` / 字下げのコード / `<pre>` / `<kbd>` / `<samp>` / `<tt>`（4.279.0。未確認） / **入れ子の `<kbd>` の、内側を閉じた後（`<kbd><kbd>Ctrl</kbd> ⚠️</kbd>`。4.188.0）** / 行の中とブロックの数式 | どれも包まない（図のブロックは、`data-source` も原文のまま） |
+| 5 | Front Matter の値（YAML の表と原文の両方） | 包まない（GitHub の実物で確かめていない。IMP-145） |
+| 6 | 操縦士 🧑‍✈️（つないだ絵文字） | 中の `✈️` だけを `E(…)` に（GitHub と同じ） |
+| 7 | 生 HTML の文字: `<td>⚠️</td>` / `<p align="center">⚠️</p>` / `<summary>⚠️ 注意</summary>` | どれも包む |
+| 8 | 書き手の `<span class="emoji-lg">x</span>` / `<span class="emoji-lg">⚠️</span>` | `class` が消える / 書き手の `span` の中に `E(⚠️)`（**書き手が文字を大きくする手段にしない**。NFR-030） |
+| 9 | 属性の値: `![⚠️](a.png "⚠️")` / `<a href="https://example.com/" title="⚠️">x</a>` | 属性の値は変わらない（タグの中に要素を差し込まない） |
+| 10 | `## ⚠️ 注意` | 見出しの中は包む。**`Heading.Text` が `⚠️ 注意`、id が `user-content-` + U+FE0F + `-注意`**（包みが無いときと同じ。MD-021。4.199.0 で U+FE0F が残るようになった） |
+| 11 | `⚠️⚠️` / `⚠️` のすぐ後ろに文字 `a` | 1 つずつ包む / `E(⚠️)a` |
+| 12 | **包みのほかは変わらない**: 見出し・リスト・表・引用・Alert・コード・図・数式・脚注・画像・生 HTML（注釈と属性の引用符の違いを含む）・文字参照（`&amp;`・`&#34;`・`&nbsp;`）・裸の URL のある文書の、ところどころに `⚠️` を置いたものと、同じ所に `⚠`（U+FE0F 無し）を置いたもの | 前者の `E(⚠️)` を `⚠` に替えると、後者の `HTML` と **1 バイトも違わない**（ほかのトークンは元のバイト列のまま書き出す。IMP-145）。**見出しの `id` に残る U+FE0F だけは別**（MD-021 の 4。4.199.0。1 つだけ残ることも見る） |
+| 13 | 12 の前者を、目印（`RefKey`）と修飾の目印（`TextRefs`）を付けて変換し、`VisibleTexts` を取る | 目印ごとの見える文字が、後者のものに U+FE0F を足したものと同じ（**包みは文字の数え方を変えない**。MD-051。画面の側は UT-817） |
+| 14 | **閉じ忘れた `<kbd>` / `<samp>` の後ろ**: 次の段落・見出し・リストの次の項目・表の次のセル / 開いた段落の外で閉じた `<kbd>` | どれも包む（画面では、まわりのブロックの終わりで閉じる）。**逆向き**: 閉じ忘れた `<kbd>` の中と、閉じ忘れた `<code>`・`<tt>` の後ろの段落（ブラウザが引き継ぐ）は包まない（4.196.0） |
+
+> [!IMPORTANT]
+> **ケース 1 と 3 は両方向である。** GitHub が包むのは 26 種だけであり、「U+FE0F が付いていれば包む」実装は ❤️ や ✌️ まで大きくする（BUG-115 の調査で、公開ファイルの描画で確かめた）。
+>
+> **ケース 12 は、HTML を組み立て直す実装を捕まえる。** 解いて書き直すと、文字参照や引用符の書き方が変わり、ゴールデンと画像の URL の印（UT-210）に響く。
+
+### UT-237: HTML の中の絵文字のショートコード
+対象: `renderer.Render`（`emojihtml.go`・`mathhtml.go`）　根拠: MD-051, MD-060, MD-021, FR-040, NFR-011 / IMP-147, IMP-148, IMP-117（4.207.0。[BUG-146](../bugs/2026-12-27-bug-146-html-emoji-shortcode.md)）
+
+`T` は 🎉（`:tada:`）。断りが無ければ、入力は `<div>` の中の文字である。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | セル・`<summary>`・`<p align>`・`<b>`・`<kbd>`・`<samp>`・`<a>` の中 / `:warning:` | どれも絵文字 / 包む（UT-236 の `E(⚠️)`） |
+| 2 | 最初の `:tada:` の前が: 半角空白 / 続いた文字の頭の改行・タブ（`<br>` のすぐ後ろも） // 英字・`(`・日本語・絵文字・文字の後ろの改行・文字の後ろのタブ・改行しない空白 | 前半は `T`、後半は文字のまま |
+| 3 | `:tada: a:tada: (:tada:)` / `a:tada: b :tada:` / `:foo: a:tada:` と `a:foo: :tada:` / `10:30:45 :tada:` / `a: b :tada:` と `a:日本: b :tada:` / `a:tada:<b> :tada:</b> :tada:` / `:tada::rocket: :foo:tada: :tada:rocket:` / 文字参照の間 / コロンを文字参照で書いた `&#58;tada&#58;`（4.208.0） | 3 つとも `T` / **1 つも替えない** / 知らない名前も「最初」に数える（前者だけ替わる） / 替えない / 名前にならないコロンは数えない（どちらも替わる） / タグで分かれた続きごとに決まる / `T🚀 :foo` と `T` と `Trocket:` / 文字参照は元の形のまま / `T` |
+| 4 | 知らない名前・GitHub だけの画像（`:octocat:`）・大文字の名前 / `<code>`・`<pre>` の中 / 属性の値 / 注釈 / 文字で出すタグ（`<title>:tada:</title>`） | 替えない。**同じ文書の、コードの外の文字は替わる** |
+| 5 | 同じ文書の Markdown の `\:tada: と a:tada:`・`` `:tada:` ``・`a:tada:`・`<b>:tada:</b>` / YAML の Front Matter の値 | `T と aT`・文字・文字・`T`（**Markdown にも同じ決まりが当たる**。UT-238。4.208.0。4.207.0 では `\:tada:` を文字、`a:tada:` を `aT` としていた） / 文字 |
+| 6 | 生 HTML の `:tada: Foo`・`:+1: Baz :foo:`・`a:tada: b`・`:tada: <code>:tada:</code>` の見出しと、Markdown の `## :+1: Bar` | 本文とアウトラインの文字は絵文字（コードの中は文字）。**ID は名前から**（`tada-foo`・`1-baz-foo`・`atada-b`・`tada-tada`・`1-bar`） |
+| 7 | `:tada: https://example.com/a:tada:b :tada:` | URL の中は替わらず、行き先も変わらない。前後は `T` |
+| 8 | `<div>` の中の `<pre lang>`（`go`・`math`・`mermaid`・`text`）と、その後ろの `<p>:tada:</p>` | 中は替わらず、後ろだけ `T` |
+| 9 | 閉じていない引用符・注釈・`<pre lang>` が後ろのブロックを飲み込む文書 / 閉じていない見出し / 書きかけのタグ | **途中で使う印が出力に残らず、2 回描いて同じ** |
+| 10 | 512 KB の 1 行（`:tada:`・`:a`・`::`・`:foo:`・`<b>:tada:</b>` の繰り返し） | 時間内に終わる（UT-213 と同じ打ち切り） |
+| 11 | 閉じ忘れても、外の要素の終わりで閉じるもの（ショートコードと `$…$` の両方を見る）: セルの中の `<pre>` / 閉じが字下げのコードになった `<pre>` / セルの中の `<code>`・項目の中の `<pre>`・Markdown のセルの中の `<code>`（未確認）（4.240.0。[BUG-170](../bugs/2026-12-29-bug-170-html-text-after-unclosed-pre.md)） | 後ろの HTML の中は `T` と数式。閉じ忘れた要素の中は文字 |
+| 12 | 閉じ忘れて、続くもの（未確認）: `<div><code>`・Markdown の段落の中の `<code>` の後ろ / 外の `<code>` を閉じられない、セルの中の `</code>` | すべて文字 / 外の `</code>` までは文字、後ろは `T` と数式 |
+| 13 | `<code>` を閉じ忘れた後ろの `<h3>`・見出しの中の `<code>`（未確認） / 閉じたもの | 見出しの中は `T` と数式で、中で開いた `<code>` の中は文字。見出しの後ろの段落は文字 / 後ろは `T` と数式 |
+| 14 | 600 段の入れ子（木にできない）の中の `<code>:tada:</code>`・`<tt>:tada:</tt>`（4.279.0）と `:tada: $x$` | コードと `tt` の中は文字、外は `T`。数式は文字のまま |
+| 15 | `<div>` の中の `<tt>:tada:</tt> :tada: <tt><b>:tada:</b></tt>`（4.279.0。[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)） | `tt` の中は文字のまま、外は `T` |
+| 16 | `<tt>:tada: $a$</tt>` / `<div>` の中で閉じ忘れた `<tt>` の後ろの段落と `<h3>`（未確認） / セルの中で閉じ忘れた `<tt>` の次のセル | **絵文字だけが文字で、数式は数式** / 段落は文字、見出しは `T` / `T` |
+
+> [!IMPORTANT]
+> **ケース 2 と 3 の、替えないほうが要である。** 「ショートコードをすべて替える」実装も、「1 つずつ前の文字を見る」実装も、前半だけなら通る。**GitHub が本当にこうするかは、ここでは見ない**——公開ファイルと、push した後の `scripts/ghcompare`（BR-055）で見る。
+
+### UT-238: Markdown の文字の絵文字のショートコード
+対象: `renderer.Render`・`renderer.Visible`（`shortcode.go`）　根拠: MD-051, MD-021, FR-040, FR-146, NFR-011 / IMP-147, IMP-117, IMP-123, IMP-138（4.208.0。[BUG-147](../bugs/2026-12-27-bug-147-markdown-shortcode-rule.md)）
+
+`T` は 🎉（`:tada:`）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `:tada: a :tada:` / 太字・リンク・取り消し線の中 / 表のセル / Alerts の印の次の行の頭 | どれも `T` |
+| 2 | 最初の `:tada:` の前が: 日本語・中国語・全角の括弧・絵文字・前の行の文字と改行 / `a:tada: b :tada:` / `10:30:45 :tada:` | **1 つも替えない** |
+| 3 | `:tada: 祝:tada:（:tada:）` / `:tada: a` の次の行の頭の `:tada:` / `:foo: 祝:tada:` | 最初が替わるので、後ろも `T`（知らない名前も最初に数える） |
+| 4 | 太字・斜体・コード・リンク・生 HTML のタグ・注釈・強制改行・数式・画像のすぐ後ろの `:tada:`（それらの前には文字がある） | どれも `T`（続いた文字が、そこで分かれる） |
+| 5 | `:partly\_sunny: a :white\_check\_mark:` / `\:tada: x \:tada\: y` / `&#58;tada&#58; x &colon;tada&#x3a;` / `祝\:tada:` | 絵文字 / `T` / `T` / 文字（前の文字は見る） |
+| 6 | `` `:tada:` `` / 生 HTML の `<code>`（`<kbd>` は `T`） / 閉じていない `<code>` の次の段落（4.239.0） / 画像の代替テキスト / 知らない名前・`:octocat:`・大文字の名前 / `a _b_ :white_check_mark: _c_` | 文字 / 文字 / 次の段落も文字 / **`alt` に `:tada:` が文字のまま入る** / 文字 / 名前の `_` を斜体の記号と取り違えない |
+| 7 | `:tada: https://example.com/a:tada:b :tada:` / `:tada:https://example.com/` / `https://example.com/あ` の次の行の頭の `:tada:` / `x <!--code-->:tada:` | URL の中は替わらず、前後は `T` / どちらも効く / `T`（**`GitHub view` の範囲（`あ` まで）で分かれる**） / `T`（注釈の中身をタグの名前と読まない） |
+| 8 | `## 祝:tada: A` / `## :white\_check\_mark: B` / `## ![:tada: x](a.png)` | 見出しの文字は `祝:tada: A` / `✅ B` / `:tada: x`（画像だけの見出し。4.215.0）、ID は `祝tada-a` / `white_check_mark-b` / 空（**替えても替えなくても、ID は名前から**） |
+| 9 | `x :white\_check\_mark: 祝` の見える文字 / 目印の鍵を付けて描いた画面の文字と、鍵の無い `Visible` の文字（`祝:tada: a`・`https://example.com/あ` と `WWW.example.com/あ` の次の行の頭の `:tada:`・タスク・`:octocat:`） | 絵文字は 1 つの部品で、位置はエスケープを含む綴りの全体 / **すべて同じ** |
+| 10 | TOML の Front Matter の本文（`GitHub view`）の `a = ':tada: x'` / `a = 'y :tada: x'` | 文字（引用符のすぐ後ろ） / `T` |
+| 11 | 256 KB の繰り返し（`:tada: `・`:a`・`::`・`:foo:`・`**:tada:** `・エスケープした名前・1 行ずつの `:tada:`・文字で出すタグと `:tada:` の繰り返し 3 通り（4.292.0）） | 時間内に終わる（UT-213 と同じ打ち切り） |
+| 12 | `<blockquote><pre><code>`・空行・`I :heart: :tada:!`・空行・`</code></pre></blockquote>`・空行・`:tada:`（4.238.0。[BUG-168](../bugs/2026-12-29-bug-168-shortcode-in-code-across-blank-line.md)） / 閉じのタグと同じ段落の後ろの文字 / `code` だけ・`pre` だけ（大文字も） / 間のリスト・引用・表のセル / 文の中で開いて、次の段落で閉じるもの / Front Matter の後ろ | 中は文字のまま、外は `T`。**1 つ目のほかは、GitHub では未確認** |
+| 13 | 項目で閉じ忘れた `<code>`・閉じのタグが無い `<div><pre><code>`（未確認） / 見出し・項目・セルで閉じ忘れた `<pre>` / `<code>` を閉じ忘れた後ろの見出し（`#` と下線） / タグの形の文字（`` `<code>` ``・`\<code>`・注釈の中） / 同じブロックで閉じたもの（4.239.0。[BUG-169](../bugs/2026-12-29-bug-169-unclosed-code.md)。4.238.0 までは、どれも `T` としていた） | 後ろはすべて文字 / 後ろは `T` / 見出しの中だけ `T` / `T` / `T` |
+| 14 | `<tt>:tada:</tt> :tada: <samp>:tada:</samp>` / `<tt>` の中の太字 / 空行をまたぐ `<div><tt>` / 閉じ忘れた `<tt>` の次の段落と見出し（未確認）（4.279.0。[BUG-205](../bugs/2026-12-30-bug-205-tt-tag.md)） | `tt` の中は文字、外と `samp` の中は `T` / 文字 / 中は文字、外は `T` / 段落は文字、見出しは `T` |
+| 15 | `a <X>:tada:</X>`（X は、文字で出すタグの 9 種。4.292.0。[BUG-217](../bugs/2026-12-30-bug-217-shortcode-in-escaped-tag.md)） / 大文字と属性のある `<IFRAME width="1">` / `a <title>x</title>:tada: b :tada:` / 太字とセルの中 | **どれも替えない**（前の文字が `>`） |
+| 16 | `a <title> :tada:</title>:tada:` / `:tada: <title>:tada:</title> 祝:tada:` / `祝:tada: <title> :tada:</title>` / `<title>` の次の行の頭 / 属性の中の `:tada:` が最初（未確認） | すべて `T` / すべて `T` / 替えない / 替えない / 替えない。属性の中のものは、最初が替わるときも文字のまま |
+| 17 | ほかのタグ（`祝<b>:tada:</b>`）・似た名前（`<titles>`）・`<code>` の中・HTML のブロックの中の `<title>` | 今までどおり |
+| 18 | 15・16 の見える文字と、目印の鍵を付けて描いた画面の文字 / 見出し `# a <title>:tada:</title>` の文字 | 同じになる / 絵文字にしない |
+
+> [!IMPORTANT]
+> **ケース 9 の後半が要である。** 替えるかどうかが「続いた文字」で決まるので、画面に描くとき（鍵あり）と、書き換える位置を求めるとき（鍵なし）で文字の区切りが違うと、修飾の指示が 1 文字ずつずれる。
+
+## 31.4 filetree パッケージ（UT-3xx）
+
+**`ReadDir(dir, show, sort)` の引数は、断りが無ければ既定の `Show{Diagrams: true, Images: false}`（FR-037）と `Sort{Key: SortName}`（名前の昇順。FR-038）とする**（UI-110。IMP-134, IMP-137。4.120.0）。
+
+### UT-301: フィルタ規則
+対象: `filetree.ReadDir`　根拠: FR-031, FR-037, UI-030, FR-035, FR-151 / IMP-130, IMP-132, IMP-135
+
+`t.TempDir()` に構造を作って検証する。**表示する種類は、断りが無ければ既定の `Show{Diagrams: true, Images: false}` とする**（FR-037, UI-110。IMP-134）。
+
+| # | ディレクトリの内容 | 期待 |
+| --- | --- | --- |
+| 1 | `a.md`, `b.txt`, `c.png`, `d.puml`, `e.mmd`, `f.iuml` | `a.md`, `d.puml`, `e.mmd`（**画像は既定で隠す。`.iuml` と `.txt` は開けないので出さない**） |
+| 2 | 1 と同じ内容を `Show{Diagrams: true, Images: true}` で | `c.png` も含まれる |
+| 3 | 1 と同じ内容を `Show{Diagrams: false, Images: false}` で | `a.md` のみ（**Markdown は外せない**） |
+| 4 | `.hidden.md` | 含まれない（ドット始まり） |
+| 5 | `.git/` ディレクトリ（中に `a.md`） | 含まれない（**中に Markdown があっても**。空だと、表示する種類を含まないディレクトリとして隠れ、除外の規則を外した実装も通る） |
+| 6 | `node_modules/`, `vendor/`, `dist/`, `build/`, `target/`（それぞれ中に `a.md`） | いずれも含まれない |
+| 7 | `docs/`（Markdown を含む） | 含まれる |
+| 8 | `A.MD` / `B.PUML` | 含まれる（拡張子は大文字小文字を区別しない） |
+| 9 | 空のディレクトリ | 結果は空スライス。エラーにしない |
+| 10 | 2 の結果と、ケース 7 の `docs` の `Kind` | `a.md` が `markdown`、`c.png` が `image`、`d.puml` が `plantuml`、`e.mmd` が `mermaid`、ディレクトリの `docs` は空文字（**ツリーの種類ごとのアイコンの材料**。UI-030。IMP-130） |
+| 11 | **Linux のみ**: `link.md` → ツリールートの外の `x.md` / `link2.md` → `d.txt` / `link3.md` → `y.png` / `dirlink` → `a.md` を含むディレクトリ | `link.md` が `markdown` で含まれる / `link2.md` と `link3.md` は含まれない（名前と実体の種類が違う）/ `dirlink` が、`IsDir` が真・`Kind` が空で含まれる（**種類は `Classify` で決める**。UT-308 のケース 18〜20 と同じ判定。ツリーに出ているものは開ける・展開できる。IMP-131, IMP-135） |
+| 12 | **Linux のみ**: 宛先の無いシンボリックリンク `dead.md` と `a.md` | `a.md` だけが返り、エラーにしない（**`Classify` が失敗した項目はツリーに出さない**。リンク 1 つでディレクトリ全体を失敗にしない。4.78.0。利用者の判断。IMP-131） |
+| 13 | Unix ドメインソケット `s.md` と `a.md` | `a.md` だけが返る（**名前が開ける拡張子でも、ファイルとして扱えないもの（名前付きパイプ・デバイス・ソケット）はツリーに出さない**。要素の型が通常のファイルでないものは `Classify` に回し、`mdfile.NotFile` で決める。IMP-131, IMP-135。4.107.0） |
+| 14 | `bus.wavedrom`, `BUS2.WaveDrom`, `data.json`, `data.json5` | `bus.wavedrom` と `BUS2.WaveDrom` だけが返り、`Kind` がどちらも `wavedrom`。`Show{Diagrams: false}` では 1 つも返らない（**WaveDrom ファイルは図のファイルであり、`.json` は開けるファイルではない**。FR-151, FR-037。4.133.0） |
+
+- **ケース 11・12 は Windows では `t.Skip` し、CI の Linux ジョブで必ず実行する**（シンボリックリンクの作成に権限が要る。UT-035）。
+- **ケース 13 は Windows でも実行する。** Unix ドメインソケットは Windows 10（1803）以降でも作れ、Go はどちらの OS でも `fs.ModeSocket` を返す（名前付きパイプとデバイスは Windows ではディレクトリの中に作れない）。**ソケットのパスには長さの上限（およそ 108 バイト）があり**、`t.TempDir()` の深いパスでは作れないことがあるため、そのディレクトリへ移って（`t.Chdir`）相対の名前で作る。UT-308 のケース 25 も同じ作り方とする（4.107.0）。
+
+### UT-302: 並び順
+対象: `filetree.ReadDir`　根拠: FR-031, FR-038 / IMP-132, IMP-134, IMP-137
+
+`t.TempDir()` に作る。並び順は、断りが無ければ既定の `Sort{Key: SortName}`（名前の昇順）とする（FR-038, UI-110）。**日時の並びと、比べて同じになる名前の並びは UT-310 が見る**（作成日時はファイルシステムで自由に決められない。Windows は `a.md` と `A.md` を同じディレクトリに作れない）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `b.md`, `a.md`, `dir2/`, `dir1/`（ディレクトリはそれぞれ中に `x.md`） | `dir1`, `dir2`, `a.md`, `b.md`（ディレクトリ優先、名前昇順。**空のディレクトリは表示する種類を含まないため出ない**。FR-031。UT-301 のケース 5） |
 | 2 | `B.md`, `a.md` | `a.md`, `B.md`（大文字小文字を区別しない比較） |
-| 3 | `10.md`, `2.md` | `10.md`, `2.md`（辞書順。自然順ソートはしない——仕様どおりであることの確認） |
+| 3 | `10.md`, `2.md` | **`2.md`, `10.md`**（**名前の中の数字の並びを数の大小で比べる**。FR-038。**4.118.0 で期待を逆にした**——`v1.2.0-rc.4` までは文字として比べ、`10.md` が先だった。4.114.0。利用者の判断） |
+| 4 | `b.md`, `a.png`, `c.puml`（`Show{Diagrams: true, Images: true}`） | `a.png`, `b.md`, `c.puml`（**種類で分けて並べない**。名前の昇順だけ。FR-031。4.78.0） |
+| 5 | 下の「名前の例」の 13 個を、表と違う順に作る | **表の順**（FR-038 の名前の比べ方。4.118.0） |
+| 6 | 5 と同じものを `Sort{Key: SortName, Desc: true}` で | 表の逆順 |
+| 7 | `d2/`, `d10/`（それぞれ中に `x.md`）, `a.md`, `b.md` を名前の降順で | `d10`, `d2`, `b.md`, `a.md`（**降順でもディレクトリを先にまとめ、ディレクトリも逆順に並べる**。FR-038） |
+| 8 | 5 と同じものを `Sort{Key: "size"}`（知らない基準）で | 表の順（**名前の昇順として扱う**。IMP-137） |
+
+**名前の例**（期待の順。**描画スモークの UT-814 のケース 19・20 も同じ例を使う**——ツリー（Go）と表の並べ替え（画面）が同じ規則で比べることを、同じ例を両方で確かめて突き合わせる。BR-054。4.118.0。利用者の判断）:
+
+| 順 | 名前 | 前の名前より後ろになる理由 |
+| --- | --- | --- |
+| 1 | `1.md` | — |
+| 2 | `2.md` | 数字の並びを数として比べる |
+| 3 | `10.md` | 同上（2 < 10） |
+| 4 | `a.md` | 数字は文字より前 |
+| 5 | `ｂ.md`（全角の b） | 全角と半角を区別しない（`b` として比べる） |
+| 6 | `chapter2.md` | — |
+| 7 | `chapter10.md` | 名前の中の数字の並びも数として比べる（FR-038 の例） |
+| 8 | `D.md` | 大文字と小文字を区別しない |
+| 9 | `é.md` | アクセントを区別しない（`e` として比べる） |
+| 10 | `f.md` | — |
+| 11 | `あ.md` | かなはラテン文字の後 |
+| 12 | `イ.md`（カタカナ） | かなは読みの順（ひらがなとカタカナを分けない） |
+| 13 | `う.md` | — |
+
+> [!IMPORTANT]
+> **ケース 3 は 4.114.0 の利用者の判断で期待を逆にした**（FR-038。90.6.5 の FR-031 の行）。`v1.2.0-rc.4` までの `compareNodes`（小文字にしてバイト列で比べる）はケース 3・5 で落ちる。**名前の例に漢字を入れない**——ツリーの照合（`collate`。`language.Und`）と表の照合（`Intl.Collator`。OS の言語）は実装も言語も違い、漢字などでは並びが違いうることを受け入れている（FR-038。4.115.0。利用者の判断）。**例を変えるときは UT-814 と同じ変更で直す**（どちらも人が書いたリテラル。UT-031）。
 
 ### UT-303: 件数の上限
-対象: `filetree.ReadDir`　根拠: FR-032 / IMP-131
+対象: `filetree.ReadDir`　根拠: FR-032, FR-037, FR-038 / IMP-131, IMP-134, IMP-137
 
-| # | ディレクトリ内の Markdown 数 | 期待 |
+| # | ディレクトリの中身 | 期待 |
 | --- | --- | --- |
 | 1 | 999 | 全件。`Omitted` は 0 |
 | 2 | ちょうど 1000 | 全件。`Omitted` は **0** |
 | 3 | 1001 | 1000 件。`Omitted` が 1 |
 | 4 | 1234 | 1000 件。`Omitted` が 234（**件数が正しいこと**。DSP-112 の `… and N more`） |
+| 5 | Markdown 1000 と画像 500（`Show{Images: false}`） | 1000 件。`Omitted` が **0**（**上限は絞り込んだ後の件数で数える**。IMP-131, IMP-134） |
+| 6 | 5 と同じ内容を `Show{Images: true}` で | 1000 件。`Omitted` が 500 |
+| 7 | `f1.md`〜`f1001.md`（**数を 0 で埋めない**）の 1001 個を作り、更新日時を数の順に 1 秒ずつ新しくして（`os.Chtimes`。`f1.md` が最も古い）、`Sort{Key: SortModified, Desc: true}` で | 1000 件。**`f1.md`（最も古い）が入らず**、先頭が `f1001.md`。`Omitted` が 1（**並べてから切る**。更新日時の降順なら新しい 1000 件が残る。FR-032, FR-038。IMP-131。4.118.0） |
+| 8 | 7 と同じものを名前の昇順で | 1000 件。**`f1001.md` が入らず**、`f999.md` は入る。`Omitted` が 1 |
+
+ケース 7・8 は、件数で切ってから並べる実装を捕まえる（4.118.0）。Go の `os.ReadDir` は名前のバイト順で返すため、切ってから並べると、バイト順で最後の `f999.md` が欠ける——ケース 7 では `f1.md` の代わりに、ケース 8 では `f1001.md` の代わりに。**名前を 0 で埋めると、バイト順と数の順が同じになり、ケース 8 で見分けられない**（4.118.0 の独立したレビュー）。
+
+ケース 5 は、隠している画像の数で上限に掛かる実装を捕まえる（FR-032, FR-037）。そうなると、Markdown が 1000 以下のディレクトリで `… and N more` が出て、画像を隠しているのに Markdown が欠ける。
 
 ### UT-304: 再帰しないこと
 対象: `filetree.ReadDir`　根拠: FR-032 / IMP-131
@@ -760,9 +2750,10 @@
 | 1 | `/r` / `/r/a/b/c.md` | `[/r/a, /r/a/b]` |
 | 2 | `/r` / `/r/c.md` | 空（直下） |
 | 3 | `/r` / `/other/c.md`（ツリー外） | `errors.Is(err, ErrOutsideRoot)` が真（空のスライスで成功にしない。IMP-131） |
+| 4 | `/r` / `/r2/a.md`（名前の頭が同じ兄弟） | `errors.Is(err, ErrOutsideRoot)` が真（**文字列の前方一致で判定しない**。4.78.0） |
 
 ### UT-306: 再読み込みで最新になること
-対象: `filetree.ReadDir`　根拠: FR-035 / IMP-131
+対象: `filetree.ReadDir`　根拠: FR-035, FR-037, FR-038 / IMP-131, IMP-137
 
 `t.TempDir()` に構造を作り、**同じディレクトリを 2 回読む**。
 
@@ -773,20 +2764,150 @@
 | 3 | `.md` を 1 つ削除する | 2 回目に消える |
 | 4 | ディレクトリを 1 つ追加する（Markdown を含む） | 2 回目に現れる |
 | 5 | `.txt` を 1 つ追加する | **2 回目にも現れない**（絞り込みは毎回効く。UT-301） |
+| 6 | 表示する種類を変える（1 回目は既定の `Show`、2 回目は `Show{Diagrams: true, Images: true}`。中に `a.png`） | 2 回目に `a.png` が現れる（**キャッシュをディレクトリのパスだけで引かない**。フィルターの切り替えの読み直し。FR-035, FR-037。4.78.0） |
+| 7 | 並び順を変える（1 回目は既定の `Sort`、2 回目は `Sort{Key: SortName, Desc: true}`。中に `a.md` と `b.md`） | 2 回目が `b.md`, `a.md` の順（**キャッシュをディレクトリのパスと表示する種類だけで引かない**。並び順の切り替えの読み直し。FR-035 の 6 番目の契機。FR-038。4.120.0） |
 
 > [!IMPORTANT]
-> **これは「キャッシュを持たないこと」を固定するテストである。** [FR-035](02-functional.md) は再読み込みの契機を 3 つ定めているが、**そのどれもが「呼べば最新が返る」ことを前提にしている。** 前提が崩れれば 3 契機すべてが同時に無意味になり、**しかも症状は「たまに古い」という形でしか出ない。**
+> **これは「キャッシュを持たないこと」を固定するテストである。** [FR-035](02-functional.md) は再読み込みの契機を定めているが（v1.1.0 までは 3 つ、v1.2.0 でフィルターの切り替えとツリールートの変更を足して 5 つ、4.114.0 で並び順の変更を足して 6 つ。IMP-310）、**そのどれもが「呼べば最新が返る」ことを前提にしている。** 前提が崩れればすべての契機が同時に無意味になり、**しかも症状は「たまに古い」という形でしか出ない。**
 >
 > **契機の側は検証できない。** いつ呼び直すかを決めるのはフロントエンド（[IMP-240](12-impl-frontend.md)）であり、UT-002 の対象外である。**ここで確かめられるのは土台だけ**であることを、31.10 の備考にも書く。
 >
-> 性能のためにキャッシュを入れたくなったときに落ちる。**落ちたら、FR-035 の 3 契機をどう満たすかを先に決める。**
+> 性能のためにキャッシュを入れたくなったときに落ちる。**落ちたら、FR-035 の契機をどう満たすかを先に決める。**
+
+### UT-307: 表示する種類
+対象: `filetree.Show.Includes` / `filetree.ReadDir`（ディレクトリの先読み）　根拠: FR-031, FR-037, FR-151 / IMP-133, IMP-134
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `KindNone` を、`Show{Diagrams: true, Images: true}` の `Includes` に | 偽（**開けないものは、どの選択でも出さない**） |
+| 2 | `KindMarkdown` を、`Show{Diagrams: false, Images: false}` の `Includes` に | 真（**Markdown は外せない**） |
+| 3 | `KindPlantUML` / `KindMermaid` / `KindWaveDrom`（4.133.0） | `Diagrams` の値に従う |
+| 4 | `KindImage` | `Images` の値に従う |
+| 5 | 画像だけを含むサブディレクトリ `imgs/`（中に `a.png`） | `Show{Images: false}` では `imgs` が出ない。`Show{Images: true}` では出る（**先読みも表示する種類で判断する**。IMP-133） |
+| 6 | 図だけを含むサブディレクトリ `diag/`（中に `a.mmd`）/ `wave/`（中に `a.wavedrom`。4.133.0） | どちらも `Show{Diagrams: false}` では出ない。`Show{Diagrams: true}` では出る |
+| 7 | 1 階層下にだけ画像があるディレクトリ `x/`（中に `y/a.png`） | `Show{Images: false}` では出ない。`Show{Images: true}` では出る（先読みの深さは 1 階層下まで。IMP-133） |
+| 8 | `x/` の中に `.txt` と `.iuml` だけ | どの `Show` でも出ない |
+
+> [!NOTE]
+> **絞り込みを Go 側で行う理由を、ケース 5〜7 が支える**（IMP-134）。フロントエンドは読み込んでいないディレクトリの中身を知らないため、画像しか無いディレクトリを隠せない。**ケース 5 を欠くと、画像を隠しているのに、開いても空のディレクトリが並ぶ。**
+
+### UT-308: ツリーの操作の検査
+対象: `filetree.Check` / `filetree.Classify`　根拠: FR-032, FR-033, FR-036, FR-037, FR-090, NFR-030, NFR-035, FR-110, FR-027 / IMP-131, IMP-132, IMP-134, IMP-135
+
+`t.TempDir()` の下にツリールート `root` と、ツリールートの外のディレクトリ `other` を作る。`root` の中は `a.md` / `b.png` / `c.puml` / `d.txt` / `docs/`（中に `e.md`）/ `.hidden/`（中に `f.md`）/ `node_modules/`（中に `g.md`）/ `.x.md`、`other` の中は `x.md` / `y.png`、**ツリールートの隣の `root2`（名前の頭が `root` と同じ）の中は `x.md`** とする。表示する種類は、断りが無ければ `Show{Diagrams: true, Images: false}` とする。**通らないケースを先に書く**（UT-013）。
+
+| # | `path`（`want`、`allowRoot`） | 期待 |
+| --- | --- | --- |
+| 1 | `root` が空文字 | `ErrNotInTree` |
+| 2 | 相対パスの `a.md` | `ErrNotInTree` |
+| 3 | `other/x.md`（ツリールートの外。存在する） | `ErrNotInTree` |
+| 4 | `root/../other/x.md` | `ErrNotInTree`（`filepath.Clean` の後で外） |
+| 5 | `root` そのもの（`WantDir` / `WantAny`、`allowRoot` が偽 / 真） | どちらの `want` でも `ErrNotInTree` / `root` を返す（**`WantAny` の偽は `Copy relative path`、真は `Copy absolute path` の呼び方**。IMP-196。4.102.0 で `WantAny` を足した） |
+| 6 | `root/.hidden/f.md` / **存在しない** `root/.hidden/none.md` | どちらも `ErrNotInTree`（**存在しなくても `ErrMissing` にしない**。パスの規則（1〜3）をファイルシステムより先に見る。IMP-135） |
+| 7 | `root/node_modules/g.md` | `ErrNotInTree`（既定で隠すディレクトリ） |
+| 8 | `root/d.txt`（`WantOpenable` / `WantAny`） | `ErrNotInTree`（開けない種類） |
+| 9 | `root/b.png`（`WantOpenable` / `WantAny`） | どちらも `ErrNotInTree`（**フィルターで隠した種類を受け付けない**。**`WantAny`（パスのコピー）でも同じ**——`WantOpenable` のときだけ `Show` を見る実装を捕まえる。IMP-135 の手順 5。4.120.0）。`Show{Images: true}` なら通る |
+| 10 | `root/b.png`（`WantText`、`Show{Images: true}`） | `ErrNotInTree`（**画像はエディタで開かない**。FR-027, FR-090） |
+| 11 | `root/c.puml`（`WantText`） | 通る。`Show{Diagrams: false}` なら `ErrNotInTree` |
+| 12 | `root/docs`（`WantOpenable`）/ `root/a.md`（`WantDir`） | どちらも `ErrNotInTree`（ディレクトリとファイルを取り違えない） |
+| 13 | **存在しない** `root/gone.md`（`WantOpenable`） | **`ErrMissing`**（何もしないのではなく `not-found` を出す。FR-036） |
+| 14 | 読めないディレクトリの中のファイル（Linux。`root/locked` を `0000` にして、その中の `z.md`） | `ErrMissing` でも `ErrNotInTree` でもないエラー（`errors.Is(err, fs.ErrPermission)` が真。IMP-196 が `permission` にする。4.76.0） |
+| 15 | `root/a.md`（`WantOpenable`）/ `root/./a.md` | どちらも `root/a.md` を返す（`filepath.Clean` したパス） |
+| 16 | `root/docs`（`WantDir` / `WantAny`）/ `root/a.md`（`WantAny`） | 通る |
+| 17 | ツリールートの名前が `.` で始まる（`t.TempDir()` の下の `.proj` を `root` にする）とき、`root/a.md`（`WantOpenable`） | 通る（**ツリールート自身の名前と、それより上には規則を当てはめない**） |
+| 18 | **Linux のみ**: `root/link.md` → `other/x.md`（ツリールートの外の実体を指すシンボリックリンク。`WantOpenable`） | 通り、**`root/link.md` を返す**（ツリー上のパスで見る。4.74.0 の利用者の判断） |
+| 19 | **Linux のみ**: `root/link2.md` → `root/d.txt` / `root/link3.md` → `other/y.png`（名前と実体の種類が違う） | どちらも `ErrNotInTree`（**名前と実体の種類が同じときだけ**開ける種類とする。IMP-135 の `Classify`） |
+| 20 | **Linux のみ**: `root/dirlink` → `other`（ディレクトリへのシンボリックリンク。`WantDir`） | 通る（ディレクトリかはリンク先の実体で見る） |
+| 21 | **Linux のみ**: 宛先の無いシンボリックリンク `root/dead.md` | `ErrMissing` |
+| 22 | `Classify`: `root/a.md` / `root/docs` / `root/d.txt` / 存在しないパス | `(false, markdown, nil)` / `(true, "", nil)` / `(false, "", nil)` / `errors.Is(err, fs.ErrNotExist)` が真 |
+| 23 | `root2/x.md`（名前の頭が `root` と同じ兄弟の中） | `ErrNotInTree`（**`filepath.Rel` で見る**。文字列の前方一致で判定すると通る。4.78.0） |
+| 24 | `root/.hidden`（`WantDir`）/ `root/node_modules`（`WantDir`）/ `root/.x.md`（`WantOpenable`） | どれも `ErrNotInTree`（**最後の部分にも表示の規則を当てはめる**。親の部分だけを見る実装は、隠したディレクトリの中身を返し、ツリールートにできてしまう。4.78.0。IMP-135 の 3） |
+| 25 | Unix ドメインソケット `root/s.md`（`WantOpenable` / `WantText` / `WantAny`）と、`Classify` に同じパス | `Check` はどれも `ErrNotInTree`。`Classify` は `(false, "", nil)`（**名前が開ける拡張子でも種類なし**。ディレクトリを先に分け、残りに `mdfile.NotFile` を当てる。IMP-135。4.107.0） |
+
+- **ケース 14 は root で実行すると成立しない**（権限を無視して読める）。実行ユーザが root なら `t.Skip` し、理由をメッセージに残す（UT-112 と同じ扱い）。**`0000` にしたディレクトリは `t.Cleanup` で `0700` に戻す**——戻さないと `t.TempDir()` の後始末が消せず、テストが落ちる。**ケース 14 と 18〜21 は Windows では `t.Skip` し、CI の Linux ジョブで必ず実行する**（BR-052。UT-407 と同じ）。**ケース 25 は Windows でも実行する**（ソケットの作り方は UT-301 のケース 13 と同じ）。
+
+> [!IMPORTANT]
+> **フロントエンドが渡すパスを信じないことが、この検査の目的である**（NFR-030, NFR-035。FR-036）。ツリーの右クリックメニューは、ファイルマネージャ（IMP-173）とエディタ（IMP-171）を起動する。**ケース 1〜12 のどれかを落とすと、生 HTML や開発者ツールから渡したパスで、ツリーに出していないファイルを開く・起動する経路ができる。**
+>
+> **ケース 6 と 13 は対で意味を持つ。** 6 だけなら「存在しなければ何でも `ErrNotInTree`」の実装が通り、消えたファイルを押しても何も起きない（FR-036 は `not-found` を求める）。13 だけなら「ファイルシステムを先に見る」実装が通り、隠したディレクトリの中にファイルがあるかを外から探れる。
+>
+> **ケース 18 と 19 も対である**（4.74.0 の利用者の判断）。実体のパスで見る実装は 18 で落ち、v1.1.0 まで開けていたツリールートの外を指すリンクが開けなくなる。名前だけで種類を決める実装は 19 で落ち、`.md` の名前で実行ファイルや画像を指すリンクを、開ける種類として扱う。
+>
+> **呼び出し側（`desktop/tree.go` の IMP-196。どの操作でどの `want` と `allowRoot` を渡すか、`Show` を設定から作ること）は対象外である**（UT-002）。E2E で見る（40.5）。
+
+> [!NOTE]
+> **`Classify` が再解析ポイントのファイル（`fs.ModeIrregular`）をファイルとみなすこと**（IMP-135。`Mode().IsRegular()` ではなく `mdfile.NotFile` で判定する。4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）は、**判定そのものだけを UT-105 のケース 15・16 が見る。** `ModeIrregular` のファイルは CI の Linux でも Windows でも作れないため、`Classify`（とそれを使う UT-301 の `ReadDir`）がその判定を使うことは単体テストでは見られない（コードのレビューと実機。90.6.5）。ケース 22 の `root/docs` と UT-301 の通常のファイルは、判定を取り違えた実装（ディレクトリをファイルとみなす、通常のファイルを出さない）を捕まえるだけである。**ケース 25 と UT-301 のケース 13 のソケットは、`Classify` が `mdfile.NotFile` を当てない実装（ディレクトリだけを分ける）を捕まえる**（4.107.0。それまでは判定を外してもテストが緑のままだった）。
+
+### UT-309: 日時の取得
+対象: `filetree.ReadDir`（`Node.Created` / `Node.Modified`）　根拠: FR-038, UI-034 / IMP-130, IMP-131, IMP-136（4.118.0）
+
+`t.TempDir()` に作る。日時は `os.Chtimes`（更新日時）と、Windows では `windows.SetFileTime`（作成日時。`golang.org/x/sys/windows`）で人が決めた値にし、**Unix ミリ秒のリテラルと比べる**（UT-031）。
+
+| # | 状況 | 期待 |
+| --- | --- | --- |
+| 1 | `a.md` の更新日時を 2001-02-03T04:05:06.789Z にする | `Modified` が `981173106789` |
+| 2 | ディレクトリ `d` に `x.md` を作った後に、`d` の更新日時を 2002-03-04T05:06:07Z にする | `d` の `Modified` が `1015218367000`（**ディレクトリ自身の日時**。FR-038） |
+| 3 | **Linux のみ**: 実体 `t.md`（更新日時 2003-01-01T00:00:00Z）を指すシンボリックリンク `link.md` を後から作る | `link.md` の `Modified` が `1041379200000`（**リンク先の日時**。リンク自身の日時ではない。FR-038, IMP-136） |
+| 4 | **Windows のみ**: `a.md` の作成日時を 2020-01-01T00:00:00Z にする | `Created` が `1577836800000`（列挙の情報から取る。IMP-136） |
+| 5 | **Linux のみ**: ファイルを作る直前と直後に時刻を読んで作る。テストの側で同じファイルに `unix.Statx` を呼び、返った `Mask` に `STATX_BTIME` があるかを見る | **`STATX_BTIME` があれば、`Created` が 0 でなく、2 つの時刻の間**（前後に 1 秒の余裕を見る）。**無ければ理由を残して `t.Skip`**（作成日時を持たないファイルシステム。UT-035） |
+
+- **ケース 5 は値を固定できない**（Linux では作成日時を設定できない）。**「作成日時をいつも 0 にする」実装を捕まえるため、ファイルシステムが作成日時を返すときは 0 を許さない**（UT-033。4.118.0 の独立したレビュー）。CI の Linux のランナー（ext4）では返る（4.126.0: ubuntu-26.04 のランナーの `/tmp` が ext4 で、ケース 5 が走ることを P42 の push の CI で確かめた）。**`syscall.Stat_t` の `Ctim`（状態の変更日時）を作成日時に使う誤り**（IMP-136）は、作ったばかりのファイルでは同じ時刻になり、ここでは見えない。レビューで見る。作成日時が返るかはテストの側で `statx` に問い合わせて決め、ランナーのファイルシステムを決め打ちしない（UT-035）。
+- **日時を取れなかった項目を、日時を 0 にして出すこと**（`statx` の失敗など。IMP-136）は、テストで作れない（宛先の無いリンクは `Classify` が先に落とす。UT-301 のケース 12）。並べ方は UT-310 のケース 5・6 が見る。
+- **表示の時刻の書き方（ローカルの時刻・分まで・`not available`。UI-034）はフロント側で対象外**（E2E で見る）。ここで見るのはツールチップと並び順の材料である。
+
+### UT-310: 並び順の規則
+対象: `filetree` の `sortNodes`（非公開）　根拠: FR-038 / IMP-137（4.118.0）
+
+**作成日時をファイルシステムで自由に決められない**（Linux）ため、`Node` の並びを直接作って並べる（UT-041 の「複雑なアルゴリズム（スラッグ生成、デバウンス判定など）を非公開のまま直接テストすることは許容する」に当たる。並び順の規則も複雑なアルゴリズムである。公開の `ReadDir` を通す確かめは UT-302 と UT-303 のケース 7）。日時は Unix ミリ秒の小さな整数で書き、`–` は使わない値（0）とする。
+
+| # | 並び順 | 入力（名前: 作成日時 / 更新日時） | 期待 |
+| --- | --- | --- | --- |
+| 1 | 更新日時の昇順 | `b.md`: – / 300、`a.md`: – / 100、`c.md`: – / 200 | `a.md`, `c.md`, `b.md` |
+| 2 | 更新日時の降順 | 1 と同じ | `b.md`, `c.md`, `a.md` |
+| 3 | 更新日時の昇順 / 降順 | `b.md`: – / 100、`a.md`: – / 100、`c.md`: – / 50 | 昇順 `c.md`, `a.md`, `b.md` / 降順 `a.md`, `b.md`, `c.md`（**日時が同じものは、向きに関わらず名前の昇順**。FR-038） |
+| 4 | 作成日時の昇順 | `a.md`: 300 / 10、`b.md`: 0 / 200（作成日時を取れない）、`c.md`: 100 / 999 | `c.md`, `b.md`, `a.md`（**作成日時が 0 なら更新日時で代える**。`b.md` は 200 で並ぶ。FR-038） |
+| 5 | 作成日時の昇順 / 降順 | `a.md`: 0 / 0（どちらも取れない）、`b.md`: 5 / 5、`c.md`: 9 / 9 | 昇順 `a.md`, `b.md`, `c.md` / 降順 `c.md`, `b.md`, `a.md`（**並べる日時を取れない項目は最も古いもの**。昇順では先頭、降順では末尾。FR-038。4.117.0。利用者の判断） |
+| 6 | 更新日時の昇順 / 降順 | `b.md`: – / 5、`a.md`: – / 0（取れない） | 昇順 `a.md`, `b.md` / 降順 `b.md`, `a.md` |
+| 7 | 更新日時の昇順 / 降順 | ディレクトリ `d1`: – / 900、ディレクトリ `d2`: – / 100、ファイル `f.md`: – / 1 | 昇順 `d2`, `d1`, `f.md` / 降順 `d1`, `d2`, `f.md`（**ディレクトリを先にまとめ、同じ基準・同じ向きで並べる**。ファイルがディレクトリより古くても後ろ。FR-038） |
+| 8 | 名前の昇順 / 降順 | `A.md` と `a.md`（比べて同じになる名前） | 昇順 `a.md`, `A.md` / 降順 `A.md`, `a.md`（**比べて同じになる名前は、区別して比べた順**——小文字が先。降順では名前の比べを全体で逆にする。FR-038, IMP-137 の規則 2・4） |
+| 9 | 知らない基準（`Key: "size"`） | 1 と同じ | `a.md`, `b.md`, `c.md`（名前の昇順として扱う。IMP-137） |
+
+> [!IMPORTANT]
+> **ケース 3 と 8 は、降順で逆にするものと逆にしないものを分ける**（IMP-137 の規則 4）。日時の同点は向きに関わらず名前の昇順（3）、名前の比べは降順で全体を逆にする（8）。並べ方を「昇順に並べてから全体を逆にする」で作ると 3 の降順で落ちる。
+>
+> **ケース 4〜6 は、日時を取れない項目の扱いである**（FR-038。5 は 4.117.0 の利用者の判断）。4 を欠くと、作成日時の 0 をそのまま「最も古い」とする実装が通り、作成日時を持たないファイルシステム（Linux の一部）で作成日時の並びが崩れる（FR-038 は更新日時で代えると定める）。
+>
+> **`collate.Collator` を呼ぶたびに作ること**（複数のゴルーチンから同時に使えない。IMP-137, IMP-024）は、ここでは見えない。`-race` を付けた CI でツリーを同時に読むテストは置かない（`desktop` の呼び出しの並びに依る）。レビューで見る。
+
+### UT-311: ツリールートにできるかの確かめ
+対象: `filetree.CanRead`　根拠: FR-039, FR-036, FR-110 / IMP-131, IMP-196（4.133.0）
+
+「上へ」のボタン・`Alt+↑`・右クリックメニュー（`Set as tree root` と `Set parent as tree root`）で**ツリールートを変える前に**、移る先を読めるかを確かめる関数である。**先に変えると空のツリーになり、無いときに黙って何もしないとボタンが効かないように見える**（FR-039）。`t.TempDir()` に作る。**移れないケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 存在しないパス | `errors.Is(err, fs.ErrNotExist)` が真（`desktop` が `not-found` を出す。IMP-315） |
+| 2 | ファイル `a.md` | `errors.Is(err, filetree.ErrNotDir)` が真 |
+| 3 | **Linux のみ**: 権限を `0000` にしたディレクトリ | `errors.Is(err, fs.ErrPermission)` が真（`permission` を出す） |
+| 4 | **Linux のみ**: 宛先の無いシンボリックリンク | `errors.Is(err, fs.ErrNotExist)` が真 |
+| 5 | 空のディレクトリ | nil（**項目が無くても移れる**） |
+| 6 | `.txt` だけのディレクトリ / 中のファイルがすべて `.` で始まるディレクトリ | どちらも nil（**ツリーに出すものが無くても移れる**。フィルターや除外の規則を当てない） |
+| 7 | 名前が `.proj` / `node_modules` のディレクトリ | どちらも nil（ツリールート自身の名前に除外の規則を当てない。UT-308 のケース 17 と同じ） |
+| 8 | **Linux のみ**: ディレクトリを指すシンボリックリンク | nil |
+
+- ケース 3 は実行ユーザが root なら `t.Skip` し、`t.Cleanup` で `0700` に戻す（UT-308 のケース 14 と同じ）。ケース 3・4・8 は Windows では `t.Skip` し、CI の Linux ジョブで必ず実行する（BR-052）。
+
+> [!IMPORTANT]
+> **ケース 5 と 6 が要である。** 「1 件読めたら通す」実装は空のディレクトリ（`io.EOF` が返る）を失敗と取り違え、一覧の関数（`ReadDir`）の結果の件数で決める実装は、Markdown も図も無いディレクトリへ上がれなくする——どちらも、途中の階層に Markdown が無いだけで「上へ」が止まる。
+>
+> **全部を読まないこと**（巨大なディレクトリで二重に待たせない。IMP-131）は時間でしか見えないため、ここでは見ない（UT-035。レビュー）。**呼び出し側（`desktop/tree.go` の IMP-196。失敗したらツリールートを変えないこと、根では何もしないこと）は対象外である**（UT-002）。E2E-250 で見る（40.5）。
 
 ## 31.5 watcher パッケージ（UT-4xx）
 
 すべて `t.TempDir()` の実ファイルで検証する。待機はチャネルとタイムアウトで行う（UT-019, UT-037）。
 
 ### UT-401: 変更の検知
-対象: `watcher`　根拠: FR-014 / IMP-140, IMP-141
+対象: `watcher`　根拠: FR-014, AR-070 / IMP-140, IMP-141
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
@@ -796,7 +2917,7 @@
 | 4 | 1 のイベントの `Path` | `Watch` に渡したパスと一致する（IMP-141） |
 
 ### UT-402: デバウンス
-対象: `watcher`　根拠: FR-014 / IMP-142
+対象: `watcher`　根拠: FR-014, NFR-022 / IMP-142
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
@@ -816,7 +2937,7 @@
 ケース 2 は、エディタの保存方式で監視が外れる問題（FR-014）を検出する。
 
 ### UT-404: 削除の検知
-対象: `watcher`　根拠: FR-014 / IMP-142
+対象: `watcher`　根拠: FR-014 / IMP-142, IMP-140
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
@@ -825,7 +2946,7 @@
 | 3 | 監視対象へ書き込み、**取り出さないまま**（通知のチャネルに 1 件たまったことを `len` で確かめて）削除し、デバウンスを越える時間（`quietLimit`）待ってから取り出す | **`Removed` が 1 件だけ届く**（受け手が取り出す前に次のイベントが出たら、新しい値で置き換える。IMP-140） |
 
 ### UT-405: 監視対象の切り替え
-対象: `watcher.Watch`　根拠: NFR-020 / IMP-140
+対象: `watcher.Watch`　根拠: FR-014, NFR-020, AR-070, FR-111 / IMP-140, IMP-024
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
@@ -833,27 +2954,44 @@
 | 2 | 同上 → B を変更 | `Modified` が届く |
 | 3 | `Watch` を 10 回繰り返し、最後に監視した 1 つ以外をすべて変更 | いずれのイベントも届かない |
 | 4 | 監視対象へ書き込み、**取り出さないまま**（通知のチャネルに 1 件たまったことを `len` で確かめて）もう 1 回書き込んでデバウンスを越える時間（`quietLimit`）待ち、さらに 200 回書き込んだ後、`Watch` で別のディレクトリのファイルへ切り替える | **`Watch` が制限時間内に戻る**（通知の送信で止まらない。IMP-140, IMP-024） |
+| 5 | 監視中のディレクトリで、4 本のゴルーチンが**対象以外の**ファイルを書き続けている間に、「別のディレクトリのファイルを `Watch` → 元のファイルを `Watch` → `Unwatch` → 元のファイルを `Watch`」を 100 回繰り返す。最後に書き込みを止め、対象へ書き込む | **どの呼び出しも制限時間（`waitLimit`）内に戻る**（錠を持ったまま fsnotify を待たない。IMP-140。4.154.0。[BUG-077](../bugs/2026-12-17-bug-077-watcher-switch-deadlock.md)）。最後に `Modified` が届き、`Path` が元のファイル（切り替えの後も監視が効いている） |
+| 6 | ケース 5 と同じ書き込みを続けている間に、「書き込みの続くディレクトリのファイルを `Watch` → 別のディレクトリのファイルを `Watch` → 元のファイルを `Watch` → `Unwatch`」を 30 回繰り返し、fsnotify が返したエラーを数える（知らせのあふれ（`ErrEventOverflow`）は除く） | **エラーが 1 件も無い**（ハンドルを 2 回閉じない。IMP-140。4.193.0。[BUG-134](../bugs/2026-12-27-bug-134-watcher-double-close.md)） |
+| 7 | fsnotify の監視を閉じる呼び出しを、テストが終わるまで戻らないものに差し替えて、A を `Watch` → 別のディレクトリの B を `Watch` → `Unwatch` → B を `Watch`。その後 A を変更し、続けて B を変更する | **どの呼び出しも制限時間（`waitLimit`）内に戻る**（閉じ終わりを待つのに上限がある。IMP-140。4.193.0）。A のイベントは届かず、B の `Modified` が届く |
+| 8 | A と、別のディレクトリの B について、「B を `Watch` → `Unwatch` → A を `Watch`」を 30 回繰り返す | **ゴルーチンの数が、始めの数の近く（10 本以内）まで戻る**（外した監視を閉じている。NFR-020。4.193.0） |
+| 9 | 監視中のファイルをディレクトリごと消し、`Removed` を受け取る。ディレクトリとファイルを作り直して、同じファイルを `Watch` し直し、書き換える | **`Modified` が届く**（監視を付け直している。IMP-140。4.194.0。[BUG-135](../bugs/2026-12-27-bug-135-watch-lost-on-recreated-dir.md)） |
+| 10 | 監視中のディレクトリの名前を変え、同じ名前のディレクトリとファイルを新しく作って、同じファイルを `Watch` し直す。古いほうのファイルを書き換え、続けて新しいほうを書き換える | **古いほうの変更は届かない。新しいほうの `Modified` が届く**（IMP-140。4.194.0） |
+| 11 | 監視中に、fsnotify がエラー（あふれではないもの）を返す（テストがエラーのチャネルへ入れる）。同じファイルを `Watch` し直し、書き換える | **前の監視を 1 回閉じ、`Modified` が届く**（IMP-140。4.194.0） |
+| 12 | 監視中に、fsnotify が `ErrEventOverflow` を返す（同じ方法）。同じファイル → 同じディレクトリの別のファイル → 元のファイルを `Watch` し、元のファイルを書き換える | **監視を 1 度も閉じず**（続いている監視を作り直さない）、`Modified` が届く（IMP-140。4.194.0） |
 
 ケース 3 は、ウォッチャのリーク（NFR-020）を検出する。**内部のウォッチャ数を直接数えるのではなく、「解除されたはずの対象からイベントが来ないこと」という観測可能な振る舞いで確かめる**（UT-011）。内部の数を見るテストは、実装の持ち方を変えただけで壊れる。
 
 > [!NOTE]
-> **このケースは「OS への監視登録を解除しているか」までは検出しない。** 実装は監視対象のパスでイベントを絞り込む（IMP-141）ため、登録を解除し忘れてもイベントは届かず、上の 3 ケースは通ってしまう。2026-08-31 に実装時の破壊テストで確認済み（`fsnotify.Watcher.Remove` の呼び出しを外しても全ケースが通る）。
-> 
-> 解除漏れが表面化するのは OS の監視数の上限に達したときであり、テストで再現するのは現実的でない。監視中のディレクトリを削除できるかでも判別できない（fsnotify は削除を許す共有モードでハンドルを開く）。**この 1 点はレビューで担保する。**
+> **ケース 1〜7 は「OS への監視登録を解除しているか」までは検出しない。** 実装は監視対象のパスでイベントを絞り込む（IMP-141）ため、解除し忘れてもイベントは届かず、どれも通ってしまう。2026-08-31 に、実装時の破壊テストで確かめた。
+>
+> **解除漏れは、ケース 8 がゴルーチンの数で検出する**（4.193.0）。4.192.0 までは 1 つの fsnotify の監視に付けたり外したりしていたため、見える違いが無く、レビューで担保するとしていた。監視ごと閉じて作り直す形（IMP-140）では、閉じ忘れると 1 回ごとに 2 本以上のゴルーチンが残る。
 
 > [!IMPORTANT]
-> **UT-404 のケース 3 と UT-405 のケース 4 は、通知のチャネル（IMP-140 のバッファ 1 の上書き）を見る**（4.47.0 で足した。v1.0.0 はバッファの無いチャネルで送っていた）。**ケース 4 が止まる筋書きは Windows の fsnotify にある**——監視のゴルーチンが受け手のいない送信で止まると fsnotify のイベントを読まなくなり、fsnotify v1.10.1 の Windows 実装は送信のバッファ（50 件）が埋まった時点で読み取りのゴルーチンが止まる。`Add` / `Remove` の要求も同じゴルーチンが処理するため、`Watch` が戻らない。**2 件目の通知を出させてから待つのは、止まる実装を送信で止めてから書き込みを重ねるためである**（1 件目はバッファに入るため止まらず、待たずに進むと監視のゴルーチンがまだ fsnotify のイベントを読んでいて筋書きを起こせない。実装の段階で壊して確かめて分かった）。**200 回の書き込みは、そのバッファを確実に越えるための数である。** Linux（inotify）の `Add` は読み取りを待たないため止まらないが、**どちらのケースも「1 件たまったことを `len` で確かめる」段階で、バッファの無い実装は落ちる。**
+> **UT-404 のケース 3 と UT-405 のケース 4 は、通知のチャネル（IMP-140 のバッファ 1 の上書き）を見る**（4.47.0 で足した。v1.0.0 はバッファの無いチャネルで送っていた）。**ケース 4 が止まる筋書きは Windows の fsnotify にある**——監視のゴルーチンが受け手のいない送信で止まると fsnotify のイベントを読まなくなり、fsnotify v1.10.1 の Windows 実装は送信のバッファ（50 件）が埋まった時点で読み取りのゴルーチンが止まる。`Add` / `Remove` の要求も同じゴルーチンが処理するため、`Watch` が戻らない。**2 件目の通知を出させてから待つのは、止まる実装を送信で止めてから書き込みを重ねるためである**（1 件目はバッファに入るため止まらず、待たずに進むと監視のゴルーチンがまだ fsnotify のイベントを読んでいて筋書きを起こせない。実装の段階で壊して確かめて分かった）。**200 回の書き込みは、そのバッファを確実に越えるための数である。** Linux（inotify）の `Add` は読み取りを待たないため止まらないが、**どちらのケースも「1 件たまったことを `len` で確かめる」段階で、バッファの無い実装は落ちる。** **4.193.0 からは、fsnotify のイベントを読むのは監視のゴルーチンではなく、監視ごとの別のゴルーチンである**（IMP-140）。送信で止まっても `Watch` は戻るようになったが、デバウンスと終了の合図を受けられなくなるので、2 つのケースはそのまま残す。
 >
 > **ケース 3 は `quietLimit` だけ待つ**（`expectQuiet` と同じ、`select` と `time.After` による待ち。UT-037 の `time.Sleep` ではない）。削除のデバウンスが済む前に取り出すと、置き換える前の `Modified` を受け取り、上書きしない実装と見分けられない。
+>
+> **ケース 5 は、`Watch` / `Unwatch` が監視のゴルーチンの錠を持ったまま fsnotify を待つ実装を捕まえる**（4.154.0。[BUG-077](../bugs/2026-12-17-bug-077-watcher-switch-deadlock.md)）。ケース 4 は送信で止まる実装のためのケースで、200 回の書き込みを読み終える前に `Watch` を呼んだときだけこの筋も捕まえる——手元では読み終えてから呼ぶため通り、**遅い CI のランナーでだけ落ちて、時間に頼るテストのゆれと見誤った**（`v1.0.0` から残っていた）。ケース 5 は書き込みを続けたまま何度も切り替えるため、読み終えるのを待たない。**イベントを取り出さない**——送出はバッファを上書きして止まらない（ケース 4）ので、取り出す受け手は要らず、最後の `Modified` をそのまま受け取れる。書き込むのは対象以外のファイルである（対象のイベントでもよいが、デバウンスの通知が最後の確かめに混ざる）。**直す前の実装は W1 で 20 回とも赤になった**——1 巡で止まるのは 1 割ほどで、15 巡では 20 回のうち 4 回通ったため、100 巡にした（巡の数は止まる実装を確実に捕まえるためのものであり、直した実装では速く終わる）。 Linux（inotify）の `Add` / `Remove` は読み取りを待たないため、直す前でも通る。**4.193.0 で監視を作り直す形にしたため、錠を持ったまま `Add` を呼ぶ実装は、このケースでは赤にならなくなった**（新しい監視の `Add` は、ほかのイベントを待たない。IMP-140）。いまのケース 5 が見るのは、書き込みが続く間の切り替えが戻ることと、切り替えの後も監視が効くことである。**Linux では、外した監視が閉じ終わるのをまったく待たない実装を捕まえる**（inotify の数の上限に達する。L1 で確かめた）。
+>
+> **ケース 6 は、落ちることではなく、fsnotify が返すエラーを見る**（4.193.0。[BUG-134](../bugs/2026-12-27-bug-134-watcher-double-close.md)）。閉じたハンドルの番号が使い回されていなければ「無効なハンドル」のエラーが返り、使い回されていれば無関係のものを閉じて Go のランタイムごと落ちる。落ちるのはごくまれなので、エラーの方を数える。**直す前の実装は W1 で 10 回とも赤**（30 回の繰り返しで 40〜76 件）。Linux では直す前でも通る。エラーの受け口と、監視を閉じる呼び出し（ケース 7）だけは、テストから差し替えられるようにしてある——閉じる呼び出しが戻らないことは、いつ起きるかを決められないためである。
+>
+> **ケース 9〜11 は、監視が終わったことの 3 つの見分け（IMP-140 の「監視の付け直し」）を 1 つずつ受け持つ**（4.194.0）。**環境で受け持ちが違う**: 監視の一覧を見ない実装は、Windows ではどのケースも通り、Linux のケース 9 で赤になる（番号を使い回すため）。ディレクトリの置き換わりを見ない実装は、Linux では通り、Windows のケース 10 で赤になる。両方の CI で走らせる。**ケース 12 は過剰な直しを見る**——毎回作り直す実装と、あふれも終わりとみなす実装が赤になる。
+>
+> **読み直した内容が同じときにも `Watch` を呼ぶこと（IMP-192）は、`desktop` にあり、どのテストも見ていない。** 本物の実行ファイルで確かめた（BUG-135 の調査報告の 5 章）。
 
 ### UT-406: 終了処理
-対象: `watcher.Close` / `context` キャンセル　根拠: IMP-024, IMP-140
+対象: `watcher.Close` / `context` キャンセル　根拠: AR-070, NFR-020 / IMP-024, IMP-140
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
 | 1 | `Close` を呼ぶ | イベントチャネルが閉じる。ゴルーチンが終了する |
 | 2 | `context` をキャンセル | 同上 |
 | 3 | `Close` を 2 回呼ぶ | panic しない |
+| 4 | 監視を作り、ファイルを `Watch` してから `Close` することを 20 回繰り返す | イベントチャネルが毎回閉じ、**ゴルーチンの数が、始めの数の近く（10 本以内）まで戻る**（監視を閉じている。4.193.0） |
 
 ### UT-407: シンボリックリンクの実体の監視
 対象: `watcher.Watch`　根拠: FR-014, AR-070 / IMP-141
@@ -885,7 +3023,7 @@
 | --- | --- | --- |
 | 1 | Linux、`TMPDIR=/custom` | `/custom/MarkView-<uid>` を含む |
 | 2 | Linux、`TMPDIR` 未設定 | `/tmp/MarkView-<uid>` を含む |
-| 3 | Windows、`TEMP=C:\Temp` | `C:\Temp\MarkView` を含む |
+| 3 | Windows、`TMP` と `TEMP` をどちらも `C:\Temp` | `C:\Temp\MarkView` を含む（**`TEMP` だけを差し替えない**——`os.TempDir()` は `%TMP%` を先に見るため、`TMP` が設定されている環境では値が変わらない。UI-112 の「`os.TempDir()` の解決結果に従う」。4.105.0 で実物のテストに合わせた。それまでは `TEMP=C:\Temp` だけを書いていた） |
 | 4 | Linux | 作成されたディレクトリのパーミッションが `0700` |
 | 5 | Linux | 作成されたファイルのパーミッションが `0600` |
 | 6 | すべて | パスに `%APPDATA%` / `~/.config` を**含まない**（NFR-033） |
@@ -893,7 +3031,7 @@
 OS 依存のケースは `runtime.GOOS` で対象を分ける。
 
 ### UT-502: 破損・不在時のフォールバック
-対象: `config.Load`　根拠: UI-113 / IMP-151
+対象: `config.Load`　根拠: UI-113, FR-037, FR-071, UI-110, NFR-050, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163 / IMP-151
 
 | # | 設定ファイルの状態 | 期待 |
 | --- | --- | --- |
@@ -901,11 +3039,17 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | 中身が `{` のみ（壊れた JSON） | `Default()` と等しい |
 | 3 | 中身が空 | `Default()` と等しい |
 | 4 | 中身が `null` | `Default()` と等しい |
-| 5 | 読み取り権限がない | `Default()` と等しい |
+| 5 | 読み取り権限がない（Linux。実行ユーザが root なら `t.Skip`。UT-035） | `Default()` と等しい |
 | 6 | ディレクトリが作成できない | `Default()` と等しい |
+| 7 | 1〜6 の `Default()` のツリーのフィルター | `TreeShowDiagrams` が**真**、`TreeShowImages` が**偽**（FR-037 の既定。IMP-151） |
+| 8 | 1〜6 の `Default()` の 4.116.0 の 6 項目 | `LineNumbers` が偽、`FrontMatter` が `hidden`、`PNGScale` が 2、`PNGTransparent` が偽、`TreeSortKey` が `name`、`TreeSortDesc` が偽（FR-028, FR-029, FR-123, FR-038 の既定。IMP-151。4.118.0） |
+| 9 | 1〜6 の `Default()` の `GitHubView` | **偽**（FR-072 の既定は「切」。IMP-151。4.133.0） |
+| 10 | 1〜6 の `Default()` の 4.169.0 の 6 項目 | `MermaidTheme`・`PlantUMLTheme`・`WaveDromTheme` が `default`、`MermaidColor`・`PlantUMLColor` が空文字、`CommentsVisible` が偽（FR-073, FR-160 の既定。4.172.0） |
+| 11 | 1〜6 の `Default()` の `CommentGrayDone`（4.317.0） | **真**（FR-163 の既定） |
+| 12 | 1〜6 の `Default()` の `OverlayButtons`（4.318.0） | **真**（FR-127 の既定） |
 
 ### UT-503: 部分的な設定
-対象: `config.Load`　根拠: UI-113 / IMP-151
+対象: `config.Load`　根拠: UI-113, FR-037, UI-110, UI-111, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163 / IMP-151
 
 | # | JSON の内容 | 期待 |
 | --- | --- | --- |
@@ -913,9 +3057,19 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | 未知のキーを含む | 無視して読み込む。エラーにしない |
 | 3 | 型の違う値（`"outlineWidth":"abc"`） | 既定値で起動する。エラーにしない |
 | 4 | 保存しない項目のキーを含む（`"zoom":150` / `"windowMaximized":true`） | 無視して読み込む。他の項目は正しく読める（UI-111） |
+| 5 | **v1.1.0 の設定ファイル**（ツリーのフィルターのキーが無く、`"theme":"dark"` などの他の項目がある） | `TreeShowDiagrams` が真、`TreeShowImages` が偽（既定。UI-113）。他の項目は書いた値 |
+| 6 | `{"treeShowDiagrams":false}` / `{"treeShowImages":true}` | それぞれ `TreeShowDiagrams` が**偽**（既定の真に戻さない）/ `TreeShowImages` が真。もう一方は既定 |
+| 7 | **`v1.2.0-rc.4` の設定ファイル**（4.116.0 の 6 項目のキーが無く、`"theme":"dark"` とツリーのフィルターなどの他の項目がある） | 6 項目が既定（UT-502 のケース 8 の値。UI-113）。他の項目は書いた値（4.118.0） |
+| 8 | `{"lineNumbers":true,"frontMatter":"source","pngScale":4,"pngTransparent":true,"treeSortKey":"modified","treeSortDesc":true}` | 6 項目がどれも書いた値（**真偽値の真と、既定と違う文字列と数を既定へ戻さない**） |
+| 9 | **`v1.2.0-rc.5` の設定ファイル**（`gitHubView` のキーが無く、`"theme":"dark"` と `"frontMatter":"source"` などの他の項目がある） | `GitHubView` が偽（UI-113）。他の項目は書いた値（4.133.0） |
+| 10 | `{"gitHubView":true,"frontMatter":"hidden"}` | `GitHubView` が真、**`FrontMatter` は `hidden` のまま**（`GitHub view` の間は Front Matter を表で見せるが、保存している値は変えない。FR-029, FR-072。4.133.0） |
+| 11 | **`v1.2.0-rc.6` の設定ファイル**（4.169.0 の 6 項目のキーが無く、`"theme":"dark"` と `"gitHubView":true` などの他の項目がある） | 6 項目が既定（UT-502 のケース 10 の値。UI-113）。他の項目は書いた値（4.172.0） |
+| 12 | `{"mermaidTheme":"default","mermaidColor":"rose","plantumlTheme":"classic","plantumlColor":"amber","wavedromTheme":"mono","commentsVisible":true}` | 6 項目がどれも書いた値。**`PlantUMLTheme` が `classic` でも、`PlantUMLColor` は `amber` のまま**（見た目を `Default` に戻したときの色。FR-073。4.172.0） |
+| 13 | **`v1.2.0-rc.8` の設定ファイル**（`commentGrayDone` のキーが無く、`"theme":"dark"` と `"commentsVisible":true` などの他の項目がある） / `{"commentGrayDone":false}` | `CommentGrayDone` が**真**（既定。FR-163）で、他の項目は書いた値 / **偽**（既定の真に戻さない）（4.317.0） |
+| 14 | 13 と同じ設定ファイル（`overlayButtons` のキーも無い） / `{"overlayButtons":false}` | `OverlayButtons` が**真**（既定。FR-127）で、他の項目は書いた値 / **偽**（既定の真に戻さない）（4.318.0） |
 
 ### UT-504: 範囲外の値の丸め
-対象: `config.Normalize`　根拠: UI-113 / IMP-153
+対象: `config.Normalize`　根拠: UI-113, FR-037, UI-011, UI-116, FR-028, FR-029, FR-038, FR-123, FR-072, FR-073, FR-160 / IMP-153
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -923,23 +3077,41 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | `OutlineWidth = 159` | 既定値（240）。**最小値へ切り詰めない**（IMP-153） |
 | 3 | `OutlineWidth = 160` | そのまま（境界値。下限ちょうど） |
 | 4 | `FileTreeWidth = 0` | 既定値（260） |
-| 5 | `WindowWidth = 639` | 既定値（1280）。UI-113「既定値に丸める」と IMP-153 に従う |
+| 5 | `WindowWidth = 639` | **640**（最小の値に合わせる。**1 以上で最小より小さい値は、壊れた値ではない**——Linux で最小まで縮めて閉じると保存される。UI-113, IMP-153。4.187.0。[BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)。それまでは既定値の 1280） |
 | 6 | `WindowWidth = 640` | そのまま（境界値。下限ちょうど） |
-| 7 | `WindowHeight = 479` | 既定値（860） |
+| 7 | `WindowHeight = 479` | **480**（同上。4.187.0。それまでは既定値の 860） |
 | 8 | `Theme = "blue"` | 既定値（空文字） |
 | 9 | `Editor = "notepad.exe"` | **空文字**（絶対パスでない。UI-116, NFR-035 の 5） |
 | 10 | `Editor = "./editor"` | **空文字**（同上） |
 | 11 | `Editor = "vim"` | **空文字**（同上。`$PATH` 依存を残さない） |
 | 12 | `Editor` が絶対パス（存在しない） | **そのまま**。存在の確認は `Normalize` では行わない（IMP-153, IMP-171） |
 | 13 | `Editor` が絶対パス（存在する） | そのまま |
+| 14 | `TreeShowDiagrams = false`（既定は真） | **そのまま偽**（真偽値は丸めの対象にしない。IMP-153） |
+| 15 | `FrontMatter = "bogus"` / 空文字 | `hidden`（一覧に無い値は既定へ。4.118.0） |
+| 16 | `FrontMatter = "table"` / `"source"` | そのまま |
+| 17 | `TreeSortKey = "size"` / 空文字 | `name` |
+| 18 | `TreeSortKey = "created"` / `"modified"` | そのまま |
+| 19 | `PNGScale = 0` / `5` / `-1` | 2（既定。**最寄りの 1 や 4 へ切り詰めない**。IMP-153） |
+| 20 | `PNGScale = 1` / `4` | そのまま（境界値。下限と上限ちょうど） |
+| 21 | `LineNumbers = true` / `PNGTransparent = true` / `TreeSortDesc = true` / `GitHubView = true`（4.133.0）/ `CommentsVisible = true`（4.172.0）/ `CommentGrayDone = false`（4.317.0） | そのまま（真偽値は丸めない。ケース 14 と同じ） |
+| 22 | `MermaidTheme` が `neo` / `Mono`（大文字）/ 空文字、`PlantUMLTheme` が `github`、`WaveDromTheme` が `classic` | どれも `default`（**許す値は種類ごとに違う**——`github` は Mermaid だけ、`classic` は WaveDrom に無い。IMP-153。4.172.0） |
+| 23 | `MermaidTheme` が `mono` / `classic` / `github`、`PlantUMLTheme` が `mono` / `classic`、`WaveDromTheme` が `mono` | そのまま（22 と両方向） |
+| 24 | `MermaidColor` が `red` / `Indigo`（大文字）/ `#4f46e5`、`PlantUMLColor` も同じ | 空文字（色を選ばない） |
+| 25 | `MermaidColor` と `PlantUMLColor` が `indigo` / `emerald` / `rose` / `amber` / `midnight` / 空文字 | そのまま |
+| 26 | `MermaidTheme = "mono"` で `MermaidColor = "indigo"` | **色もそのまま残る**（使わない色を消さない。FR-073） |
+| 27 | `WindowWidth = 1` / `0` / `-1`、`WindowHeight` も同じ（4.187.0） | 640 / 1280 / 1280、480 / 860 / 860（**0 以下は壊れた値なので、既定値**。境界値） |
+| 28 | `WindowWidth = 588`・`WindowHeight = 391`（4.187.0。BUG-119 で実際に保存されていた値） | 640 × 480 |
+| 29 | `WindowWidth = 588`・`WindowHeight = 900` / `WindowWidth = 1000`・`WindowHeight = 391`（4.187.0） | 640 × 900 / 1000 × 480（**幅と高さを別々に見る**。片方が小さいだけで、もう片方を変えない） |
+
+**最小の値に合わせるのは、ウィンドウの幅と高さだけである**（4.187.0）。ペインの幅（ケース 1・2）は、今までどおり既定値にする——ペインは最小より細くできない作りなので、小さい値は壊れた値である。
 
 ケース 9〜11 は、**設定ファイルが壊れた場合や書き換えられた場合に、`$PATH` の内容で起動されるプログラムが変わることを防ぐ**ためのものである（NFR-035）。ケース 12 は「存在しないものを消さない」ことの確認で、`Normalize` に存在確認を足したときに落ちる。
 
 > [!NOTE]
-> 丸めの対象は数値と文字列に限る。**真偽値は対象としない。** 真偽値のゼロ値（false）を既定値へ戻すと、利用者が閉じたペインが毎回開いてしまう（UT-503 の「一部の項目だけ」と矛盾する）。
+> 丸めの対象は数値と文字列に限る。**真偽値は対象としない。** 真偽値のゼロ値（false）を既定値へ戻すと、利用者が閉じたペインが毎回開いてしまう（UT-503 の「一部の項目だけ」と矛盾する）。**ケース 14 は、既定が真の真偽値が偽のまま残ることを固定する**（4.77.0）。v1.1.0 までも既定が真の真偽値（アウトラインの表示）はあったが、それを確かめるケースが無かった。落とすと、**図を隠した利用者のツリーに、起動のたびに図が戻る**（FR-037）。
 
 ### UT-505: 保存しない項目
-対象: `config.Config`　根拠: FR-140, UI-111, UI-115, NFR-042 / IMP-150
+対象: `config.Config`　根拠: FR-030, FR-037, FR-140, UI-111, UI-115, NFR-042, FR-081, UI-110, FR-038, FR-123, FR-072, FR-073, FR-160, FR-163 / IMP-150
 
 | # | 検証 | 期待 |
 | --- | --- | --- |
@@ -949,11 +3121,13 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 4 | 同上 | **`windowMaximized` のキーが存在しない**（同上） |
 | 5 | 位置・倍率・最大化状態を含む JSON を読み込む | いずれも無視される（構造体にフィールドがないため） |
 | 6 | `Config` を JSON へ書き出す | **`editMode` のキーが存在しない**（UI-111, FR-140。起動時は常に編集モードでなく、多重起動で後勝ちになる値にしない） |
+| 7 | `Config` を JSON へ書き出す | ツリールートとツリーの展開の状態に相当するキー（`treeRoot` / `expanded` など）が存在しない。**ツリーについて書き出すのは、ペインの表示と幅と、フィルターの 2 つ（`treeShowDiagrams` / `treeShowImages`）と、並び順の 2 つ（`treeSortKey` / `treeSortDesc`。4.116.0）だけ**（FR-030, FR-037, FR-038, NFR-042。IMP-150） |
+| 8 | `Config` を JSON へ書き出す | **キーの集合が次の 25 個と一致する**: `theme` `outlineVisible` `fileTreeVisible` `outlineWidth` `fileTreeWidth` `windowWidth` `windowHeight` `editor` `treeShowDiagrams` `treeShowImages` `lineNumbers` `frontMatter` `pngScale` `pngTransparent` `treeSortKey` `treeSortDesc` `gitHubView`（4.133.0。それまでは 16 個）`mermaidTheme` `mermaidColor` `plantumlTheme` `plantumlColor` `wavedromTheme` `commentsVisible`（4.172.0。それまでは 17 個）`commentGrayDone`（4.317.0。それまでは 23 個）`overlayButtons`（4.318.0。それまでは 24 個）（**図の PNG 保存の色・保存したディレクトリ・ファイル名と、ツリールートごとの並び順を持たない**。FR-123, FR-038, UI-111, NFR-042。IMP-150。4.118.0） |
 
 構造体にフィールドがない以上、この観点はリフレクションまたは JSON の文字列検査で確認する。**将来フィールドが追加されたら落ちるテストであることに意味がある**（NFR-042 の構造的な保証、および UI-115 が求める「後勝ちで困る値を保存しない」ことの保証）。
 
 ### UT-506: 書き込みの原子性
-対象: `config.Save`　根拠: UI-112 / IMP-151
+対象: `config.Save`　根拠: UI-112, UI-114 / IMP-151
 
 | # | 検証 | 期待 |
 | --- | --- | --- |
@@ -961,19 +3135,62 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | 保存を 100 回繰り返す | 一時ファイルが残っていない |
 | 3 | 既存の設定に上書き保存 | 内容が置き換わる |
 
+### UT-507: 変えた項目だけの保存
+対象: `config.Merge` / `config.SaveChanges` / `config.Read`　根拠: UI-115, UI-113, UI-114, UI-110, FR-070, FR-072, FR-073, FR-160, FR-163 / IMP-151, IMP-194（4.97.0。[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）
+
+ケース 1〜3 の `base`（このインスタンスが起動時に読んだ値）は `Default()`、`disk`（保存の直前のファイル）は**どの項目も `Default()` と違う値**（他のインスタンスが書いた）とする。
+
+| # | 条件 | 期待 |
+| --- | --- | --- |
+| 1 | 何も変えていない（`cur` が `base` と同じ） | `disk` と等しい（全項目でファイルの値を残す） |
+| 2 | アウトラインの幅だけを変えた（テーマに触れていない） | アウトラインの幅だけが `cur` の値で、テーマを含む他の項目は `disk` の値（**テーマに触れていないインスタンスが、他のインスタンスが選んだテーマを書き戻さない**。BUG-031 の戻り方 2） |
+| 3 | テーマを `light` に変えた（`disk` は `dark`） | テーマは `light`（同じ項目を両方で変えたら、後から保存したほう）。他は `disk` |
+| 4 | `disk` と `base` を `Default()` にし、項目を 1 つずつ既定値と違うリテラルに変える（25 項目。**4.116.0 の 6 項目は `LineNumbers: true`・`FrontMatter: "table"`・`PNGScale: 3`・`PNGTransparent: true`・`TreeSortKey: "created"`・`TreeSortDesc: true`**。4.118.0。**4.131.0 の項目は `GitHubView: true`**。4.133.0。**4.169.0 の 6 項目は `MermaidTheme: "mono"`・`MermaidColor: "rose"`・`PlantUMLTheme: "classic"`・`PlantUMLColor: "amber"`・`WaveDromTheme: "mono"`・`CommentsVisible: true`**。4.172.0。**4.317.0 の項目は `CommentGrayDone: false`**。**4.318.0 の項目は `OverlayButtons: false`**） | どの項目でも `cur` と等しい。**`Config` の項目の数が表の行の数（25）と違えば落ちる**（項目を足したら、表に行を足して保存の仕方を考える。4.115.0 までは 10、4.132.0 までは 16、4.171.0 までは 17、4.316.0 までは 23、4.317.0 までは 24） |
+| 5 | `SaveChanges`: ファイルが無い | `cur` がそのまま書かれる |
+| 6 | `SaveChanges`: ファイルが壊れている（`{`） | `cur` がそのまま書かれる（UI-113 の「次回の保存時に上書きする」） |
+| 7 | `SaveChanges`: `{"theme":""}` から起動した 2 つのインスタンスのうち、B がテーマを `light` にして保存し、その後 A がテーマに触れずにアウトラインを閉じて保存する | ファイルのテーマは `light`、アウトラインは非表示（**Light を選ぶ前から開いていたウィンドウを、選んだ後に閉じても戻らない**） |
+| 8 | `SaveChanges`: A がテーマを `light` にして保存した後、ファイルが `{"theme":"dark"}` に書き換わり（B）、A が何も変えずにもう一度保存する（終了時。`base` は前回保存した値） | ファイルのテーマは `dark`（**前回の保存の後に変えていない項目は、他のインスタンスが後から書いた値を残す**） |
+| 9 | `Read`: ファイルが無い | エラー（**`Load` と違い、既定値を返さない**） |
+| 10 | `Read`: 壊れている（`{`） | エラー |
+| 11 | `Read`: `{"theme":"dark","outlineWidth":10}` | テーマは `dark`、アウトラインの幅は既定値へ丸めた値、他は既定値（`Load` と同じ読み方） |
+
+> [!IMPORTANT]
+> **ケース 2・7 が BUG-031 の戻り方 2 である。** `v1.2.0-rc.1` までの書き方（`Save(App.cfg)` で構造体全体を置き換える）では、ケース 1〜3・7・8 が落ちる。**ケース 9 を落とすと**（`Read` が `Load` のように既定値を返すと）、ファイルが消えていたときに、変えていない項目を既定値で書き潰す。
+>
+> **ケース 4 は、`Merge` が項目をリフレクションで並べる前提を守る**（IMP-151）。期待値は `Merge` と同じ式で組み立てず、表の行の値（リテラル）そのものと比べる（UT-031）。
+
+### UT-508: 受け取ったテーマの当て方
+対象: `config.ThemeFromPatch`　根拠: FR-071, FR-070, UI-110 / IMP-303, IMP-151（4.97.0。[BUG-031](../bugs/2026-11-12-bug-031-theme-reset.md)）
+
+| # | いまの値 | 受け取った値 | 期待 |
+| --- | --- | --- | --- |
+| 1 | `light` | 空文字 | `light`（**保存したテーマのあるウィンドウで、テーマに触れずにペインを開閉した**。BUG-031 の戻り方 1） |
+| 2 | `dark` | 空文字 | `dark` |
+| 3 | 空文字 | 空文字 | 空文字（設定が無い初回起動。OS 設定への追従を保つ。FR-071） |
+| 4 | 空文字 | `light` | `light` |
+| 5 | `light` | `dark` | `dark` |
+| 6 | `dark` | `light` | `light` |
+| 7 | `light` | `blue` | `light`（一覧に無い値は受け取らない） |
+
+**ケース 1・2 が BUG-031 の戻り方 1 である。** `v1.2.0-rc.1` までの `UpdateConfig`（受け取った値をそのまま写す）では、ケース 1・2・7 が落ちる。**ケース 3 を落とすと**（空文字を `light` などへ倒すと）、初回起動の OS 追従が最初の保存で失われる（IMP-303 の表）。
+
 ## 31.7 assetsrv パッケージ（UT-6xx）
 
 `httptest` を用いてハンドラを直接呼ぶ。WebView は起動しない（UT-038）。
 
 ### UT-601: ローカル画像の配信
-対象: `assetsrv.Handler.ServeHTTP`　根拠: FR-022, AR-041 / IMP-161
+対象: `assetsrv.Handler.ServeHTTP`　根拠: FR-022, FR-027, AR-041, AR-040 / IMP-118, IMP-160, IMP-161
 
 | # | リクエスト | 期待 |
 | --- | --- | --- |
 | 1 | 存在する `.png` への `/__local/` | 200、内容が一致 |
-| 2 | `.jpg` / `.gif` / `.svg` / `.webp` / `.avif` / `.bmp` / `.ico` | いずれも 200 |
+| 2 | `.jpg` / `.jpeg` / `.gif` / `.svg` / `.webp` / `.avif` / `.bmp` / `.ico` | いずれも 200（FR-022 の 9 つ。表は `mdfile.ImageTypes`。IMP-161） |
 | 3 | 存在しないパス | 404 |
-| 4 | ディレクトリのパス | 404（通常ファイルのみ） |
+| 4 | ディレクトリのパス | 404（ディレクトリ・名前付きパイプ・デバイス・ソケットは配信しない。判定は `mdfile.NotFile`。IMP-161 の 5。4.105.0 で「通常ファイルのみ」から改めた。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)） |
+| 5 | 1 の URL にクエリ `?v=3b9aca00-3` を付けたもの / 版の違う `?v=0-0` | どちらも 200、内容が一致（**クエリを見ない**。版は取り直させるためだけのもの。IMP-118, IMP-160） |
+
+> [!NOTE]
+> **再解析ポイントのファイル（`fs.ModeIrregular`）を配信することは、単体テストでは見られない**（4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。`ModeIrregular` のファイルは CI の Linux でも Windows でも作れないため、**判定そのもの**（`ModeIrregular` をファイルとみなすこと）は `mdfile.NotFile` の値で見る（UT-105 のケース 15・16）。**`assetsrv` がその判定を使い、`Mode().IsRegular()` で判定していないこと**（IMP-161 の 5）は、呼び出し側の正しさであり、コードのレビューと実機（90.6.5）で確かめる。ケース 4 は、判定を外した実装（ディレクトリまで配信する）を捕まえるだけである。
 
 ### UT-602: 許可されない配信の拒否
 対象: 同上　根拠: AR-041, NFR-031 / IMP-161
@@ -993,14 +3210,15 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 > **ケース 6 は Windows では実行できない。** シンボリックリンクの作成に管理者権限（または開発者モード）が必要なため、テストは Skip する。順序が逆の実装は Windows 上の実行では検出できないことを 2026-08-31 の破壊テストで確認済み。**この観点は Linux の CI（BR-052）で必ず実行する。**
 
 ### UT-603: 応答ヘッダ
-対象: 同上　根拠: AR-041 / IMP-162
+対象: 同上　根拠: AR-041, FR-027 / IMP-105, IMP-162
 
 | # | リクエスト | 期待 |
 | --- | --- | --- |
 | 1 | `.png` | `Content-Type: image/png` |
 | 2 | `.svg` | `Content-Type: image/svg+xml` かつ `Content-Security-Policy` に `sandbox` |
 | 3 | すべての `/__local/` | `X-Content-Type-Options: nosniff` |
-| 4 | すべての `/__local/` | `Cache-Control: no-store` |
+| 4 | すべての `/__local/` | `Cache-Control: no-store`（**外さない**。古い画像を防ぐのは URL の版であり、`no-store` はディスクのキャッシュに残さないため。IMP-162 の NOTE） |
+| 5 | `.jpeg` / `.ico` / `.avif` | `image/jpeg` / `image/x-icon` / `image/avif`（UT-105 のケース 13 と同じ表から決まる。IMP-162） |
 
 ### UT-604: アプリケーションアイコンの配信
 対象: 同上　根拠: UI-025 / IMP-160
@@ -1011,20 +3229,24 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | `/appicon.ico` | 404（配信するのは png のみ） |
 
 ### UT-605: 埋め込み資産の配信
-対象: 同上　根拠: AR-020 / IMP-160
+対象: 同上　根拠: AR-020, AR-040 / IMP-160, IMP-162
 
 | # | リクエスト | 期待 |
 | --- | --- | --- |
-| 1 | `/index.html` | 200 |
-| 2 | `/css/tokens.css` | 200 |
-| 3 | 存在しない `/nope.js` | 404 |
+| 1 | `/index.html` | 200（**301 で `/` へ書き換えない**。`http.FileServer` を使わない。IMP-162） |
+| 2 | `/css/tokens.css` / `/js/main.js` | 200 |
+| 3 | 存在しない `/nope.js` / 存在しないディレクトリの `/nope/x.css` | 404 |
+| 4 | `/index.html` / `/css/tokens.css` / `/js/main.js` の `Content-Type` | `text/html; charset=utf-8` / `text/css; charset=utf-8` / `text/javascript; charset=utf-8`（**`mime.TypeByExtension` に任せない**——Windows ではレジストリ次第で `.js` が `text/plain` になり、画面が成り立たない。IMP-162） |
+| 5 | `/` | 200、`index.html` の内容 |
+
+- ケース 4・5 は 4.105.0 で実物のテストに合わせて書いた（それまでの表はステータスコードだけを見ており、IMP-162 の MUST の「自前の表で決める」を確かめるケースが無かった）。
 
 ## 31.8 opener / ostheme パッケージ（UT-7xx）
 
 **実際に外部プロセスを起動しない。** コマンドの組み立てまでを検証する（UT-035）。起動処理を差し替え可能な形（関数変数など）にしておく。
 
 ### UT-701: URL スキームの検査
-対象: `opener.OpenURL`　根拠: NFR-030 / IMP-170
+対象: `opener.OpenURL`　根拠: NFR-030, FR-050, UI-102, NFR-035 / IMP-170
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -1037,7 +3259,7 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 7 | 空文字 | 拒否 |
 
 ### UT-702: コマンドの組み立て
-対象: `opener`　根拠: IMP-170
+対象: `opener`　根拠: FR-050, NFR-035 / IMP-170
 
 | # | 条件 | 期待 |
 | --- | --- | --- |
@@ -1051,13 +3273,13 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 ### UT-703: OS のテーマ設定の解釈
 対象: `ostheme`　根拠: FR-071 / IMP-175
 
-**レジストリと `gsettings` そのものは呼ばない。** 実行環境の OS 設定に結果が左右されるテストは成立しない（UT-035）。値を解釈する関数までを検証する。
+**レジストリと `gsettings` そのものは呼ばない**（ケース 14 だけを除く）。実行環境の OS 設定に結果が左右されるテストは成立しない（UT-035）。値を解釈する関数までを検証する。
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
 | 1 | `AppsUseLightTheme` = 0 | `dark` |
 | 2 | `AppsUseLightTheme` = 1 | `light` |
-| 3 | `AppsUseLightTheme` = 想定外の値 | `light` |
+| 3 | `AppsUseLightTheme` = 0 と 1 以外（例: 2） | `light`（**0 以外を真として扱う**。真偽の `REG_DWORD`。IMP-175。値を読めないときの「判定しない」とは別である。4.81.0 で書き分けた） |
 | 4 | `color-scheme` = `'prefer-dark'\n` | `dark` |
 | 5 | `color-scheme` = `'prefer-light'\n` | `light` |
 | 6 | `color-scheme` = `'default'\n` | 判定しない（空文字） |
@@ -1074,10 +3296,10 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 
 ケース 1〜3 は、`AppsUseLightTheme` が「ライトテーマを使うか」であり **0 がダークである**ことを取り違えないための検査でもある。
 
-ケース 14 は実行環境の OS 設定に依存するため値そのものは検査せず、**取りうる値が 3 通りに限られること**（呼び出し側が 3 通りだけを扱えばよいこと）を確認する。
+**ケース 14 だけは、本物のレジストリを読み、Linux では本物の `gsettings` を起動する**（31.8 の冒頭の「実際に外部プロセスを起動しない」の例外。起動するコマンドと引数は固定で、文書や利用者の入力で変わらない。NFR-035 の例外。IMP-175。4.120.0 で書き分けた）。実行環境の OS 設定に依存するため値そのものは検査せず、**取りうる値が 3 通りに限られること**（呼び出し側が 3 通りだけを扱えばよいこと）を確認する。
 
 ### UT-704: エディタ起動の検査
-対象: `opener`　根拠: IMP-171, NFR-035
+対象: `opener`　根拠: NFR-035, FR-090 / IMP-171
 
 **起動しないことを確かめるケースを先に書く**（UT-013）。`runCommand` を記録用に差し替え、実際にエディタを起動しない（UT-035, UT-702 と同じ）。
 
@@ -1094,6 +3316,9 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 9 | 正常 | editor と path が**別々の引数**として渡る。**引数は path 1 つだけ**で、他のオプションが付かない |
 | 10 | 空白を含む path | 引数が分割されない（シェルを経由しない） |
 | 11 | `; rm -rf /` を含む path | シェルとして解釈されない |
+| 12 | `t.Chdir` で `a.md` のあるディレクトリへ移り、path に相対パス `a.md` | `ErrNotFound`。**起動しない**（**相対パスは、実在していても拒む**。IMP-171。4.78.0） |
+| 13 | path が存在するディレクトリ（名前は `x.md`） | `ErrNotFound`。**起動しない**（`mdfile.NotFile` で拒む。IMP-171 の 4。4.105.0） |
+| 14 | editor が存在するディレクトリ（絶対パス） | `ErrNotFound`。**起動しない**（**エディタの実行ファイルの検査は `Mode().IsRegular()` のまま**。存在だけを見る実装を捕まえる。ケース 4 は存在しないパスだけで、これを見分けない。IMP-171 の 2。4.120.0） |
 
 ケース 1〜3 は NFR-035 の 5、ケース 5・6 は NFR-035 の 6 に対応する。ケース 9 の「引数が 1 つだけ」は NFR-035 の 2 の確認であり、**後からオプションを足したときに落ちる**ことに意味がある。
 
@@ -1101,9 +3326,11 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 > ケース 6 は、シンボリックリンクを作れない環境（権限のない Windows）では `t.Skip` する。**`EvalSymlinks` の呼び出しを削っても通るテストにしない**ため、スキップの理由をメッセージに残す。
 >
 > **開発ホスト（Windows）では常にスキップされるが、CI の Linux ジョブでは実際に走る**（BR-052 の `go test -race ./...`）。この検査が一度も実行されない状態にはならない。
+>
+> **エディタに渡す文書が再解析ポイントのファイル（`fs.ModeIrregular`）でも開けること**（IMP-171 の 4 が `Mode().IsRegular()` ではなく `mdfile.NotFile` で判定する。4.105.0。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）は、**判定そのものだけを UT-105 のケース 15・16 が見る。** `ModeIrregular` のファイルは CI でも作れないため、`OpenWith` がその判定を使うことは単体テストでは見られない（コードのレビューと実機。90.6.5）。ケース 13 は、判定を外した実装（ディレクトリを渡す）を捕まえるだけである。**エディタの実行ファイルの検査（IMP-171 の 2）は、この判定に替えない**（BUG-034 の範囲の外。ケース 4 のまま）。
 
 ### UT-705: プリセットの検出
-対象: `opener`　根拠: IMP-172, UI-103
+対象: `opener`　根拠: UI-103, FR-091 / IMP-172
 
 探索処理を差し替え、**インストール状況に依存させない**（UT-035）。
 
@@ -1125,12 +3352,55 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 > **ケース 3 だけでは探索順を検証できない。** 存在する候補が 1 件しかない表では、「先に見つかったものを採る」実装と「後に見つかったものを採る」実装が同じ結果になる。**ケース 7 を必ず併せて書く。** 順序は実際に意味を持ち（IMP-172 の表では VS Code の `%LOCALAPPDATA%` 版、sakura の x86 版が先）、落とすと別のインストール先が起動する。
 
 > [!NOTE]
-> ケース 8 は Linux にしか存在しない（Windows の候補は絶対パスであり `$PATH` を引かない）。ケース 9 は Windows にしか存在しない（Linux の候補はコマンド名であり、絶対パスではない）。**どちらもスキップする側の OS では検証されない**が、CI は両方の OS でテストを実行するため（`ci.yml`）、いずれも実際に走る。
+> ケース 8 は Linux にしか存在しない（Windows の候補は絶対パスであり `$PATH` を引かない）。ケース 9 は Windows にしか存在しない（Linux の候補はコマンド名であり、絶対パスではない）。**どちらもスキップする側の OS では検証されない**が、CI は両方の OS でテストを実行するため（BR-052。4.81.0 で根拠を `ci.yml` から改めた）、いずれも実際に走る。
 
-## 31.9 buildinfo / session / applog / localurl と scripts の検証ロジック（UT-8xx）
+### UT-706: ディレクトリをファイルマネージャで開く
+対象: `opener.OpenDir`　根拠: FR-036, NFR-035, FR-110 / IMP-170, IMP-173
+
+**起動しないことを確かめるケースを先に書く**（UT-013）。`runCommand` を記録用に差し替え、実際にファイルマネージャを起動しない（UT-702, UT-704 と同じ）。
+
+| # | 条件 | 期待 |
+| --- | --- | --- |
+| 1 | `dir` が空文字 / **実在する**相対パス（`t.Chdir` で `docs/` のあるディレクトリへ移ってから `docs`） | `ErrNotFound`。**起動しない**（**実在しても相対パスは拒む**。実在しない相対パスでは、絶対パスかを確かめない実装も `os.Stat` の失敗で通る。IMP-173 の 1。4.78.0） |
+| 2 | `dir` が存在しない絶対パス | `ErrNotFound`。**起動しない** |
+| 3 | `dir` が通常のファイル（`a.md`） | `ErrNotDir`。**起動しない** |
+| 4 | `dir` が実行ファイル（Windows は `a.exe`、Linux は `0755` のスクリプト） | `ErrNotDir`。**起動しない**（NFR-035。既定のアプリケーションの経路にファイルを渡すと実行される） |
+| 5 | **Linux のみ**: ファイルを指すシンボリックリンク | `ErrNotDir`。**起動しない**（リンク先の実体で見る） |
+| 6 | 正常なディレクトリ | Windows は `rundll32.exe` と `url.dll,FileProtocolHandler` と `dir`、Linux は `xdg-open` と `dir` が**別々の引数**で渡る。`dir` は 1 つだけ（IMP-173 の 3） |
+| 7 | 名前に空白・`,`・`&`・`;`・`'`・`^`・括弧を含むディレクトリ | 引数が分割されない（シェルを経由しない。IMP-173 が W1 / L1 の実機で確かめた名前の形） |
+| 8 | 名前が `x.exe` で終わるディレクトリ | 起動する（**種類は名前ではなく実体で見る**） |
+| 9 | **Linux のみ**: ディレクトリを指すシンボリックリンク | 起動する |
+
+- **ケース 5 と 9 は Windows では `t.Skip` し、CI の Linux ジョブで必ず実行する**（シンボリックリンクの作成に権限が要る。BR-052。UT-407 と同じ扱い）。スキップの理由をメッセージに残す。
+
+> [!IMPORTANT]
+> **ケース 3〜5 が要である。** この経路は OS の既定のアプリケーションを呼ぶ（Windows の `FileProtocolHandler` も Linux の `xdg-open` も、対象の種類で動きを変える）。**ファイルを渡すと、実行ファイルなら実行される**（NFR-035）。呼び出し側（IMP-196）は検査（UT-308）でディレクトリと確かめてから呼ぶが、**ここでも起動の直前に確かめる**（IMP-173）。ケース 8 は「名前で判定する」実装を捕まえる（過検出の検査）。
+>
+> **開いた後にファイルマネージャが何をするか**（Linux で `inode/directory` の既定がエディタになっている環境など）は利用者の環境の設定であり、ここでは見ない（IMP-173）。
+
+### UT-707: 新しいウィンドウの起動
+対象: `opener.OpenNewWindow`　根拠: FR-054, FR-012, NFR-035, FR-110 / IMP-174, IMP-170（4.187.0）
+
+**起動しないことを確かめるケースを先に書く**（UT-013）。`runCommand` を記録用に差し替え、実際に MarkView を起動しない（UT-702, UT-704 と同じ）。`DIR` は `t.TempDir()`、`FILE` はその下の `a.md` とする。
+
+| # | 条件 | 期待 |
+| --- | --- | --- |
+| 1 | `Path` が空文字 / **実在する**相対パス（`t.Chdir` で `DIR` へ移ってから `a.md`） / 存在しない絶対パス | `ErrNotFound`。**起動しない** |
+| 2 | `Path` が `FILE` だけ | 起動するものが **`os.Executable()` の値**。引数は `FILE` の 1 つだけ |
+| 3 | `TreeRoot` が `DIR`・`Anchor` が `概要`・`Cascade` が 3 | 引数が、`--tree-root=DIR`・`--anchor=概要`・`--cascade=3`・`FILE` の順の 4 つ |
+| 4 | 3 から `TreeRoot` / `Anchor` / `Cascade` のどれか 1 つだけを空（0）に | そのオプションだけが無く、ほかの 3 つは同じ順 |
+| 5 | `Path` と `TreeRoot` に空白・`&`・`;`・`'`・括弧を含む。`Anchor` が `--help` / `a=b c` | どれも分割されず、**`--anchor=--help` のように、オプションの値は名前と 1 つの引数になる**（見出しをオプションと取り違えない） |
+| 6 | 起動が失敗する（`runCommand` がエラーを返す） | そのエラーを返す。`ErrNotFound` ではない（`new-window-failed` と `not-found` を分ける。IMP-315） |
+
+> [!IMPORTANT]
+> **ケース 2 が要である**（NFR-035 の 5 つ目）。この経路は外部プログラムを起動するが、**起動するものは、いま動いている MarkView に限る**。引数・設定・環境変数から実行ファイルを受け取る形に変えたら落ちる。
+>
+> **エディタの経路の守り（MarkView 自身を起動しない。UT-704 のケース 5・6）は、そのまま残す。** 2 つを 1 つの関数にまとめると、守りを外す引数ができる（IMP-174）。
+
+## 31.9 buildinfo / session / applog / localurl / pngsave と scripts の検証ロジック（UT-8xx）
 
 ### UT-801: 同梱資産と実行環境の情報
-対象: `buildinfo.Vendors` / `buildinfo.Bundled` / `buildinfo.Environment`　根拠: BR-042, UI-100 / IMP-181
+対象: `buildinfo.Vendors` / `buildinfo.Bundled` / `buildinfo.Environment`　根拠: BR-042, UI-100, FR-100, NFR-051 / IMP-181
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -1141,9 +3411,11 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 5 | `bundledIn` を持つエントリを含む | `Vendors` は**すべて**返す |
 | 6 | 同上 | `Bundled` は **`bundledIn` が空のものだけ**を返す（UI-100） |
 | 7 | 全エントリが `bundledIn` を持つ | `Bundled` は空スライス。`nil` を返さない |
-| 8 | `Environment("120.0.1")` | `OS/アーキ` で始まり、`Go <版>`（`go` の接頭辞なし）と `WebView2 120.0.1` を含む |
+| 8 | `Environment("120.0.1")` | `OS/アーキ` で始まり、`Go <版>`（`go` の接頭辞なし）と `<WebView 名> 120.0.1` を含む（WebView 名はケース 10。Windows なら `WebView2 120.0.1`。4.78.0 で OS に依存しない書き方にした） |
 | 9 | `Environment("")` | WebView の区画を含まない。**末尾に空白が残らない**（IMP-181） |
 | 10 | `Environment("1.2.3")` | WebView 名が OS に対応する（Windows: `WebView2`、それ以外: `WebKitGTK`。AR-001） |
+| 11 | 最上位の資産が Mermaid・KaTeX・PlantUML・WaveDrom・JSON5 の 5 つで、`bundledIn` が `PlantUML` の 3 件・`Mermaid` の 2 件（名前に空白と `/` のあるものを含む。4.168.0）・`WaveDrom` の 4 件（`onml` / `tspan` / `logidrom` / `bit-field`。版は空）・`JSON5` の 1 件（`core-js` 2.6.5）を持つ vendor.json | `Bundled` が**最上位の 5 つだけ**を書かれた順に返し、`Vendors` は 15 件をすべて返す（4.173.0 で数え直した。4.168.0 で `Mermaid` の 2 件を足したとき、13 件のままだった。**WaveDrom と JSON5 も `Bundled` 行に出る**。BR-042, UI-100。4.133.0） |
+| 12 | 11 に、`bundledIn` が `PlantUML` の `PlantUML themes (Apache-2.0)`（版は空）を足し、最上位の `PlantUML` の行に `"removedThemes": ["sunlust"]` を書いた vendor.json | `Vendors` が 16 件（4.173.0 で数え直した）、`Bundled` は最上位の 5 つのまま。`PlantUML` の `RemovedThemes` が `sunlust` の 1 つ、ほかの行は空（**ライセンスの一覧から Apache-2.0 の全文が落ちない**。BR-040, BR-042, NFR-051。4.172.0） |
 
 > [!IMPORTANT]
 > **ケース 4 が要である。** 「版が無いものは不完全だから捨てる」という実装は、`Bundled` 行では正しく見えるが、**ライセンス一覧から Graphviz が消える**（BR-040, NFR-051）。版は再頒布の条件ではない。
@@ -1163,15 +3435,16 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 1 | `README.md` | それを返す |
 | 2 | `readme.md` のみ | それを返す（大文字小文字を区別しない） |
 | 3 | `README.md` と `readme.md` の両方（Linux） | `README.md` を優先 |
-| 4 | `Readme.md` と `readme.md`（Linux） | 名前の昇順で先頭 |
+| 4 | `Readme.md` と `readme.md`（Linux） | `Readme.md`（**名前のバイト列の昇順で先頭**。大文字は小文字より前。**ツリーの名前の比べ方（FR-038）ではない**。FR-013。4.120.0。利用者の判断） |
 | 5 | `README.txt` のみ | 見つからない |
 | 6 | Markdown が 1 つもない | 見つからない |
 | 7 | `README.markdown` | それを返す（対象拡張子） |
+| 8 | `README.puml` / `README.png` だけ | 見つからない（**探すのは Markdown のままである**。v1.2.0 で開けるファイルが増えても、README には図や画像を使わない。IMP-193） |
 
 ### UT-803: 起動時の解決
-対象: `session.ResolveStartup`　根拠: FR-012, FR-013 / IMP-193
+対象: `session.ResolveStartup`　根拠: FR-012, FR-013, FR-030, FR-054, AR-080 / IMP-193
 
-`cwd` と `exeDir` を引数で渡して検証する（IMP-193）。実行環境の実際の値に依存しない（UT-035）。
+`cwd` と `exeDir` を引数で渡して検証する（IMP-193）。実行環境の実際の値に依存しない（UT-035）。`treeRoot`（`--tree-root` の値。4.187.0）は、断りが無ければ空文字とする。
 
 | # | 条件 | 期待（ツリールート / 表示対象） |
 | --- | --- | --- |
@@ -1182,29 +3455,61 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 5 | 引数なし、カレントになく実行ファイルの隣にある | **実行ファイルのディレクトリ** / その README |
 | 6 | 引数なし、どちらにもない | カレント / なし |
 | 7 | 引数なし、両方にある | **カレントを優先** |
-| 8 | 引数が存在しないパス | エラーを返すが、起動は継続できる形 |
+| 8 | 引数が存在しないパス（`cwd` と**別の**ディレクトリ `other` の下の `other/nosuch.md`。`other` は存在する） | **カレント（`cwd`）** / なし。エラー（`errors.Is(err, fs.ErrNotExist)` が真）を返すが、起動は継続できる形（**親ディレクトリ `other` をツリールートにしない**。FR-012。4.105.0 で実物に合わせた——それまでは期待を「起動は継続できる形」とだけ書き、テストは消えたパスを `cwd` の直下に置いていたため、親とカレントを見分けられなかった） |
 | 9 | 引数が存在しないパス（`Requested`） | **解決に失敗しても、指定されたパスの絶対形が残る** |
 | 10 | 引数が相対パス（`Requested`） | `cwd` を基準にした絶対パスになる |
 | 11 | 引数なし（`Requested`） | 空文字 |
+| 12 | 引数に `.puml` / `.mmd` / `.png` のファイル | 親ディレクトリ / そのファイル（**種類を問わず、ファイルなら同じ規則**。開けるかは読み込みが決める。FR-012, IMP-193） |
+| 13 | 引数に開けない種類のファイル（`a.txt`） | 親ディレクトリ / そのファイル（**開けるかで絞らない**。開けない旨は読み込みの `ErrNotSupported` から出す。FR-012, IMP-193。4.78.0） |
+| 14 | **Windows のみ**: 引数のファイル名の綴りが違う（実物は `Design.md`、引数は `design.MD`） | 親ディレクトリ / **`Design.md`**（実物の綴り。IMP-193。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)） |
+| 15 | **Windows のみ**: 引数のディレクトリの綴りが違う（`dOCS`。README あり） | **`Docs`** / `Docs` の README |
+| 16 | **Windows のみ**: カレントの綴りが違い、引数なし（`DOCS`。README あり） | **`Docs`** / `Docs` の README |
+| 17 | **Windows のみ**: カレントの綴りが違い、引数は無いファイル | **`Plain`**（実物の綴りのカレント）/ なし。エラーを返す |
+| 18 | `treeRoot` が `root`、引数が `root/docs/a.md`（4.187.0） | **`root`** / `a.md`（親の `docs` にしない。新しいウィンドウのツリールートは、元のウィンドウと同じ。FR-054） |
+| 19 | `treeRoot` が `root`、引数がディレクトリ `other`（README あり） / 引数なしで、カレントに README（4.187.0） | `root` / `other` の README、`root` / カレントの README（**表示対象の決め方は変えない**） |
+| 20 | `treeRoot` が存在しないディレクトリ / 存在するファイル、引数が `docs/a.md`（4.187.0） | どちらも `docs` / `a.md`。**エラーにしない**（無かったものとして扱う。FR-012） |
+| 21 | `treeRoot` が相対パスの `docs`、引数が `docs/sub/a.md`（4.187.0） | `cwd` の下の `docs` / `a.md`（引数のパスと同じく、`cwd` を基準にする） |
+| 22 | `treeRoot` が `root`、引数が存在しないパス（4.187.0） | `root` / なし。エラーを返す（8 と違い、カレントにしない） |
+| 23 | **Windows のみ**: `treeRoot` の綴りが違う（`dOCS`）（4.187.0） | **`Docs`**（実物の綴り）/ 引数のファイル |
 
-ケース 5 と 7 が、探索順（FR-013）の要である。
+ケース 5 と 7 が、探索順（FR-013）の要である。**ケース 18 と 20 は組で意味を持つ**——18 だけなら「書いてあれば確かめずに使う」実装が、20 だけなら `treeRoot` を見ない実装が通る。
 
 ケース 9 は、起動時に開けなかったパスを利用者へ伝えるために必要である（FR-012）。`Requested` が空だと、ステータス領域の `File not found:` の後ろが空欄になる。
 
+**一時ディレクトリは、`filepath.EvalSymlinks` で実物の綴りにそろえてから使う**（4.144.0）。Windows の CI のランナーでは `%TEMP%` が 8.3 形式の短い名前であり、`t.TempDir()` の値のままでは、正しい結果と比べても合わない。
+
+ケース 8 は、**消えたパスを `cwd` の直下に置かない。** 直下に置くと、親ディレクトリも `cwd` になり、「親をツリールートにする」実装（ファイルのケース 1 と同じ規則を当てる実装）と見分けられない。
+
 ### UT-804: 表示履歴
-対象: `session.History`　根拠: FR-051 / IMP-191
+対象: `session.History`（`Push` / `SetScrollTop` / `Peek` / `Step` / `Drop` / `CanBack` / `CanForward`）　根拠: FR-051, UI-021 / IMP-191, IMP-323
+
+**v1.2.0 で、戻る・進むを「位置を動かさずに見る（`Peek`）→ 開く → 開けたら動かす（`Step`）/ 開けなければ取り除く（`Drop`）」に分けた**（4.75.0〜4.76.0。v1.1.0 の `Back` / `Forward` は開く前に位置を動かしていた。[BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md)）。**現在位置は `Peek(-1)` と `Peek(+1)` の結果で観測する**（UT-011）。下の「A・B・C で C にいる」は、A → B → C の順に `Push` した直後をいう。
 
 | # | 操作 | 期待 |
 | --- | --- | --- |
-| 1 | A → B → C を Push、Back 2 回 | A が現在位置 |
-| 2 | 上記の後 Forward 1 回 | B が現在位置 |
-| 3 | Back 後に D を Push | 前方履歴（B, C）が破棄される。Forward できない |
-| 4 | 空の状態で Back | 失敗を返す（panic しない） |
-| 5 | 51 件を Push | 保持は 50 件。最も古いものが捨てられる |
-| 6 | Push 時のスクロール位置 | 直前のエントリに記録される |
+| 1 | 空の履歴で `Peek(-1)` / `Peek(+1)` / `CanBack` / `CanForward` / `Drop(-1)` / `Drop(0)` | `Peek` の `ok` がどちらも偽、`CanBack` / `CanForward` が偽。**panic しない** |
+| 2 | A・B・C で C にいて `Peek(-1)` を 2 回 | 2 回とも B（**`Peek` は位置を動かさない**）。`Peek(+1)` の `ok` が偽、`CanBack` が真、`CanForward` が偽 |
+| 3 | 2 の後に `Step(-1)` | `Peek(-1)` が A、`Peek(+1)` が C（位置が B へ動いた）。`CanBack` も `CanForward` も真 |
+| 4 | 3 の後に `Step(-1)` | `Peek(-1)` の `ok` が偽、`Peek(+1)` が B、`CanBack` が偽 |
+| 5 | B にいる（3 の後）ときに D を `Push` | `Peek(+1)` の `ok` が偽（前方の C を捨てた）、`Peek(-1)` が B |
+| 6 | P1〜P51 の 51 件を順に `Push` | 積んだ直後の `Peek(-1)` が P50。`Peek(-1)` と `Step(-1)` を繰り返して 49 回戻れ、48 回戻った後の `Peek(-1)` が P2、50 回目の `Peek(-1)` は `ok` が偽（**保持は 50 件。捨てるのは最も古い P1**。件数だけを見ると、51 件目を積まない実装や新しい方を捨てる実装が通る。4.78.0） |
+| 7 | A を開いて `SetScrollTop(120)` の後に B を `Push` し、`Peek(-1)` | A の `ScrollTop` が 120（`Push` の前に現在位置のスクロール位置を記録している） |
+| 8 | A・B・C・D を `Push` し、`Step(-1)` で C にいて `Drop(-1)` | `Peek(-1)` が **A**、`Peek(+1)` が **D**、`CanBack` と `CanForward` がどちらも真（**B を取り除き、位置は C のまま**。位置より前を取り除いたら、位置を 1 つ前へずらして同じ文書を指す）。**C を末尾に置かない**——末尾だと、ずらし忘れて範囲外になった位置を末尾へ寄せる実装と見分けられない |
+| 9 | A・B・C で B にいて（`Step(-1)` の後）`Drop(+1)`、続けて X を `Push` | `Drop` の直後は `Peek(+1)` の `ok` が偽、`CanForward` が偽、`Peek(-1)` が A（C を取り除き、位置は B のまま）。**`Push` の後の `Peek(-1)` が B**（**今いる B を誤って取り除く実装を捕まえる**——その実装でも `Drop` の直後は同じに見える。ケース 12 と対。4.78.0） |
+| 10 | A・B・C で B にいて `Drop(0)` / A にいて `Drop(0)` | B を取り除き、位置が A（`Peek(+1)` が C）/ A を取り除き、位置が B（`Peek(-1)` の `ok` が偽。**先頭なら 0**）（IMP-191。App はこの使い方をしないが境界として定める） |
+| 11 | A にいて `Drop(-1)` / C にいて `Drop(+1)` / `Drop(+5)` | 何もしない（範囲外の `delta`）。panic しない |
+| 12 | **A・B・C で C にいて、B を開けなかったとして `Drop(-1)`、続けて D を `Push`** | `Peek(-1)` が **C**、さらに `Step(-1)` の後の `Peek(-1)` が A（**見ていた C が履歴に残る**。BUG-023 の 2 つ目の症状） |
+| 13 | A だけを `Push` して `Drop(0)`、続けて `SetScrollTop(100)` と B の `Push` | `Drop` の後は空の履歴と同じ（`Peek` の `ok` がどちらも偽、`CanBack` / `CanForward` が偽）。**`SetScrollTop` で panic しない**（位置が空の履歴を指したままの実装を捕まえる）。B を積んだ後も `Peek` の `ok` がどちらも偽（IMP-191。4.88.0） |
+| 14 | A・B で B にいて `Step(+1)` / `Step(-5)`、続けて `SetScrollTop(100)` / 空の履歴で `Step(-1)` | どれも何もしない（`Peek(-1)` が A のまま、`Peek(+1)` の `ok` が偽 / 空のまま）。panic しない（**範囲外の `Step` は何もしない**。IMP-191。4.88.0） |
+| 15 | A で `SetScrollTop(341, "設計")` の後に B を `Push` し、`Peek(-1)`。続けて `Step(-1)`・`SetScrollTop(900, "")`・`Step(+1)` の後の `Peek(-1)` | `ScrollTop` が 341 で `ScrollAnchor` が `設計` / 900 で空（**図を描き終える前に離れたときの見出しを控え、次に控えるときに消す**。消さないと、読み進めてから離れても見出しへ戻る。IMP-311。4.196.0） |
+
+> [!IMPORTANT]
+> **ケース 12 が BUG-023 そのものである。** v1.1.0 は開く前に位置を B へ動かし、開けなくても戻さなかった。その状態で D を開くと、位置より後ろ（C）を捨ててから積むため、**見ていた文書が履歴から消えた。** **ケース 2 と 8 も同じ誤りを捕まえる**——`Peek` が位置を動かす実装は 2 で、`Drop` の後に位置をずらさない実装は 8 で落ちる（位置が D を指し、画面の C と食い違う。`Peek(-1)` が C を返す）。
+>
+> **取り除きと位置の調整を 1 つの呼び出し（`Drop`）にまとめたのは、この組み合わせを単体テストの中に置くためである**（4.76.0。`desktop` に添字の計算を置かない。IMP-012, IMP-191）。**開いた結果で `Step` と `Drop` のどちらを呼ぶか（状態画面は「開けた」に入れる。BUG-024）と、1 つの `ioMu` の中で行うことは `desktop` にあり対象外**である（UT-002）。E2E で見る（40.5）。**BUG-023 は、直す前に v1.1.0 の実機で症状を確かめた**（2026-11-08。利用者が W1 で行い、症状が出た。4.105.0 で「確かめる」から改めた）。
 
 ### UT-805: 表示用パスの算出
-対象: `session`（表示用パスの算出）　根拠: UI-060, FR-052 / IMP-025
+対象: `session`（表示用パスの算出。**ファイルツリーでコピーする相対パスを含む**。4.102.0）　根拠: UI-060, FR-052, FR-036 / IMP-025, IMP-191
 
 | # | ツリールート / 対象 | 期待 |
 | --- | --- | --- |
@@ -1212,7 +3517,19 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 2 | `/r` / `/other/a.md` | `/other/a.md`（絶対）、ツリー外フラグが true |
 | 3 | `/r` / `/r/a.md` | `a.md` |
 | 4 | ツリールート未確定 | 絶対パス |
-| 5 | Windows で大文字小文字が異なるルート | 相対パスとして解決される（IMP-025） |
+| 5 | `/R` / `/r/docs/a.md`（大文字小文字だけが異なるルート） | **Windows は相対パス `docs/a.md`、Linux はツリー外**（Windows は大文字小文字を区別せず、Linux は区別する。IMP-025。Linux の期待値は 4.102.0 で表に書いた） |
+| 6 | `/r` / `/r2/a.md`（名前の頭が同じ兄弟） | `/r2/a.md`（絶対）、ツリー外フラグが true（文字列の前方一致で相対パスにしない。4.78.0） |
+| 7 | `/r` / `/r/docs/sub/a.md`（**区切り文字を `/` にそろえずに比べる**） | **Windows は `docs\sub\a.md`、Linux は `docs/sub/a.md`**（OS の区切り文字。FR-036 の `Copy relative path`。4.102.0） |
+| 8 | `/r` / `/r/docs`（ディレクトリ）と `/r/docs/`（末尾に区切り文字のある入力） | どちらも `docs`、ツリー外フラグが false（**末尾に区切り文字を付けない**。FR-036。4.102.0） |
+| 9 | `/r` / `/r`（ツリールートそのもの） | `.`、ツリー外フラグが false。**ツリーのパスのコピーには、この入力は来ない**（IMP-196 が `allowRoot` を偽にした検査で拒む。UT-308 のケース 5）。テストにはあったケースを表に書いた（4.102.0） |
+
+- **期待値は人が書いたリテラルとする**（UT-031）。ケース 7 の期待値を `filepath.Join` などで作らない——実装と同じ関数で期待値を作ると、区切り文字の誤りが両側で消える。**ケース 5 と同じく `runtime.GOOS` で期待値を分け、OS ごとの期待値を両方ともリテラルで書く**（OS で期待値が違うのは仕様どおりである。UT-501・UT-809 と同じ書き方）。Linux の側は CI で走る。
+- ケース 1〜6・8・9 は、区切り文字を `/` にそろえて比べてよい（見たいのは相対か絶対か・ツリー外の判定であり、区切り文字はケース 7 が見る）。
+
+> [!IMPORTANT]
+> **ケース 7 は、ツリーのパスのコピー（FR-036 の `Copy relative path`）のために足した**（4.102.0。利用者の判断）。それまでのテストは結果を `/` にそろえてから比べており、**区切り文字を `/` に変える実装も通った**。ステータス領域の表示では気づかれにくい違いでも、コピーしたパスは利用者がそのまま貼り付けて使う。
+>
+> **呼び出し側（`desktop/tree.go` の IMP-196）は対象外である**（UT-002）——検査を通ったパスと、検査に使ったのと同じツリールートを渡すこと、`outside` なら何もしないこと、クリップボードへ書くこと。E2E-247 で見る（40.5）。
 
 ### UT-806: ログの出力先の切り替え
 対象: `applog.Enabled` / `applog.New`　根拠: NFR-041 / IMP-023
@@ -1250,7 +3567,7 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 `Recovered` は異常時にだけ通る経路であり、**ここが落ちると FR-111 の保証そのものが壊れる**。引数がどうであっても落ちないことを先に確かめる（UT-013）。
 
 ### UT-808: `/__local/` URL の組み立てと解読
-対象: `localurl.Encode` / `localurl.Decode`　根拠: AR-040 / IMP-118, IMP-161
+対象: `localurl.Encode` / `localurl.Decode` / `localurl.Version`　根拠: AR-040, FR-014, FR-022, FR-027 / IMP-118, IMP-160, IMP-161
 
 | # | 入力 | 期待 |
 | --- | --- | --- |
@@ -1262,11 +3579,17 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 6 | `Decode("/docs/a.png")`（接頭辞がない） | `ok` が false |
 | 7 | `Decode(Prefix)`（中身が空） | `ok` が false |
 | 8 | エスケープが壊れた入力（`%zz` 等） | `ok` が false |
+| 9 | `Version` に、更新時刻が Unix 時刻の 4096 ナノ秒・大きさが 3 バイトの `fs.FileInfo`（テスト用に組み立てたもの） | `"1000-3"`（**更新時刻のナノ秒と大きさを、それぞれ 16 進で `-` でつなぐ**。IMP-118, IMP-160） |
+| 10 | 9 と更新時刻だけが 1 ナノ秒違う / 大きさだけが 1 バイト違う | どちらも 9 と違う値 |
+| 11 | 9 と同じ更新時刻と大きさの、別の `fs.FileInfo` | 9 と同じ値（**版は中身を見ない**。IMP-102） |
+| 12 | 更新時刻が 4096 ナノ秒・大きさが 10 バイト | `"1000-a"`（**16 進は小文字**。IMP-160。UT-210 と UT-226 の `3b9aca00` もこれに従う） |
 
 > [!IMPORTANT]
 > **ケース 1 が要である。** 区切りの `/` をエスケープせずに残すと `/__local//docs/...` のような二重スラッシュが生まれ、**経路によって正規化されて 404 になる。**
 >
 > **このパッケージは、組み立てる側（`renderer`。IMP-118）と解く側（`assetsrv`。IMP-161）が互いに依存できないために置かれている**（IMP-012）。**両者の規則が食い違えば画像がすべて 404 になる**が、それぞれの単体テストは片側の規則しか見ない。**逆変換の対をここで確かめることが、その食い違いを防ぐ唯一の手段である。**
+>
+> **ケース 9〜11 は版の規則を見る**（4.75.0。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）。**`Version` は、埋め込み画像（`renderer`）と画像ファイル（`document` の `Digest` と `renderer` の URL）の両方が使う**ため、ここに置いた（IMP-012）。ケース 10 の片方だけを見る実装（更新時刻だけ、など）は、**同じ秒に大きさだけ変わった書き換えを見落とす**。期待値はテスト用の `fs.FileInfo` で決めた値から人が書く（UT-031。実ファイルの更新時刻を使わない。UT-035）。
 
 ### UT-809: 同じファイルの判定
 対象: `session.SameFile`　根拠: FR-014, FR-016, FR-140 / IMP-025, IMP-191, IMP-192
@@ -1310,6 +3633,7 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 10 | HTML に `id="user-content-x"` | **違反 1 件**（AR-053。交差とは別の種類として報告する） |
 | 11 | 資産に `getElementById('user-content-x')` | **違反 1 件**（AR-053） |
 | 12 | HTML に `id="user-content"`（`-` の後が無い）/ `id="my-user-content-x"` | **違反なし**（接頭辞で**始まる**ものだけを見る。過検出の検査） |
+| 13 | 資産の **`.mjs`**（下の階層のものも）に `getElementById('status')`、HTML に `id="status"` | **交差 1 件**（4.168.0。Mermaid 13 は `.mjs` で、`.js` だけを見ると、何も調べずに通る） |
 
 > [!IMPORTANT]
 > **ケース 4 と 5 が要である。** どちらも**過検出**であり、**衝突していないのにリリースを止める**。
@@ -1327,45 +3651,61 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 > **「関数が正しく動くこと」と「実物が正しいこと」は別**であり、**両方に手当てが要る。**
 
 ### UT-811: 読み込みに失敗した画像の判定
-対象: `scripts/smoke`（`checkBrokenImages` / `countImages`）　根拠: FR-022, NFR-061 / IMP-226, DSP-123
+対象: `scripts/smoke`（`checkBrokenImages` / `countImages` / `checkPicture`（4.172.0））　根拠: FR-022, FR-027, MD-072, NFR-061, BR-054 / IMP-226, DSP-123, IMP-116, IMP-118
 
 **判定するのは「代替テキストが本文として読めるか」である。** 枠は CSS がこちらで描くためどのエンジンでも出るが、中身は 4.32.0 より前はブラウザ既定に委ねていた（[BUG-008](../bugs/2026-09-06-bug-008-broken-image-alt-webkitgtk.md)）。
 
 | # | 入力（ページから返る結果） | 期待 |
 | --- | --- | --- |
-| 1 | 読める画像 1 枚が `img` のまま、失敗した 2 枚が `span.img-broken`。片方に代替テキスト | **合格** |
+| 1 | 読める画像 3 枚（1 枚は固有の大きさを持たない SVG、1 枚は生 HTML の `<img>` に相対パスで書いた画像。後者は 4.106.0）が `img` のまま、失敗した 2 枚が `span.img-broken`。片方に代替テキスト | **合格** |
 | 2 | 代替テキストが空の `span` が混じる | **合格。** alt が空の画像は文字を持たない（境界） |
 | 3 | `img.is-broken` が 2 個残っている（4.32.0 より前の実装） | **失敗。** 旧フックの残存・置き換え漏れ・代替テキストが読めないことを報告する |
 | 4 | `span` はできたが、どれも `textContent` が空 | **失敗。**「代替テキストが本文として読めない」 |
 | 5 | 正常な画像まで置き換えられている | **失敗**（**過検出の検査**） |
-| 6 | 読めるはずの画像の `naturalWidth` が 0 | 失敗 |
+| 6 | 固有の大きさを持つ読めるはずの画像（`sample.png`）の `naturalWidth` が 0 | 失敗 |
 | 7 | フックが `span` ではなく `div` | 失敗 |
 | 8 | `viewer.js` を読めなかった | **失敗は 1 件だけ**。他の判定へ進まない |
-| 9 | `countImages`: `<img ` の数を数える。`<img>`（属性なし）や本文の「img」は数えない | 期待どおりの枚数 |
+| 9 | `countImages`: `<img ` の数を数える。`<img>`（属性なし）や本文の「img」と、**`<picture>` の中の `<img`**（4.172.0。下の NOTE）は数えない | 期待どおりの枚数 |
+| 10 | 固有の大きさを持たない SVG が `img` のまま、`naturalWidth` が 0 | **合格**（大きさを持たない SVG は `naturalWidth` で判定しない。IMP-226。**過検出の検査**。4.80.0。利用者の判断） |
+| 11 | 固有の大きさを持たない SVG が `span.img-broken` に置き換えられている | **失敗**（`naturalWidth` で読み込みの失敗を判定する実装。IMP-226。4.80.0） |
+| 12 | 生 HTML の `<img>` に相対パスで書いた画像が `span.img-broken` に置き換えられている | **失敗**（生 HTML の `img` の `src` を書き換えない実装。v1.0.0〜`v1.2.0-rc.2`。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。4.106.0。利用者の判断） |
+| 13 | 生 HTML の `<img>` に相対パスで書いた画像が `img` のまま、`naturalWidth` が 0 | **失敗**（固有の大きさを持つ画像であり、ケース 10 の SVG と違って `naturalWidth` で判定する。4.106.0） |
+| 14 | 1 に加えて、**WaveDrom の図の `img`**（`.wavedrom-rendered` の中。代替テキストは `WaveDrom diagram`）が 4 枚ある | **合格**（**過検出の検査**。図であって画像ではない。ページは図の器の中かどうかを一緒に返し、判定の側で除く。除かないと、WaveDrom が描けたとたんに「`img` が残っている」で落ちる。IMP-228。4.134.0） |
+| 15 | **`<picture>` の `img`**（別の項目で返す。下の NOTE）: アプリのテーマが Light で `theme-light.png`、Dark に切り替えて `theme-dark.png`、Light に戻して `theme-light.png` が選ばれ（`currentSrc`）、どの時点も `naturalWidth` が 0 より大きい | **合格**（FR-022, MD-072。4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)） |
+| 16 | Dark に切り替えても `theme-light.png` のまま / はじめの Light で `theme-dark.png` | どちらも失敗（明暗の条件をアプリのテーマに読み替えていない。**OS の設定に任せる実装**を含む） |
+| 17 | Light に戻しても `theme-dark.png` のまま | 失敗（元の条件を控えずに、書き換えた `media` をもう一度書き換えている。IMP-226） |
+| 18 | 切り替えの途中か後に、`picture` が `span.img-broken` に置き換わっている | 失敗（選び直しの途中の読み込みの中断を、失敗とみなした。IMP-226） |
+| 19 | `picture` の結果が無い | 失敗（何も見ないまま通らない） |
+| 20 | Dark に切り替えたとき、1 つ目の `<source>`（`(prefers-color-scheme: dark) and (max-width: 1px)`）の画像が選ばれる | 失敗（明暗のほかの条件を捨て、`media` を丸ごと置き換えている。IMP-226） |
 
 > [!IMPORTANT]
-> **ケース 2 と 5 が要である。** どちらも**過検出**であり、**正しいのに落ちる。**
+> **ケース 2 と 5 と 10 が要である。** どれも**過検出**であり、**正しいのに落ちる。**
 > 止まる側の誤りは「検査が厳しすぎる」で片づけられ、**やがて検査ごと外される。**
 >
 > **ケース 8 も同じ性質を持つ。** モジュールを読めないときに 10 件の失敗を並べると、
 > 本当の原因が埋もれる。**1 件だけ返す。**
+>
+> **ケース 12 は [BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md) の症状をブラウザで捕まえる**（4.106.0。利用者の判断）。UT-210 のケース 12〜17 は Go が出した URL を見るだけで、
+> その URL で画像が実際に読めることは見ない。描画スモークの `smoke.md` の 3 枚目（生 HTML の `<img>`）が読めなければ、ここで落ちる。
 
 > [!NOTE]
+> **`picture` は、1〜14 の枚数（読める画像 3 枚と失敗した画像 2 枚）に数えない**（4.172.0）。`testdata/smoke.md` に、生 HTML の `<picture>`（**条件を組み合わせた** `<source media="(prefers-color-scheme: dark) and (max-width: 1px)" srcset="images/nosuch-dark.png">` と、`<source media="(prefers-color-scheme: dark)" srcset="images/theme-dark.png">` と `<img src="images/theme-light.png" alt="picture sample">`）を 1 つ足し、本番の `picturetheme.js` の `applyPictureTheme` を呼んで、選ばれた画像を別の項目で返す。**ページが返す画像の一覧からも、`picture` の中の `img` を除く**（除かないと、文書の枚数と食い違って止まる）。
+>
 > **この検査はエンジン差を見ていない。** 描画スモークテストは Chromium 系でしか走らない
 > （BR-054, NFR-061）。**BUG-008 の症状そのものは、手動テスト（E2E-236）だけが検証手段である。**
 > ここで見ているのは「**自前で描く処理が入っているか**」であり、**修正が消えたら落ちる。**
 
 ### UT-812: PlantUML の制限の判定
-対象: `scripts/smoke`（`checkPlantUMLLimits`）　根拠: FR-024, MD-083, MD-084 / IMP-119, IMP-233, DSP-272
+対象: `scripts/smoke`（`checkPlantUMLLimits`）　根拠: FR-024, MD-083, MD-084, BR-054 / IMP-119, IMP-233, DSP-272
 
-**判定は「SVG が得られたか」だけで行う**（DSP-272）。図種別ごとの判定を持ち込まない。**ただし 6 節（4096 px 超え）だけは期待値を確定できる**——大きさは検証用データ側で決められるためである（[BUG-010](../bugs/2026-09-06-bug-010-plantuml-4096-testdata.md)）。
+**判定は「SVG が得られたか」だけで行う**（DSP-272）。図種別ごとの判定を持ち込まない。**ただし 6 節（上限超え）と 9 節（上限のすぐ下）は期待値を確定できる**——大きさは検証用データ側で決められるためである（[BUG-010](../bugs/2026-09-06-bug-010-plantuml-4096-testdata.md)、[BUG-030](../bugs/2026-11-11-bug-030-plantuml-size-limit.md)）。
 
 | # | 入力（ページから返る結果） | 期待 |
 | --- | --- | --- |
-| 1 | 実測どおり（normal と syntaxerror は図、toolarge は理由、salt は図、ditaa は理由） | **合格** |
+| 1 | 実測どおり（normal と syntaxerror は図、toolarge は理由、salt は図、ditaa は理由、**nearlimit は高さ 90,120 px の図**（Windows の Chromium）） | **合格** |
 | 2 | `salt` も `ditaa` も理由表示 | **合格**（**過検出の検査**。返し方は資産の版で変わる） |
 | 3 | `salt` も `ditaa` も図 | **合格**（同上） |
-| 4 | **`toolarge` に図が出た** | **失敗。**「4096 px の制限に達していない」（**BUG-010 そのもの**） |
+| 4 | **`toolarge` に図が出た** | **失敗。**「上限の 100,000 px に達していない」（**BUG-010 そのもの**） |
 | 5 | `toolarge` に図も理由も無い | 失敗 |
 | 6 | `normal` が描けていない | 失敗（他の失敗が波及していないかを見る） |
 | 7 | `syntaxerror` が図にならない | 失敗（**構文エラーは図で返る**。FR-024） |
@@ -1373,11 +3713,17 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 9 | 取り込み指令のブロックに図が出た | 失敗（描画対象から外れていない。IMP-119） |
 | 10 | 取り込み指令のブロックが 2 件しかない | 失敗（MD-084） |
 | 11 | ブロック名が `@startuml` に戻っている | **失敗。** 検証用データと検査の食い違いを検出する |
+| 12 | **`nearlimit` が理由表示になった** | **失敗。**「上限が 100,000 px になっていない」（**BUG-030 そのもの**。上限が 4096 px のまま。4.96.0） |
+| 13 | `nearlimit` の図の高さが 60,000 px より低い（4,000 px） | 失敗（検証用データが小さくなり、上限の近くを見ていない。4.96.0） |
+| 14 | `nearlimit` のブロックが無い（描画対象が 5 件） | 失敗（件数と、ブロックが見つからないことの 2 件。4.96.0） |
+| 15 | **`nearlimit` が Linux の CI の実測どおり（343 × 79,212 px）** | **合格**（図の高さはフォントで変わり、Linux は Windows より 1 割ほど低い。4.99.0） |
+| 16 | `nearlimit` の高さが下限ちょうど（60,000 px） | 合格（境界値。UT-013。4.99.0） |
+| 17 | `nearlimit` の高さが下限より 1 px 低い（59,999 px） | 失敗（同上） |
 
 > [!IMPORTANT]
 > **ケース 2・3 が要である。** `salt` / `ditaa` の返し方は**同梱資産の版で変わりうる**（BR-043）。
-> ここを断定して書くと、**資産が自動更新されるたびに誤って落ちる。**
-> **6 節だけを断定できるのは、大きさをこちらで決められるからである。**
+> ここを断定して書くと、**資産が自動更新されるたびに誤って落ちる。** **描けるかどうかは UT-827 が、期待と比べて見る**（落ちたら仕様と文書を直すための検査。4.133.0）。
+> **6 節と 9 節だけを断定できるのは、大きさをこちらで決められるからである**（9 節は 4.96.0 で足した。4.105.0 で「6 節だけ」から改めた）。
 
 > [!NOTE]
 > **ケース 11 は「データと検査が離れないこと」を見ている。** ブロックの識別は
@@ -1396,8 +3742,8 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 1 | 図の外の `id` がすべて `user-content-` で始まり、決めた順番の見出しの文字が `Status` のまま、PlantUML の描画が終わっている | **合格** |
 | 2 | PlantUML の図の器に `plantuml-svg-3`、その SVG の中の SVG 名前空間の要素に `ent0001` / `lnk5` | **合格**（**過検出の検査**。フロントエンドの器と処理系の id。AR-053 の表） |
 | 3 | Mermaid の SVG の中の SVG 名前空間の要素に `mermaid-svg-1` で始まる id | **合格**（処理系の id） |
-| 4 | Mermaid の SVG の中の XHTML 名前空間の要素（ラベル）に `user-content-tooltip` | **合格**（IMP-231 の設定が効いている） |
-| 5 | **Mermaid の SVG の中の XHTML 名前空間の要素（ラベル）に `tooltip`（接頭辞なし）** | **失敗**（IMP-231 の `SANITIZE_NAMED_PROPS` が抜けている。[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)） |
+| 4 | Mermaid の SVG の中の XHTML 名前空間の要素（ラベル）に `user-content-tooltip` / **ラベルの要素に `id` が 1 つも無い** | どちらも**合格**（後ろが Mermaid 13 の形——無害化が `id` ごと落とす。AR-053。4.168.0） |
+| 5 | **Mermaid の SVG の中の XHTML 名前空間の要素（ラベル）に `tooltip`（接頭辞なし）** | **失敗**（Mermaid の無害化がラベルの `id` を残すようになった。4.168.0。12 までは、設定の `SANITIZE_NAMED_PROPS` が抜けたときにここへ来た。[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)） |
 | 6 | 図の外に接頭辞の無い `id` が 1 つある | **失敗。** その `id` を報告する |
 | 7 | 決めた順番の見出しの文字が `[ 12 ms] PlantUML version …` になっている | **失敗**（**BUG-011 そのもの**） |
 | 8 | 返った見出しの数が決めた順番に届かない | 失敗（検証用文書と検査の食い違い。ケース 7 と区別する） |
@@ -1407,14 +3753,14 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 12 | 名前空間が返っていない要素がある | 失敗（ページと判定の食い違い。黙って合格にしない） |
 
 > [!IMPORTANT]
-> **ケース 5 と 9 を落とさない。** 5 は、Go 側の接頭辞だけを直して Mermaid の設定を忘れた実装を捕まえる（4.43.0 のレビューで、ラベルの `id` が SVG に残ることを実測した）。9 は、`plantuml.js` がログを出す前に見た結果で合格してしまうことを防ぐ。
+> **ケース 5 と 9 を落とさない。** 5 は、Go 側の接頭辞だけを直して、図のラベルの `id` を見落とした形を捕まえる（4.43.0 のレビューで、Mermaid 11 ではラベルの `id` が SVG に残ることを実測した）。9 は、`plantuml.js` がログを出す前に見た結果で合格してしまうことを防ぐ。
 >
 > **ケース 2 と 10 を欠くと、正しい実装で毎回落ちる。** フロントエンドは PlantUML の器に `plantuml-svg-N` の id を付けており（IMP-233）、これは SVG の外にある。**同梱の Mermaid はシーケンス図に `actor0` / `root-0` を付ける**（4.44.0 のレビューで `mermaid.min.js` を確かめた）。`smoke.md` はシーケンス図を含むため、「`mermaid-svg-` で始まるものだけ許す」判定では毎回落ちる。
 
 ### UT-814: 表の並べ替えの比較の判定
-対象: `scripts/smoke`（`checkTableSort`）　根拠: FR-130, BR-054 / IMP-229
+対象: `scripts/smoke`（`checkTableSort`）　根拠: FR-130, BR-054, FR-038 / IMP-229, IMP-137
 
-描画スモークは本番の `tablesort.js` の `parseNumber` と `compareCells` を、**次の表の入力で呼ぶ**。**期待値は `scripts/smoke` に人が書いたリテラルとして持つ**（UT-031）。**この表が期待値の正であり、ここを変えるときは FR-130 と IMP-229 を先に読む。**
+描画スモークは本番の `tablesort.js` の `parseNumber` と `compareCells` を、**次の表の入力で呼ぶ**。**期待値は `scripts/smoke` に人が書いたリテラルとして持つ**（UT-031）。**この表が期待値の正であり、ここを変えるときは FR-130 と IMP-229 を先に読む。**（**ケース 19・20 の名前の例だけは UT-302 の表を正とする**。4.120.0）
 
 | # | 関数 | 入力 | 期待 |
 | --- | --- | --- | --- |
@@ -1436,6 +3782,8 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 16 | `compareCells` | `1` と `a` | 負（数を先に置く） |
 | 17 | `compareCells` | 空文字と `1` | 正（空のセルを後ろに置く） |
 | 18 | `compareCells` | 空文字と空文字 | 0 |
+| 19 | `compareCells` | **UT-302 の「名前の例」の隣り合う 2 つ**（`1.md` と `2.md`、`2.md` と `10.md`、…、`イ.md` と `う.md` の 12 組） | どれも負（**ファイルツリーの名前の比べ方と同じ順**。FR-038, BR-054。4.118.0。利用者の判断） |
+| 20 | `compareCells` | `a.md` と `A.md` / `ｂ.md`（全角）と `b.md` / `é.md` と `e.md` | どれも 0（大文字と小文字・全角と半角・アクセントを区別しない。**ツリーはこの後に区別して比べた順で並べる**——それは Go 側だけの規則であり、UT-310 のケース 8 が見る） |
 
 判定（`checkTableSort`）のケース:
 
@@ -1451,13 +3799,18 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 > [!IMPORTANT]
 > **9〜12 を欠かさない。** `Intl.Collator` の数値の並びだけで比べる実装（IMP-229 の手順 2・3 を省いた実装）でも、8・13・16 は同じ符号になる。**9〜12 は、その実装で符号が逆になる入力である。**
 
+> [!IMPORTANT]
+> **ケース 19・20 は、ファイルツリーの名前の比べ方（FR-038）と表の並べ替えの比べ方（FR-130）が同じ規則であることを、同じ例を両方で確かめて突き合わせる**（BR-054。4.118.0。利用者の判断）。Go 側は UT-302 のケース 5 が同じ名前の例を `ReadDir` で並べ、表の順になることを見る。**例は UT-302 の表を正とし、変えるときは両方を同じ変更で直す。** 漢字は入れない（照合の実装と言語の違いで並びが違いうることを受け入れている。FR-038）。描画スモークのブラウザの言語で結果が変わらない例だけを選んだ。
+
 > [!NOTE]
 > **降順で空のセルを後ろに置くこと（FR-130 の「逆順の例外」）は、`compareCells` だけでは見えない。** 降順は並べる側が符号を反転するためである（IMP-229）。**それは手動テスト（E2E-361 の確認内容 5）が見る。**
 
 ### UT-815: 目印の照合の判定
-対象: `scripts/smoke`（`checkRefMatching`）　根拠: FR-061, FR-063, FR-130, FR-141, FR-142, MD-084, NFR-030, BR-054 / IMP-120, IMP-229, IMP-260
+対象: `scripts/smoke`（`checkRefMatching`）　根拠: FR-061, FR-063, FR-130, FR-141, FR-142, FR-145, FR-146, MD-084, NFR-030, BR-054, FR-023, FR-024, FR-028, FR-029, FR-150 / IMP-120, IMP-229, IMP-260, IMP-125, IMP-129
 
-描画スモークは `testdata/smoke.md` を**実行のたびに作った鍵**で変換し（BR-054）、本番の `refs.js` の `isOwnRef` を、本文のチェックボックス・表・セル・**図のブロック（`div.code-block`）**のそれぞれに対して、**正しい種類と、わざと違えた種類の両方で**呼ぶ。本文のリンクのそれぞれに対して `ownLinkTarget` を、図のブロックと `data-source` を持つブロックのそれぞれに対して `ownSource` も呼ぶ。**あわせて、各ブロックに図の器（`.mermaid-rendered` / `.plantuml-rendered`）ができたかを返す**（本番の `lazy.js` が描画した後に見る）。**どの要素がどの由来か**（`gfm` / `raw-wrong-key` / `raw-no-key` / `raw-bad-shape`）は、検証用文書の中の**種類ごとの出現順**で、`scripts/smoke` にリテラルとして持つ。**文書の側に印を足さない**——サニタイズを通る属性で印を付けると、その印自体が照合の結果に影響しうる。あわせて `tablesort.js` の `attachSortButtons` を呼び、表ごとの並べ替えのボタンの数を返す。
+描画スモークは `testdata/smoke.md` を**実行のたびに作った鍵**で、**修飾の目印も付けて**（`TextRefs` を真にして。IMP-110）変換し（BR-054）、本番の `refs.js` の `isOwnRef` を、本文のチェックボックス・表・セル・**図のブロック（`div.code-block`）**・**フェンス付きのコードブロック（`div.code-block` の `code`）・修飾できるブロック（`p` / `h1`〜`h6` / `li` の `text`）**（4.77.0。利用者の判断）のそれぞれに対して、**正しい種類と、わざと違えた種類の両方で**呼ぶ。本文のリンクのそれぞれに対して `ownLinkTarget` を、図のブロックと `data-source` を持つブロックのそれぞれに対して `ownSource` も呼ぶ。**あわせて、各ブロックに図の器（`.mermaid-rendered` / `.plantuml-rendered` / `.wavedrom-rendered`。最後は 4.133.0）ができたかを返す**（本番の `lazy.js` が描画した後に見る）。**どの要素がどの由来か**（`gfm` / `raw-wrong-key` / `raw-no-key` / `raw-bad-shape` と、**GFM が出すがその種類の目印を持たない `gfm-none`**）は、検証用文書の中の**種類ごとの出現順**で、`scripts/smoke` にリテラルとして持つ。**文書の側に印を足さない**——サニタイズを通る属性で印を付けると、その印自体が照合の結果に影響しうる。あわせて `tablesort.js` の `attachSortButtons` を呼び、表ごとの並べ替えのボタンの数を返す。**`gfm-none`**（4.78.0）は、Alerts の見出しの `p`・広いリストと脚注の `li`（目印は中の `p` に付く）・最初の子が `TextBlock` でない `li`・字下げ形式のコードブロックの `div.code-block` など、**要素を種類で集めると必ず混ざるもの**であり、**どの種類で照合しても偽が正しい**（これを `gfm` に入れると、正しい実装が 5 と 23 で落ちる）。**図の器（`.mermaid-rendered` / `.plantuml-rendered`）と `svg` の子孫は集めない**——Mermaid のラベルの `<p>` の数は資産の版で変わり、出現順のリテラルが資産の更新のたびに崩れる（UT-812 の IMPORTANT と同じ考え方）。
+
+**4.118.0 で、行番号の目印と Front Matter の器を足した**（BR-054。利用者の判断）。`data-line` を持つ要素（段落・見出し・リストの項目・水平線・表の `thead` と `tr`・コードブロックと図の器・数式のブロック・Alert・生 HTML のブロックの前の `span.line-mark`・Front Matter の器と表の行）のそれぞれに対して `refs.js` の `lineOf` を呼び、返った行と、その要素の `data-line` に書かれた行を返す。**`testdata/smoke.md` の先頭に Go が器を出す Front Matter を置き**、本文の `#markdown` に対して `ownFrontMatter` を、`div.front-matter` のそれぞれに対して `isOwnRef(…, 'frontmatter')` を呼ぶ。あわせて、**生 HTML で書いた器だけを子に持つ要素**（描画した本文から写した器を入れた、ページに挿さない `div`）に対しても `ownFrontMatter` を呼ぶ（Go の器は本文の先頭にあるため、「最初の器を返す」実装を本文だけでは見分けられない）。**作り方**（4.121.0。テストの先行実装で決めた。利用者の判断）: `div.front-matter` の**それぞれについて、その写しを 1 つだけ子に持つ `div` を作り**（ページに挿さない）、`ownFrontMatter` が器を返したかをページから返す。判定は、由来が `raw-*` の器の写しでだけ「返さない」ことを求め、Go の器（`gfm`）の写しの結果は見ない——由来をページへ渡さずに、`scripts/smoke` の一覧の由来で判定できる。鍵を見ない `ownFrontMatter` はケース 30 で落ちる（試作で確かめた）。**Front Matter の器の中の `table` / `th` / `td`（入れ子の表を含む）は、表とセルの種類では `gfm-none` とする**（Go が出すが `table:` / `cell:` の目印を持たない。並べ替えのボタンも付かない）。**生 HTML の `<p data-line="<別の鍵>:5">` は、修飾できるブロック（`text`）の種類では `raw-no-key` とする**（`text` の目印を持たない）。由来は、行の目印が `gfm` と `raw-wrong-key`（生 HTML の `<p data-line="<別の鍵>:5">`。**形の崩れた値はサニタイズが落とし、鍵の無い要素は `data-line` を持たないので集まらない**）、Front Matter の器が `gfm` と `raw-wrong-key` / `raw-no-key` / `raw-bad-shape`（`data-ref` の値が `<別の鍵>:frontmatter`・無し・`…:frontmatter:0`。**最後のものはサニタイズで `data-ref` が落ち、鍵の無い器と同じになる**）である。
 
 | # | 入力（ページから返る結果） | 期待 |
 | --- | --- | --- |
@@ -1469,49 +3822,1225 @@ OS 依存のケースは `runtime.GOOS` で対象を分ける。
 | 6 | 種類の違う照合（`task` の目印を `cell` として照合して真） | 失敗 |
 | 7 | 生 HTML の表に並べ替えのボタンがある | **失敗**（FR-130） |
 | 8 | 本体の行が 1 行の GFM の表にボタンがある | 失敗（FR-130 の「2 行以上」） |
-| 9 | 返った要素の数が、`scripts/smoke` が持つ一覧の数と違う。または要素の種類（チェックボックス・表・セル・リンク・図のブロック）ごとに、4 種類の由来のどれかが一覧に無い | **失敗**（検証用文書と検査の食い違い。黙って 0 件で通らない） |
+| 9 | 返った要素の数が、`scripts/smoke` が持つ一覧の数と違う。または要素の種類（チェックボックス・表・セル・リンク・図のブロック（Mermaid・PlantUML・WaveDrom。最後は 4.133.0）・**コードブロック・修飾できるブロック**・**行の目印・Front Matter の器**（4.118.0））ごとに、その種類が持つ由来（`gfm` と `raw-*`。行の目印は `gfm` と `raw-wrong-key` だけ）のどれかが一覧に無い（`gfm-none` は、それを持つ種類にだけある） | **失敗**（検証用文書と検査の食い違い。黙って 0 件で通らない） |
 | 10 | GFM のリンクで `ownLinkTarget` が書かれたとおりのリンク先を返し、生 HTML で別の鍵の `data-link` を書いた `<a>` で `null` を返す | **合格** |
 | 11 | **生 HTML で偽装した `data-link` に対して、`ownLinkTarget` が文字列を返した** | **失敗**（`Copy link address` が、見えているリンク先と違う文字列をコピーする。FR-063, NFR-030） |
 | 12 | GFM のリンクで `ownLinkTarget` が `null` を返した | 失敗（「すべて null」の実装を捕まえる） |
 | 13 | GFM の Mermaid / PlantUML のブロックで、正しい種類の `isOwnRef` が真、`ownSource` が `data-source` の値を返す。生 HTML で書いた図のブロック（`raw-wrong-key` / `raw-no-key` / `raw-bad-shape`）で `isOwnRef` が偽、`ownSource` が `null` | **合格** |
 | 14 | **生 HTML で `data-source` を偽装したブロック（中身の `pre code` は `npm install`）に対して、`ownSource` が文字列を返した** | **失敗**（コピーボタンが、見えている内容と違う文字列をコピーする。FR-061, NFR-030。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)） |
 | 15 | **生 HTML で偽装した PlantUML のブロック（`!include` を含む）に図の器ができた** | **失敗**（取り込み指令の検査（MD-084, IMP-119）を迂回して描画へ回った。BUG-014） |
-| 16 | GFM の図のブロックで `ownSource` が `null` を返した、または GFM の図のブロックに図の器ができていない | 失敗（「すべて null」「何も描かない」の実装を捕まえる） |
+| 16 | GFM の図のブロックで `ownSource` が `null` を返した、または GFM の図のブロックに図の器ができていない（**描けないことが決まっているもの——WaveDrom の原文 2 つ（式で書いたもの・上限を超えるもの）と、取り込み指令で拒んだ PlantUML 1 つ（4.135.0）——を除く**。4.133.0） | 失敗（「すべて null」「何も描かない」の実装を捕まえる） |
 | 17 | 種類を違えた図のブロックの照合（`mermaid` の目印を `plantuml` として照合して真） | 失敗（種類を見ない実装を捕まえる） |
 | 18 | **本体が 2 行以上の GFM の表に並べ替えのボタンが無い** | **失敗**（FR-130。「ボタンを付けない」実装を捕まえる。ケース 7・8 と対） |
+| 19 | GFM のフェンス付きのコードブロックで `isOwnRef(…, 'code')` が真、生 HTML で書いた `div.code-block`（`raw-wrong-key` / `raw-no-key` / `raw-bad-shape` の `code` の目印）で偽 | **合格**（4.77.0） |
+| 20 | **生 HTML で別の鍵の `code:0` を書いた `div.code-block` で `isOwnRef(…, 'code')` が真** | **失敗**（編集のボタンが付き、Go へ偽の目印を送る。FR-145, NFR-030） |
+| 21 | 修飾できるブロック（GFM の段落・見出し・リストの項目）で `isOwnRef(…, 'text')` が真、生 HTML で書いた `<p data-ref="<別の鍵>:text:0">` などで偽 | **合格** |
+| 22 | **生 HTML の `text` の目印で `isOwnRef(…, 'text')` が真** | **失敗**（修飾の対象になる。FR-146, NFR-030） |
+| 23 | GFM のコードブロック・修飾できるブロックで `isOwnRef` が偽 | 失敗（「すべて偽」の実装を捕まえる。ケース 5 と同じ） |
+| 24 | 種類を違えた照合（`code` の目印を `mermaid` として、`text` の目印を `cell` として、**`code` の目印の `div.code-block` を `frontmatter` として**照合して真） | 失敗（コードブロックと図と Front Matter の器は同じ `div` であり、種類でしか分けられない。`frontmatter` は 4.118.0） |
+| 25 | `gfm-none` の要素が、どれかの種類の照合で真 | **失敗**（目印の無い要素を受け付けた。`raw-no-key` と同じ誤り。4.78.0） |
+| 26 | 行の目印: `gfm` の要素で `lineOf` が `data-line` に書かれた行（1 以上）を返し、`raw-wrong-key` の要素で 0 を返す | **合格**（4.118.0） |
+| 27 | **`raw-wrong-key` の行の目印で `lineOf` が 1 以上を返した** | **失敗**（生 HTML で偽の番号を出せる。FR-028, NFR-030） |
+| 28 | `gfm` の行の目印で `lineOf` が 0 を返した、または書かれた行と違う値を返した | 失敗（「すべて 0」の実装と、行を読み違える実装を捕まえる） |
+| 29 | Front Matter の器: 本文に対する `ownFrontMatter` が Go の器（`gfm`）を返し、生 HTML の器だけを子に持つ要素に対して `null` を返す。`isOwnRef(…, 'frontmatter')` が `gfm` の器で真、`raw-*` の器で偽 | **合格**（4.118.0） |
+| 30 | **生 HTML の器だけを子に持つ要素に対して `ownFrontMatter` が器を返した、または `raw-*` の器で `isOwnRef(…, 'frontmatter')` が真** | **失敗**（生 HTML で装った器が切り替えの対象になる。FR-029, NFR-030） |
+| 31 | 本文に対する `ownFrontMatter` が `null` を返した（Go の器があるのに）、または `gfm` の器で `isOwnRef(…, 'frontmatter')` が偽 | 失敗（「器を見つけない」実装を捕まえる。表と原文が切り替わらない） |
+| 32 | Front Matter の器の中の表に並べ替えのボタンがある | **失敗**（Front Matter の表は GFM の表ではない。FR-029, FR-130） |
+| 33 | WaveDrom のブロック: GFM のブロックで `isOwnRef(…, 'wavedrom')` が真、`ownSource` が `data-source` の値を返し、図の器がある。**描けないことが決まっている 2 つ（と、取り込み指令で拒んだ PlantUML。4.135.0）は、`isOwnRef` が真・`ownSource` が `data-source` の値で、図の器だけが無い**（一覧に、描けないブロックであることを持たせる。**器ができたら失敗**）。生 HTML で書いたブロック（`raw-wrong-key` / `raw-no-key` / `raw-bad-shape`）で偽・`null`・図の器が無い | **合格**（FR-150, MD-089。4.133.0） |
+| 34 | **生 HTML で偽装した WaveDrom のブロックで `isOwnRef(…, 'wavedrom')` が真、または図の器ができた** | **失敗**（書き手の原文を、鍵の合わないブロックのまま処理系へ渡している。NFR-030。4.133.0） |
+| 35 | `wavedrom` の目印を `mermaid` として、`mermaid` の目印を `wavedrom` として照合して真 | 失敗（種類を見ない実装を捕まえる。ケース 17・24 と同じ。4.133.0） |
 
 > [!IMPORTANT]
-> **ケース 2 と 5 は対で意味を持つ**（UT-209 の IMPORTANT と同じ）。2 だけなら「すべて偽」、5 だけなら「すべて真」の実装が通る。**図のブロックの 14・15 と 13・16 も同じ関係にある。** **並べ替えのボタンの 7・8 と 18 も同じである**——7・8 だけなら「どの表にもボタンを付けない」実装が通る。
+> **ケース 2 と 5 は対で意味を持つ**（UT-209 の IMPORTANT と同じ）。2 だけなら「すべて偽」、5 だけなら「すべて真」の実装が通る。**図のブロックの 14・15 と 13・16 も、WaveDrom の 34・35 と 33 も（4.133.0）同じ関係にある。** **並べ替えのボタンの 7・8 と 18 も同じである**——7・8 だけなら「どの表にもボタンを付けない」実装が通る。**v1.2.0 のコードブロックの 19・20 と 23、修飾できるブロックの 21・22 と 23 も同じである**（4.77.0）。
+>
+> **ケース 19〜24 は、v1.2.0 で増えた書き換えの対象の偽装を見る**（利用者の判断。BR-054 の「目印の照合」）。サニタイズは `div` の `code:` と `p` / `h1`〜`h6` / `li` の `text:` の形を通す（UT-209 のケース 31・33）ため、**偽装を拒むのは画面側の鍵の照合と、Go 側の鍵の照合（UT-115）だけである。** Go 側が拒んでも、画面側で照合が抜けると、偽のブロックに編集のボタンが付き、押すと黙って何も起きない（FR-143 の `ErrStale`）。
 >
 > **ケース 14 と 15 が [BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md) そのものである**（v1.0.0 から）。v1.0.0 の `lazy.js` と `copy.js` は `data-plantuml` / `data-source` の有無だけで判断していた。**15 は `!include` を含むブロックでも、同梱の PlantUML が通信しないため「待たされる」症状として出ない。** 図の器ができたかで見る。
+>
+> **ケース 26〜28 と 29〜31 も両方向である**（4.118.0）。27・30 だけを書くと「すべて 0 / null」の実装が、26・29 だけを書くと「鍵を見ない」実装が通る。**行の目印の照合は、偽装されても「違う番号が見える」だけだが、ほかの目印と同じ規則にそろえる**（FR-028）。**番号を置く位置（IMP-267）と、空行で分かれた生 HTML の表で番号が 1 つだけ出ることは、ここでは見ない**（手動テスト。UT-230 のケース 11）。
 >
 > **この検査は鍵の「推測できなさ」を見ていない。** 鍵が変換のたびに作られること（IMP-102）は UT-116 が見る。ここで見るのは、**フロントエンドが鍵を照合していること**である。
 
 ### UT-816: Mermaid の図の見た目の判定
-対象: `scripts/smoke`（`checkMermaidLook`）　根拠: MD-080, BR-054 / IMP-231, DSP-270
+対象: `scripts/smoke`（`checkMermaidLook`）　根拠: MD-080, BR-054, FR-072, MD-003 / IMP-231, DSP-270, DSP-024, IMP-269
 
-描画スモークは、本番の `lazy.js` が描いた Mermaid の図ごとに、**SVG の中の `data-look` の値（重複を除く）と、計算値の `filter` が `none` でない要素の数**を返す（`collect.js` の `collectLook`）。**影は計算値で数える**——Mermaid の影は、図の id 付きのセレクタで `data-look` を条件に当てる CSS であり、属性を見ても分からない。期待する `look` は `scripts/smoke` がリテラルで持つ（`mermaidLook`）。**`lazy.js` から読み取らない**——読み取ると、指定が消えたときに期待値も一緒に消える。**描けていないブロックは数えない**（`checkMermaid` が落とす。同じ原因を 2 度数えない）。
+描画スモークは、本番の `lazy.js` が描いた Mermaid の図ごとに、**フローチャートのノードの形の、計算後の地と枠の色の組（重複を除く）と、影（計算後の `filter`）の色（重複を除く）と数、線のラベルの箱の枠の色**を返す（`collect.js` の `collectLook`）。**影の付け方**（`drop-shadow()` のままか、同じ図の中の `<filter>` か、図形の写しか。4.314.0）**と、シーケンス図の登場人物の箱の影の数、`click` で URL を付けたノードの影の有無・文字の色・下線**も返す（`collectshadow.js`。**書き手が文字の色を決めたノードは、分けて返す**。4.190.0）（4.187.0。[BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)・[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)）。影の色は、どの付け方でも同じ書き方で返す（`<feDropShadow>` と写しは、色と透け具合を掛けた値）。**写しは、影の付いた要素として数えず、見た目の色を読む図形からも除く**（`data-shadow`。IMP-231）。**計算後の値で見る**——色を CSS で当てるか、図形の属性に書くかは、Mermaid の版で違う（13 は属性に書く。4.314.0 で確かめて直した）。**描画スモークは同じ検証用文書を既定の表示と `GitHub view` の 2 通りで描き**（BR-054。4.131.0）、**この判定に、どちらの表示の結果かを渡す**（4.133.0）。期待する色は、表示ごとに `scripts/smoke` がリテラルで持つ（`mermaidLook`。下の表）。**`lazy.js` や同梱資産から読み取らない**——読み取ると、指定が消えたときに期待値も一緒に消える。**描けていないブロックは数えない**（`checkMermaid` が落とす。同じ原因を 2 度数えない）。
+
+**4.168.0 で、Mermaid 13 に合わせて書き直した。** 4.167.0 までは `data-look` の値（`classic` / `neo`）を見ていたが、13 は `data-look` を出さない。
+
+| 表示（Light） | ノードの地 | ノードの枠 | 影の色 | 線のラベルの箱の枠 | 登場人物の箱と、URL を付けたノードの影 | URL を付けたノードの文字 | そのうち、書き手が `color:#b91c1c` と決めたもの（4.190.0） |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 既定の表示（13 の `default`） | `rgb(240, 241, 254)` | `rgb(106, 111, 220)` | `rgba(0, 0, 0, 0.06)` | あり | あり | Mermaid のまま | `rgb(185, 28, 28)`、下線なし |
+| `GitHub view`（12 の `neo` に寄せたもの） | `rgb(236, 236, 255)` | `rgb(147, 112, 219)` | `rgb(185, 185, 185)` | 無し（`none`） | 無し | `rgb(9, 105, 218)` と下線 | `rgb(185, 28, 28)` と下線 |
+
+| # | 入力（ページから返る結果。**断りが無ければ既定の表示**） | 期待 |
+| --- | --- | --- |
+| 1 | フローチャートのノードの色と、影の色が、どれも表のとおり | **合格** |
+| 2 | 影もノードの色も持たない図（ガント・円グラフ）が混ざる | **合格**（**過検出の検査**） |
+| 3 | **ノードが `classic` の色（`GitHub view` と同じ）で、影が無い** | **失敗**（テーマの指定が、4.167.0 までの見た目か `GitHub view` のものになっている） |
+| 4 | 1 つの図のノードに、表の色とほかの色が混ざる | 失敗 |
+| 5 | ノードの色は表のとおりで、影の色が `rgb(185, 185, 185)` | 失敗（`GitHub view` の影が漏れた） |
+| 6 | ノードの色は表のとおりで、影がどの図にも無い | 失敗（**Mermaid の既定のテーマが変わった**。[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md) と同じ形——利用者が見てから期待値を直す。MD-080） |
+| 7 | **描けた図のどれにも、色を読めたノードが無い** | **失敗。** 何も見ずに通ることになる（処理系がクラス名を変えたときにここへ来る） |
+| 8 | 描けていないブロック（SVG が無い・エラーが出た）に、違う色や影がある | この判定では失敗にしない（`checkMermaid` が落とす。UT-819 のケース 6〜8） |
+| 9 | 図が 1 つも描けていない | 6・7 の失敗を出さない（同上） |
+| 10 | **`GitHub view`**: ノードの色と影の色が、どれも表のとおり | **合格**（FR-072, DSP-024） |
+| 11 | **`GitHub view`**: ノードの色と影が、既定の表示のもの | **失敗**（設定を切り替えても図の見た目が変わっていない。[BUG-047](../bugs/2026-12-13-bug-047-github-mermaid-neo-look.md)） |
+| 12 | **`GitHub view`**: ノードの色は表のとおりで、影がどの図にも無い | 失敗（影の設定が効いていない） |
+| 13 | **`GitHub view`**: 1 つの図に 2 つの表示の色が混ざる / 色を読めたノードが無い | どちらも失敗（ケース 4・7 と同じ） |
+| 14 | **`GitHub view`**: 影もノードの色も持たない図が混ざる | **合格**（**過検出の検査**。ケース 2 と同じ） |
+| 15 | **`GitHub view`**: 図のラベルの `foreignObject` の中の要素の名前が、GitHub の許可リストの中だけ / 既定の表示で `u` などが残っている | どちらも**合格**（4.160.0。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)。描画スモークの文書の図に `<u>` などのラベルを書いてある） |
+| 16 | **`GitHub view`**: ラベルに許可リストに無い要素（`u`・`code`・`img`）が残る | **失敗**（描いた後に絞る処理が働いていない。**ラベルを差し込む前に絞っても、こうなる**。IMP-231） |
+| 17 | **`GitHub view`**: 描いた図の器の高さがどれも 180px 以上 / 1 つでも 180px 未満 | **合格** / **失敗**（DSP-270） |
+| 18 | **`GitHub view`**: 線のラベルの箱の枠がどれも無い / 1 つでもある / 線のラベルの箱が 1 つも無い | **合格** / **失敗**（外す処理が働いていない。IMP-231）/ **失敗**（何も見ていない） |
+| 19 | **既定の表示**: 線のラベルの箱の枠が外れている | **失敗**（`GitHub view` の処理が既定の表示に漏れた） |
+| 20 | **どちらの表示でも**: 影が `drop-shadow()` のまま 1 つでも残る（4.187.0） | **失敗**（WebKitGTK は描かない。**Chromium では今までどおり見えるので、色と数だけを見る検査では分からない**。MD-080, IMP-231。[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)） |
+| 21 | 影の `<filter>` が、同じ図の中に無い（ほかの図のものを指している）（4.187.0）。**前の図に同じ `id` の `<filter>` があり、そちらが効くときも含む**（4.190.0） | 失敗（その図が消えたり描き直されたりすると、影も消える。id は図ごとに分ける。IMP-231） |
+| 22 | **`GitHub view`**: シーケンス図の登場人物の箱に、1 つでも影がある（4.187.0） | **失敗**（DSP-024。[BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)） |
+| 23 | **`GitHub view`**: URL を付けたノードに影がある / 文字がほかのノードと同じ色 / リンクの色だが下線が無い（4.187.0） | どれも失敗（同上） |
+| 24 | **既定の表示**: 登場人物の箱か URL を付けたノードの影が 1 つでも消えている / URL を付けたノードの文字がリンクの色か、下線がある（4.187.0） | どれも失敗（`GitHub view` の処理が既定の表示に漏れた。既定の表示は Mermaid のまま。MD-080） |
+| 25 | どちらの表示でも、登場人物の箱か、URL を付けたノードが 1 つも無い（4.187.0） | 失敗（影の付け分けを、何も見ずに通すことになる） |
+| 26 | 書き手が文字の色を決めた、URL を付けたノード（4.190.0）: **`GitHub view`** で文字がリンクの色 / 下線が無い。**既定の表示**で下線がある。どちらかの表示で 1 つも無い | どれも失敗（MD-080。GitHub の実物は、書き手の色を残して下線だけを付ける。リンクの色で上書きすると、濃い地の上の文字が読めなくなる） |
+| 27 | **既定の表示**: 透けていない図形の、ぼかしの無い影が、`<filter>` のまま 1 つでも残る（4.314.0） | **失敗**（WebKitGTK で、拡大画面のドラッグが遅くなる。**Chromium では速さも見た目も変わらないので、付け方で見る**。NFR-012, IMP-231。[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)） |
+| 28 | 写しが、影になっていない（4.314.0）: 元の図形と種類か大きさが違う / 塗りか線が影の色でない（書き手の `style`・`classDef` の色が残った） / 元が `none` なのに塗られている / 押せる / `id` が残っている | どれも失敗（IMP-231） |
+| 29 | 写しにできない影が、写しになっている（4.314.0）: **`GitHub view`** のぼかしのある影 / 透けた図形の影 | どちらも失敗（濃さや縁が変わる。MD-080） |
+| 30 | **既定の表示**で、写しの影が 1 つも無い / どちらかの表示で、透けた図形の影が 1 つも無い（4.314.0） | どちらも失敗（27〜29 が、何も見ていない） |
+| 31 | 影のずれとぼかしが、表示ごとの値（**既定の表示**は 4・4・0、**`GitHub view`** は 1・2・2）と違う（4.314.0） | 失敗（ずれが 0 なら、影が図形の真後ろに隠れて見えない。`GitHub view` で 4・4・0 なら、既定の表示の影が漏れた。DSP-270, DSP-024） |
+
+> [!IMPORTANT]
+> **ケース 6 は、同梱資産の更新だけで既定の見た目が変わったことに気づくためにある**（MD-080。4.168.0）。既定の表示は Mermaid の既定のテーマに任せるので、Mermaid が色や影を変えれば落ちる。**落ちたら、新しい見た目を利用者が見て、この表と DSP-270 を直す**——見ないまま期待値だけを合わせない。
+>
+> **GitHub に追従して変えるのは `GitHub view` の側だけである**（MD-002, MD-080）。そのときは、`lazy.js` の値・`mermaidLook`・上の表・IMP-231 / DSP-024 を一緒に変える。**ケース 22・23・26 と 24 も逆を向く**（4.187.0・4.190.0）。**2 つの表示を別々に見ないと、片方の設定がもう片方に漏れる実装が通る**——`GitHub view` を切った後に GitHub の色が残っても、`GitHub view` だけを見る検査では見えない（切り替えて戻したときは UT-826 が見る）。
+>
+> **影が画面に見えるかは、ここでは見えない**（NFR-061。4.187.0）。見るのは、WebKitGTK が描ける付け方になっているかだけである。L1 の見え方は E2E-234・E2E-422・E2E-452 が見る。
+
+### UT-817: 見える文字の照合の判定
+対象: `scripts/smoke`（`checkVisibleText`）　根拠: FR-146, FR-147, BR-054, NFR-061, NFR-030 / IMP-123, IMP-266
+
+描画スモークは、検証用文書を**修飾の目印も付けて**（`TextRefs` を真にして）変換して描き、本番の `visible.js` の `visibleText` を、**鍵の合う `text` と `cell` の目印を持つブロック**（`refs.js` の `isOwnRef`）のそれぞれに対して呼ぶ。ページは、目印から鍵を除いた値（`text:3` / `cell:0:1:2`）と見える文字の組の並びを返す。Go 側は、同じ文書の `renderer.VisibleTexts`（IMP-123）を求めて突き合わせる。**ページは事実だけを返し、判定は Go 側で行う**（BR-054）。**Go 側の結果をページへ渡さない**（渡すと照合の意味が無くなる。IMP-266）。
+
+| # | 入力（ページから返る結果と、Go 側の結果） | 期待 |
+| --- | --- | --- |
+| 1 | 同じ目印の集合で、どのブロックの文字も同じ（段落・見出し・リストの項目・表のセル） | **合格** |
+| 2 | 1 つのブロックで 1 文字だけ違う（画面が U+FFFC の代わりに画像の代替テキストを数えた、など） | **失敗。** 目印・Go の文字・画面の文字と、最初に違う位置を報告する |
+| 3 | Go 側にある目印が、ページの結果に無い | **失敗**（画面が数え漏らした、または目印を描かなかった） |
+| 4 | ページの結果にある目印が、Go 側に無い | 失敗 |
+| 5 | **ページの結果に、同じ目印が 2 回ある** | **失敗**（生 HTML で偽装した目印を、鍵を照合せずに数えた。NFR-030） |
+| 6 | **`text` の目印の結果が、Go 側とページの両方で 0 件** / `cell` の目印の結果が両方で 0 件 | **失敗**（検証用文書と検査の食い違い。両側とも 0 件なら 3・4 に当たらず、**何も見ずに通る**。**種類ごとに数える**——表のセルだけが照合されて `text` が 0 件のまま通るのを防ぐ。4.78.0） |
+| 7 | `visible.js` を読めなかった | **失敗は 1 件だけ**。他の判定へ進まない（UT-811 のケース 8 と同じ） |
+| 8 | 2 つのブロックで違う | 失敗を 2 件報告する（ブロックごとに 1 件。1 つ目で止めない） |
+| 9 | 変換した HTML の、大きく出す絵文字の包み（`span.emoji-lg`。MD-051）が、検証用文書に書いた 2 つ / 0 個 / 3 個（4.187.0） | 合格 / どちらも失敗（**包みの無いまま照合しても、包みで数え方が変わらないことは分からない**。U+FE0F の無い `⚠` まで包めば 3 個になる。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)） |
+
+> [!IMPORTANT]
+> **ケース 2 が、この検査を置いた理由そのものである**（BR-054。4.73.0）。画面側と Go 側の数え方が 1 文字でも違うと、そのブロックの修飾は**書き込む前の照合で止まり、黙って効かない**（FR-146 の「古い指示として扱う」。通知しない）。**4.75.0 の数え方は、`br`・チェックボックスの後ろの空白・入れ子を持つ `li` の改行の 3 か所で画面側と Go 側が違っていた**（4.76.0 で直した）。**ケース 6 を欠くと、両側とも数え漏らした検査が、照合するものが 0 件のまま毎回通る。** 修飾の目印を付けずに描いた誤りはケース 3 で落ちる（Go 側の `VisibleTexts` は `TextRefs` に関わらず、修飾できるすべてのブロックを数える。IMP-123。4.78.0 で理由を直した）。
+>
+> **4.270.0 で、詰まったリストの項目の中の生 HTML の 2 つ目を `<section>` にした**（[BUG-197](../bugs/2026-12-30-bug-197-section-tag.md)）。画面の側が `section` をブロックとして数えないと、ここで食い違う。
+>
+> **検証用文書には、IMP-123 の数え方の表の各行（エスケープ・文字参照・ソフト改行とハード改行・インラインコード・数式・画像（読み込みに失敗したものを含む）・脚注の参照と戻りリンク・絵文字（**大きく出すもの**を含む。4.187.0）・自動リンク・生 HTML のタグ・タスク・入れ子を持つリストの項目・Alerts・表のセル）を含める**（判定の側では、どの行が含まれているかを見ない）。**サニタイズで中身ごと消える生 HTML（`<script>` など）は入れない**——設計どおりに食い違い、この判定が毎回落ちる（IMP-123。UT-220 のケース 18）。
+>
+> **この検査はエンジン差を見ていない**（NFR-061）。描画スモークは Chromium 系でしか走らない。**WebKitGTK で数え方が一致するかは、手動テストだけが見る**（90.6.5 の「実機で確かめる前提」）。
+
+### UT-818: 同梱資産の更新の判定
+対象: `scripts/vendorupdate`（ライセンスの判定 `rejected` と、`viz-global.js` の告知の照合 `collate` と、WaveDrom・JSON5 の中のものの照合（BR-043 の表の 4。4.131.0）と、Mermaid の中のものの照合（表の 5。4.168.0）と、**PlantUML のテーマの取捨**（BR-042 の「PlantUML のテーマ」。4.172.0。取り込みの手順の `takeThemes` と、リリースノートへ渡す名前は 4.176.0））　根拠: BR-042, BR-043, BR-051, BR-052, MD-083, NFR-051
+
+**リリースを止める判定**である（`license-rejected` / `notice-mismatch`。BR-043）。**判定が甘くなっても出力は「更新した」のままで、何も起きない**（30 章 UT-002 の NOTE）。取得・展開・書き込みは対象外とし、判定だけを呼ぶ（4.78.0。利用者の判断）。告知の照合は、小さな告知・`vendor.json`・全文を `t.TempDir()` に置いて行う（通信しない。IMP-042）。**止めるケースと止めないケースの両方を置く**（UT-033）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 申告が `GPL-3.0-or-later` の資産（`@plantuml/core` の 1.2026.5 以前） | 拒む（その資産の名前を返す。`license-rejected`。NFR-051） |
+| 2 | 申告が空 / 空白だけ | 拒む（**分からないものを通さない**） |
+| 3 | 申告が `MIT` / `BSD-2-Clause` / `BSD-3-Clause` / `Apache-2.0` / `ISC` / `OFL-1.1` / `EPL-2.0`、および `mit`（小文字） | どれも拒まない（NFR-051 の一覧。SPDX の識別子は大文字小文字を区別しない） |
+| 4 | 3 つの資産のうち 1 つだけ `GPL-3.0-or-later` | その 1 つの名前だけを返す |
+| 5 | 1 行目が `Viz.js 3.24.0`、`contains` の下に Graphviz と Expat の 2 件を並べた告知と、`bundledIn: "PlantUML"` が Viz.js・Graphviz・Expat の `vendor.json` | 通る（**1 行目の配布物も数える**。BR-043 の IMPORTANT） |
+| 6 | 5 の告知に 4 つ目のプロジェクトがある / `vendor.json` に告知に無いものがある | どちらも `notice-mismatch`（照合 1） |
+| 7 | 告知が `Copyright (c) Michael Daines`、全文が `Copyright (c) 2014-2018 Michael Daines` | 通る（**年を除いた権利者の名前で探す**。照合 2） |
+| 8 | 告知の権利者の名前が、全文に無い | `notice-mismatch`（照合 2） |
+| 9 | Viz.js の版が告知と `vendor.json` で違う | 失敗にせず、告知の版を書き戻した値を返す（照合 3） |
+| 10 | WaveDrom の `package.json` の `dependencies` が `onml` / `json5` / `tspan` / `logidrom` / `bit-field` の 5 つで、`vendor.json` の `bundledIn: "WaveDrom"` が `json5` を除いた 4 つ | 通る（**`json5` は数えない**——コマンドライン版だけが使い、配布物に入っていない。BR-042, BR-043 の表の 4。4.133.0） |
+| 11 | 10 の `dependencies` に `lodash` が増えている / `bit-field` が消えている | どちらも `notice-mismatch`（**全文を持たないものが入った・消えた**。4.133.0） |
+| 12 | 10 の `package.json` の `devDependencies` に記録に無い名前がある | 通る（開発用の依存は数えない。4.133.0） |
+| 13 | JSON5 の `index.min.js` に `version:"2.6.5"` と `Denis Pushkarev` がある / `version:"3.40.0"` になっている / `Denis Pushkarev` が無い（記録は `core-js` 2.6.5） | 通る / `notice-mismatch` / `notice-mismatch`（BR-042。4.133.0） |
+| 14 | WaveDrom も JSON5 も更新していない（Mermaid だけを更新した） | この照合を行わず、通る（取得したときだけ見る。BR-043。4.133.0） |
+| 15 | Mermaid の `THIRD_PARTY_NOTICES` に見出しが 4 つ（MIT・Apache-2.0・`EPL-2.0 OR GPL-3.0-or-later`・BSD の 3 条項）あり、`vendor.json` の `bundledIn: "Mermaid"` が同じ 4 つで、種別がそれぞれ `MIT`・`Apache-2.0`・`EPL-2.0`・`BSD-3-Clause` | 通る（**2 つから選べるものは、記録した側の種別が行にあればよい**。4.168.0） |
+| 16 | 15 の告知に見出しが 1 つ増えている / 1 つ消えている / 1 つの名前が変わっている（数は同じ） | どれも `notice-mismatch`（4.168.0） |
+| 17 | 15 の告知の 1 つで、ライセンスが記録と違う（`SPDX-License-Identifier: GPL-3.0-or-later` だけ / `MIT License` が `GNU General Public License` になった） | どちらも `notice-mismatch`（**名前が同じままライセンスだけが変わった**。NFR-051。4.168.0） |
+| 18 | 15 の告知の 1 つに `（…）: DOMPurify 3.6.0` とあり、記録は 3.5.0 / 版の書かれていない見出し | 失敗にせず、3.6.0 を書き戻した値を返す / 版は空のまま（4.168.0） |
+| 19 | 見出しが 1 つも読み取れない告知と、`bundledIn: "Mermaid"` の無い `vendor.json` | `notice-mismatch`（**0 件どうしで一致して通らない**。4.168.0） |
+| 20 | Mermaid を更新していない（WaveDrom だけを更新した） | 表の 5 の照合を行わず、通る（4.168.0） |
+| 21 | `themes.js` の形の 5 行（`license: MIT` / `license: Apache License, Version 2.0` / `license: `（空欄）/ `license:` の行が無い / `license: GPL 3+`）と、前後の行 | **`GPL 3+` の行だけが消え、残りは 1 バイトも変わらない**。除いた名前が 1 つ返る（空欄と、行の無いものは MIT とみなす。BR-042。4.172.0） |
+| 22 | `license:` が `GPL-2.0-or-later` / `LGPL 2.1` / `AGPL` / `Beerware` / `See LICENSE` | どれも除く（**許容する一覧に読み替えられないものを、残さない**。4.172.0） |
+| 23 | `license:` が `mit` / `MIT License` / `Apache-2.0` / `BSD-3-Clause` | どれも残す（上と両方向。4.172.0） |
+| 24 | GPL の行が、定義の中の別の所（説明の文）に `MIT` の語を含む / MIT のものが、説明の文に `GPL` の語を含む | 1 つ目は除き、2 つ目は残す（**見るのは先頭の `license:` の行だけ**。4.172.0） |
+| 25 | テーマの行が 1 つも読み取れない `themes.js`（形が変わった） | **失敗**（除くものが 0 件のまま通らない。4.172.0） |
+| 26 | 前の `removedThemes` が `sunlust` で、今回も `sunlust` / 今回は `sunlust` と `foo` / 今回は無し | 増減なし / 足された `foo` を返す / 消えた `sunlust` を返す（リリースノートに書く。BR-051。**どれもリリースを止めない**。4.172.0） |
+| 27 | 5 の告知（Viz.js・Graphviz・Expat）と、`bundledIn: "PlantUML"` がその 3 件と `PlantUML themes (Apache-2.0)` の `vendor.json` | 通る（**照合 1 は、テーマの 1 件を数えない**。数えると、正しい組み合わせで毎回リリースが止まる。BR-043。4.172.0） |
+| 28 | 取り込まずに調べる指定（CI。BR-052）: 21 の `themes.js` のまま / 除いた後のもの / ファイルが無い | 失敗（残っているテーマの名前を出す）/ 通る / 失敗（4.172.0） |
+| 29 | 取り込みの手順（`takeThemes`。4.176.0）: 取得した 21 の `themes.js` と、PlantUML の行の `removedThemes` が `old` の `vendor.json` | 取得したファイルが 21 の残りに書き換わり、PlantUML の行の `removedThemes` が `sunlust` だけになる。増減は、足された `sunlust` と消えた `old`。**ほかの行と、渡した一覧は変わらない** |
+| 30 | 同じ手順で、25 の `themes.js`（形が変わった）/ ファイルが無い | どちらも**失敗**（呼び出し側が `notice-mismatch` として、入れ替える前に止める。4.176.0） |
+| 31 | リリースノートへ渡す名前（`outputNames`）: `sunlust` と `foo-bar_2.0` / 改行と `updated=true` を含む名前 / `$(x)` / 無し | 2 つを `, ` でつなぐ / 改行と `=` が `?` になり、1 行のまま / 記号が `?` になる / 空（**名前は上流のファイルから読んだ文字**であり、CI の出力とシェルに渡る。4.176.0） |
+| 32 | ライセンスの行の綴りが違う（`License:` / `license :` / 頭に空白 / `licence:`）/ 定義が `---` で始まらない / 閉じていない | どれも除く（**空欄（MIT）とみなさない**。4.177.0） |
+| 33 | 読めるテーマ 1 行と並べて、形の違うテーマの行（引用符が `'`・値の引用符が `'`・`.x=`・`globalThis.` から・行末に注釈・1 行に 2 つ） | **失敗**（配布できないテーマが気づかれずに残る。**25 は 1 つも読めないときだけを見る**。4.177.0） |
+
+> [!IMPORTANT]
+> **ケース 5 と 7 は、正しい組み合わせでリリースを止めないことを見る**（BR-043 の IMPORTANT の 2 つの落とし穴）。1・6・8 だけなら「常に止める」実装が通り、5・7 だけなら「常に通す」実装が通る。**10・12・14 と 11・13、15・18・20 と 16・17・19、21 の残す側・23・27 と 21 の除く側・22・25・28、29 と 30 も同じである**（4.133.0・4.168.0・4.172.0・4.176.0）——特に 10 は、`dependencies` をそのまま比べる実装が、正しい組み合わせで毎回リリースを止めることを捕まえる。
+>
+> **一覧を広げるのは、NFR-051 を改めてからにする。** ケース 3 は一覧そのものを固定する（表の健全性。UT-105 のケース 13 と同じ考え方）。
+
+### UT-819: 同梱資産の描画と JavaScript のエラーの判定
+対象: `scripts/smoke`（`checkCommon` / `checkMermaid` / `checkPlantUML` / `checkMath` / `checkLateMath`（4.320.0） / `judge`（4.135.0） / `undelivered` / `deliveryLog` / `retryPass`（4.156.0））　根拠: BR-054, MD-060, MD-080, MD-083 / IMP-231, IMP-232, IMP-233（4.105.0）
+
+**BR-054 の表の最初の 3 行（Mermaid・KaTeX・PlantUML）と「共通: 描画中に JavaScript のエラーが発生しないこと」の判定**である。BR-043 の自動更新の合否はこの結果で決まるが、**4.104.0 までは判定に単体テストが無かった**（UT-811〜UT-817 は後から足した検査の判定だけだった。4.105.0 で足した。**4.131.0 で足した WaveDrom と `GitHub view` の判定は UT-825・UT-826**）。判定が甘くなっても出力は「合格」のままで、何も起きない（30 章 UT-002 の NOTE）。ページが返す結果（数式は、あわせて Go 側の変換結果の HTML）を組み立てて、判定だけを呼ぶ。**失敗させるケースを先に書く**（UT-013）。表の「描ける」は、SVG が 1 個で、幅と高さが 0 より大きく、理由（エラー）の無いブロックをいう。
+
+| # | 判定 | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- | --- |
+| 1 | `checkCommon` | 描画が例外で止まった（`Fatal` が空でない。`Errors` と `Console` は空） | 失敗 1 件 |
+| 2 | `checkCommon` | 未捕捉の例外・Promise の拒否・資産の読み込みの失敗が合わせて 2 件（`Errors`） | 失敗 2 件（1 件ずつ報告する） |
+| 3 | `checkCommon` | `console.error` が 1 件だけ（`Fatal` と `Errors` は空） | **失敗**（**Mermaid は図の解析に失敗しても、例外を投げずに `console.error` へ流すことがある**。見逃すと「SVG は出たが中身はエラー表示」を通す） |
+| 4 | `checkCommon` | どれも空 | 合格 |
+| 5 | `checkMermaid` | BR-054 の 7 種類と、ラベルに `id` を書いた図（UT-813）の 8 ブロックのうち、`pie` が無い（7 ブロック） | 失敗 2 件（件数の食い違いと、`pie` が見つからないこと。**1 種類でも文書から消えたら落ちる**） |
+| 6 | `checkMermaid` | 8 ブロックのうち 1 つに理由（エラー）がある | 失敗 |
+| 7 | `checkMermaid` | 1 つのブロックの SVG が 0 個 / 2 個 | どちらも失敗 |
+| 8 | `checkMermaid` | 1 つのブロックの SVG の幅が 0（高さは 100）/ 高さが 0（幅は 100） | どちらも失敗（**大きさのない SVG を「描けた」とみなさない**。描けなくても大きさのない SVG が残ることがある） |
+| 9 | `checkMermaid` | 8 ブロックがすべて描ける（幅も高さも 1 px のブロックを含む） | 合格（境界値） |
+| 10 | `checkPlantUML` | `@startuml sequence` は描けたが、`@startuml class` に理由がある | **失敗**（**Graphviz を要する図だけが描けない形**。Graphviz を要さない図が描けても合格にしない。BR-054） |
+| 11 | `checkPlantUML` | `@startuml class` だけがある（1 ブロック） | 失敗 2 件（件数と、`sequence` が見つからないこと） |
+| 12 | `checkPlantUML` | 2 つとも SVG が 1 個あるが、`class` の寸法が 0 × 0 | 失敗 |
+| 13 | `checkPlantUML` | 2 つとも描ける | 合格 |
+| 14 | `checkMath` | 変換結果の HTML にインライン数式（`class="math-inline"`）が 2、ブロック数式（`class="math-block"`）が 0 / どちらも 0。ページの数式の要素の数と KaTeX が描いた数は、変換結果の合計と同じ | どちらも失敗（**両方が 1 件以上あることを見る**。変換が数式を落としたときに、0 件どうしで一致して通らない） |
+| 15 | `checkMath` | 変換結果がインライン 3・ブロック 2 で、ページの数式の要素が 4（KaTeX が描いたのも 4） | 失敗（数が変換結果と合わない） |
+| 16 | `checkMath` | 15 の変換結果で、ページの要素が 5、KaTeX が描いたのが 4 | 失敗 |
+| 17 | `checkMath` | 15 の変換結果で、要素が 5、KaTeX が描いたのも 5、解釈できなかった数式（`Failed`）が 1 件（`\foo`） | **失敗**（**数がそろっていても、着色された数式があれば落ちる**。KaTeX は解釈できないコマンドを `errorColor` で着色して描き切る。IMP-232） |
+| 18 | `checkMath` | 15 の変換結果で、要素が 5、KaTeX が 5、`Failed` が空 | 合格 |
+| 19 | `judge`（4.135.0） | 本番の `lazy.js` を読めなかった（再 export する `puml.js`・`wave.js`・`waveskin.js` のどれかが壊れている）。部はどれでも同じ | **失敗は 1 件だけ**（理由を添える。どの部も描く前に止まっており、残りの検査を並べると原因が埋もれる。4.134.0 までは静的に読んでおり、ページごと止まって 60 秒の打ち切りになっていた） |
+| 20 | `undelivered`（4.156.0。[BUG-080](../bugs/2026-12-18-bug-080-smoke-page-load-failure.md)。27 まで同じ） | ブラウザが `/css/components.css` を読めず、サーバーの控えにそのパスが無い | そのパスを返す（サーバーに届いていない） |
+| 21 | `undelivered` | 同じファイルを読めず、サーバーは 404 を返している | **返さない**（**ファイルが無い。やり直しても直らず、隠してはならない**） |
+| 22 | `undelivered` | 読めなかったファイルを、サーバーは 200 で最後まで送っている / 届いたが、まだ送り終えていない | どちらも返さない（中身かページの問題。後のほうは、ブラウザの知らせがサーバーの処理の終わりより先に届いた形） |
+| 23 | `undelivered` | 200 で送っている途中で、書き込みが失敗している | 返す |
+| 24 | `undelivered` | 読めなかったものが無い（サーバーの控えには、途中で切れた要求がある）/ 同じファイルが 2 度挙がる | 空 / 1 度だけ返す |
+| 25 | `deliveryLog` | 同じパスの、送り切った応答の後に途中で切れた応答 / その逆の順 / 途中で切れた後に、もう一度届いただけ | 前の 2 つは「送り切った」（1 度でも送り切れば届いたもの）/ 最後は「途中で切れた」のまま |
+| 26 | `retryPass` | 検査が 3 件落ちた（届いていないファイルは無い）/ 検査が通った / 1 回目だけ届かず、2 回目は通る・2 件落ちる | 3 件で、**やり直さない** / 0 件で、そこで終わる / 2 回試して、**2 回目の結果**（0 件・2 件） |
+| 27 | `retryPass` | 3 回とも届かない / ブラウザを起動できないなどのエラー | 3 回試して失敗 1 件 / やり直さずにそのエラー |
+| 28 | `checkMermaid` | 1 つのブロックの SVG は 1 個で大きさもあるが、見える文字が 0（4.168.0） | **失敗**（**Mermaid 13 は、ラベルの中身を描いた後に差し込む**。呼び忘れると、形だけで文字の無い図になる。IMP-231） |
+| 29 | `selectPasses`（4.173.0。BR-054 の `-only`） | 空 / `engine,style` / 無い名前の `engin` を含む | すべての部 / その 2 つ（書いた順）/ **エラー**（黙って飛ばすと、何も描かずに「合格」になる） |
+| 30 | `checkLateMath`（30〜33 は 4.320.0。[BUG-234](../bugs/2026-12-31-bug-234-expanded-table-math.md)。検査が足す 4 つの数式で見る。本番の `drawMath` を呼んだ直後に、1 つを、渡した器の外（画面の木の中）へ移し、1 つに文字で出す印（`data-as-text`）を付け、1 つを画面の木から外し、1 つはそのままにする） | 移した数式と、そのままの数式が描けている。ほかの 2 つは描いていない | 合格 |
+| 31 | `checkLateMath` | 移した数式が描けていない / そのままの数式が描けていない | どちらも**失敗**（前者は、表の拡大画面を開いている間に文書が更新されると、表の中の数式が原文の文字に戻る） |
+| 32 | `checkLateMath` | 文字で出す印を付けた数式を描いた / 木から外した数式を描いた | どちらも失敗（31 と両方向。前者は BUG-143。後者は、替わった後の文書のために、前の文書の数式を描き続ける） |
+| 33 | `checkLateMath` | 4 つの結果が無い | 失敗（何も見ないまま通らない） |
+
+- **期待値は人が書いたリテラルとする**（UT-031）。ケース 14〜18 の変換結果の HTML は、数式の要素の数をテストの側で決めて書く。`renderer` の出力から数えた値を期待値にしない。
+- **図の種類の一覧（7 種類と 2 種類）はテストの側でもリテラルで持つ**。`scripts/smoke` の一覧から 1 つを消した実装で落ちるようにする（BR-054 の「7 種類の図がすべて揃っている」。UT-814 の期待値の表と同じ考え方）。
+- 生 HTML で偽装した図のブロックを数から除くこと（`checkAssets` の `gfmBlocks`）は UT-815 が見る。ここでは、除いた後の結果を入力にする。
+
+> [!IMPORTANT]
+> **ケース 3・10・17 が要である。** どれも「何かは出ている」状態であり、要素の有無だけを数える判定では通ってしまう（BR-054 の「検査は以下を満たすことを求める」）。3 は Mermaid のエラー表示、10 は Graphviz（`viz-global.js`）が効いていない状態、17 は KaTeX の着色である。
+>
+> **ケース 4・9・13・18 は合格の側である。** 失敗のケースだけなら「常に失敗」の実装が通る（UT-033）。
+>
+> **ケース 21・22・26 は、やり直しが広がるのを防ぐ**（4.156.0）。「読めなかったらやり直す」と書くと、足りない資産や壊れた資産を、通るまで回して隠す。
+>
+> **この判定もエンジン差を見ていない**（NFR-061）。描画スモークは Chromium 系でしか走らない。
+
+### UT-820: ウィンドウの大きさを画面に収める
+対象: `session.FitWindow`　根拠: UI-011, UI-110 / IMP-193（4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）
+
+起動の直後に、ウィンドウの大きさ（初回の既定の 1280 × 860 か、保存した大きさ）を画面の大きさ（論理ピクセル）に収める計算である。**幅と高さを別々に、画面の 90 %（小数は切り捨て）を上限に縮める。縮めた結果が最小（640 × 480。UI-011）を下回るときは最小にする。上限に収まっていればそのまま返し、広げない。画面の幅か高さが 0 以下（大きさが取れなかった）なら何もしない。** ファイルシステムにも Wails にも触れず、引数だけで決まる（UT-035）。**縮めないことを確かめるケースを先に書く**（UT-013）。
+
+| # | ウィンドウ（幅 × 高さ） / 画面（幅 × 高さ） | 期待 |
+| --- | --- | --- |
+| 1 | 1280 × 860 / 0 × 0 | 1280 × 860（画面の大きさが取れなかった。縮めない） |
+| 2 | 1280 × 860 / -1 × 1080、1920 × 0 | どちらも 1280 × 860（**片方だけが 0 以下でも縮めない**） |
+| 3 | 1280 × 860 / 1920 × 1080 | 1280 × 860（上限は 1728 × 972。収まっている） |
+| 4 | 800 × 600 / 1280 × 720 | 800 × 600（**広げない**） |
+| 5 | 1440 × 900 / 1600 × 1000 | 1440 × 900（**ちょうど 90 % は縮めない**。境界値） |
+| 6 | 1441 × 901 / 1600 × 1000 | 1440 × 900（90 % を 1 px 超えたら縮める） |
+| 7 | 1280 × 860 / 1280 × 720（1920 × 1080 の画面を表示スケール 150 % で使う場合など） | 1152 × 648（幅も高さも縮める） |
+| 8 | 1280 × 860 / 2560 × 900 | 1280 × 810（**片方だけ大きい**。高さだけを縮め、幅は変えない） |
+| 9 | 1280 × 860 / 1366 × 768 | 1229 × 691（90 % の 1229.4 × 691.2 を切り捨てる。**画面の 90 % を超える側へ丸めない**） |
+| 10 | 2400 × 1400 / 1920 × 1080（保存した大きさが画面より大きい） | 1728 × 972（**保存した大きさも収める**。UI-110） |
+| 11 | 1280 × 860 / 600 × 400（最小を下回る画面） | 640 × 480（**最小を下回らない**。ウィンドウは画面からはみ出す） |
+| 12 | 1280 × 860 / 1920 × 500 | 1280 × 480（高さの 90 % の 450 が最小を下回るため 480。幅は変えない） |
+| 13 | 1280 × 860 / 1365 × 765 | 1228 × 688（90 % の 1228.5 × 688.5 を切り捨てる。**端数がちょうど .5 でも切り上げない**——四捨五入すると 1229 × 689 になり、画面の 90 % を超える。4.106.0） |
+
+- **期待値は人が書いたリテラルとする**（UT-031）。`screenW * 9 / 10` のような実装と同じ式で期待値を作らない。
+- **最小の 640 × 480 も、テストではリテラルで書く。** 実装では `session` の非公開の定数であり、`config.MinWindowW` / `MinWindowH`（IMP-153）とは別に持つ（`session` は `config` に依存できない。IMP-193, IMP-012）。片方だけを変えるとケース 11・12 が落ち、両方を見ることを促す。
+
+> [!IMPORTANT]
+> **ケース 5・6・9・13 が境界である。** 9 と 13 は丸めの向きを見る——9 は切り上げると 1230 × 692 に、13 は四捨五入すると 1229 × 689 になり、どちらも画面の 90 % を超える（4.106.0 で直した。4.105.0 は「9 は四捨五入すると高さが 692」と書いていたが、691.2 を四捨五入しても 691 であり、**四捨五入する実装がケース 1〜12 のすべてを通った**。テストの先行実装で、写しの実装を壊して見つけた）。**ケース 1・2 を落とすと**、画面の大きさが取れなかった環境で、0 × 0 の画面に合わせて最小まで縮める。
+>
+> **呼び出し側は対象外である**（UT-002）。`desktop/lifecycle.go` の `onStartup`（IMP-193）が `runtime.ScreenGetAll` からプライマリ（無ければ現在の）画面を選んで論理ピクセルの大きさ（`PhysicalSize` ではない）を渡すこと、初回の既定の大きさにも保存した大きさにも当てること、変わったときだけ `WindowSetSize` で当ててから `WindowCenter` で中央へ置くことは、E2E-312 で見る（40.5）。**v1.0.0 から UI-011 の縮小は実装されていなかった**（[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。
+
+### UT-821: PNG の確かめ
+対象: `pngsave.Check`　根拠: FR-123, UI-058, NFR-020, NFR-030 / IMP-185（4.118.0）
+
+テストの中で、PNG の署名と `IHDR` のチャンク（色の種類は RGBA の 6。CRC を含む）を組み立てて渡す。**上限は `MaxSide` = 65,535、`MaxPixels` = 67,108,864（2^26）のリテラルで書く**（UT-031）。**拒むケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 空のバイト列 / 署名の 7 バイトだけ | `ErrInvalid` |
+| 2 | 署名の最後の 1 バイトを違えたもの | `ErrInvalid` |
+| 3 | JPEG のバイト列（`\xff\xd8\xff` で始まる） | `ErrInvalid` |
+| 4 | 署名の直後に `IHDR` が無く `IDAT` が来る / `IHDR` の CRC が違う | `ErrInvalid`（**`IHDR` の前に知らない補助チャンク（`tEXt` など）を置いた入力は使わない**——`image/png` はそれを読み飛ばして `IHDR` を読む） |
+| 5 | 65,536 × 1 / 1 × 65,536 | `ErrTooLarge`（一辺の上限） |
+| 6 | 8,192 × 8,193（67,117,056 画素）/ 65,535 × 1,025（67,173,375 画素。どちらの辺も上限の内） | `ErrTooLarge`（面積の上限） |
+| 7 | 8,192 × 8,192（67,108,864 画素。**ちょうど上限**）/ 65,535 × 1,024（67,107,840 画素）/ 1 × 1 | 幅と高さを返し、誤りは無い（境界値。上限ちょうどは受け付ける） |
+| 8 | 7 の 8,192 × 8,192 の `IHDR` の後ろに、復号できない画素のデータ（中身の乱れた `IDAT`）を続けたもの | 幅と高さを返す（**画素を復号しない**。`IHDR` だけを読み、大きな画像で Go 側のメモリを使わない。NFR-020） |
+| 9 | 定数 | `MaxPNGBytes` が 273,743,871、`MaxBase64Len` が 364,991,828（`desktop` が復号の前に base64 の長さを比べる上限。IMP-185, IMP-197） |
+| 10 | 幅 0 / 高さ 0 の `IHDR`（0 × 1 / 1 × 0。CRC は正しい） | `ErrInvalid`（**`image/png` が `IHDR` を読む段階で誤りにする**。`ErrTooLarge` ではない。IMP-185 の (2)。4.120.0） |
+
+- **`MaxPixels` は実装の初めに W1 と CI のランナー（Linux）で測って決めた**（FR-123, IMP-185。4.122.0 で「実機の Linux」から改めた。**4.126.0 で測った結果、2^26 のまま**。90.6.5 の PNG の上限の行）。**値を変えたら、ケース 6・7・9 の値も同じ変更で直す**（NFR-071。IMP-185 に 4.118.0 で書き足した）。
+- **呼び出し側は対象外である**（UT-002）。フロントエンドが同じ上限で倍率を淡色にすること（UI-058。上限は `InitialStateDTO` で受け取る。IMP-303）は E2E-423 が見る。**`desktop` が復号の前に base64 の長さを比べること、`Check` を呼んでその誤りを知らせの種別（`png-invalid` ほか）へ写すこと（IMP-197, IMP-315）は、フロントエンドが上限の内の正しい PNG しか送らないため E2E では作れない。レビューで担保する**（4.120.0 で「E2E で見る」から改めた）。
+
+> [!IMPORTANT]
+> **ケース 6 と 7 は面積の上限の両側である。** 一辺だけを比べる実装は 6 の 2 つ目（どちらの辺も上限の内で、面積が超える）で落ちる。**ケース 8 を欠くと、`image.Decode` で画素まで復号する実装が通る**——上限ちょうどの画像で、画素だけで約 256 MB を Go 側で使う（NFR-020）。
+
+### UT-822: 保存の名前
+対象: `pngsave.ValidKind` / `pngsave.DefaultName` / `pngsave.EnsureExt`　根拠: FR-123, NFR-030, FR-150, FR-151 / IMP-186（4.118.0）
+
+パスは OS の区切り文字で書く（Windows は `C:\d\notes.md`、Linux は `/d/notes.md`。下の表は Linux の形）。
+
+| # | 関数 | 入力 | 期待 |
+| --- | --- | --- | --- |
+| 1 | `ValidKind` | `mermaid` / `plantuml` / `wavedrom`（4.133.0） | 真 |
+| 2 | `ValidKind` | 空文字 / `image` / `../x` / `mermaid/../x` / `mermaid ` / `WaveDrom` / `wavejson`（後の 2 つは 4.133.0） | 偽（**境界で受け取った文字列をそのままファイル名に入れない**。NFR-030） |
+| 3 | `DefaultName` | `design.md`・`mermaid`・1・偽 | `design-mermaid-2.png`（**番号は 0 起点で受け取り、1 起点で書く**。FR-123 の例） |
+| 4 | `DefaultName` | `design.md`・`plantuml`・0・偽 | `design-plantuml-1.png` |
+| 5 | `DefaultName` | `flow.mmd`・`mermaid`・0・真 | `flow.png`（**Mermaid ファイルでは文書名だけ**。FR-123） |
+| 6 | `DefaultName` | `a.b.md`・`mermaid`・0・偽 / `.notes`・`plantuml`・2・偽 / `README`・`mermaid`・0・偽 | `a.b-mermaid-1.png`（最後の `.` から後ろだけを除く）/ `.notes-plantuml-3.png`（`.` で始まり他に `.` の無い名前は除かない）/ `README-mermaid-1.png` |
+| 7 | `EnsureExt` | `/d/notes.md` | `/d/notes.md.png` と真（**文書を PNG で上書きしない**。FR-123） |
+| 8 | `EnsureExt` | `/d/a.png` / `/d/a.PNG` / `/d/a.Png` | どれもそのままと偽（大文字小文字を問わない） |
+| 9 | `EnsureExt` | `/d/x.png/a`（ディレクトリの名前が `.png` で終わる）/ `/d/a.png.txt` | `/d/x.png/a.png` と真 / `/d/a.png.txt.png` と真（**パスの最後の要素だけを見る**） |
+| 10 | `EnsureExt` | `/d/a`（拡張子の無い名前） | `/d/a.png` と真 |
+| 11 | `DefaultName` | `bus.wavedrom`・`wavedrom`・0・真 / `design.md`・`wavedrom`・1・偽 | `bus.png`（**WaveDrom ファイルでは文書名だけ**。Mermaid ファイルと同じ）/ `design-wavedrom-2.png`（FR-123, FR-151。4.133.0） |
+| 12 | `EnsureExt` | `/d/bus.wavedrom` | `/d/bus.wavedrom.png` と真（**開いている WaveDrom ファイルを PNG で上書きしない**。4.133.0） |
+
+- **呼び出し側は対象外である**（UT-002）。`desktop` が `DefaultName` の前に `ValidKind` と番号（0 以上）を確かめること（IMP-186、IMP-197 の手順 2）は、フロントエンドが正しい種類と番号しか送らないため E2E では作れない。レビューで担保する。**初めの名前が保存ダイアログに出ること**は E2E-421 の確認内容 5・8 と E2E-424 の確認内容 1 が見る（4.120.0）。
+
+### UT-823: 書き込み方の判断
+対象: `pngsave.Plan`　根拠: FR-123, NFR-031 / IMP-186（4.118.0）
+
+| # | `.png` を足したか（`added`）/ 足した後の名前に何かあるか（`exists`） | 期待 |
+| --- | --- | --- |
+| 1 | 偽 / 偽 | `ActionCreate` |
+| 2 | 真 / 偽 | `ActionCreate` |
+| 3 | 偽 / 真 | `ActionReplace`（保存ダイアログの上書きの確認を通っている） |
+| 4 | 真 / 真 | `errors.Is(err, pngsave.ErrExists)` が真（**`.png` を足した名前は上書きの確認を通っていない**。Linux の GTK は拡張子を足さない。FR-123。4.115.0。利用者の判断） |
+
+> [!IMPORTANT]
+> **ケース 4 が要である。** 「何かあれば置き換える」実装はケース 1〜3 を通り、`notes` と入力して保存すると、確かめずに `notes.png` を置き換える。**`desktop` が `os.Lstat` で `exists` を調べること、`ActionCreate` / `ActionReplace` で `document.Create` / `document.Replace` を呼ぶこと、表示中の文書そのものへは保存しないこと（`session.SameFile`）は `desktop` にあり対象外である**（UT-002。IMP-197）。**呼び分けは E2E-424 の確認内容 2〜6 が見る。`SameFile` の経路は、L1 で表示中の文書を指すシンボリックリンクを保存先に選べば作れるが、手動テストには足さず、レビューで担保する**（判定そのものは UT-809。4.120.0）。判断をここへ移したのは、単体テストの対象にするためである（IMP-186。4.116.0 の独立したレビュー）。
+
+### UT-824: ダイアログの初めのディレクトリ
+対象: `session.DialogDir`　根拠: FR-010, FR-123 / IMP-198（4.133.0。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）
+
+Wails v2.15.0 は、初めのディレクトリが無いとダイアログを出さずにエラーを返し、確かめに `os.Lstat` を使うため**リンクをディレクトリと認めない**。ファイルを開くボタンを押しても何も起きない形で現れた。`t.TempDir()` に作る。**空文字を返すケースを先に書く**（UT-013）。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 空文字（ツリールートが未確定） | 空文字 |
+| 2 | 存在しないディレクトリ（**開いている文書のフォルダごと消した形**） | 空文字（OS の既定に任せる。**残っている親のディレクトリを返さない**。利用者の判断） |
+| 3 | ファイル `a.md` | 空文字 |
+| 4 | 宛先の無いシンボリックリンク（Linux）/ 宛先の無いジャンクション（Windows） | 空文字 |
+| 5 | ディレクトリ `d` | `d` のパスの末尾に OS の区切り文字を 1 つ付けたもの |
+| 6 | 末尾に区切り文字の付いたディレクトリ `d` | そのまま（**区切り文字を重ねない**） |
+| 7 | Windows の `C:\` / Linux の `/` | そのまま |
+| 8 | ディレクトリを指すシンボリックリンク（Linux）/ ジャンクション（Windows） | **リンク自身のパス**の末尾に区切り文字を付けたもの（実体のパスへ置き換えない） |
+| 9 | 8 の結果を `os.Lstat` に渡す | ディレクトリである（**Wails の確かめを通る形**。末尾の区切り文字が無いと、リンクとして扱われる） |
+
+- ジャンクションは管理者の権限なしに作れる（`mklink /J`。テストでは `cmd /c mklink /J` を呼ぶ）。**作れなければ `t.Skip` し、理由をメッセージに残す**（UT-035）。シンボリックリンクは Linux でだけ作る。
+- **期待のパスは、`t.TempDir()` の値に続けて人が書く**（UT-031）。`DialogDir` と同じ関数で組み立てない。
+
+> [!IMPORTANT]
+> **ケース 2 と 8 が BUG-067 の 2 つの形である。** 2 は開いている文書のフォルダを消した後、8 はリンクのフォルダで起動した後に、ファイルを開くボタンを押しても何も起きなかった。**ケース 9 を欠くと、末尾の区切り文字を付け忘れた実装が 5 の期待を直すだけで通る。**
+>
+> **2 つのダイアログ（開く・PNG の保存）がこの関数を通ることと、それでも出せなかったときに知らせること（`dialog-failed`）は `desktop` にあり対象外である**（UT-002）。この関数を通ることは、ファイルを開くダイアログは E2E-221・E2E-324 で、保存ダイアログは E2E-424 の確認内容 8 で見る。**`dialog-failed` の知らせは手で作れず、見ない**（コードを読んで確かめる。4.134.0）。
+
+### UT-825: WaveDrom の描画の判定
+対象: `scripts/smoke`（`checkWaveDrom`）　根拠: FR-150, MD-088, MD-089, NFR-030, BR-054 / IMP-234, DSP-274（4.133.0）
+
+描画スモークは `testdata/smoke.md` の WaveDrom のブロック（標準の形の `signal` / `reg` / `assign` の 3 種類、**`config.skin` が `narrow` の `signal`**（標準の形と同じく、`3`〜`9` のマスと、`edge` の線の**先のあるもの（`a~>b` ほか）と先の無いもの（`c~d`）の両方**を持つ——WaveDrom は先のある線を `#0041c4`、先の無い線を `#00f` で描くため、片方だけでは、もう片方の色の置き換え忘れが見えない（4.134.0）。Dark での色の置き換えの表（DSP-274）を通るのは、標準でない形だけである）、式で書いた原文、上限を超える原文）を、**Light と Dark の両方で**本番の `wave.js` に描かせ、ブロックごとに次の事実を返す: `img` の数・`src` の頭・`naturalWidth` と `naturalHeight`・理由の行の文字・図の器（`.wavedrom-rendered`）の中の `svg` の数（**ブロックの全体では数えない**——右上のボタンの絵柄も `svg` である）・**`data:` URL を解いた SVG の色**。色は 3 つに分けて返す（4.134.0）: **(a) マスと線の規則**（`<style>` の `.s` + 番号の規則の `fill` と `stroke`）、**(b) 文字の規則**（`<style>` の `text` の規則の `fill`。**規則は 2 つ以上あるので、`fill` を持つ最後のものを見る。`fill-opacity` と取り違えない**。無ければ空）、**(c) 要素の `style` 属性**（矢印の線の `stroke` と、`marker` の `fill` と、`marker` の中の線の `stroke`）。あわせて、**式が触るはずの値**（`window.smokeWaveProbe`。描く前に `undefined` であることを確かめておく）を返す。**判定は Go 側で行う**（BR-054）。
 
 | # | 入力（ページから返る結果） | 期待 |
 | --- | --- | --- |
-| 1 | 描けた図の `data-look` がすべて `classic`、影の要素が 0 | **合格** |
-| 2 | `data-look` を持たない図（`classic` のシーケンス図・ガント・円グラフ）が混ざる | **合格**（**過検出の検査**。12.0.0 の実測では、この 3 種は `classic` で `data-look` を出さない） |
-| 3 | **`neo` で描かれ、影が付く** | **失敗。**「look が neo」と「影の付いた要素が N 個」（**[BUG-021](../bugs/2026-09-28-bug-021-mermaid-neo-look.md) そのもの**。`look` の指定が消えた） |
-| 4 | 1 つの図に `classic` と `neo` が混ざる | 失敗 |
-| 5 | `classic` のまま影が付く | 失敗（DSP-270。処理系が `classic` にも影を付けるようになった） |
-| 6 | `handDrawn` で描かれる（影は無い） | 失敗（影が無くても `look` を見る） |
-| 7 | **描けた図のどれも `data-look` を持たない** | **失敗。** 何も見ずに通ることになる（処理系が属性の名前を変えたときにここへ来る） |
-| 8 | 描けていないブロック（SVG が無い・エラーが出た）に `neo` や影がある | この判定では失敗にしない（`checkMermaid` が落とす） |
-| 9 | 図が 1 つも描けていない | 7 の失敗を出さない（同上） |
+| 1 | Light: 描ける 4 つがどれも `img` 1 つ・`data:image/svg+xml` で始まる `src`・0 より大きい幅と高さで、理由の行が無い。式の原文は `img` が無く、理由が `WaveDrom: invalid character` で始まり `JavaScript expressions are not supported.` で終わる（解析器の文言の頭の `JSON5: ` は出ない。IMP-234）。上限を超える原文は理由が `This diagram is too large to draw.`。式が触る値は `undefined` のまま | **合格** |
+| 2 | `assign` のブロックが無い（2 種類しか描いていない） | 失敗（1 種類でも文書から消えたら落ちる） |
+| 3 | `reg` の `img` の `naturalWidth` が 0 | 失敗（大きさの無い画像を「描けた」とみなさない） |
+| 4 | **式が触る値が変わっている**（理由の行は出ている） | **失敗。**「原文が JavaScript として実行された」（MD-089。**表示だけを見ると通ってしまう形**） |
+| 5 | 式の原文に `img` が出た | 失敗 |
+| 6 | 上限を超える原文に `img` が出た / 理由が別の文言（`This diagram could not be drawn.`） | どちらも失敗（大きさの見積もりで止めていない。MD-088） |
+| 7 | 図の器の中に `svg` が直に入っている（`img` もある） | **失敗**（MD-089 の 2。SVG の `text { … }` などの規則が本文の見た目まで変える） |
+| 8 | `src` が `blob:` で始まる | 失敗（`data:` URL で出す。MD-089） |
+| 9 | Dark の `signal` 2 つ（標準の形と `narrow`）: (a) に **明るいマスの色**（`#ffffb4` / `#ffe0b9` / `#b9e0ff` / `#ccfdfe` / `#cdfdc5` / `#f0c1fb` / `#f5c2c0`）が 1 つも無い。(b) が `#fff`。(c) に矢印の `#58a6ff` があり、もとの色（`#0041c4` / `#00f`）が 1 つも無い | **合格** |
+| 10 | Dark の `narrow` の `signal` の (a) に明るいマスの色 `#ffffb4` が残っている | **失敗**（置き換えの表が WaveDrom の色と合わなくなった。白地に白い文字のマスができる形。DSP-274） |
+| 11 | Dark の `signal` の (c) に `#58a6ff` が無い / **`#58a6ff` はあるが `#00f` が残っている** | どちらも失敗（矢印が暗い地でほとんど見えない。MD-088。**`#58a6ff` は矢じりの定義にも現れるので、あることだけを見ると、線が濃い青のまま残っても通る**） |
+| 12 | Light の `signal` の (a) に明るいマスの色 `#ffffb4`、(c) に矢印の `#0041c4` がある / Dark の `reg`・`assign` に `#58a6ff` も `#fff` も無い | どちらも**合格**（**過検出の検査**。Light は WaveDrom の標準の色のままとし、`reg` と `assign` には矢印が無く、文字の色も `signal` と違う） |
+| 13 | `wave.js` を読めなかった | **失敗は 1 件だけ**。他の判定へ進まない（UT-811 のケース 8 と同じ） |
+| 14 | 理由が `WaveDrom: JSON5: invalid character …` である | 失敗（解析器の文言の頭の `JSON5: ` を除いていない。IMP-234, MD-088） |
+| 15 | 標準の形の `signal` だけがあり、`narrow` の `signal` が無い | 失敗（色の置き換えの表を 1 度も通らないまま合格する） |
+| 16 | Dark の `narrow` の `signal` で、(a) の線は `#fff` だが、(b) が空（文字の規則に `fill` が無い） | **失敗**（信号の名前が黒いまま、暗い地で読めない。`dark` の文字の規則を足し忘れた形。IMP-234。4.134.0） |
+| 17 | Dark の `reg` か `assign` に `img` が無い（Light にはある） | 失敗（**Light と Dark の両方で、描ける 4 つがすべて `img` になることを見る**。Dark は別のスキンを通る。4.134.0） |
+| 18 | Dark の `signal` の (a) が空（マスの色の規則を 1 つも読み取れない） | **失敗**（SVG の形が変わり、「残っていない」ことを何も見ずに言っている。4.135.0） |
+
+- **矢印のもとの色は (c) だけで見る**（4.134.0）。標準でない形のスキンは、使われない文字の規則 `.info { fill: #0041c4 }` を `<style>` に持ち、置き換えの表（DSP-274）に無いので残る——SVG の全体で「`#0041c4` が無い」ことを求めると、正しい実装で落ちる。
+- **文字の色は (b) だけで見る**（4.134.0）。標準でない形を Dark で描くと、線の色 `#000` も `#fff` に置き換わる。SVG の全体で「`#fff` がある」ことを見ると、文字の規則を足し忘れて信号の名前が黒いままでも通る（ケース 16）。
+- **色の値は小文字にそろえ、`#fff` と `#ffffff` のような書き方の違いをそろえてから比べる**（WaveDrom のスキンは両方の書き方を持つ）。期待する値は `scripts/smoke` にリテラルで持つ（UT-031）。**`waveskin.js` の表から読み取らない**——読み取ると、表から行が消えたときに期待も一緒に消える。
 
 > [!IMPORTANT]
-> **ケース 3 は同梱の Mermaid 12.0.0 で実測した形である**（`lazy.js` から `look` を外すと、`flowchart` は `neo` で影の要素が 10 個、シーケンス図は 6 個）。**ケース 2 と 7 は対で意味を持つ**——2 だけなら「`data-look` が無ければ通す」実装が、属性の消えた処理系を黙って通す。
+> **ケース 4 が、この検査を置いた理由そのものである**（MD-089）。WaveDrom の使い方の説明のとおりに組み込むと、受け取った文書を開いただけで書き手のコードが動く。**描けたかどうかだけを見る検査では、実行された後で理由を出す実装も通る。** 式は「触ると値が変わる」形（代入）で書く。
 >
-> **GitHub に追従して `look` を変えるときは、`lazy.js` の値・`mermaidLook`・影の判定（ケース 5）・IMP-231 / DSP-270 を一緒に変える**（MD-080）。
+> **ケース 16 は、描けてはいるが読めない形を捕まえる**（4.134.0）。Dark の地に黒い信号の名前が出ても、`img` も線も矢印もそろっている。
+>
+> **ケース 9・10 と 12 は組で意味を持つ。** 10 だけなら「どのテーマでも明るい塗りを許さない」実装で Light が落ち、12 だけなら置き換えの漏れを見逃す。
+>
+> **この検査もエンジン差を見ていない**（NFR-061）。L1 の見え方は E2E-431 が見る。
+
+`checkWaveCurves`（曲線の矢じりの向き。MD-088, NFR-061, IMP-234。4.187.0。[BUG-130](../bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md)）
+
+描画スモークの 2 つの波形（標準の形と `narrow`）に、曲線を 5 本書く——`a~>b`・`c~d`（矢じり無し）・`a-~>d`・`b<-~>d`・`b~->c`。ページは、`data:` URL を解いた SVG から、曲線ごとに、矢じりが始まりと終わりにあるかと、2 つの制御点と終わりの点（始まりからの位置）を返す。**Light と Dark の両方で見る。** 期待する形は、WaveDrom の決めた割合（`.7, 0` と `.3, 1` など）を `scripts/smoke` がリテラルで持つ。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | `a-~>d` と `b<-~>d` の終わりの側の制御点が、終わりの点から、もう 1 つの制御点の方へ 0.1 % ずれている（`80, 60` → `79.976, 59.94`）。ほかの 3 本は WaveDrom の形のまま | **合格** |
+| 2 | `a-~>d` か `b<-~>d` の、終わりの点と隣の制御点が同じ位置 | **失敗**（WaveDrom のまま。WebKitGTK で、矢じりがいつも右を向く） |
+| 3 | ずらした量が、制御点どうしの距離の 1 % を超える / もう 1 つの制御点と違う方へずれている | どちらも失敗（線の形が変わる / 矢じりが別の向きになる） |
+| 4 | ずらす対象でない曲線の制御点が動いている（`a~>b`・矢じりの無い `c~d`・**始まりの側が同じ位置だが、そこに矢じりの無い `b~->c`**） | どれも失敗（**どの曲線もずらす実装は、対象だけを見ても分からない**） |
+| 5 | 矢じりが消えている | 失敗 |
+| 6 | 5 本のどれかが図に無い / 知らない曲線がある | どちらも失敗（何も見ないまま通らない） |
+
+- **矢じりの向きそのものは、ここでは見えない**（描画スモークは Chromium しか起動しない。NFR-061）。L1 の見え方は E2E-431 が見る。
+
+`checkWaveLimits`（大きさの見積もり。MD-088, IMP-234）
+
+描画スモークは、本番の `waveskin.js` の `exceedsLimits` を下の入力で呼び、入力ごとに真偽を返す（UT-814 と同じ形。期待はリテラルで持つ）。**すり抜けると、WaveDrom の処理は途中で止められず、画面が固まる。** **見積もりが偽の入力は、その値をそのまま WaveDrom に渡して図の木を作り、`exceedsDrawn` の真偽も返す**（4.137.0。実際に終わることも見る）。期待の「偽」は、特に書かなければ、どちらも偽（描く）である。見積もりは、信号ごとの長さ × 2 × `period` × `hscale` の合計で数える。**入力は JSON5 の原文で持ち、ページで本番と同じ `JSON5.parse` に通してから渡す**（`Infinity` と `NaN` は JSON では渡せない。4.134.0）。長さを書いていない信号の `wave` は 1 文字とする。
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `signal` 20 本。どれも `wave` が 25 文字で `period` が 10（見積もりは 1 本 500、合計 10,000。標準の形の幅は 10,000 px で、幅の上限には届かない） | **偽**（部品の数の上限ちょうど。境界値） |
+| 2 | 1 に、`wave` が 1 文字の信号を 1 本足す（合計 10,002） | 真 |
+| 3 | `signal` 1 本で、`period` が文字列の `"1e6"` | **真**（WaveDrom は文字列も数として読む。文字列を「数でない」として 1 とみなすと、すり抜ける） |
+| 4 | `period` が `Infinity` / `NaN` | 真 / 偽（`Infinity` は上限を超える。`NaN` は読めない値であり、WaveDrom の既定の 1 になる。**「上限以下である」を条件にする**） |
+| 5 | **`wave` が 25 文字の信号を 60 本**。40 本は `period` が 10、20 本は `period` が -10 | **真**（-10 を下限の 1 に丸めてから足すと 21,000。**丸めずに足すと打ち消し合って 10,000 になり、通ってしまう**） |
+| 6 | `config.hscale` が 1,000 で、`wave` が 10 文字 | 偽（WaveDrom と同じく 100 に丸める。見積もりは 2,000。丸めないと、描ける図を止める） |
+| 7 | `period` が `"abc"` で、`wave` が 10 文字 | 偽（読めない値は、WaveDrom の既定の 1） |
+| 8 | 入れ子のグループの中の信号に `period: 1000000` | **真**（グループの中も数える） |
+| 9 | `signal` 1 本で、`wave` が 1 文字・`period` が 3,000（部品の数は 6,000 で上限の内側だが、標準の形の幅が 120,000 px） | **真**（図の幅の上限。部品の数だけを見ない） |
+| 10 | `reg`: `bits` の合計が 4,096 / 4,097 | 偽 / 真 |
+| 11 | `reg`: `bits` が -5,000 と 5,000 の 2 つ | 真（0 に丸めてから足す） |
+| 12 | `reg`: `config.lanes` が 512 / 513 | 偽 / 真 |
+| 13 | `reg`: `config.hspace` が 100,000 / 100,001 | 偽 / 真（図の幅） |
+| 14 | `assign`: 1 つのゲートに入力を並べ、節（配列の要素を、入れ子の配列とその中の要素まで 1 つずつ数える）が 2,000 / 2,001 | 偽 / 真 |
+| 15 | `signal` 2 本。`period` が `"abc"` と 1,000,000 | **真**（読めない値を 1 に直さないと合計が `NaN` になり、**`NaN > 上限` は偽なので、隣の巨大な信号がすり抜ける**。ケース 4・7 だけでは見えない。4.134.0） |
+| 16 | `config.hscale` が 100 で、`wave` が 25 文字 / 26 文字の信号 1 本 | 偽（**できた図では真**。信号の名前の分だけ 100,000 px より広い。4.137.0） / 真（標準の形の幅が 100,000 px / 104,000 px。**`hscale` を掛け忘れると、26 文字でも見積もりを通る**。4.134.0） |
+| 17 | `signal` が 3,333 本 / 3,334 本 | 偽 / 真（高さが 99,990 px / 100,020 px。部品の数は 6,668 で上限の内側。4.134.0） |
+| 18 | `reg`: `bits` が 8 で、`config.vspace` が 1,000、`config.lanes` が 100 / 101 | 偽 / 真（高さが 100,000 px / 101,000 px。段数は上限の内側。4.134.0） |
+| 19 | `reg`: `bits` が 8 で、`config.lanes` が -5、`config.vspace` が 1,000,000 | 真（`lanes` を 1 に丸めてから掛ける。丸めないと負の高さになって通る。4.134.0） |
+| 20 | `wave` が 1 文字で、`phase` が 4,999 / 5,000 | 偽 / 真（左へ隠れる部品も数える。10,000 / 10,002。**数えないと、`phase: 1000000000` が通る**。4.137.0） |
+| 21 | `wave` が 6 文字で、`config.hbounds` が `[1000000, 2000000]` / `[-1000000, 1000000]` | 真 / 偽（始まりは全部の信号の `phase` に足される。負の始まりは 0。4.137.0） |
+| 22 | `wave` が 1 文字で、`over` が 2,500 文字 / 2,501 文字 | 偽 / 真（長さは `wave` だけで決めない。幅が 100,000 px / 100,040 px。4.137.0） |
+| 23 | `reg`: `bits` が 8 で、`config.bits` が 1,000,000 / 32 | 真 / 偽（`config.bits` は欄の合計を上書きする。4.137.0） |
+| 24 | `reg`: `bits` が文字列の `"99"` の欄が 5 つ | 偽（合計は 495。**数を値に書き戻さない実装は、WaveDrom が 99 億ビットと読んで返ってこず、検査が打ち切りの時間で落ちる**。4.137.0） |
+| 25 | `reg`: 4,096 ビットの欄 1 つに、数値の `attr` が 2 つ / 5 つ | 偽 / 真（数値のラベルは 1 ビットに 1 文字。`name` の分と合わせて 8,193 / 20,481。4.137.0） |
+| 26 | `reg`: 8 ビットの欄 1 つの後ろに 0 ビットの欄を並べ、欄が全部で 4,096 / 4,097 | 偽 / 真（ビット数だけでは止まらない。4.137.0） |
+| 27 | `reg`: 512 ビットの欄 1 つに 20,000 文字の `attr`、`config.lanes` が 512 | 真（同じ文字が段の数だけ出る。4.137.0） |
+| 28 | `edge` の矢印が 2,000 本 / 9,000 本 | 偽 / 偽で、**できた図では真**（要素の数。見積もりには入れない。4.137.0） |
+| 29 | `signal` 1 本で、`name` が 100,000 文字 | 偽で、**できた図では真**（幅が 100,000 px を超える。4.137.0） |
+| 30 | `wave` が 1 文字で、`period` が配列の `[1000000]` | 偽（数と文字列のほかは既定の値。WaveDrom は 1,000,000 と読むが、1 を書き戻して渡す。4.137.0） |
+
+判定（`checkWaveLimits`）のケース（上の表は、本番の `waveskin.js` に渡す入力と期待である。単体テストが見るのは、ページから返った結果を期待と比べる、こちらの関数である。UT-814 と同じ形。4.134.0）:
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | すべて上の表どおり | **合格** |
+| 2 | 1 件だけ食い違う（真のはずが偽 / 偽のはずが真） | どちらも**失敗**。入力・段（描く前の見積もり / できた図）・期待・実際を報告する |
+| 3 | 返った結果の件数が、上の表の件数と違う（0 件を含む） | 失敗（何も見ないまま通らない） |
+| 4 | `waveskin.js` を読めなかった / `exceedsLimits` か `exceedsDrawn` が無い | **失敗は 1 件だけ**。他の判定へ進まない |
+| 5 | できた図の真偽だけが食い違う（止めるはずが偽 / 描くはずが真 / 真偽値でない） | どれも失敗（4.137.0） |
+
+> [!NOTE]
+> **上限の値は、4.137.0 で W1 と L1 で測って決めた**（MD-088）。値を変えたら、この表の境界値と `testdata/smoke.md`・`testdata/e2e/wavedrom.md` の上限を超える原文も同じ変更で直す。
+
+### UT-826: `GitHub view` の切り替えの判定
+対象: `scripts/smoke`（`checkGitHubView`）　根拠: FR-072, MD-003, MD-070, MD-090, NFR-013, BR-054, MD-022, NFR-061, MD-032, FR-060, MD-060 / IMP-230, IMP-269, DSP-024, DSP-250, DSP-121, IMP-220, IMP-232（4.133.0）
+
+描画スモークは `testdata/smoke.md` を **`GitHub view` を入れた状態で**描き、その後で切り、**もう一度入れて、また切って**、4 つの時点の事実を返す: PlantUML と WaveDrom のブロックごとの「理由の行が見えているか」「見えている原文の `pre` の数」「見えている図の器の数」（数は 4.135.0）、**読み込まれた資産の名前**（`plantuml.js` / `viz-global.js` / `wavedrom.unpkg.min.js` / JSON5 の `index.min.js`）、数式ごとの「MathML の側（`.katex-mathml`）と HTML の側（`.katex-html`）のどちらが見えているか」、Mermaid の図ごとのノードと影の色（UT-816）。**資産の名前は、1 回目に入れた時点だけで判定する**——1 回目に切ると描くために読み込むので、2 回目に入れた時点ではあるのが正しい（4.134.0）。見えているかは計算後の大きさで見る。**数式の MathML の側は、1 × 1 px 以下を「見えていない」とする**——KaTeX の CSS は、`display: none` ではなく 1 × 1 px に切り取って隠す（「0 より大きい」で判定すると、切った後はいつも両方見えていることになる）。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 1 回目に入れた時点: PlantUML と WaveDrom のどのブロックも原文が見え、図の器が見えず、4 つの資産がどれも読み込まれていない。数式は MathML だけが見える。2 回目に入れた時点も、資産のことを除いて同じ。2 回とも、切った後: 描けるブロックはどれも図が見え、原文が見えない。数式は HTML の側だけが見える | **合格** |
+| 2 | 1 回目に入れた時点で、`plantuml.js` / `viz-global.js` / `wavedrom.unpkg.min.js` / JSON5 の `index.min.js` のどれか 1 つが読み込まれている（1 つずつ試す。4.134.0 で 4 つに広げた） | **どれも失敗**（描かない図のために読んだ。MD-090, NFR-013） |
+| 3 | 入れた時点で、PlantUML の図の器が見えている / WaveDrom の図の器が見えている | どちらも失敗（GitHub は描かない。FR-072。WaveDrom は 4.134.0） |
+| 4 | 入れた時点で WaveDrom のブロックの原文も図も見えない | 失敗（空白になっている） |
+| 5 | 入れた時点で、数式の HTML の側が見えている / どちらの側も見えない / 両方見えている | どれも失敗（DSP-024） |
+| 6 | 切った後に、PlantUML のブロックの原文が見えたまま（図が出ない）/ WaveDrom のブロックが同じ | どちらも失敗（切ったときに描いていない。IMP-269 の手順 7。WaveDrom は 4.134.0） |
+| 7 | **2 回目に入れた時点で、原文と図の両方が見えている / 2 回目に切った後に、原文と図の両方が見えている** | どちらも失敗（描き終えた図の器を隠していない / 作り直した原文の `pre` を取り除いていない。**描き終えた後に入れ直したときにだけ起きる**。IMP-269） |
+| 8 | 切った後に、数式の MathML の側が見えたまま | 失敗 |
+| 9 | **切った後の Mermaid の図が `GitHub view` の見た目のまま** | 失敗（描き直していない。判定そのものは UT-816 を既定の表示として呼ぶ） |
+| 10 | PlantUML のブロックが 0 件 / WaveDrom のブロックが 0 件 / 数式が 0 件 | どれも失敗（何も見ないまま通らない） |
+| 11 | 切った後に描けないブロック（取り込み指令で拒んだ PlantUML・式で書いた WaveDrom）の原文と理由の行が見えている | **合格**（**過検出の検査**。描けないものは既定の表示でも原文を見せる。FR-024, FR-150） |
+| 12 | `githubview.js` を読めなかった | 失敗は 1 件だけ。他の判定へ進まない |
+| 13 | 入れた時点で、描けないブロックの理由の行が見えている（1 回目・2 回目のどちらか） | 失敗（`GitHub view` の間は、理由の行も出さない。IMP-230, IMP-269, DSP-024） |
+| 14 | 切った後の数式の MathML の側が 1 × 1 px で、HTML の側が見えている | **合格**（**過検出の検査**） |
+| 15 | 2 回目に入れた時点で、4 つの資産が読み込まれている（ほかは 1 と同じ） | **合格**（**過検出の検査**。1 回目に切ったときに読み込んだもの。4.134.0） |
+| 16 | 切った後に、1 つのブロックの図が 2 つ見えている / 入れた時点で、原文が 2 つ見えている | どちらも失敗（作り直した原文を取り除き忘れると、切ったときの描画がもう一度描き、図が 2 つ並ぶ。「原文が見えていない・図が見えている」だけを見ると通る。**見えている数を数える**。4.135.0） |
+| 17 | どれかの時点で、Mermaid の図が描けていない（理由の行がある・SVG が無い・大きさが 0）/ Mermaid のブロックが 0 件 | どちらも失敗（`GitHub view` の設定で描くのはこの部だけであり、見た目の検査（UT-816）は描けていない図を飛ばす。ここで見ないと、**`GitHub view` でだけ 1 枚も描けない形が通る**。種類がそろっていることは既定の表示の側で見る。4.135.0） |
+| 18 | 入れた時点で、裸の URL の広い範囲（IMP-138。`smoke.md` の最後の節）のリンクが、既定の表示のまま（4.163.0。[BUG-093](../bugs/2026-12-19-bug-093-bare-url-autolink.md)） | 失敗 |
+| 19 | 切った後に、広いリンクのまま | 失敗（元へ戻していない） |
+| 20 | 生 HTML で偽装した範囲（別の鍵）まで広げた | 失敗（NFR-030） |
+| 21 | 切り替えで、範囲の文字が変わった | 失敗 |
+| 22 | 範囲が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 23 | 入れた時点で、GitHub が文字のまま出す数式（IMP-146。`smoke.md` の最後の節）が数式のまま / 文字がエスケープを解いたものでない（4.204.0。[BUG-143](../bugs/2026-12-27-bug-143-github-view-math-text.md)） | どちらも失敗 |
+| 24 | 切った後に、文字のまま（数式として描かれていない） | 失敗（元へ戻していない。`GitHub view` で開いた文書の、まだ描いていない数式も描く。IMP-269 の手順 7） |
+| 25 | 生 HTML で偽装したもの（別の鍵）まで文字にした | 失敗（NFR-030） |
+| 26 | 文字のまま出す数式が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 27 | 入れた時点で、自分の行だけの `$$…$$`（`data-display="default"`。`smoke.md` の最後の節）が、独立した行のまま（4.206.0。[BUG-145](../bugs/2026-12-27-bug-145-math-in-paragraph.md)） | 失敗 |
+| 28 | 切った後に、文の中のまま | 失敗（描き直していない） |
+| 29 | GitHub も独立した行に描くもの（`data-display="block"`）を、`GitHub view` で文の中に描いた / どれかが描かれていない | どちらも失敗 |
+| 30 | 独立した行に描く印の付いた数式が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 31 | 入れた時点で、GitHub が書いたとおりには渡さない数式（`data-tex-github`。文の中のものとブロック。`smoke.md` の最後の節）が、書いたとおりの TeX で描かれている（4.213.0。[BUG-152](../bugs/2026-12-27-bug-152-github-view-math-backslash.md)） | どちらも失敗 |
+| 32 | 切った後に、GitHub の TeX のまま / 描き直していない | どちらも失敗 |
+| 33 | 生 HTML で偽装したもの（別の鍵）の TeX を使った | 失敗（NFR-030） |
+| 34 | そのような数式が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 35 | 入れた時点で、`GitHub view` の間だけ数式にする文字（`data-math-only-github`。`smoke.md` の Front Matter の値）が、文字のまま（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)） | 失敗 |
+| 36 | 切った後に、数式のまま / 文字が書かれたとおりでない | どちらも失敗 |
+| 37 | 生 HTML で偽装したもの（別の鍵）まで数式にした | 失敗（NFR-030） |
+| 38 | そのような文字が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 39 | 入れた時点で、リストの項目・折りたたみの中の、段落の全体の `$$…$$`（`div.math-block` の `data-display="default"`。`smoke.md` の最後の節）が、独立した行のまま（4.220.0。[BUG-159](../bugs/2026-12-27-bug-159-github-view-nested-display-math.md)） | 失敗 |
+| 40 | 切った後に、文の中のまま | 失敗（描き直していない） |
+| 41 | 入れた時点で、リストの項目の中の `$$` だけの行で囲んだもの（`data-math-github` の付いた `div.math-block`）が、数式のまま | 失敗 |
+| 42 | 切った後に、文字のまま | 失敗 |
+| 43 | 入れた時点で、ブロックとして置いた数式の外の器の `overflow` が `visible` でない（4.245.0。[BUG-174](../bugs/2026-12-29-bug-174-list-marker-before-display-math.md)。DSP-271） | 失敗（WebKitGTK で、項目の印が切り取られる。**描画スモークは WebKitGTK で動かないので、画面ではなく CSS の値を見る**） |
+| 44 | 切っている間に、同じ | 失敗 |
+| 45 | 入れた時点で、GitHub が文字だけで出すリンク（`data-no-link-github`。`smoke.md` の最後の段落）に、行き先か、写せるリンク先が残っている（4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)） | 失敗 |
+| 46 | 切った後に、行き先が無い / 属性の順が入れる前と違う | どちらも失敗 |
+| 47 | 生 HTML で偽装したもの（別の鍵）まで文字にした | 失敗（NFR-030） |
+| 48 | そのようなリンクが 1 つも無い | 失敗（何も見ないまま通らない） |
+| 49 | リストの項目の中のコード（`smoke.md` の最後の節。囲み・入れ子・生 HTML の `<pre><code>`・中が文字だけの `<pre>`）の器の先頭に、項目の印を置く高さ 0 の行が無い（4.264.0。[BUG-192](../bugs/2026-12-29-bug-192-list-marker-before-code-block.md)。DSP-250） | 失敗（入れた時点でも切った後でも。WebKitGTK で、項目の印が切り取られる。**ケース 43 と同じく、画面ではなく CSS の値を見る**） |
+| 50 | その器の `overflow` が `visible` でない | 失敗 |
+| 51 | その行の真ん中が、コードの 1 行目の文字の真ん中と 1px より大きくずれている / ちょうど 1px | 失敗 / 合格 |
+| 52 | `pre` が器の左端から 1px より大きくずれている | 失敗（`GitHub view` の、コピーボタンとの横並びが崩れている） |
+| 53 | そのようなコードが 1 つも無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 54 | 中身が空のコードブロック（`smoke.md` の最後の節。言語なし・`sh`・生 HTML の `<pre><code></code></pre>`）が、既定の表示で 32px / 43.5px | 失敗（余白だけの高さになっている。[BUG-193](../bugs/2026-12-29-bug-193-empty-code-block-height.md)。4.265.0） / 合格（44px から 0.5px まで） |
+| 55 | `GitHub view` で、色の付かないもの（言語なし・生 HTML）が 52px | どちらも失敗（GitHub は 44px） |
+| 56 | `GitHub view` で、`sh` の空のブロックが 44px | 失敗（GitHub は 52px） |
+| 57 | コピーボタンの下の端がブロックからはみ出している / ボタンが無い（生 HTML は `GitHub view` だけ） | どちらも失敗 |
+| 58 | そのようなブロックが 1 つも無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 59 | `GitHub view` で、数式のある見出し（`smoke.md` の最後の節。`###` と `#####`）が 27px / 19px | どちらも失敗（数式の包みが行を押し広げている。GitHub は、数式の無い見出しと同じ 25px / 17.5px。[BUG-194](../bugs/2026-12-29-bug-194-github-view-heading-math-height.md)。4.266.0） |
+| 60 | 24.4px（`###`） / ちょうど 0.5px のずれ | 失敗 / 合格 |
+| 61 | 既定の表示で、数式の無い見出しより高い | 合格（数式を本文の 1.21 倍の字で描くため。高さは見ない） |
+| 62 | そのような見出しが 1 つも無い（どちらの表示でも）・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 63 | HTML の表から始まるリストの項目（`smoke.md` の最後の節）の、表の前の行番号の目印が、場所を取っている（4.284.0。[BUG-209](../bugs/2026-12-30-bug-209-list-item-html-table-gap.md)） | 失敗（WebKitGTK で、表の上に 1 行分の空きができる） |
+| 64 | 入れ子の項目で、`div` で包んだ表の前の目印が、場所を取っている | 失敗 |
+| 65 | 表の無い項目（`- <div>…</div>`）/ 表の前に文字が出る項目（`<caption>` のある表。Go が題のタグを外す）の目印が、場所を取っていない | どちらも失敗（63・64 と両方向。番号の高さをその目印で測る） |
+| 66 | そのような目印が 1 つも無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 67 | HTML の表から始まる項目で、`#app` に `data-item-marker` を付けても、印を置く行（`::before`）が出ない（67〜72 は 4.294.0。[BUG-219](../bugs/2026-12-30-bug-219-list-marker-before-table-and-rule.md)） | 失敗（WebKitGTK で、印が続きの行に付く） |
+| 68 | 中身の無い `<a name>` の後ろの文字から始まる項目で、同じ | 失敗 |
+| 69 | 水平線だけの項目で、同じ | 失敗（印が出ない） |
+| 70 | `data-item-marker` を付けていないのに、行が出ている | 失敗（67〜69 と両方向。Chromium では印の高さが変わる） |
+| 71 | 起動時の測定（`initItemMarker`）が、Chromium で行を足すと決めた | 失敗 |
+| 72 | 印（`data-item-head`）が 1 つも無い / 並び・種類が違う | どちらも失敗（何も見ないまま通らない） |
+| 73 | 要るエンジンのつもりで描いた、1 行目が 2 行の表で、印の行が文字 1 行分（既定の表示 25.6px、`GitHub view` 24px。1.5px まで許す）下がっていない（73〜75 は 4.300.0。[BUG-223](../bugs/2026-12-30-bug-223-list-marker-tall-first-row.md)。見本は検査が足して取り除く） | 失敗（黒丸が 1 行目の上の方に出る） |
+| 74 | 水平線の後ろの表で、水平線の分（25px）下がっていない | 失敗（黒丸が水平線の横に出る） |
+| 75 | 1 行目が文字 1 行の表で下がっている / 測っていない | どちらも失敗（73・74 と両方向。何も見ないまま通らない） |
+| 76 | どれかの時点で、文書のどれかの数式の MathML に、要素の外の文字が残っている（76〜80 は 4.305.0。[BUG-225](../bugs/2026-12-30-bug-225-math-space-lost.md)） | 失敗（WebView が無視し、`GitHub view` で空きが消える。既定の表示の時点でも失敗とする——切り替えで描き直さないため） |
+| 77 | 空きを書いた数式（`smoke.md` の最後の節。`\,`・`\:`・`\;`・`\!`・`\mkern` の 4 つ・`\quad` と、` ```math ` の 1 つ）に、空きの要素が無い / 幅か向きが違う | どちらも失敗 |
+| 78 | `GitHub view` で、要素はあるのに空きの幅が 0 / 5px（`\,`。2.7px のはず）。いちばん狭い `\mkern1mu`（0.9px）が 0 | どれも失敗 |
+| 79 | ちょうど 0.8px のずれ | 合格 |
+| 80 | そのような数式が 1 つも無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 81 | `GitHub view` で、` ```math ` から始まるリストの項目（`smoke.md` の最後の節。`m_3 = 3` と `x`）の、項目の高さか式の位置が、**GitHub と同じ作りの項目**（同じ MathML を、`display: block` の `math` として `<li>` の中のブロックに直に置いたもの。検査が足して取り除く）と 0.1px を超えて違う（81〜84 は 4.309.0。[BUG-228](../bugs/2026-12-30-bug-228-github-view-math-item-height.md)） | 失敗（既定の表示の、行の中の箱のままになっている） |
+| 82 | ちょうど 0.1px の違い / 既定の表示で違う | どちらも合格（既定の表示は、GitHub とそろえない） |
+| 83 | どれかの時点で、項目の印の行が要るエンジンのつもりで描くと（`#app` に `data-item-marker` を付ける）、式の箱が行の中の箱でない | 失敗（WebKitGTK で、印の行と式の行が分かれる。**描画スモークは WebKitGTK で動かないので、CSS の値を見る**。81 と両方向） |
+| 84 | そのような項目が 1 つも無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+| 85 | 図（Mermaid・PlantUML・WaveDrom の器）から始まるリストの項目に、項目の印を置く高さ 0 の行が無い（85〜88 は 4.340.0。[BUG-249](../bugs/2027-01-01-bug-249-list-marker-below-diagram.md)。DSP-250） | 失敗（入れた時点でも切った後でも。印が図の下端に出る） |
+| 86 | その行の、書体の並びの先頭・文字の大きさ・行の高さのどれかが、項目の文字の行と違う | 失敗（印の高さが、文字から始まる項目とずれるか、図が下がる） |
+| 87 | その行があるときと無いときで、図の位置か項目の高さが 0.1px より大きく違う / ちょうど 0.1px | 失敗（図を動かしている） / 合格 |
+| 88 | 3 種類のどれかが無い・並びが違う | どちらも失敗（何も見ないまま通らない） |
+
+> [!IMPORTANT]
+> **入れた時点と切った後を、必ず両方見る。** 入れた時点だけなら、切っても図が戻らない実装が通る。**切った後のほうが壊れやすい**——描かなかった図を、切ったときに初めて描くためである（IMP-230, IMP-269）。
+>
+> **GitHub と同じ見た目かは、ここでは見ない**（BR-055 の道具と、E2E-231〜E2E-234 の見比べ）。**読んでいた所が動かないこと・検索のリセット・編集欄が開いているときに拒むこと**も見ない（E2E-441, E2E-442）。
+
+### UT-827: PlantUML の処理系の動きの判定
+対象: `scripts/smoke`（`checkPlantUMLEngine`、`checkThemesUnread`（4.172.0））　根拠: FR-024, MD-083, MD-085, MD-086, BR-054 / IMP-126, IMP-233, IMP-236（4.133.0。[BUG-051](../bugs/2026-12-13-bug-051-plantuml-missing-end-rendered.md)・[BUG-056](../bugs/2026-12-13-bug-056-png-error-diagram-testdata.md)・[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）
+
+**仕様・利用者向け文書・検証用データが処理系の動きとして当てにしているもの**が、資産の更新（BR-043）で変わっていないかを見る。決めた例を描き、例ごとに `svg` の有無・`svg` の中の文字・理由の行を返す。例の一覧（名前と、期待する動き）は `scripts/smoke` がリテラルで持つ。**アイコンと絵文字の例は、原文も `scripts/smoke` が持つ**（`testdata/e2e/plantuml-limits.md` に節を足さない——手動テストが節の番号で指している。4.134.0）。**この 2 例を描くと、処理系が、同梱していない `openiconic.js` と `emoji.js` を `<script>` で読みに行って失敗する。無い名前のテーマの例では、ページの直下の `themes.js` を読みに行く（4.173.0）。この 3 つの名前の読み込みの失敗だけは、「JavaScript のエラー」（UT-819）に数えない**（ほかの資産の失敗は、今までどおり落とす）。**「エラー図」は、`svg` があり、その文字に処理系のエラーの語（`Syntax Error?`）を含むもの**とする。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 構文エラーの例 2 つ（`testdata/e2e/plantuml-limits.md` の 2 節と `testdata/e2e/png.md` の 3 節）がどちらもエラー図、`@enduml` の無いシーケンス図が普通の図（`svg` があり、エラーの語が無い）、`testdata/e2e/plantuml-limits.md` の 7 節の `salt`（`@startsalt` の簡単なモック）が普通の図で、その文字に `Login` と `Cancel` がある、8 節の `ditaa` は図にならない（`svg` が無く理由の行があるか、エラー図）、**アイコンの書き方（`<&key>`）と絵文字の書き方（`<:smile:>`）を使ったシーケンス図 2 つが、どちらも `svg` が無く理由の行がある**（MD-083。4.134.0） | **合格** |
+| 2 | **`testdata/e2e/png.md` の 3 節が普通の図になった** | **失敗**（**BUG-056 そのもの**。処理系が書きかけの矢印を受け付けるようになり、「エラー図も保存できる」を確かめるデータが無くなる） |
+| 3 | `testdata/e2e/plantuml-limits.md` の 2 節の `svg` が無く、理由の行が出た | 失敗（構文エラーは図で返る。FR-024） |
+| 4 | **`@enduml` の無いシーケンス図が描けなくなった**（理由の行・エラー図） | **失敗**（**BUG-051 の逆向き**。E2E-391 の期待を直す） |
+| 5 | **`salt` が描けなくなった**（理由の行・エラー図） | **失敗**（MD-083 の表と利用者向け文書が「描ける」としている。利用者の判断。4.133.0） |
+| 6 | `ditaa` が普通の図になった | 失敗（**描けるようになった**。MD-083 の表と利用者向け文書が古い） |
+| 7 | 例が 1 つ足りない / 一覧に無い例がある | どちらも失敗（検証用データと検査の食い違い） |
+| 8 | アイコンの書き方か絵文字の書き方を使った図が、普通の図になった | 失敗（**描けるようになった**。MD-083 と利用者向け文書の「使うと、その図の全体が描けない」が古い。4.134.0） |
+| 9 | ページの `Errors` が、`openiconic.js` と `emoji.js` と、**ページの直下の `themes.js`**（4.173.0）の読み込みの失敗だけ / それに加えて `viz-global.js` の読み込みの失敗がある / **`vendor/plantuml/themes.js` の読み込みの失敗がある** | **合格**（**過検出の検査**。同梱していない名前なので、この例では必ず失敗する。`themes.js` は、無い名前のテーマを書いたときに処理系が自分で読みに行く。IMP-236）/ 失敗（除くのは 3 つの名前だけ。4.134.0）/ **失敗**（本番が読むもの。同じ名前で見逃さない） |
+| 10 | **`!theme` の例 3 つ**（4.172.0。下の NOTE）: 書かない図・`!theme cerulean` の図・`!theme sunlust` の図。1 つ目と 2 つ目は普通の図で、**塗りか線の色の集まりが違う**。3 つ目は `Cannot load theme` を含む図 | **合格**（MD-083, BR-042） |
+| 11 | **書いた図と書かない図の色が同じ** | **失敗**（`themes.js` を読んでいない・効いていない。`v1.0.0` から `v1.2.0-rc.6` までの形） |
+| 12 | 除いたテーマの図が、普通の図になった | 失敗（除いていない。または、処理系が知らない名前を黙って無視するようになった） |
+| 13 | `!theme` の例が 1 つ足りない | 失敗（ケース 7 と同じ） |
+| 14 | **`assets` 部の結果で、`themes.js` が読み込まれている** / 読み込まれていない | 失敗（`!theme` の無い文書で読んだ。MD-085）/ 合格。**`!theme` を 1 度も描いていない `assets` のページで見る** |
+| 15 | **クラス図のすぐ後に描いた、参加者の宣言の無い 10 行のシーケンス図**（`@start…` と `@end…` を含む。4.173.0）: 参加者の名前がどちらも 2 回以上出る / 1 回だけ / 前のクラス図が描けていない | **合格**（上と下の箱。縦線のある図になっている）/ **失敗**（[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md) そのもの。クラス図になっている）/ 失敗（何も見ないまま通らない） |
+
+> [!NOTE]
+> **`!theme` の例は、原文も `scripts/smoke` が持ち、書かない図を先に、書いた図を後に描く**（4.172.0）。処理系の本体を読んだ後に `themes.js` を読む順でも効くこと（IMP-236 の「実装の初めに確かめる」）を、同じページで毎回見るためである。3 つとも中身は同じ 2 行のシーケンス図とする。**色は、図の中の `fill` と `stroke` の値の集まりを比べるだけにし、値そのものは決めない**——テーマの作者が変えうるため。
+>
+> **落ちたら、MarkView が壊れたとは限らない。** 処理系の動きが変わったという知らせであり、**期待と一緒に、仕様（MD-083・MD-086）・利用者向け文書・検証用データ（E2E-012）・手動テストの確認内容（E2E-240, E2E-391, E2E-422）を直す**（BR-054）。`salt` / `ditaa` のブロックは UT-812 でも見ているが、あちらは「空白にならない」（DSP-272）だけを見る。**描けるかどうかを断定するのは、この検査だけにする。**
+
+> **`salt` の期待は、4.133.0 で事実に合わせた。** 4.132.0 までの MD-083 は「処理系が対応していない」としていたが、同梱の 1.2026.10 で描いてみると、`@startsalt` のモックは図になった（`v1.2.0-rc.5` の手動テストの画面でも描けていた）。**「描けない」と書いたままこの検査を作ると、正しい実装で落ちる。**
+
+### UT-828: 画面の枠からのはみ出しの判定
+対象: `scripts/smoke`（`checkPageOverflow`）　根拠: UI-050, BR-054 / IMP-202, IMP-231, DSP-270（4.133.0。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）
+
+Mermaid・PlantUML・WaveDrom・KaTeX を描き終えた後の、`html` と `body` の中身の大きさ（`scrollWidth` / `scrollHeight`）と表示領域の大きさ（`clientWidth` / `clientHeight`）を返す。検査のページの枠は本番の `index.html` そのものを使う（BR-054。4.135.0）。
+
+| # | 入力（ページから返る結果。中身 / 表示領域） | 期待 |
+| --- | --- | --- |
+| 1 | `html` も `body` も 1280 × 800 / 1280 × 800 | **合格** |
+| 2 | `html` が 1280 × **806** / 1280 × 800 | **失敗**（**BUG-057 そのもの**。Mermaid のツールチップの要素が `body` の末尾に 6px の高さを足した。**はみ出した px を報告する**） |
+| 3 | `html` が **1295** × 800 / 1280 × 800 | 失敗（横のはみ出し） |
+| 4 | `html` は収まり、`body` だけが 1280 × 806 / 1280 × 800 | 失敗（スクロールする要素はどちらにもなりうる） |
+| 5 | 中身が表示領域より小さい（1280 × 640 / 1280 × 800） | 合格 |
+| 6 | どの値も 0（測っていない） | 失敗（何も見ないまま通らない） |
+| 7 | 図の描画が終わる前に測った（描き終えた印が無い） | 失敗（UT-813 のケース 9 と同じ。足された要素は描いた後に現れる） |
+
+> [!NOTE]
+> **症状（末尾近くの見出しへ移ると画面全体が 6px ずれて戻らない）は、ここでは見えない**（E2E-252）。見るのは原因——枠の外に余分な高さができていること——である。
+
+### UT-829: 見出しの多い文書の速さの判定
+対象: `scripts/smoke`（`checkHeadingSpeed`）　根拠: AR-051, FR-041, BR-054 / IMP-222, IMP-223, IMP-224（4.133.0。[BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md)）
+
+実行のたびに作る見出し 1,000 個の文書で、本番の `outline.js` のアウトラインの組み立て・監視の登録・末尾での現在位置の判定を呼び、3 つの時間の合計（ミリ秒）・見出しの数・アウトラインの項目の数・末尾で決まった現在位置の番号を返す。**文書は、節ごとに段落 5 つと強調 50 個を持たせ、実際に止まった約 1 MB の文書と同じくらいの要素の数（5 万個あまり）にする**——1 つ引く手間は本文の要素の数に比例し、少ないと直す前の実装でも通る（見出しと段落 1 つずつの文書では、合わせて 0.2 秒だった。この形では 2.5 秒 + 2.4 秒。4.135.0）。**最後の見出しの後に、表示領域より高い本文を置く**——置かないと、末尾まで動かしても最後の見出しが上から 15 % の線（FR-042）に届かず、正しい実装でも現在位置が 1,000 番目にならない（4.134.0）。**上限は 1 秒**（BR-054）。
+
+**測った後に、どこにもフォーカスが無い形にしてから、アウトラインの最初の項目を押し、フォーカスのある要素を返す**（FR-041, UI-051。4.334.0。[BUG-243](../bugs/2027-01-01-bug-243-outline-click-focus.md)）。本番の `viewer.js` の `focusViewer` を渡す。`main.js` がこの関数を渡しているかは、ここでは見えない（E2E-252 の確認内容 5）。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 見出し 1,000・項目 1,000・現在位置 1,000 番目・合計 12 ms・押した後のフォーカスは `viewer` | **合格** |
+| 2 | 合計がちょうど 1,000 ms（ほかは 1 と同じ） | 合格（境界値。「1 秒以内」） |
+| 3 | 合計が 1,001 ms | 失敗（測った時間を報告する） |
+| 4 | 合計が 5,000 ms | **失敗**（**BUG-043 の形**。見出しを 1 つ引くたびに本文全体を走査する。直す前は約 2.5 秒 × 2） |
+| 5 | 見出しが 999 / 項目が 0 | どちらも失敗（**組み立てていないから速い、を通さない**） |
+| 6 | 現在位置が決まっていない / **1 番目のまま**（ほかは 1 と同じ） | どちらも失敗（**1,000 番目でなければ落とす**。末尾へ動かしていないと、判定は最初の見出しで打ち切られて一瞬で終わり、BUG-043 の遅さを測ったことにならない。4.134.0） |
+| 7 | `outline.js` を読めなかった | 失敗は 1 件だけ |
+| 8 | 項目を押した後のフォーカスが `BODY` にある（ほかは 1 と同じ。4.334.0） | **失敗**（**BUG-243 の形**。押した後に `PageDown` が効かない） |
+
+- **ここで時間を測ることは UT-035・UT-037 の例外ではない。** 測るのは描画スモークのページであり、単体テストは返ってきた数の判定だけを見る。上限は正しい実装の数十倍に取ってあり、ランナーの速さの違いでは落ちない（BR-054）。
+
+### UT-830: 使われていない UI 文言・`Tab` の判定の場所・CSS の変数を書く所
+対象: `scripts/jscheck`（`unusedStrings` / `tabKeyUses` / `cssVarWrites`）　根拠: BR-052, NFR-012, NFR-061 / IMP-244, IMP-246, IMP-290（4.133.0。[BUG-044](../bugs/2026-12-13-bug-044-open-anyway-rendering-label.md)・[BUG-052](../bugs/2026-12-13-bug-052-shift-tab-key-webkitgtk.md)）
+
+`frontend/js/` のファイルを文字として読む検査である（CI が毎回実行する。BR-052）。ファイル名と中身の組を渡して、違反の一覧だけを見る。**実物のリポジトリを見るテストは書かない**（UT-810 の NOTE と同じ理由）。
+
+`unusedStrings`（使われていない UI 文言）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `strings.js` の `S` に `open` と `rendering`、ほかのファイルが `S.open` だけを使う | **`rendering` の 1 件**（**BUG-044 そのもの**。文言を用意して、使う処理を書き忘れた） |
+| 2 | 1 に、別のファイルの `S.rendering` を足す | 違反なし |
+| 3 | `notFound` を、`strings.js` の中の対応表（知らせの種別から文言を引く表）だけが `S.notFound` で参照する | 違反なし（**対応表からの参照も数える**。BR-052） |
+| 4 | `rendering` が、`strings.js` の定義の行にだけ現れる | 1 件（**定義の行だけは数えない**） |
+| 5 | `S` に `open` と `openAnyway`、使うのは `S.openAnyway` だけ | `open` の 1 件（**名前の前方一致で「使われている」としない**） |
+| 6 | 値が関数の項目（`waveSyntax: (m) => …`）を `S.waveSyntax(message)` で使う / 使わない | 違反なし / 1 件 |
+| 7 | `S` の項目が 1 つも見つからない（`strings.js` の形が変わった） | **失敗**（0 件のまま通らない） |
+| 8 | `S.rendering` が、ほかのファイルのコメントの中にだけある | 1 件（**コメントを数えない**——使う処理を消して説明だけが残った形を見逃さない。4.134.0） |
+
+`tabKeyUses`（`event.key` を `"Tab"` と比べる場所）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `util.js` の `isTabKey` だけが、`event.key === 'Tab'` か `event.code === 'Tab'` なら真を返すように書いている | 違反なし（IMP-244 のとおりの実装。`key` と `code` で 1 回ずつ比べる） |
+| 2 | `codeedit.js` にも `event.key === "Tab"` がある | **1 件。ファイルと行を報告する**（**BUG-052 の形**。WebKitGTK の `Shift+Tab` で働かない） |
+| 3 | 比べ方の書き方の違い: `'Tab' === e.key` / `key == "Tab"` / `e.key !== "Tab"` / `case "Tab":` が `util.js` の外にある | どれも 1 件（書き方を変えて抜けられない） |
+| 4 | `util.js` の外の、比較でない `"Tab"`（ツールチップの文言 `"Tab / Shift+Tab"`、`aria-label`）/ `"TabList"` | 違反なし（**過検出の検査**） |
+| 5 | `util.js` の外の `event.code === "Tab"` | 1 件（判定を `isTabKey` の 1 か所に集める。IMP-244） |
+| 6 | `util.js` にも 1 つも無い | **失敗**（判定が消えたか、書き方が変わって拾えていない） |
+| 7 | `util.js` に `event.key` と `"Tab"` の比較が 2 か所ある（`isTabKey` のほかにも書いた） | 失敗（「1 か所だけ」。BR-052。`isTabKey` の中の `event.code` の比較は、ここでは数えない） |
+| 8 | `util.js` の外のコメントの中にだけ `event.key === "Tab"` がある | 違反なし（**過検出の検査**。4.134.0） |
+| 9 | `util.js` の `isTabKey` が `event.key` しか見ていない（`event.code` との比較が無い） | **失敗**（場所は 1 か所に集まっていても、WebKitGTK の `Shift+Tab` で働かない。BUG-052 の直しが半分だけの形。4.135.0） |
+
+`cssVarWrites`（CSS の変数を書く所。4.187.0。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)）。`style.setProperty` に `--` で始まる名前を渡している所を集め、書いてよい所の一覧（ファイル・変数の名前・理由）と突き合わせる
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 一覧のとおり | 違反なし |
+| 2 | 一覧に無い変数を書く（`$("viewer-frame").style.setProperty("--scrollbar", …)`） | **1 件。ファイルと行を報告する**（**BUG-121 の形**。本文の祖先に書いた変数は、書くたびに本文の全体を計算し直させる） |
+| 3 | 一覧にある変数を、**別のファイル**も書く | 1 件（書く相手が違えば、理由も違う） |
+| 4 | 一覧にあるのに、書いている所が無い | **失敗**（残った行は、同じ名前を別の要素に書き始めても気づかせない。検査が何も拾えなくなったときも、ここで分かる） |
+| 5 | コメントの中にだけある | 4 と同じ（コメントを数えない） |
+| 6 | テンプレート文字列（`` `--pane-${name}-width` ``） | 式の所を `*` にした名前（`--pane-*-width`）で突き合わせる。式の中のかっこを取り違えない。違う名前は 1 件 |
+| 7 | 名前を、変数で渡す（`setProperty(name, …)`）/ `+` で組み立てる（頭の部分が一覧にある名前と同じ）/ 一覧に `?` と書く | どれも 1 件（**名前が読み取れない書き方で抜けられない**） |
+| 8 | 変数でない体裁（`"width"`）/ `getPropertyValue("--depth")` / `removeProperty("--depth")` | 違反なし（**過検出の検査**） |
+| 9 | 文字列が閉じていないファイル | エラー（どのファイルかを含む） |
+| 10 | 道具の持つ一覧そのもの | どの行にも理由があり、同じ行が 2 つ無い（**理由の無い行は、確かめずに足したものと区別できない**） |
+
+> [!NOTE]
+> **書く相手（どの要素か）は見ない。** `app.style` のように変数を経るので、字句からは決められない。`--viewer-scrollbar-width` を `#viewer-frame` から `#editmode-badge` へ移したか（BUG-121 の直し）は、この検査ではなく、L1 の DOM 検査と手動テスト（E2E-412 の確認内容 17）で見る。
+
+> [!IMPORTANT]
+> **「見つからないときに失敗する」（1 つ目の表の 7、2 つ目の表の 6・7・9、3 つ目の表の 4）を欠かさない。** この 3 つの検査は「違反が無い」と言い続けることで壊れる（UT-002 の NOTE）。**`strings.js` や `util.js` の書き方が変わって何も拾えなくなったときに、緑のまま残る。**
+
+### UT-831: GitHub との違いの振り分け
+対象: `scripts/ghcompare`（違いの振り分け `classify` と、要素の対応付け `pair`、対応した要素の値の違いの取り出し `diff`（4.148.0）、起きなかった行を出す `report` と、Markdown API の 2 つのモードの突き合わせ `probe`（どちらも 4.162.0））　根拠: BR-055, MD-002, MD-003 / DSP-024（4.133.0。利用者の判断）
+
+**合否を出さない道具だが、振り分けを誤ると本当の違いが「受け入れた違い」に紛れ、人が読んでも気づけない。** ブラウザの起動と GitHub への通信は対象外とし（UT-002）、要素の一覧（タグ・位置・文字の頭・計算後のスタイルと、**どの中にあるか**（コードブロック・PlantUML のブロック・表・図・数式）・**元の HTML の属性**の名前と値、**部品の種類**（見出しのアンカー・コピーボタン・図のボタン・読めない画像・描けなかった図の表示。4.135.0））を組み立てて渡す（場所と属性は 4.134.0。無いと、ケース 3〜7 と `pair` のケース 2 の見分けができない）。**要素の名前が違うもの・線の作り方が違うものは、決めた名前で並べる**——大きく出す絵文字の包みは `#emoji`、脚注の区切り線の上と下の間隔は `#footnote-rule`（4.187.0）。**コードブロックと PlantUML のブロックの中は、要素ではなく単語ごとに 1 件とする**——色を付ける単位の区切り方が GitHub と違い、要素のままでは対応しない（4.135.0。どれもテストの先行実装で決めた）。
+
+`classify`（違い 1 つを「確かめるもの」か「受け入れたもの」に分ける。受け入れたものは MD-003 の 2 つ目の表の行の名前を添える。**ケース 10・11・14・15 は、対応付けから通して見る**——段落と、文字で出している式の印は、並びの全体を持つ `pair` が付ける）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 段落の `line-height` が 25.6px と 24px / 見出しのアンカーの違い（4.199.0） | **確かめるもの** |
+| 2 | 見出しの `border-bottom-color` の違い / 表の見出しのセルの `background-color` の違い | どちらも確かめるもの（既定の表示では決めた違いだが、`GitHub view` では無いはず。DSP-024, MD-003 の 1 つ目の表） |
+| 3 | コードブロックの中の単語の `color` の違い / **Markdown のコードブロックの中の `***`・`---`・`___` の `font-weight` が、GitHub 700・MarkView 400**（4.222.0） / **1 行が長くて色を付けなかった Markdown のコードブロックの、見出しの同じ違い**（4.307.0） | 受け入れたもの（`コードの色`） |
+| 4 | **コードブロックの中の単語の `font-weight` の違い / 同じ単語の `font-size` の違い（4.237.0） / コードブロックの地の `background-color` の違い** | **確かめるもの**（受け入れたのは色と、Markdown の水平線の太さと、色を付けなかったブロックの見出しの太さだけ。**「コードの中だから」で広く受け入れない**）。4.222.0 で、受け入れた条件を 1 つずつ外したものも見る——Markdown の見出しの行の単語・ほかの言語の `---`・記号が 2 つ・違う記号の混ざったもの・太字なのが MarkView の側・片方だけが Markdown のコード・字の傾き。4.307.0 で、色を付けなかったブロックのものも同じに見る——色を付けたブロックの見出し・Markdown でないコード・太字なのが MarkView の側・700 でない太さ・字の大きさ・ブロックそのもの |
+| 5 | PlantUML のブロックの原文の `color` の違い | 受け入れたもの（`PlantUML の原文の色`） |
+| 6 | 生 HTML の表の `td` の `white-space`（`nowrap` を書いたもの）の違い / 同じ `td` の `padding` の違い | **どちらも確かめるもの**（4.160.0 から `nowrap` を通すため、違いは退行である。[BUG-085](../bugs/2026-12-19-bug-085-raw-html-attributes.md)。4.159.0 までは前者を `生 HTML の表の属性の一部` で受け入れていた） |
+| 7 | MarkView の側にだけある要素（読めない画像の枠）/ GitHub の側にだけある要素（段落・`$` を含まない斜体・`$` を含む段落。後の 2 つは 4.204.0） | 受け入れたもの（`読めない画像`）/ 確かめるもの |
+| 8 | MD-003 の 2 つ目の表の行のうち、**要素の違いとして現れるもの**に当たる違いを 1 つずつ | どれも、その行の名前で受け入れたものになる。**読めない Front Matter のエラーは、GitHub の文から位置などを除くと MarkView の文と同じになるものだけ**（4.282.0）——原因の語が違うもの・位置だけが違う `\'` のエラー・MarkView の理由の文・片方だけのものは、確かめるもの |
+| 9 | 道具が持つ 2 つの一覧（受け入れる違い・**比べないもの**——日本語の書体のように計算後の値に差が出ないものと、比べる前に除く数式の中身・図の操作のボタン・コピーボタン）の名前を合わせたもの（**4.160.0 で、図の中身を表の行と切り離した**——GitHub は図を別のページで描くため、どの場合も比べない。[BUG-091](../bugs/2026-12-19-bug-091-github-view-mermaid-page.md)） | **MD-003 の 2 つ目の表の行の名前と、過不足なく一致する**（表の行の名前は、テストがリテラルで持つ。表に行を足したら、このケースと道具を同じ変更で直す。**見出しのアンカーは MD-003 の行ではないので、この 2 つの一覧に入れず、`pair` のケース 2 の「決めた部品」だけに持つ**。4.134.0） |
+| 10 | 読めない画像だけの段落の `height` の違い（段落も画像も 24px と 42px。1 行に 2 枚 / 2 行に折り返した 2 枚 / 0.5px までの端数も） | 受け入れたもの（`読めない画像`。4.182.0。[BUG-114](../bugs/2026-12-20-bug-114-ghcompare-remade-article.md)） |
+| 11 | 10 をわずかに外れたもの——画像が無い / 文字と一緒に並ぶ / 読めている画像と並ぶ / 片方の側では読めている / 段落が画像より高い（上か下に余りがある） / 画像が次の段落か隣のセルにある / 段落ではなくリストの項目 / 高さではなく幅か余白 | **どれも確かめるもの**（**ケース 4 と同じく、「読めない画像の段落だから」で広く受け入れない**。4.182.0） |
+| 12 | 脚注の区切り線の上（下）の間隔の違い / 線の色の違い（4.187.0。[BUG-116](../bugs/2026-12-26-bug-116-footnote-rule-margin.md)） | **どちらも確かめるもの**（受け入れる違いは増やさない） |
+| 13 | 大きく出す絵文字の大きさの違い / GitHub の側だけが大きく出す絵文字 / MarkView の側だけが大きく出す絵文字 / 表のセルの中のもの（4.187.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)） | どれも確かめるもの |
+| 14 | GitHub の側にだけある、`$` を含まない斜体・太字・取り消し線で、それを含む `$` から `$` までが、MarkView の側が文字で出している式と同じもの（1 つの式に 2 つあるものも。4.232.0） | 受け入れたもの（`数式の中の _ や * が作る斜体`）。文字で出している式そのものは、違いに数えない |
+| 15 | 14 をわずかに外れたもの——まわりに `$` が無い / 2 つの式の間の、文の中のもの / MarkView がその式を文字で出していない・違う式・一部だけが同じ / 斜体ではなくリンク / MarkView の側にだけある（4.232.0） | **どれも確かめるもの**（**ケース 4・11 と同じく、「`$` の近くだから」で広く受け入れない**） |
+
+`pair`（GitHub の本文と MarkView の本文の要素を、順に対応させる）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 同じ並びの要素 | すべて対応する |
+| 2 | GitHub の側にだけ、見出しのアンカーとコピーのボタンと、読み上げのためだけの脚注の見出し（`Footnotes`。画面には見えない。4.135.0）がある | 決めた部品として除いて対応する（違いに数えない） |
+| 3 | **途中に、片方にだけある要素が 1 つある** | その 1 つを「片方にだけあるもの」として出し、**後ろの要素の対応がずれない** |
+| 4 | 同じ位置でタグが違う（`p` と `div`） | 違いとして出す（黙って対応させない） |
+| 5 | どちらかの要素が 0 個（ページを開けなかった・本文が見つからない） | **失敗**（違い 0 件として終わらない） |
+| 6 | 大きく出す絵文字（段落とは別の 1 件として並ぶ）が GitHub の側にだけある（4.187.0） | 絵文字だけが「片方にだけあるもの」になり、**中に絵文字を含む段落と、後ろの脚注の線は対応する**（段落の文字は、包みがあっても変わらない） |
+
+`diff`（対応付けの結果から違いを取り出す。**値が違っても見た目に出ないものを違いにしない**のも振り分けの一部である。4.148.0。道具の残りを作るときに足した）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 対応した段落の `line-height` が 25.6px と 24px（ほかは同じ） | 違い 1 件（`line-height`） |
+| 2 | 両側とも `border-bottom-width` が `0px` で、`border-bottom-color` だけが違う / GitHub の側だけ幅が `1px` | 違いにしない / 違い 2 件（幅と色） |
+| 3 | `p` の `list-style-type` の違い / `li` の違い | 違いにしない / 違い 1 件 |
+| 4 | どちらにも下線の無い要素の `text-underline-offset` と `text-decoration-style` の違い / どちらにも下線のある要素の `text-underline-offset` の違い | 違いにしない / 違い 1 件 |
+| 5 | GitHub の書体の並びの先頭に `"Mona Sans VF"`、途中に `"Noto Sans Backtick Fix"` があり、2 つを除くと MarkView と同じ / 除いても違う | 違いにしない / 違い 1 件（`font-family`。BR-055 の書体の比べ方） |
+| 6 | 高さの違いが 0.5px / 1px | 違いにしない / 違い 1 件（`height`） |
+| 7 | 片方にだけある要素 / 同じ位置で文字の違う要素 | どちらもそのまま 1 件（値は比べない） |
+| 8 | 読めている画像（`img`）の `color` の違い / 段落の `color` の違い | 違いにしない（GitHub は画像をリンクで包み、リンクの色を継ぐ。画像の文字の色は見えない） / 違い 1 件 |
+| 9 | 見出しのアンカーの違い / MarkView の側にだけアンカーが無い見出し（4.199.0。[BUG-138](../bugs/2026-12-27-bug-138-heading-anchor-rules.md)） | どちらも違い 1 件（`anchor`） |
+| 10 | 地を `background-image` で塗ったもの（4.254.0。[BUG-182](../bugs/2026-12-29-bug-182-ghcompare-gradient-ground.md)）: 透明な地の上の `linear-gradient(色, 色)` と、同じ色の `background-color`（不透明な色・透けた色・MarkView の側がグラデーション） / 違う色の `background-color`・地の無いもの / 2 色が違うグラデーション・`background-size` が `100% 1px` のもの・下に別の地の色があるもの / 両側とも地の画像が無い要素の `background-size` の違い | 違いにしない / 違い 1 件（`background-color`。**出力には、透明ではなく塗った色を出す**。集めた要素は書き換えない） / 地の色と地の画像の違いとして出す（大きさが違えばそれも。**「グラデーションだから」で広く読み替えない**） / 違いにしない |
+
+`report`（出力。受け入れる違いのうち、この比較で 1 度も起きなかった行。4.162.0）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `コードの色` の違いだけ | ほかの 4 行（`PlantUML の原文の色`・`読めない画像`・`Mermaid の図の操作のボタンと、描けなかった図の表示`・`Front Matter の値の書き方`）の名前が、起きなかったものとして出る |
+| 2 | どの行にも当たる違いを 1 つ以上 | 起きなかったものは「なし」 |
+
+`probe`（Markdown API の 2 つのモードの出力の突き合わせ。**食い違いを見落とすと、ファイルの表示と違うものを「GitHub はこうする」と取り違える**。入力は実物の API が返したもの。4.162.0）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `a <b>www.example.com</b> b` の 2 つの出力（`markdown` は `a` で包む） | 食い違い 1 件。両方の形と、前後が出る |
+| 2 | 一番外側の `> [!TIP]` の 2 つの出力（`markdown` は普通の引用） | 食い違い 1 件（細かく割れない） |
+| 3 | 文字になった `<iframe src="https://…">` と `<video>` の 2 つの出力 | 食い違い 2 件 |
+| 4 | 見出しのアンカー・段落の中の改行の `<br>`・`notranslate` と `heading-element` のクラス・`role`・`nowrap` の書き方だけが違う | 食い違い 0 件（出すと、どの文書でも並んで本当の食い違いが埋もれる） |
+| 5 | URL の空白が `%20` とそのまま | 食い違い 0 件 |
+| 6 | 食い違いのある見本 | **2 つのモードの両方を 1 回ずつ呼ぶ**。件数と、どちらも根拠にしないこと、ファイルの表示で確かめることを出す |
+| 7 | 食い違いの無い見本 | **確かめたことにしない**——見当であることと、ファイルの表示で確かめることを出す |
+| 8 | 片方のモードが失敗する / 空の出力が返る | 失敗（食い違い 0 件として終わらない） |
+
+> [!IMPORTANT]
+> **ケース 3 と 4 が要である。** 「コードブロックの中の違いはすべて受け入れる」と書くと、書体や地の色の拾い漏らし（BUG-069 のタブの幅・引用の中の文字の色と同じ種類）が二度と出てこない。**`pair` の 3 と 5 は、出力が「違いが多すぎて読めない」「違いが無い」のどちらかに崩れるのを防ぐ。**
+
+### UT-832: 実物の綴りのパス
+対象: `session.ActualPath`　根拠: FR-012, FR-030, FR-031, FR-050 / IMP-025, IMP-191（4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）
+
+**ツリーの行と文字列で一致するパスを返すこと**を見る。ファイルとディレクトリは `t.TempDir()` に実物を作る。期待値は、作ったときの名前を書いたリテラルとし、**末尾だけでなく全体を比べる**——途中のディレクトリの綴りが違うだけでも、行と一致しない。直さないケースを先に書く（UT-013）。
+
+| # | 入力（実物は `Docs\Read Me.md`） | 期待 |
+| --- | --- | --- |
+| 1 | `Docs\Read Me.md`（実物と同じ） | 変わらない |
+| 2 | `docs\none.md`（無いファイル） | **変わらない**（途中のディレクトリも書かれたまま） |
+| 3 | `Docs\Read*.md`（ワイルドカード） | **変わらない**（合う名前に読み替えない） |
+| 4 | `Docs\read me.MD` | `Docs\Read Me.md` |
+| 5 | `DOCS\Read Me.md`（途中のディレクトリだけが違う） | `Docs\Read Me.md` |
+| 6 | `docs\`（ディレクトリ。末尾に区切り文字） | `Docs`（末尾の区切り文字は除く） |
+| 7 | `docs\日本語 ａ.md`（実物は全角の `Ａ`） | `Docs\日本語 Ａ.md`（ASCII 以外の大文字と小文字） |
+| 8 | ドライブ文字から末尾まで小文字にした絶対パス | 実物の綴り（**根の側のディレクトリも直す**。「上へ」で根まで上がれる。FR-039） |
+| 9 | `c:\`（ドライブの根） | `C:\` |
+| 10 | 空文字 / `.` / 相対パス | 変わらない |
+| 11 | リンクの下のファイル（実物は `Link` → `Real`。入力は `link\a.MD`）と、ファイルのリンク | `Link\A.md`（**リンクを解かない**）。ジャンクションとシンボリックリンクの両方で見る |
+| 12 | 8.3 形式の短い名前（`LONGDI~1\LONGFI~1.MD`） | 実物の長い名前 |
+| 13 | 大文字と小文字を区別するディレクトリの `A.md` と `a.md` | **どちらも変わらない**（別のファイルへ変えない） |
+| 14 | **Linux のみ**: `A.md` / `a.md`（両方ある）、`readme.md`（`README.md` だけがある）、無いファイル | どれも変わらない |
+
+- ケース 1〜13 は Windows だけで実行する（`spelling_windows_test.go`）。
+- **シンボリックリンク（11）・短い名前（12）・区別するディレクトリ（13）は、作れない環境では `t.Skip` する。** 順に、権限・ボリュームの設定・OS の機能に左右される。**シンボリックリンクは、権限のある CI の Windows のランナーで必ず走る。**
+
+> [!IMPORTANT]
+> **ケース 2・3 と、11 のシンボリックリンクが要である。** 2・3 は、最後の確かめ（同じ項目を指すか）を外した実装を落とす。**11 をジャンクションだけで済ませない**——Go の `filepath.EvalSymlinks` はジャンクションを解かないため、`EvalSymlinks` で綴りを直す誤った実装が通る（4.144.0 で試して確かめた）。
+>
+> **呼び出し側（ダイアログ・ドロップ・リンク）は `desktop` にあり対象外である**（UT-002）。引数は E2E-213、リンクは E2E-264 で見る。
+
+### UT-833: Mermaid が描く間に SVG を測らないことの判定
+対象: `scripts/smoke`（`checkMeasuring`）　根拠: MD-080, BR-054, NFR-061 / IMP-231（4.158.0。4.168.0 で書き直した。[BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）
+
+描画スモークの `assets` 部が集めた事実（`collectmeasure.js`）から、**文書の Mermaid の図を描く間に、SVG の要素の `getBBox` が 1 度も呼ばれなかった**ことを判定する。BUG-082 の対策を外した前提（MD-080, IMP-231）の見張りである。**数える仕掛けは、描き終えた直後に 1 度だけ自分で呼んで、数えられることを確かめる**——仕掛けが壊れていても「0 回」になるためである。期待値は人が書いたリテラルとする（UT-031）。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 図を 8 つ描き、描く間の `getBBox` は 0 回、仕掛けの確かめは 1 回 | **合格** |
+| 2 | 描く間に `getBBox` が 3 回呼ばれた | 失敗 1 件（**描く途中の SVG を測る作りに戻った**。BUG-082 の対策を外した前提が崩れている） |
+| 3 | 仕掛けの確かめが 0 回 | 失敗 1 件（数えられていない） |
+| 4 | 図を 1 つも描いていない | 失敗 1 件（何も見ないまま通らない） |
+| 5 | 何も返っていない | 失敗（4 と 3） |
+
+- **症状そのもの（壊れる PC の WebView2）は見ていない。** 4.158.0〜4.167.0 は、壊れた描画エンジンをページの中で模擬し、測定を守る対策（`freshmeasure.js`）が効くことを見ていた。
+
+### UT-834: 表示スケールを変えたときの判定
+対象: `scripts/smoke`（`checkScaledLabels` / `checkScaledRecords`）　根拠: MD-080, UI-012, FR-051, BR-054 / IMP-231, IMP-311（4.159.0。[BUG-083](../bugs/2026-12-18-bug-083-mermaid-label-clipped-display-scale.md)。題のある図は [BUG-082](../bugs/2026-12-18-bug-082-mermaid-stale-layout-measurement.md)）
+
+描画スモークの `scale` 部は、ブラウザを表示スケール 175 % で起動し、長いラベルのある図 5 種類と、切れ目の無い長い語のある図 1 つ（4.168.0）と、`<kbd>` を 8 つ書いた図 1 つ（4.281.0。[BUG-206](../bugs/2026-12-30-bug-206-mermaid-label-kbd.md)）と、`<code>` を 7 つ書いた図 1 つ（4.293.0。[BUG-218](../bugs/2026-12-30-bug-218-mermaid-label-shifted.md)）と、題のある横長の flowchart 6 つ（12〜60 段。縮めて出る）を描く。ページは、図ごとに SVG の数・理由の文言・題・縮尺・ラベルごとの器の大きさと文字の大きさと、文字が器の左右の端より外へ出た幅（4.293.0）を返す。**描き直さずに本文の倍率を 200 % にして、もう一度測る**（4.281.0。図は倍率に従わない。DSP-021）。**文字の幅か高さが器を超えていれば、切れている。** **大きさが収まっていても、横へずれていれば切れる**——4.292.0 までは大きさだけを比べ、BUG-218 を見逃していた。 **折り返したラベルがあることも見る**——ラベルが短ければ、切れないのは当たり前である。期待値は人が書いたリテラルとする（UT-031）。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 14 の図がすべて出て、題が合い、5 種類の図にはそれぞれ折り返したラベルがあり、切れ目の無い語の図には 120 px より広い 1 行のラベルがあり、切れていない。横長の図は縮尺が 0.5 以下 | **合格** |
+| 2 | 1 つの図で、器 200 px に文字が 560 px | 失敗 1 件（**BUG-083 の形**） |
+| 3 | 2 つの図で切れている | 失敗 2 件（図ごとに報告する） |
+| 4 | 文字の幅が、器よりちょうど 2 px 広い | 合格（境界値。器の幅は整数に丸められる） |
+| 5 | 文字の幅が、器より 2.5 px 広い | 失敗 1 件 |
+| 6 | 折り返したラベルが無い図がある | 失敗 1 件（確かめたことにならない） |
+| 7 | ラベルが 1 つも無い図がある | 失敗 1 件 |
+| 8 | 題のある図の代わりに理由が出た | 失敗 1 件（**BUG-082 の仮の対応で起きた形**） |
+| 9 | 題が出ていない | 失敗 1 件 |
+| 10 | `devicePixelRatio` が 1 | 失敗 1 件（ブラウザが指定を受け付けていない） |
+| 11 | 図が 4 つしか無い | 失敗 1 件 |
+| 12 | 何も返っていない | 失敗 1 件 |
+| 13 | 縮めた図の代わりに理由が出た | 失敗 1 件 |
+| 14 | 横長の図の縮尺がちょうど 0.5 | 合格（境界値） |
+| 15 | 横長の図の縮尺が 0.51 | 失敗 1 件（縮めた図を確かめたことにならない） |
+| 16 | 切れ目の無い語の図で、幅 130・高さ 21 px の器に、高さ 42 px の文字 | 失敗 1 件（**本文の `overflow-wrap` を図が引き継いだ形**。描いた後に 2 行へ割れる。MD-080, IMP-231。4.168.0） |
+| 17 | 文字の高さが、器よりちょうど 2 px 高い | 合格（境界値） |
+| 18 | 切れ目の無い語の図に、1 行の長いラベルが無い | 失敗 1 件（確かめたことにならない） |
+| 30 | `<kbd>` の図で、倍率 200 % のとき、高さ 21 px の器に、高さ 38 px の文字（30〜32 は 4.281.0。[BUG-206](../bugs/2026-12-30-bug-206-mermaid-label-kbd.md)） | 失敗 1 件（**BUG-206 の形**） |
+| 31 | `<kbd>` の図を、倍率 200 % で測り直していない | 失敗 1 件 |
+| 32 | `<kbd>` の図に、`<kbd>` が 1 つも無い | 失敗 1 件（確かめたことにならない） |
+| 33 | 切れ目の無い語の図で、器と同じ幅の文字が、器の右の端から 24.5 px 出ている（33〜36 は 4.293.0。[BUG-218](../bugs/2026-12-30-bug-218-mermaid-label-shifted.md)） | 失敗 1 件（**BUG-218 の形**） |
+| 34 | 横へ出た幅がちょうど 2 px | 合格（境界値） |
+| 35 | `<code>` の図で、高さ 72 px の器に、高さ 93 px の文字 | 失敗 1 件（余白の分だけ行が増えた形。BUG-218） |
+| 36 | `<code>` の図に、`<code>` が 1 つも無い | 失敗 1 件（確かめたことにならない） |
+
+**文書を離れるときに記録する位置も、同じ 175 % のページで見る**（`checkScaledRecords`。4.197.0。[BUG-136](../bugs/2026-12-27-bug-136-open-blocked-display-scale.md)）。ページは、見出し 14 か所（4.281.0 と 4.293.0 で図が 1 つずつ増えた）へ 1 つずつ移って本番の `recordScroll` を呼び、画面の `scrollTop` と、代役の `SetScrollTop` に渡った値と、投げた例外を返す。最後に、代役が必ず断るようにして、もう一度呼ぶ。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 19 | 14 か所のうち 3 か所が端数の位置で、どこでも整数が渡り、画面の位置との差が 0.5 px 以内 | **合格** |
+| 20 | 258.2857… の位置で、258.2857… のまま渡した | 失敗 1 件（**BUG-136 の形**） |
+| 21 | 2 か所で、端数のまま渡した | 失敗 1 件（件数と初めの 1 つをまとめて報告する） |
+| 22 | 258.5 の位置で 259 を渡した | 合格（境界値。丸めの差） |
+| 23 | 1200 の位置で 1201 を渡した | 失敗 1 件 |
+| 24 | `SetScrollTop` を呼んでいない | 失敗 1 件 |
+| 25 | 整数を渡したが、例外を投げた | 失敗 1 件 |
+| 26 | どの位置も整数 | 失敗 1 件（端数のときを確かめたことにならない） |
+| 27 | 代役が断ると、例外を投げる | 失敗 1 件（**文書を開く操作まで止まる形**。BUG-136） |
+| 28 | `navigate.js` を読めない / 記録は 14 件そろったが、その後で止まった | どちらも失敗 1 件 |
+| 29 | 記録が 13 件しか無い / 何も返っていない | どちらも失敗 1 件 |
+
+- **縮めた図を 6 つ置く**のは、縮尺で丸め方が変わり、題のある横長の図を弾いたことがあるためである（BUG-082 の 2 段目の確かめ。4.168.0 で外した。4.158.0〜4.167.0 は、枠と中身を比べた図の数も見ていた）。
+- **見ているのは Chromium だけである。** WebKitGTK は、表示スケールを変えても幅に誤差が乗らない（L1 で `GDK_SCALE=2` にして確かめた）。
+
+### UT-835: 図の見た目の設定の判定
+対象: `scripts/smoke`（`checkDiagramStyle`）　根拠: FR-073, MD-088, MD-092, FR-072, BR-054 / IMP-235, IMP-236, IMP-234, DSP-275（4.172.0）
+
+描画スモークの `style` 部は、`scripts/smoke` が原文を持つ決めた図を、**設定を替えながら同じページで描き直し**、設定ごと・図ごとに、図の数・理由の行・図の中の文字・計算後の色（箱の地・箱の枠・線・箱の中の文字・箱の外の文字）の集まりを返す。**本番の `switchDiagramStyle`（IMP-230）を通す**ので、選んだ種類だけを描き直すことも一緒に見える。期待する色は、DSP-275 の表の値を `scripts/smoke` がリテラルで持つ（UT-031）。**`diagramcolors.js` から読み取らない**——値を取り違えたとき、期待も一緒に変わる。
+
+| 種類 | 決めた図 | 当てる設定（どれも Light と Dark） |
+| --- | --- | --- |
+| Mermaid | flowchart（サブグラフと線のラベルを持つ）・**箱の無い形の flowchart**（`text`・`brace` と、名前が下に出る `icon`。4.177.0）・**`click` を付けた部品の flowchart**（URL を付けた箱と `text`、URL と説明を付けた箱と `icon`、説明だけを付けた `text`。4.332.0）・sequenceDiagram（`participant` と `actor`・`Note`・`loop`・題と、**番号（`autonumber`）・データベースの形の参加者**（4.177.0）を持つ）・classDiagram（`namespace` と `note` と、**多重度・丸いインターフェース**（同）を持つ）・erDiagram・stateDiagram（複合状態と `note` を持つ）・**requirementDiagram・C4Context**（どちらも、テーマの色と別に決まった色を持つ。4.177.0）・pie（4 項目）・xychart（棒と折れ線。軸の文字を持つ）・gitGraph（枝を 1 つ）・**timeline**（4.177.0）・**`config:` で `theme: forest` を書いた flowchart**・**`%%{init: …}%%` で `themeVariables` だけを書いた flowchart**（**`mainBkg` と `nodeBorder` と `lineColor` の 3 つとも書く**——地だけを書くと、枠に残る既定の `#8a8ff5` が、`Indigo` の Dark の値と同じなので見分けられない）・`classDef` で 1 つの箱だけに色を付けた flowchart・**URL を付けた項目と付けない項目を種類ごとに並べたガント**と**すべての項目に URL を付けたガント**（4.331.0） | `Default` の色なし・5 色・`Mono`・`Classic`・`GitHub` |
+| PlantUML | シーケンス図（人型・データベース・`note`・`alt`・題を持つ）・class 図（Graphviz。パッケージと矢印の文字と、**`()-` の丸**（4.177.0）を持つ）・アクティビティ図（**`fork` と**（4.177.0）、パーティションの中に分岐の文字を持つ）・コンポーネント図（パッケージの中に文字の付いた矢印と、**ポートを持つ部品**（4.177.0）を持つ）・複合状態と**出入り口（`<<entryPoint>>`）**（同）を持つ状態遷移図・ガント・**EBNF・正規表現・salt・`!theme` を書いたシーケンス図・creole・中身の無い図**（4.177.0）・**`@startuml` を省いたブロック**（参加者の宣言の無い 2 行のシーケンス図。**class 図のすぐ後に置く**——色を当てると 10 行を超え、前の図の種類に引きずられる形になる。4.173.0）・`skinparam` で自分の色を書いたシーケンス図・**箱の中・`note`・矢印・明るく塗った箱の中にリンクのある class 図**（4.331.0）・**3 行目に誤りのある図** | `Default` の色なし・5 色・`Mono`・`Classic` |
+| WaveDrom | `signal`（形の指定なし。**矢印を 1 本と、上線と下線を持つ**。4.177.0）・`signal`（`config.skin` が `narrow`）・**`reg`（欄に `type` の 2〜7 を 1 つずつ）**（4.177.0） | `Default`・`Mono` |
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | どの設定でも、色が表のとおり（**PlantUML の矢印の線と文字、Mermaid のシーケンス図の線と文字も見る**。矢印は `element` の一種なので、`root` だけを渡す実装では、線が枠の色に、文字が箱の中の色になる。IMP-236） | **合格** |
+| 2 | `Indigo` の Light の flowchart で、箱の地が Mermaid の既定の色のまま / 枠だけ・線だけが既定の色 | どれも失敗（設定が効いていない。1 つの値だけの漏れも捕まえる） |
+| 3 | **`Indigo` の sequenceDiagram・classDiagram・erDiagram の箱に、`Indigo` でない地の色が混ざる** | **失敗**（図の種類ごとの色分けが残っている。色分けの並びを渡していない形。MD-092）。**`Note` が黄色のまま残る形も、ここで落ちる。** 線のラベルの下敷き（Light `#ffffff`、Dark `#13141f`）と、PlantUML の Dark の入れ物の地（処理系の `#1b1b1b`。4.173.0）は箱に数えない |
+| 4 | 5 色のどれかで、pie の項目の色が 2 つ同じ | **失敗**（グラフにまで並びを渡した形。項目を見分けられない。MD-092） |
+| 5 | Dark の図の色が、DSP-275 の Dark の行と違う（Light の値が出る） | 失敗。**`Classic` の PlantUML は除く**（Dark でも明るい色で描く。ケース 14）。**`Midnight` は、箱の地・枠・箱の中の文字が Light と Dark で同じ値なので、線と箱の外の文字で見分ける** |
+| 6 | `Midnight` の Light の classDiagram で、箱の中の文字が箱の地と同じ色 | 失敗（読めない。`classText` を渡していない形。IMP-235） |
+| 7 | `theme: forest` を書いた図と、`themeVariables` を書いた図: どの色の設定でも、選んだ色が 1 つも無い / 1 つでもある | **合格** / **失敗**（書いた人の指定を優先する。FR-073） |
+| 8 | `themeVariables` だけを書いた図が、`Classic` の設定で `classic` の色になる / `Mono` の設定で `redux` の色になる | どちらも失敗（書いた所のほかは、`Default` の色なしと同じ。IMP-235） |
+| 9 | `classDef` の図: 指定した箱だけが書いた色で、ほかの箱が選んだ色 | **合格**（**過検出の検査**。部品だけの指定は「自分で指定した図」に数えない） |
+| 10 | `Mono` で、鮮やかな色（赤・緑・青の 3 つの成分の、いちばん大きい値と小さい値の差が 40 を超える色）がある（**自分で見た目を書いた図（`theme: forest`・`themeVariables`・`classDef`・`skinparam`）と、処理系のエラー図と salt を除く**——どれも色が残るのが正しい。**WaveDrom の矢印（線と矢じり）と信号の名前の青、上線と下線の色も失敗とする**（4.177.0 で、色を残さないことに決まった。4.176.0 までは除いていた。DSP-275）。**黒と灰色にも僅かな色みがある**ので、0 では比べない） | 失敗 |
+| 11 | `Mono` の pie で、項目の色が 2 つ同じ（Light と Dark のそれぞれ） | 失敗（DSP-275。**Light では、テーマのままだと 1 つ目と 2 つ目がほとんど同じ薄紫になる**。**はじめの 4 項目の色が、DSP-275 の「項目の地」の 1〜4 つ目で、どれも透けていないことも見る**（4.177.0。円だけが透けると、凡例の見本と違う濃さになる）） |
+| 12 | `GitHub` の flowchart が、**同じページで `GitHub view` に入れて描いた同じ図**と、色・影・線のラベルの箱の枠（無し）・器の高さ（180px 以上）・ラベルの中の要素の名前で同じ / どれか 1 つが違う（Light と Dark） | 合格 / 失敗（**2 つの `GitHub` が、別の見た目にならない**。FR-073, IMP-235。UT-816 の表は Light の値だけなので、Dark を表と比べない） |
+| 13 | `Classic` の色が `Default` の色なしと同じ（**自分で見た目を書いた図とエラー図を除く**——どちらでも同じになるのが正しい） | 失敗（資産の更新で `classic` や `skin rose` が無くなると、**エラーを出さずに見た目だけが既定に戻る**） |
+| 14 | PlantUML の `Classic` を Dark で: 色が Light のときと同じで、器に `is-light-ground` がある / Dark の色になる / 印が無い | 合格 / 失敗 / 失敗（Dark の地に線と文字が沈む。MD-092, DSP-272）。**エラー図は逆で、印があれば失敗**（何も差し込まずにテーマの色で描き直すため。IMP-236） |
+| 15 | `skinparam` で自分の色を書いた図に、選んだ色が勝つ | 失敗（原文の指定が、いつも勝つ） |
+| 16 | `@startuml` を省いたブロックに、選んだ色が出ない | 失敗（差し込む所が無いまま、黙って効かない。IMP-236） |
+| 17 | 誤りのある図: エラー図の文字の行番号が、設定に関わらず原文の行（3）である / `Indigo` や `Mono` のときだけ大きい | 合格 / 失敗（差し込んだ行の分だけずれている。MD-092） |
+| 18 | WaveDrom の `Mono`: 形の指定の無い図が `lowkey` の形、`narrow` の図が `narrow` の幅のまま / `narrow` の図の幅が `lowkey` と同じ | 合格 / 失敗（幅の形は原文に従う。MD-088） |
+| 19 | `Default` の色なしに戻した後の flowchart の色が、初めに描いたときと違う | 失敗（前の設定が残っている） |
+| 20 | Mermaid の設定だけを替えたときに、PlantUML の図の器が描き直されている（前と違う要素になっている） | 失敗（重い図を、関係の無い設定で描き直さない。IMP-230, NFR-012） |
+| 21 | どれかの図が描けていない（SVG が無い・理由の行がある）/ 設定の数か図の数が足りない | 失敗（何も見ないまま通らない） |
+| 22 | **5 色と `Mono` の、Light と Dark のどれかで、図の中の文字と、その文字の真下にある地のコントラスト比が 3 未満のものがある**（自分で見た目を書いた図とエラー図を除く。真下に塗りの無い所は、ページの地 `--canvas-default` と比べる） | **失敗**（図の種類・設定・文字・2 つの色を出す。箱の中の文字と外の文字の色が違う `Midnight` の Light で、枠の中・箱の下の名前・グラフの軸の文字が読めなくなる形。DSP-275, IMP-235, IMP-236。**3 は Claude の案**） |
+| 23 | 22 で、比べた文字が 1 つも無い図がある | 失敗（何も見ないまま通らない） |
+| 24 | **`@startuml` を省いたブロックの、参加者の名前が 1 回しか出ない段がある**（4.173.0） | **失敗**（前のクラス図の種類で描かれている。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)） |
+| 25 | **`Mono` の WaveDrom の `reg` で、6 種類の欄の塗りが、違う濃さの黒（Dark は白）である / 濃さが 1 通り / もとの色が残る**（4.177.0） | 合格 / 失敗（書いた人の付けた区別が消える） / 失敗（ケース 10。DSP-275） |
+| 26 | **salt の色が、5 色か `Mono` で `Default` の色なしと違う**（4.177.0） | 失敗（処理系が見た目の指定を見ない図である。見るようになったら、利用者向け文書の「効かない図」を直す。MD-092）。**`Classic` では、Dark でも明るい色と白い地になる**（ケース 14） |
+| 27 | **PlantUML のアクティビティ図か状態遷移図で、枠の見えない部品（`fork` の棒。処理系は、枠を塗りと同じ色で書く）が箱の地の色で塗られている / 開始の丸が線の色で塗りつぶされていない**（5 色と `Mono`。4.177.0） | どちらも失敗（棒は地に溶け、開始の丸は白抜きになって意味が変わる。IMP-236）。**文字の検査（ケース 22）では見つからない** |
+| 28 | **設定を当てない図（`!theme`・creole・中身の無い図）が、5 色・`Mono`・`Classic` のどれかで、`Default` の色なしと違う**（色・図の中の文字・白い地の印。4.177.0） | 失敗（`!theme` に設定が混ざる・creole に差し込んだ行が文字で出る・空の図が真っ白になる。MD-092） |
+| 29 | **`Mono` の Mermaid の図の、入れ物（サブグラフ・名前空間・入れ子を持つ状態）の地が DSP-275 の灰色でない / サブグラフか名前空間の枠が違う（その灰色の枠が、入れ物ではない箱にだけあるものを含む） / 灰色の地のほかに、テーマの紫がかった地（`#f9f9fb`・`#1e1a2e`・`#16141f`）が 1 つでも残る**（4.187.0） | **どれも失敗**（テーマのままでは、Dark の地が紫がかった暗い色になる。**入れ子を持つ状態は、題の地・中の地・入れ子の地を別の変数で決める**ので、見本に入れ子を 2 段書く。[BUG-127](../bugs/2026-12-26-bug-127-mono-subgraph-tint.md)。**色を選んだ `Default` で同じ地が残ることは、選んだ色でない地の検査が見る**。[BUG-131](../bugs/2026-12-26-bug-131-nested-state-tint.md)）。**ケース 10（鮮やかな色）では、色みが弱すぎて見つからない。** 入れ子を持つ状態の枠は、テーマの線の色のままなので見ない |
+| 30 | **URL を付けたノードの枠**（30〜33 は 4.322.0。[BUG-236](../bugs/2026-12-31-bug-236-github-view-link-node-gradient.md)。`click` は、`classDef` の図の、書き手が枠の色を決めたノードと決めていないノードの 1 つずつと、`themeVariables` だけを書いた図の 1 つ目のノードに付ける）: `GitHub` の設定と `GitHub view` で、`classDef` の図は、決めたノードが書いた色、決めていないノードが Light で `#9370db`・Dark で `#cccccc`。`themeVariables` の図は書いた枠の色 | 合格 |
+| 31 | Dark の `GitHub` の設定か `GitHub view` で、URL を付けたノードの枠がグラデーションのまま / `themeVariables` の図で、書いた色でなく `#cccccc` / 書き手が決めたノードの枠が、ほかの色になる | どれも**失敗**（順に、`GitHub view` の設定がすべてのノードに効いている・色を決め打ちしている・グラデーションでない枠まで塗り替えている。MD-080, IMP-231） |
+| 32 | Dark の `GitHub` の設定か `GitHub view` で、URL の無いノードの枠が、グラデーションでなくなっている | 失敗（31 と両方向。DSP-024） |
+| 33 | そのようなノードが 1 つも無い / URL の無いノードが 1 つも無い | どちらも失敗（何も見ないまま通らない） |
+| 34 | **図の中のリンクの文字**（34〜40 は 4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)）: PlantUML の、箱の中・`note`・矢印のリンクは、Light で `#0000ff`、Dark で `#79c0ff`。`Midnight` の Light は、箱の中と `note` だけ `#79c0ff`。**書き手が `#ffd000` に塗った箱の中と、`Classic`（Dark でも白い地）は、どれも `#0000ff`**。ガントの URL を付けた項目の名前は、Dark でリンクの無い同じ種類の項目と同じ色、Light で `#003163`（赤い帯の `crit` は、`Mono` のほかは、リンクの無い `crit` と同じ色）、見た目の `GitHub` ではどちらも `#003163`。どのリンクも、`GitHub` のガントのほかは、地とのコントラスト比が 3 以上 | **合格** |
+| 35 | PlantUML の Dark で、矢印か `note` のリンクが `#0000ff` のまま | 失敗（読めない。MD-092） |
+| 36 | 読めていた青まで替わる: Dark の、明るく塗った箱の中 / Dark の `Classic` の矢印 / Light の矢印 | どれも**失敗**（35 と両方向。**明暗だけを見て替える実装が、ここで落ちる**） |
+| 37 | `Midnight` の Light で、箱の中が `#0000ff` のまま / 箱の外の矢印まで替わる | どちらも失敗（地を見ていない） |
+| 38 | Dark のガントで、帯の中か、帯の外に出た名前が `#003163` のまま / 読めるが、リンクの無い同じ種類の項目と違う色 / **すべての項目に URL を付けた図**（写す元が無い）で `#003163` のまま | どれも失敗（MD-092, DSP-275） |
+| 39 | Light のガントで、読めている名前まで替わる / 赤い帯の上が `#003163` のまま / 見た目の `GitHub` で替わる | どれも失敗 |
+| 40 | リンクの文字か、比べる相手の名前が、図の中に見つからない | 失敗（何も見ないまま通らない） |
+| 41 | **`click` を付けた部品の文字**（41〜44 は 4.332.0。[BUG-242](../bugs/2027-01-01-bug-242-midnight-link-node-label.md)）: 5 色のどれでも、URL を付けた箱と、URL と説明を付けた箱の文字は「箱の中の文字」、URL を付けた `text`・URL と説明を付けた `icon` の名前・説明だけを付けた `text` の文字は「箱の外の文字」 | **合格** |
+| 42 | `Midnight` の Light で、URL を付けた箱の文字が「箱の外の文字」（箱の地と同じ色） | 失敗（ケース 5 と 22 の見方で落ちる。読めない） |
+| 43 | `Midnight` の Light で、URL を付けた `text` か、説明だけを付けた `text` の文字が「箱の中の文字」（白い地に白） | 失敗（42 と両方向。**`click` を付けた部品を、すべて箱の中とみなす直しが、ここで落ちる**） |
+| 44 | 決めた文字が図の中に見つからない / URL を付けた部品の文字が `a` の中に無い / 箱の中のはずの文字の地が、箱の地でない | どれも失敗（何も見ないまま通らない。Mermaid が作りを変えたら気づく）。**説明を付けた図が描けない形は、ケース 21 で落ちる** |
+| 45 | **囲みの地**（45〜47 は 4.336.0。[BUG-245](../bugs/2027-01-01-bug-245-container-shadow-inside.md)）: 5 色のどれでも、サブグラフ・名前空間・複合状態が、画面の地の色（Light `#ffffff`、Dark `#0d1117`。`Midnight` の Light は `#e0f2fe`）で透けずに塗られ、サブグラフと名前空間の枠は「線」の色 | **合格** |
+| 46 | 囲みの地が無い（透明） / 塗りが透けている（99 %） / Dark で Light の地の色 / サブグラフの枠が「線」でない | どれも失敗 |
+| 47 | 影の付いた部品のうち、塗りの無いものが 1 つある | 失敗（**BUG-245 の形**。影が内側に透ける。種類も色の名前も決め打ちしないので、ほかの部品で同じことが起きても落ちる） |
+
+- **Light では、ケース 45 は直す前のコードでも通る**——囲みでない白い箱が、同じ色の部品としてある。Light の BUG-245 を捕まえるのは、ケース 47（塗りの無い図形に付いた影）である（4.336.0 の検査を、直す前のコードで動かして確かめた）。
+
+> [!IMPORTANT]
+> **ケース 3 と 4 は逆を向く。** 色分けの並びを渡さなければ 3 が、すべての図に渡せば 4 が落ちる。**片方だけを見る検査は、もう片方を壊す直しを通す。**
+>
+> **ケース 7 と 9 も同じである。** 図が自分で指定した見た目の見分け（IMP-235）を、広く取りすぎると 9 が、狭く取りすぎると 7 が落ちる。
+>
+> **ケース 22 は、値の表（ケース 1）では見えないものを見る。** 色がすべて表の値でも、濃い箱の地の上に「箱の外の文字」が乗れば読めない——4.172.0 のテストの仕様を書いていて、IMP-235 / IMP-236 のとおりに描くとそうなる所がいくつもあると分かった。**人が 10 通りの色の図を見比べるだけでは、小さな文字の抜けに気づけない。** 実装の時点で残っている 2 種類（IMP-235 の人型の名前・IMP-236 の EBNF）は、直すか、利用者の判断を仕様に書いてから除く。
+>
+> **見た目の良し悪しと、WebKitGTK で同じ色になるかは、ここでは見えない**（NFR-061）。E2E-451〜E2E-453 が見る。
+
+### UT-836: コメントの位置の判定
+対象: `scripts/smoke`（`checkCommentPositions`）　根拠: FR-160, FR-161, FR-162, FR-163, MD-093, NFR-030, BR-054 / IMP-281, IMP-139（4.172.0。図のコード・色と完了の名前は 4.187.0）
+
+描画スモークの `comments` 部は、`scripts/smoke` が原文とコメントの一覧を持つ決めた文書を、本番の `renderer` で変換して描き、本番の `commentpos.js`（`buildIndex` / `locateAll` / `anchorFromRange` / `anchorFromLine`）を呼んだ結果を返す。**数式と図を描く前と、描き終えた後の 2 回**求める。ページは事実だけを返し、判定は Go 側で行う。期待する行は、原文の行番号を人が数えたリテラルとする。文書は 90 行で、図は 2 つ（52・53 行目の Mermaid と、**コードの 1 行目が空の** 84・85 行目の WaveDrom）。
+
+**決めたコメント**（位置を求めるもの）
+
+| 記号 | コメント | 期待 |
+| --- | --- | --- |
+| a | 文書に 1 度だけ出る文字。行番号も合っている | その行。見つかる |
+| b | a と同じ形で、行番号が 5 行ずれている（**途中に行が足された後の形**） | 文字のある行 |
+| c | 3 か所に出る同じ文字（前後なし）。行番号は、2 つ目と 3 つ目の真ん中 / 3 つ目の 1 行下（4.173.0 で 2 つに分けた） | **同じ近さなら前の方**の 2 つ目 / **書いてある行番号に最も近い** 3 つ目 |
+| d | 2 か所に出る同じ文字に、1 つ目の前後を添えたもの。行番号は 2 つ目のほうに近い | **前後の合う** 1 つ目 |
+| e | d の前の文字を、本文に無いものに替えたもの | 文字だけで探し直し、行番号に最も近い 2 つ目。見つかる |
+| f | 行の頭の文字（`AnchorLine`）。同じ文字が、ほかの段落の途中にもあり、そちらの行番号に近い | **まとまりの頭にある**ほう |
+| g | 本文に無い文字 / g の行番号を、文書の行数より大きくしたもの | 見つからない。書いてある行 / 最後の行 |
+| h | 控えた文字の無いもの（行番号だけ） | 書いてある行 |
+| i | 閉じた折りたたみの中にだけ正しい行がある文字（同じ文字が、折りたたみの外の離れた所にもある） | **折りたたみの中の行**（見えていなくても求める。外へ付け替えない） |
+| j | コードブロックの 2〜3 行目にまたがる文字 | 2 行目の行 |
+| k | 表の本体の 1 行の中の文字 / 見出しの文字 | それぞれの行 |
+| l | 生 HTML の `<p align="center">` の中の文字 | そのブロックの最初の行 |
+| m | 生 HTML の `<p data-line="0123456789abcdef:999">` の中の文字 | **そのブロックの最初の行。見つかる**（偽の目印を使わず、本物の目印から求める。999 にも、見つからないことにもならない。NFR-030, FR-161） |
+| n | 数式の原文の文字 | 見つからない（描く前でも。**描く前だけ見つかると、描き終えたときに見失う**）。**図の原文の文字は、4.187.0 で t へ移した**（4.186.0 の IMP-281 で、見つかるものに変わった） |
+| o | 全角の空白を含む文字 / 改行をまたぐ段落の文字（控えは半角空白 1 つ） | どちらも見つかる |
+| p | Front Matter（YAML）の値の文字。行番号は Front Matter の行で、同じ文字が本文の離れた所にもある。**Front Matter を非表示・表・原文のそれぞれにして求める** | **どれでも Front Matter の行**（非表示のときに外すと、本文のほうへ●が付き、まとめ直しで誤った番号をファイルに書く。表と原文の両方を入れると、同じ文字が 2 度出ることになる。IMP-281） |
+| q | 行の頭の文字（`AnchorLine`。24 字）のうち、後ろの 10 字を本文に無いものに替えたもの | その行。見つかる（頭の 12 字で探し直す。IMP-281） |
+| r | コードブロックの 3 行目の、行の頭の文字（`AnchorLine`）。行番号は 1 行目（4.179.0） | 3 行目の行。見つかる（コードブロックでは、まとまりの頭だけでなく、**どの行の頭も候補にする**。IMP-281） |
+| s | 控えた文字と前の文字の中に、空白・タブ・改行が続くもの（手で書かれた形。4.179.0） | その行。見つかる。範囲の文字は、空白を詰めたもの（MD-093 の「文字の書き方」の 2） |
+| t | 図のコード（4.187.0。FR-160, FR-161, IMP-281）: 1 行の中の文字 / 2 行にまたがる文字 / 行の頭の文字（`AnchorLine`。行番号は 1 行上） / 本文の段落と図のコードの両方に出る文字に、図のほうの前後を添えて、本文の行番号を書いたもの / 同じ文字に、本文のほうの前後を添えて、図の行番号を書いたもの | **図のコードのその行**（最後の 1 つだけは本文の段落の行）。**描く前も後も見つかる**。範囲の文字は、コードが見えている描く前だけ控えた文字になり、**描いた後は空**（図を見せている間は、ハイライトする所が無い） |
+| u | 生 HTML で偽装した図（`<div class="code-block" data-mermaid="" data-source="forged source">plain words</div>`）の、`data-source` の文字 / 中に書いた文字（4.187.0） | 見つからない / そのブロックの行（**鍵の合わないブロックの `data-source` を索引に入れない**。入れると、画面のどこにも無い文字にコメントが付く。NFR-030, IMP-260） |
+| v | Front Matter の値のうち、`GitHub view` の間だけ数式になる所を含む文字 / その所だけの文字（4.219.0。[BUG-158](../bugs/2026-12-27-bug-158-front-matter-math.md)） | どちらも見つかる。**`GitHub view` の間にもう一度求めても同じ行で見つかり**、範囲が値の中にある |
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | a〜v がどれも期待のとおりで、描く前と後の結果が同じ（**t の範囲の文字だけは、描いた後が空**） | **合格** |
+| 2 | どれか 1 つの行が違う / 見つかるはずのものが見つからない / 見つからないはずのものが見つかる | どれも失敗（記号と、期待と、返った行を出す） |
+| 3 | 描く前と後で、どれかの結果が違う | 失敗 |
+| 4 | 選んだ文字のコメントの範囲の文字（空白を詰めたもの）が、控えた文字と違う | 失敗（行は合っていても、別の所をハイライトする） |
+| 5 | `anchorFromRange`: 1 度だけ出る文字 / 3 か所に出る文字 / 201 字の選択 / 2 つの段落にまたがる選択 / 絵文字が 200 字目にある選択 / **Front Matter の値（表と原文の両方にある文字。4.173.0）** / 図だけ・空白だけの選択 / **全角の空白を含む選択**（4.179.0） / **描く前の、見えている図のコードの文字（1 行の中 / 2 行。4.187.0）** | 前後が空 / 区別が付くまでの前後（それぞれ 40 字まで。**`朝の`・`昼の`・`夜の` で始まる 3 つの段落 `…くり返し作業です。` のうち 2 つ目の `くり返し` では、前が `昼の`、後が `作業`**——前と後を 1 字ずつ一緒に足す。IMP-281）/ 200 字 / 1 つ目の段落の分だけ / 絵文字が割れない / **前後が空**（両方を数えると 2 度出ることになり、前後が付く）/ `null` / **全角の空白のまま**（半角空白に詰めない。探す側も控えた文字の空白を詰めるので、o だけでは見分けられない）/ 図のコードのその行の番号と文字（同じ文字が本文にもあれば、前後が付く）。違えば失敗 |
+| 6 | `anchorFromLine`: 長い段落 / 同じ書き出しの段落が 2 つ / 画像だけの行 / **コードブロックの 2 行目**（4.179.0）/ **24 字目が空白で、同じ 23 字で始まる段落がほかにある**（4.179.0） / **描いた図の行 / コードの 1 行目が空の、描いた図の行**（4.187.0） | 頭の 24 字 / 区別が付くまで延ばす（60 字まで）/ `kind` が空 / その行の文字だけ（次の行へ続けない）/ 30 字まで延ばす（空白を除いた 23 字で止めない） / **コードの最初の空でない行の番号と、その頭の文字**（4.186.0 までは、文字の無いコメントになっていた。FR-161） / 2 行目の番号と、その頭の文字。違えば失敗 |
+| 7 | **往復**: 5 と 6 で作った控えを、そのまま `locateAll` に渡した結果が、元の行 / 違う行 | 合格 / 失敗（付けた直後に、別の所へ出る） |
+| 8 | 5 と 6 の控えを Go の `Encode` に通し、読み直したものが同じ / 違う | 合格 / 失敗（空白と文字の数え方が、画面と Go で食い違う。MD-093 の「文字の書き方」の 2） |
+| 9 | `'highlights' in CSS` が真で、色と「開いているもの」で分けた **10 の名前**（`mv-comment-gray`・`-green`・`-blue`・`-yellow`・`-red` と、それぞれの `-current`。灰は 4.317.0）がある / 1 つ足りない / 1 つも無い / 4.185.0 までの `mv-comment` か、4.316.0 までの `mv-comment-done-current` が残っている | 合格 / どれも失敗（Chromium では働くはず。IMP-281, IMP-282） |
+| 10 | 結果が 1 つ足りない / 本文の目印が 1 つも無い | 失敗（何も見ないまま通らない） |
+| 11 | 9 の名前の優先順位が、奥から灰・緑・青・黄・赤・灰・緑・青・黄・赤（後ろの 5 つは、開いているもの。4.317.0）の順に**大きくなる** / 青が黄より手前にある / 開いているものが、開いていない赤より奥にある / 範囲を 1 つずつ渡したのに、範囲の数が 1 つずつでない（**完了したものを、開いていないのに塗る**） | 合格 / どれも失敗（4.187.0。DSP-132） |
+| 12 | t の範囲の文字が、描いた後にもある / 描く前（コードが見えている間）に無い | どちらも失敗（4.187.0。前者は、見えていない文字を塗ろうとしている。後者は、コードの表示で印が出ない） |
+| 13 | `GitHub view` の間に求めた v が、見つからない / 範囲が無い / 範囲が別の所 / `GitHub view` の間の結果そのものが無い（4.219.0） | どれも失敗（表示を切り替えると、値に付けたコメントを見失う） |
+| 14 | 見つけた範囲から `anchorFromRange` で作り直した控えの文字が、元の控えと違う（4.219.0。描く前・描いた後・`GitHub view` のどれでも） | 失敗（コメントを直すたびに、付いた文字が変わる） |
+| 15 | 10 の名前を登録した後に、1 つだけの一覧で登録し直し、最後にすべて外す（15〜17 は 4.323.0。[BUG-238](../bugs/2026-12-31-bug-238-comment-highlight-remains-webkitgtk.md)）: 前に登録した `Highlight` の範囲の数が、登録し直した後も、外した後も、どれも 0 | 合格 |
+| 16 | 登録し直した後に、前の `Highlight` のどれかに範囲が残っている / すべて外した後に残っている | どちらも**失敗**（WebKitGTK で、完了・削除したコメントの色が画面に残る。**Chromium では残らないので、範囲の数で見る**。NFR-061, IMP-281） |
+| 17 | 前に登録したものが 10 個でない / 登録し直した後に、渡した 1 つが塗られていない | どちらも失敗（前者は、何も見ないまま通らない。後者は、空にするのを登録の後に行っている） |
+
+> [!IMPORTANT]
+> **c・d・e は組である。** 行番号だけで決める実装は d で、前後だけで決める実装は c と e で落ちる。**f と i は、見つけやすいほうへ逃げる実装を捕まえる**——i が外の同じ文字へ逃げると、折りたたみを閉じている間だけ違う行に●が出て、まとめ直し（FR-162）がその行番号をファイルに書く。
+>
+> **ケース 8 は、Go と画面の境目を見る唯一の検査である。** 控えは画面が作り、Go が書き、次に開いたときに画面が探す。全角の空白や絵文字の数え方が片方だけ違うと、**付けた本人の画面では正しく見え、開き直したときにだけ見つからなくなる。**
+>
+> **t の前後のある 2 つは組である**（4.187.0）。図のコードを索引に入れないと 1 つ目が本文へ逃げ、図のコードを優先すると 2 つ目が図へ逃げる。
+>
+> **●を置く高さ・吹き出し・ハイライトの見た目と、WebKitGTK での働きは、ここでは見えない**（NFR-061）。G26 の手動テストが見る。**●のまとめ方の色と数と、未完了の間の移動の順は UT-839**（4.187.0）。
+
+
+### UT-837: 新しいウィンドウをずらす段数
+対象: `session.ParseCascade` / `session.CascadeShift`（4.196.0 で `CascadeStep` から替えた）　根拠: FR-012, FR-054, UI-011 / IMP-193（4.187.0）
+
+`ParseCascade`（`--cascade` の値）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | 空文字 / `abc` / `3.5` / `3段` / ` 3` | 0（数として読めない。**起動は止めない**。FR-012） |
+| 2 | `-1` / `0` / `1` | 0 / 0 / 1（境界値） |
+| 3 | `20` / `21` / `1000` | 20 / 20 / 20（**上限に合わせる**。0 にしない） |
+| 4 | `99999999999999999999`（`int` に収まらない） / その負の値 | 20 / 0（範囲の外の数であり、「読めない」ではない） |
+
+`CascadeShift`（縦と横にずらす量。4.196.0）
+
+| # | `steps` / `step` / `marginX` / `marginY` | 期待（横・縦） |
+| --- | --- | --- |
+| 1 | 0 / 32 / 100 / 100 | 0・0 |
+| 2 | 1 / 32 / 640 / 110 | 32・32 |
+| 3 | 3 / 32 / 96 / 200 / 同じく `marginX` が 200 で `marginY` が 96 | どちらも 96・96（**余白ちょうどまでは収まる**。境界値） |
+| 4 | 3 / 32 / 95 / 200 / 同じく 200 / 95 | 32・96 / 96・32（**はみ出す向きだけ 1 段目に戻る**。もう片方はずらし続ける。UI-011） |
+| 5 | 1 / 32 / 0 / 0（最大化に近い大きさ） / −8 / 100（横だけ、作業領域より広いウィンドウ） | 0・0 / 0・32 |
+| 6 | 3 / 48 / 144 / 144（表示スケール 150 %） / 3 / 48 / 143 / 144 | 144・144 / 48・144（`step` は、呼び出し側が画面の拡大率を掛けた値） |
+| 7 | 1〜11 / 32 / 320 / 86（1920 × 1080・表示スケール 100 % で、既定の大きさのとき） | 横は 32〜320 と増えて 11 段目で 32、縦は 32・64 を繰り返す。**10 段目まで、どの 2 つも重ならない** |
+| 8 | 4 / 40 / 160 / 24 / 5 / 40 / 160 / 24（表示スケール 125 %。縦に 1 段も入らない） | 160・0 / 40・0 |
+
+呼び出し側（`desktop/cascade_windows.go` が余白と 1 段の大きさを求めること、`App.nextCascade` が段数を増やすこと、Linux で何もしないこと）は対象外である（UT-002）。E2E で見る。
+
+### UT-838: 図とコードの切り替えの判定
+対象: `scripts/smoke`（`checkCodeViews` / `checkCodeTurns`）　根拠: FR-124, FR-160, FR-072, UI-053, NFR-030, BR-054 / IMP-257, IMP-230, IMP-269, IMP-281（4.187.0）
+
+描画スモークの `assets` 部は、鍵の合う図のブロック（描けたもの）を 1 つずつ、本番の `codeview.js` でコードに替えて、図に戻す。**切り替える前・コードにした後・戻した後**の 3 つで、見えている図の器と原文の `pre` の数・原文の行・ボタンの名前・図の要素が同じものか・そのコードに付けたコメントの位置（`commentpos.js`）を返す。`github` 部は、種類ごとに 1 つの図をコードにしてから、**テーマを替えて描き直し、`GitHub view` を入れて、切り、図に戻す**。ページは事実だけを返し、判定は Go 側で行う。**期待する原文の行は、描く前に Go が出していた行と、`data-source` の両方から取る**。
+
+`checkCodeViews`（`assets` 部）
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | どの図も、コードにすると図の器が 0・原文が 1 つ、戻すと図の器が 1・原文が 0 で、`isCodeShown` がその状態を返す | **合格** |
+| 2 | コードにしても図の器が見えている / 戻しても原文が残る / 戻した後も `isCodeShown` が真 | どれも失敗 |
+| 3 | 見せた原文の行が、Go が出していた行と違う——空の行が落ちて行数が違う / **行数は同じで、字下げが落ちる** | どちらも失敗（行番号・検索・コメントの位置が、コードの表示でだけずれる） |
+| 4 | 戻した後の図の要素が、はじめと違うもの | 失敗（描き直している。重い PlantUML では、戻すたびに待つ。IMP-257） |
+| 5 | ボタンの名前が、コードの間に `Show code`・図の間に `Show diagram` | 失敗（**今の表示ではなく、押すと出るほうを言う**。UI-053） |
+| 6 | 図を見せている間に、コードに付けたコメントが「見つからない」になる / 図に戻しても範囲がある / コードの間に範囲が無い | どれも失敗（FR-160） |
+| 9 | 描けるはずの図の結果が無い / 描く前の原文を読めていない / `codeview.js` を読めない / 途中で止まった | どれも失敗（**何も見ないまま通らない**） |
+
+`checkCodeTurns`（`github` 部）
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 7 | コードにした後・テーマを替えた後・`GitHub view` を入れた後・切った後の**どれでも、見えている原文が 1 つ・図の器が 0**。図に戻した後は、原文が 0・図の器が 1 で、**いまのテーマで描いた図** | **合格** |
+| 8 | テーマの描き直しで原文が 2 つ並ぶ / 描き直しで図の表示に戻る / `GitHub view` を入れると原文が 2 つ並ぶ / 切った後にコードの表示を当て直さない / 図に戻しても原文が残る / **図に戻すと、前のテーマで描いた図が出る** / 結果が足りない / `codeview.js` を読めない | どれも失敗 |
+
+> [!IMPORTANT]
+> **ケース 8 が、この検査を置いた理由である。** 原文の `pre` を置く仕組みは 3 つある——`codeview.js`、`githubview.js` の `applySourceView`、描き直しで原文へ戻す所（`redrawMermaid` ほか）。**どれも同じブロックに `pre` を置くため、1 つが他を知らないと 2 つ並ぶ**（BUG-030 の直しと同じ形）。
+
+- **ボタンの見た目と置き場所・キーでの操作・押した図の位置を保つこと・編集欄を取り消したときに戻る先・再描画での引き継ぎは見ていない。** E2E-353 と E2E-388 が見る。
+
+### UT-839: コメントの色とまとめ方の判定
+対象: `scripts/smoke`（`checkCommentState`）　根拠: FR-163, FR-164, UI-059, MD-093, BR-054 / IMP-282, IMP-139, IMP-304（4.187.0）
+
+描画スモークの `comments` 部は、決めた 10 のコメント（未完了が黄 2・赤 1・青 1・緑 1・灰 1、完了が赤 1・緑 1・黄 1・灰 1。灰は 4.317.0）を、**Go の `PlanAddComment` と `PlanMarkComment` で書いて、読み直した一覧**にしてページへ渡す。ページは、本番の `commentstate.js`（`COLORS` / `colorName` / `labelOf`（4.317.0） / `colorAfter`（同） / `heaviest` / `countComments` / `nextOpen` / `visibleComments` / `toggleDoneHidden`）を呼んだ結果を返す。判定は Go 側で行い、期待は人が書いたリテラルとする。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 下のどれも正しい | **合格** |
+| 2 | まとめた●の色（15 通り。4.317.0 で 5 つ足した）: 未完了のものの中で**赤 → 黄 → 青 → 緑 → 灰**の順に先に当たる色 / すべて完了なら、**その中で**同じ順に先に当たる色（4.317.0）。**先頭のものの色を使う / 完了した赤を数えて、緑の●や灰の●が赤くなる / すべて完了のとき、色が決まらない（`done` を返す）** | 合格 / どれも失敗（UI-059） |
+| 3 | 上端の数: 総数 10・未完了 6・完了 4 と、**完了も含めた**色ごとの内訳（赤 2・黄 3・青 1・緑 2・灰 2。足すと総数になる。4.317.0） / 内訳が未完了だけ / 灰を数えない / 未完了の数がすべての数 | 合格 / どれも失敗 |
+| 4 | 未完了の間の移動（16 通り）: **●の縦の位置の順。同じ高さではファイルの順** / **閉じた折りたたみの中（どれも見出しの下端の高さ）では、文書の順。前へも後ろへも**（2 通り。4.196.0） / 完了を飛ばす / 終わりで反対の端へ回る / 未完了が 1 つだけなら同じものへ / 1 つも無ければ移らない。**番号の順に移る / 同じ高さの 2 つ目を飛ばす / 折りたたみの中を、ファイルに書かれた順に移る / 後ろへ移るとき、折りたたみの中を飛ばす / 端で止まる / 完了したものへ移る** | 合格 / どれも失敗（FR-164） |
+| 5 | `Hide done`: 隠す前はすべて・隠すと未完了だけ・もう一度押すとすべて。**番号は一覧の中の番号のまま** / 隠しても完了したものが残る / **番号を 0 から振り直す** / 番号とコメントが合っていない / 切っても戻らない | 合格 / どれも失敗（**振り直すと、違うコメントを直したり消したりする**。IMP-109, IMP-282） |
+| 6 | 色の並びと名前: 赤 `Must fix`・黄（空文字）`Comment`・青 `Question`・緑 `Suggestion`・灰 `FYI`（4.317.0） / 並びが違う | 合格 / 失敗 |
+| 7 | Go が書いて読み直した一覧の色と完了が、書こうとしたものと違う / Go が書けない | どちらも失敗（**画面と Go が、同じ値で色を呼んでいること**を見る。IMP-304） |
+| 8 | `commentstate.js` を読めない / 途中で止まった / 結果が足りない | どれも失敗 |
+| 9 | `Done` / `Reopen` の後の色（10 通り。4.317.0。FR-163）: 有効で、赤・黄・灰の未完了は灰。灰の完了は黄、赤・黄の完了は色のまま / 無効で、青・黄の未完了と、青・灰の完了はどれも色のまま。**無効なのに灰にする / 灰でない完了まで黄に戻す / 灰の完了を戻しても灰のまま** | 合格 / どれも失敗 |
+| 10 | 吹き出しに出す名前（6 通り。4.317.0。UI-059）: 赤・黄・灰の未完了が `Must fix`・`Comment`・`FYI`、完了が `Done (Must fix)`・`Done (Comment)`・`Done`。**灰の完了が `Done (FYI)`** | 合格 / 失敗 |
+
+- **●の見た目（完了の輪と緑の点の見分け）・吹き出しと入力欄・キーと画面のスクロール・開いていないときの起点（見えている範囲の端）は見ていない。** G26 の手動テストが見る。
+
+### UT-840: 検索のハイライトの判定
+対象: `scripts/smoke`（`checkSearch`）　根拠: FR-080, BR-054 / IMP-241（4.198.0。[BUG-137](../bugs/2026-12-27-bug-137-search-case-folding.md)）
+
+描画スモークの `assets` 部は、本番の `searchmark.js` の `highlight` を、**次の表の HTML と検索語で呼ぶ**。HTML は本文につないでいない器に入れる。ページは、ハイライトした文字と、`clearHighlights` で解いた後に元の HTML へ戻ったかを返すだけで、判定は Go 側で行う。**この表が期待値の正であり、`scripts/smoke` に人が書いたリテラルとして持つ**（UT-031）。
+
+| # | 中身 | 検索語 | ハイライトする文字 |
+| --- | --- | --- | --- |
+| 1 | `İstanbul ISTANBUL istanbul abc` | `abc` | `abc`（**1 文字ずれて `bc` にならない**） |
+| 2 | `İİİ xyz` | `xyz` | `xyz`（**例外で止まらない**） |
+| 3 | 1 と同じ | `istanbul` / `İSTANBUL` | どちらも `İstanbul`・`ISTANBUL`・`istanbul` |
+| 4 | `ΟΔΟΣ ΟΔΟΣΑ οδος Οδοσ` | `ΟΔΟΣ` / `οδος` / `οδοσα` / `Σ` | 前の 2 つは 4 つの語とも（`ΟΔΟΣΑ` は初めの 4 文字） / `ΟΔΟΣΑ` / 4 つの語の `Σ`・`Σ`・`ς`・`σ` |
+| 5 | `İ` と、大きく出す絵文字（`span.emoji-lg`）の `⚠️` と、`DİKKAT abc` | `⚠️ dikkat` | `⚠️ DİKKAT`（**1 つの**ハイライト。FR-080） |
+| 6 | `Abc aBC` と、太字の `ab` に続く `c` | `ABC` | `Abc`・`aBC`（太字の境目はまたがない） |
+| 7 | `a.c abc` | `a.c` | `a.c`（記号を正規表現として読まない） |
+| 8 | `hidden` の要素の中・SVG の中・ふつうの文字に、`abc` が 1 つずつ | `abc` | ふつうの文字の `abc` だけ |
+
+判定（`checkSearch`）のケース:
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | すべて表どおりで、解くと元へ戻る | **合格** |
+| 2 | 1 文字ずれた所をハイライトした | 失敗（**BUG-137 の形**。検索語・期待・実際を出す） |
+| 3 | 例外で止まった | 失敗（同じく） |
+| 4 | 一部しか見つからない | 失敗 |
+| 5 | 1 つの一致を 2 つに分けてハイライトした | 失敗（件数と移動の単位が崩れる。IMP-241） |
+| 6 | 文書の順で返らない | 失敗 |
+| 7 | 解いても元の HTML に戻らない | 失敗 |
+| 8 | 結果が 1 つ足りない | 失敗 1 件 |
+| 9 | 結果の順が入れ替わっている | 失敗（ページと検査の食い違い） |
+| 10 | `searchmark.js` を読めない | 失敗 1 件だけ |
+
+- **`İ` と `Σ` が決めた符号位置の 1 文字であることも見る**——エディタの正規化で、点を分けた形（2 文字）に変わると、別の入力を探したまま通る。
+- **検索バー・件数・移動・見た目と、WebKitGTK での働きは見ていない。** E2E-271 が見る（L1 は対象外。実装のときに、L1 の仮想の画面で同じ結果になることを確かめた）。
+
+### UT-841: 本文に重ねるボタンの非表示の判定
+対象: `scripts/smoke`（`checkOverlay`）　根拠: FR-127, UI-053, UI-110, BR-054 / IMP-274, IMP-210, IMP-228, DSP-136（4.318.0）
+
+描画スモークの `github` 部は、`smoke.md` の最後に、**本番の関数で、ボタンのあるものを一通りそろえる**——コードブロックのコピーボタン、図のボタン、画像のボタン（縮小表示される大きさの画像を 1 つ足す）、収まらない表の拡大画面のボタン（横に広い表を 1 つ足す）、並べ替えのボタン、編集のボタン（編集モードの間と同じに付ける）。**画像のボタンは、消した状態のまま付けさせる**（置き場所を測れることを見る。IMP-274）。そのうえで、本番の `overlaybuttons.js` の `toggleOverlayButtons` を、**既定の表示と `GitHub view` のそれぞれで 2 回呼び**、消す前・消した後・戻した後の 3 つの時点の事実を返す。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | どちらの表示でも、消した後は、コピー・図・画像・表のボタンが 1 つも見えず、フォーカスも受け取らない。編集のボタンはすべて見え、コードと図の器の右から 8px・上から 8px にある。並べ替えのボタンの数と、本文の要素の位置と高さは変わらない。戻すと、はじめと同じになる | **合格** |
+| 2 | 消した後に、コピー / 図 / 画像 / 表のボタンが 1 つ見えている | どれも失敗（種類の名前を出す） |
+| 3 | 消した後に、見えないボタンがフォーカスを受け取る | 失敗（`Tab` で止まる） |
+| 4 | 消した後に、編集のボタンが 1 つ見えない / 右から 40px の所に残る / 上へずれる | どれも失敗 |
+| 5 | 消した後に、並べ替えのボタンが減る | 失敗 |
+| 6 | 消した後に、本文の要素の位置か高さが 1 つ変わる | 失敗（コードの余白を詰めた作り） |
+| 7 | 戻した後に、ボタンの数が、はじめより少ない | 失敗 |
+| 8 | ツールバーのボタンの `aria-pressed` が、表示しているかと合わない | 失敗 |
+| 9 | **消した状態のまま付けた画像のボタンの置き場所が、決まっていない** | 失敗（`display: none` で消したときの形） |
+| 10 | 消すボタンにフォーカスがあるときに、本文ペインへ移さない / 編集のボタンにフォーカスがあるときに、移してしまう / **ボタンを出すときに移してしまう** | どれも失敗 |
+| 11 | 図の保存の枚を閉じない / **保存の途中に閉じる** | どちらも失敗 |
+| 12 | 設定の保存に `overlayButtons` が無い / 切り替える前の値を送る | どちらも失敗（ほかの設定を変えただけで、次の起動からボタンが消える。IMP-210） |
+| 13 | どの種類のボタンも、消す前に 1 つも無い | 失敗（検査が何も見ていない） |
+| 14 | `overlaybuttons.js` を読めない / 途中で止まった / 時点が足りない | どれも失敗。読めないときは 1 件だけ |
+
+- **見え方は、計算後の `visibility` と大きさで見る**（不透明度は見ない。`GitHub view` では、マウスを乗せるまで透明なボタンがある。DSP-124）。
+- **ツールバーのボタンの場所とアイコン、`Ctrl+Shift+B` が WebView から届くこと、起動し直した後の状態、ウィンドウの幅に収まることは見ていない。** E2E-359・E2E-274・E2E-266・E2E-313 が見る。WebKitGTK での働きも同じである（NFR-061）。
+
+### UT-842: 画像を読み終えるまで位置を保つことの判定
+対象: `scripts/smoke`（`checkPlaces`）　根拠: FR-012, FR-014, FR-050, FR-051, NFR-061, BR-054 / IMP-220, IMP-228, DSP-350（4.325.0。[BUG-233](../bugs/2026-12-31-bug-233-scroll-position-images.md)）
+
+描画スモークの `headings` 部は、速さを測った後に、**本番の `viewer.js` の `renderDocument` で、画像のある決めた文書を 9 つの場面で開き**、落ち着いた後の位置を返す。画像は、検証用のサーバーが決めた時間だけ遅らせて返す。**エンジンが位置を直す働き（`overflow-anchor`）は、`restore` のほかは止めておく**——動いていると、見出しで開いたときのずれが Chromium では見えない。`restore` は、その働きがあるためにずれる形を見る。
+
+| 場面 | 開き方 | 画像 |
+| --- | --- | --- |
+| `anchor` | 見出しを指定して開く | 0.4 秒遅れて届く（本文より広い PNG と、大きさを持たない SVG） |
+| `restore` | 控えた値で開く（戻る）。後ろに長い本文がある | 同じ |
+| `clamped` | 控えた値で開く。画像が届くまでは本文が短く、そこまで動かせない | 同じ |
+| `again` | 原寸表示にしてから、同じ文書を更新する | 読み終えている（PNG。`decode()` を 0.1 秒遅らせる） |
+| `broken` | 見出しを指定して開く | 0.4 秒遅れて、無いと返る |
+| `ready` | 文書の終わりに近い見出しを指定して開く | 読み終えている（大きさを持たない SVG） |
+| `scrolled` | 見出しを指定して開き、画像が届く前に利用者がスクロールする | 0.4 秒遅れて届く |
+| `late` | 見出しを指定して開く | 4.5 秒遅れて届く |
+| `none` | 見出しを指定して開く | 画像も図も数式も無い |
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | `anchor`・`broken`・`ready`・`none` の見出しが、本文ペインの上端にある。`restore`・`clamped`・`again` の値が控えたとおり。`scrolled` の値が、利用者の動かした先のまま。`late` は 3,000 ms で保つのをやめる。`none` は保つ処理が動かない | **合格** |
+| 2 | 見出しが上端から 2px ずれる | 合格（境界値。端数の丸めの分） |
+| 3 | `anchor` の見出しが 3px / 430px 下がる | どちらも失敗（430px は、待たない実装の形） |
+| 4 | `broken` の見出しが 18px 下がる | 失敗（失敗の知らせを待っていない） |
+| 5 | `ready` の見出しが 394px 下がる | 失敗（器に入れる間の切り詰め。画像を待つだけでは直らない） |
+| 6 | `restore` の値が、控えた値と 3px / 700px 違う / `clamped` が、動かせる所で止まったまま / `again` が、原寸に戻った分だけ違う | どれも失敗 |
+| 7 | `scrolled` の値が、動かした先と違う | 失敗（引き戻した） |
+| 8 | `late` で、保つのを 2,899 ms でやめた / 画像が届くまでやめなかった / **初めから保っていない** | どれも失敗 |
+| 9 | `none` で、保つ処理が動いた | 失敗 |
+| 10 | 画像を待つ場面（`anchor`・`restore`・`clamped`・`again`・`broken`・`scrolled`）で、開いた直後と終わりの本文の高さが同じ | 失敗（画像が遅れて届いておらず、検査が何も見ていない） |
+| 11 | `viewer.js` を読めない / 途中で止まった / 場面が足りない | どれも失敗。読めないときは 1 件だけ |
+
+- **図と画像の両方がある文書・ペインや倍率を変えながら待つこと・実際のネットワークの画像は見ていない。** 図を待つ側は E2E-264、戻る・進むと見出しの位置は E2E-262・E2E-266・E2E-216 が見る。WebKitGTK での働きも同じである（NFR-061）。
+
+### UT-843: 図の中のリンクのフォーカスの枠の判定
+対象: `scripts/smoke`（`checkLinkRing`）　根拠: UI-021, NFR-061, BR-054 / IMP-296, IMP-255, DSP-016（4.326.0。[BUG-237](../bugs/2026-12-31-bug-237-diagram-link-focus-ring-webkitgtk.md)）
+
+描画スモークの `github` 部は、`smoke.md` の図を描いた後に、**本番の `linkring.js` の `initLinkRing` を呼び、図の中の SVG のリンクへ順にフォーカスを移して**、枠の見え方を返す。`smoke.md` には、URL を付けた Mermaid のノードと、PlantUML の文字だけのリンクがある。
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | どのリンクでも、枠が 1 つだけ、そのリンクの中にあり、見えていて、塗りが無く、線が `--accent-fg` の 2px で縮尺に左右されず、リンクの外接の四角に合い、`outline` は引いていない。離れると 0 個になる。保存の画像に入らない | **合格** |
+| 2 | 文字だけのリンクに枠が無い | 失敗（図形の線の色を変えるだけの作り） |
+| 3 | 枠はあるが見えない / 別のリンクの中にある | どちらも失敗 |
+| 4 | 線の色が違う / 太さが 1px / 縮尺に左右される / 塗りがある | どれも失敗（図の体裁に負けたか、図と一緒に縮んでいる） |
+| 5 | `outline` も引いている | 失敗（Chromium で二重になる） |
+| 6 | 枠とリンクの縁の差が 1px / 1.6px | 1px は合格（境界値。端数の丸めの分）、1.6px は失敗 |
+| 7 | 枠が 2 つある / 離れた後に 1 つ残る | どちらも失敗 |
+| 8 | 保存の画像に枠が入る / 画像を作れない | どちらも失敗 |
+| 9 | 枠の出し入れだけの変化を、本文の変化とみなす / 本文の変化を、枠だけとみなす | どちらも失敗（前はコメントの位置を求め直し、後ろは求め直さない） |
+| 10 | Mermaid のリンクが 1 つも無い / 文字だけのリンクが 1 つも無い | どちらも失敗（検査が何も見ていない） |
+| 11 | `linkring.js` を読めない / 途中で止まった | どちらも失敗 1 件だけ |
+
+- **`outline` が描かれないという症状と、マウスで押したときに枠を出さないことは見ていない。** 前は Chromium では起きず、後ろはページの中からマウスの操作を起こせない。前は E2E-239、後ろは E2E-234 の確認内容 29 が見る。
+
+### UT-844: 本文の置き場所の判定
+対象: `scripts/smoke`（`checkBodyPlace`）　根拠: UI-050, UI-056, NFR-012, NFR-061, BR-054 / IMP-202, IMP-267, DSP-120, DSP-130, DSP-132（4.329.0。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)）
+
+描画スモークの `github` 部は、本文ペインの幅を 1300・1115・700 px にそろえ、行番号の列とコメントペインを、出さない・片方だけ・両方の 4 とおりにして、本文（`#markdown`）の左右の端と、`#markdown` そのものの余白を返す。行番号の列は**本番の `linenumbers.js` の `prepareLineNumbers`** で出し、コメントペインの余白は `has-comments` のクラスで当てる。重なる形のスクロールバーの幅は 0 とし、21 px（L1 の形）を 1 とおり足す。
+
+| 幅 | 出さない | コメントだけ | 行番号だけ | 両方 |
+| --- | --- | --- | --- | --- |
+| 1300 | 112〜1188 | 112〜1188 | 112〜1188 | 112〜1188 |
+| 1115 | 19.5〜1095.5 | 7〜1083 | 列の右端〜1115 | 列の右端〜1083 |
+| 700 | 0〜700 | 0〜668（スクロールバーが 21 なら 0〜647） | 列の右端〜700 | 列の右端〜668 |
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 13 とおりとも上の表のとおりで、`#markdown` の余白は `0px 0px`、`--line-col-width` を書いた要素が `#linenumbers` と `#markdown-frame` の 2 つだけ | **合格** |
+| 2 | 端の差が 0.5 px / 1 px | 0.5 は合格（境界値。端数の丸めの分）、1 は失敗 |
+| 3 | 広い幅で、コメントペインを出すと本文が左へ寄る | 失敗（ペインの分をいつも空けている。UI-050） |
+| 4 | 狭い幅で、本文がコメントペインの下に入る / 行番号の列の下に入る | どちらも失敗 |
+| 5 | `#markdown` に余白がある | 失敗（BUG-240 の前の作り） |
+| 6 | `--line-col-width` を `#markdown` にも書いている / `#markdown-frame` に書いていない | どちらも失敗 |
+| 7 | 列の幅が 39 px / 38.9 px | 39 は合格（境界値）、38.9 は失敗（1115 の幅で、本文が列の右に収まってしまい、上の表が成り立たない） |
+| 8 | 組が 1 つ足りない | 失敗（検査が何も見ていない） |
+| 9 | 器（`#markdown-frame`）が無い / 途中で止まった | どちらも失敗 1 件だけ |
+
+- **遅くなることは見ていない。** Chromium では起きない。E2E-468 の確認内容 2（L1）が見る。
+
+### UT-845: Front Matter の見た目の判定
+対象: `scripts/smoke`（`checkFrontMatter`）　根拠: FR-028, FR-029, UI-056, UI-057, MD-030, BR-054 / IMP-114, IMP-267, DSP-013, DSP-131（4.335.0。[BUG-244](../bugs/2027-01-01-bug-244-front-matter-yaml-colors.md)。行番号は 4.337.0。[BUG-246](../bugs/2027-01-01-bug-246-nested-front-matter-line-number.md)）
+
+描画スモークの `github` 部は、`smoke.md` の Front Matter の原文（`.front-matter-source`）と、**その `pre` の写しを `data-lang="yaml"` のコードブロックに入れたもの**を本文に並べ、字句の種類（chroma のクラス）ごとに、計算後の文字の色と太さを返す。Light と Dark、既定の表示と `GitHub view` の 4 とおりで集める。
+
+| 種類 | Light | Dark |
+| --- | --- | --- |
+| キー（`.nt`） | `rgb(5, 80, 174)` | `rgb(126, 231, 135)` |
+| 引用符の無い値（`.l`） | `rgb(10, 48, 105)` | `rgb(165, 214, 255)` |
+
+| # | 入力（ページから返る結果） | 期待 |
+| --- | --- | --- |
+| 1 | 4 とおりとも、原文とコードブロックの色と太さがすべて同じで、キーと値が上の表のとおり | **合格** |
+| 2 | Light の原文のキーが `rgb(17, 99, 41)` / Dark の原文の値が `rgb(240, 246, 252)` | どちらも失敗（**BUG-244 の形**） |
+| 3 | 原文とコードブロックの両方のキーが `rgb(17, 99, 41)` | 失敗（同じでも、決めた値と違う。言語ごとの色が両方に届いていない） |
+| 4 | 1 つの種類の太さだけが違う / コードブロックだけに種類が 1 つ多い | どちらも失敗 |
+| 5 | キーが 1 つも無い / 4 とおりのうち 1 つが足りない | どちらも失敗（検査が何も見ていない） |
+| 6 | 器が無い / 途中で止まった | どちらも失敗 1 件だけ |
+| 7 | **表の状態の行番号**（7〜10 は 4.337.0）: 4 つの行の、番号の中央と値の 1 行目の文字の中央の差が 0.8 px | **合格** |
+| 8 | 差が 2 px / 2.1 px / −6.2 px | 2 は合格（境界値。書体による差の分）、ほかは失敗（−6.2 が **BUG-246 の形**） |
+| 9 | 行が 3 つしか無い / 行の順が違う | どちらも失敗（検査が何も見ていない） |
+| 10 | 値の入れ子の深さが、0・2・0・1 でない | 失敗（`smoke.md` の Front Matter を変えて、見る形が無くなった） |
+
+- 行番号の高さは、**本番の `linehead.js` の `headOf`** に、表の行（鍵の合う目印を持つ `tr`）を渡して求める。`smoke.md` の Front Matter は、文字の値（`title`・`math`）と、リストの中のリスト（`tags`。深さ 2）と、対応表（`owner`。深さ 1）を持つ。
+
+### UT-846: ドロップで届いたパスの取り除き
+対象: `session.DropPaths`　根拠: FR-011 / IMP-313（4.339.0。[BUG-248](../bugs/2027-01-01-bug-248-drag-inside-window-error.md)）
+
+| # | 入力 | 期待 |
+| --- | --- | --- |
+| 1 | `[""]`（Linux で、ファイルでないものを落としたとき。**BUG-248 の形**） | 空 |
+| 2 | `nil` / 空の一覧 | どちらも空 |
+| 3 | `["a.md"]` | そのまま |
+| 4 | `["", "docs", ""]` | `["docs"]`（1 つだけ残る。ディレクトリは「1 つだけ落とされたとき」に限って扱うため、空を数えない） |
+| 5 | `["b.md", "", "a.md"]` | `["b.md", "a.md"]`（**順を変えない**。先頭の開けるファイルを採る） |
+| 6 | `[" "]`（名前が空白だけのファイル） | そのまま（空ではない） |
+| 7 | 渡した一覧の中身 | 変わらない（書き換えない） |
+
+- **編集欄の確かめより先に呼ぶこと**は `desktop`（`onFileDrop`）にあり、対象外（UT-002）。E2E-431 の確認内容 26 が見る（編集欄が開いている間の分は、コードを読んで確かめた）。
 
 ## 31.10 要求とテストの対応
 
-### UT-900: 対応表 **MUST**
+### UT-900: 要求とテストの対応表 **MUST**
 
 UT-061 に基づき、**すべての要求 ID について**単体テストの有無を示す。**カバレッジ率の代わりに、この表を網羅性の指標とする。**
 
@@ -1519,124 +5048,170 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 
 | 要求 | テスト | 備考 |
 | --- | --- | --- |
-| FR-010 | UT-105 | 拡張子フィルタ。ダイアログ自体は GUI |
-| FR-011 | — (GUI) | ドロップは Wails のコールバック。**JS 側の登録（IMP-245）と対象選択（`bind.go`）も対象外。** E2E-223〜E2E-225 が見る |
-| FR-012 | UT-803 | |
-| FR-013 | UT-802, UT-803 | 探索順が要 |
-| FR-014 | UT-401, UT-402, UT-403, UT-404, UT-407, UT-114, UT-809 | 監視（UT-4xx）と、読み直した後の編集モードと取り消し履歴の扱いの判断（UT-114）、同じファイルかどうかの判定（UT-809）。**監視のイベントが表示中の文書のものかを確かめること、内容が同じなら送らないこと（IMP-192）は `desktop` にあり対象外。****同じ文書の再描画で引き継ぐ画面の状態（DSP-352。折りたたみ・フォーカスなど）はフロント側で対象外。** E2E-226 と E2E-388 が見る |
+| FR-010 | UT-105, UT-824 | 開けるファイルの種類の判定（3 種類。v1.2.0）と、ダイアログの絞り込みの拡張子の並び（UT-105 のケース 14）。ダイアログ自体は GUI。**初めのディレクトリに渡す値**（フォルダが無い・リンクのフォルダ。[BUG-067](../bugs/2026-12-13-bug-067-open-dialog-missing-tree-root.md)）は UT-824。**ダイアログを出せなかったときの知らせ（`dialog-failed`）は `desktop` にあり対象外で、手でも作れない**（コードを読んで確かめる。4.134.0） |
+| FR-011 | UT-846 | **届いたパスから空のものを除くこと**（UT-846。4.339.0。BUG-248）だけ。ドロップは Wails のコールバック。**JS 側の登録（IMP-245）と対象選択（`bind.go`）も対象外。** 受け付けるかの判定に使う `IsOpenable` だけは UT-105。**編集欄が開いている間に拒むこと（`SetEditBoxOpen`。IMP-313）も `desktop` にあり対象外。** E2E-223〜E2E-225・E2E-431 が見る |
+| FR-012 | UT-803, UT-832, UT-707, UT-837, UT-842 | **見出しを指定して開いたとき、画像を読み終えるまで見出しを上端に保つこと**（UT-842。4.325.0。BUG-233）。**綴りの違うパスを実物の綴りに直すこと**（UT-803 のケース 14〜17 と UT-832。4.144.0。[BUG-075](../bugs/2026-12-15-bug-075-path-spelling-tree-highlight.md)）。図や画像のファイルの引数も「親ディレクトリ + そのファイル」（UT-803 のケース 12）。**存在しないパスを引数にしたときのツリールートはカレント**であり、親ディレクトリではない（UT-803 のケース 8。消えたパスを `cwd` と別のディレクトリに置いて見分ける。4.105.0）。**確かめられなかったパスを操作案内と `permission` にすること（[BUG-072](../bugs/2026-12-14-bug-072-startup-unusable-path.md)）は `desktop` にあり対象外**（E2E-321。4.141.0） **新しいウィンドウのための起動オプション**（4.187.0）: ツリールートの指定（`--tree-root`）は UT-803 のケース 18〜23、ずらす段数（`--cascade`）は UT-837、渡す引数の組み立ては UT-707。**引数の解析と `--help` の文面は `main.go` にあり対象外**（E2E-103 と E2E-105 が配布物で見る） |
+| FR-013 | UT-802, UT-803, UT-105 | 探索順が要。**探すのは Markdown の README だけ**（UT-802 のケース 8。Markdown かの判定は UT-105） |
+| FR-014 | UT-401, UT-402, UT-403, UT-404, UT-405, UT-407, UT-114, UT-809, UT-117, UT-210, UT-808, UT-842 | **決めた位置を、画像を読み終えるまで保つこと**（UT-842。4.325.0。BUG-233。図と数式の分は手動テスト）。 監視（UT-4xx。ディレクトリごと作り直されたときの付け直しは UT-405 のケース 9〜12。4.194.0）と、読み直した後の編集モードと取り消し履歴の扱いの判断（UT-114）、同じファイルかどうかの判定（UT-809）。**書き換えた画像を取り直させる版**（埋め込み画像の URL は UT-210、画像ファイルの `Digest` と URL は UT-117、版の規則は UT-808。[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)）。**監視のイベントが表示中の文書のものかを確かめること、内容が同じなら送らないこと（IMP-192）は `desktop` にあり対象外。****同じ文書の再描画で引き継ぐ画面の状態（DSP-352。折りたたみ・フォーカスなど）と、編集欄が開いている間に再描画を保留すること（FR-140 の表）はフロント側で対象外。** E2E-226 と E2E-388 が見る |
 | FR-015 | — (GUI) | 再読み込みの契機は GUI。読み込み処理は UT-101〜UT-106 と共通 |
-| FR-016 | UT-104, UT-809 | しきい値の判定と、同意を引き継ぐかを決める「同じファイル」の判定（UT-809）。**同意の引き継ぎそのものと、状態画面の間のパスの表示と監視の解除は `desktop` とフロント側にあり対象外**（IMP-192, IMP-250。[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。E2E-322 が見る |
+| FR-016 | UT-104, UT-809, UT-117 | しきい値の判定（**画像ファイルも同じ**。UT-117）と、同意を引き継ぐかを決める「同じファイル」の判定（UT-809）。**同意の引き継ぎそのもの、状態画面の間のパスの表示と監視の解除、状態画面を表示履歴に積むこと（[BUG-024](../bugs/2026-11-08-bug-024-state-screen-not-in-history.md)）は `desktop` とフロント側にあり対象外**（IMP-192, IMP-250。[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。E2E-322 が見る |
 | FR-020 | UT-201, UT-214 | |
-| FR-021 | UT-101, UT-102, UT-103, UT-107 | 正規化で位置がずれる分の対応は UT-107 |
-| FR-022 | UT-210, UT-601, UT-811 | 読み込み失敗時の表示（IMP-226）はフロント側。**UT-811 が見るのは判定のほうであり、描画そのものは描画スモーク（BR-054）が見る。** **エンジンごとの描画差はどちらでも見えない**——検証は E2E-236（手動。W1 / L1）だけである（NFR-061） |
+| FR-021 | UT-101, UT-102, UT-103, UT-107, UT-117, UT-118 | 正規化で位置がずれる分の対応は UT-107（書き換えの位置は UT-118 のケース 6・7・26・28）。**図のファイルも同じく正規化し、不正なバイト列を `WarnInvalidEncoding` にする**（UT-117 のケース 14） |
+| FR-022 | UT-210, UT-601, UT-811, UT-808, UT-209 | 読み込み失敗時の表示（IMP-226）はフロント側。**UT-811 が見るのは判定のほうであり、描画そのものは描画スモーク（BR-054）が見る。** **エンジンごとの描画差はどちらでも見えない**——検証は E2E-236（手動。W1 / L1）だけである（NFR-061）。**書き換えた画像を取り直させる URL の版は UT-210 のケース 8〜11 と UT-808**（[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)。**WebView が版の変わった URL を取り直すことは、手動テストでしか見えない**）。**生 HTML の `<img>` の相対パスも同じ規則で `/__local/` へ書き換えること**は UT-210 のケース 12〜16（4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。表示されることは E2E-236 が見る） **生 HTML の画像の `%`・`px` の大きさと `<picture>`**（4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)）: 通す値は UT-209 のケース 83〜88、`srcset` の書き換えと落とす候補は UT-210 のケース 25〜31、テーマの切り替えでの選び直しの判定は UT-811 のケース 15〜19。**`%` の幅の器と、原寸表示・拡大画面での `picture` はフロント側で対象外**（E2E-236） |
 | FR-023 | UT-207, UT-217, UT-815 | 描画自体はフロント側。**描画の対象になる図の目印（UT-217）と、生 HTML で書いた図のブロックを描かないこと（UT-815）** |
-| FR-024 | UT-215, UT-217, UT-812, UT-815 | 描画自体はフロント側。**図の目印（UT-217）と、偽装したブロックを描かないこと（UT-815）**。**UT-812 が見るのは「描けないものが理由とともに出るか」の判定**（DSP-272） |
-| FR-030 | UT-803 | 起動時の決定。以降の不変条件は GUI 操作 |
-| FR-031 | UT-105, UT-301, UT-302 | |
-| FR-032 | UT-303, UT-304, UT-305 | |
-| FR-033 | — (GUI) | 選択操作。読み込みは UT-101〜UT-106 と共通 |
+| FR-024 | UT-215, UT-217, UT-812, UT-815, UT-827 | 描画自体はフロント側。**図の目印（UT-217）と、偽装したブロックを描かないこと（UT-815）**。**UT-812 が見るのは「描けないものが理由とともに出るか」の判定**（DSP-272）。**構文エラーが図で返ること、`@startsalt` のモックが描けて、`ditaa` とアイコン・絵文字の書き方を使った図が描けないことが、資産の更新で変わっていないこと**は UT-827（4.133.0。アイコンと絵文字は 4.134.0） **`!theme` が効くこと**は UT-827 のケース 10〜14（4.172.0） |
+| FR-025 | UT-105, UT-117, UT-119, UT-223, UT-224 | 拡張子（`.iuml` を含めない。UT-105）、読み込み（UT-117）、図ごとの切り分けと見出し（UT-223）、変換と図ごとの取り込み指令の検査・図の無いファイル（UT-224）、図の書き換え（UT-119）。**`No diagrams found.` の文言・図の描画はフロント側** |
+| FR-026 | UT-105, UT-117, UT-119, UT-225 | 拡張子（UT-105）、読み込み（UT-117）、変換と先頭の空行・空白だけのファイル（UT-225）、ファイル全体の書き換え（UT-119）。**構文は解かない**（AR-031）。図の描画と構文エラーの表示はフロント側 |
+| FR-027 | UT-105, UT-114, UT-117, UT-226, UT-308, UT-601, UT-603, UT-808, UT-811 | 拡張子と `IsText` が偽であること（UT-105）、中身を読まない読み込みと大きさの規則・版の `Digest`（UT-117）、変換（UT-226）、配信（UT-601 / UT-603）、編集モードを始められないこと（UT-114 のケース 21）、画像はツリーからエディタで開かないこと（UT-308 のケース 10。4.81.0 で書き足した）、**固有の大きさを持たない SVG を読み込みの失敗と取り違えないことの判定**（UT-811 のケース 10・11。描画スモーク。4.105.0 で書き足した）。**再解析ポイントのファイル（`ModeIrregular`）を開けて配信できること**は、判定（`mdfile.NotFile`）だけを UT-105 のケース 15・16 が見る。読み込みと配信がその判定を使うこと（IMP-102, IMP-161）は単体テストでは見られない（そのファイルを作れない。UT-601 の NOTE。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)）。**縮小・中央寄せ・市松模様・ステータス領域の寸法・原寸表示と拡大画面・壊れた画像の表示はフロント側で対象外**（IMP-228, DSP-129） |
+| FR-028 | UT-103, UT-206, UT-207, UT-209, UT-215, UT-230, UT-502, UT-503, UT-504, UT-815, UT-231, UT-128, UT-845 | **行番号の目印（Go 側）**: 付ける要素と行（UT-230。Alert の見出しと中の段落・Front Matter の後の行・図のファイル・生 HTML のブロックの前の目印・空行で分かれた生 HTML の表）、言語の無いコードブロックと図の原文の行を包むこと（UT-206 のケース 7〜10、UT-207 のケース 8、UT-215 のケース 12）、**目印を付けても構文木が変わらないこと**（UT-230 のケース 19）、サニタイズが目印の形を縛ること（UT-209 のケース 40・41）、**画面が鍵の合う目印だけを使うこと**（UT-815 のケース 26〜28。描画スモーク）、設定の既定・読み込み・丸め（UT-502〜UT-504）、列の幅を決める最大の行番号（UT-103。IMP-104。4.120.0）。**Front Matter の表の、入れ子の値の行の高さ**は UT-845 のケース 7〜10（描画スモーク。4.337.0。BUG-246）。**番号の列・そのほかの番号を置く位置・見えているかの判断・置き直し・切り替えで本文の位置を保つこと・空行で分かれた生 HTML の表で番号が 1 つだけ出ることは画面側（IMP-267）で対象外**。E2E-411・E2E-412 が見る（4.118.0。E2E の ID は 4.120.0） **中身が注釈だけのブロックに目印を付けないこと**は UT-230 のケース 23〜28（4.172.0。[BUG-098](../bugs/2026-12-20-bug-098-comment-line-number.md)） **コメントを取り除いても、後ろの目印が消えないこと**は UT-128 のケース 22（4.189.0。[BUG-133](../bugs/2026-12-26-bug-133-line-mark-lost-after-comment.md)） |
+| FR-029 | UT-209, UT-211, UT-217, UT-225, UT-227, UT-228, UT-229, UT-502, UT-503, UT-504, UT-815 | Front Matter の区間（UT-211。[BUG-042](../bugs/2026-12-06-bug-042-front-matter-delimiters.md) の (a)〜(d)）、器と表と原文（UT-227）、YAML と TOML の表の組み立てと値（UT-228, UT-229）、表を目印に数えないこと（UT-217 のケース 31・32）、Mermaid ファイルでは器を作らないこと（UT-225 のケース 9）、サニタイズ（UT-209 のケース 42〜45）、**画面が鍵の合う器だけを切り替えの対象にすること**（UT-815 のケース 29〜32。描画スモーク）、設定（UT-502〜UT-504）。**3 つの状態の切り替え・検索の対象・本文の位置を保つこと・読めない理由の文言は画面側（IMP-268）で対象外**。E2E-413・E2E-414 が見る（4.118.0。E2E の ID は 4.120.0） |
+| FR-030 | UT-803, UT-505, UT-832 | 起動時の決定。**ツリールートの綴りを実物にそろえること**（UT-832。BUG-075。ドロップで当てるのは `desktop` にあり対象外）。以降の不変条件は GUI 操作。**ツリールートを保存しないこと**（UT-505 のケース 7）。**右クリックメニューでツリールートを変えること（`SetTreeRoot` / `SetTreeRootUp`）と、根では何もしない判定（`filepath.Dir` が自分自身を返す。標準ライブラリの振る舞いであり UT-034）は `desktop` にあり対象外**（IMP-196）。E2E で見る（40.5）。**変えた後に、表示中の文書の行を強調し直すこと（IMP-319。BUG-068）も画面にあり対象外**（E2E-247・E2E-250。4.133.0） |
+| FR-031 | UT-105, UT-301, UT-302, UT-307, UT-832 | **強調の照合に使うパスの綴り**（UT-832。照合そのものは画面にあり対象外。4.144.0。BUG-075）、表示する種類（v1.2.0 で開けるファイルの 3 種類。UT-301, UT-307）、**種類はリンク先の実体で決め、決められないものは出さないこと**（UT-301 のケース 11・12）、**種類で分けて並べないこと**（UT-302 のケース 4）。**再解析ポイントのファイル（`ModeIrregular`）もツリーに出すこと**は、判定（`mdfile.NotFile`）だけを UT-105 のケース 15・16 が見る。`Classify`（IMP-135）と `ReadDir` がその判定を使うことは単体テストでは見られない（そのファイルを作れない。UT-308 の NOTE。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0）。**ソケット（ファイルとして扱えないもの）をツリーに出さないこと**は UT-301 のケース 13 と UT-308 のケース 25（4.107.0） |
+| FR-032 | UT-303, UT-304, UT-305, UT-308 | 上限は絞り込んだ後の件数（UT-303 のケース 5・6）。**展開するディレクトリの検査**（UT-308）。**並べてから 1000 件で切ること**は UT-303 のケース 7・8（FR-038。4.118.0）。 |
+| FR-033 | UT-308 | **ツリーから開くファイルの検査だけ**（ツリーに出しているもの・開ける種類・消えたファイルの `not-found`）。選択操作と読み込みの呼び出し（IMP-196）は GUI と `desktop` |
 | FR-034 | — (GUI) | |
-| FR-035 | UT-301, UT-306 | **`ReadDir` の検証のみ**（UT-306 が「呼べば最新が返る」土台を固定する）。**いつ呼び直すか（3 契機）はフロントエンドにあり対象外。** E2E-244 が見る |
-| FR-040 | UT-203 | |
-| FR-041 | — (GUI) | 折りたたみの中の見出しへの移動を含む。E2E-252 が見る |
+| FR-035 | UT-301, UT-306 | **`ReadDir` の検証のみ**（UT-306 が「呼べば最新が返る」土台を固定する）。**いつ呼び直すか（v1.2.0 で 5 つ、4.114.0 で 6 つの契機）はフロントエンドにあり対象外。** 1〜3 番目の契機は E2E-244、4 番目は E2E-247、5 番目は E2E-248、6 番目（並び順の変更）は E2E-249 が見る（4.81.0 で書き分けた。6 番目と、並び順を変えた読み直しの土台の UT-306 のケース 7 は 4.120.0） |
+| FR-036 | UT-308, UT-706, UT-105, UT-805, UT-311 | **パスの検査**（UT-308。ツリーに出しているものだけ・種類は実体で見る・消えたファイルは `ErrMissing`）、**ディレクトリだけをファイルマネージャへ渡すこと**（UT-706）、エディタで開けるのは文字のファイルだけ（`IsText`。UT-105）、**`Copy relative path` の相対パスの算出**（UT-805 のケース 7〜9。ステータス領域と同じ `session.DisplayPath`。OS の区切り文字・末尾に区切り文字を付けない。4.102.0）、**コピーする 2 つのパスがツリー上のパス（シンボリックリンクを解決する前）であること**（検査が返すパス。UT-308 のケース 18。4.102.0）。**メニューの表示と項目の可否・パスのコピーの呼び出し（どの `want` と `allowRoot` で検査し、どのツリールートで相対化し、クリップボードへ書くか）・ツリールートの変更・エディタ選択ウィンドウを開いた時点の控え（`editorTarget`）は、フロント側と `desktop` にあり対象外**（IMP-196, IMP-270）。E2E で見る（40.5） **`Set parent as tree root` の移る先を読めるかの確かめ**は UT-311（4.133.0） |
+| FR-037 | UT-105, UT-301, UT-303, UT-306, UT-307, UT-308, UT-502, UT-503, UT-504, UT-505 | 拡張子の一覧と並び（文言の材料。UT-105）、絞り込みと先読み（UT-301, UT-307）、上限は絞り込んだ後の件数（UT-303）、表示する種類を変えた読み直し（UT-306 のケース 6）、**フィルターで隠した種類をツリーの操作で受け付けないこと**（UT-308 のケース 9・11）、既定値と保存（UT-502, UT-503）、偽を既定へ戻さないこと（UT-504 のケース 14）、保存するのはフィルターの 2 つだけ（UT-505 のケース 7）。**チェックボックスの表示・切り替えたその場の読み直しはフロント側。`Show` を設定から作ることは `desktop`**（IMP-196） **WaveDrom ファイルも図として絞り込むこと**は UT-301 のケース 14 と UT-307 のケース 3・6（4.133.0） |
+| FR-038 | UT-302, UT-303, UT-306, UT-309, UT-310, UT-814, UT-502, UT-503, UT-504, UT-505 | 名前の比べ方（UT-302。数字の並び・大文字小文字・全角と半角・アクセント・かな）と、**表の並べ替えと同じ例での突き合わせ**（UT-814 のケース 19・20。BR-054）、日時の並びと同点・日時を取れない項目・ディレクトリを先にまとめること（UT-310）、日時の取得（UT-309）、並べてから 1000 件で切ること（UT-303 のケース 7・8）、並び順を変えた読み直し（UT-306 のケース 7）、設定（UT-502〜UT-505）。**作成日時を `Ctim` で取る誤りは単体テストで見えない**（UT-309）。**並べ替えの枚・選んだその場の読み直し・展開とスクロールを保つこと・並び順を `App.cfg` から作って渡すこと（IMP-196）・ツールチップの時刻の書き方は画面と `desktop` で対象外**。E2E-249 が見る（4.118.0。E2E の ID は 4.120.0） |
+| FR-039 | UT-311 | 移る先のディレクトリを読めるかの確かめだけ（UT-311）。**先に確かめてからツリールートを変えること・根では何もしないことは `desktop`、開いたまま見せること・連打を受け付けないこと・フォーカスはフロント側にあり対象外**（IMP-196, IMP-273）。E2E-250 が見る（4.133.0） |
+| FR-040 | UT-203, UT-224, UT-225, UT-226, UT-232, UT-237, UT-238 | 生 HTML の見出し（UT-203 のケース 11〜23。中のショートコードは UT-237 のケース 6）。文字のまま出すショートコードは UT-238 のケース 8。絵文字・数式・行のつなぎ目（UT-203 のケース 10・24〜26）。画像の代替テキスト（ケース 10・16・25・27〜30）。文字で出すタグ（ケース 32・33。4.299.0）。PlantUML ファイルの見出し（UT-224）。Mermaid ファイルと画像ファイルは見出しが無い（UT-225, UT-226） |
+| FR-041 | UT-829 | **項目を押した後のフォーカスだけ**（ケース 8。4.334.0。BUG-243）。移動と、折りたたみの中の見出しは E2E-252 が見る |
 | FR-042 | — (GUI) | |
 | FR-043 | — (GUI) | |
-| FR-050 | UT-105, UT-210 | 判定に使う要素。遷移自体は GUI |
-| FR-051 | UT-804 | |
-| FR-052 | UT-805 | |
-| FR-053 | UT-701, UT-702 | 起動の前の検査と引数の組み立て。**委譲に失敗したときの通知の種別（IMP-315 の `open-failed`）は `desktop` にあり対象外**（BUG-013） |
-| FR-060 | UT-207 | コピー元データの保持。操作はフロント側 |
-| FR-061 | UT-207, UT-815 | コピー元データの保持（UT-207）と、**生 HTML で偽装した `data-source` をコピーに使わないこと**（UT-815 の `ownSource`。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。操作はフロント側 |
+| FR-050 | UT-105, UT-209, UT-210, UT-701, UT-702, UT-832, UT-842 | **見出しへのリンクで開いた位置**（UT-842。4.325.0）。 **綴りの違うリンク先を実物の綴りに直すこと**（UT-832。当てるのは `desktop/link.go` であり対象外。E2E-264 が見る。4.144.0。BUG-075）。**ドライブ文字で始まる絶対パスのリンク**（`href` の形は UT-209 のケース 57・58、戻すのとドライブ文字は UT-210 のケース 19・20。4.141.0。[BUG-074](../bugs/2026-12-14-bug-074-drive-letter-link.md)）。 判定に使う要素（**開けるファイルは `IsOpenable`**。画像と図へのリンクも MarkView で開く）と、**開けないファイルと URL を OS へ渡す前の検査と引数の組み立て**（スキームは `http` / `https` / `mailto` の 3 つ。UT-701, UT-702）。遷移自体は GUI。**委譲に失敗したときの通知の種別（IMP-315 の `open-failed`）は `desktop` にあり対象外**（BUG-013） |
+| FR-051 | UT-804, UT-834, UT-842 | **戻ったときに、控えた値へ戻ること**（画像を読み終えるまで保つ。UT-842。4.325.0）。 **戻る・進むを `Peek` → 開く → `Step` / `Drop` に分けたこと**と、戻れるか・進めるか（`CanBack` / `CanForward`）。**開いた結果で `Step` と `Drop` のどちらを呼ぶか、1 つの `ioMu` の中で行うこと、`history:changed` を送ることは `desktop` にあり対象外**（IMP-191, IMP-310, IMP-323。[BUG-023](../bugs/2026-11-08-bug-023-history-step-on-open-failure.md)）。E2E で見る（40.5） |
+| FR-052 | UT-805 | 表示用のパスの算出だけを見る。**ツリールートを変えた後に表示用のパスを差し替えること（IMP-319 の `TreeRootDTO`。[BUG-068](../bugs/2026-12-13-bug-068-tree-root-change-display-path.md)）は `desktop` と画面にあり対象外**（E2E-224・E2E-247・E2E-250。4.133.0） |
+| FR-053 | UT-105 | **画像へのリンクは v1.2.0 から既定のアプリへ渡さず、MarkView で開く**（`IsOpenable` と `IsImage`。UT-105）。リンクを開く処理は GUI と `desktop`。**開けないファイルを OS へ渡す経路は FR-050 の行**（UT-701 / UT-702 は 4.78.0 で FR-050 の行へ移した） |
+| FR-054 | UT-707, UT-803, UT-837 | 起動するものがいま動いている MarkView だけであることと引数（UT-707）、新しいウィンドウのツリールート（UT-803 のケース 18〜23）、ずらす段数と量、収まらない向きだけ 1 段目に戻すこと（UT-837）。**メニューの項目・パスの確かめの呼び出し・見出しから開くこと・失敗の知らせはフロント側と `desktop` で対象外**（ツリーのパスの確かめそのものは UT-308）（4.187.0） |
+| FR-060 | UT-207, UT-227, UT-231, UT-826 | コピー元データの保持。操作はフロント側。**Front Matter の原文はコードブロックではなく、コピーのボタンの対象にならない**（UT-227 のケース 6。FR-029。4.118.0）。 |
+| FR-061 | UT-207, UT-815, UT-217, UT-231 | コピー元データの保持（UT-207）と、**生 HTML で偽装した `data-source` をコピーに使わないこと**（UT-815 の `ownSource`。[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。照合に使う図のブロックの目印は UT-217。操作はフロント側 |
 | FR-062 | — (GUI) | |
-| FR-063 | UT-217, UT-815 | 書かれたとおりのリンク先を Go が渡すこと（`data-link`。UT-217）と、**生 HTML で偽装した `data-link` をフロントが使わないこと**（UT-815。描画スモーク）。メニューの表示・項目の可否・`Copy` の中身はフロント側で対象外。E2E-371〜E2E-373 が見る |
-| FR-070 | UT-208 | ハイライトがテーマ非依存に出力されること |
-| FR-071 | UT-502, UT-703 | 設定不在時の既定値と、OS 設定の解釈 |
-| FR-080 | — (GUI) | 折りたたみの中への移動を含み、DOM とレイアウトが要る。E2E-271 が見る。**表の並べ替えで検索が閉じることは E2E-361 が見る** |
+| FR-063 | UT-217, UT-815, UT-235 | 書かれたとおりのリンク先を Go が渡すこと（`data-link`。UT-217）と、**生 HTML で偽装した `data-link` をフロントが使わないこと**（UT-815。描画スモーク）。メニューの表示・項目の可否・`Copy` の中身はフロント側で対象外。E2E-371〜E2E-373 が見る |
+| FR-070 | UT-208, UT-209, UT-221, UT-507, UT-508 | **選んだテーマが、テーマに触れていないウィンドウの保存や、そのウィンドウのペインの開閉で消えないこと**（UT-507 のケース 2・7、UT-508 のケース 1・2。BUG-031）。ハイライトがテーマ非依存に出力されること（UT-208）。**文字色は `style` を `md-color-*` のクラスへ置き換え、Dark の色を CSS で当てられる出力にすること**（UT-209 のケース 25〜27・35）と、Dark の値の一覧（UT-221）。**Dark で Dark の色で描くこと（CSS）はフロント側** |
+| FR-071 | UT-502, UT-703, UT-508 | 設定不在時の既定値と、OS 設定の解釈。**テーマに触れずに設定を変えても、空文字（OS 追従）を保ち、保存値も消さないこと**（UT-508。`UpdateConfig` から呼ぶことは `desktop` にあり対象外。E2E-282 / E2E-311 が見る） |
+| FR-072 | UT-502, UT-503, UT-504, UT-505, UT-507, UT-816, UT-826, UT-235, UT-227, UT-835, UT-838, UT-205 | 設定の既定値・読み込み・保存（UT-502〜UT-505, UT-507）と、描画スモークの判定（Mermaid の見た目は UT-816、図にせず原文を見せること・資産を読まないこと・数式・切って戻すことは UT-826）。**ボタンとキー・読んでいた所を動かさないこと・検索のリセット・編集欄が開いているときに拒むことはフロント側で対象外**（E2E-441, E2E-442）。**GitHub と同じ見た目かは、見比べ（E2E-231〜E2E-234）と BR-055 の道具が見る**（4.133.0） **TOML の本文の裸の URL の範囲**は UT-227 のケース 18・19（4.172.0。[BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)）。**図の見た目の設定の `GitHub` と同じ見た目になること**は UT-835 のケース 12（4.172.0） **コードの表示の図があるまま入れて切っても、原文が 2 つ並ばないこと**は UT-838 のケース 7・8（4.187.0） |
+| FR-073 | UT-502, UT-503, UT-504, UT-505, UT-507, UT-835 | 設定の既定値・読み込み・丸め・保存（UT-502 のケース 10、UT-503 のケース 11・12、UT-504 のケース 22〜26、UT-505 のケース 8、UT-507 のケース 4）と、**選んだ見た目と色で描かれること・図の原文の指定が勝つこと・グラフの色分けが残ること**（UT-835。描画スモーク）。**枚の操作・描き直しの間の扱い・拡大画面と PNG 保存での見た目はフロント側で対象外**（E2E-451〜E2E-455）。WebKitGTK の色は手動テストだけが見る（4.172.0） |
+| FR-080 | UT-840 | **決めた文字だけをハイライトし、解くと元へ戻ることの判定だけ**（4.198.0。BUG-137）。検索バー・件数・移動（折りたたみの中への移動を含む）は、DOM とレイアウトが要る。E2E-271 が見る。**表の並べ替えで検索が閉じることは E2E-361 が見る** |
 | FR-081 | UT-505 | 倍率が保存されない構造であること。範囲の丸めと適用はフロント側 |
-| FR-090 | UT-704 | 起動前の検査と引数の組み立て。起動そのものは行わない |
+| FR-090 | UT-704, UT-105, UT-308 | 起動前の検査と引数の組み立て（UT-704）。**エディタで開けるのは文字のファイルだけ**（`IsText`。UT-105、ツリーからの `WantText`。UT-308）。起動そのものは行わない。**開いた時点の対象を控えること（`editorTarget`）は `desktop` にあり対象外**。**渡す文書がディレクトリなら起動しないこと**は UT-704 のケース 13。**再解析ポイントのファイル（`ModeIrregular`）でもエディタで開けること**は、判定（`mdfile.NotFile`）だけを UT-105 のケース 15・16 が見る。`OpenWith`（IMP-171 の 4）がその判定を使うことは単体テストでは見られない（UT-704 の NOTE。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0） |
 | FR-091 | UT-705 | 一覧の生成。選択ウィンドウはフロント側 |
 | FR-100 | UT-801 | **取得元（`buildinfo`）のみ。** `GetAbout` が何を渡すかは対象外。E2E-301 が見る |
 | FR-101 | — (BUILD) | ライセンス全文の生成は BR-040、埋め込みは go:embed |
-| FR-110 | UT-106 | エラー種別の判別（`document` の番兵）。**`ErrorDTO.Kind` への写像（IMP-315。`open-failed` を含む）は `desktop` にあり対象外**（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)） |
-| FR-111 | UT-213, UT-807 | recover の記録は UT-807 |
+| FR-110 | UT-106, UT-308, UT-115, UT-120, UT-706, UT-311, UT-126, UT-129, UT-707 | エラー種別の判別（`document` の番兵。**`ErrNotMarkdown` は `ErrNotSupported` になった**。開ける拡張子の名前のディレクトリも `ErrNotSupported`。UT-106 のケース 5・6）と、ツリーの操作で消えたファイルを `ErrMissing` にすること（UT-308）。**v1.2.0 の通知の出どころ**: 書き込めない・修飾を付けられない・編集できないブロックを、通知しない `ErrStale` に写さないこと（UT-115 のケース 26・31。古い指示として通知しないものはケース 27）、取り消し線を全体で外した印（`widened`。UT-115 のケース 29、UT-120 のケース 5・22）、ディレクトリでないものをファイルマネージャへ渡さない `ErrNotDir`（UT-706）。**`ErrorDTO.Kind` への写像と文言（IMP-315。`open-failed` を含む）は `desktop` にあり対象外**（[BUG-013](../bugs/2026-09-14-bug-013-link-open-failure-state-screen.md)） **ツリールートを移せない理由の種別（無い・ディレクトリでない・権限）のもと**は UT-311（4.133.0） **コメントを書くと見え方が変わる文書では書かず、理由を出すための番兵 `ErrNoCommentPlace` を返すこと**は UT-126 のケース 5 と UT-129 のケース 2、それを `ErrStale` に写さないことは UT-131 のケース 10（4.172.0） **新しいウィンドウを開けない理由の種別のもと**（ファイルが無い `ErrNotFound` と、起動の失敗）は UT-707 のケース 1・6（4.187.0） |
+| FR-111 | UT-213, UT-405, UT-807, UT-228, UT-229, UT-235, UT-208 | **コードブロックの色付けの失敗が、文書の全体に及ばないこと**は UT-208 のケース 16（4.258.0）。recover の記録は UT-807。**監視の切り替えが通知の送信で止まらないこと**は UT-405 のケース 4（4.120.0）、**監視中のディレクトリでイベントが続く間に切り替えても、錠を持ったまま fsnotify を待たずに戻ること**は UT-405 のケース 5（4.154.0。BUG-077）、**切り替えでハンドルを 2 回閉じないこと**と**閉じ終わらなくても戻ること**は UT-405 のケース 6・7（4.193.0。BUG-134）。**Front Matter の上限を超える入力と、自分を指す別名・何重にも広がる別名で止まらず、本文を描くこと**は UT-228 のケース 14〜16 と UT-229 のケース 11・12（4.118.0）。 |
 | FR-120 | — (GUI) | ボタンの付与と「縮小表示中」の判定はフロント側（IMP-228）。E2E-351 が見る |
 | FR-121 | — (GUI) | 原寸表示の切り替えと引き継ぎはフロント側（IMP-228）。E2E-352 が見る |
 | FR-122 | — (GUI) | 拡大画面はフロント側（IMP-253）。**SVG の輪郭がぼやけないことは、両エンジンで目で見るしかない**（E2E-353。NFR-061）。再描画での差し替えは E2E-354 |
-| FR-130 | UT-217, UT-814, UT-815 | 並べ替えの対象になる表の目印（UT-217）、**比較の規則（UT-814。本番の `tablesort.js` を描画スモークが呼ぶ）**、生 HTML の表を対象にしないこと（UT-815。照合は `refs.js`）。**ボタンの操作・降順での空のセル・再描画での保持はフロント側**（E2E-361, E2E-362） |
-| FR-140 | UT-114, UT-116, UT-505, UT-809 | 開始できる条件と、読み込みの後の扱いの**判断**（`EditSession`。IMP-109）、状態を保存しないこと（UT-505）、**文書の切り替えかどうかの入力になる同じファイルの判定**（UT-809。FR-121 / FR-122 / FR-130 / FR-144 の引き継ぎにも使う）。**ボタンの淡色・枠とラベル・呼び出し側の錠は対象外**。E2E-381 が見る |
-| FR-141 | UT-107, UT-108, UT-109, UT-115, UT-217, UT-218, UT-815 | 書き換える 1 バイトの位置（改行コードと BOM を含む）と、指示を拒む判断。**見た目の即時反転とフォーカスの復帰はフロント側**。E2E-383 が見る |
-| FR-142 | UT-107, UT-108, UT-110, UT-115, UT-217, UT-218, UT-815 | セルのソースの範囲と、縦棒のエスケープ・補われたセル。**編集欄の操作（`Enter` / `Esc` / IME / 貼り付け）はフロント側**。E2E-384 が見る |
-| FR-143 | UT-107, UT-111, UT-112, UT-115, UT-116 | 1 バイトも変えない置き換え・一時ファイル・読み取り専用・変更の検知の**判断**。**読み直した内容が書き込んだ内容と一致するときだけ鍵を使うこと（`ExpectDigest`）は UT-116 のケース 10・11。** **読み直しと書き込みを 1 つずつ行う錠と、書き込みの直後の鍵の引き継ぎを呼ぶことは `desktop`（IMP-195）にあり対象外。** E2E-383 の確認内容 5 と E2E-385 / E2E-386 が見る |
-| FR-144 | UT-111, UT-113, UT-114, UT-115 | 履歴の上限と、取り出しと確定の分離。**`Ctrl+Z` の振り分け（入力欄では入力欄の取り消し）はフロント側**。E2E-387 が見る |
+| FR-123 | UT-821, UT-822, UT-823, UT-122, UT-112, UT-502, UT-503, UT-504, UT-505, UT-824 | 受け取った PNG の確かめと上限（UT-821）、保存の名前（UT-822）、書き込み方の判断（UT-823）、新しいファイルの作成と権限（UT-122）、上書きとシンボリックリンクの実体のディレクトリの一時ファイル（UT-112 のケース 12）、倍率と背景の設定（UT-502〜UT-505）。**保存の枚・図を PNG にすること・保存ダイアログ・文書の版の確かめと取りやめ・書き込みの錠（`pngMu`）・知らせは画面と `desktop` で対象外**（IMP-197, IMP-254, IMP-255）。E2E-421・E2E-422・E2E-423・E2E-424・E2E-425 が見る（`os.Lstat` で調べて `Create` / `Replace` を呼び分けることは E2E-424）。**base64 の長さの確かめ・`Check` を呼ぶことと誤りの写像・`ValidKind` と番号の確かめ・表示中の文書へ保存しないこと（`session.SameFile`。判定そのものは UT-809。L1 で表示中の文書を指すシンボリックリンクを選べば作れるが、手動テストには足さない）は、レビューで担保する**（4.118.0。E2E の ID と書き分けは 4.120.0） **WaveDrom の図の種類と名前**は UT-822 のケース 11・12、**保存ダイアログの初めのディレクトリ**は UT-824（4.133.0） |
+| FR-124 | UT-838 | 切り替えの表示・原文の行・図を作り直さないこと・ボタンの名前・描き直しと `GitHub view` をまたぐこと（UT-838。描画スモークが本番の `codeview.js` を動かす）。**ボタンの置き場所・キーでの操作・押した図の位置を保つこと・編集欄との出入り・再描画での引き継ぎは対象外**（E2E-355, E2E-356。4.187.0） |
+| FR-125 | — (GUI) | 重ねて出すバーはフロント側と CSS（IMP-258）。**図・表・コードがはみ出すかは、描画エンジンの実際の大きさで決まる**（4.187.0。E2E-254 が見る） |
+| FR-126 | — (GUI) | 表を拡大画面へ移して戻すのはフロント側（IMP-259, IMP-253）（4.187.0。E2E-357・E2E-358 が見る） |
+| FR-127 | UT-841, UT-502, UT-503, UT-505, UT-507 | **消える・残る・位置が変わらないことと、保存に渡す値の判定だけ**（UT-841）。設定の既定と読み書き（UT-502 のケース 12、UT-503 のケース 14、UT-505 のケース 8、UT-507 のケース 4）。ツールバーのボタン・キー・見た目はフロント側（IMP-274）。E2E-359 が見る（4.318.0） |
+| FR-130 | UT-217, UT-814, UT-815 | 並べ替えの対象になる表の目印（UT-217）、**比較の規則（UT-814。本番の `tablesort.js` を描画スモークが呼ぶ）**、生 HTML の表を対象にしないこと（UT-815。照合は `refs.js`）。**ボタンの操作・降順での空のセル・再描画での保持はフロント側**（E2E-361, E2E-362）。**ファイルツリーの名前の比べ方（FR-038）と同じ規則であることは、同じ例で UT-814 のケース 19・20 と UT-302 が確かめる**（BR-054。4.118.0）。 |
+| FR-140 | UT-114, UT-116, UT-117, UT-505, UT-809, UT-131 | 開始できる条件と、読み込みの後の扱いの**判断**（`EditSession`。IMP-109。**画像ファイルでは始められない**。UT-114 のケース 21。`Editable()` が偽の画像ファイルと真の図のファイルは UT-117 のケース 5・11・13）、状態を保存しないこと（UT-505）、**文書の切り替えかどうかの入力になる同じファイルの判定**（UT-809。FR-121 / FR-122 / FR-130 / FR-144 の引き継ぎにも使う）。**ボタンの淡色・枠とラベル・呼び出し側の錠・編集欄が開いている間の操作の表（拒む・保留する）は対象外**。E2E-381 が見る **コメントペインを出しても、編集モードを始めていなければ本文を書き換えられないこと**は UT-131 のケース 6（4.172.0） |
+| FR-141 | UT-107, UT-108, UT-109, UT-115, UT-217, UT-218, UT-815 | 書き換える 1 バイトの位置（改行コードと BOM を含む）と、指示を拒む判断。**脚注の中のタスクで、押したものと別の項目を書き換えないこと**（UT-109 のケース 13、UT-217 のケース 27、UT-218 のケース 15。[BUG-027](../bugs/2026-11-08-bug-027-footnote-edit-ref-order.md)）。**見た目の即時反転とフォーカスの復帰はフロント側**。E2E-383 が見る |
+| FR-142 | UT-107, UT-108, UT-110, UT-115, UT-217, UT-218, UT-815 | セルのソースの範囲と、縦棒のエスケープ・補われたセル。**脚注の中の表**（UT-110 のケース 23、UT-218 のケース 16。BUG-027）。**編集欄の操作（`Enter` / `Esc` / IME / 貼り付け・`Save` / `Cancel`・フォーカスが外れても開いたまま）はフロント側**。E2E-384 が見る |
+| FR-143 | UT-107, UT-111, UT-112, UT-115, UT-116, UT-118, UT-119, UT-120, UT-121, UT-123, UT-126, UT-127, UT-129, UT-130, UT-131, UT-132 | 1 バイトも変えない置き換え・一時ファイル・読み取り専用・変更の検知の**判断**。**読み直した内容が書き込んだ内容と一致するときだけ鍵を使うこと（`ExpectDigest`）は UT-116 のケース 10・11。** **書き込む内容を解き直して確かめること**（コードブロックと図は UT-118 のケース 23 と UT-119 のケース 4・5・15、修飾は UT-120 のケース 21 と UT-121 のケース 11）。**読み直しと書き込みを 1 つずつ行う錠と、書き込みの直後の鍵の引き継ぎを呼ぶことは `desktop`（IMP-195）にあり対象外。** E2E-383 の確認内容 5 と E2E-385 / E2E-386 が見る。**書き込み（IMP-107）が `Mode().IsRegular()` ではなく `mdfile.NotFile` で判定すること**（`ModeIrregular` のファイルにも書ける）は、判定だけを UT-105 のケース 15・16 が見る。書き込みがその判定を使うことは、`ModeIrregular` のファイルを作れないため単体テストでは見られない（レビューと実機。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0）。**書き込み先がディレクトリなら `ErrNotFound` で書き込まないこと**は UT-112 のケース 11（4.107.0） **コメントの書き込みも、書き換える所のほかを 1 バイトも変えないこと**は UT-126 のケース 18・UT-127 のケース 3・14・UT-129 のケース 12・17（4.172.0） **コメントの印だけを変えるとき、注釈のほかの所と本文が 1 バイトも変わらないこと**は UT-132（4.187.0） |
+| FR-144 | UT-111, UT-113, UT-114, UT-115, UT-123, UT-131 | 履歴の上限と、取り出しと確定の分離。**コードブロックと修飾も 1 回の操作が 1 回の取り消し**（UT-115 のケース 30）。**`Ctrl+Z` の振り分け（入力欄では入力欄の取り消し）はフロント側**。E2E-387 が見る **2 か所以上の書き換えを 1 回で戻すこと**は UT-123 のケース 8 と UT-131 のケース 16、**編集モードを終えたときに残すコメントの履歴**は UT-113 のケース 9〜13 と UT-131 のケース 18〜25（4.172.0） |
+| FR-145 | UT-108, UT-114, UT-115, UT-118, UT-119, UT-217, UT-222, UT-815, UT-123, UT-130, UT-131 | 目印の解読（UT-108）と照合（UT-115）、Markdown の中のブロックの範囲・改行・前置き・囲いの延長・編集できないブロック（UT-118）、図のファイルの書き換えと図の数の確かめ（UT-119）、目印の付与と `data-locked`（UT-217）、位置（UT-222）、図のファイルでは編集モードを始められること（UT-114 のケース 21。4.81.0 で書き足した）、**生 HTML で装ったブロックを画面が対象にしないこと**（UT-815 のケース 19・20）。**編集欄の操作（ダブルクリック・`Ctrl+Enter`・`Tab` の字下げ・確定前の表示・開き直し）はフロント側**。E2E で見る（40.5） **行数が変わったときに、コメントの行番号を同じ書き込みで直すこと**は UT-130 と UT-131 のケース 15〜17（4.172.0） |
+| FR-146 | UT-108, UT-115, UT-116, UT-120, UT-121, UT-209, UT-217, UT-220, UT-222, UT-224, UT-225, UT-226, UT-815, UT-817, UT-232, UT-238 | 絵文字のショートコードの位置と、画面と同じ数え方（UT-238 のケース 9。4.208.0）、目印の解読と照合（UT-108, UT-115）、書き込みの規則と例（UT-120）、書き込まない場合（UT-121）、`strike` の許可（UT-209）、修飾の目印（UT-217）、**Go 側の見える文字の数え方**（UT-220）、修飾できるブロックの数（`Texts`。UT-222）、**画面側の数え方との一致**（UT-817。描画スモーク。Chromium だけ）、生 HTML の目印を画面が対象にしないこと（UT-815 のケース 21・22）。**図のファイルと画像ファイルは対象外**（修飾の目印を付けない。UT-116 のケース 14、UT-224 のケース 7、UT-225 のケース 6、UT-226 のケース 4。指示を拒む。UT-115 のケース 25）。**脚注の戻りリンクを選択から外すこと**（UT-120 のケース 23。4.78.0）。**選択の取り方・ショートカット・ボタンとメニューの淡色・書き込み前の見た目・再描画の後の選択の当て直しはフロント側**。E2E で見る（40.5） |
+| FR-147 | UT-108, UT-120, UT-121, UT-209, UT-220, UT-221, UT-817 | 目印の解読（UT-108。4.81.0 で書き足した）、色の書き込み・替える・外す（UT-120, UT-121）、`style` の許可と `md-color-*` への書き換え（UT-209 のケース 25〜29・35・36）、色として読むタグ（UT-220 のケース 16）、色の一覧（UT-221）、画面側の数え方との一致（UT-817）。**Dark で Dark の色で描くこと（CSS）と、色の一覧のサブメニューはフロント側** |
+| FR-150 | UT-108, UT-115, UT-118, UT-209, UT-217, UT-222, UT-230, UT-231, UT-815, UT-822, UT-825 | ブロックの取り出し（UT-231）・目印（UT-217, UT-108）・書き換え（UT-118, UT-222, UT-115）・サニタイズ（UT-209）・行番号の目印（UT-230）・保存の名前（UT-822）。**描画・描けない理由・原文を実行しないこと・大きさの見積もりはフロント側にあり、描画スモークの判定（UT-825）と目印の照合（UT-815）だけを見る。** 操作と L1 の見え方は E2E-431・E2E-433（4.133.0） |
+| FR-151 | UT-105, UT-115, UT-117, UT-119, UT-230, UT-232, UT-301, UT-307, UT-822 | 拡張子（UT-105）・読み込み（UT-117）・変換（UT-232）・書き換え（UT-119）・ツリー（UT-301, UT-307）・行番号の目印（UT-230）・保存の名前（UT-822）。表示は E2E-432（4.133.0） |
+| FR-160 | UT-116, UT-124, UT-131, UT-233, UT-502, UT-503, UT-504, UT-505, UT-507, UT-836, UT-838 | コメントとして読むもの（置かれた所は UT-233、中身は UT-124）、`Load` が一覧を作ること（UT-116 のケース 15・16）、**控えた文字からいまの行を求めること**（UT-836。描画スモーク）、ペインを出す設定（UT-502〜UT-505, UT-507）。**●の高さ・まとめ方・吹き出し・ハイライトの見た目・大きな文書での速さはフロント側で対象外**（G26 の手動テスト。4.172.0） **図のコードに付いたコメント**（4.187.0）: 図を描く前も後も見つかり、範囲はコードが見えている間だけあること（UT-836 の t・ケース 12）と、切り替えをまたいでも同じこと（UT-838 のケース 6） |
+| FR-161 | UT-113, UT-123, UT-125, UT-126, UT-127, UT-128, UT-130, UT-131, UT-218, UT-230, UT-233, UT-836 | 書く形（UT-125）、付ける（UT-126）、直す・消す（UT-127）、途中のものの取り除き方（UT-128）、コードブロックの書き換えに伴う行番号の直し（UT-130）、**ペインを出していない間と、古い一覧の指示を拒むこと**（UT-131 のケース 4・5）、本文を描き直さなくてよいこと（UT-233 のケース 12・UT-123 のケース 10〜17）、控えの作り方（UT-836 のケース 5〜8）。**ボタン・入力欄・キー・前の操作が済むまで受け付けないこと（E2E-468 の手順 6）・書き込みの後の表示はフロント側と `desktop` で対象外**（G26 の手動テスト。4.172.0） |
+| FR-162 | UT-123, UT-128, UT-129, UT-131, UT-836 | まとめ直しとすべて削除の結果と行番号（UT-129）、取り除いても見え方が変わらないこと（UT-128）、1 回で全部戻ること（UT-129 のケース 16）。**知らせと、ペインの上端のボタンはフロント側で対象外**（E2E-466。4.172.0） |
+| FR-163 | UT-124, UT-125, UT-126, UT-127, UT-129, UT-131, UT-132, UT-836, UT-839, UT-502, UT-503, UT-505, UT-507 | 読み方（UT-124 のケース 20 から後ろ）、書き方（UT-125 のケース 12〜）、付ける・直す（UT-126 のケース 21・22、UT-127 のケース 22〜27）、**印だけを変え、ほかのバイトを変えないこと**（UT-132）、完了したものだけを消すこと（UT-129 のケース 19〜23）、版の照合と取り消し（UT-131 のケース 29・30）、ハイライトの名前と重なりの順（UT-836 のケース 9・11）、まとめた●の色・色ごとの数・`Hide done` の番号（UT-839）、**まとめ直しでの色の書き足し（UT-129 のケース 4・6・26〜28）・`Done` と `Reopen` の後の色（UT-839 のケース 9）・設定の既定と保存（UT-502 のケース 11、UT-503 のケース 13、UT-505 のケース 8、UT-507 のケース 4）**（4.317.0）。**色の見た目・ボタンとキー・設定を変えたときに保存されることはフロント側で対象外**（4.187.0） |
+| FR-164 | UT-839 | 未完了の数と、移る順（UT-839 のケース 3・4）。**スクロール・吹き出し・キー・ボタンの淡色・起点を見えている範囲の端から取ることはフロント側で対象外**（4.187.0） |
 | UI-010 | — (GUI) | |
-| UI-011 | UT-504 | ウィンドウサイズの下限の丸め。配置は GUI |
-| UI-012 | — (GUI) | |
+| UI-011 | UT-504, UT-820, UT-837 | ウィンドウサイズの下限の丸め（UT-504）と、**画面の 90 % に収める計算**（UT-820。4.105.0。[BUG-035](../bugs/2026-11-30-bug-035-window-fit-screen.md)）。**画面の大きさの取得・ウィンドウへの適用・中央への配置は `desktop` の起動の処理（IMP-193）にあり対象外**（E2E-312 が見る） **保存されていた最小より小さい値を、最小の値で開くこと**は UT-504 のケース 5・7・27〜29、**新しいウィンドウをずらす段数**は UT-837（作業領域と拡大率を求めるのは `desktop` で対象外。4.187.0） |
+| UI-012 | UT-834 | **表示スケール 175 % で、Mermaid の図の文字が切れないことと、位置の記録に整数を渡すことの判定だけ**（4.159.0。BUG-083。後のほうは 4.197.0。BUG-136）。アイコンや境界線がぼやけないことは GUI |
 | UI-013 | — (GUI) | ウィンドウタイトルの設定は Wails API |
-| UI-020 | — (GUI) | |
-| UI-021 | — (GUI) | |
+| UI-020 | — (GUI) | ツールバーの並びと区切り・戻る / 進むと修飾のボタン（v1.2.0）はフロント側 |
+| UI-021 | UT-804, UT-843 | ボタンの淡色はフロント側（GUI）（4.102.0 で `—` から UT を挙げる形に改めた。UT の根拠との双方向の一致。UT-902）。**淡色の判断の材料**（戻れるか・進めるかの `CanBack` / `CanForward` は UT-804、画像ファイルでは編集モードを始められないことは UT-114 のケース 21、エディタで開けるかの `IsText` は UT-105）は Go 側にある。**UT-843 は、図の中のリンクのフォーカスの枠だけを見る**（4.326.0。BUG-237） |
 | UI-022 | — (GUI) | |
 | UI-023 | — (GUI) | |
 | UI-024 | — (GUI) | 文言はフロント側の定義 |
 | UI-025 | UT-604 | アイコンの配信。表示は GUI |
 | UI-026 | — (GUI) | 判定は純粋な算術だが `frontend/` にあり、JS のテスト基盤を持たない（AR-050, BR-001）。E2E-246 が見る |
-| UI-030 | — (GUI) | |
-| UI-031 | — (GUI) | キー入力を送る経路が無い（E2E-002）。**検証は E2E-242 の確認内容 5〜12（手動）だけである。** **rc.3 では未実装のまま OK が付いていた**（[BUG-007 の 9 章](../bugs/2026-09-05-bug-007-viewer-focus-on-open.md)）|
+| UI-027 | — (GUI) | 見た目の値は表示仕様（DSP-024）が定める。**PlantUML と WaveDrom を図にしないこと・数式の見せ方・Mermaid の見た目は描画スモーク**（FR-072 の行の UT-816, UT-826）、ボタンの出し方・並べ替えのボタンを隠すこと・位置を保つことは E2E-441・E2E-442（4.133.0） |
+| UI-028 | — (GUI) | 枚の見た目と操作はフロント側（IMP-256）。E2E-451・E2E-454 が見る。使われていない文言が無いことは `scripts/jscheck`（UT-830。4.172.0） |
+| UI-030 | UT-301 | 見出しの行のボタン・横スクロールはフロント側（GUI）（4.102.0 で `—` から UT を挙げる形に改めた。UT の根拠との双方向の一致。UT-902）。**種類ごとのアイコンの材料（`Node.Kind`）は UT-301 のケース 10** |
+| UI-031 | — (GUI) | キー入力を送る経路が無い（E2E-002）。**検証は手動テストだけである**——E2E-242 の確認内容 5〜12 と、E2E-247 の確認内容 11（ツリーの右クリックメニューのキー操作。4.81.0 で書き足した）。**`v1.0.0-rc.2` / `rc.3` では未実装のまま OK が付いていた**（rc.2 は [BUG-007 の 9 章](../bugs/2026-09-05-bug-007-viewer-focus-on-open.md) が記録している。4.105.0 で版を書いた。それまでは「rc.3」とだけ書いていた） |
+| UI-032 | — (GUI) | メニューの見た目と操作はフロント側。**押された操作の検査と、`Copy relative path` の相対パスの算出は FR-036 の行**（UT-308, UT-706, UT-805。4.102.0） |
+| UI-033 | — (GUI) | 枚の見た目と操作はフロント側。**文言の拡張子の材料（一覧と並び）は UT-105 のケース 14、保存は FR-037 の行** |
+| UI-034 | UT-309 | ツールチップの日時の材料（`Node.Created` / `Node.Modified`。0 は取れなかった）。**並べ替えボタンと枚・ラジオボタンと向きのボタン・ツールチップの書き方（`not available` を含む）・フィルターの枚との排他は画面側で対象外**。E2E-249 が見る（4.118.0。E2E の ID は 4.120.0） |
+| UI-035 | — (GUI) | ボタンの位置・淡色・フォーカス・`Alt+↑` の可否はフロント側。移る先の確かめだけは FR-039 の行の UT-311。E2E-250 と E2E-241 が見る（4.133.0） |
 | UI-040 | — (GUI) | |
 | UI-041 | — (GUI) | |
-| UI-050 | — (GUI) | |
-| UI-051 | — (GUI) | **フォーカス管理は `frontend/js/viewer.js`（IMP-220）にあり対象外。** キーボードでのスクロールを見るのは E2E-253 だけである |
-| UI-052 | — (GUI) | 表示の契機となるエラーは UT-104, UT-213 |
-| UI-053 | — (GUI) | E2E-351 が見る |
+| UI-050 | UT-828, UT-844 | **画面の枠の外に余分な大きさができていないか**（UT-828。[BUG-057](../bugs/2026-12-13-bug-057-page-shift-mermaid-tooltip.md)）と、**本文の左右の端の位置**（UT-844。4.329.0）の判定だけ。横スクロールは GUI（4.133.0） |
+| UI-051 | UT-829 | **アウトラインの項目を押した後だけ**（ケース 8。4.334.0。BUG-243）。ほかのフォーカス管理は `frontend/js/viewer.js`（IMP-220）にあり対象外。キーボードでのスクロールを見るのは E2E-253 と E2E-252 の確認内容 5 だけである |
+| UI-052 | — (GUI) | 表示の契機となるエラーは UT-104, UT-213（**画像ファイルも同じ閾値**。UT-117 のケース 1〜3） |
+| UI-053 | UT-217, UT-838, UT-841 | ボタンの表示と操作はフロント側（GUI）（4.102.0 で `—` から UT を挙げる形に改めた。UT の根拠との双方向の一致。UT-902）。E2E-351 が見る（図の PNG 保存のボタンは E2E-421。4.120.0）。**編集できないコードブロックの淡色の材料（`data-locked`）は UT-217 のケース 23 と UT-222 のケース 7** **コードと図の切り替えのボタンの名前が、押すと出るほうを言うこと**は UT-838 のケース 5（4.187.0）。**非表示の間に消えるボタンと残るボタン**は UT-841（4.318.0） |
 | UI-054 | — (GUI) | ボタンの表示と操作はフロント側。比較の規則は UT-814。E2E-361 が見る |
 | UI-055 | — (GUI) | 編集できる要素の印（DSP-126）はフロント側。**どの要素が編集できるかの目印は UT-217**。E2E-382 が見る |
-| UI-060 | UT-805 | 表示するパスの算出**まで**（状態画面の対象のパス `ErrorDTO.DisplayPath` も同じ算出を使う。IMP-307）。**ステータス領域の DOM は対象外**であり、同梱資産に壊されていないかを見るのは E2E-239 / E2E-240、文書の id に乗っ取られていないかを見るのは E2E-327、状態画面の間に対象のパスが出ることを見るのは E2E-322 である（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)） |
+| UI-056 | UT-844, UT-845 | **本文の左端が列の右端にそろうこと**（UT-844。4.329.0）と、**Front Matter の表の行の高さ**（UT-845。4.337.0。BUG-246）の判定だけ。番号の列の位置・幅・桁・文字・選べないこと・同じ高さの番号はフロント側（IMP-267, DSP-130）。**番号のもとになる目印は FR-028 の行（UT-230）**。E2E-411 が見る（4.118.0。E2E の ID は 4.120.0） |
+| UI-057 | UT-227, UT-228, UT-229, UT-845 | 表の形（一番外は縦の表・入れ子は横の表・リストは 1 行の表。UT-228, UT-229）、**原文がコードブロックではなく、コピーと編集のボタンの対象にならない形で出ること**（UT-227 のケース 6）、読めないときの行（`data-error`。UT-227 のケース 8・9）。**原文の字句の色が本文の YAML と同じこと**（UT-845。描画スモーク。4.335.0。BUG-244）と、**表の行番号の高さ**（同じ。4.337.0）。**そのほかの見た目（本文の表と同じ体裁・表の中の横スクロール）と理由の文言（`strings.js`）はフロント側で対象外**。E2E-413・E2E-414 が見る（4.118.0。E2E の ID は 4.120.0） |
+| UI-058 | UT-821 | 上限（一辺 65,535 px・面積 2^26 画素）を Go 側で確かめること（UT-821）。**枚の見た目と操作・上限を超える倍率を淡色にすること・初めの値・フォーカス・保存の途中の扱いはフロント側で対象外**（IMP-254）。上限の値は `InitialStateDTO` でフロントエンドへ渡る（IMP-303）。E2E-421・E2E-423・E2E-425 が見る（4.118.0。E2E の ID は 4.120.0） |
+| UI-059 | UT-839 | ペイン・●・吹き出し・入力欄・上端のボタンはフロント側（IMP-280）。G26 の手動テストが見る。位置を求める規則は UT-836（FR-160 の行。4.172.0） **まとめた●の色と、`Hide done` で番号が変わらないこと**は UT-839 のケース 2・5（4.187.0） |
+| UI-060 | UT-103, UT-805 | 右の行数（UT-103）と、表示するパスの算出**まで**（状態画面の対象のパス `ErrorDTO.DisplayPath` も同じ算出を使う。IMP-307）。**ステータス領域の DOM は対象外**であり、同梱資産に壊されていないかを見るのは E2E-239 / E2E-240、文書の id に乗っ取られていないかを見るのは E2E-327、状態画面の間に対象のパスが出ることを見るのは E2E-322 である（[BUG-012](../bugs/2026-09-14-bug-012-state-screen-previous-document.md)）。**図の PNG 保存の知らせ（`Saved …`。4.114.0）は E2E-421 が見る**（4.120.0） |
 | UI-070 | — (GUI) | |
 | UI-080 | — (GUI) | ヒット数が折りたたみの中を含むことも E2E-271 が見る |
 | UI-085 | — (GUI) | E2E-371・E2E-372（確認内容 2）・E2E-373 が見る |
 | UI-090 | — (GUI) | |
-| UI-100 | — (GUI) | `Environment` 行の組み立ては UT-801。**何を渡すかは E2E-301 が見る** |
+| UI-100 | UT-801 | `Environment` 行の組み立ては UT-801。ウィンドウの表示はフロント側（GUI）（4.102.0 で `—` から UT を挙げる形に改めた。UT の根拠との双方向の一致。UT-902）。**何を渡すかは E2E-301 が見る** |
 | UI-101 | — (GUI) | |
 | UI-102 | UT-701 | URL を開く経路 |
 | UI-103 | UT-705 | 一覧の内容と順序。画面はフロント側 |
-| UI-104 | — (GUI) | E2E-353 が見る |
-| UI-105 | UT-208 | 配色をテーマで切り替えられる出力であること |
-| UI-110 | UT-503 | |
-| UI-111 | UT-505 | 倍率・最大化状態・編集モードの状態のキーを持たないこと（UT-505）。**取り消し履歴・並べ替え・原寸表示・拡大画面の状態は、保存する経路が無いことで満たし、レビューで担保する** |
+| UI-104 | — (GUI) | E2E-353 が見る（`S` のキーで開く PNG 保存の枚は E2E-425。4.120.0） |
+| UI-105 | UT-208, UT-209, UT-221 | 配色をテーマで切り替えられる出力であること（ハイライトは UT-208、文字色は UT-209 のケース 25〜27・35 と UT-221） |
+| UI-110 | UT-503, UT-502, UT-505, UT-507, UT-508, UT-820, UT-841 | ツリーのフィルターの 2 つを含む（読み込みは UT-503 のケース 5・6、既定値は UT-502 のケース 7、書き出すキーは UT-505 のケース 7）。**どの項目も、変えたら書かれること**（UT-507 のケース 4）と、テーマを受け取る規則（UT-508）。**保存したウィンドウの大きさも画面に収めること**（UT-820 のケース 10。4.105.0）。**最大化して終えたときに最大化する前の大きさを保存すること（BUG-032）は `desktop` とフロントエンドにあり対象外**（E2E-312）。**起動時に保存値を画面の状態へ写すこと（IMP-210）と、`UpdateConfig` で受け取った値を `Normalize` すること（IMP-303）も `desktop` とフロントエンドにあり対象外**（E2E-311・E2E-313・E2E-315。4.120.0）。**4.116.0 の 6 項目**（行番号・Front Matter の見せ方・PNG の倍率と背景・ツリーの並び順の基準と向き）は、既定値が UT-502 のケース 8、読み込みが UT-503 のケース 7・8、書き出すキーが UT-505 のケース 8、変えたら書かれることが UT-507 のケース 4（17 項目。4.133.0 で数を直した）（4.118.0）。 **`gitHubView`** の既定値・読み込み・保存は UT-502 のケース 9・UT-503 のケース 9・10・UT-505 のケース 8・UT-507 のケース 4（4.133.0） **4.169.0 の 6 項目（図の見た目の 5 つと、コメントペイン）**も同じケースに足した（4.172.0）。画面が送る値に `overlayButtons` があることは UT-841 のケース 12（4.318.0） |
+| UI-111 | UT-505, UT-503 | 倍率・最大化状態・編集モードの状態のキーを持たないこと（UT-505）と、それらのキーが設定ファイルにあっても読み込みで無視すること（UT-503 のケース 4。4.105.0 で書き足した）。**取り消し履歴・編集欄の入力・並べ替え・原寸表示・拡大画面の状態は、保存する経路が無いことで満たし、レビューで担保する**。**図の PNG 保存の色・保存したディレクトリ・ファイル名と、ツリールートごとの並び順のキーを持たないこと**は UT-505 のケース 8（4.118.0）。 |
 | UI-112 | UT-501, UT-506 | |
-| UI-113 | UT-502, UT-503, UT-504 | |
-| UI-114 | UT-506 | 保存処理。契機は GUI |
-| UI-115 | UT-505 | 後勝ちで困る値を構造として持たないこと。多重起動そのものは GUI |
+| UI-113 | UT-502, UT-503, UT-504, UT-507 | **v1.1.0 までの設定ファイル（フィルターのキーが無い）は既定で始まる**（UT-503 のケース 5）。保存の直前にファイルが無い・壊れていれば、そのインスタンスの値をすべて書く（UT-507 のケース 5・6・9・10）。**`v1.2.0-rc.4` までの設定ファイル（4.116.0 の 6 項目のキーが無い）も既定で始まる**（UT-503 のケース 7）。4.116.0 の 6 項目の範囲外の値の丸めは UT-504 のケース 15〜21（4.118.0）。 **`v1.2.0-rc.6` までの設定ファイル（4.169.0 の 6 項目のキーが無い）も既定で始まる**（UT-503 のケース 11）。知らない見た目と色の丸めは UT-504 のケース 22〜26（4.172.0） **ウィンドウの幅と高さが最小より小さいときは、既定値ではなく最小の値にすること**は UT-504 のケース 5・7・27〜29（4.187.0。[BUG-119](../bugs/2026-12-26-bug-119-min-window-width-gtk.md)） |
+| UI-114 | UT-506, UT-507 | 保存処理（終了時の保存で、前回の保存の後に変えていない項目を書かないこと。UT-507 のケース 8）。契機は GUI |
+| UI-115 | UT-505, UT-507 | 後勝ちで困る値を構造として持たないこと（UT-505）。**変えた項目だけを書き、変えていない項目は他のインスタンスが書いた値を残すこと**（UT-507。BUG-031）。**`App.savedCfg` を保存の成功で置き換えることは `desktop` にあり対象外**。多重起動そのものは GUI（E2E-315） |
 | UI-116 | UT-504 | 絶対パス以外を保持しないこと（ケース 9〜13） |
 | MD-001 | UT-214 | |
-| MD-002 | UT-214 | |
-| MD-010 | — (GUI) | フォント指定は CSS |
+| MD-002 | UT-206, UT-214, UT-831 | 言語指定の後ろの属性を読まない（GitHub と同じ。UT-206 のケース 6。4.86.0） **`GitHub view` と GitHub の違いを挙げる道具の、違いの振り分け**は UT-831（4.133.0） |
+| MD-003 | UT-816, UT-826, UT-831, UT-235, UT-205, UT-217 | 1 つ目の表のうち、裸の URL の終わりは UT-235、文字だけで出すリンクは UT-217 と UT-826（4.250.0）、数式にするものと、数式の中の `\` は UT-205 と UT-826、Mermaid の見た目は UT-816、数式・PlantUML・WaveDrom は UT-826。2 つ目の表（受け入れた違い）は、UT-831 のケース 8・9 が、表のすべての行を道具の一覧が持つことを見る。**書体・余白・色などの値は単体テストでは見ない**（E2E-231〜E2E-234 と BR-055 の道具。4.133.0） |
+| MD-010 | UT-236 | フォント指定は CSS GitHub が大きく出す 26 種の絵文字を包む所は UT-236（書体の大きさは CSS。4.187.0。[BUG-115](../bugs/2026-12-26-bug-115-text-emoji-size.md)） |
 | MD-011 | — (GUI) | 寸法は CSS |
-| MD-020 | UT-203, UT-214 | アンカーアイコン（IMP-227）はフロント側 |
-| MD-021 | UT-202, UT-219 | スラッグの規則（UT-202）と `id` 属性の接頭辞（UT-219）。**リンクから見出しを探す処理（`findInDocument`。IMP-223）はフロント側**であり、E2E-263 と E2E-327 が見る |
-| MD-022 | UT-201, UT-109 | チェックボックスの**寸法**はエンジンの既定であり、CSS にも仕様にも値が無い。**差は許容する**（NFR-061。2px 以内）。編集モードでの書き換えの位置は UT-109 |
+| MD-020 | UT-203, UT-214 | 生 HTML の見出しは UT-203 のケース 11〜23。アンカーアイコン（IMP-227）はフロント側 |
+| MD-021 | UT-202, UT-203, UT-219, UT-237, UT-238 | スラッグの規則（UT-202。**見出しの生 HTML のタグを除き、文字参照とエスケープを解くことはケース 14・15、GitHub の実物に合わせた文字の残し方と、画像・絵文字・数式・脚注の数え方はケース 18〜27、文字で出すタグはケース 28**）と見出しの文字（UT-203 のケース 8）と生 HTML の見出し（UT-203 のケース 11〜23。4.200.0。中の絵文字のショートコードの名前は UT-237 のケース 6）と `id` 属性の接頭辞（UT-219）。**リンクから見出しを探す処理（`findInDocument`。IMP-223）はフロント側**であり、E2E-263 と E2E-327 が見る |
+| MD-022 | UT-201, UT-109, UT-826 | チェックボックスの**寸法**はエンジンの既定であり、CSS にも仕様にも値が無い。**差は許容する**（NFR-061。2px 以内）。編集モードでの書き換えの位置は UT-109。**コードから始まる項目の印を置く行**は UT-826 のケース 49〜53（4.264.0）、**図から始まる項目の印を置く行**はケース 85〜88（4.340.0。BUG-249）、**HTML の表から始まる項目の目印**はケース 63〜66（4.284.0）。**見出しの行だけの表の後ろの行間**は UT-201 のケース 31〜34 と UT-218 のケース 28（4.289.0。BUG-214。GitHub の実物では未確認） |
 | MD-023 | UT-204 | 引用と Alerts の区別 |
-| MD-024 | UT-201, UT-110 | セルの書き換えの範囲は UT-110 |
-| MD-025 | UT-214 | ゴールデンで確認 |
-| MD-026 | UT-209 | `<details>` が除去されないこと。**閉じた折りたたみが他機能に与える影響（FR-041, FR-050, FR-080）は GUI 側** |
-| MD-030 | UT-208 | |
+| MD-024 | UT-201, UT-110, UT-209, UT-218 | **見出しと区切りの列の数が違えば表にしないこと**は UT-201 のケース 7〜12 と、書き換えの位置の UT-218 のケース 23（4.276.0。BUG-202）。**表のすぐ次の項目と字下げの行が表を終えること**は UT-201 のケース 13〜19 と UT-218 のケース 24（4.277.0。BUG-203）。**区切りの行が届いていなければ表にしないこと**は UT-201 のケース 23〜26 と UT-218 のケース 26（4.287.0。BUG-212）。**届いていない行が表を終えること**は UT-201 のケース 27〜30 と UT-218 のケース 27（4.288.0。BUG-213）。セルの書き換えの範囲は UT-110。表のすぐ次のタグだけの行は UT-209 のケース 134〜136（4.268.0） |
+| MD-025 | UT-201, UT-214 | 太字の中の太字は UT-201 のケース 20〜22（4.283.0）。ほかはゴールデンで確認 |
+| MD-026 | UT-209 | `<details>` が除去されないことと、**`open` が `details` にだけ残り、`ontoggle` が落ちること**（ケース 59・60。4.157.0）。題から始まらないものに `Details` の題を足すこと（ケース 146〜149。4.274.0。BUG-200）。**閉じた折りたたみが他機能に与える影響（FR-041, FR-050, FR-080）は GUI 側** |
+| MD-030 | UT-208, UT-227, UT-845 | 時間のかかりすぎるコードに色を付けないこと（UT-208 のケース 5〜12、Front Matter の原文は UT-227 のケース 32。4.256.0。BUG-184）。色付けの部品が終わらないか失敗しても、文書が開くこと（UT-208 のケース 13〜16。4.258.0。BUG-186）。Front Matter の原文が、言語ごとの色も同じこと（UT-845。4.335.0。BUG-244） |
 | MD-031 | UT-208 | エイリアス解決 |
-| MD-032 | UT-206 | |
+| MD-032 | UT-206, UT-826 | 中身が空のコードブロックの高さと、コピーボタンが収まること（UT-826 のケース 54〜58。4.265.0） |
 | MD-033 | UT-214 | ゴールデンで確認 |
-| MD-040 | UT-204 | |
-| MD-050 | UT-201, UT-219 | 脚注の `id` の接頭辞は UT-219 |
-| MD-051 | UT-201 | |
-| MD-060 | UT-205 | |
+| MD-040 | UT-204, UT-214, UT-220, UT-230, UT-120 | **箱の終わり**は UT-204 のケース 46〜53（4.261.0。BUG-189）。種別の行の後ろの数式は UT-205 のケース 105〜109（4.260.0。BUG-188）。**種別の行の終わりの `\`・`<br>`・注釈など**（UT-204 のケース 12〜30。[BUG-160](../bugs/2026-12-28-bug-160-alert-marker-line-end.md)。Alert になるものと、引用のままのものを対で見る）と、種別と同じ行に書いた本文の位置・行番号・修飾（UT-220 のケース 35、UT-230 のケース 29〜31、UT-120 のケース 30）。**画面に残る本文の無いものは、通常の引用のまま出す**（UT-204 のケース 5・42〜45、UT-230 のケース 8。[BUG-176](../bugs/2026-12-29-bug-176-alert-without-body.md)）。**HTML の要素の中の引用は、すぐ外の要素で決める**（UT-204 のケース 31〜41。[BUG-175](../bugs/2026-12-29-bug-175-alert-inside-html-element.md)。引用になるものと、Alert のままのものを対で見る）。**リストの項目の中の、表のセルの中のものは Alert にする**（UT-204 のケース 54〜57。[BUG-224](../bugs/2026-12-30-bug-224-alert-in-list-item-table-cell.md)）。**題と本文の間に空の段落を残さない**（UT-204 のケース 58〜61。BUG-226）。**種別の後ろの空白と、段落を終わらせるタグ**は UT-204 のケース 62〜64（4.308.0。BUG-227）。**入れ子の引用は Alert にしない**（UT-204 のケース 8〜11。[BUG-025](../bugs/2026-11-08-bug-025-nested-alerts.md)）。`showcase.md` の入れ子の例はゴールデン（UT-214）でも守る（4.79.0） |
+| MD-050 | UT-201, UT-219, UT-209 | 脚注の `id` の接頭辞は UT-219。書きかけの生 HTML で終わる文書でも、脚注の一覧が消えないことは UT-209 のケース 93〜96（4.175.0。[BUG-107](../bugs/2026-12-20-bug-107-unfinished-html-at-end.md)）。**本文のどこに閉じていない注釈があっても、一番外側に出ること**は UT-209 のケース 103〜105（4.189.0。[BUG-132](../bugs/2026-12-26-bug-132-comment-refused-list-code.md)）。**体裁のクラスを、脚注の記法から作ったものにだけ残すこと**は UT-209 のケース 124〜128（4.251.0。[BUG-179](../bugs/2026-12-29-bug-179-author-footnote-class.md)） |
+| MD-051 | UT-201, UT-236, UT-237, UT-238 | HTML の中のショートコードは UT-237（4.207.0）、Markdown の文字のものは UT-238（4.208.0。文字で出すタグの前後はケース 15〜18。4.292.0）。**大きく出す 26 種の絵文字だけを包み、包みのほかを変えないこと**は UT-236、包みがあっても見える文字の数え方が画面と Go でそろうことは UT-817 のケース 9（4.187.0） |
+| MD-060 | UT-205, UT-237, UT-819, UT-826 | **HTML の中の文字がコードの中かを、ブラウザが閉じる所で決めること**は UT-237 のケース 11〜14（4.240.0。絵文字と同じ）。数式の保護と、GitHub が文字のまま出すものの目印（UT-205。目印は 4.204.0。GitHub が渡す TeX の目印は 4.213.0。HTML の中のものは 4.214.0。文字参照は 4.233.0。文の中に HTML のタグで書いた `em`・`b`・`a` の中は 4.234.0、`code`・`pre` の中は 4.235.0、ブロックをまたぐものは 4.236.0。文字の無いタグと一緒の `$$…$$` は 4.243.0、Markdown の画像と一緒のものは 4.262.0、閉じと同じ行のものは 4.244.0、Alert の種別の行の後ろのものは 4.260.0）、`GitHub view` での出し方（UT-826 のケース 23〜42。数式の中の空きはケース 76〜80。4.305.0）と、**描画スモークで KaTeX が数式を描き切ったか（数と着色）の判定**（UT-819 のケース 14〜18。4.105.0）。**間にタグの切れ目がある `$…$`**（UT-205 のケース 26・113〜117。4.291.0。BUG-216） |
 | MD-061 | UT-212 | |
-| MD-070 | UT-210, UT-217 | 書かれたとおりのリンク先（`data-link`）は UT-217 |
-| MD-071 | UT-210 | リモート画像の取得は対象外（IMP-042） |
-| MD-072 | UT-209, UT-219 | 生 HTML の `id` の書き換えは UT-219。**走査を省く・開始タグだけを見る実装の穴**（`object` で数を合わせる、自己終了タグ）は UT-209 のケース 23・24 と UT-219 のケース 12・13 |
-| MD-073 | UT-211 | |
-| MD-080 | UT-207, UT-816 | **図の見た目（`look`）が IMP-231 の値で描かれ、影が付かないことの判定**（UT-816。描画スモークが本番の `lazy.js` で描く）。**GitHub と同じかは E2E-234 が見る** |
+| MD-070 | UT-201, UT-210, UT-217, UT-235, UT-826, UT-227, UT-209 | 裸の URL が自動でリンクになること（UT-201 のケース 4。4.105.0 で書き足した）。**始まりと終わりの決まりと、表示ごとの範囲の違い**（UT-235。切り替えは UT-826。4.163.0）。書かれたとおりのリンク先（`data-link`）と、生 HTML のタグの直後の `www.` もふつうのリンクになること（ケース 34。4.162.0）は UT-217 **`GitHub view` でしか見せない TOML の本文では、はじめから GitHub の範囲にすること**は UT-227 のケース 18・19（4.172.0。[BUG-099](../bugs/2026-12-20-bug-099-toml-body-url-range.md)） **行き先が空のリンクと `#` だけのリンクの `href` が残ること**は UT-209 のケース 89〜92（4.175.0。[BUG-106](../bugs/2026-12-20-bug-106-empty-link-destination.md)）。押したときの動きと色はフロント側で対象外（E2E-264） **GitHub が文字だけで出すリンクの印**は UT-217 のケース 35〜39・UT-209 のケース 123・UT-227 のケース 31、切り替えは UT-826 のケース 45〜48（4.250.0。[BUG-178](../bugs/2026-12-29-bug-178-colon-in-link-target.md)） |
+| MD-071 | UT-210, UT-209 | リモート画像の取得は対象外（IMP-042）。**ローカルの画像を書き換えたら新しく表示するための URL の版は UT-210 のケース 8〜11**（[BUG-026](../bugs/2026-11-08-bug-026-stale-embedded-image.md)。取り直すかは WebView の振る舞いであり、手動テストで見る） **TOML の Front Matter のある文書でも、画像の URL を 1 回だけ書き換えること**は UT-210 のケース 22〜24（4.172.0。[BUG-097](../bugs/2026-12-20-bug-097-toml-front-matter-image.md)） **画像だけの行を 1 枚ずつ段落で包むこと**は UT-209 のケース 97〜102（4.181.0。[BUG-113](../bugs/2026-12-20-bug-113-image-only-line.md)） |
+| MD-072 | UT-209, UT-210, UT-218, UT-219, UT-221, UT-811 | **生 HTML の `<img>` の `src` も画像の記法と同じ規則で書き換えること**（UT-210 のケース 12〜17。4.105.0。[BUG-033](../bugs/2026-11-30-bug-033-raw-html-img-relative.md)。**文字として読む要素（`textarea` / `xmp`）の中の画像の記法に、二重の書き換えを避ける手立てを残さないことはケース 18**（4.108.0）。**書き換えた URL で画像が実際に読めることは、描画スモークの判定の UT-811 のケース 12・13**。4.106.0）。生 HTML の `id` の書き換えは UT-219。**走査を省く・開始タグだけを見る実装の穴**（`object` で数を合わせる、自己終了タグ）は UT-209 のケース 23・24 と UT-219 のケース 12・13。**`span` の文字色の `style` と `strike` の許可**（v1.2.0）は UT-209 のケース 25〜30・35・36（色の一覧は UT-221）。**修飾とコードブロックの目印・`data-locked`・画像ファイルのクラスの許可**は UT-209 のケース 31〜34 **表の属性（`colspan` / `rowspan` / `valign` / `width` / `height` と、`tr`・`thead` などの `align`、値の大文字と小文字）**は UT-209 のケース 46〜55（4.133.0） **`img` の `%`・`px` の大きさと、`source` の `media`・`type`・`srcset`**は UT-209 のケース 83〜88 と UT-210 のケース 25〜31（4.172.0。[BUG-100](../bugs/2026-12-20-bug-100-raw-html-image-size-picture.md)。**それまでのケース 54 は、`%` が落ちることを正しい動きとしていた**） **閉じ忘れた引用符が画像の記法を飲み込んでも、内部の印を残さないこと**は UT-210 のケース 33・34（4.216.0）。**リストや引用のすぐ次の、タグだけの行**（UT-209 のケース 118〜122、UT-218 のケース 20。4.249.0。[BUG-177](../bugs/2026-12-29-bug-177-tag-line-after-list-or-quote.md)）。**タグではない閉じのタグの行**（UT-209 のケース 158〜160、UT-218 のケース 29。4.290.0。BUG-215。GitHub の実物では未確認） |
+| MD-073 | UT-211, UT-218, UT-227, UT-228, UT-229, UT-235 | GitHub だけが断る `\'` の位置（UT-227 のケース 33〜36。4.259.0。BUG-187）。エラーと一緒に出す原文の後ろの空行の数（UT-227 のケース 37〜39。4.273.0。BUG-199。**見せるのは画面の側で、単体テストでは見えない**）。表の値の裸の URL がリンクになること（UT-235 のケース 30・31）。区切りの規則（UT-211。BUG-042）、**一番外が対応表のものだけとすること（UT-211 のケース 14・16〜22。4.242.0。BUG-171）**、除いた長さを位置に足し戻すこと（UT-218 のケース 5〜7・18）、表と原文の器（UT-227。値の中の数式の目印はケース 25〜30。4.219.0）、表の形と値の書き方・上限（UT-228 の YAML、UT-229 の TOML）。**GitHub の描き方と同じかは手動テストで見比べる**（MD-002。4.118.0）。**値の中の閉じていない HTML が本文に及ばないこと**は UT-227 のケース 22・23（4.175.0。[BUG-111](../bugs/2026-12-20-bug-111-toml-body-unclosed-html.md)） |
+| MD-080 | UT-207, UT-816, UT-819, UT-833, UT-834 | **図の見た目（ノードと影の色）が、既定の表示では Mermaid の既定のテーマ、`GitHub view` では GitHub に合わせた値であることの判定**（UT-816。描画スモークが本番の `lazy.js` で描く。4.168.0）。**7 種類の図がすべて描けたかの判定**（UT-819 のケース 5〜9。4.105.0）。**描く間に SVG を測らないことの判定**（UT-833。4.168.0。BUG-082）。**表示スケールで文字が切れず、題のある図が出ることの判定**（UT-834。4.159.0。BUG-083。`<kbd>` のあるラベルと、倍率 200 % でも切れないことは 4.281.0。BUG-206）。**GitHub と同じかは E2E-234 が見る** **影の色と形**（UT-816 のケース 20〜25。4.187.0。[BUG-117](../bugs/2026-12-26-bug-117-github-view-actor-shadow.md)・[BUG-118](../bugs/2026-12-26-bug-118-mermaid-shadow-webkitgtk.md)。**影の描き方**はケース 27〜31。4.314.0。[BUG-230](../bugs/2026-12-31-bug-230-diagram-drag-slow-webkitgtk.md)）。Chromium で見えない崩れ（WebKitGTK の影の向き）は、原因の書き方（`drop-shadow()`）が残っていないかで見る |
 | MD-081 | — (GUI) | Mermaid の設定値はフロント側 |
-| MD-082 | UT-212 | |
-| MD-083 | UT-215, UT-812 | 描ける図種別は処理系の振る舞い。対象の取り出しまでを見る。**4096 px の制限の判定は処理系の内部**（値は `puml.js` が `maxSvgSize` で渡す。IMP-233）であり、実際に到達するかは描画スモーク（BR-054）が`plantuml-limits.md` を描いて確かめる。**UT-812 はその判定を見る**（E2E-240） |
-| MD-084 | UT-216, UT-217, UT-812, UT-815 | 弾く側は UT-216。**弾かれたブロックに理由が出るかは UT-812。** **生 HTML で図のブロックを偽装して検査を迂回できないこと**は、GFM の図にだけ目印を付けること（UT-217）と、鍵の合わないブロックを描かないこと（UT-815）の組で見る（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)） |
-| MD-085 | UT-212 | |
+| MD-082 | UT-212, UT-225 | Mermaid ファイルも同じ（UT-225 のケース 1・4） |
+| MD-083 | UT-215, UT-812, UT-223, UT-819, UT-827, UT-818 | 描ける図種別は処理系の振る舞い。対象の取り出しまでを見る。**Graphviz を要する図と要さない図の両方が描けたかの判定は UT-819 のケース 10〜13**（4.105.0）。**前に描いた図の種類に左右されないことは UT-827 のケース 15 と UT-835 のケース 24**（4.173.0。[BUG-103](../bugs/2026-12-20-bug-103-plantuml-previous-kind.md)）。**上限（100,000 px）の判定は処理系の内部**（値は `puml.js` が `maxSvgSize` で渡す。IMP-233）であり、実際に到達するかは描画スモーク（BR-054）が `plantuml-limits.md` を描いて確かめる（6 節の上限超えと、9 節の上限のすぐ下。4.96.0。BUG-030）。**UT-812 はその判定を見る**（E2E-240）。**`@end…` の無い図をファイルの終わりまで渡すことは UT-223 のケース 8**（結果は処理系次第） **描けるもの・描けないものの表が、同梱の処理系の動きと合っていること**は UT-827（4.133.0） **組み込みのテーマ（`!theme`）が効くこと・除いたテーマがエラー図になること**は UT-827 のケース 10〜13、**配布できないテーマを除くこと**は UT-818 のケース 21〜26（4.172.0） |
+| MD-084 | UT-216, UT-217, UT-812, UT-815, UT-224 | 弾く側は UT-216。**弾かれたブロックに理由が出るかは UT-812。** **生 HTML で図のブロックを偽装して検査を迂回できないこと**は、GFM の図にだけ目印を付けること（UT-217）と、鍵の合わないブロックを描かないこと（UT-815）の組で見る（[BUG-014](../bugs/2026-09-14-bug-014-diagram-marker-spoofing.md)）。**PlantUML ファイルでは図ごとに検査する**（UT-224 のケース 4・5） |
+| MD-085 | UT-212, UT-224, UT-827 | PlantUML ファイルですべての図を拒んだら資産を読まない（UT-224 のケース 5） **`!theme` の無い文書で `themes.js` を読まないこと**は UT-827 のケース 14（4.172.0） |
+| MD-086 | UT-223, UT-224, UT-119, UT-827 | 切り分けと見出しの規則（UT-223）、図ごとの `data-source` と見出しの出力（UT-224）、`@start…` と `@end…` の行を含む書き換え（UT-119） **`@end…` の無い図が処理系で図になるか**は UT-827（4.133.0。[BUG-051](../bugs/2026-12-13-bug-051-plantuml-missing-end-rendered.md)） |
+| MD-087 | UT-225, UT-119 | 1 ファイル 1 図・先頭の空行を除くのは描画のときだけ・空白だけのファイル（UT-225）、ファイル全体の書き換えと空白だけにしないこと（UT-119） |
+| MD-088 | UT-231, UT-825, UT-835 | 対象のブロックの取り出し（UT-231）と、3 種類が描けること・大きさの上限・Light と Dark の色の判定（UT-825）。形（スキン）の違いと全角の信号の名前は E2E-431（4.133.0） **白黒（`Mono`）の形と色**は UT-835 のケース 10・18（4.172.0） **矢じりの向きのもとになる曲線の形**は UT-825 の `checkWaveCurves`（4.187.0。[BUG-130](../bugs/2026-12-26-bug-130-wavedrom-arrowhead-webkitgtk.md)） |
+| MD-089 | UT-825 | **原文を実行しないことと、SVG を本文に直に入れないことの判定**（UT-825 のケース 4・5・7・8）。描かせるのは描画スモーク（4.133.0） |
+| MD-090 | UT-212, UT-232, UT-826 | 遅延ロードのフラグ（UT-212, UT-232）と、`GitHub view` の間に資産を読まないことの判定（UT-826）。時間は測らない（4.133.0） |
+| MD-091 | UT-119, UT-232 | ファイル全体を 1 つの図とすること・先頭の空行・空白だけのファイル（UT-232）と、書き換えの範囲（UT-119）（4.133.0） |
+| MD-092 | UT-835 | 見た目と色の当て方・図の原文の指定の優先・グラフの色分け・PlantUML の差し込み・エラー図の行番号（UT-835。描画スモーク）。**文字とその下の地のコントラスト比も見る**（ケース 22）。**`Mono` のグラフの灰色は、実装のときに利用者が決めた値を期待に書く**（90.6.5。4.172.0） **`Mono` で、囲み（subgraph・名前空間・複合状態）の地と枠に色が残らないこと**は UT-835 のケース 29（4.187.0。[BUG-127](../bugs/2026-12-26-bug-127-mono-subgraph-tint.md)） **囲みの地が塗られ、影が内側に透けないこと**は UT-835 のケース 45〜47（4.336.0。BUG-245） **図の中のリンクの文字の色**は UT-835 のケース 34〜40（4.331.0。[BUG-241](../bugs/2027-01-01-bug-241-diagram-link-color-dark.md)） **`click` を付けた部品の文字の色**は UT-835 のケース 41〜44（4.332.0。[BUG-242](../bugs/2027-01-01-bug-242-midnight-link-node-label.md)） |
+| MD-093 | UT-124, UT-125, UT-126, UT-127, UT-128, UT-129, UT-233, UT-836, UT-132, UT-839 | 読み方（UT-124, UT-233）、文字の書き方（UT-125）、置き場所（UT-126）、取り除き方（UT-127, UT-128, UT-129）、空白と文字の数え方が画面と Go でそろうこと（UT-836 のケース 8）。**GitHub が注釈を画面に出さないことは、見本（`testdata/showcase.md`）と BR-055 の道具で見る**（4.172.0） **色と完了の印**（4.187.0）の書く形は UT-125、読む形は UT-124、印だけを変えるのは UT-132、書いて読み直した値を画面も同じ値で呼ぶことは UT-839 のケース 7 |
 | AR-001 | — (DESIGN) | 方式の決定 |
 | AR-002 | — (DESIGN) | 選定根拠 |
 | AR-003 | — (BUILD) | ビルドタグとリンク先 |
@@ -1646,20 +5221,20 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | AR-020 | UT-605 | 埋め込み資産が配信できること |
 | AR-021 | UT-212 | |
 | AR-030 | UT-201, UT-209 | 変換の流れが Go 側で完結すること |
-| AR-031 | UT-208, UT-209, UT-218 | ハイライトとサニタイズと、**書き換える位置の特定**（UT-218）が Go 側で行われること |
+| AR-031 | UT-208, UT-209, UT-218, UT-220, UT-222, UT-225, UT-227, UT-230, UT-231, UT-232 | ハイライトとサニタイズと、**書き換える位置の特定**（UT-218, UT-222）と**画面の選択をソースの位置に対応付けること**（UT-220）と、構文を解かない Mermaid ファイルの変換（UT-225 のケース 5）が Go 側で行われること。**Front Matter の器と行番号の目印を変換の段で出し、サニタイズを通すこと**（UT-227, UT-230。4.118.0）。 |
 | AR-032 | UT-201 | 拡張の登録漏れの検出 |
 | AR-033 | UT-208 | 未登録言語でも落ちないこと |
-| AR-040 | UT-601, UT-605, UT-808 | URL の組み立てと解読の対は UT-808 |
-| AR-041 | UT-602, UT-603 | |
+| AR-040 | UT-601, UT-605, UT-808, UT-226 | URL の組み立てと解読の対と版は UT-808。画像ファイルの URL は UT-226 |
+| AR-041 | UT-601, UT-602, UT-603, UT-105, UT-226 | 配信するのは画像の 9 つの拡張子だけ（UT-601 のケース 2、UT-602）。**Content-Type の表は `mdfile` に移った**（UT-105 のケース 13。v1.2.0）。**画像ファイルの表示も同じ配信（`/__local/`）を使う**（UT-226）。配信する拡張子は FR-022 の 9 つのまま。**ディレクトリなどを配信しない判定は `mdfile.NotFile`**（UT-105 のケース 15・16。UT-601 のケース 4）。**配信がその判定を使い、再解析ポイントのファイル（`ModeIrregular`）を 404 にしないこと**（IMP-161 の 5）は単体テストでは見られない（UT-601 の NOTE。[BUG-034](../bugs/2026-11-30-bug-034-irregular-file-onedrive.md)。4.105.0） |
 | AR-042 | UT-210 | |
 | AR-050 | — (GUI) | フロントエンドの構成 |
-| AR-051 | — (GUI) | |
+| AR-051 | UT-829 | **見出しの多い文書で、アウトラインの組み立てと現在位置の判定が遅くならないことの判定だけ**（UT-829。[BUG-043](../bugs/2026-12-13-bug-043-large-document-heading-lookup.md)）。スクロールへの追従は E2E-253（4.133.0） |
 | AR-052 | — (GUI) | |
-| AR-053 | UT-219, UT-810, UT-813 | 文書の `id` の接頭辞（UT-219）、画面と資産の id が接頭辞で始まらないことの判定（UT-810）、描画した後の本文の id の判定（UT-813。**図の SVG の中は名前空間で分ける**）。**UT-810 が見るのは `index.html` の id と資産の決め打ちだけで、JavaScript が作る id（`search-input` / `plantuml-svg-N` など）は見ていない。** 画面の要素を id で引く処理はフロント側であり、症状は E2E-327 が見る（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)） |
+| AR-053 | UT-219, UT-224, UT-810, UT-813 | 文書の `id` の接頭辞（UT-219。PlantUML ファイルの図の名前の見出しは UT-224 のケース 1・2）、画面と資産の id が接頭辞で始まらないことの判定（UT-810）、描画した後の本文の id の判定（UT-813。**図の SVG の中は名前空間で分ける**）。**UT-810 が見るのは `index.html` の id と資産の決め打ちだけで、JavaScript が作る id（`search-input` / `plantuml-svg-N` など）は見ていない。** 画面の要素を id で引く処理はフロント側であり、症状は E2E-327 が見る（[BUG-011](../bugs/2026-09-14-bug-011-document-id-collision.md)） |
 | AR-060 | — (GUI) | |
 | AR-061 | — (GUI) | 境界の型は Go 側で定義するが、往復は GUI |
-| AR-062 | — (GUI) | |
-| AR-070 | UT-401, UT-405, UT-406, UT-407 | シンボリックリンクの実体の監視は UT-407（Linux のみ） |
+| AR-062 | — (GUI) | クリップボードの読み書きは `desktop` にあり対象外（UT-002）。**ファイルツリーのパスのコピー（FR-036。4.100.0 で本要求に書き足した）も同じで、渡す相対パスの算出だけは UT-805 が見る**（FR-036 の行。4.102.0） |
+| AR-070 | UT-401, UT-405, UT-406, UT-407 | シンボリックリンクの実体の監視は UT-407（Linux のみ）。**ディレクトリごと作り直されたときの付け直し**は UT-405 のケース 9〜12（4.194.0。BUG-135） |
 | AR-080 | UT-803 | |
 | AR-090 | — (DESIGN) | 将来拡張の記録 |
 | BR-001 | — (BUILD) | |
@@ -1673,42 +5248,44 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | BR-030 | — (BUILD) | ldflags による埋め込み |
 | BR-040 | — (BUILD) | |
 | BR-041 | — (BUILD) | CI の検査そのもの |
-| BR-042 | UT-801, UT-810 | UT-801 は `vendor.json` の読み出し。UT-810 は**決め打ち id の交差検査の判定のみ**で、実物のリポジトリは見ない（実物は CI が毎回検査する。BR-052） |
-| BR-043 | UT-810 | **決め打ち id の検査の判定のみ**（接頭辞の検査を含む）。資産の更新そのものは CI の処理 |
+| BR-042 | UT-801, UT-810, UT-818 | UT-801 は `vendor.json` の読み出し。UT-818 は `vendor.json` と告知の照合（4.78.0）。UT-810 は**決め打ち id の交差検査の判定のみ**で、実物のリポジトリは見ない（実物は CI が毎回検査する。BR-052） **WaveDrom と JSON5 の中のものの記録**は UT-801 のケース 11 と UT-818 のケース 10〜14（4.133.0）、**Mermaid の中のものの記録**は UT-818 のケース 15〜20（4.168.0） **配布できない PlantUML のテーマの取捨と `removedThemes`**は UT-818 のケース 21〜26 と UT-801 のケース 12（4.172.0） |
+| BR-043 | UT-810, UT-818 | 決め打ち id の検査の判定（接頭辞の検査を含む。UT-810）と、**リリースを止めるライセンスの判定と告知の照合**（UT-818。4.78.0。利用者の判断）。資産の取得と書き込みそのものは CI の処理 **テーマの増減を返すこと（リリースは止めない）と、照合 1 がテーマの 1 件を数えないこと**は UT-818 のケース 26・27（4.172.0） **除いたもので書き戻し、記録に残すこと・読み取れなければ止めること**は UT-818 のケース 29・30（4.176.0） |
 | BR-050 | — (BUILD) | |
-| BR-051 | — (BUILD) | リリースノートの内容。変更点の基準は E2E-205 の手順 3 で人が見る |
-| BR-052 | — (BUILD) | 本テスト群を実行する仕組み |
-| BR-053 | UT-214 | |
-| BR-054 | UT-811, UT-812, UT-813, UT-814, UT-815 | **判定のみ。** ブラウザを起動して本番のモジュールを描かせる部分は、CI の実行そのものが検証となる（BUILD） |
+| BR-051 | UT-818 | リリースノートの内容そのものは CI（BUILD）。変更点の基準は E2E-205 の手順 3 で人が見る。**除いたテーマの名前の渡し方**は UT-818 のケース 31（4.176.0） |
+| BR-052 | UT-830, UT-818 | 本テスト群を実行する仕組み。**使われていない UI 文言と `Tab` の判定の場所の検査は、判定を UT-830 が見る**（4.133.0） **配布できないテーマが残っていないかの検査**は UT-818 のケース 28（4.172.0） **CSS の変数を書く所の検査**の判定も UT-830（4.187.0） |
+| BR-053 | UT-214 | v1.2.0 の取り消し線のタグと文字色を入力に足す（UT-214。4.78.0。利用者の判断） **体裁の拾い漏らしの見本・表の属性・WaveDrom を入力に足す**（4.133.0） **生 HTML の画像の大きさ・`<picture>`・コメントを入力に足す**（UT-214。4.172.0） |
+| BR-054 | UT-811, UT-812, UT-813, UT-814, UT-815, UT-816, UT-817, UT-819, UT-825, UT-826, UT-827, UT-828, UT-829, UT-833, UT-834, UT-835, UT-836, UT-838, UT-839, UT-840, UT-841, UT-842, UT-843, UT-844, UT-845 | **判定のみ**（BR-054 の表のすべての行の判定に単体テストを置く。**Mermaid・KaTeX・PlantUML の図と数式と JavaScript のエラーの判定は UT-819**——4.104.0 までは単体テストが無く、4.105.0 で足した）。ブラウザを起動して本番のモジュールを描かせる部分は、CI の実行そのものが検証となる（BUILD）。**2 部それぞれが 60 秒以内に終わること（打ち切り時間）は判定の関数ではなく、単体テストの対象外**。**v1.2.0 の見える文字の照合は UT-817、コードブロックと修飾できるブロックの目印の照合は UT-815 のケース 19〜24**。**4.118.0 で足した行番号の目印と Front Matter の器の照合は UT-815 のケース 26〜32、ツリーの名前の比べ方との突き合わせは UT-814 のケース 19・20**（4.120.0 で書き足した） **4.130.0 / 4.131.0 で足した行の判定は UT-825（WaveDrom）・UT-826（`GitHub view`）・UT-827（PlantUML の処理系の動き）・UT-828（枠からのはみ出し）・UT-829（見出しの多い文書の速さ）**（4.133.0）。**ファイルがサーバーに届かなかったときのやり直しは UT-819 のケース 20〜27**（4.156.0）。**Mermaid が描く間に SVG を測らないことは UT-833**（4.158.0。4.168.0 で書き直した）、**表示スケールを変えた図は UT-834**（4.159.0） **図の見た目の設定は UT-835**、**コメントの位置は UT-836**、**PlantUML のテーマは UT-827 のケース 10〜14**、**`<picture>` は UT-811 のケース 15〜19**（4.172.0） **4.187.0 で足した判定**: 影は UT-816 のケース 20〜25、WaveDrom の曲線は UT-825、`Mono` の囲みは UT-835 のケース 29、コメントの図のコードと重なりの順は UT-836、図とコードの切り替えは UT-838、コメントの色とまとめ方は UT-839、大きく出す絵文字は UT-817 のケース 9 |
+| BR-055 | UT-831 | 違いの振り分けと要素の対応付けと、値の違いの取り出し（見た目に出ない違いを除く。4.148.0）と、起きなかった行の取り出しと、Markdown API の 2 つのモードの突き合わせ（4.162.0）だけ（UT-831）。ブラウザの起動と GitHub への通信、MarkView のページの組み立て、要素の集め方（`collect.js`）、出力の読み方は対象外（4.133.0。利用者の判断） |
 | BR-060 | — (BUILD) | |
 | BR-070 | — (ABSENCE) | 署名を行わない |
 | BR-071 | — (ABSENCE) | 関連付けを行わない |
 | BR-080 | — (BUILD) | |
 | NFR-010 | — (PERF) | |
-| NFR-011 | — (PERF) | |
-| NFR-012 | — (PERF) | |
-| NFR-013 | UT-212 | 遅延ロードのフラグが正しいこと（生 HTML で書いた図のブロックを数えないことを含む）。時間は測らない。**PlantUML の資産を読むかどうかを鍵の合うブロックの有無で決める処理はフロント側（IMP-233）であり対象外** |
-| NFR-020 | UT-405, UT-406 | ウォッチャのリーク防止 |
-| NFR-021 | — (BUILD) | サイズは CI で計測（BR-060） |
+| NFR-011 | UT-208, UT-209, UT-227, UT-236, UT-237, UT-238 | 閉じの無い注釈などの始まりが並ぶ文書は UT-209 のケース 131（4.263.0）。タグだけの行が並ぶ段落は UT-209 のケース 137（4.268.0）。YAML の長い 1 行の色付けは UT-208 のケース 9 と UT-227 のケース 32（4.256.0）。長い 1 行のショートコードは、HTML の中が UT-237 のケース 10（4.207.0）、Markdown の文字が UT-238 のケース 11（4.208.0）。絵文字の包みは、U+FE0F の無い文書では何もしない（UT-236 のケース 3 が、その作りを前提に書かれている。速さそのものは PERF。4.187.0） |
+| NFR-012 | UT-830, UT-844 | **1 MB の文書と、コメントが数百個ある文書で操作が止まらないこと**は E2E-468 が見る（4.172.0） **`:root` の CSS の変数を書く所が、決めた所だけであること**（UT-830 の `cssVarWrites`。書くたびに本文全体のスタイルを計算し直す。[BUG-121](../bugs/2026-12-26-bug-121-first-resize-style-recalc.md)。4.187.0）。**行番号とコメントペインの出し入れで `#markdown` の余白が変わらないこと**（UT-844。[BUG-240](../bugs/2027-01-01-bug-240-comment-pane-slow-after-svg-webkitgtk.md)。4.329.0）。止まる時間そのものは PERF |
+| NFR-013 | UT-212, UT-224, UT-225, UT-232, UT-826 | 遅延ロードのフラグが正しいこと（生 HTML で書いた図のブロックを数えないことを含む）。**図のファイル**（すべて拒んだ PlantUML ファイル・空白だけの Mermaid ファイルでは立てない。UT-224, UT-225）。時間は測らない。**PlantUML の資産を読むかどうかを鍵の合うブロックの有無で決める処理はフロント側（IMP-233）であり対象外**。**WaveDrom のブロックとファイル**は UT-212 のケース 9〜11 と UT-232、**`GitHub view` の間に描かない図の資産を読まないこと**は UT-826（4.133.0） |
+| NFR-020 | UT-405, UT-406, UT-821 | ウォッチャのリーク防止（外した監視と、終了した監視を閉じていることは、UT-405 のケース 8 と UT-406 のケース 4。4.193.0）。**受け取った PNG の画素を復号しないこと**（UT-821 のケース 8。FR-123。4.118.0）。 |
+| NFR-021 | — (BUILD) | サイズは CI で計測（BR-060） 4.169.0 で目標を 36 MB と 15 MB に引き上げた（判定は E2E-107。4.172.0） |
 | NFR-022 | UT-402 | ポーリングしないこと（デバウンス） |
-| NFR-030 | UT-108, UT-115, UT-116, UT-209, UT-217, UT-701, UT-815 | 目印の偽装を拒むこと。目印の形の解読（UT-108）、**鍵が変換のたびに変わり 16 進 16 文字であること（UT-116）**、Go 側の照合（UT-115）、目印を付ける要素（UT-217）、フロント側の `isOwnRef` / `ownLinkTarget` / `ownSource` の照合（UT-815。図のブロックとコピーの原文を含む） |
-| NFR-031 | UT-602, UT-112 | UT-112 は、渡したパスの実体だけを置き換え、リンクを置き換えないこと。**書き込み先を表示中の文書に限るのは IMP-195（`desktop`。対象外）と、鍵の照合（UT-115 のケース 3・20）である** |
+| NFR-030 | UT-108, UT-115, UT-116, UT-121, UT-209, UT-217, UT-308, UT-701, UT-815, UT-817, UT-227, UT-230, UT-821, UT-822, UT-825, UT-124, UT-125, UT-131, UT-836, UT-236, UT-838, UT-205, UT-826 | 目印の偽装を拒むこと。目印の形の解読（UT-108）、**鍵が変換のたびに変わり 16 進 16 文字であること（UT-116）**、Go 側の照合（UT-115。**v1.2.0 のコードブロックと修飾を含む**）、目印を付ける要素（UT-217）、フロント側の `isOwnRef` / `ownLinkTarget` / `ownSource` の照合（UT-815。図のブロックとコピーの原文、**コードブロックと修飾できるブロック**を含む）、見える文字の照合で同じ目印を 2 度数えないこと（UT-817 のケース 5）。**修飾の指示で画面の値を信じないこと**（UT-121 のケース 1〜4）。**ツリーの操作でフロントエンドのパスを信じないこと**（UT-308） **4.118.0**: Front Matter の器の目印（UT-227）、行番号の目印（UT-230。偽装を拒むのは画面の `lineOf`。UT-815 のケース 26〜28）、受け取った PNG と図の種類を信じないこと（UT-821, UT-822）。 **WaveDrom の原文を実行しないこと**は UT-825（4.133.0） **コメントの文が注釈を途中で終わらせて本文に出ないこと**は UT-125 のケース 7・11、**コメントの書き込みの照合**は UT-131 のケース 3〜7、**生 HTML の偽の行の目印を、コメントの位置に使わないこと**は UT-836 の m（4.172.0） **書き手の `emoji-lg` のクラスを通さないこと**は UT-236 のケース 8、**偽装した図の `data-source` をコメントの索引に入れないこと**は UT-836 の u、鍵の合う図だけを切り替えの対象にすることは UT-838（4.187.0） |
+| NFR-031 | UT-602, UT-112, UT-122, UT-823 | UT-112 は、渡したパスの実体だけを置き換え、リンクを置き換えないこと。**編集モードの書き込み先を表示中の文書に限るのは IMP-195（`desktop`。対象外）と、鍵の照合（UT-115 のケース 3・20）である**。**図の PNG の新しいファイルを一時ファイルから作り、置き先に何かあれば作らないこと**（UT-122）と、`.png` を足した名前に何かあれば保存しないこと（UT-823 のケース 4。FR-123。4.118.0）。 |
 | NFR-032 | UT-216 | **取り込み指令を弾くこと**は検証できる（IMP-119）。通信しないこと自体の証明は困難で、そこはレビューで担保 |
-| NFR-033 | UT-501, UT-112 | 書き込みの一時ファイルを同じディレクトリに置き、残さないこと（UT-112） |
+| NFR-033 | UT-501, UT-112, UT-122 | 書き込みの一時ファイルを同じディレクトリに置き、残さないこと（UT-112）。PNG の新しいファイルの一時ファイルも置き先と同じディレクトリに置き、残さないこと（UT-122。4.118.0）。 |
 | NFR-034 | — (BUILD) | 脆弱性検査は CI |
-| NFR-035 | UT-701, UT-702, UT-704 | 起動経路の 3 つすべて。とくに UT-704 の 1〜6 |
+| NFR-035 | UT-701, UT-702, UT-704, UT-706, UT-308, UT-707 | 起動経路の 4 つすべて（v1.2.0 でファイルマネージャが加わった。UT-706）。とくに UT-704 の 1〜6 と、**ファイルマネージャへディレクトリしか渡さないこと**（UT-706 のケース 3〜5、UT-308 の `WantDir`） **5 つ目の経路（MarkView 自身を新しいウィンドウで起動する）**は UT-707——起動するものがいま動いている実行ファイルに限ることはケース 2（4.187.0） |
 | NFR-040 | — (ABSENCE) | 収集しない |
-| NFR-041 | UT-806 | 出力先の切り替え。既定で何も出さないこと |
-| NFR-042 | UT-505 | 保存されない構造であること。**取り消しの履歴がメモリ上だけにあること（IMP-108）は、書き出す経路が無いことで満たされ、レビューで担保する** |
+| NFR-041 | UT-806 | 出力先の切り替え。**MarkView 自身のログ**を既定で出さないこと（`"1"` 以外は無効）。**依存ライブラリが標準の `log` へ書く分を捨てること（ウィンドウを起動する経路の入口の `log.SetOutput(io.Discard)`。IMP-023）は `package main` にあり対象外**（UT-002）。配布物の標準エラーに何も出ないことは E2E-104 のケース 5 が見る（4.105.0 で書き足した） |
+| NFR-042 | UT-505 | 保存されない構造であること。**取り消しの履歴と編集欄の入力がメモリ上だけにあること（IMP-108。編集欄の入力は 4.78.0 で書き足した）は、書き出す経路が無いことで満たされ、レビューで担保する**。**図の PNG 保存の場所と名前・ツリールートごとの並び順のキーを持たないこと**（4.114.0）は UT-505 のケース 8。**保存先のパスをディスクにもログにも書かないこと**（IMP-197）は `desktop` にあり、レビューで担保する（4.120.0） |
 | NFR-050 | UT-213, UT-502 | |
-| NFR-051 | — (BUILD) | ライセンス検査は BR-041 |
+| NFR-051 | UT-818, UT-801 | **`vendor.json` の `spdx` を許容する一覧と突き合わせる判定**（UT-818。4.78.0。利用者の判断）。Go モジュールのライセンス検査は BR-041（BUILD） **PlantUML のテーマのライセンス**は UT-818 のケース 21〜25、Apache-2.0 の全文の記録は UT-801 のケース 12（4.172.0） |
 | NFR-052 | — (BUILD) | |
 | NFR-060 | — (BUILD) | ビルドターゲット |
-| NFR-061 | — (GUI) | 描画エンジン間の差異。**両エンジンを動かす手立てを持たない**——描画スモーク（BR-054）は Chromium 系しか起動しない。**検証は手動テストだけである**（E2E-231 / E2E-236 / E2E-239）。**UT-811 は「自前で描いているか」を見るだけで、エンジン差は見ていない。** v1.1.0 の拡大画面の輪郭（E2E-353）と右クリックの `Copy` の書式（E2E-371）も手動テストだけが見る |
+| NFR-061 | UT-811, UT-817, UT-830, UT-833, UT-826, UT-842, UT-843, UT-844 | **エンジン間の差そのものは単体テストでは見ない（GUI）**（4.102.0 で `—` から UT を挙げる形に改めた。UT の根拠との双方向の一致。UT-902）。描画エンジン間の差異。**両エンジンを動かす手立てを持たない**——描画スモーク（BR-054）は Chromium 系しか起動しない。**検証は手動テストだけである**（E2E-231 / E2E-236 / E2E-239）。**UT-811 は「自前で描いているか」を見るだけで、エンジン差は見ていない。** **UT-817 も Chromium だけで見える文字を照合しており、WebKitGTK での一致は手動テストが見る**（90.6.5 の実機の前提。4.78.0）。v1.1.0 の拡大画面の輪郭（E2E-353）と右クリックの `Copy` の書式（E2E-371）、v1.2.0 のコードブロックの編集欄のキーと L1 の選択範囲も手動テストだけが見る **UT-830 は、`Tab` の判定を 1 か所に集めること（WebKitGTK のキーの名前の違いを吸収する所を散らさない）だけを見る**（4.133.0）。**UT-833 は、Mermaid が描く途中の SVG の測定に頼っていないことの判定**（4.168.0。BUG-082）。**UT-826 のケース 49〜53 は、項目の印が切り取られない作りか（CSS の値）だけを見る**（4.264.0。BUG-192）。**UT-843 は、図の中のリンクの枠を自前で描いているかだけを見る**（4.326.0。BUG-237。`outline` が描かれない症状は Chromium では起きない） |
 | NFR-062 | — (GUI) | 表示言語 |
 | NFR-070 | — (BUILD) | `gofmt` / `go vet` は CI |
 | NFR-071 | — (DESIGN) | 文書運用 |
 | NFR-072 | — (DESIGN) | 文書運用 |
+| NFR-073 | — (DESIGN) | 文書運用（利用者向け文書の画面キャプチャ。4.100.0） |
 
 ### UT-901: テストを持たない要求の扱い **MUST**
 
@@ -1728,7 +5305,7 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 
 > [!IMPORTANT]
 > **`GUI` の検証手段を「描画スモークテストと手動確認」とひとまとめに書かない。**
-> 描画スモークテスト（BR-054, E2E-109）が見るのは **BR-054 の表に挙げた描画の結果**（図・数式・画像・PlantUML の制限・本文の id・並べ替えの比較・目印の照合）だけであり、
+> 描画スモークテスト（BR-054, E2E-109）が見るのは **BR-054 の表に挙げた描画の結果**（図・数式・画像・PlantUML の制限・本文の id・並べ替えの比較・目印の照合・Mermaid の見た目・見える文字の照合と、4.133.0 で判定を書いた WaveDrom・`GitHub view` の切り替え・PlantUML の処理系の動き・画面の枠からのはみ出し・見出しの多い文書の速さと、4.198.0 で足した検索のハイライト）だけであり、
 > **クリックもキー入力もスクロールも行わない。** 検索バーのように「操作したときの振る舞い」を持つ
 > 要求は、**手動テスト（41 章）だけが唯一の検証機会**である。
 >
@@ -1741,6 +5318,7 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 - 本表には**要求仕様書に定義されたすべての ID が 1 行ずつ現れる**。範囲表記（`FR-010〜FR-016` のような省略）を用いない。省略すると、要求が追加されたときに漏れが検出できなくなるためである。
 - 要求を追加・削除した場合、本表を同じ変更で更新する（NFR-071）。
 - 網羅性は機械的に検査できる。要求仕様書の見出しから抽出した ID の集合と、本表の第 1 列の集合が一致することを確認する。
+- **各ケースの「根拠」の欄に挙げた要求と、本表の行は双方向に一致させる**（4.78.0）。根拠に挙げた要求の行にはその UT を挙げ、行に挙げた UT の根拠にはその要求を書く。根拠の欄は、仕様が変わったときに見直す UT を探す手がかりである（UT-090）。**`—` の行の備考で「材料」として触れる UT は、その要求を根拠に挙げない。** 根拠に挙げるなら、行を `—` にせずその UT を挙げ、単体テストで見られない部分を備考に書く（4.102.0 で UI-021 と UT-804 など 6 組をこの形に直した。4.105.0 で、それと食い違っていた「`—` の行は、備考で材料として挙げた UT がその要求を根拠に持ってよい（UI-021 と UT-804 など）」を改めた）。
 
 ## 31.11 要求一覧
 
@@ -1751,7 +5329,7 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-102 | 不正な UTF-8 の置換 | MUST |
 | UT-103 | 行数の算出 | MUST |
 | UT-104 | サイズ閾値の判定 | MUST |
-| UT-105 | 拡張子の判定 | MUST |
+| UT-105 | 開けるファイルの種類の判定 | MUST |
 | UT-106 | 読み込みエラーの種別 | MUST |
 | UT-107 | 生バイト列と正規化後の位置の対応 | MUST |
 | UT-108 | 目印の値の解読 | MUST |
@@ -1763,6 +5341,22 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-114 | 編集モードの開始と読み込みの後の扱い | MUST |
 | UT-115 | 書き込みの判断 | MUST |
 | UT-116 | 読み込みの要約と鍵 | MUST |
+| UT-117 | 開けるファイルの種類ごとの読み込み | MUST |
+| UT-118 | コードブロックと図のソースと書き換え（Markdown の中） | MUST |
+| UT-119 | 図のファイルのソースと書き換え | MUST |
+| UT-120 | 修飾の書き込み | MUST |
+| UT-121 | 修飾を書き込まない場合 | MUST |
+| UT-122 | 新しいファイルの作成 | MUST |
+| UT-123 | 書き換えの並びの適用と逆 | MUST |
+| UT-124 | コメントの読み取り | MUST |
+| UT-125 | コメントを書く形 | MUST |
+| UT-126 | コメントを付ける | MUST |
+| UT-127 | コメントを直す・消す | MUST |
+| UT-128 | コメントの取り除き方 | MUST |
+| UT-129 | まとめ直しとすべて削除 | MUST |
+| UT-130 | コードブロックの書き換えに伴う行番号のずらし | MUST |
+| UT-131 | コメントの判断 | MUST |
+| UT-132 | コメントの色と完了だけを変える | MUST |
 | UT-201 | GFM 拡張が有効であること | MUST |
 | UT-202 | 見出しアンカーの生成 | MUST |
 | UT-203 | 見出しの抽出 | MUST |
@@ -1773,7 +5367,7 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-208 | シンタックスハイライト | MUST |
 | UT-209 | サニタイズ | MUST |
 | UT-210 | 画像 URL の書き換え | MUST |
-| UT-211 | Front Matter の除去 | MUST |
+| UT-211 | Front Matter の区間 | MUST |
 | UT-212 | 遅延ロードのフラグ | MUST |
 | UT-213 | 異常入力で落ちないこと | MUST |
 | UT-214 | ゴールデンテスト | SHOULD |
@@ -1782,12 +5376,35 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-217 | 目印の属性 | MUST |
 | UT-218 | 書き換え位置の特定 | MUST |
 | UT-219 | 文書の id の接頭辞 | MUST |
+| UT-220 | 見える文字の対応付け | MUST |
+| UT-221 | 文字色の一覧 | MUST |
+| UT-222 | コードブロックと図の位置 | MUST |
+| UT-223 | PlantUML ファイルの切り分け | MUST |
+| UT-224 | PlantUML ファイルの変換 | MUST |
+| UT-225 | Mermaid ファイルの変換 | MUST |
+| UT-226 | 画像ファイルの変換 | MUST |
+| UT-227 | Front Matter の器 | MUST |
+| UT-228 | Front Matter の表（YAML） | MUST |
+| UT-229 | Front Matter の表（TOML） | MUST |
+| UT-230 | 行番号の目印 | MUST |
+| UT-231 | WaveDrom ブロック | MUST |
+| UT-232 | WaveDrom ファイルの変換 | MUST |
+| UT-233 | 注釈の位置 | MUST |
+| UT-235 | 裸の URL の自動リンク | MUST |
+| UT-236 | 大きく出す絵文字の包み | MUST |
+| UT-237 | HTML の中の絵文字のショートコード | MUST |
+| UT-238 | Markdown の文字の絵文字のショートコード | MUST |
 | UT-301 | フィルタ規則 | MUST |
 | UT-302 | 並び順 | MUST |
 | UT-303 | 件数の上限 | MUST |
 | UT-304 | 再帰しないこと | MUST |
 | UT-305 | 経路の算出 | MUST |
 | UT-306 | 再読み込みで最新になること | MUST |
+| UT-307 | 表示する種類 | MUST |
+| UT-308 | ツリーの操作の検査 | MUST |
+| UT-309 | 日時の取得 | MUST |
+| UT-310 | 並び順の規則 | MUST |
+| UT-311 | ツリールートにできるかの確かめ | MUST |
 | UT-401 | 変更の検知 | MUST |
 | UT-402 | デバウンス | MUST |
 | UT-403 | リネーム型の保存 | MUST |
@@ -1801,6 +5418,8 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-504 | 範囲外の値の丸め | MUST |
 | UT-505 | 保存しない項目 | MUST |
 | UT-506 | 書き込みの原子性 | SHOULD |
+| UT-507 | 変えた項目だけの保存 | MUST |
+| UT-508 | 受け取ったテーマの当て方 | MUST |
 | UT-601 | ローカル画像の配信 | MUST |
 | UT-602 | 許可されない配信の拒否 | MUST |
 | UT-603 | 応答ヘッダ | MUST |
@@ -1811,6 +5430,8 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-703 | OS のテーマ設定の解釈 | MUST |
 | UT-704 | エディタ起動の検査 | MUST |
 | UT-705 | プリセットの検出 | MUST |
+| UT-706 | ディレクトリをファイルマネージャで開く | MUST |
+| UT-707 | 新しいウィンドウの起動 | MUST |
 | UT-801 | 同梱資産と実行環境の情報 | SHOULD |
 | UT-802 | README の探索 | MUST |
 | UT-803 | 起動時の解決 | MUST |
@@ -1827,6 +5448,36 @@ UT-061 に基づき、**すべての要求 ID について**単体テストの�
 | UT-814 | 表の並べ替えの比較の判定 | MUST |
 | UT-815 | 目印の照合の判定 | MUST |
 | UT-816 | Mermaid の図の見た目の判定 | MUST |
+| UT-817 | 見える文字の照合の判定 | MUST |
+| UT-818 | 同梱資産の更新の判定 | MUST |
+| UT-819 | 同梱資産の描画と JavaScript のエラーの判定 | MUST |
+| UT-820 | ウィンドウの大きさを画面に収める | MUST |
+| UT-821 | PNG の確かめ | MUST |
+| UT-822 | 保存の名前 | MUST |
+| UT-823 | 書き込み方の判断 | MUST |
+| UT-824 | ダイアログの初めのディレクトリ | MUST |
+| UT-825 | WaveDrom の描画の判定 | MUST |
+| UT-826 | `GitHub view` の切り替えの判定 | MUST |
+| UT-827 | PlantUML の処理系の動きの判定 | MUST |
+| UT-828 | 画面の枠からのはみ出しの判定 | MUST |
+| UT-829 | 見出しの多い文書の速さの判定 | MUST |
+| UT-830 | 使われていない UI 文言と `Tab` の判定の場所 | MUST |
+| UT-831 | GitHub との違いの振り分け | SHOULD |
+| UT-832 | 実物の綴りのパス | MUST |
+| UT-833 | Mermaid が描く間に SVG を測らないことの判定 | MUST |
+| UT-834 | 表示スケールを変えたときの判定 | MUST |
+| UT-835 | 図の見た目の設定の判定 | MUST |
+| UT-836 | コメントの位置の判定 | MUST |
+| UT-837 | 新しいウィンドウをずらす段数 | MUST |
+| UT-838 | 図とコードの切り替えの判定 | MUST |
+| UT-839 | コメントの色とまとめ方の判定 | MUST |
+| UT-840 | 検索のハイライトの判定 | MUST |
+| UT-841 | 本文に重ねるボタンの非表示の判定 | MUST |
+| UT-842 | 画像を読み終えるまで位置を保つことの判定 | MUST |
+| UT-843 | 図の中のリンクのフォーカスの枠の判定 | MUST |
+| UT-844 | 本文の置き場所の判定 | MUST |
+| UT-845 | Front Matter の見た目の判定 | MUST |
+| UT-846 | ドロップで届いたパスの取り除き | MUST |
 | UT-900 | 要求とテストの対応表 | MUST |
 | UT-901 | テストを持たない要求の扱い | MUST |
 | UT-902 | 対応表の網羅性 | MUST |

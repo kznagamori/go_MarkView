@@ -106,8 +106,9 @@ def build_cover(ws, cases: list[Case], version: str, src: Path) -> None:
         ("1", "本ファイルは 41 章（E2E テスト仕様: 手動テスト）から生成した記録用ファイルです。"),
         ("2", "ケースの追加・変更は 41 章で行い、本ファイルを生成し直してください。"),
         ("3", "本ファイルを直接編集してケースを変更しないでください。"),
-        ("4", "記入するのは J・L〜P 列（実施日・実施環境・実施者・結果・備考・不具合番号）です。"),
-        ("5", "実施を終えたら docs/tests/results/ に置いたままコミットしてください。"),
+        ("4", "記入するのは J・L〜P 列（実施日・実施環境・実施者・結果・備考・不具合番号）と、前の rc から結果を引き継いだ行の K 列（ソフトウェアバージョン）です。"),
+        ("5", "結果を引き継いだ行は、K 列をその結果を得た rc の版に書き換え、備考にもどの rc で確認した結果かを残してください。41 章を改訂したら引き継がず、全ケースを実施します（E2E-201）。"),
+        ("6", "実施を終えたら docs/tests/results/ に置いたままコミットしてください。"),
     ]
     for label, value in rows:
         ws.append([label, value])
@@ -120,18 +121,22 @@ def build_cover(ws, cases: list[Case], version: str, src: Path) -> None:
     ws.column_dimensions["B"].width = 72
 
 
-def build_env(ws) -> None:
+def build_env(ws, cases: list[Case]) -> None:
+    # 「表紙」と本シートは 41 章から生成せず、ここに手で書いてある。E2E-201〜E2E-204 と
+    # 40 章の E2E-010 を改めたら、同じ変更でここの文言も直す（E2E-200）。
+    w1 = sum("W1" in case.env for case in cases)
     rows = [
         ("コード", "環境", "手動テストでの位置づけ"),
-        ("W1", "Windows 11 / amd64", "主環境。全ケースを実施する"),
+        ("W1", "Windows 11 / amd64", f"主環境。環境欄に W1 を含むケースを実施する（{len(cases)} 件中 {w1} 件）"),
         ("L1", "Ubuntu 24.04 / amd64", "OS 差の出るケースを実施する"),
         ("WA", "Windows 11 / arm64", "入手できた場合に起動確認を行う"),
         ("LA", "Ubuntu 24.04 / arm64", "入手できた場合に起動確認を行う"),
         ("", "", ""),
         ("優先度", "意味", ""),
         ("高", "壊れていると配布物として成立しない。NG ならリリースしない", ""),
-        ("中", "主要機能。NG なら原則リリースしない", ""),
-        ("低", "補助的な振る舞い。NG でも影響を判断のうえリリースしてよい", ""),
+        ("中", "主要機能。NG ならリリースしない", ""),
+        ("低", "補助的な振る舞い。NG ならリリースしない", ""),
+        ("", "優先度は実施と修正の順の目安。どの優先度でも、NG のまま本リリースを行わない（E2E-201, E2E-205）", ""),
         ("", "", ""),
         ("結果", "意味", ""),
         ("OK", "確認内容をすべて満たした", ""),
@@ -141,7 +146,7 @@ def build_env(ws) -> None:
     ]
     for row in rows:
         ws.append(list(row))
-    for row in (1, 7, 12):
+    for row in (1, 7, 13):
         for col in range(1, 4):
             ws.cell(row=row, column=col).font = Font(bold=True)
     ws.column_dimensions["A"].width = 12
@@ -267,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     cover.title = "表紙"
     build_cover(cover, cases, args.version, args.src)
     build_cases(book.create_sheet("テスト仕様・結果"), cases, args.version)
-    build_env(book.create_sheet("環境定義"))
+    build_env(book.create_sheet("環境定義"), cases)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     book.save(out_path)

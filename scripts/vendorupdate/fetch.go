@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -25,7 +26,7 @@ const maxTarball = 200 << 20 // 200 MiB
 // packument は /<pkg>/latest の応答のうち、必要な部分だけ。
 //
 // **latest は dist-tag であり、定義上は最新の安定版である。** プレリリース版は
-// ここに現れない（BR-043 の「Mermaid / KaTeX 側のプレリリース版は対象外」）。
+// ここに現れない（BR-043 の「資産側のプレリリース版は対象外」）。
 type packument struct {
 	Version string `json:"version"`
 	License string `json:"license"` // NFR-051 の判定に使う（BR-043）
@@ -61,11 +62,7 @@ func download(a asset, staging string, timeout time.Duration, before string) res
 		return got
 	}
 
-	if err := extract(ctx, latest.Dist.Tarball, a, dest); err != nil {
-		got.err = err
-
-		return got
-	}
+	got.read, got.err = extract(ctx, latest.Dist.Tarball, a, dest)
 
 	return got
 }
@@ -90,25 +87,26 @@ func fetchLatest(ctx context.Context, pkg string) (packument, error) {
 	return latest, nil
 }
 
-// extract は tarball から必要なファイルだけを取り出す。
+// extract は tarball から必要なファイルだけを取り出し、置かずに読むもの（asset.read）の中身を返す。
 //
 // **要るものが 1 つでも欠けたら失敗にする。** 版が上がって配置が変わった
 // ことに気づかないまま、欠けた資産で配布するのが最悪の結末である。
-func extract(ctx context.Context, url string, a asset, dest string) error {
+func extract(ctx context.Context, url string, a asset, dest string) (map[string][]byte, error) {
 	body, err := get(ctx, url)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer body.Close() //nolint:errcheck // 読むだけ
 
 	gz, err := gzip.NewReader(io.LimitReader(body, maxTarball))
 	if err != nil {
-		return fmt.Errorf("%s を展開できない: %w", a.pkg, err)
+		return nil, fmt.Errorf("%s を展開できない: %w", a.pkg, err)
 	}
 	defer gz.Close() //nolint:errcheck // 読むだけ
 
 	seen := map[string]bool{}
 	trees := map[string]int{}
+	read := map[string][]byte{}
 
 	reader := tar.NewReader(gz)
 
@@ -119,7 +117,7 @@ func extract(ctx context.Context, url string, a asset, dest string) error {
 		}
 
 		if err != nil {
-			return fmt.Errorf("%s の tar を読めない: %w", a.pkg, err)
+			return nil, fmt.Errorf("%s の tar を読めない: %w", a.pkg, err)
 		}
 
 		if header.Typeflag != tar.TypeReg {
@@ -130,8 +128,13 @@ func extract(ctx context.Context, url string, a asset, dest string) error {
 		name := strings.TrimPrefix(path.Clean(header.Name), "package/")
 
 		if target, ok := a.files[name]; ok {
-			if err := save(reader, dest, target); err != nil {
-				return err
+			written, err := save(reader, dest, target)
+			if err != nil {
+				return nil, err
+			}
+
+			if written == 0 {
+				return nil, fmt.Errorf("%s が空である", target)
 			}
 
 			seen[name] = true
@@ -139,14 +142,28 @@ func extract(ctx context.Context, url string, a asset, dest string) error {
 			continue
 		}
 
+		if slices.Contains(a.read, name) {
+			data, err := io.ReadAll(reader)
+			if err != nil {
+				return nil, fmt.Errorf("%s の %s を読めない: %w", a.pkg, name, err)
+			}
+
+			read[name] = data
+
+			continue
+		}
+
 		for prefix, into := range a.tree {
-			if !strings.HasPrefix(name, prefix) {
+			// **直下のファイルだけを取る。** Mermaid の dist/chunks/ の下の esm/ は、圧縮していない本体のためのもの
+			// （BR-043 の「取り出すもの」。4.168.0）。
+			rest, ok := strings.CutPrefix(name, prefix)
+			if !ok || strings.Contains(rest, "/") {
 				continue
 			}
 
-			target := into + strings.TrimPrefix(name, prefix)
-			if err := save(reader, dest, target); err != nil {
-				return err
+			// **空のファイルもそのまま置く**——Mermaid 13 の chunks/ には、空のモジュールが 1 つあり、ほかから読まれる。
+			if _, err := save(reader, dest, into+rest); err != nil {
+				return nil, err
 			}
 
 			trees[prefix]++
@@ -155,54 +172,56 @@ func extract(ctx context.Context, url string, a asset, dest string) error {
 
 	for name := range a.files {
 		if !seen[name] {
-			return fmt.Errorf("%s の tarball に %s が無い（配置が変わった可能性）", a.pkg, name)
+			return nil, fmt.Errorf("%s の tarball に %s が無い（配置が変わった可能性）", a.pkg, name)
+		}
+	}
+
+	for _, name := range a.read {
+		if len(read[name]) == 0 {
+			return nil, fmt.Errorf("%s の tarball に %s が無いか、空である（配置が変わった可能性）", a.pkg, name)
 		}
 	}
 
 	for prefix := range a.tree {
 		if trees[prefix] == 0 {
-			return fmt.Errorf("%s の tarball に %s が無い（配置が変わった可能性）", a.pkg, prefix)
+			return nil, fmt.Errorf("%s の tarball に %s が無い（配置が変わった可能性）", a.pkg, prefix)
 		}
 	}
 
-	return nil
+	return read, nil
 }
 
-// save は tar の 1 件を書き出す。
-func save(reader io.Reader, dest, name string) error {
+// save は tar の 1 件を書き出し、書いたバイト数を返す。
+func save(reader io.Reader, dest, name string) (int64, error) {
 	// tarball の内容を信用して書き先を決めない。
 	clean := path.Clean(name)
 	if strings.HasPrefix(clean, "..") || path.IsAbs(clean) {
-		return fmt.Errorf("置き先として扱えない名前: %s", name)
+		return 0, fmt.Errorf("置き先として扱えない名前: %s", name)
 	}
 
 	target := filepath.Join(dest, filepath.FromSlash(clean))
 
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
+		return 0, err
 	}
 
 	file, err := os.Create(target)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	written, err := io.Copy(file, reader)
 	if err != nil {
 		file.Close() //nolint:errcheck
 
-		return err
+		return 0, err
 	}
 
 	if err := file.Close(); err != nil {
-		return err
+		return 0, err
 	}
 
-	if written == 0 {
-		return fmt.Errorf("%s が空である", name)
-	}
-
-	return nil
+	return written, nil
 }
 
 func get(ctx context.Context, url string) (io.ReadCloser, error) {

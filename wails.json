@@ -11,6 +11,8 @@
   "info": {
     "companyName": "kznagamori",
     "productName": "MarkView",
+    "productVersion": "0.0.0-dev",
+    "copyright": "Copyright (c) 2026 kznagamori",
     "comments": "A lightweight Markdown viewer"
   },
   "preBuildHooks": {

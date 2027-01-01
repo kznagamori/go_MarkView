@@ -69,7 +69,7 @@ func readString(t *testing.T, path string) string {
 }
 
 // TestReplace_Refuses は、書き込まないことを先に確かめる
-// （UT-112 ケース 1〜4・10。根拠: FR-143, NFR-031, NFR-033 / IMP-107）。
+// （UT-112 ケース 1〜4・10・11。根拠: FR-143, NFR-031, NFR-033 / IMP-107）。
 //
 // **ケース 1 が要である。** ディレクトリに書き込めれば、リネームは読み取り専用の
 // ファイルも置き換えてしまう。「書き込めた」だけを見るテストでは、読み取り専用を
@@ -151,6 +151,30 @@ func TestReplace_Refuses(t *testing.T) {
 		}
 		if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("リンクの宛先にファイルを作った: Lstat のエラー = %v", err)
+		}
+	})
+
+	// ケース 11: 手順 2 の mdfile.NotFile を見る（4.107.0）。判定を外しても手順 3 の os.OpenFile が
+	// ディレクトリを開けずに失敗するため書き込みは起きないが、番兵が ErrPermission に変わる
+	// （IMP-107 の表は ErrNotFound）。Windows でも実行する。
+	t.Run("11: 書き込み先がディレクトリ", func(t *testing.T) {
+		parent := t.TempDir()
+		p := filepath.Join(parent, "d.md")
+		if err := os.Mkdir(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := Replace(p, []byte("x")); !errors.Is(err, ErrNotFound) {
+			t.Errorf("エラー = %v, want ErrNotFound", err)
+		}
+		if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+			t.Errorf("ディレクトリでなくなった: Stat = %v, %v", fi, err)
+		}
+		if n := countEntries(t, p); n != 0 {
+			t.Errorf("ディレクトリの中に %d 個のエントリができた, want 0", n)
+		}
+		if left := tempLeftovers(t, parent, "d.md"); len(left) != 0 {
+			t.Errorf("一時ファイルが残っている: %v", left)
 		}
 	})
 }

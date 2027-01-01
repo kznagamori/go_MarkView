@@ -7,7 +7,6 @@ import (
 
 	"github.com/kznagamori/go_MarkView/internal/document"
 	"github.com/kznagamori/go_MarkView/internal/session"
-	"github.com/kznagamori/go_MarkView/internal/watcher"
 )
 
 // 本ファイルは文書を開く共通処理を持つ（IMP-192）。
@@ -27,8 +26,10 @@ type openRequest struct {
 	// anchor はアンカー付きリンク（./a.md#sec）を踏んだときのフラグメント（復号済み。IMP-302）。
 	anchor string
 
-	// scrollTop は openFromHistory で復元するスクロール位置（FR-051）。
+	// scrollTop は openFromHistory で復元するスクロール位置（FR-051）。scrollTo は、空でなければその代わりに移る行き先
+	// （図を描き終える前に離れたときの見出しなど。IMP-311。4.196.0）。
 	scrollTop int
+	scrollTo  string
 
 	// confirmed は FR-016 の「Open anyway」。10 MB 超でも描画する。
 	// 同じファイルの読み直しでは、呼び出し元が渡さなくても openLocked が同意を引き継ぐ。
@@ -51,7 +52,7 @@ type openRequest struct {
 type openOutcome int
 
 const (
-	// outcomeKept は表示を変えない失敗（not-found / permission / not-markdown）。FR-110 の
+	// outcomeKept は表示を変えない失敗（not-found / permission / not-supported）。FR-110 の
 	// 「直前の内容を維持」であり、画面の対象も監視も変えない。
 	outcomeKept openOutcome = iota
 
@@ -82,25 +83,18 @@ type screenError struct {
 	err         error
 	displayPath string
 	outsideTree bool
+	targetKind  string // 画面の対象の種類（mdfile.KindOf。IMP-307。状態画面の間のボタンの淡色）
 }
 
 func (e *screenError) Error() string { return e.err.Error() }
 
 func (e *screenError) Unwrap() error { return e.err }
 
-// openCommit は、状態へ反映した結果のうち呼び出し元が錠の外で使うもの。
-type openCommit struct {
-	dto     *DocumentDTO
-	err     error
-	newRoot string           // ツリールートが変わったときだけ非空（FR-030）
-	watcher *watcher.Watcher // 監視の切り替えは mu の外で行う（IMP-140）
-}
-
 // open は ioMu を取って openLocked を呼ぶ（IMP-192）。
 //
 // バインドメソッド・ドロップ・監視のイベントはこちらを呼ぶ。**ioMu を持っている呼び出し元
-// （IMP-195 の書き込みの前後の読み直し）は openLocked を呼ぶ**——sync.Mutex は再入できず、
-// open を呼ぶと止まる（IMP-190）。
+// （IMP-195 の書き込みの前後の読み直しと編集モードの開始、IMP-191 の戻る・進む）は openLocked を
+// 呼ぶ**——sync.Mutex は再入できず、open を呼ぶと止まる（IMP-190）。
 func (a *App) open(req openRequest) (*DocumentDTO, error) {
 	a.ioMu.Lock()
 	defer a.ioMu.Unlock()
@@ -118,6 +112,18 @@ func (a *App) open(req openRequest) (*DocumentDTO, error) {
 // **(nil, nil) を返すのは、監視のイベントで読み直した内容が表示中のものと同じだったときだけ**
 // である（IMP-321）。呼び出し元は何も送らない。
 func (a *App) openLocked(req openRequest) (*DocumentDTO, error) {
+	dto, _, err := a.openOutcome(req)
+	return dto, err
+}
+
+// openOutcome は openLocked の本体であり、結果の 3 分類（openOutcome）も返す（IMP-192）。
+// **呼び出し元は ioMu を持っていること。**
+//
+// 戻る・進む（IMP-191 の手順）は、この分類で Step と Drop を選ぶ——**開けなかった（outcomeKept）
+// ときだけ取り除き、状態画面（outcomeState）は「開けた」に入れる**（BUG-023 と BUG-024 を区別する）。
+// 分類はエラーの形から推し量らず、開く処理が決めた値をそのまま渡す（classifyOpen の 1 か所）。
+// 監視のイベントで同じ内容だったとき（(nil, nil)）は、何も変えていないので outcomeKept とする。
+func (a *App) openOutcome(req openRequest) (*DocumentDTO, openOutcome, error) {
 	req.trigger = triggerOf(req)
 	before := a.openedBefore()
 
@@ -135,13 +141,16 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error) {
 		Confirmed:    req.confirmed,
 		RefKey:       req.refKey,
 		ExpectDigest: req.expectDigest,
+		TextRefs:     withTextRefs(a.edit.On(), before, req.path),
 	})
 
 	// 書き込み（IMP-195 の 8）の直後に届く監視のイベントで、同じ再描画を繰り返さない。
 	// **current を差し替えない**——差し替えると鍵だけが新しくなり、画面の目印と食い違って
-	// 以後の指示がすべて Stale になる（IMP-192）。
+	// 以後の指示がすべて Stale になる（IMP-192）。**監視だけは確かめる**——フォルダが消えてすぐに
+	// 同じ内容で戻ったときもここに来るが、監視は終わっている（BUG-135）。
 	if err == nil && unchangedOnWatch(req, before, doc, a.edit.Deleted()) {
-		return nil, nil
+		a.keepWatch(doc.Path)
+		return nil, outcomeKept, nil
 	}
 
 	outcome, target := classifyOpen(req, doc, err)
@@ -154,11 +163,11 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error) {
 		view.sameDocument = sameDocument(before, doc)
 		a.edit.Loaded(doc, view.sameDocument)
 
-		// 返す値は Loaded の**後の**値とする（IMP-192）。
-		view.scroll = scrollFor(req)
+		// 返す値は Loaded の**後の**値とする（IMP-192）。スクロールの指示は commit が決める（pendingScroll）。
 		view.editable = a.edit.CanStart(doc, true)
 		view.editMode = a.edit.On()
 		view.editSeq = a.edit.Seq()
+		view.commentRev = a.edit.CommentRev()
 
 	case outcomeState:
 		a.edit.Left()
@@ -176,11 +185,15 @@ func (a *App) openLocked(req openRequest) (*DocumentDTO, error) {
 	if outcome != outcomeKept {
 		a.setWindowTitle(filepath.Base(target))
 	}
-	if c.newRoot != "" {
-		a.emit(eventTreeRootChanged, c.newRoot)
+	if c.newRoot != nil {
+		a.emit(eventTreeRootChanged, *c.newRoot)
+	}
+	// 履歴に積んだら、錠を解いた後で送る（IMP-192, IMP-323）。値は commit が mu の内側で読んだもの。
+	if c.history != nil {
+		a.emit(eventHistoryChanged, *c.history)
 	}
 
-	return c.dto, c.err
+	return c.dto, outcome, c.err
 }
 
 // openedBefore は、開く処理を始める時点の表示の状態を控える（IMP-192）。
@@ -198,6 +211,18 @@ func (a *App) openedBefore() openedBefore {
 // 同じファイルの開き直し（ツリーやドロップ）のいずれも同じに扱う。
 func inheritsConsent(before openedBefore, path string) bool {
 	return before.showing && before.confirmed && before.current != nil &&
+		session.SameFile(before.current.Path, absPath(path))
+}
+
+// withTextRefs は、修飾の目印（text:<n>）を付けて読むかを返す（IMP-192, IMP-120。4.75.0）。
+//
+// **編集モードの間（editOn）で、画面が current を表示していて、同じファイル（1.7）を開くとき**だけ
+// 真にする（同じ文書の再描画）。編集モードを始めたときの描き直し（IMP-195）・書き込みの後の読み直し・
+// 監視・再読み込みがこれに当たる。文書の切り替えでは編集モードが終わるため付けない（FR-140）。
+// Markdown 以外では document.Load が見ない（修飾の対象外。FR-146）。edit は ioMu が守るため、
+// 呼び出し元（openOutcome）が ioMu の内側で読んだ値を渡す。
+func withTextRefs(editOn bool, before openedBefore, path string) bool {
+	return editOn && before.showing && before.current != nil &&
 		session.SameFile(before.current.Path, absPath(path))
 }
 
@@ -261,115 +286,6 @@ func absPath(path string) string {
 	}
 
 	return abs
-}
-
-// commit は読み込みの結果を状態へ反映する（IMP-192）。
-//
-// **target・showing・currentConfirmed を書き換えるのはここだけである**（IMP-190）。1 つの錠の
-// 内側にまとめ、「文書は差し替わったが対象はまだ前のもの」という中間状態を作らない。開くバインドで
-// 回復したパニックも、outcomeState としてここを通す（openPanicked。IMP-310）。
-//
-//	結果               target       showing  currentConfirmed   監視（switchWatch）
-//	読み込みに成功した  開いた文書   真       req.confirmed       開いた文書へ切り替える
-//	状態画面を出した    その対象     偽       偽                  外す（BUG-012）
-//	表示を変えない失敗  変えない     変えない 変えない            変えない
-func (a *App) commit(req openRequest, doc *document.Document, err error, outcome openOutcome, target string, view documentView) openCommit {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	c := openCommit{watcher: a.watcher}
-
-	switch outcome {
-	case outcomeShown:
-		a.target = target
-		a.showing = true
-		a.currentConfirmed = req.confirmed
-		c.dto, c.newRoot = a.commitOpen(doc, req, view)
-
-	case outcomeState:
-		a.target = target
-		a.showing = false
-		a.currentConfirmed = false
-		c.newRoot = a.commitPending(req, err)
-
-		// ツリールートは確認画面でツリーを移した後の値を使う（IMP-192）。対象が分からないのは
-		// 回復したパニックだけであり（openPanicked）、表示用パスも空にする。
-		screen := &screenError{err: err}
-		if target != "" {
-			screen.displayPath, screen.outsideTree = session.DisplayPath(a.treeRoot, target)
-		}
-		c.err = screen
-
-	default:
-		// 確認以外の失敗であり、確認待ちを捨てるだけでツリールートは動かない。
-		a.commitPending(req, err)
-		c.err = err
-	}
-
-	return c
-}
-
-// commitOpen は読み込んだ文書を状態へ反映し、DTO を組み立てる（IMP-192）。
-//
-// **呼び出し側は mu を保持していること。**
-func (a *App) commitOpen(doc *document.Document, req openRequest, view documentView) (dto *DocumentDTO, newRoot string) {
-	// ツリールートは、ファイルの出どころが利用者の明示的な指定である経路
-	// でのみ変える（FR-030）。
-	if changesTreeRoot(req.src) && a.setTreeRoot(filepath.Dir(doc.Path)) {
-		newRoot = a.treeRoot
-	}
-
-	if pushesHistory(req.src) {
-		a.history.Push(session.Entry{Path: doc.Path, Anchor: req.anchor})
-	}
-
-	a.current = doc
-
-	// 開けたので確認待ちは解消した。覚えたままにすると、まったく別の文書を
-	// 表示している状態で OpenConfirmed が通ってしまう（IMP-314）。
-	a.pendingConfirm = ""
-
-	// 表示用パスは都度算出する。保持すると、ツリールートが変わったときに
-	// 古い値が残る（IMP-025）。
-	view.displayPath, view.outsideTree = session.DisplayPath(a.treeRoot, doc.Path)
-
-	return newDocumentDTO(doc, view), newRoot
-}
-
-// commitPending は読み込みに失敗した場合の確認待ちを反映する（IMP-314, FR-016）。
-//
-// 確認待ち（10 MB 超）のときは、**描画しないままツリールートと履歴だけを
-// 対象へ移す**。FR-016 は「確認画面を表示した時点でタイトルとパス表示を対象の
-// ものに更新し、履歴に積む。Alt+← で直前の文書へ戻れること」を求めており、
-// 履歴に積まないと戻る先が 1 つずれる。適用する規則は成功時と同じ表に従う。
-//
-// **current は差し替えない。** まだその文書を表示していない。監視は呼び出し元（commit と
-// switchWatch）が外す——描画を始めていないファイルは FR-014 の対象外であり、前の文書は
-// 表示対象ではなくなっている。
-//
-// 確認以外の失敗では覚えていた値を捨てる。残したままにすると、確認画面を
-// 閉じたあとの操作で OpenConfirmed が通ってしまう。
-//
-// **呼び出し側は mu を保持していること。**
-func (a *App) commitPending(req openRequest, err error) (newRoot string) {
-	var sizeErr *document.SizeError
-
-	if !errors.As(err, &sizeErr) || !errors.Is(sizeErr.Err, document.ErrNeedsConfirm) {
-		a.pendingConfirm = ""
-		return ""
-	}
-
-	a.pendingConfirm = sizeErr.Path
-	a.pendingSource = req.src
-
-	if changesTreeRoot(req.src) && a.setTreeRoot(filepath.Dir(sizeErr.Path)) {
-		newRoot = a.treeRoot
-	}
-	if pushesHistory(req.src) {
-		a.history.Push(session.Entry{Path: sizeErr.Path, Anchor: req.anchor})
-	}
-
-	return newRoot
 }
 
 // openResult は open を呼び、結果を OpenResultDTO へ写す（IMP-192, IMP-308）。

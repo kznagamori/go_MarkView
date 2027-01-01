@@ -1,8 +1,9 @@
-// vendorupdate は同梱資産（Mermaid / KaTeX / PlantUML）を最新安定版へ更新する
+// vendorupdate は同梱資産（Mermaid / KaTeX / PlantUML / WaveDrom / JSON5）を最新安定版へ更新する
 // （BR-043 の手順 1〜3）。
 //
 //	go run ./scripts/vendorupdate                 # frontend/vendor/ を更新する
 //	go run ./scripts/vendorupdate -dir /tmp/试し   # 別の場所へ出して確かめる
+//	go run ./scripts/vendorupdate -check-themes   # 取り込まずに、配布できないテーマが残っていないかを調べる（BR-052）
 //
 // **リリース CI がプレリリースタグで呼ぶ。** 開発者が明示的に更新しなくても、
 // rc を打つたびに新しい Mermaid が取り込まれる。ライセンスの再生成（BR-040）
@@ -18,7 +19,7 @@
 //
 // # 一部だけ更新しない
 //
-// 3 つのうち 1 つでも取れなければ、**どれも更新しない**。半端に新しい
+// 5 つのうち 1 つでも取れなければ、**どれも更新しない**。半端に新しい
 // 組み合わせを作らないためで、リリースノート（BR-051）に書く内容も
 // 「更新した / しなかった」の 2 通りで済む。
 //
@@ -39,76 +40,10 @@ import (
 	"time"
 )
 
-// asset は同梱資産 1 件の取得方法（BR-042）。
-type asset struct {
-	name string // vendor.json の name。**既存の値と一致させる**
-	pkg  string // npm のパッケージ名
-	dir  string // frontend/vendor/ の下のディレクトリ名
-
-	// files は tarball 内のパス（package/ を除く）と、置き先の対応。
-	files map[string]string
-
-	// tree は丸ごと取り出す階層。KaTeX のフォントに使う。
-	tree map[string]string
-
-	// preserve は入れ替えのときに**残す**階層（BR-042）。
-	//
-	// PlantUML の licenses/ には Viz.js / Graphviz / Expat の全文が入って
-	// おり、**自動更新はこれを取りに行かない**（人が 1 度取得してコミットする）。
-	// install は入れ替えの前にディレクトリごと消すため、ここに挙げておかないと
-	// **CI が回った瞬間に全文が消える。** NFR-051（著作権表示と全文の保持）に
-	// 直接触れる。
-	preserve []string
-}
-
-var assets = []asset{
-	{
-		name: "Mermaid",
-		pkg:  "mermaid",
-		dir:  "mermaid",
-		files: map[string]string{
-			"dist/mermaid.min.js": "mermaid.min.js",
-			"LICENSE":             "LICENSE",
-		},
-	},
-	{
-		name: "KaTeX",
-		pkg:  "katex",
-		dir:  "katex",
-		files: map[string]string{
-			"dist/katex.min.js":  "katex.min.js",
-			"dist/katex.min.css": "katex.min.css",
-			"LICENSE":            "LICENSE",
-		},
-		// **フォントを選別しない。** CSS が参照するものが 1 つでも欠けると
-		// 404 になる。合計でも 1 MB 程度に収まる。
-		tree: map[string]string{"dist/fonts/": "fonts/"},
-	},
-	{
-		name: plantUMLName,
-		pkg:  "@plantuml/core",
-		dir:  plantUMLDir,
-		// **emoji.js と openiconic.js は取らない**（AR-020）。同梱するのは
-		// 描画に要る 2 本だけである。
-		files: map[string]string{
-			"plantuml.js":   "plantuml.js",
-			"viz-global.js": "viz-global.js",
-			"LICENSE":       "LICENSE",
-		},
-		preserve: []string{"licenses"},
-	},
-}
-
-// PlantUML は告知の照合（BR-043）で名前を直に使うため、定数で持つ。
-const (
-	plantUMLName = "PlantUML"
-	plantUMLDir  = "plantuml"
-)
-
 // allowedSPDX は NFR-051 が許容するライセンス種別。
 //
 // **増やすのは意図的な行為とする。** 一覧に無いものが現れたら、その資産を
-// 更新せずコミット済みの版でリリースを続ける（BR-043）。判断を人へ戻す。
+// 更新せず、リリースを中止する（reason は license-rejected。BR-043）。判断を人へ戻す。
 // `@plantuml/core` は 1.2026.5 以前が GPL-3.0-or-later であり、**この検査が
 // 無いと上流のライセンス変更が黙って入る。**
 var allowedSPDX = map[string]bool{
@@ -129,6 +64,9 @@ type result struct {
 	source string
 	spdx   string // npm が申告するライセンス種別（BR-043, NFR-051）
 	err    error
+
+	// read は、置かずに中身だけを読んだファイル（asset.read）。
+	read map[string][]byte
 }
 
 func main() {
@@ -141,7 +79,12 @@ func main() {
 func run() error {
 	dir := flag.String("dir", filepath.Join("frontend", "vendor"), "同梱資産の置き場")
 	timeout := flag.Duration("timeout", 3*time.Minute, "取得の打ち切り")
+	themesOnly := flag.Bool("check-themes", false, "取り込まずに、配布できない PlantUML のテーマが残っていないかだけを調べる（BR-052）")
 	flag.Parse()
+
+	if *themesOnly {
+		return checkThemes(*dir)
+	}
 
 	manifest := filepath.Join(*dir, "vendor.json")
 
@@ -175,7 +118,7 @@ func run() error {
 	if !ok {
 		fmt.Println("\n更新しない。コミット済みの版でビルドを続ける（BR-043）")
 
-		return emit(false, "fetch-failed", results)
+		return emit(false, "fetch-failed", results, themeDiff{})
 	}
 
 	// **ライセンスを確かめる**（BR-043, NFR-051）。許容しない版を掴んだら
@@ -184,23 +127,41 @@ func run() error {
 		fmt.Printf("\n許容しないライセンスの版を掴んだ: %s\n", strings.Join(bad, ", "))
 		fmt.Println("更新しない。リリースを中止する（BR-043, NFR-051）")
 
-		return emit(false, "license-rejected", results)
+		return emit(false, "license-rejected", results, themeDiff{})
 	}
 
 	if unchanged(results) {
 		fmt.Println("\nどれも最新版だった。更新しない")
 
-		return emit(false, "already-latest", results)
+		return emit(false, "already-latest", results, themeDiff{})
 	}
 
-	// **告知を照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
+	sources, err := readBundled(staging, results)
+	if err != nil {
+		// 取得できたものを読めないのは、こちらの側の問題である。
+		return err
+	}
+
+	// **告知と、WaveDrom・JSON5・Mermaid の中のものを照合する**（BR-043）。入れ替えの前に行う。ここで中止すれば
 	// リポジトリの状態は変わらない。
 	current, err = collate(*dir, filepath.Join(staging, plantUMLDir, "viz-global.js"), current)
+	if err == nil {
+		err = collateBundled(results, sources, current)
+	}
+	if err == nil {
+		current, err = collateMermaid(results, sources.mermaidNotices, current)
+	}
+
+	// **配布できない PlantUML のテーマを除く**（BR-042）。これも入れ替えの前に行う。
+	var themes themeDiff
+	if err == nil {
+		current, themes, err = takeThemes(staging, current)
+	}
 	if err != nil {
 		fmt.Println("\n告知と記録が食い違う。リリースを中止する（BR-043）")
 		fmt.Println(" ", err)
 
-		return emit(false, "notice-mismatch", results)
+		return emit(false, "notice-mismatch", results, themeDiff{})
 	}
 
 	if err := install(*dir, staging, results, current); err != nil {
@@ -210,7 +171,7 @@ func run() error {
 
 	fmt.Println("\n更新した")
 
-	return emit(true, "updated", results)
+	return emit(true, "updated", results, themes)
 }
 
 // install は staging の内容を本番へ移し、vendor.json を書き換える。
@@ -253,10 +214,26 @@ func install(dir, staging string, results []result, current []entry) error {
 			}
 		}
 
+		// Mermaid の中のものは、一覧と全文を本体と一緒に取り直している（BR-042 の表）。取得元と日付もそろえる。
+		if e.BundledIn == mermaidName && e.License == mermaidDir+"/"+mermaidNotice {
+			e.Source, e.Fetched = sourceOf(results, mermaidName), fetched
+		}
+
 		updated = append(updated, e)
 	}
 
 	return writeManifest(filepath.Join(dir, "vendor.json"), updated)
+}
+
+// sourceOf は、その資産の取得元を返す。
+func sourceOf(results []result, name string) string {
+	for _, got := range results {
+		if got.name == name {
+			return got.source
+		}
+	}
+
+	return ""
 }
 
 func report(results []result) {
@@ -293,7 +270,9 @@ func unchanged(results []result) bool {
 // **「更新しなかった」を 2 通りに分ける。** BR-051 は取得に失敗した場合に
 // その旨をリリースノートへ書くことを求めており、「既に最新だった」と
 // 同じ扱いにはできない。
-func emit(updated bool, reason string, results []result) error {
+//
+// **除いたテーマの増減も渡す**（BR-043, BR-051）。変わらなければ、どちらも空の行になる。
+func emit(updated bool, reason string, results []result, themes themeDiff) error {
 	path := os.Getenv("GITHUB_OUTPUT")
 	if path == "" {
 		return nil
@@ -306,6 +285,8 @@ func emit(updated bool, reason string, results []result) error {
 		text += fmt.Sprintf("%s_before=%s\n", key, got.before)
 		text += fmt.Sprintf("%s_after=%s\n", key, orDash(got.after))
 	}
+
+	text += fmt.Sprintf("themes_added=%s\nthemes_gone=%s\n", outputNames(themes.added), outputNames(themes.gone))
 
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {

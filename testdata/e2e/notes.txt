@@ -1,7 +1,11 @@
-Markdown ではないファイルです。
+MarkView で開けないファイルです。
 
-ファイルツリーには Markdown ファイルとディレクトリだけを出します（FR-031）。
+ファイルツリーに出すのは、開けるファイル（Markdown・図・画像）と、それを含むディレクトリだけです（FR-031）。
+図と画像を出すかはフィルターで選べます（FR-037）が、このファイルはどう選んでもツリーに出ません。
 このファイルがツリーに現れたら不合格です（E2E-241）。
 
-拡張子の判定は internal/mdfile が行います（IMP-105）。
-対象は .md / .markdown / .mdown / .mkd です。
+拡張子の判定は internal/mdfile が行います（IMP-105）。対象は次のとおりです。
+
+- Markdown: .md / .markdown / .mdown / .mkd
+- 図: .puml / .pu / .wsd / .plantuml / .mmd / .mermaid / .wavedrom
+- 画像: .png / .jpg / .jpeg / .gif / .svg / .webp / .avif / .bmp / .ico

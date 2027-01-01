@@ -7,30 +7,22 @@
 // **viewer.js / main.js / docswitch.js / shortcuts.js / zoom.js を import しない**（それぞれから呼ばれ、循環する）。
 // 本文ペインへのフォーカスは main.js が渡す deps.focusViewer で戻す（IMP-220）。
 
-import { naturalSize } from "./media.js";
+import { buildBar, comboOf, commandOf } from "./expandbar.js";
+import { naturalSize, scheduleUpdate } from "./media.js";
+import { state } from "./state.js";
 import { S } from "./strings.js";
-import { $, icon } from "./util.js";
+import { $, imageUnit, isTabKey } from "./util.js";
 
 // 倍率の範囲と 1 段（FR-122, UI-104）、方向キーの移動量、舞台に残す最小の幅、タッチパッドの細かいホイールを
 // 1 段にまとめる間隔（IMP-253）。
 const [MIN_SCALE, MAX_SCALE, STEP, PAN, KEEP, WHEEL_MS] = [0.1, 10, 1.25, 40, 48, 50];
 
-// KEYS は UI-104 の表。**ツールチップのキー表記もここから組み立てる**（strings.js に書かない。IMP-290）。
-// keys の表記は shortcuts.js の keyOf と同じ形。**`+` は配列で届き方が違う**（US は Shift+`=`、JIS は
-// Shift+`;`、テンキーは Shift なし）。Esc は閉じるボタンの表記のために載せるが、ここでは処理しない
-// （閉じるのは IMP-244 の振り分け）。
-const KEYS = {
-  fit: { label: "F", keys: ["f", "Shift+f"] },
-  actual: { label: "0", keys: ["0", "Ctrl+0"] },
-  zoomOut: { label: "-", keys: ["-", "Shift+-", "_", "Shift+_", "Ctrl+-", "Ctrl+Shift+-", "Ctrl+_", "Ctrl+Shift+_"] },
-  zoomIn: { label: "+", keys: ["+", "Shift++", "=", "Shift+=", "Ctrl++", "Ctrl+Shift++", "Ctrl+=", "Ctrl+Shift+="] },
-  close: { label: "Esc", keys: [] },
-};
+// 操作バーとキーの表（UI-104 の表）は expandbar.js にある。
 
 // 方向キーはスクロールと同じ向きに見える範囲を動かす（→ で右側が見える。中身は左へ動く）。
 const ARROWS = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] };
 
-let deps = { focusViewer() {} };
+let deps = { focusViewer() {}, onSavePng() {}, isPngPanelFromExpand: () => false, onClosing() {} };
 let parts = null;
 
 // view は開いている間の状態。閉じていれば null。
@@ -44,36 +36,40 @@ let drag = null;
 let dragFrame = 0;
 let stageSize = { width: 0, height: 0 };
 
-// initExpand は操作バーと舞台を組み立てて配線する（IMP-211, IMP-253）。deps: { focusViewer }。
+// initExpand は操作バーと舞台を組み立てて配線する（IMP-211, IMP-253）。deps: { focusViewer, onSavePng(key, target,
+// button), isPngPanelFromExpand(), onClosing() }（後の 3 つは 4.116.0。IMP-254 へは main.js がつなぐ）。
 export function initExpand(given) {
-  deps = Object.assign({ focusViewer() {} }, given);
+  deps = Object.assign({}, deps, given);
 
   const root = $("expand-view");
   root.setAttribute("aria-label", S.expandTitle);
 
-  const bar = document.createElement("div");
-  bar.className = "expand-bar";
-  const zoomValue = document.createElement("span");
-  zoomValue.className = "expand-zoom-value";
-  parts = {
-    root,
-    bar,
-    zoomValue,
-    fit: textButton("expand-fit", S.expandFit, S.tipExpandFit, "fit", () => applyFit()),
-    actual: textButton("expand-actual", S.expandActual, S.tipExpandActual, "actual", () => zoomAtCenter(1)),
-    zoomOut: iconButton("expand-zoom-out", "icon-zoom-out", S.tipZoomOut, "zoomOut", () => zoomAtCenter(view.scale / STEP)),
-    zoomIn: iconButton("expand-zoom-in", "icon-zoom-in", S.tipZoomIn, "zoomIn", () => zoomAtCenter(view.scale * STEP)),
-    close: iconButton("expand-close", "icon-close", S.tipExpandClose, "close", () => closeExpand()),
-    stage: document.createElement("div"),
-    content: document.createElement("div"),
+  // **拡大画面から開いた保存の枚を開いている間は、PNG 保存以外のボタンを働かせない**（UI-058, UI-104）
+  const unlessPanel = (fn) => () => {
+    if (!deps.isPngPanelFromExpand()) fn();
   };
-  bar.append(parts.fit, parts.actual, parts.zoomOut, zoomValue, parts.zoomIn, parts.close);
+  const actions = {
+    fit: unlessPanel(() => applyFit()),
+    actual: unlessPanel(() => zoomAtCenter(1)),
+    zoomOut: unlessPanel(() => zoomAtCenter(view.scale / STEP)),
+    zoomIn: unlessPanel(() => zoomAtCenter(view.scale * STEP)),
+    save: () => {
+      if (!parts.save.hidden) deps.onSavePng(view.key, view.target, parts.save);
+    },
+    close: unlessPanel(() => closeExpand()),
+  };
+  parts = Object.assign({ root, stage: document.createElement("div"), content: document.createElement("div") }, buildBar(actions, isExpandOpen));
   parts.stage.className = "expand-stage";
   parts.content.className = "expand-content";
   parts.stage.appendChild(parts.content);
-  root.append(bar, parts.stage);
+  root.append(parts.bar, parts.stage);
 
   root.addEventListener("keydown", trapTab);
+  // 枚の間は、働かない操作バーのボタンを押してもフォーカスを移さない（Tab は枚の中を巡る。UI-104。4.126.0）。PNG 保存の
+  // ボタンは枚を閉じる入口なので止めない
+  parts.bar.addEventListener("mousedown", (event) => {
+    if (deps.isPngPanelFromExpand() && !parts.save.contains(event.target)) event.preventDefault();
+  });
   parts.stage.addEventListener("wheel", onWheel, { passive: false });
   parts.stage.addEventListener("pointerdown", onPointerDown);
   parts.stage.addEventListener("pointermove", onPointerMove);
@@ -91,6 +87,10 @@ export function openExpand(target, key, opener) {
   view = { key, opener, target: null, placeholder: null, savedMaxWidth: undefined, scale: 1, x: 0, y: 0, fit: true, waiting: false };
   moveIn(target);
 
+  // 画像ファイルの画像なら、画像の範囲に市松模様を敷く（FR-027, DSP-129, DSP-173）。判断は DocumentDTO.kind で行う
+  parts.root.classList.toggle("is-image-file", state.doc !== null && state.doc.kind === "image");
+  // PNG 保存のボタンは図のときだけ（鍵で決める。UI-104, DSP-173。4.116.0）
+  parts.save.hidden = !/^(mermaid|plantuml|wavedrom):/.test(key);
   parts.root.hidden = false;
   // ステータス領域は覆わないが、操作も受け付けない。表示の更新は止まらない（UI-104）
   $("statusbar").toggleAttribute("inert", true);
@@ -104,9 +104,12 @@ export function openExpand(target, key, opener) {
 export function closeExpand() {
   if (!view) return false;
 
+  // 先に拡大画面から開いた保存の枚を閉じる（保存の途中でも閉じ、保存は続ける。UI-058, IMP-254。4.116.0）
+  deps.onClosing();
   const { key, opener } = view;
   restoreTarget(true);
   hide();
+  scheduleUpdate(); // 開いている間に <picture> が選び直した画像を、本文の中で決め直す（media.js。BUG-100）
 
   // **閉じた状態にしてから戻す**（focusViewer は拡大画面の表示中は何もしない。IMP-220）。再描画の後のボタンは
   // 画面の外にありうるため preventScroll（DSP-350）。
@@ -128,14 +131,18 @@ export function isExpandOpen() {
 export function handleExpandKey(event) {
   if (!view) return false;
 
+  // **拡大画面から開いた保存の枚の間は S（枚を閉じる）だけを扱う**（方向キーは枚のラジオボタンの既定の動作に
+  // 任せる。UI-058, UI-104, IMP-253。4.116.0）。図でなければ S は何もしない
   const combo = comboOf(event);
+  const id = commandOf(combo);
+  if (deps.isPngPanelFromExpand() && id !== "save") return false;
+  if (id === "save" && parts.save.hidden) return false;
   if (Object.prototype.hasOwnProperty.call(ARROWS, combo)) {
     const [dx, dy] = ARROWS[combo];
     moveTo(view.x + dx, view.y + dy);
     return true;
   }
 
-  const id = Object.keys(KEYS).find((name) => KEYS[name].keys.includes(combo));
   if (!id) return false;
 
   parts[id].click();
@@ -154,12 +161,28 @@ export function onTargetSettled(key, target) {
     closeExpand();
     return;
   }
-  if (target === view.target || !target.isConnected) return;
+  if (target === view.target) {
+    resize();
+    return;
+  }
+  if (!target.isConnected) return;
 
   // 古い要素は捨てる（元の位置はもう無い）。本来の大きさが変わりうるため測り直し、倍率と位置は保つ
   restoreTarget(false);
   moveIn(target);
   render();
+}
+
+// resize は、開いている <picture> が選び直して本来の大きさが変わったときに、器の大きさを合わせる（IMP-253。BUG-100）。
+// Fit の状態なら合わせ直し、そうでなければ倍率と位置を保つ。
+function resize() {
+  const size = naturalSize(view.target);
+  if (!size.width || !size.height || (size.width === view.width && size.height === view.height)) return;
+
+  view.width = size.width;
+  view.height = size.height;
+  if (view.fit) applyFit();
+  else moveTo(view.x, view.y);
 }
 
 // onImagesNumbered は IMP-228 の numberImages から（再描画の手順 5a）。開いている画像の番号が count 以上なら閉じる。
@@ -191,24 +214,30 @@ export function onDocumentSwitched() {
 // moveIn は要素を拡大画面へ移し、元の位置に同じ大きさの代わりの要素を置く（IMP-253）。
 //
 // **本文のレイアウトを動かさない**（FR-122 の「本文のスクロール位置を保つ」）。Mermaid の SVG のインラインの
-// max-width は控えて外す（IMP-228 と同じ扱い）。
+// max-width は控えて外す（IMP-228 と同じ扱い）。**<picture> の中の画像は、<picture> の要素ごと移す**（BUG-100）。大きさを
+// 測る相手は中の img のまま。
 function moveIn(target) {
+  const unit = imageUnit(target);
   const rect = target.getBoundingClientRect();
+  // 本来の大きさは本文にあるうちに測る——固有の大きさを持たない SVG の画像は、本文で描いている大きさを本来の
+  // 大きさとみなす（IMP-228 の naturalSize。DSP-173）。外した後では描いている大きさが 0 になる
+  const size = naturalSize(target);
   const placeholder = document.createElement("span");
   placeholder.className = "expand-placeholder";
   placeholder.style.setProperty("--placeholder-width", `${rect.width}px`);
   placeholder.style.setProperty("--placeholder-height", `${rect.height}px`);
-  target.replaceWith(placeholder);
+  // Classic の PlantUML を Dark で描いた図は、明るい色なので、拡大画面でも白い地を敷く（IMP-253, MD-092。4.169.0）
+  parts.content.classList.toggle("is-light-ground", target.closest(".plantuml-rendered.is-light-ground") !== null);
+  unit.replaceWith(placeholder);
 
   view.savedMaxWidth = target.style ? target.style.maxWidth : "";
   if (view.savedMaxWidth) target.style.removeProperty("max-width");
 
-  const size = naturalSize(target);
-  view.width = size.width || rect.width || 1;
-  view.height = size.height || rect.height || 1;
+  view.width = size.width || 1;
+  view.height = size.height || 1;
   view.target = target;
   view.placeholder = placeholder;
-  parts.content.replaceChildren(target);
+  parts.content.replaceChildren(unit);
 }
 
 // restoreTarget は移していた要素を代わりの要素の位置へ戻す。**戻す先が無い（再描画で消えた）か、戻さない
@@ -217,9 +246,10 @@ function restoreTarget(putBack) {
   const { target, placeholder, savedMaxWidth } = view;
   if (savedMaxWidth) target.style.maxWidth = savedMaxWidth;
 
-  if (putBack && placeholder.isConnected) placeholder.replaceWith(target);
+  const unit = imageUnit(target);
+  if (putBack && placeholder.isConnected) placeholder.replaceWith(unit);
   else {
-    target.remove();
+    unit.remove();
     placeholder.remove();
   }
 }
@@ -228,6 +258,8 @@ function hide() {
   view = null;
   endDrag();
   parts.root.hidden = true;
+  parts.root.classList.remove("is-image-file");
+  parts.content.classList.remove("is-light-ground");
   $("statusbar").toggleAttribute("inert", false);
 }
 
@@ -290,7 +322,7 @@ function render() {
 // onWheel は 1 回のホイールを 1 段とし、カーソルの位置を中心に拡大・縮小する（UI-104）。Ctrl の有無を問わない。
 function onWheel(event) {
   event.preventDefault();
-  if (!view || event.deltaY === 0 || event.timeStamp - lastWheel < WHEEL_MS) return;
+  if (!view || deps.isPngPanelFromExpand() || event.deltaY === 0 || event.timeStamp - lastWheel < WHEEL_MS) return;
 
   lastWheel = event.timeStamp;
   const rect = parts.stage.getBoundingClientRect();
@@ -299,7 +331,7 @@ function onWheel(event) {
 
 // ドラッグは主ボタンで始め、pointermove を 1 フレームにまとめて位置を変える（NFR-012）。選択を始めない。
 function onPointerDown(event) {
-  if (!view || event.button !== 0) return;
+  if (!view || event.button !== 0 || deps.isPngPanelFromExpand()) return;
 
   event.preventDefault();
   try {
@@ -347,52 +379,17 @@ function measureStage() {
   stageSize = { width: rect.width, height: rect.height };
 }
 
-// trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。
+// trapTab は Tab を操作バーの中で巡らせる（UI-104。IMP-251 と同じ形）。**保存の枚（#pngpanel）の中からのキーは
+// 扱わない**（枚が自分の中で巡らせる。IMP-254）。隠したボタン（画像のときの PNG 保存）は巡らない。表の拡大画面（IMP-259）は、同じ
+// #expand-view を使い、自分で巡らせる。
 function trapTab(event) {
-  if (event.key !== "Tab") return;
+  if (!view || !isTabKey(event) || $("pngpanel").contains(event.target)) return;
 
-  const buttons = [...parts.bar.querySelectorAll("button")];
+  const buttons = [...parts.bar.querySelectorAll("button:not([hidden])")];
   const index = buttons.indexOf(document.activeElement);
   const next = event.shiftKey ? index - 1 : index + 1;
   event.preventDefault();
   buttons[(next + buttons.length) % buttons.length].focus();
-}
-
-// textButton / iconButton は操作バーのボタンを作る。ツールチップと読み上げ名は `Fit (F)` の形（IMP-247, IMP-295）。
-// **aria-disabled のボタンを押しても何もしない**（IMP-253）。
-function textButton(className, text, tip, id, onClick) {
-  const button = barButton(`tb-btn expand-text ${className}`, tip, id, onClick);
-  button.textContent = text;
-  return button;
-}
-
-function iconButton(className, symbol, tip, id, onClick) {
-  const button = barButton(`tb-btn ${className}`, tip, id, onClick);
-  button.appendChild(icon(symbol));
-  return button;
-}
-
-function barButton(className, tip, id, onClick) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  const label = `${tip} (${KEYS[id].label})`;
-  button.dataset.tip = label;
-  button.setAttribute("aria-label", label);
-  button.addEventListener("click", () => {
-    if (view && button.getAttribute("aria-disabled") !== "true") onClick();
-  });
-  return button;
-}
-
-// comboOf は KeyboardEvent を KEYS の表記へ変える（shortcuts.js の keyOf と同じ規則。1 文字のキーは小文字）。
-function comboOf(event) {
-  const names = [];
-  if (event.ctrlKey) names.push("Ctrl");
-  if (event.altKey) names.push("Alt");
-  if (event.shiftKey) names.push("Shift");
-  names.push(event.key.length === 1 ? event.key.toLowerCase() : event.key);
-  return names.join("+");
 }
 
 function clamp(value, min, max) {

@@ -6,9 +6,9 @@
   本文の描画（.markdown-body の内側）は markdown.css が持つ。
 */
 
-*,
-*::before,
-*::after {
+/* **疑似要素（*::before・*::after）には当てない**（BUG-123）。全称で当てると、WebKitGTK は、中身の無い疑似要素の体裁まで全部の要素で
+   計算し、約 1 MB の文書では、倍率の 1 段ごとに 0.6 秒を足す。大きさと枠線を持つ疑似要素を足すときは、その規則に書く */
+* {
   box-sizing: border-box;
 }
 
@@ -17,6 +17,14 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
+}
+
+/* **overflow: hidden が止めるのは利用者のスクロールだけで、スクリプトからのスクロール（scrollIntoView）は止めない。**
+   同梱資産が body の末尾へ足した要素でページが窓より高くなると、末尾近くの見出しへ移ったときに枠ごと動き、ツールバーの
+   上端が欠けたまま戻らない。clip はスクリプトからのスクロールも止める（IMP-202。BUG-057） */
+body {
+  position: relative;
+  overflow: clip;
 }
 
 /*
@@ -39,6 +47,38 @@ body {
 /* 表示・非表示は hidden 属性で切り替える。style.display を直接触らない（IMP-202） */
 [hidden] {
   display: none !important;
+}
+
+/* チェックボックスとラジオボタンの塗りの色は、**ここ 1 か所でまとめて指定する**（DSP-011, NFR-061。BUG-018, BUG-062）。
+   エンジンの既定に委ねると、WebKitGTK は GTK テーマのアクセント色で描く（Ubuntu の既定ではオレンジ）。部品ごとに
+   書くと、書き忘れた部品だけがその色になる。**押せないチェックボックスのうち、本文のもの（markdown.css）と
+   フィルターの枚の Markdown（components.css）だけは灰色にする** */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent-emphasis);
+}
+
+/* L1 の Dark では、チェックの無いチェックボックスとラジオボタンを自前で描く（DSP-011, NFR-061。BUG-128）。WebKitGTK は
+   color-scheme に関わらず中を白で塗り、選んでいないラジオボタンが選んであるように見える。**チェックのあるもの・W1・Light は
+   エンジンに描かせる。** 大きさはエンジンが描くもの（12px）と同じにし、付け外しで動かさない。data-platform は main.js が
+   付ける（IMP-211） */
+#app[data-platform="linux"][data-theme="dark"] :is(input[type="checkbox"], input[type="radio"]):not(:checked) {
+  appearance: none;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+}
+
+#app[data-platform="linux"][data-theme="dark"] input[type="radio"]:not(:checked) {
+  border-radius: 50%;
+}
+
+#app[data-platform="linux"][data-theme="dark"] :is(input[type="checkbox"], input[type="radio"]):not(:checked):disabled {
+  background: var(--control-disabled-bg);
+  border-color: var(--control-disabled-border);
 }
 
 /* キーボード操作時のフォーカスリングを消さない（DSP-016, IMP-295） */
@@ -67,6 +107,8 @@ body {
   /* テーマに依存する値はここから下で与える（DSP-011、上の body の注記） */
   color: var(--fg-default);
   background: var(--canvas-default);
+  /* 書体の並びも、Linux では #app で替わる（tokens.css。DSP-020）。body から継ぐと、替わる前の並びになる */
+  font-family: var(--font-ui);
   /* テーマに追従させ、スクロールの有無で幅が揺れないようにする（DSP-041） */
   scrollbar-color: var(--fg-subtle) transparent;
 
@@ -104,14 +146,41 @@ body {
   cursor: pointer;
 }
 
-/* ファイル・再読み込み・テーマの群と、トグル 2 つの群を離す（DSP-032） */
-#btn-outline {
-  margin-left: var(--tb-group-gap);
+/* 群（移動・ファイル・表示・編集・修飾）の間の区切り線（UI-020, DSP-103, DSP-032）。
+   ボタン間の gap（4px）と左右の margin（4px）で、ボタン → 区切り → ボタンが 8 + 1 + 8 になる。
+   押せず、Tab の移動先にもならない（aria-hidden。IMP-202）。影や凹凸を付けない。
+   **v1.1.0 の #btn-outline の margin-left は消した**（4.75.0。群の間隔は区切りが受け持つ） */
+.tb-sep {
+  flex: none;
+  width: 1px;
+  height: var(--tb-sep-height);
+  margin: 0 var(--space-1);
+  background: var(--border-default);
+}
+
+/* 修飾の群（#tb-format）は手前の区切りと 2 つのボタンを包む。**群の中の間隔を他の群と同じにする**ため、
+   包みそのものは箱を作らず、中身をツールバーの flex の子にする（DSP-103）。出し入れは hidden で行い、
+   [hidden] の display: none !important が勝つ（IMP-202） */
+.tb-group {
+  display: contents;
 }
 
 /* 「?」ボタンを右端へ寄せる（UI-020, DSP-032） */
 .tb-spacer {
   flex: 1;
+}
+
+/* 中身の幅が 656 より狭いとき（Linux で最小まで縮めると 588 になる。GTK が影の幅まで最小の大きさに数える。BUG-119）は、
+   間隔を詰めて、編集モードの 18 個のボタンを収める（UI-020, DSP-032）。詰めなければ 644 が要る。群の間は 4 + 1 + 4 */
+@media (max-width: 655.98px) {
+  .toolbar {
+    --tb-gap: 2px;
+    --tb-padding-x: 4px;
+  }
+
+  .tb-sep {
+    margin: 0 2px;
+  }
 }
 
 /* --- 本体（ペイン 2 つ・リサイザ 2 つ・本文ペイン） --- */
@@ -132,8 +201,20 @@ body {
   /* ペインと本文の境界線はリサイザが引く（DSP-114）。二重に引かない */
 }
 
+/* ファイルツリーは、見出しの行・ツリールートの名前の行・スクロールする器（.pane-body）を縦に並べ、
+   **.pane-body だけがスクロールする**（DSP-110, UI-030。4.75.0）。ペインそのものはスクロールしない——
+   v1.1.0 はペインがスクロールする器で、見出しの行は sticky で縦にしか留まらず、横にスクロールすると
+   右端のボタンが流れた */
 .pane-filetree {
   width: var(--pane-filetree-width);
+  overflow: hidden;
+}
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  /* 縦は溢れたときだけ、横はファイル名を省略しないため常に許可する（DSP-110） */
+  overflow: auto;
 }
 
 .pane-outline {
@@ -142,8 +223,9 @@ body {
   overflow-x: hidden;
 }
 
-/* 見出しはスクロールで流れない（DSP-111）。詳細な体裁は components.css */
-.pane-title {
+/* アウトラインの見出しはスクロールで流れない（DSP-111）。アウトラインはペインそのものがスクロールする
+   器のまま（DSP-110）。ファイルツリーの見出しの行は器の外にあるため要らない。詳細な体裁は components.css */
+.pane-outline > .pane-title {
   position: sticky;
   top: 0;
   background: var(--canvas-subtle);
@@ -197,11 +279,23 @@ body {
   background: var(--canvas-default);
 }
 
+/* 図を描き終えるまで位置を保っている間（readpos.js の stay）。Chromium が自分で位置を直す働きを止める（IMP-220, NFR-061） */
+.viewer.is-holding {
+  overflow-anchor: none;
+}
+
 /* 本文の「領域」だけをここで与える（DSP-120）。
-   書体・行の高さ・要素ごとの体裁は markdown.css が持つ（DSP-121）。 */
-.markdown-body {
+   書体・行の高さ・要素ごとの体裁は markdown.css が持つ（DSP-121）。
+
+   **最大幅と中央寄せは、本文を包む器に付ける**（IMP-202。BUG-240）。行番号の列とコメントペインの分の余白（components.css）も
+   器が持ち、出し入れで #markdown そのものの体裁を変えない——WebKitGTK は、文字の入った SVG の画像を一度でも読むと、書体を
+   決めている要素（#markdown）の体裁を計算し直すたびに、本文の全体を計算し直す。**器に position と書体を付けない** */
+.markdown-frame {
   max-width: var(--content-max-width);
   margin: 0 auto;
+}
+
+.markdown-body {
   /* ウィンドウが狭いときは 16px まで縮める（DSP-030） */
   padding: var(--content-padding-y)
     clamp(var(--content-padding-x-min), 4vw, var(--content-padding-x));
@@ -236,10 +330,9 @@ body {
 
 /* --- 動きの抑制（DSP-051） --- */
 
+/* 疑似要素には当てない（この画面の疑似要素は動かない。全称で当てると遅い。このファイルの先頭の * と同じ） */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

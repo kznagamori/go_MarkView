@@ -3,29 +3,17 @@
 // 検索語をディスクへ書かない（NFR-042）。state に持つだけで、UpdateConfig
 // にも含めない（IMP-303 の ConfigDTO に検索の項目はない）。
 //
-// **ハイライトはテキストノードの分割だけで行う**（IMP-241）。要素の入れ子を
-// 変更すると、本文の見た目とアンカーの位置が壊れる。解除は分割を元へ戻す
-// 形で必ず行い、解除できないハイライト実装を採らない。
+// 本文の文字を探してハイライトを付けることと、解くことは searchmark.js が持つ（4.196.0 で分けた）。
 
 import { S } from "./strings.js";
 import { state } from "./state.js";
 import { syncActive } from "./outline.js";
+import { holdHere } from "./readpos.js";
+import { clearHighlights, EXCLUDED, highlight } from "./searchmark.js";
+import { flushZoom } from "./zoom.js";
 import { $, clear, icon, openAncestorDetails } from "./util.js";
 
-const HIT = "search-hit";
 const CURRENT = "search-hit-current";
-
-// 走査から外す領域（IMP-241）。
-//
-//   svg     … Mermaid と PlantUML の描画結果。HTML の <mark> を差し込むと
-//             図が壊れる。**PlantUML の図は文字を多く含む**ため、外し忘れると
-//             図の中の語が大量にヒットする（IMP-241）
-//   .katex  … KaTeX の描画結果。MathML と HTML に同じ文字が二重に入って
-//             おり、包むと数式が崩れるうえヒット数も倍になる
-//
-// どちらも「Go が出力した本文」ではなく、フロントエンドが後から描いたもので
-// ある。原文は data-source と TeX ソースとして別に残っている。
-const EXCLUDED = "svg, .katex, script, style";
 
 // initSearch は検索バーを組み立てて配線する（IMP-211）。
 //
@@ -106,13 +94,7 @@ export function find(query) {
 
   // **正規表現を組み立てない**（IMP-241）。メタ文字を含む入力をそのまま
   // 扱えるうえ、エスケープ漏れの余地が残らない。
-  const needle = query.toLowerCase();
-
-  if (needle) {
-    for (const node of textNodes($("markdown"))) {
-      for (const mark of wrap(node, needle)) state.search.hits.push(mark);
-    }
-  }
+  if (query) state.search.hits = highlight($("markdown"), query);
 
   updateCount();
 
@@ -143,26 +125,29 @@ export function isSearchOpen() {
 //
 // **描画は原文の要素を置き換える。** Mermaid と PlantUML は `<pre>` を図の器へ、KaTeX は
 // 数式の要素の中身を描画結果へ置き換えるため、**描く前に包んだ `<mark>` は DOM から外れる。**
-// 外れたものを件数から除き、**描けずに原文へ戻ったブロック**（`restorePlantUML` は新しい
-// `<pre>` を作る）の中は探し直して、見えている文字にハイライトを付け直す。
+// 外れたものを件数から除き、**描けずに原文へ戻ったブロック**の中は探し直して、見えている文字にハイライトを付け直す。
+// （Mermaid と PlantUML は描き終えるまで原文を残し、描けなければそのまま出す。描き直し（テーマの切り替え）は図を新しい
+// `<pre>` へ戻す。PlantUML は v1.2.0-rc.1 まで、描き始めに原文を外し、描けなければ新しい `<pre>` を作っていた。BUG-030）
 //
 // **画面は動かさない。** 読んでいる途中に描画が終わっただけでスクロールしてはならない
 // （移動は利用者の操作＝`jump` でだけ行う）。**現在位置が外れていたら、文書の順でその後ろに
 // 残っている最初のヒットへ移す**（利用者の判断。2026-09-18）。末尾だったときは先頭へ回る。
 //
+// **編集欄の開閉と確定でも呼ぶ**（IMP-264, IMP-262）。**走査から外れたヒット（隠した中身の中）も落とし**、探し直す前に
+// そのブロックに残る古い <mark> を解く（解かずに探すと二重に包む）。**件数が 0 でも戻らない**（0 件になった中身が戻る）。
 // root は描き終えたブロック（省略時は本文の全体）。
 export function syncHits(root) {
   const { open, query, hits, index } = state.search;
-  if (!open || !query || hits.length === 0) return;
+  if (!open || !query) return;
 
   const current = index >= 0 ? hits[index] : null;
-  const dropped = Boolean(current) && !current.isConnected;
+  const dropped = Boolean(current) && gone(current);
 
   // 1. DOM から外れたヒットを落とす。現在位置が外れていたら、その後ろで生きている最初のものを覚える。
   const kept = [];
   let next = null;
   hits.forEach((mark, at) => {
-    if (!mark.isConnected) return;
+    if (gone(mark)) return;
 
     kept.push(mark);
     if (next === null && dropped && at > index) next = mark;
@@ -171,11 +156,10 @@ export function syncHits(root) {
   // 2. 原文へ戻ったブロックの中を探し直す。**そのブロックのヒットが 1 つでも残っていれば触らない**
   //    ——描けなかった Mermaid のように原文がそのまま残る場合は、二重に包むことになる。
   const area = root && root.isConnected ? root : null;
-  const added = [];
+  let added = [];
   if (area && !kept.some((mark) => area.contains(mark))) {
-    for (const node of textNodes(area)) {
-      for (const mark of wrap(node, query.toLowerCase())) added.push(mark);
-    }
+    clearHighlights(area);
+    added = highlight(area, query);
   }
 
   const merged = added.length === 0 ? kept : kept.concat(added).sort(inDocumentOrder);
@@ -188,6 +172,11 @@ export function syncHits(root) {
   state.search.index = target ? merged.indexOf(target) : -1;
 
   updateCount();
+}
+
+// gone は、ヒットが DOM から外れたか、走査から外れた（隠した元の中身の中など）かを返す（IMP-241）。
+function gone(mark) {
+  return !mark.isConnected || Boolean(mark.parentElement && mark.parentElement.closest(EXCLUDED));
 }
 
 // inDocumentOrder は 2 つの要素を文書の順に並べる比較関数（IMP-241）。
@@ -213,9 +202,11 @@ function select(index) {
 
   // **移動の前に、移動先が見える状態を作る**（MD-026, IMP-241）。
   openAncestorDetails(hits[wrapped]);
+  flushZoom(); // 反映を待っている倍率があれば、先に済ませる（IMP-242）
 
   // **スムーススクロールを使わない**（FR-041 と同じ理由）。
   hits[wrapped].scrollIntoView({ block: "center" });
+  holdHere(hits[wrapped]); // 図を描いている途中でも、前の行き先へ引き戻さず、移ったヒットを同じ高さに保つ（IMP-267。4.196.0）
   syncActive();
 
   updateCount();
@@ -236,81 +227,6 @@ function updateCount() {
   element.textContent = hits.length === 0 ? S.searchNoResults : S.searchCount(index + 1, hits.length);
 }
 
-// textNodes は走査対象のテキストノードを集める（IMP-241）。
-//
-// **先にすべて集めてから包む。** 包む処理はテキストノードを分割するため、
-// 走査しながら変更すると同じ箇所を二重に処理する。
-function textNodes(root) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
-
-      const parent = node.parentElement;
-      if (!parent || parent.closest(EXCLUDED)) return NodeFilter.FILTER_REJECT;
-
-      return NodeFilter.FILTER_ACCEPT;
-    },
-  });
-
-  const nodes = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
-
-  return nodes;
-}
-
-// wrap は 1 つのテキストノード内の一致箇所を <mark> で包む（IMP-241）。
-//
-// splitText で切り出したテキストノードをそのまま <mark> の中へ移す。
-// 新しいテキストを作らないため、原文の文字がここで変わることはない。
-function wrap(node, needle) {
-  const lower = node.nodeValue.toLowerCase();
-  const marks = [];
-
-  let current = node; // まだ調べていない残りのテキストノード
-  let consumed = 0; // current が元のテキストの何文字目から始まるか
-  let from = 0;
-
-  for (;;) {
-    const at = lower.indexOf(needle, from);
-    if (at < 0) break;
-
-    // 一致部分を単独のテキストノードとして切り出す。
-    const hit = current.splitText(at - consumed);
-    const rest = hit.splitText(needle.length);
-
-    const mark = document.createElement("mark");
-    mark.className = HIT;
-    hit.replaceWith(mark);
-    mark.appendChild(hit);
-
-    marks.push(mark);
-
-    current = rest;
-    consumed = at + needle.length;
-    from = consumed;
-  }
-
-  return marks;
-}
-
-// clearHighlights は包んだ <mark> を解いて元へ戻す（IMP-241）。
-function clearHighlights() {
-  const root = $("markdown");
-  const parents = new Set();
-
-  for (const mark of root.querySelectorAll(`mark.${HIT}`)) {
-    const parent = mark.parentNode;
-
-    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
-    parent.removeChild(mark);
-    parents.add(parent);
-  }
-
-  // **分割したテキストノードを 1 つへ結合し直す。** これを省くと、次の
-  // 検索で分割の境界をまたぐ語が見つからなくなる。
-  for (const parent of parents) parent.normalize();
-}
-
 // firstFromViewport は本文ペインの上端以降にある最初のヒットを返す。
 function firstFromViewport() {
   const top = $("viewer").getBoundingClientRect().top;
@@ -327,8 +243,7 @@ function selectionText() {
 
   const text = selection.toString().trim();
 
-  // 行をまたぐ選択は初期値にしない。走査は 1 つのテキストノードの中で
-  // 行うため、必ず 0 件になる。
+  // 行をまたぐ選択は初期値にしない。走査はブロックをまたがないため、必ず 0 件になる。
   return text.includes("\n") ? "" : text;
 }
 

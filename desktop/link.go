@@ -10,6 +10,7 @@ import (
 	"github.com/kznagamori/go_MarkView/internal/mdfile"
 	"github.com/kznagamori/go_MarkView/internal/opener"
 	"github.com/kznagamori/go_MarkView/internal/renderer"
+	"github.com/kznagamori/go_MarkView/internal/session"
 )
 
 // 本ファイルは本文中のリンクを踏んだときの判定を持つ（IMP-312）。
@@ -29,7 +30,12 @@ type linkRef struct {
 //
 // 判定の順序は IMP-312 が固定している。アンカー → スキーム → パス、の順で、
 // 前段で決まったものは後段を見ない。
+//
+// **初めに、ドライブ文字で始まるリンク先を書かれたとおりの形へ戻す**（renderer.WrittenHref。IMP-120。
+// 4.141.0。BUG-074）。以後の判定も、見つからないときの知らせも、その形で行う。
 func (a *App) followLink(href string) LinkResultDTO {
+	href = renderer.WrittenHref(href)
+
 	ref, err := parseLinkRef(href)
 	if err != nil {
 		return linkFailure(href, errLinkNotFound)
@@ -56,20 +62,23 @@ func (a *App) followLink(href string) LinkResultDTO {
 	}
 
 	// 3. ローカルのパス。基準は表示中の文書のディレクトリ（AR-042）。
-	abs := renderer.ResolveRef(ref.path, a.currentDir())
-
-	if _, err := os.Stat(abs); err != nil {
+	abs, _, err := a.linkTarget(ref)
+	if err != nil {
 		return linkFailure(href, errLinkNotFound)
 	}
 
-	// 4. Markdown なら表示中のウィンドウで開く。それ以外（画像を含む）は
-	//    OS の既定アプリケーションへ委譲する（FR-053）。
-	if !mdfile.IsMarkdown(abs) {
+	// 4. 開けるファイル（Markdown・図・画像。mdfile.IsOpenable）なら表示中のウィンドウで開く
+	//    （FR-050, FR-053。4.73.0 から画像も MarkView で開く）。それ以外（PlantUML の取り込み用の
+	//    断片 .iuml を含む）は OS の既定アプリケーションへ委譲する（IMP-312）。
+	if !mdfile.IsOpenable(abs) {
 		if err := opener.OpenFile(abs); err != nil {
 			return linkOpenFailure(href, err)
 		}
 		return LinkResultDTO{Kind: linkExternal}
 	}
+
+	// 書かれた綴りが実物と違っても開く（Windows）。持つのは実物の綴りにする（IMP-192。BUG-075）。
+	abs = session.ActualPath(abs)
 
 	dto, err := a.open(openRequest{path: abs, src: openFromLink, anchor: ref.fragment})
 	if err != nil {
@@ -77,6 +86,16 @@ func (a *App) followLink(href string) LinkResultDTO {
 	}
 
 	return LinkResultDTO{Kind: linkDocument, Document: dto}
+}
+
+// linkTarget は、ローカルのパスのリンク先を絶対パスへ解き、在ることを確かめる（IMP-312, AR-042）。
+//
+// **新しいウィンドウで開くとき（OpenLinkInNewWindow）も同じ関数で解く**（FR-054。別々に書くと、2 つの操作が違うファイルを
+// 開きうる）。
+func (a *App) linkTarget(ref linkRef) (abs string, info os.FileInfo, err error) {
+	abs = renderer.ResolveRef(ref.path, a.currentDir())
+	info, err = os.Stat(abs)
+	return abs, info, err
 }
 
 // linkFailure は、リンク先が見つからない・リンク先の文書を開けない失敗を LinkResultDTO へ

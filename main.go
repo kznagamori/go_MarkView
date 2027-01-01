@@ -80,7 +80,7 @@ func main() {
 // ただし本関数は package main に属し、単体テストの対象外とする（UT-002）。
 // オプションの扱いは E2E-102 / E2E-103 / E2E-105 が検証する。
 func run(args []string, stdout, stderr io.Writer) int {
-	action, positional := parseArgs(args)
+	action, opts := parseArgs(args)
 
 	if action != actionRun {
 		// ウィンドウを開かずに標準出力・標準エラーへ書く経路に入る前に、
@@ -108,9 +108,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	// 起動対象が読めなくてもウィンドウは必ず開く（FR-012）。エラーは
 	// App が保持し、GetInitialState で状態画面とステータスへ渡す（IMP-193）。
-	startup, startupErr := resolveStartup(positional)
+	startup, startupErr := resolveStartup(opts)
 
-	if err := launch(startup, startupErr); err != nil {
+	start := desktop.StartOptions{Anchor: opts.anchor, Cascade: session.ParseCascade(opts.cascade)}
+	if err := launch(startup, startupErr, start); err != nil {
 		fmt.Fprintf(stderr, "MarkView: %v\n", err)
 		return exitRunError
 	}
@@ -123,7 +124,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // 必要であり、App より先に必要になるためである（UI-011, UI-110, IMP-193）。
 // **位置は保存も復元もしない。** 常にプライマリモニタの中央に置く
 // （UI-111。中央寄せは App.onStartup）。
-func launch(startup session.Startup, startupErr error) error {
+func launch(startup session.Startup, startupErr error, start desktop.StartOptions) error {
 	silenceDefaultLogger()
 
 	// 設定がない・壊れている場合も既定値で起動する。Load はエラーを
@@ -131,7 +132,7 @@ func launch(startup session.Startup, startupErr error) error {
 	cfg := config.Load()
 
 	buildinfo.SetVendorJSON(readVendorJSON())
-	app := desktop.NewApp(startup, startupErr, cfg, thirdPartyLicenses)
+	app := desktop.NewApp(startup, startupErr, start, cfg, thirdPartyLicenses)
 	hooks := desktop.LifecycleOf(app)
 
 	return wails.Run(&options.App{
@@ -242,6 +243,15 @@ const (
 	actionUnknownOption
 )
 
+// launchArgs は、ウィンドウを開くときの引数（FR-012）。オプションの値は、渡されなければ空文字。
+type launchArgs struct {
+	positional []string // 最初の 1 つが開くパス
+
+	// 新しいウィンドウで開く（FR-054）ときに MarkView 自身が付ける 3 つ（4.186.0）。値の良し悪しはここで見ない
+	// （session と desktop が見る。使えない値でも起動は止めない）。
+	treeRoot, anchor, cascade string
+}
+
 // parseArgs はコマンドライン引数を解析する（FR-012）。
 //
 // 判定できるオプションが現れた時点でそれを採る。したがって
@@ -249,31 +259,42 @@ const (
 // 使用方法をエラー出力へ出す。先に書かれたほうが効く、という単純な規則とする。
 //
 // 位置引数は 2 つ目以降を無視する（E2E-105 のケース 4）。
-func parseArgs(args []string) (action, []string) {
-	var positional []string
+//
+// **値を取るオプションは `--名前=値` の形だけを受け付ける**（IMP-193）。`=` の無い `--tree-root` は、知らないオプションと
+// 同じ（次の引数を値として読まない）。同じものが 2 つあれば、後ろを使う。
+func parseArgs(args []string) (action, launchArgs) {
+	var opts launchArgs
 
 	for _, a := range args {
 		if !strings.HasPrefix(a, "-") {
-			positional = append(positional, a)
+			opts.positional = append(opts.positional, a)
 			continue
 		}
-		switch a {
-		case "-v", "--version":
-			return actionVersion, nil
-		case "-h", "--help":
-			return actionHelp, nil
+
+		name, value, hasValue := strings.Cut(a, "=")
+		switch {
+		case a == "-v" || a == "--version":
+			return actionVersion, launchArgs{}
+		case a == "-h" || a == "--help":
+			return actionHelp, launchArgs{}
+		case hasValue && name == "--tree-root":
+			opts.treeRoot = value
+		case hasValue && name == "--anchor":
+			opts.anchor = value
+		case hasValue && name == "--cascade":
+			opts.cascade = value
 		default:
-			return actionUnknownOption, nil
+			return actionUnknownOption, launchArgs{}
 		}
 	}
-	return actionRun, positional
+	return actionRun, opts
 }
 
 // resolveStartup は実行環境から cwd と exeDir を求め、session へ渡す。
 //
 // os.Getwd と os.Executable の呼び出しをここで行うのは、session を
 // 実行環境から切り離してテストできるようにするためである（IMP-193, UT-035）。
-func resolveStartup(positional []string) (session.Startup, error) {
+func resolveStartup(opts launchArgs) (session.Startup, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		// カレントディレクトリが失われている（削除された等）。
@@ -281,7 +302,7 @@ func resolveStartup(positional []string) (session.Startup, error) {
 		cwd = ""
 	}
 
-	return session.ResolveStartup(positional, cwd, executableDir())
+	return session.ResolveStartup(opts.positional, opts.treeRoot, cwd, executableDir())
 }
 
 // executableDir は実行ファイルが置かれたディレクトリを返す。
@@ -344,5 +365,16 @@ Arguments:
 Options:
   -v, --version   Print version information and exit.
   -h, --help      Print this help and exit.
+
+  --tree-root=<directory>
+                  Use this directory as the root of the file tree.
+  --anchor=<heading>
+                  Go to this heading after opening the file (without "#").
+  --cascade=<steps>
+                  Shift the window from the center of the screen by 0 to 20
+                  steps (Windows only).
+
+  MarkView itself adds the last three options when it opens a file in a new
+  window.
 `)
 }
